@@ -1261,13 +1261,14 @@ describe("1.126.0: agora, for the Agora of the CorrerIA", () => {
     assert.ok(FERRAMENTAS.some((x) => x.nome === "agora" && !x.grava));
     const r = await read("agora");
     assert.deepEqual(r.linhas.slice(0, 2), [
-      { texto: "Vitamina D", detalhe: "atrasado 6 h · Beto", tom: "atrasado" },
-      { texto: "Trocar o filtro", detalhe: "vencida há 3 dias", tom: "atrasado" },
+      { texto: "Vitamina D", detalhe: "atrasado 6 h · Beto", tom: "atrasado", tipo: "remedio" },
+      { texto: "Trocar o filtro", detalhe: "vencida há 3 dias", tom: "atrasado", tipo: "manutencao" },
     ]);
     const textos = r.linhas.map((l) => l.texto);
     assert.ok(textos.includes("Pilates") && textos.includes("Tirar o lixo"), textos.join(", "));
     assert.ok(!textos.includes("Natação") && !textos.includes("Dentista") && !textos.includes("Internet"), "what ended, tomorrow and a bill not due today stay out");
-    assert.deepEqual(r.linhas.find((l) => l.texto === "Pilates"), { texto: "Pilates", detalhe: "às 18:00" });
+    assert.deepEqual(r.linhas.find((l) => l.texto === "Pilates"), { texto: "Pilates", detalhe: "às 18:00", tipo: "evento" });
+    assert.equal(r.linhas.find((l) => l.texto === "Tirar o lixo").tipo, "rotina", "1.127.0: what each line is, for the icon");
     assert.equal(r.linhas.find((l) => l.texto === "Tirar o lixo").detalhe, "rotina · Ana");
     assert.ok(textos.indexOf("Pilates") < textos.indexOf("Tirar o lixo"), "the appointments before the routines of the day");
     assert.equal(r.total, r.linhas.length);
@@ -1276,13 +1277,13 @@ describe("1.126.0: agora, for the Agora of the CorrerIA", () => {
     // a bill due today and the medicine of the hour
     mock.timers.setTime(at(2026, 11, 4, 8, 5).getTime());
     const h = await read("agora");
-    assert.deepEqual(h.linhas.find((l) => l.texto === "Internet"), { texto: "Internet", detalhe: "vence hoje · R$ 119,90", tom: "hoje" });
+    assert.deepEqual(h.linhas.find((l) => l.texto === "Internet"), { texto: "Internet", detalhe: "vence hoje · R$ 119,90", tom: "hoje", tipo: "conta" });
     mock.timers.setTime(at(2026, 11, 2, 8, 5).getTime());
-    assert.deepEqual((await read("agora")).linhas.find((l) => l.texto === "Vitamina D"), { texto: "Vitamina D", detalhe: "agora · Beto", tom: "hoje" });
+    assert.deepEqual((await read("agora")).linhas.find((l) => l.texto === "Vitamina D"), { texto: "Vitamina D", detalhe: "agora · Beto", tom: "hoje", tipo: "remedio" });
     mock.timers.setTime(at(2026, 11, 2, 7, 30).getTime());
     const cedo = (await read("agora")).linhas;
-    assert.deepEqual(cedo.find((l) => l.texto === "Vitamina D"), { texto: "Vitamina D", detalhe: "às 08:00 · Beto" });
-    assert.deepEqual(cedo.find((l) => l.texto === "Natação"), { texto: "Natação", detalhe: "agora, até 08:00" });
+    assert.deepEqual(cedo.find((l) => l.texto === "Vitamina D"), { texto: "Vitamina D", detalhe: "às 08:00 · Beto", tipo: "remedio" });
+    assert.deepEqual(cedo.find((l) => l.texto === "Natação"), { texto: "Natação", detalhe: "agora, até 08:00", tipo: "evento" });
     // without the placar, no placar
     f.store.setApp({ score: { enabled: false } });
     assert.equal((await read("agora")).placar, undefined);

@@ -203,6 +203,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     _quadro: { state: true },
     _blocos: { state: true },
     _pedido: { state: true },
+    _pnBusca: { state: true },
     api: { attribute: false },
     env: { attribute: false },
     _ready: { state: true },

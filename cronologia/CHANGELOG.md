@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.127.0
+
+- **Buscar nas Tarefas do dia, na Tela cheia**: a lupa no alto do cartão abre uma busca. Ela acha pelo nome as rotinas, manutenções, remédios e contas cadastrados e as tarefas do ResolvIA, também as de outros dias, cada uma com quando é a próxima. Um toque abre a ficha (Feito, Hoje, Pular, Editar). O X ou o Esc fecham a busca. Vale também na Tela cheia do CorrerIA, que mostra este mesmo painel.
+- **Tempo com cara de previsão na Tela cheia do CorrerIA** (1.53.0 ou mais novo): o ícone grande da condição, a temperatura de agora, a máxima e a mínima de hoje, e os próximos dias lado a lado.
+- **No Agora do CorrerIA**, cada linha do CronologIA tem o ícone do que é: o remédio, a rotina, a conta, a manutenção ou o compromisso.
+
 ## 1.126.0
 
 - **No Agora do CorrerIA** (1.52.0 ou mais novo): o CronologIA aparece em **Hoje nos apps** com o que precisa de atenção. Primeiro os remédios e as rotinas atrasados, as contas atrasadas e a manutenção vencida, em vermelho. Depois o remédio da hora e a conta que vence hoje, e por fim o resto do dia: os compromissos que ainda vêm e as rotinas que faltam. O **Placar** da semana também aparece lá.

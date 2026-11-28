@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf } from "../_lit.mjs";
-import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido } from "../../frontend/src/painel.js";
+import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, BUSCA_MAX } from "../../frontend/src/painel.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -59,6 +59,57 @@ const MAINT = [maint("Filtro do ar", 0), maint("Calhas", -3), maint("Caixa d'ág
 const BILLS = [bill("Conta de luz", "2026-11-17"), bill("Internet", "2026-11-15", { overdue: true }), bill("Aluguel", "2026-11-25"), bill("Água", "2026-11-17", { paid: true })];
 const plan = () => painelPlan({ events: EVENTS, meds: MEDS, routines: ROUTINES, maint: MAINT, todos: TODOS, bills: BILLS, now: NOW, isDone: (e) => e.summary === "Feito já" });
 const names = (list) => list.map((x) => x.ref.summary);
+
+describe("1.127.0: buscaTarefas and quandoBusca", () => {
+  const ix = {
+    catalog: [
+      { kind: "rotina", summary: "Trocar a toalha", next: "2026-12-10", time: "", cal: "calendar.casa", uid: "r1", who: "Ana" },
+      { kind: "manutencao", summary: "Trocar o filtro", next: "2026-12-01", time: "08:00", cal: "calendar.casa", uid: "m1", who: "Beto" },
+      { kind: "remedio", summary: "Vitamina D", next: "2026-11-29", time: "20:00", cal: "calendar.ana", uid: "v2", who: "Ana", dose: "1" },
+      { kind: "remedio", summary: "Vitamina D", next: "2026-11-29", time: "08:00", cal: "calendar.ana", uid: "v1", who: "Ana", dose: "1" },
+      { kind: "conta", summary: "Água", next: "2026-11-20", time: "", cal: "calendar.contas", uid: "c1", late: true },
+    ],
+    todos: { items: [
+      { key: "todo.casa|t1", summary: "Trocar a lâmpada", due: "2026-11-29", allDay: true, listName: "Casa" },
+      { key: "todo.casa|t2", summary: "Trocar o tapete", done: true, due: "2026-11-28", allDay: true },
+      { key: "todo.casa|t3", summary: "Trocar a cortina", allDay: true },
+    ] },
+  };
+  it("needs two letters, ignores accents and case", () => {
+    assert.equal(buscaTarefas(ix, "t"), null);
+    assert.equal(buscaTarefas(ix, " "), null);
+    assert.deepEqual(buscaTarefas(ix, "AGUA").lista.map((x) => x.ref.summary), ["Água"]);
+  });
+  it("models and open tasks, by the next date, the undated last, the done out", () => {
+    const r = buscaTarefas(ix, "trocar");
+    assert.deepEqual(r.lista.map((x) => x.ref.summary), ["Trocar a lâmpada", "Trocar o filtro", "Trocar a toalha", "Trocar a cortina"]);
+    assert.equal(r.total, 4);
+    assert.equal(r.lista[0].kind, "tarefa");
+    assert.equal(r.lista[1].time, "08:00");
+  });
+  it("a medicine once, at its first time", () => {
+    const r = buscaTarefas(ix, "vitamina");
+    assert.equal(r.lista.length, 1);
+    assert.equal(r.lista[0].time, "08:00");
+  });
+  it("cuts at the most", () => {
+    const many = { catalog: Array.from({ length: BUSCA_MAX + 3 }, (_, i) => ({ kind: "rotina", summary: `Regar ${i}`, next: "2026-12-01", cal: "c", uid: `u${i}` })) };
+    const r = buscaTarefas(many, "regar");
+    assert.equal(r.lista.length, BUSCA_MAX);
+    assert.equal(r.total, BUSCA_MAX + 3);
+    assert.equal(buscaTarefas(null, "regar").total, 0);
+  });
+  it("says when", () => {
+    const now = new Date(2026, 10, 28, 19, 0);
+    assert.equal(quandoBusca({ when: "" }, now), "sem data");
+    assert.equal(quandoBusca({ when: "2026-11-28", time: "21:00" }, now), "hoje às 21:00");
+    assert.equal(quandoBusca({ when: "2026-11-29", time: "" }, now), "amanhã");
+    assert.equal(quandoBusca({ when: "2026-11-27", time: "" }, now), "venceu ontem");
+    assert.equal(quandoBusca({ when: "2026-11-20", time: "" }, now), "venceu há 8 dias");
+    assert.equal(quandoBusca({ when: "2026-11-28", time: "", late: true }, now), "venceu hoje");
+    assert.equal(quandoBusca({ when: "2026-12-03", time: "08:00" }, now), "qui, 3 dez às 08:00");
+  });
+});
 
 describe("painelPlan", () => {
   it("A seguir: the next time and everything at that minute, from every calendar", () => {
@@ -163,6 +214,23 @@ describe("the panel on the screen", () => {
     assert.doesNotMatch(t, /Aluguel|Sem prazo|Caixa d'água|Varrer|Ômega 3/);
     assert.match(h, /class="full-cols pn-cols three"/);
     assert.ok(h.indexOf("pn-day") < h.indexOf("full-memo"), "the sheet on the right");
+  });
+  it("1.127.0: the lupa of Tarefas do dia: the hint, the found ones (another day too), nothing found", () => {
+    const app = new App();
+    app._home = { ...app._home, catalog: [{ kind: "rotina", summary: "Regar a horta", next: "2026-12-12", time: "", cal: "calendar.casa", uid: "h1", who: "Ana" }] };
+    let h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    assert.match(h, /class="pn-busca-bt "[^>]*aria-label="Buscar uma tarefa"/);
+    assert.doesNotMatch(h, /pn-busca-q/);
+    app._pnBusca = "";
+    h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    assert.match(h, /id="pn-busca-q"/);
+    assert.match(text(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })), /Digite parte do nome/);
+    assert.doesNotMatch(h, /Atrasadas/, "the groups give way to the search");
+    app._pnBusca = "horta";
+    const t = text(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing }));
+    assert.match(t, /Regar a horta\s*sáb, 12 dez · Ana/);
+    app._pnBusca = "zzqq";
+    assert.match(text(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })), /Nada com «zzqq»/);
   });
   it("Acontecendo agora: big, with the live dot and how much of the appointment went by (1.97.0)", () => {
     const h = render(view()).html;
@@ -277,6 +345,29 @@ describe("the panel on the screen", () => {
     assert.equal(p.confirmar, true);
     assert.equal(cleanPedido({ resposta: "x".repeat(900) }).resposta.length, 600);
     assert.equal(cleanPedido({ erro: "  A IA do CorrerIA está desligada.  " }).erro, "A IA do CorrerIA está desligada.");
+  });
+  it("1.127.0: the Tempo of the CorrerIA as a forecast", () => {
+    const T = { un: "°C", agora: { cond: "partlycloudy", texto: "Parcialmente nublado", temp: 23.4 }, dias: [{ curto: "Hoje", cond: "rainy", texto: "Chuva", max: 26, min: 18, chuva: 80 }, { curto: "Dom", cond: "<x>", texto: "Sol", max: 29 }, null, ...Array.from({ length: 6 }, () => ({ curto: "Seg", cond: "cloudy" }))] };
+    const t = cleanTempo(T);
+    assert.deepEqual(t.agora, { cond: "partlycloudy", texto: "Parcialmente nublado", temp: 23 });
+    assert.equal(t.dias.length, 5);
+    assert.deepEqual(t.dias[1], { curto: "Dom", cond: "", texto: "Sol", max: 29, min: null, chuva: null }, "only a real condition becomes an icon");
+    assert.equal(cleanTempo({ agora: {} }), null);
+    assert.equal(cleanTempo(null), null);
+    assert.equal(cleanTempo({ agora: { temp: 1e9 } }), null);
+    const q = cleanQuadro({ titulo: "Tempo", n: 1, de: 2, linhas: [{ nome: "Agora", valor: "Parcialmente nublado · 23 °C", destaque: true }], tempo: T });
+    assert.equal(q.tempo.agora.temp, 23);
+    assert.equal(cleanQuadro({ titulo: "Tempo", linhas: [{ nome: "Agora", valor: "x" }], tempo: "x" }).tempo, undefined);
+    const app = new App();
+    app._embedChat = true;
+    app._blocos = cleanBlocos({ esquerda: { titulo: "Tempo", n: 1, de: 2, linhas: [{ nome: "Agora", valor: "x" }], tempo: T }, meio: null });
+    const v = app._renderPainel({ head: nothing, events: EVENTS, memo: nothing });
+    const h = render(v).html;
+    assert.match(h, /class="panel pn-quadro pn-tempo"/);
+    assert.match(text(v), /23\s*°C\s*Parcialmente nublado/);
+    assert.match(h, /class="pn-tp-dias" style="--n:5"/);
+    assert.match(h, /<li class="chove"><span class="d"[^>]*>Hoje/, "80% of rain: blue");
+    assert.match(text(v), /Hoje\s*26°\s*18°\s*80%/);
   });
   it("cleanQuadro: only text, a few lines; nothing to show is null (1.121.0)", () => {
     assert.equal(cleanQuadro(null), null);

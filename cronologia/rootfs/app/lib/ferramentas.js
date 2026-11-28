@@ -796,8 +796,10 @@ export class Ferramentas {
   /**
    * 1.126.0 (the owner, on the CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria
    * vire uma centralzinha de infos"): what needs attention now, in short lines for the Agora of the CorrerIA:
-   * {linhas: [{texto, detalhe?, tom?: atrasado|hoje}], total, placar?}. The late first, then what is due now, then the rest
-   * of today in time order. The bills of the GerencIA stay out (the GerencIA tells its own).
+   * {linhas: [{texto, detalhe?, tom?: atrasado|hoje, tipo}], total, placar?}. The late first, then what is due now, then the
+   * rest of today in time order. The bills of the GerencIA stay out (the GerencIA tells its own). 1.127.0 (the owner: "faltou
+   * ícones… o ícone da lista de compras, ícone do remédio"): tipo is what the line is (remedio, rotina, conta, manutencao,
+   * evento), for the icon there.
    */
   async _agora(a, ctx, now) {
     const ix = this.index(now);
@@ -806,13 +808,16 @@ export class Ferramentas {
     const itens = [];
     const de = (w) => (w ? ` · ${w}` : "");
     const atraso = (min) => (min >= 60 ? `${Math.floor(min / 60)} h` : `${Math.max(1, min)} min`);
-    const por = (o, texto, detalhe, tom, k = "") => itens.push({ o, k, l: { texto: linha(texto, 90) || "(sem título)", ...(detalhe ? { detalhe } : {}), ...(tom ? { tom } : {}) } });
+    let tipo = "";
+    const por = (o, texto, detalhe, tom, k = "") => itens.push({ o, k, l: { texto: linha(texto, 90) || "(sem título)", ...(detalhe ? { detalhe } : {}), ...(tom ? { tom } : {}), tipo } });
+    tipo = "remedio";
     for (const m of ix.meds || []) {
       if (m.state === "tomado" || m.state === "pulado") continue;
       if (m.state === "atrasado") por(0, m.summary, `atrasado ${atraso(m.late_min)}${de(m.who)}`, "atrasado");
       else if (m.state === "agora") por(1, m.summary, `agora${de(m.who)}`, "hoje");
       else por(3, m.summary, `${m.time ? `às ${m.time}` : "hoje"}${de(m.who)}`, "", m.time || "99");
     }
+    tipo = "rotina";
     for (const x of ix.routines || []) {
       if (x.done) continue;
       const quando = x.time || (periodInfo(x.period) ? periodInfo(x.period).when : "");
@@ -820,18 +825,21 @@ export class Ferramentas {
       else if (x.late > 0) por(0, x.summary, `atrasada ${plural(x.late, "dia", "dias")}${de(x.who)}`, "atrasado");
       else por(3, x.summary, `${quando ? `rotina · ${quando}` : "rotina"}${de(x.who)}`, "", x.time || "99");
     }
+    tipo = "conta";
     for (const b of ix.bills || []) {
       if (b.paid) continue;
       const valor = b.value != null ? ` · ${money(b.value)}` : "";
       if (b.overdue) por(0, b.summary, `atrasada${valor}`, "atrasado");
       else if (b.due === hojeYmd) por(1, b.summary, `vence hoje${valor}`, "hoje");
     }
+    tipo = "manutencao";
     if (!ix.away)
       for (const m of ix.maint || []) {
         if (m.state === "vencida") por(0, m.summary, situacaoManut(m), "atrasado");
         else if (m.days === 0) por(1, m.summary, "vence hoje", "hoje");
       }
     const { lista: evs } = await this.eventos(hoje, addDays(hoje, 1));
+    tipo = "evento";
     for (const x of evs) {
       if (parseKind(x.e.description) || x.s >= addDays(hoje, 1).getTime() || Math.max(x.f, x.s + 1) <= now.getTime()) continue;
       const dia = isDay(x.e.start);

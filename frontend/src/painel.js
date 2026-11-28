@@ -9,7 +9,7 @@ import { html, nothing, unsafeSVG, css, repeat } from "../vendor/lit-all.min.js"
 import { ICONS } from "./icons.js";
 import { PERIODS, periodInfo, periodOfHour, periodPassed, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { atSameStart } from "./events.js";
-import { PALETTE, colorById, colorVars, plural, hm, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort } from "./util.js";
+import { PALETTE, colorById, colorVars, plural, hm, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort, WEEKDAYS_SHORT } from "./util.js";
 import { routineSub, partLeft, placeText } from "./models.js";
 import { TODO_COLOR } from "./tasks.js";
 
@@ -17,7 +17,52 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
 const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
 const LONG = 12 * 3600000;
-const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench" };
+const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench", conta: "receipt" };
+
+/**
+ * 1.127.0 (the owner: "no modo Full screen na parte de tarefas uma opção para pesquisa rápida de alguma tarefa, pois pode
+ * ser que ela esteja para período futuro"): the search of Tarefas do dia, over what the screen already has: the models
+ * (rotinas, manutenções, remédios and contas, with the next date of each; a medicine once, at its first time) and the
+ * tasks of the ResolvIA (not done). By the name, without accents. {lista: [{kind, ref, when, time, late}], total} or null
+ * (less than 2 letters).
+ */
+export const BUSCA_MAX = 12;
+export function buscaTarefas(ix, q, max = BUSCA_MAX) {
+  const f = foldText(String(q || "")).trim();
+  if (f.length < 2) return null;
+  const out = [];
+  const meds = new Map();
+  for (const c of (ix && ix.catalog) || []) {
+    if (!foldText(c.summary).includes(f)) continue;
+    const it = { kind: c.kind, ref: c, when: c.next || "", time: c.time || "", late: !!c.late };
+    if (c.kind === "remedio") {
+      const id = `${c.cal}|${foldText(c.summary)}|${foldText(c.who)}|${foldText(c.dose)}`;
+      const m = meds.get(id);
+      if (m && (m.when < it.when || (m.when === it.when && m.time <= it.time))) continue;
+      if (m) out.splice(out.indexOf(m), 1);
+      meds.set(id, it);
+    }
+    out.push(it);
+  }
+  for (const t of (ix && ix.todos && ix.todos.items) || []) {
+    if (t.done || !foldText(t.summary).includes(f)) continue;
+    out.push({ kind: "tarefa", ref: t, when: t.undated || !t.due ? "" : String(t.due).slice(0, 10), time: t.allDay || !t.due ? "" : hm(new Date(t.due)), late: !!t.overdue });
+  }
+  out.sort((a, b) => (a.when || "9999").localeCompare(b.when || "9999") || a.time.localeCompare(b.time) || a.ref.summary.localeCompare(b.ref.summary, "pt-BR"));
+  return { lista: out.slice(0, max), total: out.length };
+}
+
+/** When a found one is: "atrasada", "hoje às 18:00", "amanhã", "qui, 3 dez", "sem data". */
+export function quandoBusca(x, now) {
+  if (!x.when) return "sem data";
+  const d = dayDiff(fromYmd(x.when), now);
+  const at = x.time ? ` às ${x.time}` : "";
+  if (x.late || d < 0) return d === -1 ? "venceu ontem" : d < 0 ? `venceu há ${-d} dias` : `venceu${at || " hoje"}`;
+  if (d === 0) return `hoje${at}`;
+  if (d === 1) return `amanhã${at}`;
+  const day = fromYmd(x.when);
+  return `${WEEKDAYS_SHORT[day.getDay()]}, ${dateShort(day, now)}${at}`;
+}
 const KIND_NAME = { evento: ["compromisso", "compromissos"], remedio: ["remédio", "remédios"], rotina: ["rotina", "rotinas"], tarefa: ["tarefa", "tarefas"], manutencao: ["manutenção", "manutenções"] };
 // where each part of the day ends (the night: midnight, or 05:00 in the small hours)
 const PERIOD_END = { manha: 12, tarde: 18, noite: 24 };
@@ -140,6 +185,7 @@ export function cleanQuadro(q) {
   // 1.124.0: the Placar is a page too (the CorrerIA 1.50.0 sends {placar: true}): this app draws its own
   if (q.placar === true) return { placar: true, titulo: titulo || "Placar", n, de };
   if (!Array.isArray(q.linhas)) return null;
+  const tempo = cleanTempo(q.tempo);
   const linhas = q.linhas
     .filter((l) => l && typeof l === "object")
     .slice(0, 8)
@@ -152,7 +198,27 @@ export function cleanQuadro(q) {
     }))
     .filter((l) => l.nome || l.valor);
   if (!titulo || !linhas.length) return null;
-  return { titulo, linhas, n, de };
+  return { titulo, linhas, n, de, ...(tempo ? { tempo } : {}) };
+}
+
+/**
+ * 1.127.0 (the owner, on the CorrerIA: "deixa com cara de previsão do tempo mesmo"): the weather of the CorrerIA 1.53.0
+ * ({un, agora: {cond, texto, temp?}, dias: [{curto, cond, texto, max?, min?, chuva?}]}), only text and whole numbers;
+ * cond is the condition of the Home Assistant (sunny, rainy…), the icon here. null when it is not that.
+ */
+export const TEMPO_IC = { sunny: "sun", "clear-night": "moon", partlycloudy: "cloud-sun", cloudy: "cloud", fog: "cloud-fog", rainy: "cloud-rain", pouring: "cloud-rain", "lightning-rainy": "cloud-lightning", lightning: "cloud-lightning", snowy: "cloud-snow", "snowy-rainy": "cloud-snow", hail: "cloud-snow", windy: "wind", "windy-variant": "wind", exceptional: "triangle-alert" };
+export function cleanTempo(t) {
+  if (!t || typeof t !== "object" || !t.agora || typeof t.agora !== "object") return null;
+  const txt = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1000 ? Math.round(v) : null);
+  const cond = (c) => (typeof c === "string" && Object.prototype.hasOwnProperty.call(TEMPO_IC, c) ? c : "");
+  const agora = { cond: cond(t.agora.cond), texto: txt(t.agora.texto, 40), temp: num(t.agora.temp) };
+  const dias = (Array.isArray(t.dias) ? t.dias : [])
+    .filter((d) => d && typeof d === "object")
+    .slice(0, 5)
+    .map((d) => ({ curto: txt(d.curto, 8), cond: cond(d.cond), texto: txt(d.texto, 40), max: num(d.max), min: num(d.min), chuva: num(d.chuva) }));
+  if (!agora.texto && agora.temp == null) return null;
+  return { un: txt(t.un, 4) || "°C", agora, dias };
 }
 
 /**
@@ -260,8 +326,31 @@ export const PainelMixin = (Base) =>
     }
 
     /** A list of sensors: the total big, then one line per sensor; with the numbers, a bar each (1.124.0), like the Energy of the Home Assistant. */
+    /** 1.127.0: the Tempo of the CorrerIA as a forecast: now, big, and the days side by side. */
+    _pnTempo(q, bloco) {
+      const t = q.tempo;
+      const g = (n) => (n == null ? "" : `${n}°`);
+      const hoje = t.dias[0] && t.dias[0].curto === "Hoje" ? t.dias[0] : null;
+      return html`<div class="panel pn-quadro pn-tempo" id=${bloco === "meio" ? "quadro-meio" : "quadro"} role="group" aria-label=${q.titulo}>
+        ${this._panelHead(TEMPO_IC[t.agora.cond] || "sun", "accent", q.titulo, "", { extra: this._pnNav(bloco, q) })}
+        <div class="pn-tp-agora">
+          <span class="pn-tp-ic" aria-hidden="true">${icon(TEMPO_IC[t.agora.cond] || "cloud")}</span>
+          <div class="pn-tp-num"><b>${t.agora.temp != null ? html`${t.agora.temp}<small>${t.un}</small>` : "–"}</b><span>${t.agora.texto}</span></div>
+          ${hoje && (hoje.max != null || hoje.min != null)
+            ? html`<div class="pn-tp-hoje"><span aria-label="Máxima">${icon("arrow-up")}${g(hoje.max)}</span><span class="mn" aria-label="Mínima">${icon("arrow-down")}${g(hoje.min)}</span>${hoje.chuva ? html`<span class="ch">${icon("droplet")}${hoje.chuva}%</span>` : nothing}</div>`
+            : nothing}
+        </div>
+        ${t.dias.length > 1
+          ? html`<ul class="pn-tp-dias" style="--n:${t.dias.length}">${t.dias.map(
+              (d) => html`<li class=${d.chuva >= 50 ? "chove" : ""}><span class="d">${d.curto}</span><span class="i" title=${d.texto}>${icon(TEMPO_IC[d.cond] || "cloud")}</span><b>${g(d.max)}</b><span class="mn">${g(d.min)}</span><span class="ch">${d.chuva ? html`${icon("droplet")}${d.chuva}%` : nothing}</span></li>`,
+            )}</ul>`
+          : nothing}
+      </div>`;
+    }
+
     _pnLista(q, bloco) {
       if (!q || q.placar) return nothing;
+      if (q.tempo) return this._pnTempo(q, bloco);
       const nums = q.linhas.filter((l) => typeof l.n === "number");
       const max = nums.length ? Math.max(...nums.map((l) => l.n)) : 0;
       const barras = nums.length >= 1 && max > 0;
@@ -388,8 +477,56 @@ export const PainelMixin = (Base) =>
       const routine = [p.late, p.groups.manha, p.groups.tarde, p.groups.noite, p.groups.dia].some((l) => l.some((x) => x.kind === "rotina"));
       const grp = (ic, label, right = "", cls = "") => html`<div class="pn-grp ${cls}">${icon(ic)}<span>${label}</span>${right ? html`<small>${right}</small>` : nothing}</div>`;
       const rows = (list, late = false) => repeat(list, (x) => this._pnKey(x), (x) => this._pnLine(x, now, { late }));
-      return html`<div class="panel pn-tasks ${p.late.length ? "alert" : ""}" id="tarefas-do-dia">
-        ${this._panelHead("list-checks", "ok", "Tarefas do dia", open ? `${open} para fazer` : "tudo feito")}
+      const busca = this._pnBusca != null;
+      const lupa = html`<button class="pn-busca-bt ${busca ? "on" : ""}" aria-label="Buscar uma tarefa" aria-expanded=${busca ? "true" : "false"} @click=${(e) => this._pnBuscaAbre(e, !busca)}>${icon("search")}</button>`;
+      return html`<div class="panel pn-tasks ${p.late.length && !busca ? "alert" : ""}" id="tarefas-do-dia">
+        ${this._panelHead("list-checks", "ok", "Tarefas do dia", open ? `${open} para fazer` : "tudo feito", { extra: lupa })}
+        ${busca ? this._pnBuscaCorpo(now) : this._pnTasksBody(p, now, parts, open, routine, grp, rows)}
+      </div>`;
+    }
+
+    /** 1.127.0: opens (and puts the keyboard in the field) or closes the search of Tarefas do dia. */
+    _pnBuscaAbre(e, abrir) {
+      if (e) e.stopPropagation();
+      const card = this.renderRoot.querySelector("#tarefas-do-dia");
+      if (abrir && card && card.classList.contains("fechada")) this._toggleFold(card.querySelector(".chores-head")); // a folded card opens with it
+      this._pnBusca = abrir ? "" : null;
+      if (abrir) this.updateComplete.then(() => this.renderRoot.querySelector("#pn-busca-q")?.focus());
+    }
+
+    _pnBuscaCorpo(now) {
+      const r = buscaTarefas({ catalog: this._ix().catalog, todos: this._todos() }, this._pnBusca); // the tasks of the lists this person sees
+      const line = (x) => {
+        const it = x.ref;
+        const sub = [quandoBusca(x, now), x.kind === "tarefa" ? it.listName : it.who, x.kind === "tarefa" ? "ResolvIA" : ""].filter(Boolean).join(" · ");
+        const open = () => (x.kind === "tarefa" ? this._openSheet("todo", { key: it.key }) : this._openIndexItem(it));
+        return html`<div class="pn-line ${x.kind} ${x.late ? "late" : ""}" style=${colorVars(this._pnColor(x), this._dark)}>
+          <span class="pn-ic" aria-hidden="true">${icon(KIND_IC[x.kind] || "calendar")}</span>
+          <button class="pn-tx" @click=${open}><b>${it.summary}</b><small>${sub}</small></button>
+          ${icon("chevron-right")}
+        </div>`;
+      };
+      return html`<form class="pn-busca" role="search" @submit=${(e) => e.preventDefault()}>
+          ${icon("search")}
+          <input id="pn-busca-q" .value=${this._pnBusca} placeholder="Buscar tarefa, rotina ou remédio" autocomplete="off" enterkeyhint="search" aria-label="Buscar tarefa, rotina ou remédio"
+            @input=${(e) => (this._pnBusca = e.target.value)}
+            @keydown=${(e) => {
+              if (e.key !== "Escape") return;
+              e.preventDefault();
+              e.stopPropagation(); // not the Esc of the Tela cheia
+              this._pnBuscaAbre(null, false);
+            }} />
+          <button type="button" class="pn-busca-x" aria-label="Fechar a busca" @click=${(e) => this._pnBuscaAbre(e, false)}>${icon("x")}</button>
+        </form>
+        ${!r
+          ? html`<p class="empty-line pn-busca-dica">Digite parte do nome: acha também as de outros dias.</p>`
+          : r.lista.length
+            ? html`${repeat(r.lista, (x) => x.ref.key || `${x.ref.cal}|${x.ref.uid}`, line)}${r.total > r.lista.length ? html`<p class="empty-line">e mais ${r.total - r.lista.length}: escreva mais do nome.</p>` : nothing}`
+            : html`<p class="empty-line">Nada com «${this._pnBusca.trim()}».</p>`}`;
+    }
+
+    _pnTasksBody(p, now, parts, open, routine, grp, rows) {
+      return html`
         ${routine ? this._renderPartPick() : nothing}
         ${p.late.length ? html`${grp("triangle-alert", "Atrasadas", String(p.late.length), "late")}${rows(p.late, true)}` : nothing}
         ${parts.map((x) => html`${grp(x.icon, x.label, x.now ? `até ${x.end} · ${Math.round(x.left / 60000) === 1 ? "falta" : "faltam"} ${durationLabel(x.left)}` : x.span, x.now ? "cur" : "")}${rows(p.groups[x.id])}`)}
@@ -397,8 +534,7 @@ export const PainelMixin = (Base) =>
         ${p.contas.length
           ? html`${grp("receipt", "Contas a pagar")}${repeat(p.contas, (b) => b.id, (b) => this._pnBill(b, now))}`
           : nothing}
-        ${!open ? html`<p class="empty-line all-done">${icon("circle-check")}Tudo feito hoje.</p>` : nothing}
-      </div>`;
+        ${!open ? html`<p class="empty-line all-done">${icon("circle-check")}Tudo feito hoje.</p>` : nothing}`;
     }
 
     _pnKey(x) {
@@ -1083,6 +1219,183 @@ export const painelStyles = css`
   }
   .pn-tasks .part-pick {
     margin-top: 4px;
+  }
+  /* 1.127.0: the Tempo of the CorrerIA as a forecast */
+  .pn-tp-agora {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 6px;
+  }
+  .pn-tp-ic {
+    flex: none;
+    color: var(--rv-accent-ink, var(--rv-accent));
+  }
+  .pn-tp-ic .i {
+    width: 54px;
+    height: 54px;
+    stroke-width: 1.6;
+  }
+  .pn-tp-num {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+  }
+  .pn-tp-num b {
+    font: 700 46px/0.95 var(--rv-display, inherit);
+    font-variant-numeric: tabular-nums;
+  }
+  .pn-tp-num b small {
+    font-size: 20px;
+    vertical-align: top;
+    color: var(--rv-muted);
+  }
+  .pn-tp-num > span {
+    color: var(--rv-muted);
+    font-size: 15px;
+    margin-top: 2px;
+  }
+  .pn-tp-hoje {
+    flex: none;
+    display: grid;
+    gap: 3px;
+    justify-items: end;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .pn-tp-hoje > span,
+  .pn-tp-dias .ch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .pn-tp-hoje .i {
+    width: 15px;
+    height: 15px;
+  }
+  .pn-tp-hoje .mn,
+  .pn-tp-dias .mn {
+    color: var(--rv-muted);
+  }
+  .pn-tp-hoje .ch,
+  .pn-tp-dias .ch {
+    color: #4a9fe0;
+  }
+  .pn-tp-dias {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--rv-line);
+    display: grid;
+    grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr));
+    gap: 2px;
+  }
+  .pn-tp-dias li {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 4px 0;
+    border-radius: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pn-tp-dias li:first-child {
+    background: color-mix(in srgb, var(--rv-accent) 12%, transparent);
+  }
+  .pn-tp-dias .d {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rv-muted);
+  }
+  .pn-tp-dias .i {
+    width: 24px;
+    height: 24px;
+    color: var(--rv-accent-ink, var(--rv-accent));
+  }
+  .pn-tp-dias li.chove .i {
+    color: #4a9fe0;
+  }
+  .pn-tp-dias .ch {
+    font-size: 12px;
+    min-height: 15px;
+  }
+  .pn-tp-dias .ch .i {
+    width: 11px;
+    height: 11px;
+    color: inherit;
+  }
+  /* 1.127.0: the search of Tarefas do dia: the lupa in the head, the field, the found ones (a tap opens the sheet) */
+  .pn-busca-bt {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    margin-left: 8px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--rv-line);
+    background: transparent;
+    color: var(--rv-text);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pn-busca-bt .i {
+    width: 19px;
+    height: 19px;
+  }
+  .pn-busca-bt.on {
+    background: var(--rv-accent);
+    border-color: var(--rv-accent);
+    color: var(--rv-on-accent, #fff);
+  }
+  .pn-busca {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 50px;
+    margin: 4px 0 8px;
+    padding: 0 6px 0 14px;
+    border: 1px solid var(--rv-line);
+    border-radius: 14px;
+    background: var(--rv-field, transparent);
+  }
+  .pn-busca > .i {
+    flex: none;
+    width: 19px;
+    height: 19px;
+    color: var(--rv-muted);
+  }
+  .pn-busca input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--rv-text);
+    font: inherit;
+    font-size: 16px;
+  }
+  .pn-busca-x {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--rv-muted);
+    cursor: pointer;
+  }
+  .pn-busca-x .i {
+    width: 18px;
+    height: 18px;
+  }
+  .pn-tasks .pn-line > .i:last-child {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--rv-muted);
   }
   @media (min-width: 1100px) {
     /* each column goes down on its own; the sheet fits the screen (1.93.0) */

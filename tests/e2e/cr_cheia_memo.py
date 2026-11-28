@@ -239,6 +239,13 @@ async def main():
         await meio.screenshot(path=f"{SP}/shots/crcheiamemo-bloco-meio.png")
         alturas = await A.evaluate("[...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#quadro-meio .pn-qd > .pn-qd-bar')].map((d) => d.getBoundingClientRect().height >= d.querySelector('dd').getBoundingClientRect().height)")
         check(alturas == [True, True], f"cada linha com a altura do texto ({alturas})")
+        # 1.127.0: o Tempo do CorrerIA 1.53.0 com cara de previsão
+        await A.evaluate("""postMessage({blocos: {meio: null, esquerda: {titulo: 'Tempo', n: 1, de: 1, linhas: [{nome: 'Agora', valor: 'Nublado · 20 °C', destaque: true}],
+            tempo: {un: '°C', agora: {cond: 'cloudy', texto: 'Nublado', temp: 20}, dias: [{curto: 'Hoje', cond: 'rainy', texto: 'Chuva', max: 20, min: 18, chuva: 65},
+              {curto: 'Dom', cond: 'cloudy', texto: 'Nublado', max: 22, min: 19, chuva: 65}, {curto: 'Seg', cond: 'sunny', texto: 'Sol', max: 24, min: 21, chuva: 15}]}}}}, location.origin)"""); await A.wait_for_timeout(300)
+        tp = a.locator("#quadro.pn-tempo")
+        check(await tp.count() == 1 and await a.locator("#quadro .pn-tp-dias li").count() == 3, "o Tempo como previsão, os dias lado a lado")
+        await tp.screenshot(path=f"{SP}/shots/crcheiamemo-tempo.png")
         await A.evaluate("postMessage({blocos: null}, location.origin)"); await A.wait_for_timeout(300)
         check(await a.locator("#quadro-meio").count() == 0, "o Quadro desligado no CorrerIA: o painel de sempre")
         # 1.125.0: a linha de pedido rápido (o CorrerIA 1.51.0 diz pedir: true), entre o título e o relógio
@@ -268,6 +275,26 @@ async def main():
         check(await A.evaluate("window.__dados.some((d) => d.painel === 'conversa')") and await a.locator(".pn-resp").count() == 0, "Abrir na Conversa abre e fecha a resposta")
         await A.evaluate("postMessage({conversa: {aberta: false, pedir: false}}, location.origin)"); await A.wait_for_timeout(300)
         check(await a.locator(".pn-pedir").count() == 0, "a IA desligada no CorrerIA: a linha sai")
+        # 1.127.0: a busca das Tarefas do dia: acha também o que é de outro dia, e o toque abre a ficha
+        alvo = await a.evaluate("(el) => { const c = (el._ix().catalog || []).filter((x) => x.kind !== 'remedio').sort((x, y) => y.next.localeCompare(x.next))[0]; return c ? [c.summary, c.next] : null; }")
+        check(alvo is not None, f"há o que buscar ({alvo})")
+        lupa = a.locator("#tarefas-do-dia .pn-busca-bt")
+        check(await lupa.count() == 1 and await a.locator("#pn-busca-q").count() == 0, "a lupa no alto das Tarefas do dia")
+        await lupa.click(); await A.wait_for_timeout(200)
+        check(await a.evaluate("(el) => el.renderRoot.activeElement && el.renderRoot.activeElement.id") == "pn-busca-q", "abre com o teclado no campo")
+        check("Digite parte do nome" in await a.locator("#tarefas-do-dia").inner_text(), "antes de escrever, a dica")
+        await a.locator("#pn-busca-q").fill(alvo[0][:5]); await A.wait_for_timeout(200)
+        achados = [t.split("\n")[0] for t in await a.locator("#tarefas-do-dia .pn-line .pn-tx").all_inner_texts()]
+        check(alvo[0] in achados, f"achou «{alvo[0]}» ({achados})")
+        await A.screenshot(path=f"{SP}/shots/crcheiamemo-busca.png")
+        await a.locator("#pn-busca-q").fill("zzqq nada"); await A.wait_for_timeout(200)
+        check("Nada com «zzqq nada»." in await a.locator("#tarefas-do-dia").inner_text(), "sem nada, diz")
+        await a.locator("#pn-busca-q").fill(alvo[0][:5]); await A.wait_for_timeout(200)
+        await a.locator("#tarefas-do-dia .pn-line .pn-tx", has_text=alvo[0]).first.click(); await A.wait_for_timeout(400)
+        check(await a.locator(".sheet").count() >= 1 and alvo[0] in await a.locator(".sheet").first.inner_text(), "o toque abre a ficha")
+        await A.keyboard.press("Escape"); await A.wait_for_timeout(300)
+        await a.locator("#pn-busca-q").press("Escape"); await A.wait_for_timeout(200)
+        check(await a.locator("#pn-busca-q").count() == 0 and await A.evaluate(FULL), "o Esc fecha a busca, não a tela cheia")
         await A.evaluate("postMessage({conversa: {aberta: true}}, location.origin)"); await A.wait_for_timeout(300)
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-painel-conversa.png")
         await ctx.close()
