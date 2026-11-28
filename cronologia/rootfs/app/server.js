@@ -958,7 +958,7 @@ async function handleTools(req, res) {
   const nome = String(body.nome || "");
   try {
     const out = await ferramentas.chamar(nome, body.argumentos, { pessoa: body.pessoa, cliente: body.cliente, anexo: body.anexo && typeof body.anexo === "object" ? body.anexo : null });
-    correria.used(body.cliente, nome);
+    if (nome !== "agora") correria.used(body.cliente, nome); // 1.126.0: the Agora of the CorrerIA asks every minute: not a use
     return sendJson(res, 200, { texto: out.texto });
   } catch (err) {
     if (err.status === 400 || err.status === 404) return sendJson(res, err.status, { erro: err.message });

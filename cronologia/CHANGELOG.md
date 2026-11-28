@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.126.0
+
+- **No Agora do CorrerIA** (1.52.0 ou mais novo): o CronologIA aparece em **Hoje nos apps** com o que precisa de atenção. Primeiro os remédios e as rotinas atrasados, as contas atrasadas e a manutenção vencida, em vermelho. Depois o remédio da hora e a conta que vence hoje, e por fim o resto do dia: os compromissos que ainda vêm e as rotinas que faltam. O **Placar** da semana também aparece lá.
+
 ## 1.125.0
 
 - **Pedir algo, na Tela cheia dentro do CorrerIA** (1.51.0 ou mais novo): no alto do painel, entre a data e o relógio, a linha **Pedir algo…**. O pedido («liga a luz da sala») vai para a Conversa do CorrerIA sem abri-la; a resposta aparece embaixo da linha, com **Sim** e **Não** quando a IA espera a confirmação, **Abrir na Conversa** e o X.

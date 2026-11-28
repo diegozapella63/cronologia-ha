@@ -390,7 +390,17 @@ export const FERRAMENTAS = [
     descricao: "Salva um backup do CronologIA na pasta share do Home Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.",
     entrada: obj({}),
   },
+  {
+    nome: "agora",
+    titulo: "O que vale agora",
+    grava: false,
+    descricao:
+      "Em poucas linhas, o que precisa de atenção agora: os remédios atrasados e os da hora, as rotinas de hoje que faltam, as contas atrasadas ou que vencem hoje, a manutenção vencida e os compromissos que ainda vêm hoje, as atrasadas primeiro; e o placar. Para os detalhes e os ids, use cronologia_resumo.",
+    entrada: obj({}),
+  },
 ];
+// 1.126.0: the lines of the tool agora (the Agora of the CorrerIA shows them)
+const AGORA_MAX = 8;
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 
 export const lista = () => FERRAMENTAS.map((f) => ({ ...f, apaga: !!f.apaga }));
@@ -781,6 +791,61 @@ export class Ferramentas {
     const tirar = a.tirar_da_lista !== false && prev.canDelete;
     const r = await this.home.bring({ entity_id: l.id, calendar: cal.id, uids: itens.map((i) => i.uid), remove: tirar });
     return `${plural(r.created, "rotina criada", "rotinas criadas")} em ${cal.nome}, de ${l.nome}${r.removed ? " (tiradas da lista)" : " (as tarefas continuam na lista)"}: ${itens.map((i) => i.summary).join("; ")}.`;
+  }
+
+  /**
+   * 1.126.0 (the owner, on the CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria
+   * vire uma centralzinha de infos"): what needs attention now, in short lines for the Agora of the CorrerIA:
+   * {linhas: [{texto, detalhe?, tom?: atrasado|hoje}], total, placar?}. The late first, then what is due now, then the rest
+   * of today in time order. The bills of the GerencIA stay out (the GerencIA tells its own).
+   */
+  async _agora(a, ctx, now) {
+    const ix = this.index(now);
+    const hoje = startOfDay(now);
+    const hojeYmd = ymd(hoje);
+    const itens = [];
+    const de = (w) => (w ? ` · ${w}` : "");
+    const atraso = (min) => (min >= 60 ? `${Math.floor(min / 60)} h` : `${Math.max(1, min)} min`);
+    const por = (o, texto, detalhe, tom, k = "") => itens.push({ o, k, l: { texto: linha(texto, 90) || "(sem título)", ...(detalhe ? { detalhe } : {}), ...(tom ? { tom } : {}) } });
+    for (const m of ix.meds || []) {
+      if (m.state === "tomado" || m.state === "pulado") continue;
+      if (m.state === "atrasado") por(0, m.summary, `atrasado ${atraso(m.late_min)}${de(m.who)}`, "atrasado");
+      else if (m.state === "agora") por(1, m.summary, `agora${de(m.who)}`, "hoje");
+      else por(3, m.summary, `${m.time ? `às ${m.time}` : "hoje"}${de(m.who)}`, "", m.time || "99");
+    }
+    for (const x of ix.routines || []) {
+      if (x.done) continue;
+      const quando = x.time || (periodInfo(x.period) ? periodInfo(x.period).when : "");
+      if (x.yesterday) por(0, x.summary, `de ontem${de(x.who)}`, "atrasado");
+      else if (x.late > 0) por(0, x.summary, `atrasada ${plural(x.late, "dia", "dias")}${de(x.who)}`, "atrasado");
+      else por(3, x.summary, `${quando ? `rotina · ${quando}` : "rotina"}${de(x.who)}`, "", x.time || "99");
+    }
+    for (const b of ix.bills || []) {
+      if (b.paid) continue;
+      const valor = b.value != null ? ` · ${money(b.value)}` : "";
+      if (b.overdue) por(0, b.summary, `atrasada${valor}`, "atrasado");
+      else if (b.due === hojeYmd) por(1, b.summary, `vence hoje${valor}`, "hoje");
+    }
+    if (!ix.away)
+      for (const m of ix.maint || []) {
+        if (m.state === "vencida") por(0, m.summary, situacaoManut(m), "atrasado");
+        else if (m.days === 0) por(1, m.summary, "vence hoje", "hoje");
+      }
+    const { lista: evs } = await this.eventos(hoje, addDays(hoje, 1));
+    for (const x of evs) {
+      if (parseKind(x.e.description) || x.s >= addDays(hoje, 1).getTime() || Math.max(x.f, x.s + 1) <= now.getTime()) continue;
+      const dia = isDay(x.e.start);
+      por(2, x.e.summary, dia ? "o dia todo" : x.s <= now.getTime() ? `agora, até ${hm(new Date(x.f))}` : `às ${hm(new Date(x.s))}`, "", dia ? "" : hm(new Date(x.s)));
+    }
+    itens.sort((p, q) => p.o - q.o || String(p.k).localeCompare(String(q.k)));
+    const out = { linhas: itens.slice(0, AGORA_MAX).map((i) => i.l), total: itens.length };
+    if (this.placarOn()) {
+      const s = this.home.scoreIndex(now.getTime());
+      out.placar = { periodo: { nome: s.current.label }, pontos: Object.fromEntries(s.rows.map((r) => [r.name, r.points])), lider: s.leader || (s.rows.some((r) => r.points) ? "empate" : "ninguém pontuou") };
+      const premio = s.current.reward || Object.entries(s.current.prizes || {}).map(([n, t]) => `${n}: ${t}`).join(" · ");
+      if (premio) out.placar.premio = premio;
+    }
+    return json(out);
   }
 
   async _fazer_backup() {

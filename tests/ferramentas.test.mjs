@@ -154,7 +154,7 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
       assert.equal(typeof t.apaga, "boolean");
     }
     assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "mudar_extrato", "demeritos", "pessoas"]);
-    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes"]);
+    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "agora"]);
     assert.equal(FERRAMENTAS[0].nome, "resumo");
     assert.match(INSTRUCOES, /cronologia_resumo/);
     assert.match(INSTRUCOES, /AAAA-MM-DD/);
@@ -1254,3 +1254,38 @@ describe("1.123.0: what only the screen did", () => {
     assert.equal((await s.call("fazer_backup")).texto, "Backup salvo em share/cronologia/cronologia-2026.zip.");
   });
 });
+
+describe("1.126.0: agora, for the Agora of the CorrerIA", () => {
+  it("the late first, then what is due now, then the rest of today; and the placar", async () => {
+    const { read, f } = setup();
+    assert.ok(FERRAMENTAS.some((x) => x.nome === "agora" && !x.grava));
+    const r = await read("agora");
+    assert.deepEqual(r.linhas.slice(0, 2), [
+      { texto: "Vitamina D", detalhe: "atrasado 6 h · Beto", tom: "atrasado" },
+      { texto: "Trocar o filtro", detalhe: "vencida há 3 dias", tom: "atrasado" },
+    ]);
+    const textos = r.linhas.map((l) => l.texto);
+    assert.ok(textos.includes("Pilates") && textos.includes("Tirar o lixo"), textos.join(", "));
+    assert.ok(!textos.includes("Natação") && !textos.includes("Dentista") && !textos.includes("Internet"), "what ended, tomorrow and a bill not due today stay out");
+    assert.deepEqual(r.linhas.find((l) => l.texto === "Pilates"), { texto: "Pilates", detalhe: "às 18:00" });
+    assert.equal(r.linhas.find((l) => l.texto === "Tirar o lixo").detalhe, "rotina · Ana");
+    assert.ok(textos.indexOf("Pilates") < textos.indexOf("Tirar o lixo"), "the appointments before the routines of the day");
+    assert.equal(r.total, r.linhas.length);
+    assert.deepEqual(Object.keys(r.placar.pontos), ["Ana", "Beto"]);
+    assert.equal(r.placar.lider, "ninguém pontuou");
+    // a bill due today and the medicine of the hour
+    mock.timers.setTime(at(2026, 11, 4, 8, 5).getTime());
+    const h = await read("agora");
+    assert.deepEqual(h.linhas.find((l) => l.texto === "Internet"), { texto: "Internet", detalhe: "vence hoje · R$ 119,90", tom: "hoje" });
+    mock.timers.setTime(at(2026, 11, 2, 8, 5).getTime());
+    assert.deepEqual((await read("agora")).linhas.find((l) => l.texto === "Vitamina D"), { texto: "Vitamina D", detalhe: "agora · Beto", tom: "hoje" });
+    mock.timers.setTime(at(2026, 11, 2, 7, 30).getTime());
+    const cedo = (await read("agora")).linhas;
+    assert.deepEqual(cedo.find((l) => l.texto === "Vitamina D"), { texto: "Vitamina D", detalhe: "às 08:00 · Beto" });
+    assert.deepEqual(cedo.find((l) => l.texto === "Natação"), { texto: "Natação", detalhe: "agora, até 08:00" });
+    // without the placar, no placar
+    f.store.setApp({ score: { enabled: false } });
+    assert.equal((await read("agora")).placar, undefined);
+  });
+});
+

@@ -73,13 +73,24 @@ describe("CorrerIA: the switch, the file and the key", () => {
       "pessoas",
       "levar_para_resolvia",
       "trazer_tarefas",
-      "fazer_backup"]);
+      "fazer_backup",
+      "agora"]);
     assert.equal((await get("errada")).status, 401);
     const none = await fetch(stack.url + ROUTE);
     assert.equal(none.status, 401);
     assert.match((await none.json()).erro, /Chave inválida ou CorrerIA desligado/);
     assert.equal((await post({ nome: "resumo" }, "errada")).status, 401);
     assert.equal((await fetch(stack.url + ROUTE, { method: "PUT", headers: { authorization: `Bearer ${key}` } })).status, 405);
+  });
+
+  it("agora (1.126.0): the short lines for the Agora of the CorrerIA, not counted as a use", async () => {
+    const r = await tool("agora");
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const j = JSON.parse(r.body.texto);
+    assert.ok(j.linhas.some((l) => l.texto === "Limpar o ar-condicionado" && l.tom === "atrasado"), JSON.stringify(j.linhas));
+    assert.deepEqual(j.placar.pontos, { Ana: 0, Beto: 0 });
+    await new Promise((ok) => setTimeout(ok, 300));
+    assert.equal(h.latest.correria.ultimo, null);
   });
 
   it("resumo: today's doses, chores, bills and maintenance with the ids", async () => {
