@@ -76,7 +76,11 @@ async def main():
         await ia.uncheck()
         await wait_for(lambda: not has("sensor.cronologia_ia_hoje"), "Usar IA off: the AI sensor is removed")
         check(has("sensor.cronologia_remedios_hoje"), "the other sensors stay")
-        rows = [t.split("\n")[0] for t in await panel.locator(":scope > .sub-op > .sensor-list .sensor-row > code").all_inner_texts()]
+        for _ in range(50):  # the screen hears the option a moment after Home Assistant loses the sensor
+            rows = [t.split("\n")[0] for t in await panel.locator(":scope > .sub-op > .sensor-list .sensor-row > code").all_inner_texts()]
+            if "sensor.cronologia_ia_hoje" not in rows:
+                break
+            await A.wait_for_timeout(100)
         check("sensor.cronologia_ia_hoje" not in rows and len(rows) == 6, f"and out of the list ({rows})")
         await ia.check()
         await wait_for(lambda: has("sensor.cronologia_ia_hoje"), "Usar IA on again: it comes back")
