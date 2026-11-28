@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf } from "../_lit.mjs";
-import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro } from "../../frontend/src/painel.js";
+import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos } from "../../frontend/src/painel.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -200,6 +200,73 @@ describe("the panel on the screen", () => {
     assert.ok(h.indexOf("pn-quadro") < h.indexOf("pn-col pn-day"), "in the left column, after Depois");
     app._embedChat = false;
     assert.doesNotMatch(render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html, /pn-quadro/, "only inside the CorrerIA");
+  });
+  it("1.124.0: the two blocks of the CorrerIA: the Placar on the left, a list with bars in the middle, the arrows", () => {
+    const app = new App();
+    app._embedChat = true;
+    const placar = html`<div class="panel" id="placar-x">Placar de sempre</div>`;
+    const painel = () => render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing, placar })).html;
+    let h = painel();
+    assert.match(h, /placar-x/, "nothing came yet: the panel of always, the Placar in the middle");
+    app._renderPlacarNow = (nav) => html`<div class="panel" id="placar-agora">Placar${nav}</div>`;
+    app._blocos = cleanBlocos({
+      esquerda: { placar: true, titulo: "Placar", n: 1, de: 2 },
+      meio: { titulo: "Energia agora", n: 2, de: 2, linhas: [{ nome: "Agora", valor: "1,29 kW", destaque: true, n: 5 }, { nome: "Chuveiro", valor: "1,20 kW", n: 1200 }, { nome: "Geladeira", valor: "92 W", n: 92 }] },
+    });
+    h = painel();
+    const dia = h.indexOf("pn-col pn-day");
+    assert.ok(h.indexOf("placar-agora") > 0 && h.indexOf("placar-agora") < dia, "the Placar in the left block");
+    assert.ok(h.indexOf('id="quadro-meio"') > dia, "the energy in the middle block");
+    assert.doesNotMatch(h, /placar-x/, "the Placar of always is not drawn again");
+    assert.match(h, /class="pn-qd barras"/);
+    assert.match(h, /width:100%;background:#3CCBDA/, "the biggest, the whole bar, in the first color");
+    assert.match(h, /width:8%;background:#FFA23E/, "92 of 1200");
+    assert.match(h, /<div class="big"><dt[^>]*>Agora/, "the total without a bar");
+    assert.match(text(h), /Placar[\s\S]*1 de 2[\s\S]*Energia agora[\s\S]*2 de 2/);
+    assert.equal((h.match(/aria-label="Próxima lista"/g) || []).length, 2, "the arrows in both");
+    // the arrows tell the page around which block and where to go
+    const enviados = [];
+    const antes = globalThis.window.parent;
+    const semLocal = !("location" in globalThis);
+    if (semLocal) globalThis.location = { origin: "http://casa" };
+    globalThis.window.parent = { postMessage: (m) => enviados.push(m) };
+    try {
+      const nav = app._pnNav("meio", { n: 2, de: 2 });
+      const fns = nav.values.filter((v) => typeof v === "function");
+      let parou = 0;
+      fns.forEach((f) => f({ stopPropagation: () => (parou += 1) }));
+      assert.deepEqual(enviados, [{ painel: "quadro", bloco: "meio", passo: -1 }, { painel: "quadro", bloco: "meio", passo: 1 }]);
+      assert.equal(parou, 2, "the arrow does not fold the card");
+      globalThis.window.parent = { postMessage: () => { throw new Error("fechou"); } };
+      fns[0]({ stopPropagation: () => {} });
+    } finally {
+      globalThis.window.parent = antes;
+      if (semLocal) delete globalThis.location;
+    }
+    assert.equal(app._pnNav("meio", { n: 1, de: 1 }), nothing, "one list: no arrows");
+    // a block with nothing now, the Quadro off there (null: the panel of always), a list without numbers (no bars)
+    app._blocos = { esquerda: null, meio: null };
+    h = painel();
+    assert.doesNotMatch(h, /placar-x|placar-agora|pn-quadro/);
+    app._blocos = cleanBlocos(null);
+    h = painel();
+    assert.match(h, /placar-x/);
+    assert.doesNotMatch(h, /pn-quadro/);
+    app._blocos = cleanBlocos({ esquerda: { titulo: "Rede", linhas: [{ nome: "CPU", valor: "20%" }, { nome: "Porta", valor: "fechada" }] } });
+    h = painel();
+    assert.match(h, /class="pn-qd "/, "without numbers, no bars");
+    assert.doesNotMatch(h, /pn-qd-t/);
+    assert.equal(app._pnLista(null, "esquerda"), nothing);
+    assert.equal(app._pnLista({ placar: true }, "esquerda"), nothing);
+    app._blocos = { esquerda: null, meio: null };
+    assert.equal(app._pnQuadro(), nothing, "the left block with nothing now");
+  });
+  it("cleanQuadro and cleanBlocos: the Placar as a page, the number of the bars (1.124.0)", () => {
+    assert.deepEqual(cleanQuadro({ placar: true, n: 2, de: 3 }), { placar: true, titulo: "Placar", n: 2, de: 3 });
+    const q = cleanQuadro({ titulo: "E", linhas: [{ nome: "Agora", valor: "1", destaque: true, n: 9 }, { nome: "a", valor: "1", n: 3 }, { nome: "b", valor: "1", n: -1 }, { nome: "c", valor: "1", n: "4" }, { nome: "d", valor: "1", n: Infinity }] });
+    assert.deepEqual(q.linhas.map((l) => l.n), [undefined, 3, undefined, undefined, undefined], "only a number, never negative, never on the total");
+    assert.equal(cleanBlocos("x"), null);
+    assert.deepEqual(cleanBlocos({ esquerda: { placar: true }, meio: "x" }), { esquerda: { placar: true, titulo: "Placar", n: 1, de: 1 }, meio: null });
   });
   it("cleanQuadro: only text, a few lines; nothing to show is null (1.121.0)", () => {
     assert.equal(cleanQuadro(null), null);

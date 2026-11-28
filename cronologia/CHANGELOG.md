@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.124.0
+
+- **Dois blocos na Tela cheia, dentro do CorrerIA** (1.50.0 ou mais novo): embaixo, à esquerda, e no lugar do Placar, cada um com as listas que o CorrerIA manda. O **Placar** é uma delas: pode trocar com a Energia agora no meio ou ir para a esquerda.
+- **Setas ‹ ›** no alto de cada bloco, para a lista anterior ou a próxima.
+- **Barras** em cada linha da energia, do tamanho do consumo, cada uma numa cor.
+- Fora do CorrerIA, ou com o quadro desligado lá, o painel é o de sempre.
+
 ## 1.123.1
 
 - **Com a IA desligada, o sensor de IA sai**: o `sensor.cronologia_ia_hoje` some da lista dos Sensores e do Home Assistant; volta ao ligar a IA.

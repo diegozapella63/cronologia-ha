@@ -22,7 +22,7 @@ import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, per
 import { RewardsMixin } from "./rewards.js";
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
-import { cleanQuadro, PainelMixin, painelStyles } from "./painel.js";
+import { cleanBlocos, cleanQuadro, PainelMixin, painelStyles } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
 import { aboutPage, aboutStyles } from "./about.js";
 import { timeField, dateField, dateText } from "./whenpick.js";
@@ -201,6 +201,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     _full: { state: true },
     _conv: { state: true },
     _quadro: { state: true },
+    _blocos: { state: true },
     api: { attribute: false },
     env: { attribute: false },
     _ready: { state: true },
@@ -278,11 +279,16 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     this._conv = null; // {aberta, novidade}: the Conversa of the CorrerIA around, for its button (1.97.0)
     this._embedChat = EMBED_CHAT;
     this._quadro = null; // 1.121.0: {titulo, linhas: [{nome, valor, destaque}], n, de}: what the CorrerIA shows in the panel now
+    // 1.124.0: the two blocks of the CorrerIA 1.50.0 ({esquerda, meio}); undefined: nothing came (the panel of always)
+    this._blocos = undefined;
+    this._placarDito = undefined; // what the CorrerIA was told about the Placar (can it be one of its lists)
     this._onSlotResize = () => this._tellChatSlot && this._tellChatSlot();
     this._onParentMsg = (ev) => {
       if (!EMBED_CHAT || ev.origin !== location.origin || ev.source !== window.parent) return;
       // 1.121.0: the Quadro de sensores of the CorrerIA 1.47.0 ({quadro: {titulo, linhas, n, de}}; null takes the card away)
       if (ev.data && typeof ev.data === "object" && "quadro" in ev.data) this._quadro = cleanQuadro(ev.data.quadro);
+      // (not its own {painel: "pronto", blocos: 2}, which comes back when there is no page around)
+      if (ev.data && typeof ev.data === "object" && "blocos" in ev.data && !("painel" in ev.data)) this._blocos = cleanBlocos(ev.data.blocos);
       const c = ev.data && ev.data.conversa;
       if (!c || typeof c !== "object") return;
       const now = { aberta: !!c.aberta, novidade: !!c.novidade };
@@ -314,7 +320,8 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     window.addEventListener("keydown", this._onKey);
     window.addEventListener("message", this._onParentMsg);
     window.addEventListener("resize", this._onSlotResize);
-    if (EMBED_CHAT) this._tellParent("pronto"); // the CorrerIA tells back whether its Conversa is open
+    // the CorrerIA tells back whether its Conversa is open; 1.124.0: this panel has the two blocks, and whether the Placar shows
+    if (EMBED_CHAT) this._tellParent("pronto", { blocos: 2, placar: this._placarAqui() });
     // 1.109.1: /app/<slug>/mais/rotinas (the link of a round of the CorrerIA): the panel of the Home Assistant passes the rest
     // of the address by message, also to a screen that was already open
     if (!EMBED) {
@@ -361,9 +368,9 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
   }
 
   /** 1.97.0: to the CorrerIA around (?painel=1&conversa=1): "conversa" (open or close its Conversa) or "sair". */
-  _tellParent(acao) {
+  _tellParent(acao, extra = {}) {
     try {
-      window.parent.postMessage({ painel: acao }, location.origin);
+      window.parent.postMessage({ painel: acao, ...extra }, location.origin);
     } catch {
       /* nothing around */
     }
@@ -528,6 +535,15 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     this.toggleAttribute("full", this._fullOn());
     // 1.97.0: inside the CorrerIA, where its Conversa goes (after the layout of this render)
     if (this._embedChat) requestAnimationFrame(() => this._tellChatSlot());
+    // 1.124.0: the Placar can be a list of a block of the CorrerIA only when it has something to show (the scoreboard on,
+    // and Na tela cheia da Agora): it is told when that changes
+    if (this._embedChat && this._started) {
+      const tem = this._placarAqui();
+      if (tem !== this._placarDito) {
+        this._placarDito = tem;
+        this._tellParent("placar", { tem });
+      }
+    }
     // left Agora (a link in a card): the Tela cheia ends there
     if (this._full && !this._embed && this._ready && this._shownView().name !== "now") this._setFull(false, true);
     this._markTabs();

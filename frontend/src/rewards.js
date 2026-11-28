@@ -132,8 +132,8 @@ export const RewardsMixin = (Base) =>
     }
 
     /** Header of a Recompensas section: an icon tile like the Prêmios one, the name and a count. */
-    _panelHead(ic, tone, title, small = "", { cls = "", smallCls = "" } = {}) {
-      return html`<div class="chores-head sec-head ${cls}"><span class="sec-ic ${tone}">${icon(ic)}</span><span class="overline">${title}</span>${small ? html`<small class=${smallCls}>${small}</small>` : nothing}</div>`;
+    _panelHead(ic, tone, title, small = "", { cls = "", smallCls = "", extra = nothing } = {}) {
+      return html`<div class="chores-head sec-head ${cls}"><span class="sec-ic ${tone}">${icon(ic)}</span><span class="overline">${title}</span>${small ? html`<small class=${smallCls}>${small}</small>` : nothing}${extra}</div>`;
     }
 
     /**
@@ -369,15 +369,25 @@ export const RewardsMixin = (Base) =>
      * Agora › Placar (1.90.0): only in the Tela cheia (the screen of the house), with the placar on: the points of the
      * period and who is ahead, the same board as Recompensas.
      */
-    _renderPlacarNow() {
-      if (!(this._fullOn && this._fullOn()) || !this._scoreOn() || !this._placarFullOn()) return nothing;
+    /** 1.124.0: nav, the ‹ › of the block of the CorrerIA when the Placar is one of its lists. */
+    _renderPlacarNow(nav = nothing) {
+      if (!this._placarAqui()) return nothing;
       const s = this._score();
       const total = s.rows.reduce((a, r) => a + r.points, 0);
       return html`<div class="panel board now-board" id="placar-agora">
-        ${this._panelHead("trophy", "gold", "Placar", s.current.label)}
+        ${this._panelHead("trophy", "gold", "Placar", nav === nothing ? s.current.label : "", { extra: nav })}
         ${s.rows.length === 2 ? this._renderDuel(s, total) : this._renderRanking(s)}
         ${this._boardFoot(s, total)}
       </div>`;
+    }
+
+    /** The Placar of the Tela cheia has something to show (1.124.0: the CorrerIA asks before putting it in a block). */
+    _placarAqui() {
+      try {
+        return !!(this._fullOn && this._fullOn()) && this._scoreOn() && this._placarFullOn();
+      } catch {
+        return false; // before the data comes
+      }
     }
 
     _renderDuel(s, total) {

@@ -9,7 +9,7 @@ import { html, nothing, unsafeSVG, css, repeat } from "../vendor/lit-all.min.js"
 import { ICONS } from "./icons.js";
 import { PERIODS, periodInfo, periodOfHour, periodPassed, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { atSameStart } from "./events.js";
-import { colorById, colorVars, plural, hm, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort } from "./util.js";
+import { PALETTE, colorById, colorVars, plural, hm, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort } from "./util.js";
 import { routineSub, partLeft, placeText } from "./models.js";
 import { TODO_COLOR } from "./tasks.js";
 
@@ -132,18 +132,36 @@ export function whatAt(list) {
  * nothing to show.
  */
 export function cleanQuadro(q) {
-  if (!q || typeof q !== "object" || !Array.isArray(q.linhas)) return null;
+  if (!q || typeof q !== "object") return null;
   const txt = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
+  const titulo = txt(q.titulo, 40);
+  const de = Number.isInteger(q.de) && q.de > 0 && q.de <= 20 ? q.de : 1;
+  const n = Number.isInteger(q.n) && q.n > 0 && q.n <= de ? q.n : 1;
+  // 1.124.0: the Placar is a page too (the CorrerIA 1.50.0 sends {placar: true}): this app draws its own
+  if (q.placar === true) return { placar: true, titulo: titulo || "Placar", n, de };
+  if (!Array.isArray(q.linhas)) return null;
   const linhas = q.linhas
     .filter((l) => l && typeof l === "object")
     .slice(0, 8)
-    .map((l) => ({ nome: txt(l.nome, 60), valor: txt(l.valor, 40), destaque: l.destaque === true }))
+    .map((l) => ({
+      nome: txt(l.nome, 60),
+      valor: txt(l.valor, 40),
+      destaque: l.destaque === true,
+      // 1.124.0: the number of the bar (W of the energy, or the same unit in a list of the person)
+      ...(typeof l.n === "number" && Number.isFinite(l.n) && l.n >= 0 && l.destaque !== true ? { n: l.n } : {}),
+    }))
     .filter((l) => l.nome || l.valor);
-  const titulo = txt(q.titulo, 40);
   if (!titulo || !linhas.length) return null;
-  const de = Number.isInteger(q.de) && q.de > 0 && q.de <= 20 ? q.de : 1;
-  const n = Number.isInteger(q.n) && q.n > 0 && q.n <= de ? q.n : 1;
   return { titulo, linhas, n, de };
+}
+
+/**
+ * 1.124.0: the two blocks of the CorrerIA 1.50.0 ({esquerda, meio}, each a page or null); null: the Quadro is off there,
+ * and the panel is the one of always (the Placar in the middle).
+ */
+export function cleanBlocos(b) {
+  if (!b || typeof b !== "object") return null;
+  return { esquerda: cleanQuadro(b.esquerda), meio: cleanQuadro(b.meio) };
 }
 
 export const PainelMixin = (Base) =>
@@ -179,8 +197,8 @@ export const PainelMixin = (Base) =>
       return html`<section class="page now-page full-page painel">
         ${head}
         <div class="full-cols pn-cols ${has ? "three" : "two"}">
-          <div class="pn-col pn-time">${top}${this._pnNow(p, now)}${this._pnHero(p, now)}${this._pnLater(p, now)}${this._pnQuadro()}</div>
-          <div class="pn-col pn-day">${this._pnTasks(p, now)}${placar}</div>
+          <div class="pn-col pn-time">${top}${this._pnNow(p, now)}${this._pnHero(p, now)}${this._pnLater(p, now)}${this._pnBloco("esquerda", placar)}</div>
+          <div class="pn-col pn-day">${this._pnTasks(p, now)}${this._pnBloco("meio", placar)}</div>
           ${chat ? html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>` : has ? html`<div class="full-memo">${memo}</div>` : nothing}
         </div>
       </section>`;
@@ -191,13 +209,57 @@ export const PainelMixin = (Base) =>
      * column with the list of now (the CorrerIA sends it, and changes it from time to time). Nothing sent, no card.
      */
     _pnQuadro() {
-      const q = this._embedChat ? this._quadro : null;
+      return this._pnBloco("esquerda", nothing);
+    }
+
+    /**
+     * 1.124.0 (the owner: "os dois blocos serão totalmente configuráveis, vou poder jogar o energia agora para rolar junto
+     * com o placar"): the block at the bottom of the left column and the one of the middle (where the Placar was), each
+     * with what the CorrerIA sends now. Outside the CorrerIA, or a CorrerIA of before (no blocos), or the Quadro off there:
+     * the panel of always (only the Placar, in the middle).
+     */
+    _pnBloco(bloco, placar) {
+      const meio = bloco === "meio";
+      if (!this._embedChat || this._blocos === undefined) return meio ? placar : this._embedChat ? this._pnLista(this._quadro, "esquerda") : nothing;
+      if (this._blocos === null) return meio ? placar : nothing;
+      const q = this._blocos[bloco];
       if (!q) return nothing;
-      return html`<div class="panel pn-quadro" id="quadro" role="group" aria-label=${q.titulo}>
-        ${this._panelHead("activity", "accent", q.titulo, q.de > 1 ? `${q.n} de ${q.de}` : "")}
-        <dl class="pn-qd">
-          ${q.linhas.map((l) => html`<div class=${l.destaque ? "big" : ""}><dt>${l.nome}</dt><dd>${l.valor}</dd></div>`)}
-        </dl>
+      if (q.placar) return this._renderPlacarNow(this._pnNav(bloco, q));
+      return this._pnLista(q, bloco);
+    }
+
+    /** The ‹ › of a block with more than one list: the CorrerIA goes to the one before or the next. */
+    _pnNav(bloco, q) {
+      if (!q || q.de < 2) return nothing;
+      const go = (passo) => (ev) => {
+        ev.stopPropagation();
+        try {
+          window.parent.postMessage({ painel: "quadro", bloco, passo }, location.origin);
+        } catch {
+          /* nothing around */
+        }
+      };
+      return html`<span class="pn-nav"><small>${q.n} de ${q.de}</small>
+        <button class="pn-nav-bt" aria-label="Lista anterior" title="Lista anterior" @click=${go(-1)}>${icon("chevron-left")}</button>
+        <button class="pn-nav-bt" aria-label="Próxima lista" title="Próxima lista" @click=${go(1)}>${icon("chevron-right")}</button></span>`;
+    }
+
+    /** A list of sensors: the total big, then one line per sensor; with the numbers, a bar each (1.124.0), like the Energy of the Home Assistant. */
+    _pnLista(q, bloco) {
+      if (!q || q.placar) return nothing;
+      const nums = q.linhas.filter((l) => typeof l.n === "number");
+      const max = nums.length ? Math.max(...nums.map((l) => l.n)) : 0;
+      const barras = nums.length >= 1 && max > 0;
+      let k = 0;
+      const cores = ["turquesa", "laranja", "indigo", "coral", "azul", "verde", "rosa", "ouro"].map((id) => PALETTE.find((c) => c.id === id).fill);
+      const linha = (l) => {
+        if (l.destaque || !barras || typeof l.n !== "number") return html`<div class=${l.destaque ? "big" : ""}><dt>${l.nome}</dt><dd>${l.valor}</dd></div>`;
+        const cor = cores[k++ % cores.length];
+        return html`<div class="pn-qd-bar"><dt>${l.nome}</dt><span class="pn-qd-t" aria-hidden="true"><span style="width:${Math.max(2, Math.round((l.n / max) * 100))}%;background:${cor}"></span></span><dd>${l.valor}</dd></div>`;
+      };
+      return html`<div class="panel pn-quadro" id=${bloco === "meio" ? "quadro-meio" : "quadro"} role="group" aria-label=${q.titulo}>
+        ${this._panelHead("activity", "accent", q.titulo, "", { extra: this._pnNav(bloco, q) })}
+        <dl class="pn-qd ${barras ? "barras" : ""}">${q.linhas.map(linha)}</dl>
       </div>`;
     }
 
@@ -523,6 +585,54 @@ export const painelStyles = css`
     font-weight: 700;
     font-size: 20px;
     font-variant-numeric: tabular-nums;
+  }
+  /* 1.124.0: the bars (option 2 of the owner): the name, the bar and the value in one line */
+  .pn-qd > .pn-qd-bar {
+    align-items: center;
+  }
+  .pn-qd > .pn-qd-bar > dt {
+    flex: 1.15 1 0;
+  }
+  .pn-qd-t {
+    flex: 1 1 0;
+    min-width: 40px;
+    height: 10px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--rv-text) 10%, var(--rv-card, transparent));
+  }
+  .pn-qd-t > span {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+  }
+  .pn-qd.barras > div {
+    border-top: 0;
+  }
+  .pn-nav {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .pn-nav small {
+    margin-right: 4px;
+  }
+  .pn-nav-bt {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--rv-line);
+    background: transparent;
+    color: var(--rv-text);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .pn-nav-bt svg {
+    width: 18px;
+    height: 18px;
   }
   .pn-qd > .big dd {
     font-size: 30px;
@@ -906,6 +1016,7 @@ export const painelStyles = css`
     /* the Quadro always at the bottom of its column, whole (Depois gives the room) */
     .painel .pn-col > .panel.pn-quadro {
       margin-top: auto;
+      flex: none; /* 1.124.0: whole, also in the middle column (the Tarefas do dia give the room) */
     }
     .painel .pn-col > .panel:last-child,
     .painel .pn-col > .hero-ev:last-child {
