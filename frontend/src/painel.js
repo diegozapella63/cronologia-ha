@@ -164,6 +164,21 @@ export function cleanBlocos(b) {
   return { esquerda: cleanQuadro(b.esquerda), meio: cleanQuadro(b.meio) };
 }
 
+/**
+ * 1.125.0: what the CorrerIA tells of a quick request ({enviando, texto, resposta, confirmar, erro}); the answer without
+ * the marks of the chat (**, the "- " of the lists), a few lines.
+ */
+export function cleanPedido(p) {
+  if (!p || typeof p !== "object") return null;
+  const txt = (v, max) => String(v == null ? "" : v).slice(0, max);
+  const resposta = txt(p.resposta, 600)
+    .replace(/\*\*?([^*]+)\*\*?/g, "$1")
+    .replace(/^\s*[-•]\s+/gm, "· ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { enviando: p.enviando === true, texto: txt(p.texto, 300), resposta, confirmar: p.confirmar === true && !p.enviando, erro: txt(p.erro, 200).trim() };
+}
+
 export const PainelMixin = (Base) =>
   class extends Base {
     /** The plan of the panel from what the Agora has (the events of yesterday to tomorrow, the index, the bills). */
@@ -505,12 +520,103 @@ export const painelStyles = css`
     font-size: 15px;
   }
   .painel > .brand-head .full-clock {
-    order: 3;
+    order: 4;
     margin: 0;
     font-size: 44px;
   }
+  /* 1.125.0: the quick request, before the clock; the answer opens under it, over the panel */
+  .painel > .brand-head .pn-pedir {
+    order: 3;
+    flex: 0 1 460px;
+    min-width: 240px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 5px 0 14px;
+    border: 1px solid var(--rv-line);
+    border-radius: 999px;
+    background: var(--rv-surface);
+  }
+  .pn-pedir > .i {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--rv-accent);
+  }
+  .pn-pedir input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--rv-text);
+    font: inherit;
+    font-size: 16px;
+  }
+  .pn-pedir-bt {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--rv-accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  .pn-pedir-bt[disabled] {
+    opacity: 0.6;
+  }
+  .pn-pedir-bt .i {
+    width: 18px;
+    height: 18px;
+  }
+  .pn-pedir.ocupado .pn-pedir-bt .i {
+    animation: pn-gira 1s linear infinite;
+  }
+  @keyframes pn-gira {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .pn-resp {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    padding: 12px 14px;
+    border: 1px solid var(--rv-line);
+    border-radius: 16px;
+    background: var(--rv-surface);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  }
+  .pn-resp-t {
+    margin: 0 0 10px;
+    max-height: 10em;
+    overflow-y: auto;
+    white-space: pre-line;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .pn-resp.erro .pn-resp-t {
+    color: var(--rv-late);
+  }
+  .pn-resp-bts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .pn-resp-bts .icon-btn {
+    margin-left: auto;
+  }
   .painel > .brand-head .full-btn {
-    order: 4;
+    order: 5;
     width: 40px;
     height: 40px;
     margin: 0;

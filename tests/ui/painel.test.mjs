@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf } from "../_lit.mjs";
-import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos } from "../../frontend/src/painel.js";
+import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido } from "../../frontend/src/painel.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -267,6 +267,16 @@ describe("the panel on the screen", () => {
     assert.deepEqual(q.linhas.map((l) => l.n), [undefined, 3, undefined, undefined, undefined], "only a number, never negative, never on the total");
     assert.equal(cleanBlocos("x"), null);
     assert.deepEqual(cleanBlocos({ esquerda: { placar: true }, meio: "x" }), { esquerda: { placar: true, titulo: "Placar", n: 1, de: 1 }, meio: null });
+  });
+  it("cleanPedido: the answer of a quick request without the marks of the chat (1.125.0)", () => {
+    assert.equal(cleanPedido(null), null);
+    assert.equal(cleanPedido("x"), null);
+    assert.deepEqual(cleanPedido({ enviando: true, texto: "liga a luz da sala", confirmar: true }), { enviando: true, texto: "liga a luz da sala", resposta: "", confirmar: false, erro: "" }, "no yes while it thinks");
+    const p = cleanPedido({ resposta: "Vou fazer isto:\n- **Ligar** a luz da sala\n\n\n\nResponda *sim*.", confirmar: true, erro: null });
+    assert.equal(p.resposta, "Vou fazer isto:\n· Ligar a luz da sala\n\nResponda sim.");
+    assert.equal(p.confirmar, true);
+    assert.equal(cleanPedido({ resposta: "x".repeat(900) }).resposta.length, 600);
+    assert.equal(cleanPedido({ erro: "  A IA do CorrerIA está desligada.  " }).erro, "A IA do CorrerIA está desligada.");
   });
   it("cleanQuadro: only text, a few lines; nothing to show is null (1.121.0)", () => {
     assert.equal(cleanQuadro(null), null);

@@ -22,7 +22,7 @@ import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, per
 import { RewardsMixin } from "./rewards.js";
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
-import { cleanBlocos, cleanQuadro, PainelMixin, painelStyles } from "./painel.js";
+import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
 import { aboutPage, aboutStyles } from "./about.js";
 import { timeField, dateField, dateText } from "./whenpick.js";
@@ -202,6 +202,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     _conv: { state: true },
     _quadro: { state: true },
     _blocos: { state: true },
+    _pedido: { state: true },
     api: { attribute: false },
     env: { attribute: false },
     _ready: { state: true },
@@ -282,6 +283,8 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     // 1.124.0: the two blocks of the CorrerIA 1.50.0 ({esquerda, meio}); undefined: nothing came (the panel of always)
     this._blocos = undefined;
     this._placarDito = undefined; // what the CorrerIA was told about the Placar (can it be one of its lists)
+    this._pedido = null; // 1.125.0: the quick request of the panel ({texto, enviando, resposta, confirmar, erro})
+    this._pedidoFim = 0;
     this._onSlotResize = () => this._tellChatSlot && this._tellChatSlot();
     this._onParentMsg = (ev) => {
       if (!EMBED_CHAT || ev.origin !== location.origin || ev.source !== window.parent) return;
@@ -289,10 +292,11 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       if (ev.data && typeof ev.data === "object" && "quadro" in ev.data) this._quadro = cleanQuadro(ev.data.quadro);
       // (not its own {painel: "pronto", blocos: 2}, which comes back when there is no page around)
       if (ev.data && typeof ev.data === "object" && "blocos" in ev.data && !("painel" in ev.data)) this._blocos = cleanBlocos(ev.data.blocos);
+      if (ev.data && typeof ev.data === "object" && "pedido" in ev.data && !("painel" in ev.data)) this._setPedido(cleanPedido(ev.data.pedido));
       const c = ev.data && ev.data.conversa;
       if (!c || typeof c !== "object") return;
-      const now = { aberta: !!c.aberta, novidade: !!c.novidade };
-      if (!this._conv || this._conv.aberta !== now.aberta || this._conv.novidade !== now.novidade) this._conv = now;
+      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir };
+      if (!this._conv || this._conv.aberta !== now.aberta || this._conv.novidade !== now.novidade || this._conv.pedir !== now.pedir) this._conv = now;
     };
     this._full = EMBED;
     this._wideMq = window.matchMedia ? window.matchMedia(`(min-width: ${FULL_MIN}px)`) : null;
@@ -2071,11 +2075,61 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
         ? html`<button class="full-btn conv ${c.aberta ? "on" : ""} ${c.novidade ? "novo" : ""}" aria-pressed=${c.aberta ? "true" : "false"} @click=${() => tell("conversa")} aria-label="Conversa" title="Conversa">${icon("message-circle")}</button>
             <button class="full-btn" @click=${() => tell("sair")} aria-label="Sair da tela cheia" title="Sair da tela cheia">${icon("minimize")}</button>`
         : nothing;
-      return html`<div class="title-row">${h1}${on ? html`<span class="full-clock">${hm(new Date(this._now))}</span>` : nothing}${chat}</div>`;
+      // 1.125.0: the quick request (the CorrerIA 1.51.0 says it takes it: pedir), between the title and the clock
+      const pedir = EMBED_CHAT && on && c.pedir ? this._renderPedir() : nothing;
+      return html`<div class="title-row">${h1}${pedir}${on ? html`<span class="full-clock">${hm(new Date(this._now))}</span>` : nothing}${chat}</div>`;
     }
     const label = on ? "Sair da tela cheia" : "Tela cheia";
     // 1.94.0: in the Tela cheia, the clock, big (for the TV)
     return html`<div class="title-row">${h1}${on ? html`<span class="full-clock">${hm(new Date(this._now))}</span>` : nothing}<button class="full-btn" @click=${() => this._setFull(!on)} aria-label=${label} title=${label}>${icon(on ? "minimize" : "maximize")}</button></div>`;
+  }
+
+  /**
+   * 1.125.0 (the owner: "no modo Full screen, algum lugar para eu falar com o chat, tipo uma linha no topo, para que ações
+   * rápidas possam ser feitas sem ter que abrir o chat, exemplo: ligar as luzes da sala"): a line at the top of the panel;
+   * what is written goes to the Conversa of the CorrerIA without opening it, and the answer shows under the line, with Sim
+   * and Não when the AI waits for the yes, Abrir na Conversa and the X.
+   */
+  _renderPedir() {
+    const p = this._pedido;
+    const ocupado = !!(p && p.enviando);
+    const send = (texto) => {
+      texto = String(texto || "").trim().slice(0, 300);
+      if (!texto || ocupado) return;
+      this._tellParent("pedir", { texto });
+      this._setPedido({ enviando: true, texto });
+    };
+    const resp = p && (p.enviando || p.resposta || p.erro)
+      ? html`<div class="pn-resp ${p.erro ? "erro" : ""}" role="status" aria-live="polite">
+          <p class="pn-resp-t">${p.enviando ? "Pensando…" : p.erro || p.resposta}</p>
+          ${p.enviando
+            ? nothing
+            : html`<div class="pn-resp-bts">
+                ${p.confirmar
+                  ? html`<button type="button" class="btn outline sm" @click=${() => send("Não")}>${icon("x")}Não</button><button type="button" class="btn primary sm" @click=${() => send("Sim")}>${icon("check")}Sim</button>`
+                  : nothing}
+                <button type="button" class="btn outline sm" @click=${() => { this._setPedido(null); this._tellParent("conversa"); }}>${icon("message-circle")}Abrir na Conversa</button>
+                <button type="button" class="icon-btn" aria-label="Fechar a resposta" title="Fechar" @click=${() => this._setPedido(null)}>${icon("x")}</button>
+              </div>`}
+        </div>`
+      : nothing;
+    return html`<form class="pn-pedir ${ocupado ? "ocupado" : ""}" role="search" @submit=${(e) => {
+      e.preventDefault();
+      const i = e.currentTarget.querySelector("input");
+      send(i.value);
+      i.value = "";
+    }}>
+      ${icon("sparkles")}<input type="text" enterkeyhint="send" maxlength="300" autocomplete="off" placeholder="Pedir algo…" aria-label="Pedir algo à IA, sem abrir a Conversa" ?disabled=${ocupado} />
+      <button type="submit" class="pn-pedir-bt" aria-label="Enviar" title="Enviar" ?disabled=${ocupado}>${icon(ocupado ? "loader-circle" : "send")}</button>
+      ${resp}
+    </form>`;
+  }
+
+  /** The answer stays until it is closed, waits for the yes, or (an answer only) for 40 seconds. */
+  _setPedido(p) {
+    this._pedido = p;
+    clearTimeout(this._pedidoFim);
+    if (p && !p.enviando && !p.confirmar) this._pedidoFim = setTimeout(() => (this._pedido = null), 40000);
   }
 
   /**
