@@ -333,7 +333,9 @@ describe("data: automatic versions", () => {
     assert.equal(v[1].when, at(2026, 11, 2, 14, 5, 1).getTime());
     assert.deepEqual([v[2].calendars, v[2].points, v[2].checks], [2, 3, 1]);
     assert.deepEqual(listVersions(path.join(dir, "nada")), []);
-    assert.deepEqual(summarize({}), { calendars: 0, points: 0, checks: 0 });
+    assert.deepEqual(summarize({}), { calendars: 0, points: 0, checks: 0, events: 0 });
+    // 1.128.0: the copy of before Começar do zero counts the events it keeps
+    assert.equal(summarize({ events: [{ entity_id: "calendar.casa", events: [{}, {}] }, { entity_id: "calendar.x", events: [{}] }, null] }).events, 3);
   });
   it("the copies the store makes are listed with their time and reason (store.js and data.js agree on the name)", () => {
     mock.timers.enable({ apis: ["setTimeout", "Date"], now: at(2026, 11, 2, 14, 5, 9).getTime() });

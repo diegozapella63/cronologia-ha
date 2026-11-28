@@ -74,7 +74,7 @@ async def main():
         await a.locator("input[aria-label='Usar IA']").uncheck()
         await wait_for(lambda: stored()["app"].get("ai_off") is True, "Usar IA off saved")
         txt = await a.locator("#leitura-ia").inner_text()
-        check("Desligado" in txt and "Verificar de novo" not in txt and await a.locator("#leitura-ia select").count() == 0, "off: the AI panel only shows the switch")
+        check("Leitura por IA, Conversar e Falar." in txt and "Verificar de novo" not in txt and await a.locator("#leitura-ia select").count() == 0, "off: the AI panel only shows the switch")
         await A.screenshot(path=f"{SP}/shots/crai-off.png")
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(400)
         check(await a.locator(".sheet .imp-tiles").count() == 0, "off: Novo has no AI import")

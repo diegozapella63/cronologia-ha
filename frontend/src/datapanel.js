@@ -79,6 +79,32 @@ export const DataMixin = (Base) =>
       });
     }
 
+    /** 1.128.0 (PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões"). */
+    async _openBackups() {
+      this._openSheet("backups", {});
+      await this._loadBackups();
+      if (this._sheet === "backups") this.requestUpdate();
+    }
+
+    _renderBackups() {
+      const b = this._backups;
+      return html`
+        ${this._sheetHead("Backups")}
+        ${!b
+          ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
+          : b.available === false
+            ? html`<div class="imp-error">${icon("circle-alert")}<span>A pasta share não está disponível para o app.</span></div>`
+            : !b.backups || !b.backups.length
+              ? html`<p class="sheet-note top">Ainda não há backups.</p>`
+              : html`<div class="data-list">
+                  ${b.backups.slice(0, 10).map(
+                    (x) => html`<div class="data-item"><div><b>${this._dateTime(x.date)}</b><span title=${x.name}>${size(x.size)} · ${x.name}</span></div>
+                      <button class="btn outline sm" @click=${() => this._confirmRestoreBackup(x)}>${icon("archive-restore")}Restaurar</button></div>`,
+                  )}
+                </div>`}
+      `;
+    }
+
     _confirmRestoreBackup(b) {
       this._openSheet("confirm", {
         title: "Restaurar este backup?",
@@ -96,11 +122,15 @@ export const DataMixin = (Base) =>
       });
     }
 
-    /** Começar do zero: the marks and the placar go (a copy stays in Versões anteriores); the rest stays. */
+    /**
+     * Começar do zero (1.128.0, PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the events of
+     * the calendars that are on here, the marks and the placar go; a copy stays in Versões anteriores, and restoring it
+     * brings the events back.
+     */
     _confirmReset() {
       this._openSheet("confirm", {
         title: "Começar do zero?",
-        text: "Apaga as marcações (Tomei, Paguei, Feito) e o placar: pontos, prêmios e histórico. Os eventos ficam nos calendários; calendários, pessoas, deméritos e preferências continuam. Antes, o app guarda uma cópia em Versões anteriores.",
+        text: "Apaga tudo, menos as configurações: os compromissos, rotinas, remédios e contas dos calendários ligados aqui, as marcações e o placar. Antes, o app guarda uma cópia em Versões anteriores; restaurar traz os eventos de volta.",
         label: "Apagar tudo",
         danger: true,
         run: async () => {
@@ -129,7 +159,7 @@ export const DataMixin = (Base) =>
     _confirmRestoreVersion(v) {
       this._openSheet("confirm", {
         title: "Restaurar esta versão?",
-        text: `Os dados do app voltam a ser os de ${this._dateTime(v.when)}. Antes, o app guarda uma cópia do que existe hoje.`,
+        text: `Os dados do app voltam a ser os de ${this._dateTime(v.when)}.${v.events ? ` ${plural(v.events, "evento volta", "eventos voltam")} aos calendários.` : ""} Antes, o app guarda uma cópia do que existe hoje.`,
         label: "Restaurar",
         run: async () => {
           this._closeSheet();
@@ -155,7 +185,7 @@ export const DataMixin = (Base) =>
               ? html`<p class="sheet-note top">Ainda não há versões anteriores. Elas aparecem depois das primeiras alterações.</p>`
               : html`<div class="data-list">
                   ${f.list.map(
-                    (v) => html`<div class="data-item"><div><b>${this._dateTime(v.when)}</b><span>${plural(v.calendars, "agenda", "agendas")} · ${plural(v.points, "ponto", "pontos")} · ${WHY[v.reason] || "automática"}</span></div>
+                    (v) => html`<div class="data-item"><div><b>${this._dateTime(v.when)}</b><span>${plural(v.calendars, "agenda", "agendas")} · ${plural(v.points, "ponto", "pontos")}${v.events ? html` · ${plural(v.events, "evento", "eventos")}` : nothing} · ${WHY[v.reason] || "automática"}</span></div>
                       <button class="btn outline sm" @click=${() => this._confirmRestoreVersion(v)}>${icon("archive-restore")}Restaurar</button></div>`,
                   )}
                 </div>`}
@@ -181,18 +211,11 @@ export const DataMixin = (Base) =>
         </div>
         <div class="panel">
           ${this._secHead("archive", "Backup na pasta share", html`Cópia completa em <code>share/cronologia</code>. Os backups do Home Assistant também incluem o CronologIA.`)}
-          <div class="btn-row sec-actions">
+          <div class="btn-row sec-actions two">
             <button class="btn primary sm" ?disabled=${this._busy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._busy === "backup" ? "Criando…" : "Criar backup"}</button>
+            <button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>
           </div>
           ${b && b.available === false ? html`<p class="data-note">A pasta share não está disponível para o app.</p>` : nothing}
-          ${b && b.backups && b.backups.length
-            ? html`<div class="data-list">
-                ${b.backups.slice(0, 8).map(
-                  (x) => html`<div class="data-item"><div><b>${this._dateTime(x.date)}</b><span title=${x.name}>${size(x.size)} · ${x.name}</span></div>
-                    <button class="btn outline sm" @click=${() => this._confirmRestoreBackup(x)}>${icon("archive-restore")}Restaurar</button></div>`,
-                )}
-              </div>`
-            : nothing}
         </div>
         <div class="panel" id="importar">
           ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo CronologIA, ou os eventos de um .ics (um convite, outra agenda).")}
@@ -209,8 +232,8 @@ export const DataMixin = (Base) =>
           ${this._secHead("database", "Onde ficam os dados", html`Os eventos ficam nos calendários; os ajustes do app, em <code>/data/cronologia.json</code>, no backup do Home Assistant.`)}
         </div>
         <div class="panel" id="zerar">
-          ${this._secHead("trash", "Começar do zero", "Apaga as marcações (Tomei, Paguei, Feito) e o placar. Os eventos, os calendários, as pessoas e as preferências continuam. Uma cópia fica em Versões anteriores.")}
-          <div class="btn-row sec-actions"><button class="btn outline danger sm" @click=${() => this._confirmReset()}>${icon("trash")}Apagar tudo</button></div>
+          ${this._secHead("trash", "Começar do zero", "Apaga tudo, menos as configurações: os eventos dos calendários ligados aqui, as marcações e o placar. Uma cópia fica em Versões anteriores, e restaurar traz os eventos de volta.")}
+          <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmReset()}>${icon("trash")}Apagar tudo</button></div>
         </div>
         <input id="cr-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />
       </div>`;

@@ -188,7 +188,7 @@ describe("Integrações › MemorIA", () => {
     const t = text(new App({ app: {} })._renderMemoriaSettings());
     assert.match(t, /MemorIA/);
     assert.match(t, /Trechos no Agora/);
-    assert.match(t, /Desligado\./);
+    assert.match(t, /A folha de agora do MemorIA, de cada pessoa\./);
     assert.doesNotMatch(t, /Conectado|não encontrado/);
   });
   it("the switch saves true / null and asks the MemorIA at once", async () => {
@@ -198,7 +198,7 @@ describe("Integrações › MemorIA", () => {
     const last = app.api.calls.at(-1);
     assert.deepEqual([last[0], last[1], last[3]], ["memoriaNow", true, false], "fresh; the person's (not the house's of the Tela cheia)");
     const t = text(app._renderMemoriaSettings());
-    assert.match(t, /A folha de agora, de cada pessoa\./);
+    assert.match(t, /A folha de agora do MemorIA, de cada pessoa\./);
     assert.match(t, /Conectado ao MemorIA 1\.13\.0/);
     assert.match(t, /Agora: Diário, desde 18:00\./);
     await fire(app._renderMemoriaSettings(), "Trechos do MemorIA no Agora", "change", { target: { checked: false } });

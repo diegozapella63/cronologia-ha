@@ -476,9 +476,7 @@ export const TasksMixin = (Base) =>
     _renderTodosSettings() {
       const on = this._resolviaOn();
       const onSwitch = html`<div class="row switch-row integ-switch">
-        <div class="grow"><div class="label">Usar a integração</div><div class="hint" style="white-space:normal">${on
-          ? "Ligada."
-          : "Desligada."}</div></div>
+        <div class="grow"><div class="label">Usar a integração</div><div class="hint" style="white-space:normal">As tarefas das listas do ResolvIA na agenda.</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ resolvia_on: e.target.checked ? true : null })} aria-label="Usar a integração com o ResolvIA" /><span class="track"></span></label>
       </div>`;
       if (!on) {

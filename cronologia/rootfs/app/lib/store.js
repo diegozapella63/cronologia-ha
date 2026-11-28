@@ -303,12 +303,12 @@ export class Store {
   }
 
   /** Swaps everything for `raw` (import, restore), keeping a copy of what was there. */
-  replaceAll(raw, reason) {
+  replaceAll(raw, reason, extra = null) {
     const next = normalize(raw, true);
     next.sent = this.data.sent; // alerts already sent today stay sent
     next.mirror = this.data.mirror; // the tasks already in the ResolvIA list stay linked
     if (this.timer) this.flush({ version: false });
-    this.version(reason, true);
+    this.version(reason, true, extra);
     this.data = next;
     this.prune();
     this.flush({ version: false });
@@ -320,8 +320,9 @@ export class Store {
    * prizes, history, Extrato) go; the calendars, the settings (people, deméritos too), what was sent and what the
    * vacation changed in the calendars (to bring it back) stay. A copy goes to Versões anteriores first.
    */
-  resetAll() {
-    return this.replaceAll({ ...this.data, checks: {}, parts: {}, score: null }, "antes-de-zerar");
+  resetAll(extra = null) {
+    // 1.128.0: the copy of before keeps `extra` too ({events}: the events taken out of the calendars), to bring them back
+    return this.replaceAll({ ...this.data, checks: {}, parts: {}, score: null }, "antes-de-zerar", extra);
   }
 
   /** Keeps only the newest MAX_VERSIONS copies in /data/versoes. */
@@ -335,13 +336,16 @@ export class Store {
   }
 
   /** Copies the file as it is now to /data/versoes (at most every 10 min unless forced). */
-  version(reason = "auto", force = false) {
+  version(reason = "auto", force = false, extra = null) {
     if (!force && Date.now() - this.lastVersion < VERSION_EVERY) return null;
     if (!fs.existsSync(this.file)) return null;
     try {
       fs.mkdirSync(this.versionsDir, { recursive: true });
       const name = `cronologia-${stamp()}-${reason}.json`;
-      fs.copyFileSync(this.file, path.join(this.versionsDir, name));
+      if (extra) {
+        const full = path.join(this.versionsDir, name);
+        fs.writeFileSync(full, JSON.stringify({ ...JSON.parse(fs.readFileSync(this.file, "utf8")), ...extra }), { mode: 0o600 });
+      } else fs.copyFileSync(this.file, path.join(this.versionsDir, name));
       this.lastVersion = Date.now();
       this.trimVersions();
       return name;

@@ -267,6 +267,81 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
   return res;
 }
 
+/**
+ * Começar do zero (1.128.0, PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the calendars
+ * that are on here (not hidden, available, that let the app delete), with their events from a year back to 400 days ahead,
+ * one per series (the uid).
+ */
+async function eraseCalendars() {
+  const t = new Date();
+  const start = new Date(t.getFullYear() - 1, t.getMonth(), t.getDate()).toISOString();
+  const end = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 400).toISOString();
+  const out = [];
+  for (const [id, st] of calStates) {
+    if (!st || st.state === "unavailable" || (store.data.calendars[id] || {}).hidden || !(home.features(id) & 2)) continue;
+    let list;
+    try {
+      list = await fetchEvents(id, start, end);
+    } catch (err) {
+      log.warn(`Começar do zero: ${id} ficou de fora (${err.message})`);
+      continue;
+    }
+    const series = new Map();
+    for (const e of list) {
+      if (!e.uid || (series.has(e.uid) && (series.get(e.uid).rrule || !e.rrule))) continue;
+      const ev = { uid: e.uid, summary: e.summary, start: e.start, end: e.end };
+      for (const k of ["description", "location", "rrule"]) if (e[k]) ev[k] = e[k];
+      series.set(e.uid, ev);
+    }
+    out.push({ entity_id: id, events: [...series.values()] });
+  }
+  return out;
+}
+
+/** Takes the events out of those calendars (the whole series of each one). Returns how many. */
+async function eraseEvents(cals) {
+  let n = 0;
+  for (const c of cals) {
+    for (const e of c.events) {
+      try {
+        await ha.send({ type: "calendar/event/delete", entity_id: c.entity_id, uid: e.uid });
+        n++;
+      } catch (err) {
+        log.warn(`Começar do zero: não consegui apagar «${e.summary}» de ${c.entity_id}: ${err.message}`);
+      }
+    }
+    home.refreshCalendar(c.entity_id);
+  }
+  return n;
+}
+
+/** Restoring the copy of before Começar do zero: the events come back to their calendars (none twice). Returns how many. */
+async function restoreEvents(cals) {
+  let n = 0;
+  for (const c of Array.isArray(cals) ? cals : []) {
+    if (!c || !isCal(c.entity_id) || !Array.isArray(c.events) || !calStates.has(c.entity_id) || !(home.features(c.entity_id) & 1)) continue;
+    const t = new Date();
+    const have = new Set();
+    try {
+      const now = await fetchEvents(c.entity_id, new Date(t.getFullYear() - 1, t.getMonth(), t.getDate()).toISOString(), new Date(t.getFullYear(), t.getMonth(), t.getDate() + 400).toISOString());
+      for (const e of now) have.add(`${e.summary}|${e.start}`);
+    } catch (err) {
+      /* the calendar is empty or unreachable: create them all */
+    }
+    for (const e of c.events.slice(0, 2000)) {
+      if (have.has(`${e.summary}|${e.start}`)) continue;
+      try {
+        await ha.send({ type: "calendar/event/create", entity_id: c.entity_id, event: toHAEvent(cleanEvent(e)) });
+        n++;
+      } catch (err) {
+        log.warn(`Restaurar: não consegui criar «${e && e.summary}» em ${c.entity_id}: ${err.message}`);
+      }
+    }
+    home.refreshCalendar(c.entity_id);
+  }
+  return n;
+}
+
 async function makeBackup() {
   const { cals, range } = await allEvents();
   const out = backups.save(backupZip(appData(store, VERSION), cals, VERSION, range));
@@ -596,12 +671,21 @@ class Session {
       case "cronologia/versions/restore": {
         const raw = readVersion(store.versionsDir, String(msg.name || ""));
         replaced(store.replaceAll(raw, "antes-de-restaurar"), `versão ${msg.name}`);
-        return this.result(id, counts());
+        // 1.128.0: the copy of before Começar do zero has the events: they come back to the calendars
+        const events = Array.isArray(raw.events) ? await restoreEvents(raw.events) : 0;
+        if (events) log.info(`Restaurar: ${events} eventos de volta aos calendários`);
+        return this.result(id, { ...counts(), events });
       }
 
+      // Começar do zero (1.128.0): the marks, the placar and the events of the calendars that are on here go; the settings
+      // stay. The copy in Versões anteriores keeps the events, and restoring it brings them back.
       case "cronologia/data/reset": {
-        replaced(store.resetAll(), "começar do zero");
-        return this.result(id, counts());
+        const cals = await eraseCalendars();
+        replaced(store.resetAll({ events: cals }), "começar do zero");
+        const events = await eraseEvents(cals);
+        log.info(`Começar do zero: ${events} eventos apagados de ${cals.length} calendários`);
+        mirror.schedule(0);
+        return this.result(id, { ...counts(), events });
       }
 
       case "cronologia/backups/list":

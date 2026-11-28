@@ -23,9 +23,10 @@ describe("Integrações › CorrerIA", () => {
     const view = new App({ app: { ai_off: true } })._renderCorreriaPanel();
     const t = text(view);
     assert.match(t, /CorrerIA/);
-    assert.match(t, /O CorrerIA junta os apps da casa no WhatsApp, no Claude e no Gemini\./);
+    assert.match(t, /O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP\./);
     assert.match(t, /Usar com o CorrerIA/);
-    assert.match(t, /Desligado\./);
+    assert.match(t, /Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda\./);
+    assert.doesNotMatch(t, /Ligad|Desligad/, "1.128.0: o que faz, sem Ligado nem Desligado");
     assert.doesNotMatch(t, /usou|Nenhum uso/);
     assert.match(render(view).html, /checked="false"/);
   });
@@ -33,7 +34,7 @@ describe("Integrações › CorrerIA", () => {
     const app = new App();
     await fire(app._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: true } });
     assert.deepEqual(app.prefs.at(-1), { correria_on: true });
-    assert.match(text(app._renderCorreriaPanel()), /Ligado: pelo WhatsApp, o Claude e o Gemini leem e mudam a agenda\./);
+    assert.match(text(app._renderCorreriaPanel()), /Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda\./);
     await fire(app._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: false } });
     assert.deepEqual(app.prefs.at(-1), { correria_on: null });
   });

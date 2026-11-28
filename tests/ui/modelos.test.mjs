@@ -1075,17 +1075,17 @@ describe("Mais › Avisos", () => {
 describe("Mais › Configurações › Integrações: the GerencIA and the CorrerIA", () => {
   it("the GerencIA: off, on and found (how many bills, Mostrar no calendário), not found, out of reach", () => {
     const off = new App();
-    assert.equal(text(off._renderGerenciaPanel()), "Contas do GerencIA Usar a integração Desligada.");
+    assert.equal(text(off._renderGerenciaPanel()), "Contas do GerencIA Usar a integração As contas a pagar do GerencIA na agenda.");
     fire(off._renderGerenciaPanel(), "Usar a integração com o GerencIA", "change", { target: { checked: true } });
     const on = new App({ app: { gerencia_on: true }, home: { gerencia: GER() } });
     const v = on._renderGerenciaPanel();
-    assert.equal(text(v), "Contas do GerencIA Usar a integração Ligada. Conectado ao GerencIA 1.81.0 6 contas a pagar entre os últimos 2 meses e os próximos 4. O Paguei daqui dá baixa lá. Mostrar no calendário No dia do vencimento.");
+    assert.equal(text(v), "Contas do GerencIA Usar a integração As contas a pagar do GerencIA na agenda. Conectado ao GerencIA 1.81.0 6 contas a pagar entre os últimos 2 meses e os próximos 4. O Paguei daqui dá baixa lá. Mostrar no calendário No dia do vencimento.");
     fire(v, "Usar a integração com o GerencIA", "change", { target: { checked: false } });
     fire(v, "Mostrar contas no calendário", "change", { target: { checked: false } });
     fire(v, "Mostrar contas no calendário", "change", { target: { checked: true } });
     assert.deepEqual([off.prefs, on.prefs], [[{ gerencia_on: true }], [{ gerencia_on: null }, { gerencia_hidden: true }, { gerencia_hidden: null }]]);
-    assert.equal(text(new App({ app: { gerencia_on: true } })._renderGerenciaPanel()), "Contas do GerencIA Usar a integração Ligada. GerencIA não encontrado Com o GerencIA (o app de finanças) no mesmo Home Assistant, as contas a pagar, os fixos e as faturas aparecem aqui sozinhos. Nada a configurar.");
-    assert.equal(text(new App({ app: { gerencia_on: true }, home: { gerencia: { ligado: true, erro: "sem resposta" } } })._renderGerenciaPanel()), "Contas do GerencIA Usar a integração Ligada. Não consegui falar com o GerencIA sem resposta Mostrar no calendário No dia do vencimento.");
+    assert.equal(text(new App({ app: { gerencia_on: true } })._renderGerenciaPanel()), "Contas do GerencIA Usar a integração As contas a pagar do GerencIA na agenda. GerencIA não encontrado Com o GerencIA (o app de finanças) no mesmo Home Assistant, as contas a pagar, os fixos e as faturas aparecem aqui sozinhos. Nada a configurar.");
+    assert.equal(text(new App({ app: { gerencia_on: true }, home: { gerencia: { ligado: true, erro: "sem resposta" } } })._renderGerenciaPanel()), "Contas do GerencIA Usar a integração As contas a pagar do GerencIA na agenda. Não consegui falar com o GerencIA sem resposta Mostrar no calendário No dia do vencimento.");
     assert.match(text(new App({ app: { gerencia_on: true }, home: { gerencia: undefined } })._renderGerenciaPanel()), /GerencIA não encontrado/);
     assert.match(text(new App({ app: { gerencia_on: true }, home: { gerencia: { ligado: true, contas: [conta("a")] } } })._renderGerenciaPanel()), /Conectado ao GerencIA 1 conta a pagar/);
   });
@@ -1097,10 +1097,10 @@ describe("Mais › Configurações › Integrações: the GerencIA and the Corre
     assert.equal(used(at(2026, 11, 2, 7, 30).toISOString(), "Gemini"), "Gemini usou em 2 nov às 07:30.");
     assert.equal(used("quando?"), "Nenhum uso ainda Conecte no app CorrerIA.");
     const on = new App({ app: { correria_on: true } });
-    assert.equal(text(on._renderCorreriaPanel()), "CorrerIA O CorrerIA junta os apps da casa no WhatsApp, no Claude e no Gemini. Usar com o CorrerIA Ligado: pelo WhatsApp, o Claude e o Gemini leem e mudam a agenda. Nenhum uso ainda Conecte no app CorrerIA.");
+    assert.equal(text(on._renderCorreriaPanel()), "CorrerIA O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP. Usar com o CorrerIA Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda. Nenhum uso ainda Conecte no app CorrerIA.");
     fire(on._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: false } });
     const off = new App({ home: { correria: { ultimo: { cliente: "Claude", em: at(2026, 11, 17, 21).toISOString() } } } });
-    assert.equal(text(off._renderCorreriaPanel()), "CorrerIA O CorrerIA junta os apps da casa no WhatsApp, no Claude e no Gemini. Usar com o CorrerIA Desligado.");
+    assert.equal(text(off._renderCorreriaPanel()), "CorrerIA O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP. Usar com o CorrerIA Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda.");
     fire(off._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: true } });
     assert.deepEqual([on.prefs, off.prefs], [[{ correria_on: null }], [{ correria_on: true }]]);
     const noClock = Object.assign(new App({ app: { correria_on: true }, home: { correria: { ultimo: { cliente: "Claude", em: at(2026, 11, 18, 9).toISOString() } } } }), { _now: 0 });

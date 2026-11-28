@@ -852,7 +852,7 @@ export const ModelsMixin = (Base) =>
         })}
         ${sel
           ? html`<div class="sel-bar ${kindSel && kindSel !== "conta" ? "two" : ""}">
-              <button class="btn outline sel-apagar" ?disabled=${!n} @click=${() => this._cselDelete()}>${icon("trash")}Apagar</button>
+              <button class="btn outline danger sel-apagar" ?disabled=${!n} @click=${() => this._cselDelete()}>${icon("trash")}Apagar</button>
               ${kindSel && kindSel !== "conta"
                 ? html`<button class="btn primary sel-alterar" ?disabled=${!n} @click=${() => this._cselAlter()}>${icon("pencil")}${n ? `Alterar ${n}` : "Alterar"}</button>`
                 : nothing}
@@ -1812,9 +1812,9 @@ export const ModelsMixin = (Base) =>
         used = `${u.cliente} usou ${n === 0 ? "hoje" : n === 1 ? "ontem" : `em ${dateShort(d, new Date(this._now || Date.now()))}`} às ${hm(d)}.`;
       }
       return html`<div class="panel" id="correria">
-        ${this._secHead("zap", "CorrerIA", "O CorrerIA junta os apps da casa no WhatsApp, no Claude e no Gemini.")}
+        ${this._secHead("zap", "CorrerIA", "O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.")}
         <div class="row switch-row integ-switch">
-          <div class="grow"><div class="label">Usar com o CorrerIA</div><div class="hint" style="white-space:normal">${on ? "Ligado: pelo WhatsApp, o Claude e o Gemini leem e mudam a agenda." : "Desligado."}</div></div>
+          <div class="grow"><div class="label">Usar com o CorrerIA</div><div class="hint" style="white-space:normal">Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda.</div></div>
           <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ correria_on: e.target.checked ? true : null })} aria-label="Usar com o CorrerIA" /><span class="track"></span></label>
         </div>
         ${on
@@ -1826,9 +1826,7 @@ export const ModelsMixin = (Base) =>
     _renderGerenciaPanel() {
       const on = this._app("gerencia_on", false) === true;
       const toggle = html`<div class="row switch-row integ-switch">
-        <div class="grow"><div class="label">Usar a integração</div><div class="hint" style="white-space:normal">${on
-          ? "Ligada."
-          : "Desligada."}</div></div>
+        <div class="grow"><div class="label">Usar a integração</div><div class="hint" style="white-space:normal">As contas a pagar do GerencIA na agenda.</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ gerencia_on: e.target.checked ? true : null })} aria-label="Usar a integração com o GerencIA" /><span class="track"></span></label>
       </div>`;
       if (!on) {

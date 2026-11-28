@@ -56,7 +56,7 @@ async def main():
         await open_more(a, "Integrações", 600)
         card = a.locator("#memoria-config")
         t = " ".join((await card.inner_text()).split())
-        check("MemorIA" in t and "Trechos no Agora" in t and "Desligado." in t and "Conectado" not in t, f"Integrações: MemorIA, the switch, Desligado ({t})")
+        check("MemorIA" in t and "Trechos no Agora" in t and "A folha de agora do MemorIA, de cada pessoa." in t and "Conectado" not in t, f"Integrações: MemorIA, the switch and what it does ({t})")
         order = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.page .panel[id]')].map((x) => x.id)")
         check(order.index("memoria-config") < order.index("correria"), f"with the apps of the family, before the CorrerIA ({order})")
         await card.locator("input[aria-label='Trechos do MemorIA no Agora']").check()

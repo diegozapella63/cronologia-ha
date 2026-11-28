@@ -110,7 +110,7 @@ async def main():
         await open_row("Jantar com amigos", 0)
         await sheet.locator(".btn.danger[aria-label='Apagar']").click(); await A.wait_for_timeout(300)
         old = evs("Jantar com amigos")[0]
-        await sheet.locator(".btn.danger-fill", has_text="Apagar").click()
+        await sheet.locator(".sheet-actions .btn.danger", has_text="Apagar").click()
         await wait_for(lambda: evs("Jantar com amigos") == [], "deleted")
         check("Evento apagado" in await toast() and await a.locator(".toast button", has_text="Desfazer").count() == 1, "toast with Desfazer")
         await A.screenshot(path=f"{SP}/shots/crrec-undo.png")

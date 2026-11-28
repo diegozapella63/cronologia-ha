@@ -585,7 +585,7 @@ describe("tasks: Mais › Configurações › Integrações › Tarefas do Resol
     const a = new App({ todos: { lists, items: [] } });
     assert.equal(a._resolviaOn(), false);
     const v = a._renderTodosSettings();
-    assert.equal(text(v), "Tarefas do ResolvIA Usar a integração Desligada.");
+    assert.equal(text(v), "Tarefas do ResolvIA Usar a integração As tarefas das listas do ResolvIA na agenda.");
     fire(v, "Usar a integração com o ResolvIA", "change", { target: { checked: true } });
     assert.deepEqual(a.prefs, [{ resolvia_on: true }]);
     fire(v, "Usar a integração com o ResolvIA", "change", { target: { checked: false } });
@@ -595,7 +595,7 @@ describe("tasks: Mais › Configurações › Integrações › Tarefas do Resol
   it("on, connected to the ResolvIA: the count, each list with its hint, the hidden ones last and folded", () => {
     const a = new App({ todos: { lists, items: [], app: { versao: "2.77.0" } }, app: on, people: [] });
     const t = text(a._renderTodosSettings());
-    assert.match(t, /Usar a integração Ligada\. Conectado ao ResolvIA 2\.77\.0 5 listas · 3 tarefas com prazo, 1 atrasada\. Concluir aqui conclui lá, e a repetição do ResolvIA continua valendo\./);
+    assert.match(t, /Usar a integração As tarefas das listas do ResolvIA na agenda\. Conectado ao ResolvIA 2\.77\.0 5 listas · 3 tarefas com prazo, 1 atrasada\. Concluir aqui conclui lá, e a repetição do ResolvIA continua valendo\./);
     assert.match(t, /Mostrar no calendário No dia do prazo\. Tarefas sem prazo na Agora Depois das que têm prazo\. Listas /);
     assert.match(t, /Casa 3 tarefas com prazo · 1 atrasada/);
     assert.match(t, /Compras não aceita prazo \(as datas são da integração\)/);

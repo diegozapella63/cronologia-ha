@@ -137,6 +137,22 @@ describe("Mais › Dados: import, versions, backups", () => {
     assert.deepEqual([exported.checks, exported.score.entries], [{}, []]);
     const v = (await c.call("cronologia/versions/list")).find((x) => x.reason === "antes-de-zerar");
     assert.ok(v && v.points >= 1, "the copy of before has the points");
+    // 1.128.0 (PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the events of the calendars
+    // that are on here go too (not the ones that do not let the app delete), and the copy keeps them
+    assert.ok(counts.events >= 5, `events taken out: ${counts.events}`);
+    assert.equal(v.events, counts.events, "the copy of before has the events");
+    const day = (n) => new Date(Date.now() + n * 86400000).toISOString();
+    const rest = async (cal) => (await (await fetch(`${stack.ha}/api/calendars/${cal}?start=${day(-30)}&end=${day(60)}`, { headers: { authorization: "Bearer dev" } })).json());
+    assert.deepEqual(await rest("calendar.casa"), [], "the calendar that is on is empty");
+    assert.ok((await rest("calendar.feriados")).length, "the one that does not let the app delete stays");
+    // restoring the copy brings the events back, none twice
+    const back = await c.call("cronologia/versions/restore", { name: v.name });
+    assert.equal(back.events, counts.events);
+    const casa = await rest("calendar.casa");
+    assert.ok(casa.some((e) => e.summary === "Trocar o filtro de água"), "the events are back");
+    assert.ok(casa.some((e) => e.rrule), "the series repeat again");
+    const again = await c.call("cronologia/versions/restore", { name: v.name });
+    assert.equal(again.events, 0, "restoring twice makes no copies");
   });
 });
 

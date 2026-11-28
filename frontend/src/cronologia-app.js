@@ -120,7 +120,7 @@ const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", Roti
 /** The icon of a window, by its title. */
 export const sheetIc = (t = "") =>
   /^Apagar/.test(t) ? "trash" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
-  /^Versões/.test(t) ? "archive-restore" : /^Trazer|^Revisar/.test(t) ? "list-checks" : /^Quem fez/.test(t) ? "users" : /^Feito em parte/.test(t) ? "circle-pause" : /^Qualquer hora/.test(t) ? "clock" : /^Personalizar/.test(t) ? "sliders-horizontal" :
+  /^Versões/.test(t) ? "archive-restore" : /^Backups/.test(t) ? "archive" : /^Trazer|^Revisar/.test(t) ? "list-checks" : /^Quem fez/.test(t) ? "users" : /^Feito em parte/.test(t) ? "circle-pause" : /^Qualquer hora/.test(t) ? "clock" : /^Personalizar/.test(t) ? "sliders-horizontal" :
   /Outlook|^Exportar/.test(t) ? "external-link" : /^Ordem/.test(t) ? "layers" : /calendário/i.test(t) ? "calendar-days" : /^Manutenção/.test(t) ? "wrench" : /^Lendo/.test(t) ? "scan-text" :
   /^Falar|disse/.test(t) ? "mic" : /^Colar/.test(t) ? "clipboard-paste" : /^Tarefa/.test(t) ? "list-checks" : /^Conversa/.test(t) ? "message-circle" : "calendar";
 /** The icon of the title of an option or of a field, by its words (when its template brings none). */
@@ -3147,9 +3147,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       <div class="panel">
         ${this._secHead("calendar-plus", "Adicionar")}
         <div class="row switch-row">
-          <div class="grow"><div class="label">Local e notas</div><div class="hint" style="white-space:normal">${details
-            ? "Ligado."
-            : "Desligado: formulário mais curto."}</div></div>
+          <div class="grow"><div class="label">Local e notas</div><div class="hint" style="white-space:normal">Os campos Local e Notas no Adicionar.</div></div>
           <label class="switch"><input type="checkbox" role="switch" .checked=${details} @change=${(e) => this._saveAppPrefs({ event_details: e.target.checked ? true : null })} aria-label="Local e notas" /><span class="track"></span></label>
         </div>
       </div>
@@ -3217,7 +3215,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     return html`<div class="panel" id="ferias">
       ${head ? this._secHead("plane", "Férias", "Rotinas, tarefas e manutenção pausadas.") : html`<p class="panel-lead">Rotinas, tarefas e manutenção pausadas.</p>`}
       <div class="row switch-row">
-        <div class="grow"><div class="label">De férias</div><div class="hint">${a ? `${dateShort(fromYmd(a.from), new Date(this._now))} a ${dateShort(fromYmd(a.to), new Date(this._now))}` : "Desligado."}</div></div>
+        <div class="grow"><div class="label">De férias</div><div class="hint">${a ? `${dateShort(fromYmd(a.from), new Date(this._now))} a ${dateShort(fromYmd(a.to), new Date(this._now))}` : "Pausa as rotinas, tarefas e manutenções nos dias fora."}</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${!!a} @change=${(e) => this._saveAppPrefs({ away: e.target.checked ? { from: today, to: ymd(addDays(fromYmd(today), 4)) } : null })} aria-label="De férias" /><span class="track"></span></label>
       </div>
       ${a
@@ -3310,7 +3308,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     return html`<div class="panel" id="sensores">
       ${this._secHead("activity", "Sensores no Home Assistant", "Para usar em painéis e automações do Home Assistant.")}
       <div class="row switch-row">
-        <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">${on ? "Ligado." : "Desligado: nenhum sensor no Home Assistant."}</div></div>
+        <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">A agenda, os remédios e o placar viram sensores no Home Assistant.</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on ? html`<div class="sub-op"><div class="sub-box sensor-list">${list.map(([id, t]) => html`<div class="sensor-row"><code>${id}</code><span>${t}</span></div>`)}</div></div>` : nothing}
@@ -3328,9 +3326,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
   _renderAiPanel() {
     const on = this._aiOn();
     const sw = html`<div class="row switch-row">
-        <div class="grow"><div class="label">Usar IA</div><div class="hint" style="white-space:normal">${on
-          ? "Ligado."
-          : "Desligado: sem leitura por IA, sem Falar."}</div></div>
+        <div class="grow"><div class="label">Usar IA</div><div class="hint" style="white-space:normal">Leitura por IA, Conversar e Falar.</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ ai_off: e.target.checked ? null : true })} aria-label="Usar IA" /><span class="track"></span></label>
       </div>`;
     if (!on) {
@@ -3419,6 +3415,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     else if (this._sheet === "maint") body = this._renderMaintSheet();
     else if (this._sheet === "anyday") body = this._renderAnyDaySheet();
     else if (this._sheet === "versions") body = this._renderVersions();
+    else if (this._sheet === "backups") body = this._renderBackups();
     else if (this._sheet === "who") body = this._renderWhoSheet();
     else if (this._sheet === "parte") body = this._renderPartSheet();
     else if (this._sheet === "periodlog") body = this._renderPeriodLogSheet();
@@ -3649,7 +3646,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       <p class="confirm-text">${f.text}</p>
       <div class="sheet-actions">
         <button class="btn outline" @click=${() => this._closeSheet()}>${icon("x")}Cancelar</button>
-        <button class="btn ${f.danger ? "danger-fill" : "primary"}" @click=${() => f.run()}>${icon(ic)}${f.label}</button>
+        <button class="btn ${f.danger || /^Apagar/.test(f.label) ? "danger" : "primary"}" @click=${() => f.run()}>${icon(ic)}${f.label}</button>
       </div>
     `;
   }

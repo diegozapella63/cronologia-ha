@@ -170,6 +170,8 @@ export function summarize(d) {
     calendars: Object.keys(d.calendars || {}).length,
     points: ((d.score && d.score.entries) || []).length,
     checks: Object.keys(d.checks || {}).length,
+    // 1.128.0: the copy of before Começar do zero has the events taken out of the calendars
+    events: (Array.isArray(d.events) ? d.events : []).reduce((n, c) => n + ((c && Array.isArray(c.events) && c.events.length) || 0), 0),
   };
 }
 

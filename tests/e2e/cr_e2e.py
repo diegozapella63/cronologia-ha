@@ -111,7 +111,7 @@ async def main():
         # delete + undo
         await a.locator(".ev-row", has_text="Água micelar").first.click(); await A.wait_for_timeout(300)
         await a.locator(".sheet .btn.danger").click(); await A.wait_for_timeout(300)
-        await a.locator(".sheet .btn.danger-fill").click()
+        await a.locator(".sheet .sheet-actions .btn.danger").click()
         await wait_for(lambda: "event deleted calendar.pessoal" in fake_log(data), "event deleted")
         async def gone():
             return "Água micelar" not in await a.locator(".panel.agenda").first.locator(".ev-row .ev-title").all_inner_texts()

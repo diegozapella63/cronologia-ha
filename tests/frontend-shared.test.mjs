@@ -271,7 +271,14 @@ describe("data panel: Mais › Dados", () => {
     await p._loadBackups();
     const v = p._renderDataPanel();
     assert.match(text(v), /Eventos \(CSV\).*Baixar CSV.*Agenda \(\.ics\).*Escolher.*Baixar JSON.*Baixar ZIP/);
-    assert.match(text(v), /01\/11\/2026 às 09:05 3,0 MB · cronologia-2026-11-01\.zip Restaurar/);
+    // 1.128.0 (PADROES.md): Criar backup and Ver backups side by side; the list in the window Backups
+    assert.doesNotMatch(text(v), /cronologia-2026-11-01\.zip/);
+    assert.match(text(v), /Criar backup Ver backups/);
+    click(v, "Ver backups");
+    assert.equal(p._sheet, "backups");
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(text(p._renderBackups()), /Backups 01\/11\/2026 às 09:05 3,0 MB · cronologia-2026-11-01\.zip Restaurar/);
+    p._sheet = null;
     // Versões anteriores says when the copies are made, like the InventarIA (store.js: every 10 min of use, before import/restore/reset, 3 kept)
     assert.match(text(v), /Versões anteriores Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero\. Ficam as 3 mais recentes\./);
     // 1.107.0: the common sentences like the other apps
@@ -296,6 +303,16 @@ describe("data panel: Mais › Dados", () => {
     let prevented = false;
     click(q._renderDataPanel(), "Baixar CSV", { preventDefault: () => (prevented = true) });
     assert.deepEqual([prevented, q.toasts], [true, ["Na prévia os arquivos não são baixados."]]);
+  });
+  it("Ver backups (1.128.0): loading, none, the share unavailable", async () => {
+    const p = P({ backups: { available: true, backups: [] } });
+    const open = p._openBackups();
+    assert.match(text(p._renderBackups()), /Backups Carregando…/);
+    await open;
+    assert.match(text(p._renderBackups()), /Ainda não há backups\./);
+    const bad = P({ backups: new Error("sem share") });
+    await bad._openBackups();
+    assert.match(text(bad._renderBackups()), /A pasta share não está disponível para o app\./);
   });
   it("backups: none in the preview, an error, create (and a failure)", async () => {
     const none = new Base(fakeApi({}));
@@ -347,7 +364,7 @@ describe("data panel: Mais › Dados", () => {
     click(p._renderDataPanel(), "Apagar tudo");
     assert.equal(p._sheet, "confirm");
     assert.deepEqual([p._form.title, p._form.label, p._form.danger], ["Começar do zero?", "Apagar tudo", true]);
-    assert.match(p._form.text, /Apaga as marcações \(Tomei, Paguei, Feito\) e o placar.*Os eventos ficam nos calendários.*Versões anteriores/);
+    assert.match(p._form.text, /Apaga tudo, menos as configurações: os compromissos, rotinas, remédios e contas dos calendários ligados aqui, as marcações e o placar\..*Versões anteriores; restaurar traz os eventos de volta\./);
     await p._form.run();
     assert.deepEqual([p.api.calls.map((c) => c[0]), p.toasts, p.haptics], [["resetData"], ["Pronto: começou do zero"], ["success"]]);
     const q = P({ resetData: new Error("sem disco") });
@@ -361,6 +378,11 @@ describe("data panel: Mais › Dados", () => {
     assert.match(text(p._renderVersions()), /Versões anteriores Carregando…/);
     await loading;
     assert.match(text(p._renderVersions()), /02\/11\/2026 às 08:00 1 agenda · 3 pontos · antes de restaurar Restaurar/);
+    // 1.128.0: the copy of before Começar do zero says how many events it brings back
+    p._form.list = [{ name: "v0", when: local(2026, 11, 2, 9, 0).getTime(), calendars: 2, points: 0, events: 12, reason: "antes-de-zerar" }];
+    assert.match(text(p._renderVersions()), /2 agendas · 0 pontos · 12 eventos · antes de começar do zero Restaurar/);
+    p._confirmRestoreVersion(p._form.list[0]);
+    assert.match(p._form.text, /12 eventos voltam aos calendários\./);
     const none = P({ versions: [] });
     await none._openVersions();
     assert.match(text(none._renderVersions()), /Ainda não há versões anteriores/);

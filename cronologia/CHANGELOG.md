@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.128.0
+
+- **Começar do zero** apaga tudo, menos as configurações: também os eventos dos calendários ligados aqui (compromissos, rotinas, remédios, contas e manutenções), além das marcações e do placar. Os calendários escondidos e os que não deixam o app apagar ficam como estão. Antes, a cópia em **Versões anteriores** guarda os eventos, e restaurar essa versão cria tudo de novo (o que já está lá não se repete).
+- **Backup na pasta share**: **Criar backup** e **Ver backups** lado a lado. A lista dos backups abre numa janela, com o **Restaurar** de cada um.
+- Todo botão que apaga é vermelho: o **Apagar tudo**, o **Apagar** do Selecionar e o **Apagar** das confirmações. O **Cancelar** fica com contorno.
+- Embaixo de cada chave, o que o recurso faz, sem o «Ligado» e o «Desligado».
+- O CorrerIA aparece como os apps no WhatsApp e em qualquer IA com MCP, não só no Claude e no Gemini.
+
 ## 1.127.0
 
 - **Buscar nas Tarefas do dia, na Tela cheia**: a lupa no alto do cartão abre uma busca. Ela acha pelo nome as rotinas, manutenções, remédios e contas cadastrados e as tarefas do ResolvIA, também as de outros dias, cada uma com quando é a próxima. Um toque abre a ficha (Feito, Hoje, Pular, Editar). O X ou o Esc fecham a busca. Vale também na Tela cheia do CorrerIA, que mostra este mesmo painel.

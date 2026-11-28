@@ -86,9 +86,16 @@ async def main():
         bw = [await rows.nth(i).evaluate("e => getComputedStyle(e).borderBottomStyle") for i in range(4)]
         check(bw == ["solid"] * 4, "a border on each line")
         # 1.66: the buttons like the GerencIA's (the model of the family): the width of the card on the phone, the same height
-        boxes = [await x.bounding_box() for x in await a.locator("#dados .opts .btn, #dados .sec-actions .btn").all()]
+        boxes = [await x.bounding_box() for x in await a.locator("#dados .opts .btn, #dados .sec-actions:not(.two) .btn").all()]
         ws, hs = [round(x["width"]) for x in boxes], [round(x["height"]) for x in boxes]
-        check(len(boxes) >= 7 and min(ws) >= 300 and max(ws) - min(ws) <= 1 and min(hs) >= 48 and max(hs) - min(hs) <= 1, f"Dados: the buttons the width of the card, the same height ({ws}, {hs})")
+        check(len(boxes) >= 6 and min(ws) >= 300 and max(ws) - min(ws) <= 1 and min(hs) >= 48 and max(hs) - min(hs) <= 1, f"Dados: the buttons the width of the card, the same height ({ws}, {hs})")
+        # 1.128.0 (PADROES.md): Criar backup (the only one in the app's color) and Ver backups side by side, the same size;
+        # Apagar tudo red
+        two = [await x.bounding_box() for x in await a.locator("#dados .sec-actions.two .btn").all()]
+        check(len(two) == 2 and round(two[0]["y"]) == round(two[1]["y"]) and abs(two[0]["width"] - two[1]["width"]) <= 1 and two[0]["height"] >= 48, f"Criar backup and Ver backups side by side ({two})")
+        check(await a.locator("#dados .btn.primary").count() == 1, "only Criar backup in the app's color")
+        red = await a.locator("#zerar .btn", has_text="Apagar tudo").evaluate("b => [getComputedStyle(b).color, getComputedStyle(b).borderTopColor].map(c => { const v = c.match(/[\\d.]+/g).slice(0, 3).map(Number); return c.startsWith('color(') ? v.map(x => x * 255) : v; })")
+        check(all(c[0] > c[1] + 60 and c[0] > c[2] + 60 for c in red), f"Apagar tudo red, the text and the border ({red})")
         # exports
         async with A.expect_download() as dl:
             await a.locator("#dados a.btn", has_text="Baixar JSON").click()
@@ -109,15 +116,19 @@ async def main():
         # backup in share/cronologia
         await a.locator("#dados .btn", has_text="Criar backup").click()
         await wait_for(lambda: any(f.endswith(".zip") for f in os.listdir(f"{data}/share/cronologia")), "backup written to share/cronologia")
-        async def listed(): return await a.locator("#dados .data-item").count() == 1
-        await wait_for(listed, "backup listed")
+        await a.locator("#dados .btn", has_text="Ver backups").click()
+        async def listed(): return await a.locator(".sheet .data-item").count() == 1
+        await wait_for(listed, "backup listed in the window Backups")
+        await A.go_back(); await A.wait_for_timeout(300)
+        check(await a.locator(".sheet").count() == 0, "the Back of the phone closes the window")
         # change something, then restore the backup
         await open_more(a, "Calendários"); await A.wait_for_timeout(300)
         await a.locator(".cal-row", has_text="Minha agenda").locator(".tile").click(); await A.wait_for_timeout(300)
         await a.locator(".sheet input[type=text]").fill("Outro nome")
         await a.locator(".sheet .btn.primary", has_text="Salvar").click(); await A.wait_for_timeout(700)
         await open_more(a, "Dados"); await A.wait_for_timeout(400)
-        await a.locator("#dados .data-item .btn", has_text="Restaurar").click(); await A.wait_for_timeout(300)
+        await a.locator("#dados .btn", has_text="Ver backups").click(); await A.wait_for_timeout(500)
+        await a.locator(".sheet .data-item .btn", has_text="Restaurar").click(); await A.wait_for_timeout(300)
         await a.locator(".sheet .btn.primary", has_text="Restaurar").click()
         await wait_for(lambda: stored(data)["calendars"]["calendar.pessoal"]["name"] == "Minha agenda", "backup restored (name back)")
         check(len(stored(data)["score"]["entries"]) == 1 and stored(data)["app"]["score"]["enabled"] is True, "points and settings kept")

@@ -730,6 +730,17 @@ describe("Store: versions and replaceAll (import, restore)", () => {
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[v.length - 1]), "utf8")).score.entries.length, 1, "the copy has the old placar");
     assert.deepEqual(onDisk().checks, {}, "written right away");
   });
+  it("resetAll(extra) (1.128.0): the copy of before keeps the events taken out of the calendars", () => {
+    const s = fresh();
+    s.setApp({ accent: "azul" });
+    s.flush();
+    const events = [{ entity_id: "calendar.casa", events: [{ uid: "u1", summary: "Lixo", start: "2026-11-02", end: "2026-11-03", rrule: "FREQ=WEEKLY" }] }];
+    s.resetAll({ events });
+    const v = versions();
+    const copy = JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[v.length - 1]), "utf8"));
+    assert.deepEqual([copy.app.accent, copy.events], ["azul", events]);
+    assert.equal("events" in s.data, false, "the events are not app data");
+  });
   it("replaceAll with garbage gives an empty app (but never throws)", () => {
     const s = fresh();
     s.setApp({ accent: "azul" });

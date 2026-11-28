@@ -2537,6 +2537,9 @@ export const calStyles = css`
   .sel-bar .btn.outline {
     background: var(--rv-surface);
   }
+  .sel-bar .btn.danger {
+    flex: 1;
+  }
   .cat-note {
     display: flex;
     align-items: center;

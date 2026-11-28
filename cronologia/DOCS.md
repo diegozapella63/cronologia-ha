@@ -281,10 +281,10 @@ Vem **desligado**: ligue em **Mais › Configurações › Integrações › Mem
 
 ## CorrerIA
 
-O [CorrerIA](https://github.com/diegozapella63/correria-ha) junta os apps da casa no **WhatsApp**, no **Claude** e no **Gemini**: dá para perguntar o que tem hoje, criar um compromisso, marcar o remédio como tomado ou a rotina como feita, sem abrir o app.
+O [CorrerIA](https://github.com/diegozapella63/correria-ha) junta os apps da casa no **WhatsApp** e em **qualquer IA com MCP** (o Claude, o Gemini, o ChatGPT…): dá para perguntar o que tem hoje, criar um compromisso, marcar o remédio como tomado ou a rotina como feita, sem abrir o app.
 
-1. Aqui, ligue **Mais › Configurações › Integrações › CorrerIA › Usar com o CorrerIA** (vem desligado; não depende do **Usar IA**, porque quem pensa é a IA do CorrerIA, o Claude ou o Gemini).
-2. No app **CorrerIA**, conecte o WhatsApp, o Claude ou o Gemini (o passo a passo está na documentação dele). Ele acha o CronologIA sozinho.
+1. Aqui, ligue **Mais › Configurações › Integrações › CorrerIA › Usar com o CorrerIA** (vem desligado; não depende do **Usar IA**, porque quem pensa é a IA do CorrerIA ou a IA conectada a ele).
+2. No app **CorrerIA**, conecte o WhatsApp ou uma IA com MCP (o passo a passo está na documentação dele). Ele acha o CronologIA sozinho.
 
 Pelo CorrerIA dá para:
 
@@ -295,14 +295,14 @@ Pelo CorrerIA dá para:
 - marcar ou cancelar as **Férias** (as rotinas, as tarefas e a manutenção pausam; os remédios continuam);
 - marcar um remédio como tomado, uma rotina ou manutenção como feita ou uma conta como paga, desfazer, pular uma rotina ou um remédio e dar pontos avulsos ou um demérito.
 - ver e mudar as **opções** (a semana começa no domingo ou na segunda, o Local e notas, as listas do ResolvIA de fora, o calendário padrão, os sensores e as integrações), os ajustes das **Recompensas** (ligar o placar, quem participa, o período e o lembrete), os **avisos dos remédios** (o atraso e quem cuida) e as **pessoas e pets**;
-- escolher as listas do **Levar para o ResolvIA**, **trazer tarefas do ResolvIA** como rotinas, devolver ao placar os pontos que acabaram de sair e **fazer um backup**;
+- escolher as listas do **Levar para o ResolvIA**, **trazer tarefas do ResolvIA** como rotinas, devolver ao placar os pontos que acabaram de sair e **criar um backup**;
 - pôr ou tirar o **prêmio** do placar (deste período ou do próximo; o mesmo para quem vencer ou um para cada pessoa) e marcar um prêmio como **entregue**;
 - tirar uma linha do **Extrato** do placar ou passar os pontos para outra pessoa, e criar, mudar e apagar os **deméritos**;
 - mudar de uma vez quem faz, os pontos ou os cômodos de várias rotinas, manutenções ou remédios, como o **Selecionar** de Mais › Rotinas.
 
 As mudanças aparecem na tela na hora, e quem ganha os pontos é quem fez (ou a pessoa que conectou). No **Extrato** do placar, o que veio pelo CorrerIA diz por onde ("pelo WhatsApp", "pelo Claude"). O cartão mostra quando foi usado pela última vez.
 
-Ligado, o CronologIA grava `share/cronologia/correria.json` com o endereço dele e uma chave própria (guardada em `/data/correria.key`); o CorrerIA usa essa chave. Desligar apaga o arquivo e a chave deixa de valer na hora. Nada de fotos, arquivos, backups ou configurações passa pelo CorrerIA.
+Ligado, o CronologIA grava `share/cronologia/correria.json` com o endereço dele e uma chave própria (guardada em `/data/correria.key`); o CorrerIA usa essa chave. Desligar apaga o arquivo e a chave deixa de valer na hora. Restaurar, importar e começar do zero ficam só na tela.
 
 **Ler foto ou PDF** (1.110.0, com o CorrerIA 1.24.0): mande no CorrerIA a foto de um convite, de um bilhete, de uma receita ou um PDF e peça para pôr na agenda. A IA do CronologIA lê (precisa do Usar IA ligado) e o CorrerIA mostra os compromissos que achou para você escolher o que criar.
 
@@ -444,11 +444,11 @@ A memória fica na pasta share do Home Assistant (`share/familia/memoria_ia.json
 Em **Mais › Configurações › Dados**, como nos outros apps:
 
 - **Exportar**: **Tudo (ZIP)**, com os dados do app (`cronologia.json`), os eventos de cada calendário em .ics (do último ano aos próximos 13 meses), `eventos.csv` e `pontos.csv` para o Excel; **Eventos (CSV)**; **Dados (JSON)**; e **Agenda (.ics)**, escolhendo os calendários e o período.
-- **Backup na pasta share**: cria o mesmo ZIP em `share/cronologia`, que você acessa pela rede do Home Assistant, com **Restaurar** em cada um.
+- **Backup na pasta share**: o **Criar backup** grava o mesmo ZIP em `share/cronologia`, que você acessa pela rede do Home Assistant; o **Ver backups** abre a lista, com o **Restaurar** de cada um.
 - **Importar**: **Escolher arquivo** traz os dados do app de um .zip ou .json do CronologIA (nome e cor das agendas, preferências, pessoas e avisos, placar e marcações). Os eventos não mudam: para trazê-los, **Escolher .ics**, com o .ics do calendário que está no ZIP (ou um convite, outra agenda).
 - **Versões anteriores**: o app guarda sozinho uma cópia dos dados a cada 10 minutos de uso e antes de cada importação, restauração ou começo do zero, e mantém só as 3 mais recentes.
 - **Onde ficam os dados**: os eventos nos calendários; os ajustes do app em `/data/cronologia.json` (veja abaixo).
-- **Começar do zero**: **Apagar tudo** (depois de confirmar) apaga as marcações de **Tomei, Paguei e Feito** e o placar (pontos, prêmios, histórico e extrato). Os eventos, os calendários, as pessoas, os deméritos e as preferências continuam, e uma cópia fica em **Versões anteriores**.
+- **Começar do zero**: **Apagar tudo** (depois de confirmar) apaga tudo, menos as configurações: os eventos dos calendários ligados aqui (os compromissos, as rotinas, os remédios, as contas e as manutenções, a série toda), as marcações de **Tomei, Paguei e Feito** e o placar (pontos, prêmios, histórico e extrato). Ficam os calendários escondidos e os que não deixam o app apagar, as pessoas, os deméritos e as preferências. Antes, uma cópia vai para **Versões anteriores**, com os eventos do último ano aos próximos 13 meses: restaurar essa versão cria os eventos de novo (os que já estão lá não se repetem).
 
 Os eventos ficam nos próprios calendários (no Home Assistant, no Google, no Outlook…). O app guarda o nome, a cor e a visibilidade de cada calendário, as preferências (com as pessoas e pets e quem recebe os avisos de cada um), as marcações de **Tomei, Paguei e Feito** dos últimos 120 dias, os avisos já enviados e o placar (pontos do último ano, prêmios e histórico), em `/data/cronologia.json`, que entra no backup do Home Assistant. O histórico das manutenções fica no próprio evento. O tema (Sistema, Claro ou Escuro) e o modo do calendário (mês, semana…) são escolhidos por aparelho.
 
