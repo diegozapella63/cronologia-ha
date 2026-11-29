@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.133.0
+
+- A linha embaixo do título das telas saiu. Ela só aparece quando a conexão cai.
+- **Teclado no computador**:
+  - Com uma janela aberta, o Tab fica dentro dela, sem pular para a tela de trás nem para a barra lateral.
+  - O Tab para uma vez em cada campo de escolha. As setas andam entre as opções, e o Enter ou o Espaço escolhe.
+  - Os títulos que fecham e abrem ficam fora do Tab.
+
 ## 1.132.0
 
 - **No computador** (tela de 1000 px ou mais):

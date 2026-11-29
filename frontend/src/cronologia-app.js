@@ -1,4 +1,5 @@
 import { LitElement, html, svg, nothing, unsafeSVG, unsafeCSS, repeat, live } from "../vendor/lit-all.min.js";
+import "./teclas.js"; // 1.133.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import { usagePanel, usageStyles } from "./usage-panel.js";
 import { equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
@@ -475,7 +476,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       card.classList.add("dobra");
       card.classList.toggle("fechada", off);
       head.setAttribute("role", "button");
-      head.setAttribute("tabindex", "0");
+      head.setAttribute("tabindex", "-1"); // 1.133.0: os títulos que fecham ficam fora do Tab
       head.setAttribute("aria-expanded", off ? "false" : "true");
     }
     // 1.115.0: every field of a window with a title folds (Título, Quando, Horário, the dates, Dose, Valor too), not only
@@ -492,7 +493,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       field.classList.add("dobravel");
       field.classList.toggle("shut", off);
       lab.setAttribute("role", "button");
-      lab.setAttribute("tabindex", "0");
+      lab.setAttribute("tabindex", "-1");
       lab.setAttribute("aria-expanded", off ? "false" : "true");
     }
     this._fieldVals();
@@ -514,6 +515,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   firstUpdated() {
+    window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa" }); // 1.133.0: o Tab e as setas no computador
     const target = (e) => {
       if (!e.target.closest) return null;
       // a control inside the title (the Dia todo of Horário) is the control's; the field around the title (a <label
@@ -1102,6 +1104,12 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._sheet = sheet;
     this._form = form;
     this._guardaAbriu(); // 1.131.0: o que era, para perguntar antes de fechar sem salvar
+    // 1.133.0: no computador, o foco vai para a janela (o Tab seguinte é o primeiro campo dela), não fica na tela de trás
+    if (!wasOpen && matchMedia("(hover: hover) and (pointer: fine)").matches)
+      this.updateComplete.then(() => {
+        const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
+        if (sh && !sh.contains(this.renderRoot.activeElement)) sh.focus({ preventScroll: true });
+      });
     if (!wasOpen) {
       try {
         history.pushState({ ...(history.state || {}), rvSheet: true }, "");
@@ -2104,7 +2112,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   /** The top of every screen; up: the "‹ Mais" link of the screens of Mais, back to the menu. */
   _renderHead(title, status, extra = nothing, up = false) {
     const name = this._userName();
-    const st = !this._online ? { text: "Reconectando ao CronologIA…", tone: "off" } : status;
+    // 1.133.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): embaixo do
+    // título, só o aviso de que a conexão caiu
+    const st = !this._online ? { text: "Reconectando ao CronologIA…", tone: "off" } : null;
     return html`<header class="brand-head">
       <div class="head-row"><p class="eyebrow"><span class="brand">${appIcon()}Cronolog<span>IA</span></span>${name ? html`<span class="sep"> · </span>Olá, ${name}` : ""}</p>${this._renderChatBtn()}${this._renderMicBtn()}${this._renderTopActs()}</div>
       ${up ? html`<button class="uplink" @click=${() => this._goMenu()}>${icon("chevron-left")}<span>Mais</span></button>` : nothing}
@@ -3522,7 +3532,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
     return html`
       <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
-      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>

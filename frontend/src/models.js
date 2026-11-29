@@ -799,7 +799,7 @@ export const ModelsMixin = (Base) =>
       const agrupar = sel
         ? nothing
         : html`<div class="agrupar ${agShut ? "fechado" : ""}">
-            <button type="button" class="agrupar-l" id="cat-agrupar" aria-expanded=${agShut ? "false" : "true"} @click=${() => salva(CAT_AGRUPAR_FECHADO, !agShut)}>${icon("layers", "lbl-ic")}<span>Agrupar por</span>${agShut ? html`<span class="agrupar-val">· ${nomeAg}</span>` : nothing}${icon("chevron-down", "seta")}</button>
+            <button type="button" class="agrupar-l" id="cat-agrupar" tabindex="-1" aria-expanded=${agShut ? "false" : "true"} @click=${() => salva(CAT_AGRUPAR_FECHADO, !agShut)}>${icon("layers", "lbl-ic")}<span>Agrupar por</span>${agShut ? html`<span class="agrupar-val">· ${nomeAg}</span>` : nothing}${icon("chevron-down", "seta")}</button>
             ${agShut ? nothing : html`<div class="seg agrupar-seg" role="radiogroup" aria-labelledby="cat-agrupar" style="--n:${ags.length}">
               ${ags.map(([k, nome, ic]) => html`<button type="button" class=${como === k ? "on" : ""} role="radio" aria-checked=${como === k ? "true" : "false"} @click=${() => salva(CAT_AGRUPAR, k)}>${icon(ic)}<span>${nome}</span></button>`)}
             </div>`}

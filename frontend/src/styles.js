@@ -3772,4 +3772,14 @@ export const extraStyles = css`
       display: none;
     }
   }
+
+  /* 1.133.0: no computador, o foco do teclado aparece nas escolhas das janelas (as setas andam entre elas) */
+  .sheet:focus {
+    outline: none;
+  }
+  .sheet button:focus-visible,
+  .sheet [role="radio"]:focus-visible {
+    outline: 2px solid var(--rv-accent);
+    outline-offset: 2px;
+  }
 `;
