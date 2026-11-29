@@ -3150,7 +3150,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   _renderFoot() {
-    return html`<p class="foot"><b>CronologIA</b><br />v${this._version} · usa os calendários nativos do Home Assistant.</p>`;
+    // 1.134.0 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é (a linha do Sobre), só embaixo do Mais
+    return html`<p class="foot"><b>CronologIA</b><br />v${this._version} · Agenda da família, remédios, rotinas e placar.</p>`;
   }
 
   /**
@@ -3203,7 +3204,6 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         ${CONFIG_TABS.map(([k, label, ic]) => html`<button class=${tab === k ? "on" : ""} role="tab" aria-selected=${tab === k ? "true" : "false"} @click=${() => go(k)}>${icon(ic)}<span>${label}</span></button>`)}
       </div><span class="tabs-fim esq" aria-hidden="true">${icon("chevron-left")}</span><span class="tabs-fim dir" aria-hidden="true">${icon("chevron-right")}</span></div>
       <div role="tabpanel" aria-label=${CONFIG_TABS.find((t) => t[0] === tab)[1]}>${body}</div>`}
-      ${this._renderFoot()}
     </section>`;
   }
 

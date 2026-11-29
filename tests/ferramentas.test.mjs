@@ -447,10 +447,34 @@ describe("cadastros and placar", () => {
     assert.equal(r.extrato[0].tipo, "trocou");
     assert.equal(r.extrato[0].de, "Beto");
     assert.deepEqual(r.anteriores, [
-      { de: "2026-10-26", ate: "2026-11-01", vencedor: "Ana", pontos: { Ana: 30, Beto: 10 }, premio: "Jantar", entregue: true },
-      { de: "2026-10-19", ate: "2026-10-25", vencedor: "empate", pontos: { Ana: 0, Beto: 0 } },
+      { antes: 1, de: "2026-10-26", ate: "2026-11-01", vencedor: "Ana", pontos: { Ana: 30, Beto: 10 }, premio: "Jantar", entregue: true },
+      { antes: 2, de: "2026-10-19", ate: "2026-10-25", vencedor: "empate", pontos: { Ana: 0, Beto: 0 } },
     ]);
     assert.deepEqual(r.demeritos, [{ nome: "Toalha molhada", pontos: 5 }]);
+  });
+  it("1.134.0: placar antes (a closed period with its Extrato) and anteriores (how many)", async () => {
+    const s = setup();
+    s.store.data.score.history.push({ key: "2026-10-26", start: "2026-10-26", end: "2026-11-02", totals: { Ana: 30, Beto: 10 }, winner: "Ana", reward: "Jantar", delivered: false });
+    s.store.data.score.history.push({ key: "2026-10-19", start: "2026-10-19", end: "2026-10-26", totals: { Ana: 0, Beto: 0 }, winner: null, reward: "" });
+    const r = JSON.parse((await s.call("placar", { antes: 1 })).texto);
+    assert.deepEqual(r.periodo, { de: "2026-10-26", ate: "2026-11-01", antes: 1 });
+    assert.deepEqual(r.pontos, { Ana: 30, Beto: 10 });
+    assert.equal(r.vencedor, "Ana");
+    assert.equal(r.premio, "Jantar");
+    assert.equal(r.entregue, false);
+    assert.deepEqual(r.extrato, []);
+    assert.equal(r.extrato_total, 0);
+    const r2 = JSON.parse((await s.call("placar", { antes: 2 })).texto);
+    assert.equal(r2.vencedor, "ninguém pontuou");
+    assert.equal(r2.entregue, undefined);
+    const um = JSON.parse((await s.call("placar", { anteriores: 1 })).texto);
+    assert.equal(um.anteriores.length, 1);
+    assert.equal(um.anteriores_total, 2);
+    await s.refused("placar", { antes: 3 }, /Há 2 períodos anteriores: antes vai de 1 a 2\./);
+    await s.refused("placar", { antes: -1 }, /antes: um número inteiro de 0 a 104/);
+    await s.refused("placar", { anteriores: 0 }, /anteriores: um número inteiro de 1 a 104/);
+    s.store.data.score.history.length = 0;
+    await s.refused("placar", { antes: 1 }, /Ainda não há período anterior/);
   });
   it("placar: a tie and nobody scored", async () => {
     const s = setup();

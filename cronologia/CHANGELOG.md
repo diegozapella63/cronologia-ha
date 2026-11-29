@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.134.0
+
+- A IA consegue ver os períodos anteriores do placar: quem venceu, os pontos, o prêmio e o extrato de cada um. Você pode perguntar, por exemplo, «o que a Ana fez na semana passada?».
+- Embaixo do Mais, a linha diz a versão e o que o app é. O texto técnico saiu, e embaixo das Configurações não aparece mais nada.
+
 ## 1.133.1
 
 - Em **Rotinas**, saiu o botão **Nova rotina** do fim da lista: o **+** da barra de baixo já cria a rotina. O **Novo remédio**, a **Nova manutenção** e a **Nova conta** continuam no fim de cada seção.

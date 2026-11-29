@@ -81,8 +81,13 @@ export const FERRAMENTAS = [
     nome: "placar",
     titulo: "Placar",
     grava: false,
-    descricao: "O placar de pontos do período (quem lidera, os prêmios), o extrato do que deu ou tirou pontos e os períodos anteriores.",
-    entrada: obj({ limite: { type: "integer", minimum: 1, maximum: 100, description: "Linhas do extrato. Padrão: 30." } }),
+    descricao:
+      "O placar de pontos do período (quem lidera, os prêmios), o extrato do que deu ou tirou pontos e os períodos anteriores. antes: um período que já fechou (1 o anterior, 2 o de antes…), com os pontos, quem venceu, o prêmio e o extrato dele. anteriores: quantos períodos fechados listar (padrão 5).",
+    entrada: obj({
+      limite: { type: "integer", minimum: 1, maximum: 100, description: "Linhas do extrato. Padrão: 30." },
+      antes: { type: "integer", minimum: 0, maximum: 104, description: "0 (padrão): o período de agora. 1: o anterior; 2: o de antes; e assim por diante." },
+      anteriores: { type: "integer", minimum: 1, maximum: 104, description: "Quantos períodos fechados listar. Padrão: 5." },
+    }),
   },
   {
     nome: "criar_compromisso",
@@ -1266,7 +1271,16 @@ export class Ferramentas {
       const d = new Date(iso);
       return `${dm(ymd(d))} ${hm(d)}`;
     };
-    const extrato = this.home.scoreLog(0, limite, s.current.start, s.current.end).map((l) => {
+    const inteiro = (v, nome, min, max, padrao) => {
+      if (v == null || v === "") return padrao;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < min || n > max) throw erro(`${nome}: um número inteiro de ${min} a ${max}.`);
+      return n;
+    };
+    const antes = inteiro(a.antes, "antes", 0, 104, 0);
+    const nAnteriores = inteiro(a.anteriores, "anteriores", 1, 104, 5);
+    const hist = this.store.data.score.history || [];
+    const linhaDo = (l) => {
       const r = { quando: quando(l.at), tipo: l.type, pessoa: l.who, pontos: l.points, o_que: l.title || "" };
       if (l.from) r.de = l.from;
       if (l.by) r.por = l.by;
@@ -1274,18 +1288,33 @@ export class Ferramentas {
       // 1.119.0: o id da linha que ainda vale no placar (para cronologia_mudar_extrato)
       if (l.key && this.store.pointsByKey(l.key)) r.id = l.key;
       return r;
-    });
+    };
+    const premio = (p) => p.reward || Object.entries(p.prizes || {}).map(([n, t]) => `${n}: ${t}`).join(" · ") || null;
+    // 1.134.0 (o dono: "a ferramenta do placar para a IA com os períodos anteriores"): um período que já fechou, com o extrato dele
+    if (antes > 0) {
+      const h = hist[antes - 1];
+      if (!h) throw erro(hist.length ? `Há ${plural(hist.length, "período anterior", "períodos anteriores")}: antes vai de 1 a ${hist.length}.` : "Ainda não há período anterior: o placar começou neste.");
+      const ms = (d) => new Date(`${d}T00:00:00`).getTime();
+      const pontos = h.totals || {};
+      const r = { periodo: { de: h.start, ate: last(h.end), antes }, pontos, vencedor: h.winner || (Object.values(pontos).some((p) => p) ? "empate" : "ninguém pontuou") };
+      if (h.reward) r.premio = h.reward;
+      if (h.winner) r.entregue = !!h.delivered;
+      r.extrato = this.home.scoreLog(0, limite, h.start, h.end).map(linhaDo);
+      r.extrato_total = this.store.logCount(ms(h.start), ms(h.end));
+      return json(r);
+    }
+    const extrato = this.home.scoreLog(0, limite, s.current.start, s.current.end).map(linhaDo);
     const out = {
       periodo: { nome: s.current.label, de: s.current.start, ate: last(s.current.end) },
       pontos: Object.fromEntries(s.rows.map((r) => [r.name, r.points])),
       lider: s.leader || (s.rows.some((r) => r.points) ? "empate" : "ninguém pontuou"),
     };
-    const premio = (p) => p.reward || Object.entries(p.prizes || {}).map(([n, t]) => `${n}: ${t}`).join(" · ") || null;
     if (premio(s.current)) out.premio = premio(s.current);
     if (premio(s.next)) out.premio_do_proximo = premio(s.next);
     out.extrato = extrato;
     out.extrato_total = s.log_count;
-    out.anteriores = (s.history || []).slice(0, 5).map((h) => ({ de: h.start, ate: last(h.end), vencedor: h.winner || "empate", pontos: h.totals, ...(h.reward ? { premio: h.reward } : {}), ...(h.winner ? { entregue: !!h.delivered } : {}) }));
+    out.anteriores = hist.slice(0, nAnteriores).map((h, i) => ({ antes: i + 1, de: h.start, ate: last(h.end), vencedor: h.winner || "empate", pontos: h.totals, ...(h.reward ? { premio: h.reward } : {}), ...(h.winner ? { entregue: !!h.delivered } : {}) }));
+    if (hist.length > nAnteriores) out.anteriores_total = hist.length;
     out.demeritos = (this.store.data.app.demerits || []).map((d) => ({ nome: d.title, pontos: d.points }));
     return json(out);
   }
