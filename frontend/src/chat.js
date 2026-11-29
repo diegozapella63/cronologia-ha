@@ -233,8 +233,8 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
         )}</div>`
       : nothing}
     <form class="chat-input" @submit=${(e) => (e.preventDefault(), send())}>
-      ${clip ? html`<button type="button" class="icon-btn chat-clip ${menu ? "on" : ""}" aria-label="Anexar" title="Anexar" aria-expanded=${menu ? "true" : "false"} ?disabled=${busy} @click=${() => redraw({ menu: !UI.menu, quick: false, editing: null })}>${icon("paperclip")}</button>` : nothing}
-      ${rec && onMicCancel ? html`<button type="button" class="icon-btn chat-cancel" aria-label="Cancelar: não enviar o que falei" title="Cancelar" @click=${() => onMicCancel()}>${icon("x")}</button>` : nothing}
+      ${clip ? html`<button type="button" class="icon-btn chat-clip ${menu ? "on" : ""}" aria-label="Anexar" title="Anexar" aria-expanded=${menu ? "true" : "false"} ?disabled=${busy} @click=${() => redraw({ menu: !UI.menu, quick: false, editing: null })}>${icon("paperclip")}<span class="cb-n">Anexar</span></button>` : nothing}
+      ${rec && onMicCancel ? html`<button type="button" class="icon-btn chat-cancel" aria-label="Cancelar: não enviar o que falei" title="Cancelar" @click=${() => onMicCancel()}>${icon("x")}<span class="cb-n">Cancelar</span></button>` : nothing}
       <textarea rows="1" data-size="off" .value=${draft} placeholder=${rec ? "Ouvindo…" : "Pergunte o que quiser"} aria-label="Mensagem para a IA" ?disabled=${rec}
         enterkeyhint=${noCelular() ? "enter" : "send"}
         @input=${(e) => onDraft(e.target.value)}
@@ -246,11 +246,11 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
           }
         }}></textarea>
       ${messages.length && (qs.length || app) && !rec
-        ? html`<button type="button" class="icon-btn chat-qbtn ${UI.quick || UI.editing ? "on" : ""}" aria-label="Perguntas prontas" aria-expanded=${UI.quick || UI.editing ? "true" : "false"} title="Perguntas prontas" @click=${() => redraw({ quick: !(UI.quick || UI.editing), editing: null, menu: false })}>${icon("sparkles")}</button>`
+        ? html`<button type="button" class="icon-btn chat-qbtn ${UI.quick || UI.editing ? "on" : ""}" aria-label="Perguntas prontas" aria-expanded=${UI.quick || UI.editing ? "true" : "false"} title="Perguntas prontas" @click=${() => redraw({ quick: !(UI.quick || UI.editing), editing: null, menu: false })}>${icon("sparkles")}<span class="cb-n">Perguntas prontas</span></button>`
         : nothing}
       ${micMode
-        ? html`<button type="button" class="icon-btn chat-mic ${rec ? "on" : ""}" aria-label=${rec ? "Pronto: enviar o que falei" : "Falar"} ?disabled=${busy || voice.starting} @click=${() => onMic()}>${icon(rec ? "check" : "mic")}</button>`
-        : html`<button type="submit" class="icon-btn chat-send" aria-label="Enviar" ?disabled=${busy || rec || !((draft || "").trim() || files.length)}>${icon("send")}</button>`}
+        ? html`<button type="button" class="icon-btn chat-mic ${rec ? "on" : ""}" aria-label=${rec ? "Pronto: enviar o que falei" : "Falar"} ?disabled=${busy || voice.starting} @click=${() => onMic()}>${icon(rec ? "check" : "mic")}<span class="cb-n">${rec ? "Pronto" : "Falar"}</span></button>`
+        : html`<button type="submit" class="icon-btn chat-send" aria-label="Enviar" ?disabled=${busy || rec || !((draft || "").trim() || files.length)}>${icon("send")}<span class="cb-n">Enviar</span></button>`}
     </form>
   </div>`;
 }
@@ -308,6 +308,15 @@ export const chatStyles = `
   .chat-input textarea { flex: 1; min-width: 0; resize: none; max-height: 120px; min-height: 46px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--rv-line-strong, var(--rv-line)); background: var(--rv-input-bg, transparent); color: var(--rv-text); font: inherit; font-size: 16px; line-height: 1.35; field-sizing: content; }
   .chat-input textarea:focus { outline: none; border-color: var(--rv-accent); }
   .chat-input .icon-btn { width: 46px; height: 46px; flex: none; border-radius: 14px; }
+  /* PADROES.md (o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões, isso vale para
+     todos os apps"): com a barra larga (600 px ou mais), cada botão com o nome ao lado do ícone; estreita (o celular, a
+     Conversa na lateral do computador), só o ícone */
+  .chat-input { container-type: inline-size; }
+  .chat-input .cb-n { display: none; }
+  @container (min-width: 600px) {
+    .chat-input .icon-btn:has(> .cb-n) { width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px 0 12px; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+    .chat-input .cb-n { display: inline; }
+  }
   .chat-send { background: var(--rv-accent); color: var(--rv-on-accent, #fff); }
   .chat-send:disabled { opacity: 0.4; }
   .chat-mic.on { background: var(--rv-late, #e5484d); color: #fff; }

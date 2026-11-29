@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.141.0
+
+- Com a Conversa larga (um tablet ou uma janela grande), cada botão da barra dela mostra o nome ao lado do ícone: **Anexar**, **Perguntas prontas**, **Falar** e **Enviar**. No celular e na Conversa na lateral do computador, continua só o ícone.
+
 ## 1.140.1
 
 - No alto da **Tela cheia**, a temperatura fica do mesmo tamanho da hora, com o ícone do tempo do tamanho do ícone do relógio.
