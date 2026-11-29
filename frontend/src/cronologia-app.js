@@ -1061,6 +1061,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   _onPopState() {
+    this._sobra = false; // 1.137.4: a entrada que sobrou da câmera saiu (o Voltar na escolha da foto)
     // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
     // a gravação e o menu do clipe (ou as perguntas prontas) da Conversa têm a entrada deles (_overSync); o Voltar que a tira
     // só para a gravação ou fecha o menu, e a janela continua aberta
@@ -1156,7 +1157,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._stopVoice();
     this._chatStop();
     const st = history.state || {};
-    const n = 1 + (this._parentSheet && st.rvSub ? 1 : 0) + (st.rvStep ? 1 : 0) + (st.rvOver ? 1 : 0);
+    const sub = !!(this._parentSheet && st.rvSub);
+    const n = 1 + (sub ? 1 : 0) + (st.rvStep || (this._sobra && !sub) ? 1 : 0) + (st.rvOver ? 1 : 0);
+    this._sobra = false;
     this._parentSheet = null;
     this._passo = false;
     this._sheet = null;
@@ -1175,11 +1178,12 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // troca: a entrada da câmera (que já saiu da tela) vira a desta janela, sem entrada nova
     const st = { ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false, rvCam: false };
     try {
-      if (troca) history.replaceState(st, "");
+      if (troca || this._sobra) history.replaceState(st, "");
       else history.pushState(st, "");
     } catch (e) {
       /* ignore */
     }
+    this._sobra = false;
     return Promise.resolve();
   }
 
@@ -1212,14 +1216,26 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   /** 1.137.2: no Trazer eventos, o Colar mensagem e as fotos ganham uma entrada no histórico (rvStep); o Voltar e a seta
    *  voltam para as opções. Aberto do Novo › Evento, não: ali o Voltar volta para ele. */
-  _passoEntra() {
+  _passoEntra(troca = false) {
     if (this._sheet !== "import" || this._parentSheet || (history.state && history.state.rvStep)) return;
+    // 1.137.4: depois da câmera, a entrada dela vira a do passo (troca), sem voltar e pôr outra: uma entrada posta logo depois
+    // de um Voltar, sem um toque novo, o Chrome pula, e o Voltar fechava a janela
+    const st = { ...(history.state || {}), rvStep: true, rvOver: false, rvCam: false };
     try {
-      history.pushState({ ...(history.state || {}), rvStep: true, rvOver: false }, "");
+      if (troca || this._sobra) history.replaceState(st, "");
+      else history.pushState(st, "");
       this._passo = true;
     } catch (e) {
       /* ignore */
     }
+    this._sobra = false;
+  }
+
+  /** 1.137.4: desistiu da escolha da foto depois da câmera (o Escolher foto dela): a entrada que sobrou da câmera sai. */
+  _sobraSai() {
+    if (!this._sobra) return;
+    this._sobra = false;
+    if (history.state && history.state.rvSheet && !history.state.rvStep && !history.state.rvSub) history.back();
   }
 
   _setForm(changes) {
@@ -1721,7 +1737,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     let files = [...(ev.target.files || [])].filter((f) => !f.type || f.type.startsWith("image/") || isPdf(f)).slice(0, 6);
     ev.target.value = "";
     if (files.some(isPdf)) files = [files.find(isPdf)];
-    if (!files.length) return;
+    if (!files.length) return this._sobraSai();
     if (this._sheet !== "import") await this._importDaqui();
     const appending = this._form.step === "review";
     this._setForm({ step: "loading", error: null, loadingText: "Preparando as fotos…", prevStep: appending ? "review" : "pick" });
@@ -1993,6 +2009,12 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       await this._importDaqui(true);
       return this._readImages(shots, false);
     }
+    // 1.137.4: no Trazer eventos, a entrada da câmera vira a do passo, e o Voltar volta para as opções
+    if (!chat && !appending && this._sheet === "import" && !this._parentSheet && history.state && history.state.rvCam && !history.state.rvStep) {
+      this._closeCamera(true);
+      this._passoEntra(true);
+      return this._readImages(shots, false);
+    }
     this._closeCamera();
     if (this._popping) await this._popping;
     if (chat) return this._chatAddShots(shots);
@@ -2005,6 +2027,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     if (this._cam && this._cam.chat) {
       this._closeCamera();
       return this._chatAttach("fotos");
+    }
+    // 1.137.4: no Novo › Evento e no Trazer eventos, a entrada da câmera fica para a escolha da foto (a janela ou o passo a
+    // troca); desistindo, sai (_sobraSai)
+    const daqui = (this._sheet === "form" && this._form && this._form.mode === "add") || (this._sheet === "import" && !this._parentSheet);
+    if (!appending && daqui && history.state && history.state.rvCam && !history.state.rvStep) {
+      this._closeCamera(true);
+      try {
+        history.replaceState({ ...history.state, rvCam: false }, "");
+        this._sobra = true;
+      } catch (e) {
+        /* ignore */
+      }
+      return this._pickFiles("scan");
     }
     this._closeCamera();
     if (appending && this._form) this._setForm({ step: "review" });
@@ -2082,8 +2117,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
           ${this._renderNav(view)}
         </div>
         ${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()}
-        <input id="cr-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} />
-        <input id="cr-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} />
+        <input id="cr-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
+        <input id="cr-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
         <input id="cr-ics" class="sr" type="file" accept=".ics,text/calendar" tabindex="-1" aria-hidden="true" @change=${(e) => this._onIcsFile(e)} />
       </div>
     `;

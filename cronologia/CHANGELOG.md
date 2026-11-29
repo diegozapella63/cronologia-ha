@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.137.4
+
+- No **Trazer eventos**, depois do **Digitalizar com IA**, o Voltar volta para as opções e não fecha mais a janela. Se a câmera não abre e você escolhe uma foto (aqui e no Novo › Evento), o mesmo vale; desistindo da escolha, a janela continua aberta.
+
 ## 1.137.3
 
 - No **Novo › Evento**, o Escolher fotos ou PDF e o Digitalizar com IA abrem a galeria e a câmera direto. Desistiu? O Voltar volta para o evento. Com a foto ou o PDF escolhido, o Voltar também volta para o evento.
