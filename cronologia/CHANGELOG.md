@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.142.0
+
+- Na **Tela cheia**, dentro do CorrerIA, o quadro **Clima da casa** mostra o ícone da temperatura e o da umidade em cada cômodo.
+
 ## 1.141.0
 
 - Com a Conversa larga (um tablet ou uma janela grande), cada botão da barra dela mostra o nome ao lado do ícone: **Anexar**, **Perguntas prontas**, **Falar** e **Enviar**. No celular e na Conversa na lateral do computador, continua só o ícone.

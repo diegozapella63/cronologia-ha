@@ -234,3 +234,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.140.1 (o dono, com o print do relógio e da temperatura no alto da Tela cheia: "deixar no mesmo tamanho os dois"): no `painel.js`, a `.full-temp` com `font-size: 1em` (a hora) e o ícone do tempo com 0.62em, como a `.fc-ic`. Teste: o `tests/ui/painel-alto.test.mjs`.
 
 1.141.0 (o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões, isso vale para todos os apps"; o PADROES.md, em **Conversa**): o `.cb-n` em cada `.icon-btn` da `.chat-input` do `chat.js` (igual no ResolvIA e no MemorIA), que o `@container` da `.chat-input` mostra a partir de 600 px.
+
+1.142.0 (o dono, com o print do quadro Clima da casa: "colocar ícones ali na temperatura e ícones na umidade"): o `cleanQuadro` guarda as `partes` de cada linha (o CorrerIA 1.71.0: `{ic, texto}`, só as do `PARTE_IC`, até 3), e o `_pnLista` desenha cada uma com o ícone (`.pn-qd-p`, `.pn-qd-ic`; o `thermometer` novo no `icons.js`). Teste: «1.142.0» no `tests/ui/painel.test.mjs`.

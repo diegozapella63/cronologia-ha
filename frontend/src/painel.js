@@ -199,6 +199,9 @@ export function whatAt(list) {
   return plural(list.length, "item", "itens");
 }
 
+/** 1.142.0: the icon of each part of a line of the Quadro (the CorrerIA says the kind, never the icon). */
+export const PARTE_IC = { temperatura: "thermometer", umidade: "droplet" };
+
 /**
  * 1.121.0: what the CorrerIA sends for the Quadro de sensores, cleaned (only text, a few lines): null when there is
  * nothing to show.
@@ -220,6 +223,14 @@ export function cleanQuadro(q) {
       nome: txt(l.nome, 60),
       valor: txt(l.valor, 40),
       destaque: l.destaque === true,
+      // 1.142.0 (the owner: "colocar ícones ali na temperatura e ícones na umidade"): the parts of the line (the Clima da casa
+      // of the CorrerIA 1.71.0), each with its icon (PARTE_IC); none, or none known, the valor as text
+      ...((ps) => (ps.length ? { partes: ps } : {}))(
+        (Array.isArray(l.partes) ? l.partes : [])
+          .filter((p) => p && typeof p === "object" && PARTE_IC[p.ic] && txt(p.texto, 20))
+          .slice(0, 3)
+          .map((p) => ({ ic: p.ic, texto: txt(p.texto, 20) })),
+      ),
       // 1.124.0: the number of the bar (W of the energy, or the same unit in a list of the person)
       ...(typeof l.n === "number" && Number.isFinite(l.n) && l.n >= 0 && l.destaque !== true ? { n: l.n } : {}),
     }))
@@ -501,8 +512,10 @@ export const PainelMixin = (Base) =>
       const barras = nums.length >= 1 && max > 0;
       let k = 0;
       const cores = ["turquesa", "laranja", "indigo", "coral", "azul", "verde", "rosa", "ouro"].map((id) => PALETTE.find((c) => c.id === id).fill);
+      // 1.142.0: the parts (the temperature and the humidity of the Clima da casa) with their icons
+      const valor = (l) => (l.partes ? l.partes.map((p) => html`<span class="pn-qd-p">${icon(PARTE_IC[p.ic], "pn-qd-ic")}${p.texto}</span>`) : l.valor);
       const linha = (l) => {
-        if (l.destaque || !barras || typeof l.n !== "number") return html`<div class=${l.destaque ? "big" : ""}><dt>${l.nome}</dt><dd>${l.valor}</dd></div>`;
+        if (l.destaque || !barras || typeof l.n !== "number") return html`<div class=${l.destaque ? "big" : ""}><dt>${l.nome}</dt><dd>${valor(l)}</dd></div>`;
         const cor = cores[k++ % cores.length];
         return html`<div class="pn-qd-bar"><dt>${l.nome}</dt><span class="pn-qd-t" aria-hidden="true"><span style="width:${Math.max(2, Math.round((l.n / max) * 100))}%;background:${cor}"></span></span><dd>${l.valor}</dd></div>`;
       };
@@ -1011,6 +1024,22 @@ export const painelStyles = css`
     font-weight: 700;
     font-size: 20px;
     font-variant-numeric: tabular-nums;
+  }
+  /* 1.142.0 (o dono: "colocar ícones ali na temperatura e ícones na umidade"): cada parte com o ícone na cor do app */
+  .pn-qd .pn-qd-p {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .pn-qd .pn-qd-p + .pn-qd-p {
+    margin-left: 14px;
+  }
+  .pn-qd .pn-qd-ic {
+    width: 18px;
+    height: 18px;
+    color: var(--rv-accent);
+    align-self: center;
   }
   /* 1.124.0: the bars (option 2 of the owner): the name, the bar and the value in one line */
   .pn-qd > .pn-qd-bar {

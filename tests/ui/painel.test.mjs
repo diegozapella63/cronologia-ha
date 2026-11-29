@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf } from "../_lit.mjs";
-import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, BUSCA_MAX } from "../../frontend/src/painel.js";
+import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, BUSCA_MAX, PARTE_IC } from "../../frontend/src/painel.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -268,6 +268,20 @@ describe("the panel on the screen", () => {
     assert.ok(h.indexOf("pn-quadro") < h.indexOf("pn-col pn-day"), "in the left column, after Depois");
     app._embedChat = false;
     assert.doesNotMatch(render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html, /pn-quadro/, "only inside the CorrerIA");
+  });
+  it("1.142.0: the parts of a line (the Clima da casa of the CorrerIA 1.71.0) with the icons of the temperature and the humidity", () => {
+    const app = new App();
+    app._embedChat = true;
+    const linha = { nome: "Cozinha", valor: "24,9 °C · 66%", partes: [{ ic: "temperatura", texto: "24,9 °C" }, { ic: "umidade", texto: "66%" }, { ic: "fogo", texto: "x" }] };
+    app._quadro = cleanQuadro({ titulo: "Clima da casa", n: 1, de: 1, linhas: [linha, { nome: "Sala", valor: "23 °C" }] });
+    assert.deepEqual(app._quadro.linhas[0].partes, [{ ic: "temperatura", texto: "24,9 °C" }, { ic: "umidade", texto: "66%" }], "only the kinds it knows");
+    assert.equal(app._quadro.linhas[1].partes, undefined, "no parts: the valor");
+    const h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    assert.equal((h.match(/class="pn-qd-p"/g) || []).length, 2);
+    assert.match(h, /class="i pn-qd-ic"[\s\S]*?24,9 °C[\s\S]*?class="i pn-qd-ic"[\s\S]*?66%/);
+    assert.match(text(h), /Sala[\s\S]*23 °C/);
+    assert.equal(PARTE_IC.temperatura, "thermometer");
+    assert.equal(PARTE_IC.umidade, "droplet");
   });
   it("1.124.0: the two blocks of the CorrerIA: the Placar on the left, a list with bars in the middle, the arrows", () => {
     const app = new App();
