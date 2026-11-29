@@ -457,3 +457,9 @@ Os eventos ficam nos próprios calendários (no Home Assistant, no Google, no Ou
 ## Segurança
 
 Da tela para o Home Assistant, o app só repassa comandos de calendário (`calendar.*`): ler eventos, criar, editar e apagar. Por conta própria, o servidor do app faz só isto: lê as pessoas (`person.*`), os celulares (`notify.mobile_app_*`) e as listas de tarefas (`todo.*`), marca uma tarefa como feita ou não quando você toca em Concluir, cria, atualiza e tira as tarefas das manutenções e rotinas na lista escolhida em **Levar para o ResolvIA** (só quando ligado, e só nessa lista), apaga da lista as tarefas que você trouxer em **Trazer uma lista** (avisando o ResolvIA pelo evento `resolvia_esquecer`), envia os avisos de remédio, publica os sensores acima (só com **Criar sensores** ligado) e escuta os eventos `mobile_app_notification_action` (botões dos avisos), `cronologia_feito`, `cronologia_demerito` e `cronologia_pontos` (do ResolvIA). Ele não lê nem controla nenhuma outra entidade da casa. Com o **CorrerIA** ligado, o app responde também na rede interna dos apps (`/api/integracao/ferramentas`), só com a chave de `share/cronologia/correria.json`, e faz por ali só o que a tela faz.
+
+## Busca rápida e mudanças sem salvar
+
+Nas **Configurações** e na **Memória da IA**, um campo no alto da lista filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, ele procura nos cartões de todas as abas. O X limpa o campo. Em **Mais › Rotinas**, o campo do alto procura nas rotinas, nos remédios e nos outros cadastros.
+
+Numa janela com **Salvar**, se você mudou algo e toca no X, no Cancelar, fora da janela ou no Voltar, o app pergunta **Salvar as mudanças?**. **Descartar** fecha sem salvar e **Salvar** salva. Tocar fora da pergunta, ou o Voltar de novo, continua editando.

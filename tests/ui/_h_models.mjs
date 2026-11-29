@@ -93,6 +93,10 @@ export class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
     this.dones.push([msg, cal, start]);
     this._sheet = null;
   }
+  // 1.131.0: o X e o Cancelar passam pelo _fechar do GuardaMixin (sem mudança, fecha)
+  _fechar() {
+    return this._closeSheet();
+  }
   async _closeSheet() {
     this._sheet = null;
   }

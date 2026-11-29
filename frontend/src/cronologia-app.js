@@ -6,6 +6,8 @@ import { datePickField } from "./datepick.js";
 import { calendarStyles } from "./calendar.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
+import { BuscaMixin, buscaStyles } from "./busca.js";
+import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
@@ -193,8 +195,10 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))) {
+class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))) {
   static properties = {
+    _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
+    _sair: { state: true }, // 1.131.0: «Salvar as mudanças?»
     _csel: { state: true },
     _desk: { state: true },
     _wide: { state: true },
@@ -224,10 +228,11 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     _home: { state: true },
   };
 
-  static styles = [styles, extraStyles, calStyles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles)];
+  static styles = [styles, extraStyles, calStyles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles)];
 
   constructor() {
     super();
+    this._busca = {};
     this.api = null;
     this.env = null;
     this._ready = false;
@@ -537,6 +542,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
 
   updated(changed) {
     this.toggleAttribute("dark", this._dark);
+    this._buscaConfig();
     this._overSync();
     this.toggleAttribute("full", this._fullOn());
     // 1.97.0: inside the CorrerIA, where its Conversa goes (after the layout of this render)
@@ -897,6 +903,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     // Feito em parte: back to Tudo on another screen
     this._part = 1;
     if (this._sheet) this._closeSheet();
+    this._buscaSaiu(); // 1.131.0: a busca é da tela de onde se saiu
     if (this._popping) await this._popping;
     // only waits when the selection has its entry (a promise always waited would make _go never synchronous)
     if (history.state && history.state.rvSel) await this._leaveSel();
@@ -1065,6 +1072,11 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       for (const done of [...(this._popWaiters || [])]) done();
       return;
     }
+    // 1.131.0 (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar"): o Voltar numa janela com mudança
+    if (this._sheet && (this._guardaPula || !(history.state && history.state.rvSheet)) && !this._cam && this._guardaPop()) {
+      for (const done of [...(this._popWaiters || [])]) done();
+      return;
+    }
     if (this._cam && !(history.state && history.state.rvCam)) this._closeCamera(true);
     // the Voltar of the phone leaves the Tela cheia (a window open over it closes first)
     if (this._full && !this._embed && !this._sheet && !(history.state && history.state.rvFull)) this._setFull(false, true);
@@ -1089,6 +1101,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     if (!wasOpen && this._popping) await this._popping;
     this._sheet = sheet;
     this._form = form;
+    this._guardaAbriu(); // 1.131.0: o que era, para perguntar antes de fechar sem salvar
     if (!wasOpen) {
       try {
         history.pushState({ ...(history.state || {}), rvSheet: true }, "");
@@ -3141,7 +3154,12 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     const tab = v.tab;
     let body;
     let status = null;
-    if (v.config) {
+    // 1.131.0 (o dono: "busca rápida de uma config, vale para todos os apps"; "direto num campo em cima"): com algo escrito
+    // no campo, os cartões de todas as abas, um embaixo do outro, sem as abas (o _buscaConfig esconde os que não casam)
+    const busca = v.config && this._buscando("config");
+    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+    if (busca) body = html`${integracoes()} ${this._renderDataPanel()} ${this._renderAppearance()} ${this._renderOptions()}`;
+    else if (v.config) {
       if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
       else if (tab === "dados") body = this._renderDataPanel();
       else if (tab === "aparencia") body = this._renderAppearance();
@@ -3166,14 +3184,26 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       this._haptic("light");
       this._go(pathOf({ name: "more", tab: k, config: true }), true);
     };
-    return html`<section class="page more-page">
+    return html`<section class="page more-page config-page">
       ${this._renderHead("Configurações", status, nothing, true)}
-      <div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
+      ${this._buscaCampo("config", "Procurar nas configurações")}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+      ${busca
+        ? html`<div class="config-tudo">${body}</div>`
+        : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
         ${CONFIG_TABS.map(([k, label, ic]) => html`<button class=${tab === k ? "on" : ""} role="tab" aria-selected=${tab === k ? "true" : "false"} @click=${() => go(k)}>${icon(ic)}<span>${label}</span></button>`)}
       </div><span class="tabs-fim esq" aria-hidden="true">${icon("chevron-left")}</span><span class="tabs-fim dir" aria-hidden="true">${icon("chevron-right")}</span></div>
-      <div role="tabpanel" aria-label=${CONFIG_TABS.find((t) => t[0] === tab)[1]}>${body}</div>
+      <div role="tabpanel" aria-label=${CONFIG_TABS.find((t) => t[0] === tab)[1]}>${body}</div>`}
       ${this._renderFoot()}
     </section>`;
+  }
+
+  /** 1.131.0: a busca nas Configurações esconde os cartões que não casam (e diz quando nenhum casou). */
+  _buscaConfig() {
+    const raiz = this.renderRoot && this.renderRoot.querySelector(".config-page .config-tudo");
+    if (!raiz) return;
+    const algum = this._buscaCartoes(raiz, "config");
+    const nada = this.renderRoot.querySelector("#config-nada");
+    if (nada) nada.hidden = algum || !this._buscando("config");
   }
 
   _renderAppearance() {
@@ -3491,19 +3521,27 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     }
     const style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
     return html`
-      <div class="scrim" @click=${() => this._closeSheet()}></div>
-      <div class="sheet" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._closeSheet()}>
+      <div class="scrim" @click=${() => this._fechar()}></div>
+      <div class="sheet" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>
+      ${this._renderSair()}
     `;
+  }
+
+  /** 1.131.0: as janelas com Salvar e o que salva cada uma (o GuardaMixin pergunta antes de fechar sem salvar). */
+  _guardaSalvar(sheet) {
+    const f = this._form || {};
+    if (sheet === "form") return f.kind === "tarefa" ? "_saveTodoForm" : f.kind ? "_saveKindForm" : "_saveForm";
+    return { calendar: "_saveCalSheet", prize: "_savePrize", catbulk: "_cselSave", demerit: "_saveDemeritForm", extra: "_saveExtra" }[sheet] || null;
   }
 
   _sheetHead(title, back, ic = "") {
     return html`<div class="sheet-head">
       ${back ? html`<button class="icon-btn back" @click=${back} aria-label="Voltar">${icon("chevron-left")}</button>` : nothing}
       <h3 class="display">${icon(ic || sheetIc(title), "sh-ic")}${title}</h3>
-      <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+      <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
     </div>`;
   }
 
@@ -3670,7 +3708,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
             </div>`
         : nothing}
       <div class="sheet-actions">
-        <button class="btn outline" @click=${() => this._closeSheet()}>${icon("x")}Cancelar</button>
+        <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
         <button class="btn primary" ?disabled=${f.saving || !(f.title || "").trim()} @click=${() => this._saveForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? "Criar evento" : "Salvar"}</button>
       </div>
     `;
@@ -3701,7 +3739,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       <div class="sheet-head"><h3 class="display">${icon(ic, "sh-ic")}${f.title}</h3></div>
       <p class="confirm-text">${f.text}</p>
       <div class="sheet-actions">
-        <button class="btn outline" @click=${() => this._closeSheet()}>${icon("x")}Cancelar</button>
+        <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
         <button class="btn ${f.danger || /^Apagar/.test(f.label) ? "danger" : "primary"}" @click=${() => f.run()}>${icon(ic)}${f.label}</button>
       </div>
     `;

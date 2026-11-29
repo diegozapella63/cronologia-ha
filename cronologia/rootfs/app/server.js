@@ -63,6 +63,9 @@ const log = {
 if (!TOKEN) log.error("Sem SUPERVISOR_TOKEN. O homeassistant_api está ligado no app?");
 
 const store = new Store(DATA_DIR, log);
+// 1.130.2 (PADROES.md, «De início, o básico»; o dono: o aviso dos remédios "desligado"): numa instalação nova, o aviso no
+// celular começa desligado; uma casa que já usava (com o arquivo) fica como estava
+if (store.nova) store.setApp({ alerts: { meds: false, late: 30, caregivers: [] } });
 store.trimVersions(); // Versões anteriores: only the 3 newest (older installs kept up to 60)
 // Mais › Configurações › Integrações: the ResolvIA and the GerencIA are off until turned on there
 const resolviaOn = () => store.data.app.resolvia_on === true;

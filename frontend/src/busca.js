@@ -1,0 +1,89 @@
+// A busca rápida (o PADROES.md, «O alto das listas»; o dono: "botões de busca rápida… vale para todos os apps"; "deixar o
+// buscar igual os outros apps, direto num campo em cima"): o campo fica sempre no alto da lista, com a lupa dentro, e filtra
+// enquanto se escreve, sem acento nem maiúscula; o X (só com algo escrito) limpa, e a lista volta inteira.
+// Arquivo igual nos três apps em Lit (tools/iguais.py). Quem usa guarda a busca em this._busca ({chave: texto}, uma
+// propriedade reativa) e chama _buscaSaiu() ao trocar de tela.
+import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
+import { ICONS } from "./icons.js";
+
+const icon = (name, cls = "") =>
+  html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.star || "")}</svg>`;
+
+/** O texto para comparar: sem acento, minúsculo, os espaços juntos. */
+export const dobra = (t) =>
+  String(t == null ? "" : t)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+export const buscaStyles = `
+  .busca-rapida { display: flex; align-items: center; position: relative; margin: 0 0 14px; }
+  .busca-rapida > .i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--rv-muted); pointer-events: none; }
+  .busca-rapida input { flex: 1; min-width: 0; box-sizing: border-box; height: 50px; padding: 0 46px 0 42px; border-radius: 12px;
+    border: 1px solid var(--rv-line-strong); background: var(--rv-surface-2); color: var(--rv-text); font: inherit; font-size: 16px; }
+  .busca-rapida input:focus { outline: none; border-color: var(--rv-accent); }
+  .busca-rapida input::-webkit-search-cancel-button { display: none; }
+  .busca-rapida .busca-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; padding: 0;
+    display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--rv-muted); cursor: pointer;
+    -webkit-tap-highlight-color: transparent; }
+  .busca-rapida .busca-x .i { width: 18px; height: 18px; }
+  .busca-nada { color: var(--rv-muted); margin: 0 0 14px; }
+  [data-busca-fora] { display: none !important; }
+`;
+
+export const BuscaMixin = (Base) =>
+  class extends Base {
+    /** Há o que filtrar (algo escrito no campo). */
+    _buscando(k) {
+      return !!this._busca && !!dobra(this._busca[k]);
+    }
+
+    /** O texto casa com a busca (sem nada escrito, tudo casa). */
+    _casa(k, ...txt) {
+      if (!this._buscando(k)) return true;
+      return dobra(txt.join(" ")).includes(dobra(this._busca[k]));
+    }
+
+    /** O campo, no alto da lista; nada: quando nada casou (o «Nada encontrado»). */
+    _buscaCampo(k, ph, nada = false, vazio = "Nada encontrado.") {
+      const v = (this._busca && this._busca[k]) || "";
+      return html`<div class="busca-rapida">${icon("search")}<input id=${`busca-${k}`} type="search" autocomplete="off" enterkeyhint="search" placeholder=${ph} aria-label=${ph}
+          .value=${v} @input=${(e) => (this._busca = { ...(this._busca || {}), [k]: e.target.value })}
+          @keydown=${(e) => {
+            if (e.key === "Escape" && v) {
+              e.stopPropagation();
+              this._buscaLimpar(k);
+            }
+          }} />
+        ${v ? html`<button type="button" class="busca-x" aria-label="Limpar a busca" @click=${() => this._buscaLimpar(k)}>${icon("x")}</button>` : nothing}</div>
+        ${nada && this._buscando(k) ? html`<p class="busca-nada" role="status">${vazio}</p>` : nothing}`;
+    }
+
+    _buscaLimpar(k) {
+      const r = { ...(this._busca || {}) };
+      delete r[k];
+      this._busca = r;
+    }
+
+    /** Ao trocar de tela: a busca é da tela de onde se saiu. */
+    _buscaSaiu() {
+      if (this._busca && Object.keys(this._busca).length) this._busca = {};
+    }
+
+    /** As Configurações com a busca: esconde os cartões (.panel) cujo texto não casa; true quando algum ficou. */
+    _buscaCartoes(raiz, k) {
+      const cards = [...raiz.querySelectorAll(".panel")].filter((c) => !c.parentElement.closest(".panel"));
+      let algum = false;
+      const q = this._buscando(k) ? dobra(this._busca[k]) : "";
+      for (const c of cards) {
+        const v = !q || dobra(c.textContent).includes(q);
+        if (v) {
+          c.removeAttribute("data-busca-fora");
+          algum = true;
+        } else c.setAttribute("data-busca-fora", "");
+      }
+      return algum;
+    }
+  };

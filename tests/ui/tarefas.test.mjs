@@ -97,6 +97,10 @@ class App extends hostOf(TasksMixin) {
   _kindCal() {
     return (this.writable[0] || {}).id || null;
   }
+  // 1.131.0: o X e o Cancelar passam pelo _fechar do GuardaMixin (sem mudança, fecha)
+  _fechar() {
+    return this._closeSheet();
+  }
   async _closeSheet() {
     this._sheet = null;
   }

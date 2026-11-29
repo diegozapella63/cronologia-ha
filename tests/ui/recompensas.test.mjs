@@ -72,6 +72,10 @@ class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
   _openKindForm(o) {
     this.opened.push(["form", o.kind]);
   }
+  // 1.131.0: o X e o Cancelar passam pelo _fechar do GuardaMixin (sem mudança, fecha)
+  _fechar() {
+    return this._closeSheet();
+  }
   async _closeSheet() {
     this._sheet = null;
   }
@@ -660,25 +664,22 @@ describe("Recompensas: the Histórico and the Extrato of a past period", () => {
     assert.equal(controls(new App({ score: many })._renderHistory(many)).filter((c) => /hist-open/.test(c.attrs)).length, 10, "the last 10");
   });
 
-  it("a tap opens the Extrato of that period: its result and its lines, with Ver mais while there are more", async () => {
+  it("a tap opens the Extrato of that period: its result and all its lines, page after page (1.130.2: no Ver mais)", async () => {
     const lines = (n, from = 100) => Array.from({ length: n }, (_, i) => ({ id: from - i, type: "ganhou", who: "Ana", points: 5, title: `Tarefa ${i}`, at: at(2026, 11, 10, 9).toISOString(), key: `k${from - i}` }));
     let n = 0;
     const api = fakeApi({ scoreLog: () => (n++ ? lines(3, 40) : lines(60)) });
     const a = new App({ score: SCORE({ history: hist }), api });
     click(a._renderHistory(a._score()), "Extrato de 9 a 14 de nov");
     assert.equal(text(a._renderPeriodLogSheet()), "Extrato · 9 a 14 de nov D Davi venceu Ana 30 × Davi 45 · Escolher o filme Carregando…");
-    await tick();
-    await tick();
-    assert.deepEqual([a._sheet, api.calls[0], a._form.lines.length, a._form.end, a._form.busy], ["periodlog", ["scoreLog", 0, 60, "2026-11-09", "2026-11-15"], 60, false, false]);
+    for (let k = 0; k < 6; k++) await tick();
+    assert.deepEqual([a._sheet, api.calls[0], api.calls[1], a._form.lines.length, a._form.end, a._form.busy],
+      ["periodlog", ["scoreLog", 0, 60, "2026-11-09", "2026-11-15"], ["scoreLog", 41, 60, "2026-11-09", "2026-11-15"], 63, true, false], "the second page came by itself");
     const t = text(a._renderPeriodLogSheet());
     assert.match(t, /Terça, 10 nov A Ana ganhou 5 pontos Tarefa 0 · 09:00 \+5/);
-    assert.match(t, /Ver mais$/);
+    assert.doesNotMatch(t, /Ver mais|Carregando/);
     assert.doesNotMatch(render(a._renderPeriodLogSheet()).html, /Tirar os pontos|ext-x-gap/, "a closed period: no × on the lines");
-    click(a._renderPeriodLogSheet(), "Ver mais");
-    assert.match(text(a._renderPeriodLogSheet()), /Carregando…$/);
-    await tick();
-    assert.deepEqual([api.calls[1], a._form.lines.length, a._form.end], [["scoreLog", 41, 60, "2026-11-09", "2026-11-15"], 63, true]);
-    assert.doesNotMatch(text(a._renderPeriodLogSheet()), /Ver mais/);
+    const meio = new App({ score: SCORE({ history: hist }), form: { period: hist[0], lines: lines(3), end: false } });
+    assert.match(text(meio._renderPeriodLogSheet()), /Carregando…$/, "more to come: Carregando… at the end");
     const tie = new App({ score: SCORE({ history: hist }), form: { period: hist[1], lines: [], end: true } });
     assert.equal(text(tie._renderPeriodLogSheet()), "Extrato · 2 a 7 de nov = Empate Ana 20 × Davi 20 · Pizza Nada registrado nesse período.");
     const bare = new App({ score: null, form: { period: hist[2], lines: [], end: true } });
@@ -707,51 +708,41 @@ describe("Recompensas: the Histórico and the Extrato of a past period", () => {
 
 describe("Recompensas: the Extrato of this period", () => {
   const line = (id, over = {}) => ({ id, type: "ganhou", who: "Ana", points: 5, title: `Tarefa ${id}`, at: at(2026, 11, 18, 9).toISOString(), key: `k${id}`, ...over });
-  it("nothing yet; the newest 5, then Ver mais opens the rest, and Ver menos goes back", async () => {
+  it("nothing yet; then the whole list at once (1.130.2: no Ver mais nor Ver menos)", async () => {
     assert.equal(text(new App()._renderExtrato(SCORE())), "Extrato desta semana Nada mexeu nos pontos nesta semana ainda.");
     const log = [9, 8, 7, 6, 5, 4, 3].map((i) => line(i, i === 8 ? { at: at(2026, 11, 17, 21).toISOString() } : i < 8 ? { at: at(2026, 11, 14, 8).toISOString() } : {}));
     const s = SCORE({ log, log_count: 7, entries: [{ key: "k9", title: "Tarefa 9", points: 5, who: "Ana" }] });
     const a = new App({ score: s });
-    let t = text(a._renderExtrato(s));
+    const t = text(a._renderExtrato(s));
     assert.match(t, /^Extrato desta semana 7 mudanças Hoje A Ana ganhou 5 pontos Tarefa 9 · 09:00 \+5 Ontem A Ana ganhou 5 pontos Tarefa 8 · 21:00 \+5 Sábado, 14 nov A Ana ganhou 5 pontos Tarefa 7 · 08:00 \+5/);
-    assert.match(t, /Tarefa 5 · 08:00 \+5 Ver mais \(2\)$/);
+    assert.match(t, /Tarefa 3 · 08:00 \+5$/, "all of it, nothing to open");
+    assert.doesNotMatch(t, /Ver mais|Ver menos/);
     assert.equal(labels(a._renderExtrato(s)).filter((l) => /Tirar os pontos/.test(l)).length, 1, "the × only on what is still on the board");
-    click(a._renderExtrato(s), "Ver mais (2)");
-    t = text(a._renderExtrato(s));
-    assert.match(t, /Tarefa 3 · 08:00 \+5 Ver menos$/, "all of it; nothing more to ask the server");
-    const panel = { top: -40, seen: null, getBoundingClientRect() { return { top: this.top }; }, scrollIntoView(o) { this.seen = o; } };
-    controls(a._renderExtrato(s)).find((c) => c.text === "Ver menos").on.click({ currentTarget: { closest: () => panel } });
-    await a.updateComplete;
-    assert.deepEqual([a._extOpen, panel.seen], [false, { block: "start", behavior: "smooth" }], "back to the head of the Extrato");
-    a._extOpen = true;
-    panel.top = 20;
-    panel.seen = null;
-    a._closeExtrato({ currentTarget: { closest: () => panel } });
-    a._closeExtrato({ currentTarget: { closest: () => null } });
-    await a.updateComplete;
-    assert.equal(panel.seen, null, "already in view: no scroll");
   });
 
-  it("more on the server: Ver mais reads the older ones (once each), until there are none; a new period starts over", async () => {
+  it("more on the server: the older lines come by themselves (once each), until there are none; a new period starts over", async () => {
     const log = [50, 49, 48, 47, 46, 45].map((i) => line(i));
     const s = SCORE({ log, log_count: 60 });
     let n = 0;
     const older = Array.from({ length: 40 }, (_, i) => line(44 - i));
     const api = fakeApi({ scoreLog: () => (n++ ? [line(5), line(4), line(3)] : older) });
     const a = new App({ score: s, api });
-    click(a._renderExtrato(s), "Ver mais (55)");
-    assert.match(text(a._renderExtrato(s)), /Ver mais \(54\) Ver menos$/);
-    const going = controls(a._renderExtrato(s)).find((c) => /^Ver mais/.test(c.text)).on.click();
-    assert.match(text(a._renderExtrato(s)), /Carregando… Ver menos$/);
-    await going;
+    a._renderExtrato(s);
+    for (let k = 0; k < 5; k++) await tick();
     assert.deepEqual([api.calls[0], a._extMore.length, a._extEnd, a._extBusy], [["scoreLog", 45, 40, "2026-11-16", "2026-11-22"], 40, false, false]);
-    assert.match(text(a._renderExtrato(s)), /Ver mais \(14\) Ver menos$/);
+    a._renderExtrato(s);
+    for (let k = 0; k < 5; k++) await tick();
+    assert.deepEqual([api.calls[1][1], a._extEnd], [5, true], "the next page by itself, until the end");
     await a._loadExtrato(5, s.current);
-    assert.deepEqual([api.calls[1][1], a._extMore.length, a._extEnd], [5, 42, true], "line 5 came again: once only");
-    assert.doesNotMatch(text(a._renderExtrato(s)), /Ver mais/);
+    assert.equal(a._extMore.filter((l) => l.id === 5).length, 1, "line 5 came again: once only");
+    assert.doesNotMatch(text(a._renderExtrato(s)), /Ver mais|Carregando/);
     const next = SCORE({ current: { ...s.current, key: "2026-11-23" }, log: [line(99)], log_count: 1 });
     assert.match(text(a._renderExtrato(next)), /1 mudança Hoje A Ana ganhou 5 pontos Tarefa 99/);
-    assert.deepEqual([a._extMore, a._extEnd, a._extOpen], [[], false, false], "another period: what was read belongs to the old one");
+    assert.deepEqual([a._extMore, a._extEnd], [[], false], "another period: what was read belongs to the old one");
+    const lendo = new App({ score: s });
+    lendo._extFor = s.current.key;
+    lendo._extBusy = true;
+    assert.match(text(lendo._renderExtrato(s)), /Carregando…$/, "reading the older ones: Carregando… at the end");
     const bad = new App({ score: s, api: fakeApi({ scoreLog: new Error("fora do ar") }) });
     await bad._loadExtrato(45, s.current);
     assert.deepEqual([bad.toasts, bad._extBusy], [["fora do ar"], false]);

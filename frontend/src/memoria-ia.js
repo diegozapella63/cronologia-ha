@@ -2,7 +2,8 @@
 // só, da casa, compartilhada por todos os apps da família (o servidor guarda na pasta share do Home Assistant:
 // lib/memoria-ia.js). O cartão vem logo depois do IA, só com Usar IA ligado: escrever uma frase, ver a lista, apagar.
 // Arquivo igual nos apps em Node (tools/iguais.py). Quem usa oferece _memoriaIaCall(acao, payload) -> {lista, max}
-// (acao: get, add {texto}, del {frase: o id dela}), e tem o _secHead e o _showToast.
+// (acao: get, add {texto}, del {frase: o id dela}), e tem o _secHead e o _showToast. A busca rápida (o campo no alto da
+// lista, com mais de uma frase) é a do busca.js (o BuscaMixin), que quem usa também tem.
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 
@@ -27,6 +28,8 @@ export const memoriaIaStyles = `
   .mem-ia textarea:focus { outline: none; border-color: var(--rv-accent); }
   .mem-ia .ai-actions { margin-top: 10px; }
   .mem-ia .mem-lista { list-style: none; margin: 14px 0 0; padding: 0; }
+  .mem-ia .busca-rapida { margin: 14px 0 0; }
+  .mem-ia .busca-nada { margin: 10px 0 0; }
   .mem-ia .mem-lista li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--rv-line); }
   .mem-ia .mem-lista li:first-child { border-top: 0; padding-top: 0; }
   .mem-ia .mem-lista li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
@@ -76,6 +79,7 @@ export const MemoriaIaMixin = (Base) =>
     _renderMemoriaIa() {
       this._memoriaIaLoad();
       const lista = (this._memIa && this._memIa.lista) || [];
+      const vistas = this._casa ? lista.filter((x) => this._casa("mem", x.texto, x.app || "", x.quem || "")) : lista;
       return html`<div class="panel mem-ia" id="memoria-ia">
         ${this._secHead("sparkles", "Memória da IA", MEMORIA_IA_LEAD)}
         <div class="mem-campo">
@@ -83,8 +87,9 @@ export const MemoriaIaMixin = (Base) =>
           <textarea id="mem-ia-texto" rows="1" maxlength="240" placeholder="O café é sempre o da marca azul" aria-label="O que lembrar"></textarea>
         </div>
         <div class="ai-actions"><button class="btn primary" id="mem-ia-salvar" @click=${() => this._memoriaIaAdd()}>${icon("plus")}Adicionar na memória</button></div>
-        ${lista.length
-          ? html`<ul class="mem-lista">${lista.map(
+        ${lista.length > 1 && this._buscaCampo ? this._buscaCampo("mem", "Procurar na memória", !vistas.length, "Nenhuma frase com isso.") : nothing}
+        ${vistas.length
+          ? html`<ul class="mem-lista">${vistas.map(
               (x) => html`<li><span><b>${x.texto}</b><small>${memoriaIaDe(x)}</small></span><button class="mem-del" aria-label="Apagar" @click=${() => this._memoriaIaDel(x.id)}>${icon("trash")}</button></li>`
             )}</ul>`
           : nothing}

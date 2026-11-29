@@ -73,7 +73,8 @@ describe("bootstrap and basics", () => {
     assert.equal(b.devices.dev_ms365.name, "Davi (Outlook)");
     assert.equal(b.ai.ready, true);
     assert.equal(b.ai.using.id, "ai_task.google_ai_task");
-    assert.deepEqual(b.prefs.app, { resolvia_on: true, gerencia_on: true });
+    // 1.130.2 (PADROES.md, «De início, o básico»): a new install starts with the alert of the doses off
+    assert.deepEqual(b.prefs.app, { resolvia_on: true, gerencia_on: true, alerts: { meds: false, late: 30, caregivers: [] } });
   });
   it("the calendars with models were found and are followed", async () => {
     const h = await stack.home(c);

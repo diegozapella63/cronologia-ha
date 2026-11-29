@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.131.0
+
+- **Busca rápida**: nas **Configurações** e na **Memória da IA**, um campo no alto da lista filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, ele procura nos cartões de todas as abas. O X limpa o campo.
+- Mudou algo numa janela com **Salvar** (um compromisso, uma rotina, um remédio, uma tarefa, um calendário, o prêmio, um demérito, os pontos extras, o Alterar vários) e tocou no X, no Cancelar, fora da janela ou no Voltar? O app pergunta **Salvar as mudanças?**, com **Descartar** e **Salvar**. Tocar fora da pergunta, ou o Voltar de novo, continua editando.
+
 ## 1.130.5
 
 - Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.
