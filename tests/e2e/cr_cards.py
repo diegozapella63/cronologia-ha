@@ -1,6 +1,6 @@
 # CronologIA 1.69.0: Agora › Ordem dos cards (1.70.0: Agora ou a seguir and Hoje apart). At the end of Agora, Ordem dos cards opens a sheet with every card (also
 # the ones with nothing now or with the integration off: Tarefas do ResolvIA, Contas do GerencIA, MemorIA), each with
-# Subir and Descer. The Agora follows the order, it stays (saved for the person, not the device), Voltar à ordem de sempre
+# dragging by the handle (1.139.0; Subir and Descer before). The Agora follows the order, it stays (saved for the person, not the device), Voltar à ordem de sempre
 # undoes it, and the Voltar of the phone closes the sheet. People and things invented.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
@@ -54,17 +54,26 @@ async def main():
         fora = [k for k in por if k not in before and k != "bills"]
         check(fora and all(por[k].split(" ", 1)[-1] in ("Só com férias marcadas", "Integração desligada", "Sem nada agora", "Nada mais hoje") or por[k].endswith(("Só com férias marcadas", "Integração desligada", "Sem nada agora", "Nada mais hoje")) for k in fora),
               f"the ones not on Agora now are there too, saying why ({[por[k] for k in fora]})")
-        check(await a.locator('.sheet .now-cards li[data-card="away"] button[aria-label="Subir Férias"]').is_disabled(), "the first one can't go up")
+        # 1.139.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada card, sem Subir e Descer
+        check(await a.locator('.sheet .now-cards li[data-card="away"] .grip').count() == 1 and await a.locator('.sheet .now-cards button[aria-label^="Subir"]').count() == 0, "the handle, no Subir")
         await pg.screenshot(path=f"{SP}/shots/cro-cards.png")
+
+        async def arrastar(alca, ate):
+            """Segura a alça e solta na borda de cima da linha `ate` (o ponteiro do mouse, como o dedo)."""
+            g, b = await a.locator(alca).bounding_box(), await a.locator(ate).bounding_box()
+            x, y = g["x"] + g["width"] / 2, g["y"] + g["height"] / 2
+            await pg.mouse.move(x, y)
+            await pg.mouse.down()
+            await pg.mouse.move(x, b["y"] + 2, steps=8)
+            await pg.mouse.up()
+            await pg.wait_for_timeout(300)
+
         # Rotina da casa up to the top of the cards with something (above the search and the doses)
-        for _ in range(8):
-            await a.locator('.sheet .now-cards button[aria-label="Subir Rotina da casa"]').click()
-            await pg.wait_for_timeout(250)
+        await arrastar('.sheet .now-cards li[data-card="home"] .grip', ".sheet .now-cards li:first-child")
         rows = await sheet_rows(a)
         check(rows[0].startswith("Rotina da casa"), f"Rotina da casa first ({rows[:3]})")
         # 1.70.0: Hoje is a card of its own, apart from Agora ou a seguir
-        await a.locator('.sheet .now-cards button[aria-label="Subir Hoje"]').click()
-        await pg.wait_for_timeout(250)
+        await arrastar('.sheet .now-cards li[data-card="day"] .grip', '.sheet .now-cards li[data-card="now"]')
         rows = [r.split(" Sem")[0].split(" Nada")[0] for r in await sheet_rows(a)]
         check(rows.index("Hoje") == rows.index("Agora ou a seguir") - 1, f"Hoje above Agora ou a seguir ({rows})")
         check(await a.locator(".sheet .now-reset").count() == 1, "with an order of its own: Voltar à ordem de sempre")

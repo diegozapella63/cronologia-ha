@@ -796,14 +796,16 @@ export const ModelsMixin = (Base) =>
       };
       const offAll = found.filter(paused);
       const nomeAg = (ags.find(([k]) => k === como) || ags[0])[1];
+      // 1.139.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos
+      // apps"): o Agrupar por num cartão (.panel.alto-lista)
       const agrupar = sel
         ? nothing
-        : html`<div class="agrupar ${agShut ? "fechado" : ""}">
+        : html`<div class="panel alto-lista"><div class="agrupar ${agShut ? "fechado" : ""}">
             <button type="button" class="agrupar-l" id="cat-agrupar" tabindex="-1" aria-expanded=${agShut ? "false" : "true"} @click=${() => salva(CAT_AGRUPAR_FECHADO, !agShut)}>${icon("layers", "lbl-ic")}<span>Agrupar por</span>${agShut ? html`<span class="agrupar-val">· ${nomeAg}</span>` : nothing}${icon("chevron-down", "seta")}</button>
             ${agShut ? nothing : html`<div class="seg agrupar-seg" role="radiogroup" aria-labelledby="cat-agrupar" style="--n:${ags.length}">
               ${ags.map(([k, nome, ic]) => html`<button type="button" class=${como === k ? "on" : ""} role="radio" aria-checked=${como === k ? "true" : "false"} @click=${() => salva(CAT_AGRUPAR, k)}>${icon(ic)}<span>${nome}</span></button>`)}
             </div>`}
-          </div>`;
+          </div></div>`;
       this._cselRows = rowsSel;
       const total = this._catalogCount();
       const ids = sel ? [...this._csel.ids].filter((s) => rowsSel.has(s)) : [];

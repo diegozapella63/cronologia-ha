@@ -1364,6 +1364,26 @@ export const styles = css`
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
+  /* 1.139.0 (PADROES.md, «O alto das listas»): o Agrupar por num cartão só, o .panel, com o que abre dentro dele */
+  .panel.alto-lista {
+    padding: 4px 14px;
+    margin: 0 0 14px;
+  }
+  /* 1.139.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): a Ordem dos cards pela alça */
+  .nc-row .grip {
+    cursor: grab;
+    touch-action: none;
+  }
+  .nc-row.dragging {
+    position: relative;
+    z-index: 5;
+    background: var(--rv-surface);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  }
+  .nc-row.shifting {
+    transition: transform 0.16s ease;
+  }
   .agrupar-l > .lbl-ic {
     width: 18px;
     height: 18px;

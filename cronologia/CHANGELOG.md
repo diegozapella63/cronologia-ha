@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.139.0
+
+- Em **Rotinas**, o **Agrupar por** fica num cartão, com a borda e os cantos dos outros cartões.
+- Na **Ordem dos cards**, segure a alça e arraste para mudar a ordem. Os botões de subir e descer saíram.
+- No computador, o **Adicionar** do alto sabe onde você está: nas Rotinas, abre a Nova rotina, como o + da barra.
+
 ## 1.138.1
 
 - No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova também com o app aberto pela barra lateral do Home Assistant. Antes, ali, nada acontecia.
