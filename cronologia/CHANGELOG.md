@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.130.4
+
+- O **Voltar** do celular durante a gravação, ou com o menu do clipe aberto, não sai mais do app no segundo toque: o primeiro para a gravação ou fecha o menu, e o segundo fecha a janela.
+- Na Memória da IA, o botão de apagar uma frase ficou vermelho.
+
 ## 1.130.3
 
 - No celular, o título de cada cartão (Remédios de hoje, Contas a pagar, os grupos de Mais › Rotinas) aparece grande, como no computador e nos outros apps, e não mais em letra pequena e maiúscula. Os ícones dos cartões ficaram do tamanho dos outros apps.

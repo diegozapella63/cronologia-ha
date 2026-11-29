@@ -537,6 +537,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
 
   updated(changed) {
     this.toggleAttribute("dark", this._dark);
+    this._overSync();
     this.toggleAttribute("full", this._fullOn());
     // 1.97.0: inside the CorrerIA, where its Conversa goes (after the layout of this render)
     if (this._embedChat) requestAnimationFrame(() => this._tellChatSlot());
@@ -1003,7 +1004,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     return this._popEntry("rvSel");
   }
 
-  _popEntry(flag) {
+  _popEntry(flag, n = 1) {
     if (!(history.state && history.state[flag])) return Promise.resolve();
     const p = new Promise((resolve) => {
       const done = () => {
@@ -1016,22 +1017,52 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       this._popWaiters = [...(this._popWaiters || []), done];
     });
     this._popping = p;
-    history.back();
+    history.go(-n);
     return p;
+  }
+
+  /**
+   * The owner: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai". What opens over a window (the
+   * microphone, the menu of the clip, the ready questions of the Conversa) takes an entry of the history when it opens, in
+   * the tap: an entry put after a Back (with no tap) is skipped by Chrome, and the next Back would leave the app.
+   */
+  _overWant() {
+    return !!(this._sheet && (this._rec || this._chatRec || (this._sheet === "chat" && chatAberto())));
+  }
+
+  _overSync() {
+    if (!this._sheet || this._cam) return;
+    const has = !!(history.state && history.state.rvOver);
+    const want = this._overWant();
+    if (want && !has) {
+      try {
+        history.pushState({ ...(history.state || {}), rvOver: true }, "");
+      } catch (e) {
+        /* ignore */
+      }
+    } else if (!want && has && !this._overPop) {
+      this._overPop = true;
+      history.back();
+    }
   }
 
   _onPopState() {
     // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
-    // com o microfone aberto, o Voltar do celular só para a gravação (o que foi gravado sai) e a janela continua aberta
-    // e com o menu do clipe (ou as perguntas prontas) aberto na Conversa, o Voltar fecha só ele
-    if (this._sheet && (this._rec || this._chatRec || (this._sheet === "chat" && chatAberto())) && !(history.state && history.state.rvSheet)) {
+    // a gravação e o menu do clipe (ou as perguntas prontas) da Conversa têm a entrada deles (_overSync); o Voltar que a tira
+    // só para a gravação ou fecha o menu, e a janela continua aberta
+    if (this._overPop) {
+      this._overPop = false;
+      for (const done of [...(this._popWaiters || [])]) done();
+      return;
+    }
+    if (this._sheet && history.state && history.state.rvSheet && !history.state.rvOver && !this._cam && this._overWant()) {
       const voz = !!this._rec;
       if (voz) this._stopVoice();
       if (this._chatRec) this._chatMicCancel();
       chatFresh();
       if (voz && this._form && this._form.step === "voice") this._setForm({ rec: "off" });
-      history.pushState({ ...(history.state || {}), rvSheet: true }, "");
       this.requestUpdate();
+      for (const done of [...(this._popWaiters || [])]) done();
       return;
     }
     if (this._cam && !(history.state && history.state.rvCam)) this._closeCamera(true);
@@ -1041,6 +1072,8 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     if (this._csel && !this._sheet && !(history.state && history.state.rvSel)) this._csel = null;
     if (this._sheet && !(history.state && history.state.rvSheet)) {
       this._releaseImages();
+      this._stopVoice();
+      this._chatStop();
       this._sheet = null;
       this._form = null;
     }
@@ -1072,7 +1105,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     this._chatStop();
     this._sheet = null;
     this._form = null;
-    return this._popEntry("rvSheet");
+    return this._popEntry("rvSheet", history.state && history.state.rvOver ? 2 : 1); // the entry of the microphone or the clip too
   }
 
   _setForm(changes) {

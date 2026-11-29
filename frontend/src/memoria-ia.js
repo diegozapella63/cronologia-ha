@@ -31,8 +31,9 @@ export const memoriaIaStyles = `
   .mem-ia .mem-lista li:first-child { border-top: 0; padding-top: 0; }
   .mem-ia .mem-lista li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
   .mem-ia .mem-lista small { color: var(--rv-muted); font-size: 13px; }
+  /* PADROES.md, «Apagar sempre em vermelho»: o contorno e a lixeira vermelhos */
   .mem-ia .mem-del { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px;
-    border: 1px solid var(--rv-line-strong); background: transparent; color: var(--rv-text); cursor: pointer; }
+    border: 1.5px solid color-mix(in srgb, var(--rv-late) 55%, transparent); background: transparent; color: var(--rv-late); cursor: pointer; }
   .mem-ia .mem-del svg { width: 20px; height: 20px; }
 `;
 
