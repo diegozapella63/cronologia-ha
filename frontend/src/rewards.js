@@ -777,7 +777,7 @@ export const RewardsMixin = (Base) =>
             )
           : html`<div class="chip-row dm-ideas">${DEMERIT_IDEAS.map(([t, n]) => html`<button class="pick" @click=${() => this._addDemerit(t, n)}>${icon("plus")}<span>${t} −${n}</span></button>`)}</div>`}
         <div class="score-actions">
-          <button class="btn outline sm" @click=${() => this._openDemeritForm()}>${icon("plus")}Novo demérito</button>
+          <button class="btn nova sm" @click=${() => this._openDemeritForm()}>${icon("plus")}Novo demérito</button>
         </div>
       </div>`;
     }

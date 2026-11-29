@@ -355,12 +355,12 @@ describe("equip-picker: renderEquipPicker (with a tiny fake of lit)", () => {
     assert.match(out, /Split<\/b><small>Quarto<\/small>/);
     assert.match(out, /placeholder=/);
   });
-  it("6 at first, then Mostrar mais N", () => {
+  it("1.136.0 (PADROES.md: the whole list at once): all of them, no Mostrar mais", () => {
     const out = render({ query: "a" });
     const total = searchEquips(ITEMS, { query: "a" }).others.length;
     assert.ok(total > 6);
-    assert.match(out, new RegExp(`Mostrar mais ${total - 6}`));
-    assert.doesNotMatch(render({ query: "a", more: true }), /Mostrar mais/);
+    assert.doesNotMatch(out, /Mostrar mais/);
+    assert.equal((out.match(/class="eq-row"/g) || []).length, total);
   });
   it("hints: choose a room or search; nothing in the room; nothing found", () => {
     assert.match(render({}), /Escolha o cômodo ou busque entre 7 equipamentos\./);

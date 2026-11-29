@@ -653,7 +653,7 @@ export const PainelMixin = (Base) =>
       };
       return html`<form class="pn-busca" role="search" @submit=${(e) => e.preventDefault()}>
           ${icon("search")}
-          <input id="pn-busca-q" .value=${this._pnBusca} placeholder="Buscar tarefa, rotina ou remédio" autocomplete="off" enterkeyhint="search" aria-label="Buscar tarefa, rotina ou remédio"
+          <input id="pn-busca-q" type="search" .value=${this._pnBusca} placeholder="Buscar tarefa, rotina ou remédio" autocomplete="off" enterkeyhint="search" aria-label="Buscar tarefa, rotina ou remédio"
             @input=${(e) => (this._pnBusca = e.target.value)}
             @keydown=${(e) => {
               if (e.key !== "Escape") return;

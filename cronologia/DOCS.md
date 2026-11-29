@@ -463,6 +463,8 @@ Da tela para o Home Assistant, o app só repassa comandos de calendário (`calen
 
 ## Busca rápida e mudanças sem salvar
 
+**Abrir tudo e Fechar tudo**: à direita, embaixo do campo de busca das Configurações, um toque fecha todos os cartões abertos (**Fechar tudo**) ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um.
+
 Nas **Configurações** e na **Memória da IA**, um campo no alto da lista filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, ele procura nos cartões de todas as abas. O X limpa o campo. Em **Mais › Rotinas**, o campo do alto procura nas rotinas, nos remédios e nos outros cadastros.
 
 Numa janela com **Salvar**, se você mudou algo e toca no X, no Cancelar, fora da janela ou no Voltar, o app pergunta **Salvar as mudanças?**. **Descartar** fecha sem salvar e **Salvar** salva. Tocar fora da pergunta, ou o Voltar de novo, continua editando.

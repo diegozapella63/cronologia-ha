@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.136.0
+
+- **Abrir tudo e Fechar tudo** nas Configurações: um toque fecha ou abre todos os cartões.
+- **Adicionar** (no alto, no computador), **Nova rotina**, **Novo remédio**, **Nova manutenção**, **Nova conta**, **Novo demérito**, **Adicionar pessoa ou pet**, **Adicionar na memória** e o **Adicionar** das perguntas prontas ficam em laranja, a cor de criar algo novo em todos os apps.
+- Passar o mouse não pinta mais fundo nem borda nos botões e nas linhas.
+- O **Equipamento** mostra todos de uma vez (saiu o Mostrar mais). No computador, a seta para baixo vai da busca aos equipamentos, as setas andam entre eles e o Tab pula a lista.
+- O **Verificar de novo** da IA fica no fim do cartão, do mesmo tamanho e alinhado com os outros botões.
+- Todo campo de busca tem o X no fim: aparece assim que você escreve e limpa num toque.
+
 ## 1.135.0
 
 - Na Tela cheia, divisórias entre os cartões: arraste a linha entre duas colunas para mudar a largura, e a linha em cima do bloco de baixo (o Placar, o Quadro de sensores) para mudar a altura dele. O aparelho guarda o tamanho; dois cliques na linha voltam ao de sempre.

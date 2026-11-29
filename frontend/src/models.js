@@ -654,7 +654,7 @@ export const ModelsMixin = (Base) =>
       const list = this._ix().maint || [];
       return html`${this._sheetHead("Manutenção da casa")}
                 <div class="maint-list">${list.length ? repeat(list, (m) => m.key, (m) => this._renderMaintRow(m)) : html`<p class="empty-line">Nenhuma manutenção ainda.</p>`}</div>
-        <div class="sheet-actions"><button class="btn primary" @click=${() => this._openKindForm({ kind: "manutencao" })}>${icon("plus")}Nova manutenção</button></div>`;
+        <div class="sheet-actions"><button class="btn nova" @click=${() => this._openKindForm({ kind: "manutencao" })}>${icon("plus")}Nova manutenção</button></div>`;
     }
 
     // ------------------------------------------------------------ Mais › Rotinas
@@ -847,7 +847,7 @@ export const ModelsMixin = (Base) =>
             ${rows.length ? rows : off.length ? nothing : html`<p class="empty-line">${sec.none}</p>`}
             ${offFold(this, `cat-${sec.kind}`, "Pausadas", off.length, () => body(sec, off))}
             ${sec.kind === "conta" && g.ligado ? html`<p class="cat-note">${icon("info")}As contas do GerencIA ficam no GerencIA.</p>` : nothing}
-            ${needle || sel || (sec.kind === "rotina" && n) ? nothing : html`<div class="cat-nova"><button class="btn outline" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
+            ${needle || sel || (sec.kind === "rotina" && n) ? nothing : html`<div class="cat-nova"><button class="btn nova" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
           </div>`;
         })}
         ${sel
@@ -1780,7 +1780,7 @@ export const ModelsMixin = (Base) =>
                   <button class="btn primary sm" ?disabled=${!(add.name || "").trim()} @click=${addPerson}>${icon("plus")}Adicionar</button>
                 </div>
               </div>`
-            : html`<button class="add-line" @click=${() => {
+            : html`<button class="btn nova" @click=${() => {
                 this._newPerson = { name: "", pet: false };
                 this.requestUpdate();
                 this.updateComplete.then(() => {

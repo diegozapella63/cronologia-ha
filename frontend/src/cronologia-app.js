@@ -1,5 +1,6 @@
 import { LitElement, html, svg, nothing, unsafeSVG, unsafeCSS, repeat, live } from "../vendor/lit-all.min.js";
 import "./teclas.js"; // 1.133.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
+import "./dobrartudo.js"; // Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
 import { usagePanel, usageStyles } from "./usage-panel.js";
 import { equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
@@ -516,6 +517,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   firstUpdated() {
     window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
+    window.dobrarTudo.observar(this.renderRoot); // o Abrir tudo e o Fechar tudo
     const target = (e) => {
       if (!e.target.closest) return null;
       // a control inside the title (the Dia todo of Horário) is the control's; the field around the title (a <label
@@ -2131,7 +2133,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`<div class="top-acts">
       ${this._renderChatBtn()}${this._renderMicBtn()}
       ${ai ? html`<button class="btn outline sm" @click=${() => this._openImport("pick")}>${icon("scan-text")}Ler com IA</button>` : nothing}
-      <button class="btn primary sm" @click=${() => this._openForm({ date: onCal ? this._cursor : null })}>${icon("plus")}Adicionar</button>
+      <button class="btn nova sm" @click=${() => this._openForm({ date: onCal ? this._cursor : null })}>${icon("plus")}Adicionar</button>
     </div>`;
   }
 
@@ -3198,6 +3200,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`<section class="page more-page config-page">
       ${this._renderHead("Configurações", status, nothing, true)}
       ${this._buscaCampo("config", "Procurar nas configurações")}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+        <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".panel > .fold-head" data-escopo=".page" hidden></button></div>
       ${busca
         ? html`<div class="config-tudo">${body}</div>`
         : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
@@ -3466,7 +3469,6 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
               </select>
             </label>`
         : nothing}
-      <div class="ai-actions"><button class="btn outline" ?disabled=${this._aiChecking} @click=${() => this._refreshAi()}>${icon("rotate-ccw")}Verificar de novo</button></div>
       ${ai.ready && ai.images
         ? nothing
         : html`<div class="steps-box">
@@ -3479,6 +3481,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
             </ol>
           </div>`}
       </div></div>
+      ${/* o dono: "Botões devem ter a mesma largura": o Verificar de novo fora do quadro recuado, no fim do cartão, com a mesma largura e o mesmo lado dos outros botões */ ""}
+      <div class="ai-actions"><button class="btn outline" ?disabled=${this._aiChecking} @click=${() => this._refreshAi()}>${icon("rotate-ccw")}Verificar de novo</button></div>
     </div>`;
   }
 

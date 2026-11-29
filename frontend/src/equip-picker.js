@@ -80,23 +80,24 @@ export function renderEquipPicker({ lit, icon, items, room = null, roomName = ""
 
   function search(items, autofocus) {
   const { inRoom, others } = searchEquips(items, { room, query });
-  const limit = more ? 40 : 6;
-  const row = (i, showRoom) => html`<button type="button" class="eq-row" @click=${() => onPick(i.id)}>
+  // PADROES.md: a lista inteira de uma vez, nada de Mostrar mais (more e onMore ficam para quem ainda manda)
+  const limit = Infinity;
+  const row = (i, showRoom) => html`<button type="button" class="eq-row" data-resultado @click=${() => onPick(i.id)}>
     <span class="eq-ic">${icon("package")}</span>
     <span class="eq-tx"><b>${marked(html, i.nome, query)}</b>${[i.zona, showRoom ? i.roomName : ""].filter(Boolean).length ? html`<small>${[i.zona, showRoom ? i.roomName : ""].filter(Boolean).join(" · ")}</small>` : nothing}</span>
   </button>`;
   const shownIn = inRoom.slice(0, limit);
   const shownOut = others.slice(0, Math.max(0, limit - shownIn.length));
-  const hidden = inRoom.length + others.length - shownIn.length - shownOut.length;
   let hint = nothing;
   if (!query && !room) hint = html`<p class="eq-hint">Escolha o cômodo ou busque entre ${items.length} ${items.length === 1 ? "equipamento" : "equipamentos"}.</p>`;
   else if (!query && room && !inRoom.length) hint = html`<p class="eq-hint">${bens ? "Nenhum bem no InventarIA." : `Nenhum equipamento em ${roomName}. Busque nos outros cômodos.`}</p>`;
   else if (query && !inRoom.length && !others.length) hint = html`<p class="eq-hint">Nada com “${query}”.</p>`;
   return html`<div class="eq-pick">
     <label class="eq-search">${icon("search")}<input type="search" .value=${query} placeholder=${room ? `Buscar em ${roomName}…` : "Buscar equipamento…"} aria-label="Buscar equipamento" ?autofocus=${autofocus} @input=${(e) => onQuery(e.target.value)} /></label>
+    <div class="eq-res" data-resultados>
     ${shownIn.length ? html`<div class="eq-list">${shownIn.map((i) => row(i, false))}</div>` : nothing}
     ${shownOut.length ? html`${room ? html`<div class="eq-head">Em outros cômodos</div>` : nothing}<div class="eq-list">${shownOut.map((i) => row(i, true))}</div>` : nothing}
-    ${hidden > 0 ? html`<button type="button" class="eq-more" @click=${() => onMore()}>${icon("chevron-down")}Mostrar mais ${hidden}</button>` : nothing}
+    </div>
     ${hint}
   </div>`;
   }
@@ -109,10 +110,11 @@ export const equipPickerStyles = `
   .eq-search .i { width: 18px; height: 18px; flex: none; }
   .eq-search input { flex: 1; min-width: 0; border: 0 !important; outline: 0; background: none !important; padding: 12px 0 !important; font: inherit; font-size: 16px; color: var(--rv-text); box-shadow: none !important; }
   .eq-search input::-webkit-search-cancel-button { filter: grayscale(1); }
+  .eq-res { display: contents; }
   .eq-list { display: grid; border: 1px solid var(--rv-line); border-radius: 14px; overflow: hidden; }
   .eq-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; border-top: 1px solid var(--rv-line); background: none; color: var(--rv-text); }
   .eq-row:first-child { border-top: 0; }
-  .eq-row:active, .eq-row:hover { background: var(--rv-accent-soft); }
+  .eq-row:active { background: var(--rv-accent-soft); }
   .eq-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--rv-muted) 14%, transparent); color: var(--rv-text-2, var(--rv-muted)); }
   .eq-ic .i { width: 18px; height: 18px; }
   .eq-tx { display: flex; flex-direction: column; min-width: 0; flex: 1; }

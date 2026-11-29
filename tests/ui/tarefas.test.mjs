@@ -546,7 +546,7 @@ describe("tasks: the room and the equipment of the InventarIA (by the ResolvIA)"
     assert.deepEqual([one._form.equips, one._form.room, "rooms" in one._form && one._form.rooms], [[], "sala", []], "one room only: the room stays");
   });
 
-  it("searching and picking an equipment; Outro equipamento for one more; Mostrar mais when they are many", () => {
+  it("searching and picking an equipment; Outro equipamento for one more; all of them when they are many", () => {
     const a = app({});
     const view = () => a._renderRoomEquipFields(a._form, { multiRoom: true });
     assert.match(text(view()), /Equipamento Escolha o cômodo ou busque entre 3 equipamentos\.$/);
@@ -557,8 +557,7 @@ describe("tasks: the room and the equipment of the InventarIA (by the ResolvIA)"
     click(view(), "Outro equipamento");
     assert.deepEqual([a._form.equipAdding, a._form.equipQ, a._form.equipMore], [true, "", false]);
     const many = app({ equipQ: "item" }, { equipamentos: Array.from({ length: 9 }, (_, i) => ({ id: `i${i}`, nome: `Item ${i}`, comodo: "Sala" })) });
-    click(many._renderRoomEquipFields(many._form, { multiRoom: true }), "Mostrar mais 3");
-    assert.equal(many._form.equipMore, true);
+    assert.equal((text(many._renderRoomEquipFields(many._form, { multiRoom: true })).match(/Item \d/g) || []).length, 9, "1.136.0: a lista inteira, sem o Mostrar mais");
   });
 
   it("Casa ou Bens: an equipment of Bens out, the area is still Bens", () => {

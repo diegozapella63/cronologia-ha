@@ -39,7 +39,7 @@ async def main():
         # Mais › Avisos: add someone, then who gets their alerts: Aurora
         await a.evaluate("(el) => el._go('/mais/avisos')"); await pg.wait_for_timeout(600)
         av = a.locator("#avisos")
-        addb = av.locator(".add-line", has_text="Adicionar pessoa ou pet")
+        addb = av.locator(".btn.nova", has_text="Adicionar pessoa ou pet")
         check(await addb.count() == 1, "Avisos: Adicionar pessoa ou pet")
         await addb.click(); await pg.wait_for_timeout(300)
         box = av.locator(".person-add")
@@ -78,7 +78,7 @@ async def main():
         # alerts off: the people stay, without the phones
         await av.locator(".switch-row input[aria-label='Avisar no celular']").uncheck(); await pg.wait_for_timeout(600)
         check(await av.locator(".person-row", has_text="Thor").count() == 1 and await av.locator(".person-row select:not(.p-cal)").count() == 0, "alerts off: the people, no phones")
-        check(await av.locator(".add-line", has_text="Adicionar pessoa ou pet").count() == 1, "and Adicionar pessoa ou pet")
+        check(await av.locator(".btn.nova", has_text="Adicionar pessoa ou pet").count() == 1, "and Adicionar pessoa ou pet")
         await av.locator(".switch-row input[aria-label='Avisar no celular']").check(); await pg.wait_for_timeout(600)
         # Tirar
         await av.locator(".person-row", has_text="Thor").locator(".icon-btn[aria-label='Tirar Thor']").click(); await pg.wait_for_timeout(600)
