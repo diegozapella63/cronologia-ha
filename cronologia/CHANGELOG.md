@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.133.1
+
+- Em **Rotinas**, saiu o botão **Nova rotina** do fim da lista: o **+** da barra de baixo já cria a rotina. O **Novo remédio**, a **Nova manutenção** e a **Nova conta** continuam no fim de cada seção.
+
 ## 1.133.0
 
 - A linha embaixo do título das telas saiu. Ela só aparece quando a conexão cai.

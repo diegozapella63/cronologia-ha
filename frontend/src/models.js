@@ -837,7 +837,7 @@ export const ModelsMixin = (Base) =>
                 ${g.rows}
               </div>`)}
               ${offAll.length ? html`<div class="panel cat-sec cat-grp">${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}
-              ${needle || sel ? nothing : html`<div class="cat-nova"><button class="btn outline" @click=${() => this._openKindForm({ kind: "rotina" })}>${icon("plus")}Nova rotina</button></div>`}`
+`
           : nothing}
         ${como !== "tipo" ? nothing : secs.map(({ sec, list, off, rows }) => {
           const n = rows.length + off.length;
@@ -847,7 +847,7 @@ export const ModelsMixin = (Base) =>
             ${rows.length ? rows : off.length ? nothing : html`<p class="empty-line">${sec.none}</p>`}
             ${offFold(this, `cat-${sec.kind}`, "Pausadas", off.length, () => body(sec, off))}
             ${sec.kind === "conta" && g.ligado ? html`<p class="cat-note">${icon("info")}As contas do GerencIA ficam no GerencIA.</p>` : nothing}
-            ${needle || sel ? nothing : html`<div class="cat-nova"><button class="btn outline" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
+            ${needle || sel || (sec.kind === "rotina" && n) ? nothing : html`<div class="cat-nova"><button class="btn outline" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
           </div>`;
         })}
         ${sel

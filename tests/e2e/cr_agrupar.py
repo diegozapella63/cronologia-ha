@@ -51,12 +51,9 @@ async def main():
         ordem = ["Todo dia", "Até uma semana", "Até um mês", "Mais de um mês", "Uma vez"]
         check(nomes and all(n in ordem for n in nomes) and nomes == sorted(nomes, key=ordem.index) and "Todo dia" in nomes, f"Frequência: na ordem ({nomes})")
         check(sum(g[2] for g in await a.evaluate(GRUPOS)) == n_todos, "os mesmos cadastros, nos grupos")
-        # 1.129.0 (o PADROES.md: "Nova <coisa> no fim da lista" e "o Adicionar do meio sabe onde está"): agrupado por outra coisa,
-        # a Nova rotina no fim, na largura; o + do meio, nesta tela, também cria uma rotina
-        nova = a.locator(".cat-nova .btn")
-        check(await nova.count() == 1 and "Nova rotina" in await nova.inner_text(), "Nova rotina no fim da lista")
-        lb, cb = await nova.bounding_box(), await a.locator(".cat-grp").first.bounding_box()
-        check(abs(lb["width"] - cb["width"]) < 2 and lb["height"] >= 49, f"na largura do cartão ({lb['width']} x {cb['width']})")
+        # 1.133.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): sem a Nova rotina no fim; o +
+        # do meio, nesta tela, cria a rotina
+        check(await a.locator(".cat-nova").count() == 0, "sem a Nova rotina no fim da lista")
         fab = a.locator("nav .tab.fab")
         check(await fab.get_attribute("aria-label") == "Nova rotina", "o + do meio diz Nova rotina")
         await fab.click(); await A.wait_for_timeout(500)
