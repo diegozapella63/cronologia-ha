@@ -1504,7 +1504,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
   _renderMicBtn() {
     const v = this._voice;
     if (!v || !v.ready || !this._aiOn() || !(this._ai && this._ai.ready)) return nothing;
-    return html`<button class="mic-top" aria-label="Falar: criar evento falando" title="Falar" @click=${() => this._openImport("voice")}>${icon("mic")}</button>`;
+    return html`<button class="mic-top" aria-label="Falar: adicionar compromisso falando" title="Falar" @click=${() => this._openImport("voice")}>${icon("mic")}</button>`;
   }
 
   _renderVoiceStep(toPick) {

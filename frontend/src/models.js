@@ -535,7 +535,7 @@ export const ModelsMixin = (Base) =>
       const open = bills.filter((b) => !b.paid);
       const late = open.filter((b) => b.overdue);
       const sum = open.reduce((s, b) => s + (b.value || 0), 0);
-      const shown = this._billsAll ? bills : bills.slice(0, 5);
+      const shown = bills; // o PADROES.md: a lista inteira de uma vez, sem o Mostrar mais
       const g = this._ix().gerencia || {};
       return html`<div class="panel bills ${late.length ? "alert" : ""}" id="contas">
         <div class="bills-head">
@@ -556,7 +556,6 @@ export const ModelsMixin = (Base) =>
               : html`<button class="dose-btn ${b.overdue ? "atrasado" : today ? "agora" : ""}" ?disabled=${b.busy} @click=${() => this._pay(b)}>${icon("check")}Paguei</button>`}
           </div>`;
         })}
-        ${bills.length > 5 ? html`<button class="add-line" @click=${() => ((this._billsAll = !this._billsAll), this.requestUpdate())}>${icon(this._billsAll ? "chevron-up" : "chevron-down")}${this._billsAll ? "Mostrar menos" : `Mais ${bills.length - 5}`}</button>` : nothing}
         ${g.ligado ? html`<div class="panel-foot plain">${icon("wallet")}<span>${g.erro ? `GerencIA: ${g.erro}` : "Contas do GerencIA: o Paguei daqui dá baixa lá"}</span></div>` : nothing}
       </div>`;
     }
@@ -848,7 +847,7 @@ export const ModelsMixin = (Base) =>
             ${rows.length ? rows : off.length ? nothing : html`<p class="empty-line">${sec.none}</p>`}
             ${offFold(this, `cat-${sec.kind}`, "Pausadas", off.length, () => body(sec, off))}
             ${sec.kind === "conta" && g.ligado ? html`<p class="cat-note">${icon("info")}As contas do GerencIA ficam no GerencIA.</p>` : nothing}
-            ${needle || sel ? nothing : html`<button class="add-line" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button>`}
+            ${needle || sel ? nothing : html`<div class="cat-nova"><button class="btn outline" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
           </div>`;
         })}
         ${sel

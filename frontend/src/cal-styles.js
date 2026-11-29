@@ -3829,14 +3829,14 @@ export const calStyles = css`
   #avisos .aviso-test {
     display: flex;
     width: 100%;
-    min-height: 48px;
+    min-height: 50px;
     margin: 4px 0 2px;
   }
   .remind-field .remind-test {
     display: flex;
     width: 100%;
     margin: 12px 0 0;
-    min-height: 48px;
+    min-height: 50px;
   }
   /* Modo férias: the deméritos rest */
   .dm-lead.dm-away {

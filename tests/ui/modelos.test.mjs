@@ -110,12 +110,8 @@ describe("models: Contas a pagar on the Agora", () => {
       ["Seguro", "2026-11-18", true, false, "", "cal"],
     ]);
     const v = a._renderBillsPanel();
-    assert.equal(text(v), "Contas a pagar R$ 1.031 2 atrasadas 15 nov Luz R$ 180,50 · venceu há 3 dias · Casa Paguei 17 nov Internet R$ 100,00 · venceu ontem · Casa Paguei 18 nov Cartão Azul R$ 100,00 · vence hoje · 12 compras Paguei 19 nov Água R$ 100,00 · vence amanhã · Casa Paguei 20 nov Condomínio R$ 450,00 · vence em 2 dias · Casa Paguei Mais 3 Contas do GerencIA: o Paguei daqui dá baixa lá");
+    assert.equal(text(v), "Contas a pagar R$ 1.031 2 atrasadas 15 nov Luz R$ 180,50 · venceu há 3 dias · Casa Paguei 17 nov Internet R$ 100,00 · venceu ontem · Casa Paguei 18 nov Cartão Azul R$ 100,00 · vence hoje · 12 compras Paguei 19 nov Água R$ 100,00 · vence amanhã · Casa Paguei 20 nov Condomínio R$ 450,00 · vence em 2 dias · Casa Paguei 25 nov Gás R$ 100,00 · vence em 7 dias · Casa Paguei 18 nov Aluguel R$ 100,00 · paga · Casa 18 nov Seguro paga Contas do GerencIA: o Paguei daqui dá baixa lá", "1.130.0: a lista inteira, sem o Mostrar mais");
     assert.match(render(v).html, /class="panel bills alert"[\s\S]*class="bill late"[\s\S]*class="bill today"[\s\S]*class="dose-btn agora"/);
-    click(v, "Mais 3");
-    assert.match(text(a._renderBillsPanel()), /25 nov Gás R\$ 100,00 · vence em 7 dias · Casa Paguei 18 nov Aluguel R\$ 100,00 · paga · Casa 18 nov Seguro paga Mostrar menos/);
-    click(a._renderBillsPanel(), "Mostrar menos");
-    assert.equal(a._billsAll, false);
     assert.equal(new App()._renderBillsPanel(), nothing);
   });
 
@@ -133,7 +129,6 @@ describe("models: Contas a pagar on the Agora", () => {
   it("a tap opens the bill (the sheet of the GerencIA one, the event of the other); Paguei and the undo of each", async () => {
     const api = fakeApi({ payBill: null, unpayBill: null, setCheck: null });
     const a = new App({ home: { gerencia: GER(), bills: [COND, SEGURO] }, api });
-    a._billsAll = true;
     const v = a._renderBillsPanel();
     click(v, /^15 nov Luz/);
     assert.deepEqual([a._sheet, a._form.b.id], ["bill", "luz"]);

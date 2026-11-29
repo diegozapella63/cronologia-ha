@@ -1692,7 +1692,7 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 48px;
+    min-height: 50px; /* o PADROES.md: uma altura só, 50 px */
     border-radius: 15px;
     font-weight: 500;
     font-size: 15px;
@@ -2814,7 +2814,7 @@ export const extraStyles = css`
     align-items: center;
     gap: 8px;
     min-width: 0;
-    min-height: 48px;
+    min-height: 50px;
     padding: 0 12px 0 14px;
     border: 1.5px solid var(--rv-line-strong);
     border-radius: 14px;

@@ -2067,7 +2067,7 @@ dialog.ss-wrap::backdrop{background:transparent}
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 48px;
+    min-height: 50px; /* o PADROES.md: uma altura só, 50 px */
     border-radius: 15px;
     font-weight: 500;
     font-size: 15px;
@@ -3187,7 +3187,7 @@ dialog.ss-wrap::backdrop{background:transparent}
     align-items: center;
     gap: 8px;
     min-width: 0;
-    min-height: 48px;
+    min-height: 50px;
     padding: 0 12px 0 14px;
     border: 1.5px solid var(--rv-line-strong);
     border-radius: 14px;
@@ -8010,14 +8010,14 @@ dialog.ss-wrap::backdrop{background:transparent}
   #avisos .aviso-test {
     display: flex;
     width: 100%;
-    min-height: 48px;
+    min-height: 50px;
     margin: 4px 0 2px;
   }
   .remind-field .remind-test {
     display: flex;
     width: 100%;
     margin: 12px 0 0;
-    min-height: 48px;
+    min-height: 50px;
   }
   /* Modo férias: the deméritos rest */
   .dm-lead.dm-away {
@@ -8643,7 +8643,7 @@ ${s}`:e.join(`
           <span class="dose-tx"><b>${e.summary}</b>${a?r`<small>${a}</small>`:m}</span>
         </button>
         ${t==="tomado"||t==="pulado"?r`<button class="dose-done ${t==="pulado"?"skipped":""}" @click=${()=>this._undoCheck(e,"remedio")} aria-label="Desmarcar ${e.summary}">${S(t==="pulado"?"skip-forward":"check")}</button>`:r`<button class="dose-btn ${t}" aria-label="${this._doseVerb(e.who,!0)}: ${e.summary}" @click=${()=>this._check(e,"remedio")}>${S("check")}${this._doseVerb(e.who)}</button>`}
-      </div>`}_alertsHint(e){if((this._app("alerts",null)||{}).meds===!1||!e.some(c=>c.alert))return m;let a=[...new Set(e.filter(c=>c.alert&&!c.phone&&c.who).map(c=>c.who))],s=this._careOn(),i=[...new Set(e.filter(c=>c.alert&&c.phone).map(c=>this._phoneOwner(c.who)||c.who))];if(!(!s&&(a.length>0||!i.length)))return m;let l=a.length?`Sem celular para ${a.join(", ")}: escolha quem cuida`:"Escolha quem cuida";return r`<button class="panel-foot warn" @click=${()=>this._goAlerts()}>${S("bell-ring")}<span>${l}</span>${S("chevron-right")}</button>`}_renderBillsPanel(){let e=this._billsList();if(!e.length)return m;let t=new Date(this._now),a=e.filter(c=>!c.paid),s=a.filter(c=>c.overdue),i=a.reduce((c,d)=>c+(d.value||0),0),n=this._billsAll?e:e.slice(0,5),l=this._ix().gerencia||{};return r`<div class="panel bills ${s.length?"alert":""}" id="contas">
+      </div>`}_alertsHint(e){if((this._app("alerts",null)||{}).meds===!1||!e.some(c=>c.alert))return m;let a=[...new Set(e.filter(c=>c.alert&&!c.phone&&c.who).map(c=>c.who))],s=this._careOn(),i=[...new Set(e.filter(c=>c.alert&&c.phone).map(c=>this._phoneOwner(c.who)||c.who))];if(!(!s&&(a.length>0||!i.length)))return m;let l=a.length?`Sem celular para ${a.join(", ")}: escolha quem cuida`:"Escolha quem cuida";return r`<button class="panel-foot warn" @click=${()=>this._goAlerts()}>${S("bell-ring")}<span>${l}</span>${S("chevron-right")}</button>`}_renderBillsPanel(){let e=this._billsList();if(!e.length)return m;let t=new Date(this._now),a=e.filter(c=>!c.paid),s=a.filter(c=>c.overdue),i=a.reduce((c,d)=>c+(d.value||0),0),n=e,l=this._ix().gerencia||{};return r`<div class="panel bills ${s.length?"alert":""}" id="contas">
         <div class="bills-head">
           <span class="sec-ic ${s.length?"late":"gold"}">${S("receipt")}</span>
           <span class="overline">Contas a pagar</span>
@@ -8656,7 +8656,6 @@ ${s}`:e.join(`
             </button>
             ${c.paid?r`<button class="dose-done" @click=${()=>this._unpay(c)} aria-label="Desfazer pagamento de ${c.title}">${S("check")}</button>`:r`<button class="dose-btn ${c.overdue?"atrasado":p?"agora":""}" ?disabled=${c.busy} @click=${()=>this._pay(c)}>${S("check")}Paguei</button>`}
           </div>`})}
-        ${e.length>5?r`<button class="add-line" @click=${()=>(this._billsAll=!this._billsAll,this.requestUpdate())}>${S(this._billsAll?"chevron-up":"chevron-down")}${this._billsAll?"Mostrar menos":`Mais ${e.length-5}`}</button>`:m}
         ${l.ligado?r`<div class="panel-foot plain">${S("wallet")}<span>${l.erro?`GerencIA: ${l.erro}`:"Contas do GerencIA: o Paguei daqui d\xE1 baixa l\xE1"}</span></div>`:m}
       </div>`}_renderGerenciaAvisos(){let e=this._ix().gerencia||{},t=e.ligado&&!e.erro&&Array.isArray(e.avisos)?e.avisos:[];if(!t.length)return m;let a={email:"mail",whatsapp:"message-circle",senha:"lock",erro:"circle-alert",venceu:"triangle-alert",vence:"calendar",valores:"clock",indices:"trending-up",beneficio:"gift",beneficio_para:"triangle-alert"},s=["erro","venceu","beneficio_para"],i=n=>{let l=n.valor!=null?r`<span class="gav-n">${st(n.valor,!1)}</span>`:n.dias!=null?r`<span class="gav-n late">${n.dias}<small>${n.dias===1?"dia":"dias"}</small></span>`:n.n?r`<span class="gav-n">${n.n}</span>`:m,c=r`<span class="bill-due gav-ic">${S(a[n.tipo]||"info")}</span><span class="bill-tx"><b>${n.titulo}</b><small>${n.texto}</small></span>${l}${e.painel?S("chevron-right","gav-chev"):m}`,d=`bill gav ${s.includes(n.tipo)?"alerta":""}`;return e.painel?r`<a class=${d} href=${e.painel+(n.caminho||"")} target="_top">${c}</a>`:r`<div class=${d}>${c}</div>`};return r`<div class="panel gavisos" id="gerencia-avisos">
         ${this._panelHead("triangle-alert","gold","Avisos do GerencIA",String(t.length))}
@@ -8720,7 +8719,7 @@ ${s}`:e.join(`
             ${se.length?se:R.length?m:r`<p class="empty-line">${D.none}</p>`}
             ${it(this,`cat-${D.kind}`,"Pausadas",R.length,()=>E(D,R))}
             ${D.kind==="conta"&&$.ligado?r`<p class="cat-note">${S("info")}As contas do GerencIA ficam no GerencIA.</p>`:m}
-            ${i||w?m:r`<button class="add-line" @click=${()=>this._openKindForm({kind:D.kind})}>${S("plus")}${D.add}</button>`}
+            ${i||w?m:r`<div class="cat-nova"><button class="btn outline" @click=${()=>this._openKindForm({kind:D.kind})}>${S("plus")}${D.add}</button></div>`}
           </div>`})}
         ${w?r`<div class="sel-bar ${Le&&Le!=="conta"?"two":""}">
               <button class="btn outline danger sel-apagar" ?disabled=${!re} @click=${()=>this._cselDelete()}>${S("trash")}Apagar</button>
@@ -11005,7 +11004,7 @@ ${s}`:e.join(`
               <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li>
             </ol>
           </div>`:m}
-    </div>`}async _startVoice(){if(this._rec||!this._form)return;this._setForm({step:"voice",rec:"starting",secs:0,level:0,error:null,heard:""});let e=new kt(t=>this._voiceLevel=t);this._rec=e;try{await e.start()}catch(t){e.cancel(),this._rec===e&&(this._rec=null),this._form&&this._form.step==="voice"&&this._setForm({rec:"off",error:za(t)});return}if(this._rec!==e||!this._form||this._form.step!=="voice")return e.cancel();this._setForm({rec:"on"}),clearInterval(this._recTimer),this._recTimer=setInterval(()=>{if(this._rec!==e)return clearInterval(this._recTimer);let t=e.seconds();this._setForm({secs:t,level:this._voiceLevel||0}),t>=120&&this._finishVoice()},120)}_stopVoice(){clearInterval(this._recTimer),this._rec&&this._rec.cancel(),this._rec=null}async _finishVoice(){let e=this._rec;if(!e)return;clearInterval(this._recTimer),this._rec=null;let t=e.stop();if(t.length<16e3*.4){this._setForm({rec:"off",error:"N\xE3o ouvi nada. Toque no microfone e fale."});return}let a=this._importToken=(this._importToken||0)+1;this._setForm({step:"loading",error:null,prevStep:"voice",loadingText:"Transcrevendo o que voc\xEA disse\u2026"});try{let s=await this.api.voiceText(t);if(this._importToken!==a||!this._form)return;this._setForm({text:s.text,heard:s.text}),this._readText()}catch(s){if(this._importToken!==a||!this._form)return;this._setForm({step:"voice",rec:"off",error:s.message||"N\xE3o consegui transcrever."})}}_renderMicBtn(){let e=this._voice;return!e||!e.ready||!this._aiOn()||!(this._ai&&this._ai.ready)?m:r`<button class="mic-top" aria-label="Falar: criar evento falando" title="Falar" @click=${()=>this._openImport("voice")}>${k("mic")}</button>`}_renderVoiceStep(e){let t=this._form,a=this._voice||{},s=t.rec==="on",i=Math.floor((t.secs||0)/60),n=String(Math.floor((t.secs||0)%60)).padStart(2,"0");return r`
+    </div>`}async _startVoice(){if(this._rec||!this._form)return;this._setForm({step:"voice",rec:"starting",secs:0,level:0,error:null,heard:""});let e=new kt(t=>this._voiceLevel=t);this._rec=e;try{await e.start()}catch(t){e.cancel(),this._rec===e&&(this._rec=null),this._form&&this._form.step==="voice"&&this._setForm({rec:"off",error:za(t)});return}if(this._rec!==e||!this._form||this._form.step!=="voice")return e.cancel();this._setForm({rec:"on"}),clearInterval(this._recTimer),this._recTimer=setInterval(()=>{if(this._rec!==e)return clearInterval(this._recTimer);let t=e.seconds();this._setForm({secs:t,level:this._voiceLevel||0}),t>=120&&this._finishVoice()},120)}_stopVoice(){clearInterval(this._recTimer),this._rec&&this._rec.cancel(),this._rec=null}async _finishVoice(){let e=this._rec;if(!e)return;clearInterval(this._recTimer),this._rec=null;let t=e.stop();if(t.length<16e3*.4){this._setForm({rec:"off",error:"N\xE3o ouvi nada. Toque no microfone e fale."});return}let a=this._importToken=(this._importToken||0)+1;this._setForm({step:"loading",error:null,prevStep:"voice",loadingText:"Transcrevendo o que voc\xEA disse\u2026"});try{let s=await this.api.voiceText(t);if(this._importToken!==a||!this._form)return;this._setForm({text:s.text,heard:s.text}),this._readText()}catch(s){if(this._importToken!==a||!this._form)return;this._setForm({step:"voice",rec:"off",error:s.message||"N\xE3o consegui transcrever."})}}_renderMicBtn(){let e=this._voice;return!e||!e.ready||!this._aiOn()||!(this._ai&&this._ai.ready)?m:r`<button class="mic-top" aria-label="Falar: adicionar compromisso falando" title="Falar" @click=${()=>this._openImport("voice")}>${k("mic")}</button>`}_renderVoiceStep(e){let t=this._form,a=this._voice||{},s=t.rec==="on",i=Math.floor((t.secs||0)/60),n=String(Math.floor((t.secs||0)%60)).padStart(2,"0");return r`
       ${this._sheetHead("Falar")}
       <div class="voice ${s?"on":""}">
         <button class="voice-mic" style="--lvl:${s?(t.level||0).toFixed(2):0}" aria-label=${s?"Pronto: enviar o que falei":"Come\xE7ar a falar"} @click=${()=>s?this._finishVoice():this._startVoice()}>

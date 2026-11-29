@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.130.0
+
+- **Contas a pagar** no Agora mostra todas as contas de uma vez, sem o **Mais**.
+- Em Mais › Rotinas, o **Nova rotina**, o **Novo remédio**, a **Nova manutenção** e a **Nova conta** no fim de cada seção viraram botões na largura do cartão, como nos outros apps.
+- Os botões e os campos de horário com a mesma altura dos outros apps, também o **Testar no meu celular**.
+
 ## 1.129.0
 
 - Em **Mais › Rotinas**, o **+** da barra de baixo cria uma rotina (o nome diz **Nova rotina**). Nas outras telas, continua o **Adicionar**.
