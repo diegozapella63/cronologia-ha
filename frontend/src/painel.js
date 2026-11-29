@@ -801,13 +801,50 @@ export const painelStyles = css`
     font-size: 15px;
   }
   .painel > .brand-head .full-clock {
-    order: 4;
+    order: 3;
     margin: 0;
     font-size: 44px;
   }
-  /* 1.125.0: the quick request, before the clock; the answer opens under it, over the panel */
+  /* 1.139.0 (o dono: "colocar um relógio na hora de ícone para ficar bonitinho"; "colocar ao lado da hora a temperatura
+     atual"): o ícone do relógio antes da hora e a temperatura de agora depois, menores, na cor do app */
+  .full-clock {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .full-clock > .fc-ic {
+    width: 0.62em;
+    height: 0.62em;
+    color: var(--rv-accent);
+  }
+  .full-clock > .full-temp {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 6px;
+    font-size: 0.55em;
+    color: var(--rv-muted);
+  }
+  .full-clock > .full-temp .i {
+    width: 1em;
+    height: 1em;
+    color: var(--rv-accent);
+  }
+  /* 1.139.0 (o dono, com o print do painel no CorrerIA: "o modo full screen mostra scrolls muito feios"): na Tela cheia (a
+     TV da casa), as listas rolam sem a barra à vista */
+  .painel,
+  .painel * {
+    scrollbar-width: none;
+  }
+  .painel::-webkit-scrollbar,
+  .painel *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  /* 1.125.0: the quick request; 1.139.0: after the clock, before Conversar; the answer opens under it, over the panel */
   .painel > .brand-head .pn-pedir {
-    order: 3;
+    order: 4;
     flex: 0 1 460px;
     min-width: 240px;
     position: relative;

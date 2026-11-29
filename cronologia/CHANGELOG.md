@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.139.1
+
+- Na **Tela cheia** (também dentro do CorrerIA), as listas rolam sem a barra de rolagem à vista.
+- No alto da Tela cheia, o relógio ganhou o ícone e, ao lado, a temperatura de agora, do tempo do Home Assistant.
+- Dentro do CorrerIA, o **Pedir algo** fica à direita, depois do relógio e antes do **Conversar**.
+
 ## 1.139.0
 
 - Em **Rotinas**, o **Agrupar por** fica num cartão, com a borda e os cantos dos outros cartões.

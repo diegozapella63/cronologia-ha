@@ -27,7 +27,7 @@ import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, per
 import { RewardsMixin } from "./rewards.js";
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
-import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles } from "./painel.js";
+import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles, TEMPO_IC } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
 import { aboutPage, aboutStyles } from "./about.js";
 import { timeField, dateField, dateText } from "./whenpick.js";
@@ -1268,6 +1268,23 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._toastTimer = setTimeout(() => (this._toast = null), action ? 5000 : 2800);
   }
 
+  /** 1.139.0 (o dono: "colocar ao lado da hora a temperatura atual"; "colocar um relógio na hora de ícone para ficar
+   *  bonitinho"): the clock of the Tela cheia with its icon and, beside it, the temperature of now (the first weather.* that
+   *  answers in the Home Assistant around, like the Tempo of the CorrerIA), with the icon of the condition. */
+  _fullClock() {
+    const p = parentHass();
+    const w = p && p.states
+      ? Object.values(p.states)
+          .filter((s) => s && String(s.entity_id).startsWith("weather.") && !["unavailable", "unknown"].includes(s.state))
+          .sort((a, b) => a.entity_id.localeCompare(b.entity_id))[0]
+      : null;
+    const t = w && w.attributes ? Number(w.attributes.temperature) : NaN;
+    const temp = Number.isFinite(t)
+      ? html`<span class="full-temp" title=${w.attributes.friendly_name || "Tempo"}>${icon(TEMPO_IC[w.state] || "cloud")}${Math.round(t)}°</span>`
+      : nothing;
+    return html`<span class="full-clock">${icon("clock-3", "fc-ic")}${hm(new Date(this._now))}${temp}</span>`;
+  }
+
   _userName() {
     const p = parentHass();
     const name = (this._user && this._user.name) || (p && p.user && p.user.name) || "";
@@ -2303,13 +2320,14 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         ? html`<button class="full-btn conv ${c.aberta ? "on" : ""} ${c.novidade ? "novo" : ""}" aria-pressed=${c.aberta ? "true" : "false"} @click=${() => tell("conversa")} aria-label="Conversar" title="Conversar">${icon("message-circle")}<span class="top-lbl">Conversar</span></button>
             <button class="full-btn" @click=${() => tell("sair")} aria-label="Sair da tela cheia" title="Sair da tela cheia">${icon("minimize")}<span class="top-lbl">Sair da tela cheia</span></button>`
         : nothing;
-      // 1.125.0: the quick request (the CorrerIA 1.51.0 says it takes it: pedir), between the title and the clock
+      // 1.125.0: the quick request (the CorrerIA 1.51.0 says it takes it: pedir). 1.139.0 (o dono: "o pedir algo deve ficar
+      // lá na direita, depois da hora e antes do conversar"): depois do relógio
       const pedir = EMBED_CHAT && on && c.pedir ? this._renderPedir() : nothing;
-      return html`<div class="title-row">${h1}${pedir}${on ? html`<span class="full-clock">${hm(new Date(this._now))}</span>` : nothing}${chat}</div>`;
+      return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${pedir}${chat}</div>`;
     }
     const label = on ? "Sair da tela cheia" : "Tela cheia";
     // 1.94.0: in the Tela cheia, the clock, big (for the TV)
-    return html`<div class="title-row">${h1}${on ? html`<span class="full-clock">${hm(new Date(this._now))}</span>` : nothing}<button class="full-btn" @click=${() => this._setFull(!on)} aria-label=${label} title=${label}>${icon(on ? "minimize" : "maximize")}${on ? html`<span class="top-lbl">${label}</span>` : nothing}</button></div>`;
+    return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}<button class="full-btn" @click=${() => this._setFull(!on)} aria-label=${label} title=${label}>${icon(on ? "minimize" : "maximize")}${on ? html`<span class="top-lbl">${label}</span>` : nothing}</button></div>`;
   }
 
   /**
