@@ -299,6 +299,9 @@ export class Store {
       this.prune();
     } catch (err) {
       if (err.code !== "ENOENT") this.log.warn(`Não consegui ler ${this.file}: ${err.message}`);
+      // 1.130.2 (PADROES.md, «De início, o básico»; o dono: o aviso dos remédios "desligado"): numa instalação nova, o
+      // aviso no celular começa desligado; uma casa que já usava (com o arquivo) fica como estava
+      else this.data.app.alerts = { meds: false, late: 30, caregivers: [] };
     }
   }
 

@@ -29,7 +29,6 @@ const DEMERIT_IDEAS = [
 const DEMERIT_PICKS = [2, 3, 5, 10, 20];
 const IN = { semana: "nesta semana", quinzena: "nesta quinzena", mes: "neste mês" };
 // the Extrato closed shows only the newest lines
-const EXT_SHORT = 5;
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 
 export const RewardsMixin = (Base) =>
@@ -883,49 +882,31 @@ export const RewardsMixin = (Base) =>
     // ------------------------------------------------------------ Extrato
 
     /** Every change to the points, newest first: who won, lost, took, gave back. */
-    /** Extrato of this period (semana, quinzena or mês, as in Mais › Placar): every change to the points. */
+    /**
+     * Extrato of this period (semana, quinzena or mês, as in Mais › Placar): every change to the points, the whole list
+     * at once (1.130.2, PADROES.md, «A lista inteira de uma vez»; the owner: "sim", to take the Ver mais out): the older
+     * lines come from the server by themselves, page after page, until the end.
+     */
     _renderExtrato(s) {
-      // a new period starts a new Extrato: what Ver mais loaded belongs to the old one
+      // a new period starts a new Extrato: what was loaded belongs to the old one
       if (this._extFor !== s.current.key) {
         this._extFor = s.current.key;
         this._extMore = [];
         this._extEnd = false;
-        this._extOpen = false;
       }
       const first = s.log || [];
       const low = first.length ? Math.min(...first.map((l) => l.id)) : Infinity;
       const list = [...first, ...(this._extMore || []).filter((l) => l.id < low)];
       const total = Math.max(s.log_count || 0, list.length);
-      // closed: only the newest lines; Ver mais opens the rest (and then asks the server for older ones)
-      const open = !!this._extOpen;
-      const shown = open ? list : list.slice(0, EXT_SHORT);
-      const more = open ? first.length && !this._extEnd && list.length < total : total > shown.length;
+      if (first.length && !this._extEnd && !this._extBusy && list.length < total) {
+        const before = Math.min(...list.map((l) => l.id));
+        Promise.resolve().then(() => this._loadExtrato(before, s.current));
+      }
       return html`<div class="panel extrato">
         ${this._panelHead("file-text", "accent", `Extrato ${THIS[s.period]}`, list.length ? plural(total, "mudança", "mudanças") : "")}
-        ${list.length ? this._extRows(shown, s, new Map((s.entries || []).map((e) => [e.key, e]))) : html`<p class="empty-line">Nada mexeu nos pontos ${IN[s.period]} ainda.</p>`}
-        ${more || open
-          ? html`<div class="ext-more">
-              ${more
-                ? html`<button class="add-line" ?disabled=${this._extBusy} @click=${() => (open ? this._loadExtrato(Math.min(...list.map((l) => l.id)), s.current) : ((this._extOpen = true), this.requestUpdate()))}>
-                    ${icon("chevron-down")}${this._extBusy ? "Carregando…" : `Ver mais (${total - shown.length})`}
-                  </button>`
-                : nothing}
-              ${open && list.length > EXT_SHORT ? html`<button class="add-line less" @click=${(e) => this._closeExtrato(e)}>${icon("chevron-up")}Ver menos</button>` : nothing}
-            </div>`
-          : nothing}
+        ${list.length ? this._extRows(list, s, new Map((s.entries || []).map((e) => [e.key, e]))) : html`<p class="empty-line">Nada mexeu nos pontos ${IN[s.period]} ainda.</p>`}
+        ${this._extBusy ? html`<p class="empty-line">Carregando…</p>` : nothing}
       </div>`;
-    }
-
-    /** Ver menos: back to the newest lines, with the Extrato head in sight. */
-    _closeExtrato(e) {
-      const panel = e.currentTarget.closest(".extrato");
-      this._extOpen = false;
-      this._extMore = [];
-      this._extEnd = false;
-      this.requestUpdate();
-      this.updateComplete.then(() => {
-        if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: "start", behavior: "smooth" });
-      });
     }
 
     /**
@@ -960,7 +941,7 @@ export const RewardsMixin = (Base) =>
         const got = (await this.api.scoreLog(before, 40, period.start, period.end)) || [];
         const seen = new Set((this._extMore || []).map((l) => l.id));
         this._extMore = [...(this._extMore || []), ...got.filter((l) => !seen.has(l.id))];
-        if (got.length < 40) this._extEnd = true;
+        if (got.length < 40 || !got.some((l) => l.id < before)) this._extEnd = true;
       } catch (err) {
         this._showToast(err.message);
       }
@@ -983,7 +964,9 @@ export const RewardsMixin = (Base) =>
         const before = f.lines && f.lines.length ? Math.min(...f.lines.map((l) => l.id)) : 0;
         const got = (await this.api.scoreLog(before, 60, x.start, x.end)) || [];
         if (!this._form || this._form.period !== x) return;
-        this._setForm({ lines: [...(this._form.lines || []), ...got], end: got.length < 60, busy: false });
+        const end = got.length < 60;
+        this._setForm({ lines: [...(this._form.lines || []), ...got], end, busy: false });
+        if (!end && got.length) this._morePeriodLog(); // 1.130.2: the whole list at once, page after page
       } catch (err) {
         if (this._form && this._form.period === x) this._setForm({ busy: false, lines: this._form.lines || [], end: true });
         this._showToast(err.message);
@@ -1006,7 +989,7 @@ export const RewardsMixin = (Base) =>
             : f.lines.length
               ? this._extRows(f.lines, s)
               : html`<p class="empty-line">Nada registrado nesse período.</p>`}
-          ${f.lines && f.lines.length && !f.end ? html`<button class="add-line" ?disabled=${f.busy} @click=${() => this._morePeriodLog()}>${icon("chevron-down")}${f.busy ? "Carregando…" : "Ver mais"}</button>` : nothing}
+          ${f.lines && f.lines.length && !f.end ? html`<p class="empty-line">Carregando…</p>` : nothing}
         </div>`;
     }
 

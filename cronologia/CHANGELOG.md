@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.130.2
+
+- O **Extrato** das recompensas mostra o período inteiro de uma vez, sem o **Ver mais**; o Extrato de um período do Histórico também.
+- Numa instalação nova, o aviso dos remédios no celular começa desligado e se liga em **Mais › Avisos**. Quem já usava continua como estava.
+
 ## 1.130.1
 
 - Gravando, o **Voltar** do celular só para de gravar: a janela continua aberta.
