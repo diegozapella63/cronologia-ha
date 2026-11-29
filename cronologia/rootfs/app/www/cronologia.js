@@ -764,6 +764,23 @@ dialog.ss-wrap::backdrop{background:transparent}
   .panel > .overline {
     padding: 16px 0 6px;
   }
+  /* 1.130.3 (PADROES.md, «Seções e ícones»: o título de cada seção em 23 px, condensado, peso 700): no celular também, não
+     mais a linha pequena em maiúsculas (era só no computador) */
+  .page .sec-head .overline,
+  .page .meds-head .overline,
+  .page .bills-head .overline {
+    font-family: var(--rv-display);
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.005em;
+    text-transform: none;
+    color: var(--rv-text);
+  }
+  /* os grupos (Agrupar por, as seções de Mais › Rotinas): 20 px */
+  .page .cat-sec > .sec-head .overline {
+    font-size: 20px;
+  }
   /* Sensores no Home Assistant: the entities, one per line */
   .sensor-list {
     display: grid;
@@ -1587,6 +1604,15 @@ dialog.ss-wrap::backdrop{background:transparent}
   }
   .chip-row.c4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* 1.130.3 (PADROES.md: nada torto nem cortado): os pontos, 3 por linha no celular, e o «Sem pontos» numa linha só */
+  @media (max-width: 430px) {
+    .chip-row.c4.pts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .chip-row.pts > .pick span {
+    white-space: nowrap;
   }
   .chip-row.c3 > .pick,
   .chip-row.c4 > .pick {
@@ -3829,18 +3855,6 @@ dialog.ss-wrap::backdrop{background:transparent}
       padding: 0;
       margin-left: -4px;
       margin-right: -4px;
-    }
-    /* section titles: big, like the InventarIA */
-    .page .sec-head .overline,
-    .page .meds-head .overline,
-    .page .bills-head .overline {
-      font-family: var(--rv-display);
-      font-size: 22px;
-      font-weight: 600;
-      line-height: 1.15;
-      letter-spacing: 0.005em;
-      text-transform: none;
-      color: var(--rv-text);
     }
     .page:not(.cal-page) .chores-head.sec-head,
     .page:not(.cal-page) .meds-head,
@@ -7228,17 +7242,22 @@ dialog.ss-wrap::backdrop{background:transparent}
     flex: 1;
     min-width: 0;
   }
+  /* 1.130.3 (PADROES.md: o ícone da seção num quadrado de 38 px; o de um grupo, 36 px) */
   .sec-ic {
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
     flex: none;
     display: grid;
     place-items: center;
-    border-radius: 14px;
+    border-radius: 11px;
   }
   .sec-ic .i {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
+  }
+  .cat-sec > .sec-head .sec-ic {
+    width: 36px;
+    height: 36px;
   }
   .sec-ic.ok {
     background: var(--rv-ok-soft);
@@ -8736,7 +8755,7 @@ ${s}`:e.join(`
         </div>
         ${o&&this._scoreOn()?r`<div class="field" data-f="pontos">
               <span class="flabel">${S("trophy","lbl-ic")}Pontos para quem fizer</span>
-              <div class="chip-row c4">
+              <div class="chip-row c4 pts">
                 ${c(e.pontos===void 0,()=>this._setForm({pontos:void 0}))}
                 ${[0,5,10,20,30,50].map(x=>r`<button class="pick ${e.pontos===x?"on":""}" @click=${()=>this._setForm({pontos:x})}>${S(x?"trophy":"x")}<span>${x?`+${x}`:"Sem pontos"}</span></button>`)}
               </div>
@@ -8790,7 +8809,7 @@ ${s}`:e.join(`
               <span class="field-hint">${S("rotate-ccw")}<span>Feita hoje, volta ${Number(t.afterN)===1?"amanh\xE3":`daqui a ${Math.max(1,Number(t.afterN)||2)} dias`}.</span></span>`:m}
       </div>`}_pointsField(){let e=this._form,t=Number(e.points)||0;return r`<div class="field">
         <span class="flabel">Pontos para quem fizer</span>
-        <div class="chip-row c4">
+        <div class="chip-row c4 pts">
           ${[0,5,10,20,30,50].map(a=>r`<button class="pick ${t===a?"on":""}" @click=${()=>this._setForm({points:a})}>${S(a?"trophy":"x")}<span>${a?`+${a}`:"Sem pontos"}</span></button>`)}
           <input type="number" class="num-input" min="0" max="1000" .value=${String(t)} aria-label="Outro valor de pontos" @input=${a=>this._setForm({points:a.target.value})} />
         </div>
@@ -11115,7 +11134,7 @@ ${s}`:e.join(`
             ${d.length&&!T&&d[d.length-1].end<=e?M:m}`}
         <button class="add-line" @click=${()=>this._openForm({date:t})}>${k("plus")}Evento hoje</button>
       </div>`:m}`,Re={away:this._renderAwayBanner(),search:r`${this._renderNowSearch()} ${de}`,meds:U?m:this._renderMedsPanel(),bills:this._renderBillsPanel(),gavisos:this._fullOn()?m:this._renderGerenciaAvisos(),now:E||m,day:be,memoria:this._renderMemoriaPanel(),home:this._renderHomePanel(),todos:this._renderTodosPanel()},H=this._nowOrder(),xe=q=>H.filter(le=>q.includes(le)).map(le=>Re[le]),re=r`<button class="add-line now-order" @click=${()=>this._openSheet("nowcards")}>${k("sliders-horizontal")}Ordem dos cards</button>`,Se=this._fullOn()?this._renderMemoriaPanel(!0):m,W=this._renderPlacarNow();return this._fullOn()?this._renderPainel({head:this._renderHead("Hoje",$),events:a,memo:Se,top:Re.away,placar:W}):this._desk?r`<section class="page now-page">
-        ${this._renderHead("Hoje",$)}
+        ${this._renderHead("Agora",$)}
         ${xe(["away","search"])}
         <div class="now-cols">
           <div class="now-main">${xe(["now","day","memoria","todos"])}</div>
@@ -11123,7 +11142,7 @@ ${s}`:e.join(`
         </div>
         ${re}
       </section>`:r`<section class="page">
-      ${this._renderHead("Hoje",$)}
+      ${this._renderHead("Agora",$)}
       ${W}
       ${H.map(q=>Re[q])}
       ${re}
@@ -11176,7 +11195,7 @@ ${s}`:e.join(`
       ${Bs(40,40,A,v,"hand min")}
       <circle class="pin" cx="40" cy="40" r="3"></circle>
     </svg>`}_renderNoCalendars(){return r`<section class="page">
-      ${this._renderHead("Hoje",{text:"Nenhum calend\xE1rio no Home Assistant",tone:"off"})}
+      ${this._renderHead("Agora",{text:"Nenhum calend\xE1rio no Home Assistant",tone:"off"})}
       <div class="panel"><div class="empty"><div class="em-icon">${k("calendar-plus")}</div><h3>Comece um calendário</h3><p>O CronologIA mostra os calendários do Home Assistant: um calendário local, o Google Agenda, o Outlook, feriados… Adicione um deles no Home Assistant e ele aparece aqui sozinho.</p></div></div>
       ${this._renderAddCalendars()}
     </section>`}_renderCalendar(){let e=new Date(this._now),t=this._cursor,a=this._mode,s=this._app("week_start",1),o,n,l;if(a==="mes"||a==="lista")o=`${oe(je[t.getMonth()])}${t.getFullYear()!==e.getFullYear()?` ${t.getFullYear()}`:""}`,n=()=>this._cursor=a==="lista"?O(t,-30):We(t,-1),l=()=>this._cursor=a==="lista"?O(t,30):We(t,1);else if(a==="semana"||a==="3dias"){let h=a==="3dias"?3:7,u=a==="3dias"?t:et(t,s),f=O(u,h-1);o=u.getMonth()===f.getMonth()?`${u.getDate()}\u2013${f.getDate()} ${je[f.getMonth()].slice(0,3)}`:`${u.getDate()} ${je[u.getMonth()].slice(0,3)} \u2013 ${f.getDate()} ${je[f.getMonth()].slice(0,3)}`,n=()=>this._cursor=O(t,-h),l=()=>this._cursor=O(t,h)}else o=ie(t,e),n=()=>this._cursor=O(t,-1),l=()=>this._cursor=O(t,1);let c=[["mes","M\xEAs","layout-grid"],["semana","Semana","calendar-range"],["3dias","3 dias","columns-3"],["dia","Dia","calendar"],["lista","Lista","list"]],d;a==="semana"?d=this._renderTimeGrid(et(t,s),7):a==="3dias"?d=this._renderTimeGrid(t,3):a==="dia"?d=this._renderTimeGrid(t,1):a==="lista"?d=this._renderList():d=this._renderMonth();let p=a==="mes"?t.getMonth()===e.getMonth()&&t.getFullYear()===e.getFullYear()&&fe(t,e):fe(t,e);return r`<section class="page cal-page">
@@ -11348,7 +11367,7 @@ ${s}`:e.join(`
         >
       </label>
     </div>`:m}async _copyShortcut(){let e=this.renderRoot.querySelector("#cr-atalho");try{await navigator.clipboard.writeText(e.value),this._showToast("Caminho copiado")}catch{e.focus(),e.select(),this._showToast("Toque e segure no texto para copiar")}}_renderAwayOptions(e=!0){let t=this._away(),a=P(new Date(this._now)),s=(o,n)=>this._saveAppPrefs({away:{from:o,to:n<o?o:n}});return r`<div class="panel" id="ferias">
-      ${e?this._secHead("plane","F\xE9rias","Rotinas, tarefas e manuten\xE7\xE3o pausadas."):r`<p class="panel-lead">Rotinas, tarefas e manutenção pausadas.</p>`}
+      ${e?this._secHead("plane","F\xE9rias","Rotinas, tarefas e manuten\xE7\xE3o pausadas."):m}
       <div class="row switch-row">
         <div class="grow"><div class="label">De férias</div><div class="hint">${t?`${ne(F(t.from),new Date(this._now))} a ${ne(F(t.to),new Date(this._now))}`:"Pausa as rotinas, tarefas e manuten\xE7\xF5es nos dias fora."}</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${!!t} @change=${o=>this._saveAppPrefs({away:o.target.checked?{from:a,to:P(O(F(a),4))}:null})} aria-label="De férias" /><span class="track"></span></label>

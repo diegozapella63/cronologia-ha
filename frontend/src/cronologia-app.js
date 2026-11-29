@@ -2554,7 +2554,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     // and the house on the right, each column in the order of the person. Phone: one column, in that order.
     if (this._desk) {
       return html`<section class="page now-page">
-        ${this._renderHead("Hoje", status)}
+        ${this._renderHead("Agora", status)}
         ${pick(["away", "search"])}
         <div class="now-cols">
           <div class="now-main">${pick(["now", "day", "memoria", "todos"])}</div>
@@ -2564,7 +2564,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       </section>`;
     }
     return html`<section class="page">
-      ${this._renderHead("Hoje", status)}
+      ${this._renderHead("Agora", status)}
       ${placar}
       ${order.map((id) => parts[id])}
       ${orderBtn}
@@ -2738,7 +2738,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
 
   _renderNoCalendars() {
     return html`<section class="page">
-      ${this._renderHead("Hoje", { text: "Nenhum calendário no Home Assistant", tone: "off" })}
+      ${this._renderHead("Agora", { text: "Nenhum calendário no Home Assistant", tone: "off" })}
       <div class="panel"><div class="empty"><div class="em-icon">${icon("calendar-plus")}</div><h3>Comece um calendário</h3><p>O CronologIA mostra os calendários do Home Assistant: um calendário local, o Google Agenda, o Outlook, feriados… Adicione um deles no Home Assistant e ele aparece aqui sozinho.</p></div></div>
       ${this._renderAddCalendars()}
     </section>`;
@@ -3236,7 +3236,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     const today = ymd(new Date(this._now));
     const set = (from, to) => this._saveAppPrefs({ away: { from, to: to < from ? from : to } });
     return html`<div class="panel" id="ferias">
-      ${head ? this._secHead("plane", "Férias", "Rotinas, tarefas e manutenção pausadas.") : html`<p class="panel-lead">Rotinas, tarefas e manutenção pausadas.</p>`}
+      ${head ? this._secHead("plane", "Férias", "Rotinas, tarefas e manutenção pausadas.") : nothing}
       <div class="row switch-row">
         <div class="grow"><div class="label">De férias</div><div class="hint">${a ? `${dateShort(fromYmd(a.from), new Date(this._now))} a ${dateShort(fromYmd(a.to), new Date(this._now))}` : "Pausa as rotinas, tarefas e manutenções nos dias fora."}</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${!!a} @change=${(e) => this._saveAppPrefs({ away: e.target.checked ? { from: today, to: ymd(addDays(fromYmd(today), 4)) } : null })} aria-label="De férias" /><span class="track"></span></label>

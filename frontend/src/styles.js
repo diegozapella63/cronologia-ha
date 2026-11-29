@@ -389,6 +389,23 @@ export const styles = css`
   .panel > .overline {
     padding: 16px 0 6px;
   }
+  /* 1.130.3 (PADROES.md, «Seções e ícones»: o título de cada seção em 23 px, condensado, peso 700): no celular também, não
+     mais a linha pequena em maiúsculas (era só no computador) */
+  .page .sec-head .overline,
+  .page .meds-head .overline,
+  .page .bills-head .overline {
+    font-family: var(--rv-display);
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.005em;
+    text-transform: none;
+    color: var(--rv-text);
+  }
+  /* os grupos (Agrupar por, as seções de Mais › Rotinas): 20 px */
+  .page .cat-sec > .sec-head .overline {
+    font-size: 20px;
+  }
   /* Sensores no Home Assistant: the entities, one per line */
   .sensor-list {
     display: grid;
@@ -1212,6 +1229,15 @@ export const styles = css`
   }
   .chip-row.c4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* 1.130.3 (PADROES.md: nada torto nem cortado): os pontos, 3 por linha no celular, e o «Sem pontos» numa linha só */
+  @media (max-width: 430px) {
+    .chip-row.c4.pts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .chip-row.pts > .pick span {
+    white-space: nowrap;
   }
   .chip-row.c3 > .pick,
   .chip-row.c4 > .pick {
@@ -3456,18 +3482,6 @@ export const extraStyles = css`
       padding: 0;
       margin-left: -4px;
       margin-right: -4px;
-    }
-    /* section titles: big, like the InventarIA */
-    .page .sec-head .overline,
-    .page .meds-head .overline,
-    .page .bills-head .overline {
-      font-family: var(--rv-display);
-      font-size: 22px;
-      font-weight: 600;
-      line-height: 1.15;
-      letter-spacing: 0.005em;
-      text-transform: none;
-      color: var(--rv-text);
     }
     .page:not(.cal-page) .chores-head.sec-head,
     .page:not(.cal-page) .meds-head,

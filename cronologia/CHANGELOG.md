@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.130.3
+
+- No celular, o título de cada cartão (Remédios de hoje, Contas a pagar, os grupos de Mais › Rotinas) aparece grande, como no computador e nos outros apps, e não mais em letra pequena e maiúscula. Os ícones dos cartões ficaram do tamanho dos outros apps.
+- A tela de início se chama **Agora**, como a aba.
+- Os **Pontos para quem fizer** ficam 3 por linha no celular, e o **Sem pontos** cabe numa linha.
+- **Mais › Férias** sem a frase repetida em cima da chave.
+
 ## 1.130.2
 
 - O **Extrato** das recompensas mostra o período inteiro de uma vez, sem o **Ver mais**; o Extrato de um período do Histórico também.

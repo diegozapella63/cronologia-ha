@@ -3047,17 +3047,22 @@ export const calStyles = css`
     flex: 1;
     min-width: 0;
   }
+  /* 1.130.3 (PADROES.md: o ícone da seção num quadrado de 38 px; o de um grupo, 36 px) */
   .sec-ic {
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
     flex: none;
     display: grid;
     place-items: center;
-    border-radius: 14px;
+    border-radius: 11px;
   }
   .sec-ic .i {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
+  }
+  .cat-sec > .sec-head .sec-ic {
+    width: 36px;
+    height: 36px;
   }
   .sec-ic.ok {
     background: var(--rv-ok-soft);

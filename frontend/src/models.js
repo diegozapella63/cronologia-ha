@@ -942,7 +942,7 @@ export const ModelsMixin = (Base) =>
         ${casa && this._scoreOn()
           ? html`<div class="field" data-f="pontos">
               <span class="flabel">${icon("trophy", "lbl-ic")}Pontos para quem fizer</span>
-              <div class="chip-row c4">
+              <div class="chip-row c4 pts">
                 ${keep(f.pontos === undefined, () => this._setForm({ pontos: undefined }))}
                 ${[0, 5, 10, 20, 30, 50].map((v) => html`<button class="pick ${f.pontos === v ? "on" : ""}" @click=${() => this._setForm({ pontos: v })}>${icon(v ? "trophy" : "x")}<span>${v ? `+${v}` : "Sem pontos"}</span></button>`)}
               </div>
@@ -1504,7 +1504,7 @@ export const ModelsMixin = (Base) =>
       const n = Number(f.points) || 0;
       return html`<div class="field">
         <span class="flabel">Pontos para quem fizer</span>
-        <div class="chip-row c4">
+        <div class="chip-row c4 pts">
           ${[0, 5, 10, 20, 30, 50].map((v) => html`<button class="pick ${n === v ? "on" : ""}" @click=${() => this._setForm({ points: v })}>${icon(v ? "trophy" : "x")}<span>${v ? `+${v}` : "Sem pontos"}</span></button>`)}
           <input type="number" class="num-input" min="0" max="1000" .value=${String(n)} aria-label="Outro valor de pontos" @input=${(e) => this._setForm({ points: e.target.value })} />
         </div>
