@@ -519,7 +519,16 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   firstUpdated() {
     window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
-    window.dobrarTudo.observar(this.renderRoot); // o Abrir tudo e o Fechar tudo
+    // o Abrir tudo e o Fechar tudo; 1.138.0, nas janelas também, numa linha logo depois do título (o dono: "faltou o abrir
+    // tudo e fechar tudo dentro das telas de cadastro")
+    window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field.dobravel > [aria-expanded]" }] });
+    // 1.138.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
+    // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
+    this.renderRoot.addEventListener("dobrartudo-todas", (e) => {
+      this._cfgTodas = !!e.detail.liga;
+      this.requestUpdate();
+      e.detail.espera = this.updateComplete;
+    });
     window.abaNova.ligar(this.renderRoot); // 1.137.0: a tela numa aba nova pelo botão do meio do mouse
     const target = (e) => {
       if (!e.target.closest) return null;
@@ -3306,7 +3315,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // no campo, os cartões de todas as abas, um embaixo do outro, sem as abas (o _buscaConfig esconde os que não casam)
     const busca = v.config && this._buscando("config");
     const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
-    if (busca) body = html`${integracoes()} ${this._renderDataPanel()} ${this._renderAppearance()} ${this._renderOptions()}`;
+    if (busca || (v.config && this._cfgTodas)) body = html`${integracoes()} ${this._renderDataPanel()} ${this._renderAppearance()} ${this._renderOptions()}`;
     else if (v.config) {
       if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
       else if (tab === "dados") body = this._renderDataPanel();
@@ -3334,7 +3343,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     };
     return html`<section class="page more-page config-page">
       ${this._renderHead("Configurações", status, nothing, true)}
-      ${this._buscaCampo("config", "Procurar", false, "", html`<button type="button" class="dobrar-tudo" data-cabecas=".panel > .fold-head" data-escopo=".page" hidden></button>`)}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+      ${this._buscaCampo("config", "Procurar", false, "", html`<button type="button" class="dobrar-tudo" data-cabecas=".panel > .fold-head" data-escopo=".page" data-todas hidden></button>`)}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
       ${busca
         ? html`<div class="config-tudo">${body}</div>`
         : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>

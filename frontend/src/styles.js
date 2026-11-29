@@ -1766,6 +1766,10 @@ export const styles = css`
   .dobrar-linha:has(> .dobrar-tudo[hidden]) {
     display: none;
   }
+  /* 1.138.0: nas janelas, logo depois do título (o dobrartudo.js põe) */
+  .sheet .dobrar-linha.dt-janela {
+    margin: -6px 0 8px;
+  }
   /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não
      temos em nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
   .btn.nova {
