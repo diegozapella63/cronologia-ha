@@ -515,7 +515,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   firstUpdated() {
-    window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa" }); // 1.133.0: o Tab e as setas no computador
+    window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
     const target = (e) => {
       if (!e.target.closest) return null;
       // a control inside the title (the Dia todo of Horário) is the control's; the field around the title (a <label
