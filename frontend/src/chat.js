@@ -17,6 +17,9 @@
 const UI = { quick: false, editing: null, menu: false };
 // a Conversa abre sempre no chat: as perguntas prontas, o Editar perguntas e o menu do clipe que ficaram abertos fecham
 export const chatFresh = () => Object.assign(UI, { quick: false, editing: null, menu: false });
+/** Algo aberto por cima da Conversa (o menu do clipe, as perguntas prontas, o Editar perguntas): o Voltar do celular fecha
+ *  isso primeiro (o dono: "se cliquei no botão anexos e clico em voltar, ele deve fechar a parte de anexos e não sair da tela"). */
+export const chatAberto = () => !!(UI.quick || UI.editing || UI.menu);
 /** O celular, com o teclado da tela (sem mouse nem teclado de verdade): ali o Enter da Conversa é uma linha nova. */
 export const noCelular = () => typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
 

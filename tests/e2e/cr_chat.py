@@ -105,6 +105,11 @@ async def main():
         await chat.locator(".chat-cancel").click(); await pg.wait_for_timeout(1200)
         check(await chat.locator(".chat-msg").count() == n0, "cancelled: nothing sent")
         check(await chat.locator(".chat-cancel").count() == 0 and await chat.locator(".chat-clip").count() == 1 and await chat.locator(".chat-mic.on").count() == 0, "and the box is back, with the clip and the microphone")
+        # 1.130.1 (the owner: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar")
+        await chat.locator(".chat-mic").click(); await pg.wait_for_timeout(1200)
+        await pg.go_back(); await pg.wait_for_timeout(600)
+        check(await chat.locator(".chat-mic.on").count() == 0 and await chat.locator(".chat-clip").count() == 1 and await chat.locator(".chat-msg").count() == n0,
+              "Back while listening: the microphone stops and the Conversa stays open")
         await chat.locator(".chat-mic").click(); await pg.wait_for_timeout(1800)
         check(await chat.locator(".chat-mic.on").count() == 1, "the microphone listens")
         await chat.locator(".chat-mic").click()
@@ -149,6 +154,10 @@ async def main():
         ops = [t.strip() for t in await chat.locator(".chat-menu .chat-op").all_inner_texts()]
         check(ops == ["Tirar foto", "Escolher fotos", "Escolher arquivo"], f"the clip: Tirar foto, Escolher fotos, Escolher arquivo ({ops})")
         await pg.screenshot(path=f"{SP}/shots/crh-clip.png")
+        # 1.130.1 (the owner: "se cliquei no botão anexos e clico em voltar, ele deve fechar a parte de anexos e não sair da tela")
+        await pg.go_back(); await pg.wait_for_timeout(500)
+        check(await chat.locator(".chat-menu").count() == 0 and await chat.locator(".chat-clip").count() == 1, "Back closes the menu of the clip; the Conversa stays open")
+        await chat.locator(".chat-clip").click(); await pg.wait_for_timeout(200)
         async with pg.expect_file_chooser() as fc:
             await chat.locator(".chat-op", has_text="Escolher arquivo").click()
         await (await fc.value).set_files(files=[{"name": "convite.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 convite"}])

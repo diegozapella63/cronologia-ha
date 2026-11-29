@@ -3,7 +3,8 @@
  * CronologIA e no MemorIA (tools/iguais.py).
  *
  *   fieldValOf(field)        o texto: o equipamento escolhido (um: o nome; mais: o data-varios do campo, «Vários
- *                            equipamentos»), senão os botões marcados, senão o que foi escrito, senão as horas dos
+ *                            equipamentos»), senão os botões marcados e as chaves ligadas (o aria-label de cada uma),
+ *                            senão o que foi escrito, senão as horas dos
  *                            botões de horário, senão o data-vazio do campo ("Sem prazo")
  *   vazioDe(titulo)          sem nada escolhido nem escrito (o dono: "quando retraído sem selecionar nada deve estar como
  *                            nenhum… em todos os apps"): «Sem categoria», «Ninguém» (Quem…), «Nenhuma» (uma palavra
@@ -29,10 +30,15 @@ export function fieldValOf(field) {
   // o dono: "quando eu retraio e tem só um equipamento, coloca do lado o equipamento; senão, «Vários equipamentos»"
   const eqs = [...field.querySelectorAll(".eq-sel .eq-tx > b")].filter(own).map(textOf).filter(Boolean);
   if (eqs.length) return eqs.length === 1 ? eqs[0] : field.getAttribute("data-varios") || "Vários equipamentos";
+  // as chaves ligadas (o dono, nas Opções do Personalizar com duas ligadas: "Nenhum?"): o nome de cada uma
+  const sws = [...field.querySelectorAll("input[type='checkbox']")]
+    .filter((c) => own(c) && c.checked)
+    .map((c) => c.getAttribute("aria-label") || textOf(c.closest(".row, li, label") || c));
   const picks = [...field.querySelectorAll(".on, .sel, [aria-pressed='true'], [aria-checked='true'], [aria-selected='true']")]
     .filter((b) => own(b) && b.matches("button, [role='radio'], [role='checkbox'], [role='option'], .pick, .pk, .chip, .swatch, .sw"))
     .map((b) => textOf(b) || b.getAttribute("title") || b.getAttribute("aria-label") || "")
     .concat([...field.querySelectorAll(".time-chip")].filter(own).map(textOf))
+    .concat(sws)
     .filter(Boolean);
   if (picks.length) return [...new Set(picks)].join(", ");
   const typed = [...field.querySelectorAll("textarea, input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']), select")]
@@ -49,7 +55,7 @@ export function fieldValOf(field) {
   return hours || field.getAttribute("data-vazio") || "";
 }
 
-const FEM = /^(notas?|observaç|lista|cor\b|fotos?|descriç|data|hora|dose|frequência|zona|duraç|pessoa|repetiç|categoria)/i;
+const FEM = /^(notas?|observaç|lista|cor\b|fotos?|descriç|data|hora|dose|frequência|zona|duraç|pessoa|repetiç|categoria|opç)/i;
 export function vazioDe(titulo) {
   const t = tidy(titulo);
   if (/^categoria/i.test(t)) return "Sem categoria";

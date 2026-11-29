@@ -17,7 +17,7 @@ import { parseICS } from "./ics.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import { ModelsMixin, byPeriod, partLeft } from "./models.js";
 import { ChatMixin } from "./chat-panel.js";
-import { chatStyles, chatFiles } from "./chat.js";
+import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { RewardsMixin } from "./rewards.js";
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
@@ -1021,6 +1021,19 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
   }
 
   _onPopState() {
+    // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
+    // com o microfone aberto, o Voltar do celular só para a gravação (o que foi gravado sai) e a janela continua aberta
+    // e com o menu do clipe (ou as perguntas prontas) aberto na Conversa, o Voltar fecha só ele
+    if (this._sheet && (this._rec || this._chatRec || (this._sheet === "chat" && chatAberto())) && !(history.state && history.state.rvSheet)) {
+      const voz = !!this._rec;
+      if (voz) this._stopVoice();
+      if (this._chatRec) this._chatMicCancel();
+      chatFresh();
+      if (voz && this._form && this._form.step === "voice") this._setForm({ rec: "off" });
+      history.pushState({ ...(history.state || {}), rvSheet: true }, "");
+      this.requestUpdate();
+      return;
+    }
     if (this._cam && !(history.state && history.state.rvCam)) this._closeCamera(true);
     // the Voltar of the phone leaves the Tela cheia (a window open over it closes first)
     if (this._full && !this._embed && !this._sheet && !(history.state && history.state.rvFull)) this._setFull(false, true);
@@ -1524,7 +1537,6 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
       </div>
       ${f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing}
       <div class="sheet-actions">
-        <button class="btn outline" @click=${() => this._closeSheet()}>${icon("x")}Cancelar</button>
         <button class="btn primary" ?disabled=${!on} @click=${() => this._finishVoice()}>${icon("sparkles")}Pronto</button>
       </div>
       ${v.ready ? nothing : html`<p class="sheet-note">${v.reason || ""}</p>`}
