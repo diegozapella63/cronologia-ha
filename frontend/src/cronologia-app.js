@@ -1,5 +1,6 @@
 import { LitElement, html, svg, nothing, unsafeSVG, unsafeCSS, repeat, live } from "../vendor/lit-all.min.js";
 import "./teclas.js"; // 1.133.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
+import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
 import { usagePanel, usageStyles } from "./usage-panel.js";
 import { equipPickerStyles } from "./equip-picker.js";
@@ -338,8 +339,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // of the address by message, also to a screen that was already open
     if (!EMBED) {
       this._stopHaPath = watchHaPath((p) => {
-        const to = haLink(p);
-        if (!to) return;
+        // 1.137.0: também as telas da barra lateral (a aba nova do botão do meio do mouse)
+        if (p === "/buscar") return this._toSearch();
+        const to = haLink(p) || { path: canonPath(p), room: "" };
         if (to.room) this._catQ = to.room;
         if (to.path !== this._path) this._go(to.path);
         else this.requestUpdate();
@@ -518,6 +520,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   firstUpdated() {
     window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
     window.dobrarTudo.observar(this.renderRoot); // o Abrir tudo e o Fechar tudo
+    window.abaNova.ligar(this.renderRoot); // 1.137.0: a tela numa aba nova pelo botão do meio do mouse
     const target = (e) => {
       if (!e.target.closest) return null;
       // a control inside the title (the Dia todo of Horário) is the control's; the field around the title (a <label
@@ -2045,7 +2048,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
    */
   _renderSide(view) {
     const on = (name) => view.name === name;
-    const item = (name, path, label, ic) => html`<button class="side-link" aria-current=${on(name) ? "page" : "false"} @click=${() => this._goTab(path)}>${icon(ic)}<span>${label}</span></button>`;
+    // 1.137.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
+    const item = (name, path, label, ic) => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${on(name) ? "page" : "false"} @click=${() => this._goTab(path)}>${icon(ic)}<span>${label}</span></button>`;
     // only the calendars that are on (Mais › Calendários); one turned off here stays, unchecked,
     // until the page is reloaded, so it can be turned back on with another tap
     const held = this._sideHeld || (this._sideHeld = new Set());
@@ -2063,7 +2067,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       <div class="side-brand">${appIcon()}Cronolog<span>IA</span></div>
       <div class="side-nav">
         ${item("now", "", "Agora", "clock-3")}
-        <button class="side-link" @click=${() => this._toSearch()}>${icon("search")}<span>Buscar</span><kbd>/</kbd></button>
+        <button class="side-link" data-caminho="/buscar" @click=${() => this._toSearch()}>${icon("search")}<span>Buscar</span><kbd>/</kbd></button>
         ${item("calendar", "/calendario", "Calendário", "calendar-days")}
         ${item(...this._fourthTab())} ${item("more", "/mais", "Mais", "ellipsis")}
       </div>
