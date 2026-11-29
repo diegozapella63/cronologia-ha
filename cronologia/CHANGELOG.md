@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.134.3
+
+- No computador, nas escolhas em botões (como Prazo, Onde e Cômodo), as setas para cima e para baixo vão para a linha de cima ou de baixo, na mesma coluna. Sem linha ali, vão para o campo de antes ou o seguinte.
+
 ## 1.134.2
 
 - Na pergunta **Salvar as mudanças?**, o Salvar agora é verde, como os outros botões de salvar.
