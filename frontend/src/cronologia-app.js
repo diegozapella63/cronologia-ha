@@ -1922,13 +1922,24 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
     `;
   }
 
+  /** 1.129.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Rotinas, o + cria uma rotina; no resto, o Adicionar. */
+  _addHere(view) {
+    if (this._naRotinas(view)) return this._openKindForm({ kind: "rotina" });
+    return this._openForm({ date: view.name === "calendar" ? this._cursor : null });
+  }
+
+  /** Mais › Rotinas, ou a 4ª aba Rotinas (sem as recompensas). */
+  _naRotinas(view) {
+    return view.name === "routines" || (view.name === "more" && view.tab === "rotinas");
+  }
+
   _renderNav(view) {
     const on = (name) => view.name === name;
     const tab = (name, path, label, ic) => html`<button class="tab ${on(name) ? "on" : ""}" @click=${() => this._goTab(path)} aria-label=${label}>${icon(ic)}<span>${label}</span></button>`;
     return html`<nav>
       <div class="tabs">
         ${tab("now", "", "Agora", "clock-3")} ${tab("calendar", "/calendario", "Calendário", "calendar-days")}
-        <button class="tab fab" @click=${() => this._openForm({ date: view.name === "calendar" ? this._cursor : null })} aria-label="Adicionar">
+        <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._naRotinas(view) ? "Nova rotina" : "Adicionar"}>
           <span class="pill">${icon("plus")}</span>
         </button>
         ${tab(...this._fourthTab())} ${tab("more", "/mais", "Mais", "ellipsis")}

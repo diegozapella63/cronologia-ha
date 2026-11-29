@@ -837,7 +837,8 @@ export const ModelsMixin = (Base) =>
                 ${this._panelHead(g.ic, "accent", g.nome, String(g.rows.length))}
                 ${g.rows}
               </div>`)}
-              ${offAll.length ? html`<div class="panel cat-sec cat-grp">${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}`
+              ${offAll.length ? html`<div class="panel cat-sec cat-grp">${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}
+              ${needle || sel ? nothing : html`<div class="cat-nova"><button class="btn outline" @click=${() => this._openKindForm({ kind: "rotina" })}>${icon("plus")}Nova rotina</button></div>`}`
           : nothing}
         ${como !== "tipo" ? nothing : secs.map(({ sec, list, off, rows }) => {
           const n = rows.length + off.length;

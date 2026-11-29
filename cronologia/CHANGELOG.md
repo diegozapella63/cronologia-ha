@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.129.0
+
+- Em **Mais › Rotinas**, o **+** da barra de baixo cria uma rotina (o nome diz **Nova rotina**). Nas outras telas, continua o **Adicionar**.
+- Agrupado por **Quem faz**, **Cômodo** ou **Frequência**, a **Nova rotina** fica no fim da lista, na largura do cartão.
+
 ## 1.128.1
 
 - Textos mais curtos nos avisos do microfone e da câmera num endereço sem https e no cartão do GerencIA não encontrado.

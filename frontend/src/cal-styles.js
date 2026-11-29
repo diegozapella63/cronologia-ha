@@ -141,6 +141,23 @@ export const calStyles = css`
     color: var(--rv-muted);
     font-size: 15px;
   }
+  /* 1.129.0: agrupado por Quem faz, Cômodo ou Frequência, a Nova rotina no fim, na largura do cartão */
+  .cat-nova {
+    display: flex;
+    margin: 4px 0 12px;
+  }
+  .cat-nova .btn {
+    width: 100%;
+    min-height: 50px;
+  }
+  @media (min-width: 1000px) {
+    .cat-nova {
+      justify-content: flex-end;
+    }
+    .cat-nova .btn {
+      width: 280px;
+    }
+  }
   .add-line {
     display: flex;
     align-items: center;

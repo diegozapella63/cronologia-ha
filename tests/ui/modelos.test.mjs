@@ -370,7 +370,8 @@ describe("models: Mais › Rotinas", () => {
     assert.match(text(a._renderCatalog()), /^Agrupar por · Frequência \d+ cadastros? Selecionar Todo dia 2/);
     // de férias: as pausadas num cartão só, no fim, recolhidas
     const f = new App({ home: { catalog: catalog(), score: SCORE }, away: { from: "2026-11-17", to: "2026-11-22" } });
-    assert.match(text(f._renderCatalog()), /Pausadas \(\d+\)$/);
+    // 1.129.0: e, no fim de tudo, a Nova rotina (o PADROES.md: "Nova <coisa> no fim da lista")
+    assert.match(text(f._renderCatalog()), /Pausadas \(\d+\) Nova rotina$/);
     // uma escolha que não vale mais volta ao Tipo
     kept["cronologia-rotinas-agrupar"] = '"comodo"';
     const s = new App({ home: { catalog: [cat("rotina", "Varrer", {})], score: SCORE } });

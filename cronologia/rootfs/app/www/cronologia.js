@@ -4322,6 +4322,23 @@ dialog.ss-wrap::backdrop{background:transparent}
     color: var(--rv-muted);
     font-size: 15px;
   }
+  /* 1.129.0: agrupado por Quem faz, Cômodo ou Frequência, a Nova rotina no fim, na largura do cartão */
+  .cat-nova {
+    display: flex;
+    margin: 4px 0 12px;
+  }
+  .cat-nova .btn {
+    width: 100%;
+    min-height: 50px;
+  }
+  @media (min-width: 1000px) {
+    .cat-nova {
+      justify-content: flex-end;
+    }
+    .cat-nova .btn {
+      width: 280px;
+    }
+  }
   .add-line {
     display: flex;
     align-items: center;
@@ -8696,7 +8713,8 @@ ${s}`:e.join(`
                 ${this._panelHead(D.ic,"accent",D.nome,String(D.rows.length))}
                 ${D.rows}
               </div>`)}
-              ${X.length?r`<div class="panel cat-sec cat-grp">${it(this,"cat-pausadas","Pausadas",X.length,()=>_.flatMap(D=>E(D,X.filter(K=>K.kind===D.kind))))}</div>`:m}`:m}
+              ${X.length?r`<div class="panel cat-sec cat-grp">${it(this,"cat-pausadas","Pausadas",X.length,()=>_.flatMap(D=>E(D,X.filter(K=>K.kind===D.kind))))}</div>`:m}
+              ${i||w?m:r`<div class="cat-nova"><button class="btn outline" @click=${()=>this._openKindForm({kind:"rotina"})}>${S("plus")}Nova rotina</button></div>`}`:m}
         ${T!=="tipo"?m:C.map(({sec:D,list:K,off:R,rows:se})=>{let ae=se.length+R.length;return i&&!ae?m:r`<div class="panel cat-sec" id="cat-${D.kind}">
             ${this._panelHead(D.ic,D.tone,D.title,ae?String(ae):"")}
             ${se.length?se:R.length?m:r`<p class="empty-line">${D.none}</p>`}
@@ -11016,10 +11034,10 @@ ${s}`:e.join(`
         <input id="cr-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${n=>this._onFiles(n)} />
         <input id="cr-ics" class="sr" type="file" accept=".ics,text/calendar" tabindex="-1" aria-hidden="true" @change=${n=>this._onIcsFile(n)} />
       </div>
-    `}_renderNav(e){let t=s=>e.name===s,a=(s,i,n,l)=>r`<button class="tab ${t(s)?"on":""}" @click=${()=>this._goTab(i)} aria-label=${n}>${k(l)}<span>${n}</span></button>`;return r`<nav>
+    `}_addHere(e){return this._naRotinas(e)?this._openKindForm({kind:"rotina"}):this._openForm({date:e.name==="calendar"?this._cursor:null})}_naRotinas(e){return e.name==="routines"||e.name==="more"&&e.tab==="rotinas"}_renderNav(e){let t=s=>e.name===s,a=(s,i,n,l)=>r`<button class="tab ${t(s)?"on":""}" @click=${()=>this._goTab(i)} aria-label=${n}>${k(l)}<span>${n}</span></button>`;return r`<nav>
       <div class="tabs">
         ${a("now","","Agora","clock-3")} ${a("calendar","/calendario","Calend\xE1rio","calendar-days")}
-        <button class="tab fab" @click=${()=>this._openForm({date:e.name==="calendar"?this._cursor:null})} aria-label="Adicionar">
+        <button class="tab fab" @click=${()=>this._addHere(e)} aria-label=${this._naRotinas(e)?"Nova rotina":"Adicionar"}>
           <span class="pill">${k("plus")}</span>
         </button>
         ${a(...this._fourthTab())} ${a("more","/mais","Mais","ellipsis")}
