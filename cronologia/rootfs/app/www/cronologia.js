@@ -2146,9 +2146,10 @@ dialog.ss-wrap::backdrop{background:transparent}
   .btn:active {
     transform: scale(0.97);
   }
+  /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
   .btn.primary {
-    background: var(--rv-accent);
-    color: var(--rv-on-accent);
+    background: var(--acao, #1e8e3e);
+    color: #fff;
     font-weight: 600;
   }
   .btn.outline {
@@ -3381,7 +3382,7 @@ dialog.ss-wrap::backdrop{background:transparent}
     height: 18px;
   }
   .btn.primary.sm {
-    color: var(--rv-on-accent);
+    color: #fff;
   }
   .btn.danger.sm {
     color: var(--rv-late);

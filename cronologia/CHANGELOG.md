@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.134.1
+
+- O botão da ação principal (Salvar, Adicionar, Criar backup) agora é verde, o mesmo em todos os apps. Assim ele não se confunde com uma escolha marcada, que fica na cor do app.
+
 ## 1.134.0
 
 - A IA consegue ver os períodos anteriores do placar: quem venceu, os pontos, o prêmio e o extrato de cada um. Você pode perguntar, por exemplo, «o que a Ana fez na semana passada?».
