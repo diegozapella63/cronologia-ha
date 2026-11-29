@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.135.0
+
+- Na Tela cheia, divisórias entre os cartões: arraste a linha entre duas colunas para mudar a largura, e a linha em cima do bloco de baixo (o Placar, o Quadro de sensores) para mudar a altura dele. O aparelho guarda o tamanho; dois cliques na linha voltam ao de sempre.
+- Na Tela cheia, o relógio e os botões ficam juntos na direita, e os botões mostram o nome: **Conversar** e **Sair da tela cheia**.
+
 ## 1.134.4
 
 - No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.

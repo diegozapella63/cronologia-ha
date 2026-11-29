@@ -190,6 +190,10 @@ async def main():
         check(await conv.count() == 1 and await sair.count() == 1, "?painel=1&conversa=1: a Conversa e o Sair no alto do painel")
         hb, cb = await a.locator(".brand-head").bounding_box(), await conv.bounding_box()
         check(cb["y"] >= hb["y"] and cb["y"] + cb["height"] <= hb["y"] + hb["height"] + 1 and hb["height"] < 70, f"na linha do alto, que continua baixa ({hb['height']:.0f})")
+        # 1.135.0 (o dono: "os botões no modo Full screen devem ter label e devem estar alinhados lá na direita")
+        nomes = [t.strip() for t in await a.locator(".brand-head .full-btn").all_inner_texts()]
+        sb = await sair.bounding_box()
+        check(nomes == ["Conversar", "Sair da tela cheia"] and abs((sb["x"] + sb["width"]) - (hb["x"] + hb["width"])) <= 4, f"1.135.0: os botões com o nome, na direita ({nomes})")
         await conv.click(); await sair.click(); await A.wait_for_timeout(200)
         await A.keyboard.press("Control+Space"); await A.wait_for_timeout(200)
         acoes = await A.evaluate("window.__msgs.filter((m) => m !== 'lugar' && m !== 'placar')")
@@ -235,6 +239,28 @@ async def main():
         await meio.locator("[aria-label='Próxima lista']").click(); await A.wait_for_timeout(200)
         check(await A.evaluate("window.__dados.some((d) => d.painel === 'quadro' && d.bloco === 'meio' && d.passo === 1)"), "a seta pede a próxima lista do bloco")
         check(await meio.get_attribute("class") == "panel pn-quadro dobra", "a seta não fecha o cartão")
+        # 1.135.0 (o dono: "splitters entre os cards, para poder aumentar ou diminuir o tamanho deles (deve salvar o tamanho
+        # definido)"): a divisória entre as colunas muda a largura; a de cima do bloco, a altura; o aparelho guarda
+        larg = lambda: A.evaluate("[...document.querySelector('cronologia-app').shadowRoot.querySelector('.pn-cols').children].filter((e) => !e.classList.contains('pn-split')).map((e) => Math.round(e.getBoundingClientRect().width))")
+        antes = await larg()
+        sv = await a.locator(".pn-split-v").first.bounding_box()
+        await A.mouse.move(sv["x"] + sv["width"] / 2, sv["y"] + 60); await A.mouse.down(); await A.mouse.move(sv["x"] + sv["width"] / 2 + 100, sv["y"] + 60, steps=5); await A.mouse.up(); await A.wait_for_timeout(300)
+        depois = await larg()
+        check(abs((depois[0] - antes[0]) - 100) <= 3 and abs((antes[1] - depois[1]) - 100) <= 3 and (len(antes) < 3 or abs(depois[2] - antes[2]) <= 2), f"a divisória: a coluna da esquerda cresce, a do lado diminui ({antes} → {depois})")
+        sh = a.locator(".pn-col.pn-day .pn-split-h")
+        hm0 = (await meio.bounding_box())["height"]
+        hb2 = await sh.bounding_box()
+        await A.mouse.move(hb2["x"] + hb2["width"] / 2, hb2["y"] + hb2["height"] / 2); await A.mouse.down(); await A.mouse.move(hb2["x"] + hb2["width"] / 2, hb2["y"] - 60, steps=5); await A.mouse.up(); await A.wait_for_timeout(300)
+        hm1 = (await meio.bounding_box())["height"]
+        check(abs((hm1 - hm0) - 60) <= 3, f"a de cima do bloco: ele fica mais alto ({hm0:.0f} → {hm1:.0f})")
+        guardado = await A.evaluate("JSON.parse(localStorage.getItem('cronologia-painel-tamanhos'))")
+        check(set(guardado) >= {"meio"} and any(k in guardado for k in ("three", "two")), f"o aparelho guarda ({guardado})")
+        await A.reload(); await A.wait_for_timeout(2000)
+        await A.evaluate("""postMessage({blocos: {esquerda: null, meio: {titulo: 'Energia agora', n: 1, de: 2, linhas: [{nome: 'Agora', valor: '1,29 kW', destaque: true},
+            {nome: 'Chuveiro', valor: '1,20 kW', n: 1200}, {nome: 'Geladeira', valor: '92 W', n: 92}]}}}, location.origin)"""); await A.wait_for_timeout(400)
+        check(abs((await larg())[0] - depois[0]) <= 3 and abs((await meio.bounding_box())["height"] - hm1) <= 3, "recarregada, os tamanhos ficam")
+        await a.locator(".pn-split-v").first.dblclick(); await sh.dblclick(); await A.wait_for_timeout(300)
+        check(abs((await larg())[0] - antes[0]) <= 3 and await A.evaluate("localStorage.getItem('cronologia-painel-tamanhos')") == "{}", "dois cliques: o tamanho de sempre")
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-painel-blocos.png")
         await meio.screenshot(path=f"{SP}/shots/crcheiamemo-bloco-meio.png")
         alturas = await A.evaluate("[...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#quadro-meio .pn-qd > .pn-qd-bar')].map((d) => d.getBoundingClientRect().height >= d.querySelector('dd').getBoundingClientRect().height)")

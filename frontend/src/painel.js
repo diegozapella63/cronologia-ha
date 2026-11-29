@@ -20,6 +20,33 @@ const LONG = 12 * 3600000;
 const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench", conta: "receipt" };
 
 /**
+ * 1.135.0: the sizes of the Tela cheia set by the dividers, on this device: {three: [fr, fr, fr], two: [fr, fr], esquerda:
+ * px, meio: px} (the widths of the columns, with and without the sheet; the height of the block at the bottom of each
+ * column). A key with null goes back to the size of always.
+ */
+export const PN_TAM_KEY = "cronologia-painel-tamanhos";
+export function pnTamanhos() {
+  try {
+    const v = JSON.parse(localStorage.getItem(PN_TAM_KEY) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+export function pnGuardar(chave, valor) {
+  const t = pnTamanhos();
+  const ok = Array.isArray(valor) ? valor.length && valor.every((n) => Number.isFinite(n) && n > 0) : Number.isFinite(valor) && valor > 0;
+  if (ok) t[chave] = valor;
+  else delete t[chave];
+  try {
+    localStorage.setItem(PN_TAM_KEY, JSON.stringify(t));
+  } catch {
+    /* sem o aparelho: vale até recarregar */
+  }
+  return t;
+}
+
+/**
  * 1.127.0 (the owner: "no modo Full screen na parte de tarefas uma opção para pesquisa rápida de alguma tarefa, pois pode
  * ser que ela esteja para período futuro"): the search of Tarefas do dia, over what the screen already has: the models
  * (rotinas, manutenções, remédios and contas, with the next date of each; a medicine once, at its first time) and the
@@ -275,14 +302,132 @@ export const PainelMixin = (Base) =>
       // empty column here, where the page around puts it (_tellChatSlot)
       const chat = !!(this._embedChat && this._conv && this._conv.aberta);
       const has = memo !== nothing || chat;
+      // 1.135.0 (o dono: "criar no modo Full screen splitters entre os cards, para poder aumentar ou diminuir o tamanho
+      // deles (deve salvar o tamanho definido)"): as divisórias entre as colunas e, em cada coluna, entre a lista e o bloco
+      // de baixo; o tamanho fica no aparelho (PN_TAM_KEY), e dois toques na divisória voltam ao de sempre
+      const modo = has ? "three" : "two";
+      const tam = pnTamanhos();
+      const cols = Array.isArray(tam[modo]) && tam[modo].length === (has ? 3 : 2) ? tam[modo] : null;
+      const alto = (col) => (tam[col] > 0 ? `--pn-alto:${Math.round(tam[col])}px` : "");
+      const tem = (b) => b !== nothing && b !== "" && b != null;
+      const blocoE = this._pnBloco("esquerda", placar);
+      const blocoM = this._pnBloco("meio", placar);
       return html`<section class="page now-page full-page painel">
         ${head}
-        <div class="full-cols pn-cols ${has ? "three" : "two"}">
-          <div class="pn-col pn-time">${top}${this._pnNow(p, now)}${this._pnHero(p, now)}${this._pnLater(p, now)}${this._pnBloco("esquerda", placar)}</div>
-          <div class="pn-col pn-day">${this._pnTasks(p, now)}${this._pnBloco("meio", placar)}</div>
+        <div class="full-cols pn-cols ${modo}" style=${cols ? cols.map((v, i) => `--pn-c${i + 1}:${v}fr`).join(";") : ""}>
+          <div class="pn-col pn-time ${tam.esquerda > 0 ? "alto" : ""}" data-col="esquerda" style=${alto("esquerda")}>${top}${this._pnNow(p, now)}${this._pnHero(p, now)}${this._pnLater(p, now)}${tem(blocoE) ? this._pnSplitH("esquerda") : nothing}${blocoE}</div>
+          ${this._pnSplitV(0, modo)}
+          <div class="pn-col pn-day ${tam.meio > 0 ? "alto" : ""}" data-col="meio" style=${alto("meio")}>${this._pnTasks(p, now)}${tem(blocoM) ? this._pnSplitH("meio") : nothing}${blocoM}</div>
+          ${has ? this._pnSplitV(1, modo) : nothing}
           ${chat ? html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>` : has ? html`<div class="full-memo">${memo}</div>` : nothing}
         </div>
       </section>`;
+    }
+
+    /** 1.135.0: the divider between two columns (i: the one on its left); drags sideways, and the width stays. */
+    _pnSplitV(i, modo) {
+      const guarda = (ws) => pnGuardar(modo, ws.map((w) => Math.round(w)));
+      const larguras = (cx) => [...cx.children].filter((el) => !el.classList.contains("pn-split")).map((el) => el.getBoundingClientRect().width);
+      const aplica = (cx, ws) => ws.forEach((w, k) => cx.style.setProperty(`--pn-c${k + 1}`, `${w}fr`));
+      const muda = (cx, ws, dx) => {
+        const MIN = 220;
+        const a = Math.max(MIN, Math.min(ws[i] + ws[i + 1] - MIN, ws[i] + dx));
+        const out = ws.slice();
+        out[i + 1] = ws[i] + ws[i + 1] - a;
+        out[i] = a;
+        aplica(cx, out);
+        this._tellChatSlot && this._tellChatSlot();
+        return out;
+      };
+      return html`<div class="pn-split pn-split-v" role="separator" aria-orientation="vertical" aria-label="Mudar a largura das colunas" title="Arraste para mudar a largura. Dois cliques voltam ao tamanho de sempre." tabindex="0"
+        @pointerdown=${(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          const bar = e.currentTarget;
+          const cx = bar.parentElement;
+          const ws = larguras(cx);
+          let fim = ws;
+          bar.setPointerCapture(e.pointerId);
+          bar.classList.add("on");
+          const move = (ev) => (fim = muda(cx, ws, ev.clientX - e.clientX));
+          const up = () => {
+            bar.removeEventListener("pointermove", move);
+            bar.classList.remove("on");
+            guarda(fim);
+            this.requestUpdate();
+          };
+          bar.addEventListener("pointermove", move);
+          bar.addEventListener("pointerup", up, { once: true });
+          bar.addEventListener("pointercancel", up, { once: true });
+        }}
+        @keydown=${(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          const cx = e.currentTarget.parentElement;
+          guarda(muda(cx, larguras(cx), e.key === "ArrowLeft" ? -24 : 24));
+          this.requestUpdate();
+        }}
+        @dblclick=${() => {
+          pnGuardar(modo, null);
+          const cx = this.renderRoot.querySelector(".pn-cols");
+          if (cx) [1, 2, 3].forEach((k) => cx.style.removeProperty(`--pn-c${k}`));
+          this.requestUpdate();
+        }}><span aria-hidden="true"></span></div>`;
+    }
+
+    /** 1.135.0: the divider over the block at the bottom of a column (col: esquerda, meio); drags up and down. */
+    _pnSplitH(col) {
+      const limites = (bar) => {
+        const bloco = bar.nextElementSibling;
+        const antes = bar.previousElementSibling;
+        const h = bloco ? bloco.getBoundingClientRect().height : 0;
+        const topo = bar.getBoundingClientRect().top;
+        // the list above keeps at least 120 px
+        const piso = antes ? antes.getBoundingClientRect().top + Math.min(120, antes.getBoundingClientRect().height) + 16 : bar.parentElement.getBoundingClientRect().top;
+        return { h, max: Math.max(100, h + (topo - piso)) };
+      };
+      const muda = (bar, h, max, dy) => {
+        const n = Math.round(Math.max(100, Math.min(max, h - dy)));
+        const c = bar.parentElement;
+        c.classList.add("alto");
+        c.style.setProperty("--pn-alto", `${n}px`);
+        return n;
+      };
+      return html`<div class="pn-split pn-split-h" role="separator" aria-orientation="horizontal" aria-label="Mudar a altura" title="Arraste para mudar a altura. Dois cliques voltam ao tamanho de sempre." tabindex="0"
+        @pointerdown=${(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          const bar = e.currentTarget;
+          const { h, max } = limites(bar);
+          let fim = h;
+          bar.setPointerCapture(e.pointerId);
+          bar.classList.add("on");
+          const move = (ev) => (fim = muda(bar, h, max, ev.clientY - e.clientY));
+          const up = () => {
+            bar.removeEventListener("pointermove", move);
+            bar.classList.remove("on");
+            pnGuardar(col, fim);
+            this.requestUpdate();
+          };
+          bar.addEventListener("pointermove", move);
+          bar.addEventListener("pointerup", up, { once: true });
+          bar.addEventListener("pointercancel", up, { once: true });
+        }}
+        @keydown=${(e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          const bar = e.currentTarget;
+          const { h, max } = limites(bar);
+          pnGuardar(col, muda(bar, h, max, e.key === "ArrowUp" ? -24 : 24));
+          this.requestUpdate();
+        }}
+        @dblclick=${(e) => {
+          pnGuardar(col, null);
+          const c = e.currentTarget.parentElement;
+          c.classList.remove("alto");
+          c.style.removeProperty("--pn-alto");
+          this.requestUpdate();
+        }}><span aria-hidden="true"></span></div>`;
     }
 
     /**
@@ -1400,13 +1545,14 @@ export const painelStyles = css`
   @media (min-width: 1100px) {
     /* each column goes down on its own; the sheet fits the screen (1.93.0) */
     /* 1.96.0: with the sheet, the column of A seguir narrower (30% less than in 1.94.0) and the sheet 20% wider */
+    /* 1.135.0: between the columns, the dividers (the widths the person chose: --pn-c1…3) */
     .full-page > .pn-cols.three {
-      grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr) minmax(0, 1.2fr);
-      gap: 24px;
+      grid-template-columns: minmax(0, var(--pn-c1, 0.86fr)) 24px minmax(0, var(--pn-c2, 1fr)) 24px minmax(0, var(--pn-c3, 1.2fr));
+      gap: 0;
     }
     .full-page > .pn-cols.two {
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-      gap: 28px;
+      grid-template-columns: minmax(0, var(--pn-c1, 1.15fr)) 28px minmax(0, var(--pn-c2, 1fr));
+      gap: 0;
     }
     :host([full]) .page.painel {
       max-width: 1880px;
@@ -1440,6 +1586,109 @@ export const painelStyles = css`
     .painel .pn-col > .panel:last-child,
     .painel .pn-col > .hero-ev:last-child {
       margin-bottom: 0;
+    }
+  }
+
+  /* 1.135.0 (o dono: "splitters entre os cards… deve salvar o tamanho definido"): the dividers, only with the columns side
+     by side; the line in the middle turns the color of the app under the mouse and while dragging */
+  .pn-split {
+    display: none;
+  }
+  @media (min-width: 1100px) {
+    .pn-split {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+    }
+    .pn-split > span {
+      border-radius: 99px;
+      background: var(--rv-line);
+      transition: background 0.15s;
+    }
+    .pn-split:hover > span,
+    .pn-split.on > span,
+    .pn-split:focus-visible > span {
+      background: var(--rv-accent);
+    }
+    .pn-split-v {
+      align-self: stretch;
+      cursor: col-resize;
+    }
+    .pn-split-v > span {
+      width: 4px;
+      height: 56px;
+    }
+    .pn-split-h {
+      flex: none;
+      height: 20px;
+      margin-top: auto;
+      cursor: row-resize;
+    }
+    .pn-split-h > span {
+      width: 56px;
+      height: 4px;
+    }
+    .painel .pn-col > .panel:has(+ .pn-split-h) {
+      margin-bottom: 0;
+    }
+    .painel .pn-col > .pn-split-h + .panel {
+      margin-top: 0;
+    }
+    .painel .pn-col.alto > .pn-split-h + .panel {
+      flex: 0 0 var(--pn-alto);
+      min-height: 100px;
+      max-height: calc(100% - 140px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+  /* 1.135.0 (o dono: "os botões no modo Full screen devem ter label e devem estar alinhados lá na direita"): o relógio e os
+     botões juntos na direita; os botões com o nome, como o Conversar e o Falar do computador */
+  .painel > .brand-head .full-clock {
+    margin-left: auto;
+  }
+  .painel > .brand-head .full-btn {
+    width: auto;
+    height: 44px;
+    padding: 0 16px 0 12px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .painel > .brand-head .full-btn + .full-btn {
+    margin-left: -6px;
+  }
+  .painel > .brand-head .full-btn .top-lbl {
+    display: inline;
+  }
+  .painel > .brand-head .full-btn.conv {
+    width: auto;
+    height: 44px;
+    background: var(--rv-accent-soft);
+    color: var(--rv-accent-ink);
+  }
+  .painel > .brand-head .full-btn.conv.on {
+    background: var(--rv-accent);
+    color: var(--rv-on-accent);
+    box-shadow: none;
+  }
+  @media (max-width: 1099px) {
+    .painel > .brand-head .full-btn {
+      width: 44px;
+      padding: 0;
+      justify-content: center;
+    }
+    .painel > .brand-head .full-btn .top-lbl {
+      display: none;
     }
   }
 `;
