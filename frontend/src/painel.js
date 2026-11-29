@@ -817,17 +817,19 @@ export const painelStyles = css`
     height: 0.62em;
     color: var(--rv-accent);
   }
+  /* 1.140.1 (o dono, com o print do alto: "deixar no mesmo tamanho os dois"): a temperatura do tamanho da hora, e o ícone
+     do tempo do tamanho do ícone do relógio */
   .full-clock > .full-temp {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    margin-left: 6px;
-    font-size: 0.55em;
+    gap: 10px;
+    margin-left: 8px;
+    font-size: 1em;
     color: var(--rv-muted);
   }
   .full-clock > .full-temp .i {
-    width: 1em;
-    height: 1em;
+    width: 0.62em;
+    height: 0.62em;
     color: var(--rv-accent);
   }
   /* 1.139.0 (o dono, com o print do painel no CorrerIA: "o modo full screen mostra scrolls muito feios"): na Tela cheia (a

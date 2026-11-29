@@ -28,4 +28,9 @@ describe("o alto do painel na Tela cheia", () => {
   it("o relógio com o ícone e a temperatura do weather.* que responde", () => {
     assert.match(app, /_fullClock\(\) \{[\s\S]*?startsWith\("weather\."\)[\s\S]*?icon\("clock-3", "fc-ic"\)/);
   });
+  it("1.140.1: a temperatura do tamanho da hora (o dono: \"deixar no mesmo tamanho os dois\"), os ícones também", () => {
+    assert.match(painel, /\.full-clock > \.full-temp \{[^}]*font-size: 1em;/);
+    const ic = (sel) => (painel.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{\\s*width: ([\\d.]+em);")) || [])[1];
+    assert.equal(ic(".full-clock > .full-temp .i"), ic(".full-clock > .fc-ic"));
+  });
 });
