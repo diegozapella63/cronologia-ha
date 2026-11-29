@@ -1069,6 +1069,32 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       for (const done of [...(this._popWaiters || [])]) done();
       return;
     }
+    // 1.137.2: saiu a entrada do passo do Trazer eventos (o Colar mensagem, as fotos): volta para as opções
+    if (this._passo && !(history.state && history.state.rvStep)) {
+      this._passo = false;
+      if (this._sheet === "import" && history.state && history.state.rvSheet && !this._cam) {
+        this._stopVoice();
+        this._importToken = 0;
+        this._setForm({ step: "pick", error: null, note: null });
+        for (const done of [...(this._popWaiters || [])]) done();
+        return;
+      }
+    }
+    // 1.137.2: a janela aberta de dentro de outra (_openSubSheet) volta para ela
+    if (this._parentSheet && !(history.state && history.state.rvSub) && !this._cam) {
+      const pai = this._parentSheet;
+      this._parentSheet = null;
+      if (this._sheet && history.state && history.state.rvSheet) {
+        this._releaseImages();
+        this._stopVoice();
+        this._sheet = pai.sheet;
+        this._form = pai.form;
+        this._guarda = pai.guarda;
+        this._sair = false;
+        for (const done of [...(this._popWaiters || [])]) done();
+        return;
+      }
+    }
     if (this._sheet && history.state && history.state.rvSheet && !history.state.rvOver && !this._cam && this._overWant()) {
       const voz = !!this._rec;
       if (voz) this._stopVoice();
@@ -1129,9 +1155,60 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._releaseImages();
     this._stopVoice();
     this._chatStop();
+    const st = history.state || {};
+    const n = 1 + (this._parentSheet && st.rvSub ? 1 : 0) + (st.rvStep ? 1 : 0) + (st.rvOver ? 1 : 0);
+    this._parentSheet = null;
+    this._passo = false;
     this._sheet = null;
     this._form = null;
-    return this._popEntry("rvSheet", history.state && history.state.rvOver ? 2 : 1); // the entry of the microphone or the clip too
+    return this._popEntry("rvSheet", n); // the entry of the microphone or the clip too
+  }
+
+  /** 1.137.2 (o dono: "quando clico em voltar deve voltar mas ele fecha a tela"; o PADROES.md: "Uma janela aberta de dentro
+   *  de outra volta para ela"): o Colar mensagem, as fotos e o Digitalizar do Novo › Evento abrem por cima dele. */
+  _openSubSheet(sheet, form) {
+    if (!this._sheet) return this._openSheet(sheet, form);
+    this._parentSheet = { sheet: this._sheet, form: this._form, guarda: this._guarda };
+    this._sheet = sheet;
+    this._form = form;
+    this._guardaAbriu();
+    try {
+      history.pushState({ ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false }, "");
+    } catch (e) {
+      /* ignore */
+    }
+    return Promise.resolve();
+  }
+
+  /** O X, o Cancelar, o toque fora e o Esc: numa janela aberta de dentro de outra, volta para ela; senão, o de sempre. */
+  _fechar() {
+    if (this._parentSheet && history.state && history.state.rvSub && !this._mudou()) {
+      const pai = this._parentSheet;
+      const over = !!history.state.rvOver;
+      this._releaseImages();
+      this._stopVoice();
+      this._chatStop();
+      this._parentSheet = null;
+      this._sheet = pai.sheet;
+      this._form = pai.form;
+      this._guarda = pai.guarda;
+      if (over) this._overPop = true;
+      history.go(over ? -2 : -1);
+      return;
+    }
+    return super._fechar();
+  }
+
+  /** 1.137.2: no Trazer eventos, o Colar mensagem e as fotos ganham uma entrada no histórico (rvStep); o Voltar e a seta
+   *  voltam para as opções. Aberto do Novo › Evento, não: ali o Voltar volta para ele. */
+  _passoEntra() {
+    if (this._sheet !== "import" || this._parentSheet || (history.state && history.state.rvStep)) return;
+    try {
+      history.pushState({ ...(history.state || {}), rvStep: true, rvOver: false }, "");
+      this._passo = true;
+    } catch (e) {
+      /* ignore */
+    }
   }
 
   _setForm(changes) {
@@ -1434,7 +1511,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   // ------------------------------------------------------------ import: message, photos, camera, .ics
 
-  _openImport(start = "pick", extra = {}) {
+  /** sub: aberta de dentro do Novo › Evento (o Voltar, o X e a seta voltam para ele; 1.137.2). */
+  _openImport(start = "pick", extra = {}, sub = false) {
     const target = this._defaultCal();
     if (!target) {
       this._openSheet("nocal", {});
@@ -1442,7 +1520,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     }
     this._releaseImages();
     this._importToken = 0;
-    const opening = this._openSheet("import", { target, step: start === "text" ? "text" : start === "voice" ? "voice" : "pick", rec: start === "voice" ? "starting" : "off", text: "", images: [], items: [], provider: null, error: null, note: null, ...extra });
+    const opening = this[sub ? "_openSubSheet" : "_openSheet"]("import", { target, step: start === "text" ? "text" : start === "voice" ? "voice" : "pick", rec: start === "voice" ? "starting" : "off", text: "", images: [], items: [], provider: null, error: null, note: null, ...extra });
     if (start === "photos") this._pickFiles("photos");
     if (start === "scan") this._openCamera();
     if (start === "text") this._focusSheetText();
@@ -1666,6 +1744,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   _readImages(images, appending) {
     if (this._sheet !== "import" || !images.length) return;
+    if (!appending) this._passoEntra(); // 1.137.2: o Voltar volta para as opções
     const all = appending ? [...(this._form.images || []), ...images] : (this._releaseImages(), images);
     this._setForm({
       step: "loading",
@@ -3339,7 +3418,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   _renderImportTiles() {
     const ai = this._ai || {};
     const camOk = this._camOk();
-    const tile = (start, ic, text, off = false, note = "") => html`<button type="button" class="imp-tile ${note ? "no-cam" : ""}" ?disabled=${off} @click=${() => this._openImport(start)}>${icon(ic)}<span>${text}</span>${note ? html`<small>${note}</small>` : nothing}</button>`;
+    const tile = (start, ic, text, off = false, note = "") => html`<button type="button" class="imp-tile ${note ? "no-cam" : ""}" ?disabled=${off} @click=${() => this._openImport(start, {}, true)}>${icon(ic)}<span>${text}</span>${note ? html`<small>${note}</small>` : nothing}</button>`;
     return html`<div class="field imp-field">
         <span class="flabel">Trazer de mensagem ou foto</span>
         <div class="imp-tiles">
@@ -3770,6 +3849,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const target = this._cal(f.target);
     const toPick = () => {
       this._importToken = 0;
+      if (this._parentSheet) return this._fechar(); // 1.137.2: aberta do Novo › Evento, volta para ele
+      if (this._passo && history.state && history.state.rvStep) return history.go(history.state.rvOver ? -2 : -1);
       this._setForm({ step: "pick", error: null, note: null });
     };
     const error = f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing;
@@ -3851,7 +3932,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`
       ${this._sheetHead("Trazer eventos")}
       <div class="imp-options">
-        ${aiOn ? html`<button class="imp-opt" ?disabled=${!ai.ready} @click=${() => (this._setForm({ step: "text", error: null }), this._focusSheetText())}>
+        ${aiOn ? html`<button class="imp-opt" ?disabled=${!ai.ready} @click=${() => (this._passoEntra(), this._setForm({ step: "text", error: null }), this._focusSheetText())}>
           <span class="imp-ic">${icon("message-square-text")}</span><span class="imp-tx"><b>Colar mensagem</b><small>WhatsApp, e-mail, convite</small></span>${icon("chevron-right")}
         </button>
         <button class="imp-opt" ?disabled=${!ai.images} @click=${() => this._pickFiles("photos")}>
