@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.137.3
+
+- No **Novo › Evento**, o Escolher fotos ou PDF e o Digitalizar com IA abrem a galeria e a câmera direto. Desistiu? O Voltar volta para o evento. Com a foto ou o PDF escolhido, o Voltar também volta para o evento.
+
 ## 1.137.2
 
 - No **Novo › Evento**, o Colar mensagem, o Escolher fotos ou PDF e o Digitalizar com IA abrem por cima do evento: o Voltar, o X e a seta voltam para ele.

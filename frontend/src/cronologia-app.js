@@ -1166,18 +1166,29 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   /** 1.137.2 (o dono: "quando clico em voltar deve voltar mas ele fecha a tela"; o PADROES.md: "Uma janela aberta de dentro
    *  de outra volta para ela"): o Colar mensagem, as fotos e o Digitalizar do Novo › Evento abrem por cima dele. */
-  _openSubSheet(sheet, form) {
+  _openSubSheet(sheet, form, troca = false) {
     if (!this._sheet) return this._openSheet(sheet, form);
     this._parentSheet = { sheet: this._sheet, form: this._form, guarda: this._guarda };
     this._sheet = sheet;
     this._form = form;
     this._guardaAbriu();
+    // troca: a entrada da câmera (que já saiu da tela) vira a desta janela, sem entrada nova
+    const st = { ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false, rvCam: false };
     try {
-      history.pushState({ ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false }, "");
+      if (troca) history.replaceState(st, "");
+      else history.pushState(st, "");
     } catch (e) {
       /* ignore */
     }
     return Promise.resolve();
+  }
+
+  /** 1.137.3 (o dono, no ResolvIA: "o PDF e o tirar foto não"): as fotos e a câmera do Novo › Evento abrem dali; o Trazer
+   *  eventos só abre por cima dele com a foto escolhida (desistiu: fica o evento, sem a tela do meio). */
+  _importDaqui(troca = false) {
+    const f = this._form;
+    if (this._sheet === "form" && f && f.mode === "add") return this._openImport("pick", {}, true, troca);
+    return this._openImport("pick");
   }
 
   /** O X, o Cancelar, o toque fora e o Esc: numa janela aberta de dentro de outra, volta para ela; senão, o de sempre. */
@@ -1512,7 +1523,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   // ------------------------------------------------------------ import: message, photos, camera, .ics
 
   /** sub: aberta de dentro do Novo › Evento (o Voltar, o X e a seta voltam para ele; 1.137.2). */
-  _openImport(start = "pick", extra = {}, sub = false) {
+  _openImport(start = "pick", extra = {}, sub = false, troca = false) {
     const target = this._defaultCal();
     if (!target) {
       this._openSheet("nocal", {});
@@ -1520,7 +1531,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     }
     this._releaseImages();
     this._importToken = 0;
-    const opening = this[sub ? "_openSubSheet" : "_openSheet"]("import", { target, step: start === "text" ? "text" : start === "voice" ? "voice" : "pick", rec: start === "voice" ? "starting" : "off", text: "", images: [], items: [], provider: null, error: null, note: null, ...extra });
+    const opening = this[sub ? "_openSubSheet" : "_openSheet"]("import", { target, step: start === "text" ? "text" : start === "voice" ? "voice" : "pick", rec: start === "voice" ? "starting" : "off", text: "", images: [], items: [], provider: null, error: null, note: null, ...extra }, troca);
     if (start === "photos") this._pickFiles("photos");
     if (start === "scan") this._openCamera();
     if (start === "text") this._focusSheetText();
@@ -1711,7 +1722,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     ev.target.value = "";
     if (files.some(isPdf)) files = [files.find(isPdf)];
     if (!files.length) return;
-    if (this._sheet !== "import") await this._openImport("pick");
+    if (this._sheet !== "import") await this._importDaqui();
     const appending = this._form.step === "review";
     this._setForm({ step: "loading", error: null, loadingText: "Preparando as fotos…", prevStep: appending ? "review" : "pick" });
     const images = [];
@@ -1976,6 +1987,12 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const appending = this._cam.appending;
     const chat = this._cam.chat;
     this._cam = { ...this._cam, used: true };
+    // 1.137.3: do Novo › Evento, a entrada da câmera vira a do Trazer eventos (sem voltar e pôr outra)
+    if (!chat && this._sheet === "form" && this._form && this._form.mode === "add" && history.state && history.state.rvCam) {
+      this._closeCamera(true);
+      await this._importDaqui(true);
+      return this._readImages(shots, false);
+    }
     this._closeCamera();
     if (this._popping) await this._popping;
     if (chat) return this._chatAddShots(shots);
@@ -3418,7 +3435,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   _renderImportTiles() {
     const ai = this._ai || {};
     const camOk = this._camOk();
-    const tile = (start, ic, text, off = false, note = "") => html`<button type="button" class="imp-tile ${note ? "no-cam" : ""}" ?disabled=${off} @click=${() => this._openImport(start, {}, true)}>${icon(ic)}<span>${text}</span>${note ? html`<small>${note}</small>` : nothing}</button>`;
+    const tile = (start, ic, text, off = false, note = "") => html`<button type="button" class="imp-tile ${note ? "no-cam" : ""}" ?disabled=${off} @click=${() => (start === "photos" ? this._pickFiles("photos") : start === "scan" ? this._openCamera() : this._openImport(start, {}, true))}>${icon(ic)}<span>${text}</span>${note ? html`<small>${note}</small>` : nothing}</button>`;
     return html`<div class="field imp-field">
         <span class="flabel">Trazer de mensagem ou foto</span>
         <div class="imp-tiles">

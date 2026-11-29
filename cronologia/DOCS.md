@@ -406,7 +406,7 @@ data:
 
 No botão **Adicionar**:
 
-- **Colar mensagem**: cole o convite, a mensagem do WhatsApp ou o e-mail ("consulta com a Dra. Paula quinta às 15h"). A IA encontra datas, horários e locais. Aberto do Novo › Evento, o Voltar, o X e a seta voltam para o evento; aberto pelo Trazer eventos, voltam para as opções.
+- **Colar mensagem**: cole o convite, a mensagem do WhatsApp ou o e-mail ("consulta com a Dra. Paula quinta às 15h"). A IA encontra datas, horários e locais. Aberto do Novo › Evento, o Voltar, o X e a seta voltam para o evento (o Escolher fotos ou PDF e o Digitalizar abrem a galeria e a câmera direto dali); aberto pelo Trazer eventos, voltam para as opções.
 - **Escolher fotos ou PDF**: prints, convites, cartazes, ou um PDF (um convite, uma escala). No app Android do Home Assistant é uma foto por vez (limitação da versão atual do app); use **Mais fotos** na revisão para juntar outras.
 - **Digitalizar com IA**: abre a câmera dentro do app para fotografar um cartão de consulta ou um convite, com lanterna e várias fotos seguidas.
 - **Arquivo .ics**: convite de e-mail ou exportação de outra agenda (também em **Mais › Configurações › Dados**).
