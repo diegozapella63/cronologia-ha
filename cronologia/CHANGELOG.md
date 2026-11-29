@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.134.2
+
+- Na pergunta **Salvar as mudanças?**, o Salvar agora é verde, como os outros botões de salvar.
+
 ## 1.134.1
 
 - O botão da ação principal (Salvar, Adicionar, Criar backup) agora é verde, o mesmo em todos os apps. Assim ele não se confunde com uma escolha marcada, que fica na cor do app.

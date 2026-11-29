@@ -27,7 +27,7 @@ export const guardaStyles = `
   .sair-caixa .sair-bts button { height: 50px; border-radius: 12px; font: inherit; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
   .sair-caixa .sair-bts .i { width: 18px; height: 18px; }
   .sair-caixa .sair-descartar { background: transparent; border: 1.5px solid color-mix(in srgb, var(--rv-late) 55%, transparent); color: var(--rv-late); }
-  .sair-caixa .sair-salvar { background: var(--rv-accent); border: 0; color: var(--rv-on-accent); }
+  .sair-caixa .sair-salvar { background: var(--acao, #1e8e3e); border: 0; color: #fff; }
 `;
 
 const sinal = (f, chaves) => JSON.stringify(chaves.map((k) => (f ? f[k] : undefined)));
