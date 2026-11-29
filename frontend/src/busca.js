@@ -30,6 +30,10 @@ export const buscaStyles = `
     -webkit-tap-highlight-color: transparent; }
   .busca-rapida .busca-x .i { width: 18px; height: 18px; }
   .busca-nada { color: var(--rv-muted); margin: 0 0 14px; }
+  .busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+  .busca-linha > .busca-rapida { flex: 1; min-width: 0; margin: 0; }
+  .busca-linha > .dobrar-tudo { flex: none; }
+  .busca-linha input { text-overflow: ellipsis; }
   [data-busca-fora] { display: none !important; }
 `;
 
@@ -46,10 +50,11 @@ export const BuscaMixin = (Base) =>
       return dobra(txt.join(" ")).includes(dobra(this._busca[k]));
     }
 
-    /** O campo, no alto da lista; nada: quando nada casou (o «Nada encontrado»). */
-    _buscaCampo(k, ph, nada = false, vazio = "Nada encontrado.") {
+    /** O campo, no alto da lista; nada: quando nada casou (o «Nada encontrado»); lado: o que vai na mesma linha, à direita
+     *  do campo (o Abrir tudo e o Fechar tudo; o dono: "Deixa o abrir e o fechar ao lado da busca"). */
+    _buscaCampo(k, ph, nada = false, vazio = "Nada encontrado.", lado = nothing) {
       const v = (this._busca && this._busca[k]) || "";
-      return html`<div class="busca-rapida">${icon("search")}<input id=${`busca-${k}`} type="search" autocomplete="off" enterkeyhint="search" placeholder=${ph} aria-label=${ph}
+      const campo = html`<div class="busca-rapida">${icon("search")}<input id=${`busca-${k}`} type="search" autocomplete="off" enterkeyhint="search" placeholder=${ph} aria-label=${ph}
           .value=${v} @input=${(e) => (this._busca = { ...(this._busca || {}), [k]: e.target.value })}
           @keydown=${(e) => {
             if (e.key === "Escape" && v) {
@@ -57,7 +62,8 @@ export const BuscaMixin = (Base) =>
               this._buscaLimpar(k);
             }
           }} />
-        ${v ? html`<button type="button" class="busca-x" aria-label="Limpar a busca" @click=${() => this._buscaLimpar(k)}>${icon("x")}</button>` : nothing}</div>
+        ${v ? html`<button type="button" class="busca-x" aria-label="Limpar a busca" @click=${() => this._buscaLimpar(k)}>${icon("x")}</button>` : nothing}</div>`;
+      return html`${lado === nothing ? campo : html`<div class="busca-linha">${campo}${lado}</div>`}
         ${nada && this._buscando(k) ? html`<p class="busca-nada" role="status">${vazio}</p>` : nothing}`;
     }
 

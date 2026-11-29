@@ -3203,8 +3203,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     };
     return html`<section class="page more-page config-page">
       ${this._renderHead("Configurações", status, nothing, true)}
-      ${this._buscaCampo("config", "Procurar nas configurações")}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
-        <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".panel > .fold-head" data-escopo=".page" hidden></button></div>
+      ${this._buscaCampo("config", "Procurar", false, "", html`<button type="button" class="dobrar-tudo" data-cabecas=".panel > .fold-head" data-escopo=".page" hidden></button>`)}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
       ${busca
         ? html`<div class="config-tudo">${body}</div>`
         : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>

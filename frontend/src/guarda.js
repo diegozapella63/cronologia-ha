@@ -1,7 +1,8 @@
 // Mudanças sem salvar (o PADROES.md; o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo
 // descartar sem salvar ou salvar as alterações"): numa janela com Salvar, o que estava no formulário ao abrir fica guardado
 // (_guardaAbriu); mudou e a pessoa toca no X, no Cancelar, fora da janela (_fechar) ou no Voltar (_guardaPop), aparece a
-// pergunta «Salvar as mudanças?», com Descartar e Salvar. Tocar fora da pergunta, ou o Voltar de novo, continua editando.
+// pergunta «Salvar as mudanças?», com Descartar e Salvar. Tocar fora da pergunta continua editando; o Voltar de novo fecha
+// sem salvar (o dono: "O voltar deve fechar a tela").
 // O Voltar já tirou a entrada da janela quando o app fica sabendo: o app volta para ela com o history.forward(), que não
 // cria entrada nova (uma entrada posta sem um toque o Chrome pula, e o Voltar seguinte sairia do app).
 // Arquivo igual nos três apps em Lit (tools/iguais.py). Quem usa tem o _sheet, o _form, o _closeSheet() e diz, em
@@ -70,8 +71,14 @@ export const GuardaMixin = (Base) =>
         return true;
       }
       if (!this._mudou()) return false;
+      // o Voltar com a pergunta aberta fecha sem salvar (o dono: "O voltar deve fechar a tela")
+      if (this._sair) {
+        this._sair = false;
+        this._guarda = null;
+        return false;
+      }
       this._guardaPula = true;
-      this._sair = !this._sair;
+      this._sair = true;
       history.forward();
       setTimeout(() => {
         if (this._guardaPula) {
