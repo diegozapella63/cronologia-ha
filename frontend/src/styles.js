@@ -2897,10 +2897,14 @@ export const extraStyles = css`
     width: 100%;
     min-height: 50px;
   }
+  /* 1.132.0 (o PADROES.md; o dono: "em nova linha mas à direita, gostei, faz assim"): no computador, 280 px, à direita */
   @media (min-width: 1000px) {
+    .ai-actions {
+      justify-content: flex-end;
+    }
     .ai-actions .btn {
       flex: none;
-      width: 250px;
+      width: 280px;
     }
   }
   .steps-box {
@@ -3036,7 +3040,11 @@ export const extraStyles = css`
     #dados .opts .btn,
     #dados .sec-actions .btn {
       flex: none;
-      width: 250px;
+      width: 280px;
+    }
+    #dados .sec-actions:not(.two) {
+      display: flex;
+      justify-content: flex-end;
     }
   }
   #dados .sec-actions .btn.danger {
@@ -3054,7 +3062,8 @@ export const extraStyles = css`
   }
   @media (min-width: 1000px) {
     #dados .sec-actions.two {
-      grid-template-columns: 250px 250px;
+      grid-template-columns: 280px 280px;
+      justify-content: end;
     }
   }
   .data-note {
@@ -3404,28 +3413,29 @@ export const extraStyles = css`
       width: 40px;
       height: 40px;
     }
+    /* 1.132.0 (o PADROES.md; o dono: "quando aberto em tela grande os botões lá de cima pode deixar com labels e não só o
+       ícone"): o Conversar e o Falar com o nome */
+    .top-acts .mic-top {
+      display: inline-flex;
+      align-items: center;
+      width: auto;
+      height: 44px;
+      padding: 0 16px 0 12px;
+      border-radius: 10px;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .top-acts .mic-top .top-lbl {
+      display: inline;
+    }
     /* the microphone goes with the actions (the one by the title is for the phone) */
     .head-row > .mic-top {
       display: none;
     }
-    .page:not(.cal-page) .panel {
-      background: none;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-      padding: 0;
-      margin: 0 0 36px;
-      overflow: visible;
-    }
-    /* Mais: the menu as a list between lines, like the InventarIA */
-    .page:not(.cal-page) .panel.menu-list {
-      margin-top: 8px;
-      border-top: 1px solid var(--rv-line);
-      border-bottom: 1px solid var(--rv-line);
-    }
-    .menu-row {
-      padding: 12px 4px;
-    }
+    /* 1.132.0 (o PADROES.md, «Tela grande»; o dono: "no resolvia está sem bordas nas configs, o correria está excelente"):
+       no computador também, cada seção é um cartão (antes, as seções ficavam soltas na página) */
     .menu-row:hover {
       background: var(--rv-surface-2);
     }
@@ -3435,69 +3445,6 @@ export const extraStyles = css`
     }
     .cal-page .head-row {
       min-height: 56px;
-    }
-    /* the inside of the sections lines up with the page (the phone keeps the card's padding) */
-    .page:not(.cal-page) .panel.meds.alert {
-      box-shadow: none;
-    }
-    .page:not(.cal-page) .chores-head.sec-head,
-    .page:not(.cal-page) .meds-head,
-    .page:not(.cal-page) .bills-head {
-      padding-left: 0;
-      padding-right: 0;
-    }
-    .page:not(.cal-page) .meds-alert {
-      margin: 0 0 8px;
-    }
-    .page:not(.cal-page) .meds-who {
-      padding-left: 0;
-      padding-right: 0;
-    }
-    .page:not(.cal-page) .panel .dose,
-    .page:not(.cal-page) .panel .bill,
-    .page:not(.cal-page) .panel .maint {
-      margin-left: 0;
-      margin-right: 0;
-    }
-    .page:not(.cal-page) .panel .part-pick {
-      margin-left: 0;
-      margin-right: 0;
-    }
-    .page:not(.cal-page) .panel .chore,
-    .page:not(.cal-page) .panel .demerit,
-    .page:not(.cal-page) .panel.demerits-set > .mais-head,
-    .page:not(.cal-page) .panel.demerits-set > .panel-lead,
-    .page:not(.cal-page) .panel .score-actions {
-      padding-left: 0;
-      padding-right: 0;
-    }
-    .page:not(.cal-page) .panel-foot,
-    .page:not(.cal-page) .panel.bills .add-line,
-    .page:not(.cal-page) .panel.chores .add-line,
-    .page:not(.cal-page) .panel.todos .add-line {
-      padding-left: 0;
-      padding-right: 0;
-    }
-    .page:not(.cal-page) .panel.agenda {
-      padding: 0;
-      margin-left: -4px;
-      margin-right: -4px;
-    }
-    .page:not(.cal-page) .chores-head.sec-head,
-    .page:not(.cal-page) .meds-head,
-    .page:not(.cal-page) .bills-head {
-      padding-top: 0;
-      padding-bottom: 12px;
-      margin-bottom: 6px;
-      border-bottom: 1px solid var(--rv-line);
-    }
-    .page:not(.cal-page) .panel.agenda > .chores-head.sec-head {
-      padding-left: 4px;
-      padding-right: 4px;
-    }
-    /* the arrow of folding at the end of the heading, not over the text at its right (desde 18:00, 12 atrasadas) */
-    .page:not(.cal-page) .panel.dobra > .chores-head.sec-head.fold-head {
-      padding-right: 30px;
     }
     .now-cols {
       display: grid;
@@ -3614,6 +3561,9 @@ export const extraStyles = css`
   .mic-top .i {
     width: 22px;
     height: 22px;
+  }
+  .top-lbl {
+    display: none;
   }
   .mic-top:active {
     transform: scale(0.94);

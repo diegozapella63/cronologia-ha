@@ -1563,7 +1563,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   _renderMicBtn() {
     const v = this._voice;
     if (!v || !v.ready || !this._aiOn() || !(this._ai && this._ai.ready)) return nothing;
-    return html`<button class="mic-top" aria-label="Falar: adicionar compromisso falando" title="Falar" @click=${() => this._openImport("voice")}>${icon("mic")}</button>`;
+    return html`<button class="mic-top" aria-label="Falar: adicionar compromisso falando" title="Falar" @click=${() => this._openImport("voice")}>${icon("mic")}<span class="top-lbl">Falar</span></button>`;
   }
 
   _renderVoiceStep(toPick) {
@@ -3521,8 +3521,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     }
     const style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
     return html`
-      <div class="scrim" @click=${() => this._fechar()}></div>
-      <div class="sheet" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
+      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         <div class="grab"></div>
         ${body}
       </div>

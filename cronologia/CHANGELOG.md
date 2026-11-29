@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.132.0
+
+- **No computador** (tela de 1000 px ou mais):
+  - As seções voltaram a ser cartões, com a borda, como no celular.
+  - O **Conversar** e o **Falar** do alto mostram o nome ao lado do ícone.
+  - A **Conversa** abre na lateral direita, da altura da tela, e não mais no meio.
+  - Os botões das Configurações (Verificar de novo, Adicionar na memória, Escolher arquivo, Ver versões, Apagar tudo) ficam numa linha embaixo do texto, à direita, todos do mesmo tamanho.
+
 ## 1.131.0
 
 - **Busca rápida**: nas **Configurações** e na **Memória da IA**, um campo no alto da lista filtra enquanto você escreve, sem diferenciar acento e maiúscula. Nas Configurações, ele procura nos cartões de todas as abas. O X limpa o campo.

@@ -257,6 +257,15 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
 
 export const chatStyles = `
   .chat { display: flex; flex-direction: column; height: min(78vh, 680px); margin: -4px -4px 0; }
+  /* o PADROES.md (o dono: "o botão de conversar deve abrir na lateral e não em tela nova"): no computador, a Conversa é um
+     painel na lateral direita, da altura da tela; a tela continua à vista. O app põe as classes sheet-chat e chat-scrim. */
+  @keyframes chat-lado { from { transform: translateX(48px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (min-width: 1000px) {
+    .sheet.sheet-chat { left: auto !important; right: 0 !important; top: 0 !important; bottom: 0 !important; width: 440px !important; max-width: 440px !important; height: auto !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; padding: 18px 20px 20px !important; border-left: 1px solid var(--rv-line); display: flex; flex-direction: column; animation-name: chat-lado !important; }
+    .sheet.sheet-chat > .grab { display: none; }
+    .sheet.sheet-chat .chat { flex: 1; min-height: 0; height: auto; margin: 0; }
+    .scrim.chat-scrim { background: rgba(0, 0, 0, 0.12) !important; backdrop-filter: none !important; }
+  }
   .chat-head { display: flex; align-items: center; gap: 10px; padding: 0 0 10px; }
   .chat-title { display: inline-flex; align-items: center; gap: 8px; flex: 1; font-weight: 700; font-size: 18px; }
   .chat-title .i { width: 30px; height: 30px; padding: 6px; border-radius: 9px; background: var(--rv-accent-soft); color: var(--rv-accent-ink, var(--rv-accent)); }
