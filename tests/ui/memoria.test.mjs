@@ -143,6 +143,57 @@ describe("Agora › MemorIA", () => {
       mock.timers.reset();
     }
   });
+  it("1.140.0: the Anotações of the top of the Tela cheia open the sheet outside its time, and it leaves by itself", () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const NEXT = [T("07:00", { amanha: true }), T("12:00", { amanha: true, bloco: "Cozinha" })];
+      const app = new App({ memo: OK(NEXT) });
+      assert.equal(render(app._renderMemoriaPanel(true)).html.trim(), "", "outside its time: no sheet");
+      let h = render(app._renderMemoBtn()).html;
+      assert.match(h, /class="full-btn memo-btn\s+"/, "the button, not pressed");
+      assert.match(h, /aria-pressed="false"/);
+      assert.match(text(app._renderMemoBtn()), /Anotações/);
+      click(app._renderMemoBtn(), "Anotações");
+      assert.equal(app._memoForce, true);
+      let view = app._renderMemoriaPanel(true);
+      h = render(view).html;
+      assert.match(text(view), /Diário[\s\S]*amanhã 07:00/, "the next sheet");
+      assert.match(h, /memo-full memo-ahead memo-aberta/);
+      assert.match(h, /class="memo-pin next"/);
+      assert.match(render(app._renderMemoBtn()).html, /aria-pressed="true"/, "pressed while it shows");
+      assert.equal(app._memoStep(1), true, "› to the next ones, also opened by the button");
+      assert.match(text(app._renderMemoriaPanel(true)), /Cozinha/);
+      assert.equal(render(app._renderMemoriaPanel(false)).html.trim(), "", "the card of Agora (not the Tela cheia) still only now");
+      mock.timers.tick(MEMO_BACK_MS - 1000);
+      assert.equal(app._memoForce, true, "the step counted the time again");
+      mock.timers.tick(1000);
+      assert.equal(app._memoForce, false, "3 minutes without a touch: it leaves by itself");
+      assert.equal(render(app._renderMemoriaPanel(true)).html.trim(), "");
+      // the button again closes it
+      click(app._renderMemoBtn(), "Anotações");
+      click(app._renderMemoBtn(), "Anotações");
+      assert.equal(app._memoForce, false);
+      // Voltar para a folha de agora (memo_back) also counts here
+      app._app_.memo_back = 1;
+      click(app._renderMemoBtn(), "Anotações");
+      mock.timers.tick(60000);
+      assert.equal(app._memoForce, false, "1 minute");
+      // the Conversa of the CorrerIA open: the button closes it and shows the sheet
+      let fechou = 0;
+      const comChat = app._renderMemoBtn(true, () => fechou++);
+      assert.match(render(comChat).html, /aria-pressed="false"/);
+      click(comChat, "Anotações");
+      assert.equal(fechou, 1);
+      assert.equal(app._memoForce, true);
+      // at its time, the sheet shows by itself and the button is pressed
+      const now = new App({ memo: OK(THREE) });
+      assert.match(render(now._renderMemoBtn()).html, /aria-pressed="true"/);
+      assert.equal(render(new App({ app: {}, memo: OK(THREE) })._renderMemoBtn()).html.trim(), "", "MemorIA off: no button");
+      assert.equal(render(new App({ memo: OK([]) })._renderMemoBtn()).html.trim(), "", "no sheet at all: no button");
+    } finally {
+      mock.timers.reset();
+    }
+  });
   it("an empty sheet: Folha em branco", () => {
     assert.match(text(new App({ memo: OK([T("18:00", { agora: true, texto: "", titulo: "", folha_id: null })]) })._renderMemoriaPanel()), /Folha em branco\./);
   });

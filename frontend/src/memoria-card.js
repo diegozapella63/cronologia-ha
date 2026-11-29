@@ -101,20 +101,73 @@ export const MemoriaMixin = (Base) =>
       this.requestUpdate();
     }
 
+    /** Integrações › MemorIA › Voltar para a folha de agora, in ms (3 minutes by default). */
+    _memoBackMs() {
+      const mins = Number(this._app ? this._app("memo_back", null) : null);
+      return MEMO_BACK.includes(mins) ? mins * 60000 : MEMO_BACK_MS;
+    }
+
     /** 1.98.0: the Tela cheia, one time ahead (1) or back (-1); after 3 minutes without a step, the one of now again. */
     _memoStep(d) {
       const m = this._memo;
       const list = (m && m.trechos) || [];
-      if (!list.length || !list[0].agora) return false;
+      if (!list.length || (!list[0].agora && !this._memoForce)) return false;
       const at = this._memoPick ? Math.max(0, list.findIndex((t) => memoKey(t) === this._memoPick)) : 0;
       const to = Math.max(0, Math.min(list.length - 1, at + d));
       if (to === at) return false;
       this._memoPick = to ? memoKey(list[to]) : null;
       clearTimeout(this._memoBack);
-      const mins = Number(this._app ? this._app("memo_back", null) : null);
-      if (to) this._memoBack = setTimeout(() => ((this._memoPick = null), this._memoTop()), MEMO_BACK.includes(mins) ? mins * 60000 : MEMO_BACK_MS);
+      if (to) this._memoBack = setTimeout(() => ((this._memoPick = null), this._memoTop()), this._memoBackMs());
+      this._memoArmar();
       this._memoTop();
       return true;
+    }
+
+    /**
+     * 1.140.0 (o dono: "no tela cheia ao lado do conversar, caso use a integração memoria, ter botão para abrir o bloco de
+     * anotações… se ele estiver fora do horário padrão dele, e eu clicar ali, ele deve sumir com a tela automaticamente, igual
+     * acontece na parte do chat/conversar"): the button of the top of the Tela cheia opens the sheet also outside its time
+     * (the next one, with ‹ and › to the others); opened like this, it leaves by itself after the Voltar para a folha de
+     * agora without a touch (3 minutes by default; _memoArmar on every touch, wheel or key on it), or on the button again.
+     */
+    _memoAbrir(on = !this._memoForce) {
+      clearTimeout(this._memoForceT);
+      clearTimeout(this._memoBack);
+      this._memoForce = !!on;
+      this._memoPick = null;
+      this._memoArmar();
+      this._memoTop();
+    }
+
+    /** The sheet opened by the button: counts again from now (any use of it). */
+    _memoArmar() {
+      clearTimeout(this._memoForceT);
+      if (!this._memoForce) return;
+      this._memoForceT = setTimeout(() => {
+        this._memoForce = false;
+        this._memoPick = null;
+        this._memoTop();
+      }, this._memoBackMs());
+    }
+
+    /** The trechos to show in the Tela cheia: some holds now, or the button opened the next ones. */
+    _memoTem() {
+      const m = this._memo;
+      return !!(this._memoriaOn() && m && m.ligado && !m.erro && (m.trechos || []).length);
+    }
+
+    /** The button of the top of the Tela cheia (next to the Conversar): on while the sheet is on the screen. */
+    _renderMemoBtn(chatAberta = false, fecharChat = null) {
+      if (!this._memoTem()) return nothing;
+      const agora = !!this._memo.trechos[0].agora;
+      const vis = (agora || !!this._memoForce) && !chatAberta;
+      const tap = () => {
+        if (chatAberta && fecharChat) { fecharChat(); if (!agora) this._memoAbrir(true); return; }
+        if (vis && this._memoForce) this._memoAbrir(false);
+        else if (vis) { clearTimeout(this._memoBack); this._memoPick = null; this._memoTop(); } // the one of now again
+        else this._memoAbrir(true);
+      };
+      return html`<button class="full-btn memo-btn ${vis ? "on" : ""}" aria-pressed=${vis ? "true" : "false"} @click=${tap} aria-label="Anotações do MemorIA" title="Anotações do MemorIA">${icon("notebook-pen")}<span class="top-lbl">Anotações</span></button>`;
     }
 
     /** Draws the sheet again, from its top (another time: its text starts at the beginning). */
@@ -143,12 +196,15 @@ export const MemoriaMixin = (Base) =>
       // only the sheet that holds now (the MemorIA 1.14.0 may have none: the time of the one before is over); the next
       // ones only say when to ask again (memoNextChange)
       const now = m.trechos[0].agora ? m.trechos[0] : null;
-      if (!now) return nothing;
+      // 1.140.0: in the Tela cheia, the button of the top opens it also outside its time (_memoForce)
+      const forced = full && !!this._memoForce;
+      if (!now && !forced) return nothing;
       // 1.98.0: in the Tela cheia, ‹ and › (or the arrows of the keyboard) step through the next times without leaving
       // it; after 3 minutes, back to the one of now
       const list = full ? m.trechos : [now];
       const at = full && this._memoPick ? Math.max(0, list.findIndex((t) => memoKey(t) === this._memoPick)) : 0;
       const cur = list[at];
+      const ahead = at > 0 || !cur.agora; // a sheet of another time (a next one, or opened by the button)
       const text = cur.texto || "";
       // MemorIA 1.32.0: with the bold, the bigger and the colors (the plain text only says how long it is)
       const ink = cur.texto_formatado || text;
@@ -162,7 +218,7 @@ export const MemoriaMixin = (Base) =>
           <span class="memo-top"><span class="memo-name">${cur.bloco}${cur.outros ? html` <small>+${cur.outros}</small>` : nothing}</span>${full
             ? html`<span class="memo-nav">
                 <button class="memo-step" ?hidden=${at === 0} aria-label="Horário anterior" title="Horário anterior" @click=${() => this._memoStep(-1)}>${icon("chevron-left")}</button>
-                <span class="memo-pin ${at ? "next" : ""}">${icon("clock")}${cur.amanha ? "amanhã " : ""}${cur.inicio}</span>
+                <span class="memo-pin ${ahead ? "next" : ""}">${icon("clock")}${cur.amanha ? "amanhã " : ""}${cur.inicio}</span>
                 <button class="memo-step" ?hidden=${at >= list.length - 1} aria-label="Próximo horário" title="Próximo horário" @click=${() => this._memoStep(1)}>${icon("chevron-right")}</button>
               </span>`
             : html`<span class="memo-pin">${icon("clock")}${cur.inicio}</span>`}</span>
@@ -177,7 +233,7 @@ export const MemoriaMixin = (Base) =>
         <span class="memo-spiral" aria-hidden="true">${RINGS}</span>`;
       // tapping opens the MemorIA (its address in Home Assistant), from the page around this one; not in the Tela cheia
       // (1.98.0: it would leave it), where the sheet stays here
-      const label = at ? `${cur.bloco}: a folha de ${cur.amanha ? "amanhã às " : ""}${cur.inicio}` : `${cur.bloco}: a folha de agora, ${since}`;
+      const label = ahead ? `${cur.bloco}: a folha de ${cur.amanha ? "amanhã às " : ""}${cur.inicio}` : `${cur.bloco}: a folha de agora, ${since}`;
       const pad =
         m.painel && !full
           ? html`<a class="memo-pad" href=${m.painel} target="_top" aria-label=${label}>${sheet}</a>`
@@ -185,7 +241,9 @@ export const MemoriaMixin = (Base) =>
       const style = colorVars(this._memoColor(cur.cor), this._dark);
       // Tela cheia (1.93.0): only the sheet, no heading (the sheet says the block and the time), the height of the
       // screen; what doesn't fit scrolls inside the sheet (another time starts at the top: _memoTop)
-      if (full) return html`<div class="panel memo memo-full${at ? " memo-ahead" : ""}" id="memoria" style=${style}>${pad}</div>`;
+      // 1.140.0: opened by the button, any use of it counts again the time to leave (_memoArmar)
+      const uso = () => this._memoArmar();
+      if (full) return html`<div class="panel memo memo-full${ahead ? " memo-ahead" : ""}${forced && !now ? " memo-aberta" : ""}" id="memoria" style=${style} @pointerdown=${uso} @wheel=${uso} @touchmove=${uso} @keydown=${uso}>${pad}</div>`;
       return html`<div class="panel memo" id="memoria" style=${style}>
         <div class="chores-head sec-head"><span class="sec-ic memo-ic">${icon("notebook-pen")}</span><span class="overline">MemorIA</span><small>${since}</small></div>
         ${pad}

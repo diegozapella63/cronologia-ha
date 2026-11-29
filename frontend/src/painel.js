@@ -1718,6 +1718,15 @@ export const painelStyles = css`
     color: var(--rv-on-accent);
     box-shadow: none;
   }
+  /* 1.140.0: as Anotações do MemorIA, como o Conversar (aberta: cheio na cor do app) */
+  .painel > .brand-head .full-btn.memo-btn {
+    background: var(--rv-accent-soft);
+    color: var(--rv-accent-ink);
+  }
+  .painel > .brand-head .full-btn.memo-btn.on {
+    background: var(--rv-accent);
+    color: var(--rv-on-accent);
+  }
   @media (max-width: 1099px) {
     .painel > .brand-head .full-btn {
       width: 44px;

@@ -16,7 +16,10 @@ describe("o alto do painel na Tela cheia", () => {
     const pedir = ordem(".painel > .brand-head .pn-pedir");
     const botoes = ordem(".painel > .brand-head .full-btn");
     assert.ok(relogio < pedir && pedir < botoes, `${relogio} < ${pedir} < ${botoes}`);
-    assert.match(app, /\$\{h1\}\$\{on \? this\._fullClock\(\) : nothing\}\$\{pedir\}\$\{chat\}/, "no HTML também, depois do relógio");
+    // 1.140.0: as Anotações do MemorIA entre o Pedir algo e o Conversar
+    assert.match(app, /\$\{h1\}\$\{on \? this\._fullClock\(\) : nothing\}\$\{pedir\}\$\{memo\}\$\{chat\}/, "no HTML também, depois do relógio");
+    assert.match(app, /this\._fullClock\(\) : nothing\}\$\{on \? this\._renderMemoBtn\(\) : nothing\}<button class="full-btn"/, "fora do CorrerIA, antes do Sair");
+    assert.match(painel, /\.full-btn\.memo-btn \{\s*background: var\(--rv-accent-soft\);/, "com o fundo do Conversar");
   });
   it("as listas do painel rolam sem a barra à vista", () => {
     assert.match(painel, /\.painel \*::-webkit-scrollbar \{\s*display: none;/);

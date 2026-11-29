@@ -2323,11 +2323,13 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       // 1.125.0: the quick request (the CorrerIA 1.51.0 says it takes it: pedir). 1.139.0 (o dono: "o pedir algo deve ficar
       // lá na direita, depois da hora e antes do conversar"): depois do relógio
       const pedir = EMBED_CHAT && on && c.pedir ? this._renderPedir() : nothing;
-      return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${pedir}${chat}</div>`;
+      // 1.140.0: the Anotações of the MemorIA, before the Conversar (with it open, the button closes it and shows the sheet)
+      const memo = on ? this._renderMemoBtn(!!(EMBED_CHAT && c.aberta), () => tell("conversa")) : nothing;
+      return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${pedir}${memo}${chat}</div>`;
     }
     const label = on ? "Sair da tela cheia" : "Tela cheia";
-    // 1.94.0: in the Tela cheia, the clock, big (for the TV)
-    return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}<button class="full-btn" @click=${() => this._setFull(!on)} aria-label=${label} title=${label}>${icon(on ? "minimize" : "maximize")}${on ? html`<span class="top-lbl">${label}</span>` : nothing}</button></div>`;
+    // 1.94.0: in the Tela cheia, the clock, big (for the TV); 1.140.0: the Anotações of the MemorIA before the Sair
+    return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${on ? this._renderMemoBtn() : nothing}<button class="full-btn" @click=${() => this._setFull(!on)} aria-label=${label} title=${label}>${icon(on ? "minimize" : "maximize")}${on ? html`<span class="top-lbl">${label}</span>` : nothing}</button></div>`;
   }
 
   /**

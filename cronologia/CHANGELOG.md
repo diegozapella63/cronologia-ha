@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.140.0
+
+- Na **Tela cheia**, com o MemorIA ligado, o botão **Anotações** (ao lado do **Conversar**) abre a folha do MemorIA a qualquer hora. Fora do horário dela, mostra a próxima (com ‹ e › para as outras) e some sozinha depois de alguns minutos sem uso (os mesmos do **Voltar para a folha de agora**, 3 de início), ou com outro toque no botão. Com a Conversa do CorrerIA aberta, o botão fecha a Conversa e mostra a folha.
+
 ## 1.139.1
 
 - Na **Tela cheia** (também dentro do CorrerIA), as listas rolam sem a barra de rolagem à vista.
