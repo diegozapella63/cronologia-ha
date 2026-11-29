@@ -98,7 +98,7 @@ export function micError(err) {
   if (n === "NotReadableError") return "O microfone está sendo usado por outro app. Feche o outro e tente de novo.";
   if (n === "NoApi")
     return window.isSecureContext === false
-      ? "O microfone aqui dentro só funciona quando o Home Assistant é aberto por um endereço seguro (https), como o do Home Assistant Cloud ou o seu endereço externo. Neste endereço (http), o celular e o navegador não deixam usar o microfone, nem pelo app do Home Assistant."
+      ? "Aqui, o microfone só funciona num endereço seguro (https), como o do Home Assistant Cloud ou o seu endereço externo. Neste endereço (http), o celular e o navegador não deixam usar o microfone, nem no app do Home Assistant."
       : "Este navegador não deixa usar o microfone aqui.";
   return `Não consegui abrir o microfone (${(err && err.message) || n || "erro"}).`;
 }

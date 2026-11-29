@@ -1846,7 +1846,7 @@ export const ModelsMixin = (Base) =>
           <b>${g.ligado ? (g.erro ? "Não consegui falar com o GerencIA" : `Conectado ao GerencIA ${g.versao || ""}`) : "GerencIA não encontrado"}</b>
           <span>${g.ligado
             ? g.erro || `${plural(open, "conta a pagar", "contas a pagar")} entre os últimos 2 meses e os próximos 4. O Paguei daqui dá baixa lá.`
-            : "Com o GerencIA (o app de finanças) no mesmo Home Assistant, as contas a pagar, os fixos e as faturas aparecem aqui sozinhos. Nada a configurar."}</span>
+            : "Com o GerencIA (o app de finanças) instalado, as contas a pagar, os fixos e as faturas aparecem aqui sozinhos. Nada a configurar."}</span>
         </div></div>
         ${g.ligado
           ? html`<div class="row switch-row">

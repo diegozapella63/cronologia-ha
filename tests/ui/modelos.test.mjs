@@ -1084,7 +1084,7 @@ describe("Mais › Configurações › Integrações: the GerencIA and the Corre
     fire(v, "Mostrar contas no calendário", "change", { target: { checked: false } });
     fire(v, "Mostrar contas no calendário", "change", { target: { checked: true } });
     assert.deepEqual([off.prefs, on.prefs], [[{ gerencia_on: true }], [{ gerencia_on: null }, { gerencia_hidden: true }, { gerencia_hidden: null }]]);
-    assert.equal(text(new App({ app: { gerencia_on: true } })._renderGerenciaPanel()), "Contas do GerencIA Usar a integração As contas a pagar do GerencIA na agenda. GerencIA não encontrado Com o GerencIA (o app de finanças) no mesmo Home Assistant, as contas a pagar, os fixos e as faturas aparecem aqui sozinhos. Nada a configurar.");
+    assert.equal(text(new App({ app: { gerencia_on: true } })._renderGerenciaPanel()), "Contas do GerencIA Usar a integração As contas a pagar do GerencIA na agenda. GerencIA não encontrado Com o GerencIA (o app de finanças) instalado, as contas a pagar, os fixos e as faturas aparecem aqui sozinhos. Nada a configurar.");
     assert.equal(text(new App({ app: { gerencia_on: true }, home: { gerencia: { ligado: true, erro: "sem resposta" } } })._renderGerenciaPanel()), "Contas do GerencIA Usar a integração As contas a pagar do GerencIA na agenda. Não consegui falar com o GerencIA sem resposta Mostrar no calendário No dia do vencimento.");
     assert.match(text(new App({ app: { gerencia_on: true }, home: { gerencia: undefined } })._renderGerenciaPanel()), /GerencIA não encontrado/);
     assert.match(text(new App({ app: { gerencia_on: true }, home: { gerencia: { ligado: true, contas: [conta("a")] } } })._renderGerenciaPanel()), /Conectado ao GerencIA 1 conta a pagar/);

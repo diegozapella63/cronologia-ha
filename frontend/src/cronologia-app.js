@@ -1734,7 +1734,7 @@ class CronologiaApp extends MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(Memor
         appending,
         flash: 0,
         error: window.isSecureContext === false
-          ? "A câmera aqui dentro só funciona quando o Home Assistant é aberto por um endereço seguro (https), como o do Home Assistant Cloud ou o seu endereço externo. Neste endereço (http), escolha uma foto: dá para tirar na hora pela câmera do celular e depois escolher."
+          ? "Aqui, a câmera só funciona num endereço seguro (https), como o do Home Assistant Cloud ou o seu endereço externo. Neste endereço (http), escolha uma foto: tire na hora pela câmera do celular e depois escolha."
           : "Este navegador não deixa o app usar a câmera. Escolha uma foto: dá para tirar na hora pela câmera do celular e depois escolher.",
       };
       try {

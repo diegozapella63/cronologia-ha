@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.128.1
+
+- Textos mais curtos nos avisos do microfone e da câmera num endereço sem https e no cartão do GerencIA não encontrado.
+
 ## 1.128.0
 
 - **Começar do zero** apaga tudo, menos as configurações: também os eventos dos calendários ligados aqui (compromissos, rotinas, remédios, contas e manutenções), além das marcações e do placar. Os calendários escondidos e os que não deixam o app apagar ficam como estão. Antes, a cópia em **Versões anteriores** guarda os eventos, e restaurar essa versão cria tudo de novo (o que já está lá não se repete).
