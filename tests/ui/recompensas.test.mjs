@@ -336,6 +336,15 @@ describe("Recompensas: the tab", () => {
     assert.equal(new App({ full: true, score: null })._renderPlacarNow(), nothing);
     assert.equal(new App({ full: true, app: { placar_cheia: false } })._renderPlacarNow(), nothing);
     assert.equal(Object.assign(new App(), { _fullOn: undefined })._renderPlacarNow(), nothing);
+    // 1.145.0 (o dono, no CorrerIA: "criar do placar o modo compacto"): compacto, a lista de sempre, sem o duelo e sem a linha de baixo
+    const comp = render(new App({ full: true })._renderPlacarNow(nothing, true)).html;
+    assert.match(comp, /now-board compacto/);
+    assert.match(comp, /rank-row/, "the ranking also with two people");
+    assert.doesNotMatch(comp, /duel|board-foot/);
+    const app = new App({ full: true });
+    assert.deepEqual(app._fixosTem(), { aseguir: true, depois: true, tarefasdia: true, folha: false, placar: true }, "1.145.0: the sheet only with one now");
+    app._memoTem = true;
+    assert.equal(app._fixosTem().folha, true);
   });
 });
 

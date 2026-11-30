@@ -334,7 +334,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     window.addEventListener("message", this._onParentMsg);
     window.addEventListener("resize", this._onSlotResize);
     // the CorrerIA tells back whether its Conversa is open; 1.124.0: this panel has the two blocks, and whether the Placar shows
-    if (EMBED_CHAT) this._tellParent("pronto", { blocos: 2, placar: this._placarAqui() });
+    // 1.145.0: the nine blocks (the CorrerIA 1.76.0), and which of the fixed ones have something to show (tem)
+    if (EMBED_CHAT) this._tellParent("pronto", { blocos: 9, placar: this._placarAqui(), tem: this._fixosTem() });
     // 1.109.1: /app/<slug>/mais/rotinas (the link of a round of the CorrerIA): the panel of the Home Assistant passes the rest
     // of the address by message, also to a screen that was already open
     if (!EMBED) {
@@ -570,6 +571,12 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       if (tem !== this._placarDito) {
         this._placarDito = tem;
         this._tellParent("placar", { tem });
+      }
+      // 1.145.0: the sheet of the MemorIA only goes into a block when there is one now
+      const fixos = JSON.stringify(this._fixosTem());
+      if (fixos !== this._fixosDito) {
+        this._fixosDito = fixos;
+        this._tellParent("fixos", { tem: this._fixosTem() });
       }
     }
     // left Agora (a link in a card): the Tela cheia ends there
@@ -2769,6 +2776,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // Tela cheia (1.88.0) with a sheet of the MemorIA now: the sheet, whole and big, on one side (on the phone, first),
     // and the other cards on the other, in the order of the person
     const memoFull = this._fullOn() ? this._renderMemoriaPanel(true) : nothing;
+    this._memoTem = memoFull !== nothing; // 1.145.0: for the CorrerIA (_fixosTem)
     // Tela cheia (1.90.0): the placar, at the top of the side of the cards (Mais › Recompensas › Na tela cheia da Agora)
     const placar = this._renderPlacarNow();
     // 1.94.0: the Tela cheia is the panel of the house (painel.js): A seguir and Depois, Tarefas do dia and the placar,

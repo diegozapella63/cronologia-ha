@@ -378,15 +378,22 @@ export const RewardsMixin = (Base) =>
      * period and who is ahead, the same board as Recompensas.
      */
     /** 1.124.0: nav, the ‹ › of the block of the CorrerIA when the Placar is one of its lists. */
-    _renderPlacarNow(nav = nothing) {
+    /** 1.145.0 (o dono, no CorrerIA: "criar do placar o modo compacto e o modo conforto, que é o atual, para se eu quiser usar
+     *  em um quadro menor, ele caber"): compacto, uma linha por pessoa, sem o duelo grande nem a linha de baixo. */
+    _renderPlacarNow(nav = nothing, compacto = false) {
       if (!this._placarAqui()) return nothing;
       const s = this._score();
       const total = s.rows.reduce((a, r) => a + r.points, 0);
-      return html`<div class="panel board now-board" id="placar-agora">
+      return html`<div class="panel board now-board ${compacto ? "compacto" : ""}" id="placar-agora">
         ${this._panelHead("trophy", "gold", "Placar", nav === nothing ? s.current.label : "", { extra: nav })}
-        ${s.rows.length === 2 ? this._renderDuel(s, total) : this._renderRanking(s)}
-        ${this._boardFoot(s, total)}
+        ${compacto ? this._renderRanking(s) : s.rows.length === 2 ? this._renderDuel(s, total) : this._renderRanking(s)}
+        ${compacto ? nothing : this._boardFoot(s, total)}
       </div>`;
+    }
+
+    /** 1.145.0: which fixed lists of the panel have something to show now (the CorrerIA puts only those in its blocks). */
+    _fixosTem() {
+      return { aseguir: true, depois: true, tarefasdia: true, folha: !!this._memoTem, placar: this._placarAqui() };
     }
 
     /** The Placar of the Tela cheia has something to show (1.124.0: the CorrerIA asks before putting it in a block). */

@@ -370,6 +370,58 @@ describe("the panel on the screen", () => {
     app._blocos = { esquerda: null, meio: null };
     assert.equal(app._pnQuadro(), nothing, "the left block with nothing now");
   });
+  it("1.145.0: the nine blocks of the CorrerIA 1.76.0: the fixed cards where it says, the Placar compact, the empty right column away", () => {
+    const app = new App();
+    app._embedChat = true;
+    let compacto = null;
+    app._renderPlacarNow = (nav, c) => ((compacto = c), html`<div class="panel" id="placar-agora">Placar</div>`);
+    const memo = html`<div class="panel memo">Folha</div>`;
+    const painel = (m = memo) => render(app._renderPainel({ head: nothing, events: EVENTS, memo: m, placar: nothing })).html;
+    // the same as today: A seguir and Depois on the left, the list at the bottom; Tarefas do dia and the Placar in the middle; the sheet on the right
+    const hoje = {
+      esq_cima: { fixo: "aseguir", titulo: "A seguir" }, esq_meio: { fixo: "depois", titulo: "Depois" },
+      esq_baixo: { titulo: "Energia agora", linhas: [{ nome: "Agora", valor: "1 kW" }] },
+      meio_cima: { fixo: "tarefasdia", titulo: "Tarefas do dia" }, meio_baixo: { placar: true, titulo: "Placar", tamanho: "compacto" },
+      dir_cima: { fixo: "folha", titulo: "Folha do MemorIA" },
+    };
+    app._blocos = cleanBlocos(hoje);
+    assert.equal(app._blocos.nove, true);
+    let h = painel();
+    const meio = h.indexOf("pn-col nove pn-day");
+    const dir = h.indexOf("pn-col nove  pn-dir") >= 0 ? h.indexOf("pn-col nove  pn-dir") : h.indexOf("pn-dir");
+    assert.ok(h.indexOf("pn-hero") < h.indexOf('id="depois"') && h.indexOf('id="depois"') < h.indexOf('id="quadro-esq_baixo"') && h.indexOf('id="quadro-esq_baixo"') < meio,
+      "on the left: A seguir, Depois and the list at the bottom");
+    assert.ok(h.indexOf("pn-tasks") > meio && h.indexOf("placar-agora") > h.indexOf("pn-tasks") && h.indexOf("placar-agora") < dir, "in the middle: Tarefas do dia, then the Placar");
+    assert.equal(compacto, true, "the Placar compact");
+    assert.ok(h.indexOf("full-memo") > dir, "the sheet on the right");
+    assert.match(h, /pn-cols three/);
+    assert.equal((h.match(/pn-split-h/g) || []).length, 2, "the divider over the one at the bottom, where there is something above it");
+    // they go anywhere: Tarefas do dia in the middle of the right; with nothing on the right (no sheet now), two columns
+    app._blocos = cleanBlocos({ ...hoje, meio_cima: null, dir_meio: { fixo: "tarefasdia", titulo: "Tarefas do dia" } });
+    h = painel();
+    assert.ok(h.indexOf("pn-tasks") > h.indexOf("pn-dir"), "Tarefas do dia on the right");
+    app._blocos = cleanBlocos({ ...hoje, dir_cima: null });
+    h = painel(nothing);
+    assert.match(h, /pn-cols two/);
+    assert.doesNotMatch(h, /pn-dir/);
+    // the Conversa open takes the place of the one on top of the right
+    app._conv = { aberta: true };
+    app._blocos = cleanBlocos({ ...hoje, dir_baixo: { titulo: "Rede", linhas: [{ nome: "CPU", valor: "20%" }] } });
+    h = painel();
+    assert.ok(h.indexOf("lugar-conversa") > h.indexOf("pn-dir") && h.indexOf("lugar-conversa") < h.indexOf('id="quadro-dir_baixo"'));
+    assert.doesNotMatch(h, /full-memo/);
+    app._conv = null;
+    assert.equal(app._pnSlot("x", null), nothing);
+  });
+  it("1.145.0: cleanQuadro and cleanBlocos: the fixed ones, the Placar compact, the nine blocks", () => {
+    assert.deepEqual(cleanQuadro({ fixo: "depois", titulo: "Depois", n: 1, de: 2 }), { fixo: "depois", titulo: "Depois", n: 1, de: 2 });
+    assert.equal(cleanQuadro({ fixo: "outro", titulo: "X" }), null, "only the known ones");
+    assert.deepEqual(cleanQuadro({ placar: true, tamanho: "compacto" }), { placar: true, titulo: "Placar", n: 1, de: 1, compacto: true });
+    const b = cleanBlocos({ esq_cima: { fixo: "aseguir", titulo: "A seguir" }, dir_baixo: "x" });
+    assert.equal(b.nove, true);
+    assert.deepEqual(Object.keys(b).filter((k) => k !== "nove"), ["esq_cima", "esq_meio", "esq_baixo", "meio_cima", "meio_meio", "meio_baixo", "dir_cima", "dir_meio", "dir_baixo"]);
+    assert.equal(b.dir_baixo, null);
+  });
   it("cleanQuadro and cleanBlocos: the Placar as a page, the number of the bars (1.124.0)", () => {
     assert.deepEqual(cleanQuadro({ placar: true, n: 2, de: 3 }), { placar: true, titulo: "Placar", n: 2, de: 3 });
     const q = cleanQuadro({ titulo: "E", linhas: [{ nome: "Agora", valor: "1", destaque: true, n: 9 }, { nome: "a", valor: "1", n: 3 }, { nome: "b", valor: "1", n: -1 }, { nome: "c", valor: "1", n: "4" }, { nome: "d", valor: "1", n: Infinity }] });

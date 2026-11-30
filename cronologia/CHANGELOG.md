@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.145.0
+
+- **Tela cheia dentro do CorrerIA** (com o CorrerIA 1.76.0): o painel vira nove blocos, três colunas com o de cima, o do meio e o de baixo. **A seguir**, **Depois**, **Tarefas do dia**, a folha do MemorIA e o **Placar** vão para o bloco que você escolher lá, e cada bloco troca de quadro no seu tempo. De início fica tudo como estava.
+- **Placar compacto**: uma linha por pessoa, para caber num bloco menor.
+
 ## 1.144.0
 
 - **Todos** em **Quem fez?**: quando todo mundo fez a rotina ou a manutenção, toque em **Todos**, e cada pessoa do placar ganha os pontos inteiros. Ele fica ao lado das letras de cada pessoa na linha, na ficha e na janela **Quem fez?**. O **Desfazer** tira os pontos de todos. A IA do CorrerIA também marca com quem **todos**.

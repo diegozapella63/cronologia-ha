@@ -2971,6 +2971,23 @@ export const calStyles = css`
     min-width: 40px;
     text-align: right;
   }
+  /* 1.145.0: o Placar compacto (o CorrerIA 1.76.0, para um bloco menor): as linhas mais baixas, a barra fina e os pontos menores */
+  .now-board.compacto .ranking {
+    gap: 6px;
+    padding-bottom: 0;
+  }
+  .now-board.compacto .rank-row .avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+  .now-board.compacto .rank-bar {
+    height: 5px;
+  }
+  .now-board.compacto .rank-pts {
+    font-size: 17px;
+    min-width: 32px;
+  }
 
   .result-card {
     display: flex;

@@ -25,6 +25,8 @@ const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tare
  * column). A key with null goes back to the size of always.
  */
 export const PN_TAM_KEY = "cronologia-painel-tamanhos";
+/** The id of the card of a block: #quadro (the left one of before), #quadro-meio, or #quadro-<block> (1.145.0). */
+export const pnQuadroId = (bloco) => (bloco === "meio" ? "quadro-meio" : bloco === "esquerda" ? "quadro" : `quadro-${bloco}`);
 export function pnTamanhos() {
   try {
     const v = JSON.parse(localStorage.getItem(PN_TAM_KEY) || "{}");
@@ -226,7 +228,9 @@ export function cleanQuadro(q) {
   const de = Number.isInteger(q.de) && q.de > 0 && q.de <= 20 ? q.de : 1;
   const n = Number.isInteger(q.n) && q.n > 0 && q.n <= de ? q.n : 1;
   // 1.124.0: the Placar is a page too (the CorrerIA 1.50.0 sends {placar: true}): this app draws its own
-  if (q.placar === true) return { placar: true, titulo: titulo || "Placar", n, de };
+  if (q.placar === true) return { placar: true, titulo: titulo || "Placar", n, de, ...(q.tamanho === "compacto" ? { compacto: true } : {}) };
+  // 1.145.0: what was fixed in this panel is a list of the CorrerIA 1.76.0 too ({fixo}): this app draws it, where the CorrerIA says
+  if (FIXOS.includes(q.fixo)) return { fixo: q.fixo, titulo: titulo || q.fixo, n, de };
   if (!Array.isArray(q.linhas)) return null;
   const tempo = cleanTempo(q.tempo);
   const linhas = q.linhas
@@ -298,8 +302,19 @@ export function cleanTempo(t) {
  */
 export function cleanBlocos(b) {
   if (!b || typeof b !== "object") return null;
+  // 1.145.0: the nine blocks of the CorrerIA 1.76.0 (nove: true); the two of before, as they were
+  if (BLOCOS9.some((k) => k in b)) return { nove: true, ...Object.fromEntries(BLOCOS9.map((k) => [k, cleanQuadro(b[k])])) };
   return { esquerda: cleanQuadro(b.esquerda), meio: cleanQuadro(b.meio) };
 }
+
+/**
+ * 1.145.0 (the owner, in the CorrerIA: "quero que tudo da parte de tela cheia vire blocos, até os que estão fixos hoje vão virar
+ * blocos (tarefas, etc..)"; "já deixa os blocos padrões igual hoje"; "e também vamos ter bloco do meio esquerdo… e bloco do meio
+ * da direita"): three columns, each with the block on top, the middle one and the one at the bottom. What was fixed here (A
+ * seguir, Depois, Tarefas do dia, the sheet of the MemorIA and the Placar) is a list the CorrerIA puts in any of them.
+ */
+export const BLOCOS9 = ["esq_cima", "esq_meio", "esq_baixo", "meio_cima", "meio_meio", "meio_baixo", "dir_cima", "dir_meio", "dir_baixo"];
+export const FIXOS = ["aseguir", "depois", "tarefasdia", "folha"];
 
 /**
  * 1.125.0: what the CorrerIA tells of a quick request ({enviando, texto, resposta, confirmar, erro}); the answer without
@@ -354,6 +369,7 @@ export const PainelMixin = (Base) =>
       const cols = Array.isArray(tam[modo]) && tam[modo].length === (has ? 3 : 2) ? tam[modo] : null;
       const alto = (col) => (tam[col] > 0 ? `--pn-alto:${Math.round(tam[col])}px` : "");
       const tem = (b) => b !== nothing && b !== "" && b != null;
+      if (this._embedChat && this._blocos && this._blocos.nove) return this._renderPainel9({ head, p, now, memo, top, chat, tam, alto, tem });
       const blocoE = this._pnBloco("esquerda", placar);
       const blocoM = this._pnBloco("meio", placar);
       return html`<section class="page now-page full-page painel">
@@ -366,6 +382,46 @@ export const PainelMixin = (Base) =>
           ${chat ? html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>` : has ? html`<div class="full-memo">${memo}</div>` : nothing}
         </div>
       </section>`;
+    }
+
+    /**
+     * 1.145.0: the panel in the nine blocks of the CorrerIA 1.76.0: each column with what goes on top, in the middle and at the
+     * bottom (the divider above the one at the bottom, as before). The Conversa open takes the place of the one on top of the
+     * right column; the right column without anything (and without the Conversa) goes away, as the sheet did.
+     */
+    _renderPainel9({ head, p, now, memo, top, chat, tam, alto, tem }) {
+      const B = this._blocos;
+      const slot = (k) => this._pnSlot(k, B[k], p, now, memo);
+      const col = (c) => ["cima", "meio", "baixo"].map((r) => slot(`${c}_${r}`));
+      const E = col("esq");
+      const M = col("meio");
+      const D = col("dir");
+      if (chat) D[0] = html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>`;
+      const hasD = chat || D.some(tem);
+      const modo = hasD ? "three" : "two";
+      const cols = Array.isArray(tam[modo]) && tam[modo].length === (hasD ? 3 : 2) ? tam[modo] : null;
+      const coluna = (nome, cls, [cima, meio, baixo], antes = nothing) =>
+        html`<div class="pn-col nove ${cls} ${tam[nome] > 0 ? "alto" : ""}" data-col=${nome} style=${alto(nome)}>${antes}${cima}${meio}${tem(baixo) && (tem(cima) || tem(meio)) ? this._pnSplitH(nome) : nothing}${baixo}</div>`;
+      return html`<section class="page now-page full-page painel">
+        ${head}
+        <div class="full-cols pn-cols ${modo}" style=${cols ? cols.map((v, i) => `--pn-c${i + 1}:${v}fr`).join(";") : ""}>
+          ${coluna("esquerda", "pn-time", E, top)}
+          ${this._pnSplitV(0, modo)}
+          ${coluna("meio", "pn-day", M)}
+          ${hasD ? html`${this._pnSplitV(1, modo)}${coluna("direita", "pn-dir", D)}` : nothing}
+        </div>
+      </section>`;
+    }
+
+    /** 1.145.0: what one of the nine blocks shows now: a fixed one of this app, the Placar or a list of the CorrerIA. */
+    _pnSlot(k, q, p, now, memo) {
+      if (!q) return nothing;
+      if (q.fixo === "aseguir") return html`${this._pnNow(p, now)}${this._pnHero(p, now)}`;
+      if (q.fixo === "depois") return this._pnLater(p, now);
+      if (q.fixo === "tarefasdia") return this._pnTasks(p, now);
+      if (q.fixo === "folha") return memo === nothing ? nothing : html`<div class="full-memo">${memo}</div>`;
+      if (q.placar) return this._renderPlacarNow(this._pnNav(k, q), !!q.compacto);
+      return this._pnLista(q, k);
     }
 
     /** 1.135.0: the divider between two columns (i: the one on its left); drags sideways, and the width stays. */
@@ -520,7 +576,7 @@ export const PainelMixin = (Base) =>
       const t = q.tempo;
       const g = (n) => (n == null ? "" : `${n}°`);
       const hoje = t.dias[0] && t.dias[0].curto === "Hoje" ? t.dias[0] : null;
-      return html`<div class="panel pn-quadro pn-tempo" id=${bloco === "meio" ? "quadro-meio" : "quadro"} role="group" aria-label=${q.titulo}>
+      return html`<div class="panel pn-quadro pn-tempo" id=${pnQuadroId(bloco)} role="group" aria-label=${q.titulo}>
         ${this._panelHead(TEMPO_IC[t.agora.cond] || "sun", "accent", q.titulo, "", { extra: this._pnNav(bloco, q) })}
         <div class="pn-tp-agora">
           <span class="pn-tp-ic" aria-hidden="true">${icon(TEMPO_IC[t.agora.cond] || "cloud")}</span>
@@ -558,7 +614,7 @@ export const PainelMixin = (Base) =>
         q.estilo === "cartoes"
           ? this._pnCartoes(q, cols)
           : html`<dl class=${["pn-qd", barras && "barras", cols > 1 && "cols"].filter(Boolean).join(" ")} style=${cols > 1 ? `--c:${cols}` : ""}>${q.linhas.map(linha)}</dl>`;
-      return html`<div class="panel pn-quadro" id=${bloco === "meio" ? "quadro-meio" : "quadro"} role="group" aria-label=${q.titulo}>
+      return html`<div class="panel pn-quadro" id=${pnQuadroId(bloco)} role="group" aria-label=${q.titulo}>
         ${this._panelHead(q.estilo === "cartoes" && q.ic ? CARTAO_IC[q.ic] : "activity", "accent", q.titulo, "", { extra: this._pnNav(bloco, q) })}
         ${corpo}
       </div>`;
@@ -1835,6 +1891,21 @@ export const painelStyles = css`
     }
     .painel .pn-col > .panel:last-child,
     .painel .pn-col > .hero-ev:last-child {
+      margin-bottom: 0;
+    }
+    /* 1.145.0: in the nine blocks, a list of the CorrerIA stays where its block is (the divider takes the one at the bottom
+       down); the sheet of the MemorIA and the Conversa fill what is left of their column */
+    .painel .pn-col.nove > .panel.pn-quadro {
+      margin-top: 0;
+    }
+    .painel .pn-col.nove > .full-memo,
+    .painel .pn-col.nove > .pn-chat-slot {
+      flex: 1 1 0;
+      min-height: 220px;
+      margin-bottom: 20px;
+    }
+    .painel .pn-col.nove > .full-memo:last-child,
+    .painel .pn-col.nove > .pn-chat-slot:last-child {
       margin-bottom: 0;
     }
   }
