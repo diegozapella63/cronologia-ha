@@ -457,9 +457,22 @@ export class Store {
   removePoints(key, why = "desmarcou") {
     const sc = this.data.score;
     const old = sc.entries.find((e) => e.key === key);
-    if (!old) return false;
+    // 1.144.0: a done by Todos also gave the points to the others ("key|+N"): they go with it
+    const extras = this.removeExtras(key, why);
+    if (!old) return extras;
     sc.entries = sc.entries.filter((e) => e.key !== key);
     this.logPoints({ type: why === "tirou" ? "tirou" : "desmarcou", key: old.key, who: old.who, points: -old.points, title: old.title, kind: old.kind });
+    this.save();
+    return true;
+  }
+
+  /** 1.144.0: the points the others got from a done by Todos ("key|+N"), out; true when there were any. */
+  removeExtras(key, why = "desmarcou") {
+    const sc = this.data.score;
+    const extra = sc.entries.filter((e) => e.key.startsWith(`${key}|+`));
+    if (!extra.length) return false;
+    sc.entries = sc.entries.filter((e) => !e.key.startsWith(`${key}|+`));
+    for (const e of extra) this.logPoints({ type: why === "tirou" ? "tirou" : "desmarcou", key: e.key, who: e.who, points: -e.points, title: e.title, kind: e.kind });
     this.save();
     return true;
   }

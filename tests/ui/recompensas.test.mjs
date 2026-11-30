@@ -93,7 +93,7 @@ describe("Recompensas: who did it", () => {
     visit._withWho(10, "Regar", (w) => got.push(w));
     assert.deepEqual([visit._sheet, visit._form.points, visit._form.title], ["who", 10, "Regar"]);
     const sheet = visit._renderWhoSheet();
-    assert.equal(text(sheet), "Quem fez? Regar · +10 pontos A Ana D Davi Ninguém do placar (sem pontos)");
+    assert.equal(text(sheet), "Quem fez? Regar · +10 pontos A Ana D Davi Todos Ninguém do placar (sem pontos)");
     click(sheet, /Davi/);
     click(sheet, "Ninguém do placar (sem pontos)");
     assert.deepEqual(got.slice(2), ["Davi", ""]);
@@ -109,16 +109,41 @@ describe("Recompensas: who did it", () => {
     const got = [];
     const a = new App({ score: SCORE({ participants: ["Ana", "Davi", "Caio", "Duda", "Edu"] }) });
     const q = a._renderQuickWho("Regar", 5, (p) => got.push(p));
-    assert.deepEqual(controls(q).map((c) => [c.text, c.aria]), [["A", "Ana fez Regar (+5)"], ["D", "Davi fez Regar (+5)"], ["C", "Caio fez Regar (+5)"], ["D", "Duda fez Regar (+5)"]]);
+    assert.deepEqual(controls(q).map((c) => [c.text, c.aria]), [["A", "Ana fez Regar (+5)"], ["D", "Davi fez Regar (+5)"], ["C", "Caio fez Regar (+5)"], ["D", "Duda fez Regar (+5)"], ["Todos fizeram Regar (+5 cada)", "Todos fizeram Regar (+5 cada)"]], "the icon button says it in its name");
     click(q, "Caio fez Regar (+5)");
     assert.deepEqual(controls(a._renderQuickWho("Regar", 0, () => {})).map((c) => c.aria)[0], "Ana fez Regar", "no points: only who");
     const w = a._renderWhoButtons(8, (p) => got.push(p));
-    assert.match(text(w), /^Quem fez\? \+8 A Ana D Davi C Caio D Duda E Edu$/);
+    assert.match(text(w), /^Quem fez\? \+8 A Ana D Davi C Caio D Duda E Edu Todos$/);
     click(w, /Edu/);
     assert.deepEqual(got, ["Caio", "Edu"]);
     assert.equal(text(a._renderWhoButtons(0, () => {})).startsWith("Quem fez? A Ana"), true);
     assert.equal(text(new App({ score: null })._renderWhoButtons(0, () => {})), "Quem fez?");
     assert.deepEqual(controls(new App({ score: null })._renderQuickWho("Regar", 5, () => {})), []);
+  });
+
+  it("1.144.0: Todos (o dono: \"teria que ter um TODOS, pois os dois pontuaram\"): beside the initials, in the sheet and in Quem fez?", async () => {
+    const got = [];
+    const a = new App();
+    click(a._renderQuickWho("Regar", 5, (p) => got.push(p)), "Todos fizeram Regar (+5 cada)");
+    click(a._renderWhoButtons(5, (p) => got.push(p)), /Todos/);
+    const visit = new App({ me: "Visita" });
+    visit._withWho(10, "Regar", (w) => got.push(w));
+    click(visit._renderWhoSheet(), /Todos/);
+    assert.deepEqual(got, ["*", "*", "*"]);
+    // one person on the placar: no Todos
+    const one = new App({ score: SCORE({ participants: ["Ana"] }) });
+    assert.deepEqual(controls(one._renderQuickWho("Regar", 5, () => {})).map((c) => c.text), ["A"]);
+    assert.doesNotMatch(text(one._renderWhoButtons(5, () => {})), /Todos/);
+    // the message: each one with the points, and Desfazer
+    const api = fakeApi({ setCheck: null });
+    const b = new App({ api });
+    await b._markDone(pano(), "rotina", "*");
+    assert.deepEqual(api.calls[0], ["setCheck", "k-pano", true, "rotina", "*"]);
+    assert.deepEqual([b.toasts[0], b.undos[0].label], ["Feito por todos · +20 cada", "Desfazer"]);
+    // done by Todos: the row shows the people icon with the points
+    b._home = { ...b._home, score: { ...b._home.score, entries: [{ key: "k-pano", who: "Ana", points: 20 }, { key: "k-pano|+1", who: "Davi", points: 20 }] } };
+    assert.equal(b._pointsWho("k-pano"), "*");
+    assert.match(render(b._renderWon("*", 20)).html, /class="won todos"[^>]*aria-label="Todos ganharam 20 pontos"/);
   });
 });
 

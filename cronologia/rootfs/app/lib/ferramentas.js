@@ -160,8 +160,8 @@ export const FERRAMENTAS = [
     titulo: "Marcar como feito",
     grava: true,
     descricao:
-      "Marca um remédio como tomado, uma rotina ou manutenção como feita ou uma conta como paga (o id de cronologia_resumo; contas do GerencIA também). Com feito false, desfaz. quem: quem fez (ganha os pontos do placar); sem quem, a pessoa que está usando. parte (só rotina): feita em parte, 25, 50 ou 75% (ganha essa parte dos pontos; o resto vai para o dia seguinte); o que falta ou menos: o resto, feita.",
-    entrada: obj({ id: ID, feito: { type: "boolean", description: "Padrão: true." }, quem: { type: "string" }, parte: { type: "integer", enum: [25, 50, 75], description: "Feita em parte (só rotina): a porcentagem." } }, ["id"]),
+      "Marca um remédio como tomado, uma rotina ou manutenção como feita ou uma conta como paga (o id de cronologia_resumo; contas do GerencIA também). Com feito false, desfaz. quem: quem fez (ganha os pontos do placar); todos: cada pessoa do placar ganha os pontos inteiros; sem quem, a pessoa que está usando. parte (só rotina): feita em parte, 25, 50 ou 75% (ganha essa parte dos pontos; o resto vai para o dia seguinte); o que falta ou menos: o resto, feita.",
+    entrada: obj({ id: ID, feito: { type: "boolean", description: "Padrão: true." }, quem: { type: "string", description: "Quem fez (uma pessoa do placar) ou todos." }, parte: { type: "integer", enum: [25, 50, 75], description: "Feita em parte (só rotina): a porcentagem." } }, ["id"]),
   },
   {
     nome: "pular",
@@ -1577,7 +1577,10 @@ export class Ferramentas {
   /** "+10 pontos para Ana" when the action gave points (a key of the placar). */
   pontosDe(key) {
     const e = key && this.store.pointsByKey(key);
-    return e ? `; ${e.points > 0 ? "+" : ""}${plural(e.points, "ponto", "pontos")} para ${e.who}` : "";
+    if (!e) return "";
+    // 1.144.0: feito por Todos, cada um com os pontos (as outras entradas: key|+N)
+    const outros = this.store.data.score.entries.filter((x) => x.key.startsWith(`${key}|+`)).map((x) => x.who);
+    return `; ${e.points > 0 ? "+" : ""}${plural(e.points, "ponto", "pontos")} para ${outros.length ? `cada um: ${[e.who, ...outros].join(", ")}` : e.who}`;
   }
 
   async _marcar_feito(a, ctx) {
@@ -1615,7 +1618,7 @@ export class Ferramentas {
     const feitoTxt = { remedio: "tomado", conta: "paga", rotina: "feita", manutencao: "feita" }[kind];
     // who did it gets the points: someone out of the placar is a mistake worth saying
     const st = this.placarOn();
-    if (feito && linha(a.quem) && st && (kind === "rotina" || kind === "manutencao") && o.k.points > 0 && !this.home.participant(quem)) throw erro(`${a.quem} não está no placar. No placar: ${st.participants.join(", ")}.`);
+    if (feito && linha(a.quem) && st && (kind === "rotina" || kind === "manutencao") && o.k.points > 0 && !this.home.quemGanha(quem).length) throw erro(`${a.quem} não está no placar. No placar: ${st.participants.join(", ")} (ou todos).`);
     if (kind === "manutencao" && !o.raw.rrule) {
       if (feito) {
         const r = await this.home.maintDone(o.cal, o.raw.uid, by, quem);

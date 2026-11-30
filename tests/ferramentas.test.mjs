@@ -803,9 +803,17 @@ describe("marcar_feito and pular", () => {
   });
   it("someone out of the placar for a chore with points is refused; for a dose it is only who takes it", async () => {
     const { call, refused } = setup();
-    await refused("marcar_feito", { id: "calendar.casa|lixo|20261102", quem: "Carla" }, /Carla não está no placar\. No placar: Ana, Beto\./);
+    await refused("marcar_feito", { id: "calendar.casa|lixo|20261102", quem: "Carla" }, /Carla não está no placar\. No placar: Ana, Beto \(ou todos\)\./);
     const r = await call("marcar_feito", { id: "calendar.casa|vitd|20261102T080000", quem: "Mimi" });
     assert.equal(r.texto, "Tomado: Vitamina D (Beto).");
+  });
+  it("1.144.0: quem todos: each one of the placar gets the points, and the answer says so", async () => {
+    const { call, store } = setup();
+    const r = await call("marcar_feito", { id: "calendar.casa|lixo|20261102", quem: "todos" });
+    assert.equal(store.data.checks["calendar.casa|lixo|20261102"].by, "Todos");
+    const es = store.data.score.entries.filter((e) => e.key.startsWith("calendar.casa|lixo|20261102")).map((e) => e.who).sort();
+    assert.deepEqual(es, ["Ana", "Beto"]);
+    assert.match(r.texto, /para cada um: (Ana, Beto|Beto, Ana)/);
   });
   it("a dose: taken (and the alert cleared), undone; a bill paid", async () => {
     const { call, store } = setup();

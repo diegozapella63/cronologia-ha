@@ -215,15 +215,19 @@ describe("the panel on the screen", () => {
     assert.match(h, /class="full-cols pn-cols three"/);
     assert.ok(h.indexOf("pn-day") < h.indexOf("full-memo"), "the sheet on the right");
   });
-  it("1.127.0: the lupa of Tarefas do dia: the hint, the found ones (another day too), nothing found", () => {
+  it("1.127.0: the search of Tarefas do dia: the hint, the found ones (another day too), nothing found", () => {
     const app = new App();
     app._home = { ...app._home, catalog: [{ kind: "rotina", summary: "Regar a horta", next: "2026-12-12", time: "", cal: "calendar.casa", uid: "h1", who: "Ana" }] };
     let h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
-    assert.match(h, /class="pn-busca-bt "[^>]*aria-label="Buscar uma tarefa"/);
-    assert.doesNotMatch(h, /pn-busca-q/);
-    app._pnBusca = "";
-    h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    // 1.144.0 (o dono: "coloca o buscar por padrão no topo da tela, acima do 25%, 50%"): the field always in sight, under
+    // the title and above the groups; no lupa; the X only with something written
     assert.match(h, /id="pn-busca-q"/);
+    assert.doesNotMatch(h, /pn-busca-bt/);
+    assert.doesNotMatch(h, /pn-busca-x/);
+    assert.ok(h.indexOf('id="pn-busca-q"') < h.indexOf("Atrasadas"), "the field above the groups");
+    app._pnBusca = "h";
+    h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    assert.match(h, /class="pn-busca-x" aria-label="Limpar a busca"/);
     assert.match(text(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })), /Digite parte do nome/);
     assert.doesNotMatch(h, /Atrasadas/, "the groups give way to the search");
     app._pnBusca = "horta";

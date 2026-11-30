@@ -1225,13 +1225,15 @@ export const styles = css`
   .chip-row.c4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  /* 1.130.3 (PADROES.md: nada torto nem cortado): os pontos, 3 por linha no celular, e o «Sem pontos» numa linha só */
+  /* 1.130.3 (PADROES.md: nada torto nem cortado): os pontos, 3 por linha no celular, e o «Sem pontos» numa linha só.
+     1.144.0 (o dono: "pontos para quem fizer com cor diferente, não precisa, deixa na cor padrão o fundo"): a classe é
+     pts-row; com a pts, o campo pegava o fundo dourado e a letra da etiqueta dos pontos */
   @media (max-width: 430px) {
-    .chip-row.c4.pts {
+    .chip-row.c4.pts-row {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
-  .chip-row.pts > .pick span {
+  .chip-row.pts-row > .pick span {
     white-space: nowrap;
   }
   .chip-row.c3 > .pick,

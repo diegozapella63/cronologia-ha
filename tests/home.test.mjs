@@ -7,7 +7,7 @@ import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { Home } from "../cronologia/rootfs/app/lib/home.js";
+import { Home, TODOS } from "../cronologia/rootfs/app/lib/home.js";
 import { Store } from "../cronologia/rootfs/app/lib/store.js";
 import { Todos } from "../cronologia/rootfs/app/lib/todos.js";
 import { parseKind, occurrenceKey, buildDescription } from "../cronologia/rootfs/app/lib/kinds.js";
@@ -1620,5 +1620,46 @@ describe("Home: the daily reminder of the placar", () => {
     assert.equal(store.data.app.score.remind, null);
     store.setApp({ score: { ...SCORE, remind: "07:30" } });
     assert.equal(store.data.app.score.remind, "07:30");
+  });
+});
+
+describe("1.144.0: Todos (o dono: \"teria que ter um TODOS, pois os dois pontuaram\")", () => {
+  const dela = (store, key) => store.data.score.entries.filter((e) => e.key === key || e.key.startsWith(`${key}|+`)).map((e) => [e.who, e.points]).sort();
+  it("a routine done by Todos: each one of the placar gets the whole points; Desfazer takes them all", () => {
+    const raw = lixo();
+    const { home, store } = setup({ events: { [CAL]: [raw] } });
+    const key = keyOf(raw);
+    home.check(key, true, "Davi (app)", "rotina", TODOS);
+    assert.equal(store.data.checks[key].by, "Todos");
+    assert.deepEqual(dela(store, key), [["Aurora", 5], ["Davi", 5]]);
+    home.check(key, false, "x", "rotina");
+    assert.deepEqual(dela(store, key), [], "Desfazer: the points of both go");
+    assert.equal(store.data.score.log.filter((l) => l.type === "desmarcou").length, 2);
+  });
+  it("todos by the name (the AI), and one person afterwards takes the points of the others", () => {
+    const raw = lixo();
+    const { home, store } = setup({ events: { [CAL]: [raw] } });
+    const key = keyOf(raw);
+    home.check(key, true, "x", "rotina", "Todos");
+    assert.deepEqual(dela(store, key), [["Aurora", 5], ["Davi", 5]]);
+    home.check(key, true, "x", "rotina", "Davi");
+    assert.deepEqual(dela(store, key), [["Davi", 5]]);
+  });
+  it("a routine that comes back N days after done, by Todos: each one with its points", async () => {
+    const raw = cama();
+    const { home, store } = setup({ events: { [CAL]: [raw] } });
+    const key = keyOf(raw);
+    await home.check(key, true, "x", "rotina", TODOS);
+    assert.equal(store.data.checks[key].by, "Todos");
+    assert.deepEqual(dela(store, key), [["Aurora", 10], ["Davi", 10]]);
+  });
+  it("quemGanha and quemFez: everyone of the placar; nobody with the placar off", () => {
+    const { home, store } = setup();
+    assert.deepEqual(home.quemGanha(TODOS).sort(), ["Aurora", "Davi"]);
+    assert.deepEqual(home.quemGanha("davi"), ["Davi"]);
+    assert.deepEqual(home.quemGanha("Zeca"), []);
+    assert.equal(home.quemFez("todos"), "Todos");
+    store.setApp({ score: { enabled: false, participants: ["Davi"] } });
+    assert.deepEqual(home.quemGanha(TODOS), []);
   });
 });

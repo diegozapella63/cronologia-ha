@@ -700,21 +700,31 @@ export const PainelMixin = (Base) =>
       const routine = [p.late, p.groups.manha, p.groups.tarde, p.groups.noite, p.groups.dia].some((l) => l.some((x) => x.kind === "rotina"));
       const grp = (ic, label, right = "", cls = "") => html`<div class="pn-grp ${cls}">${icon(ic)}<span>${label}</span>${right ? html`<small>${right}</small>` : nothing}</div>`;
       const rows = (list, late = false) => repeat(list, (x) => this._pnKey(x), (x) => this._pnLine(x, now, { late }));
-      const busca = this._pnBusca != null;
-      const lupa = html`<button class="pn-busca-bt ${busca ? "on" : ""}" aria-label="Buscar uma tarefa" aria-expanded=${busca ? "true" : "false"} @click=${(e) => this._pnBuscaAbre(e, !busca)}>${icon("search")}</button>`;
+      // 1.144.0 (o dono, com o print das Tarefas do dia: "coloca o buscar por padrão no topo da tela, acima do 25%, 50%"):
+      // o campo sempre à vista, logo abaixo do título; com algo escrito, os achados no lugar dos grupos
+      const busca = !!String(this._pnBusca || "").trim();
       return html`<div class="panel pn-tasks ${p.late.length && !busca ? "alert" : ""}" id="tarefas-do-dia">
-        ${this._panelHead("list-checks", "ok", "Tarefas do dia", open ? `${open} para fazer` : "tudo feito", { extra: lupa })}
+        ${this._panelHead("list-checks", "ok", "Tarefas do dia", open ? `${open} para fazer` : "tudo feito")}
+        ${this._pnBuscaCampo()}
         ${busca ? this._pnBuscaCorpo(now) : this._pnTasksBody(p, now, parts, open, routine, grp, rows)}
       </div>`;
     }
 
-    /** 1.127.0: opens (and puts the keyboard in the field) or closes the search of Tarefas do dia. */
-    _pnBuscaAbre(e, abrir) {
-      if (e) e.stopPropagation();
-      const card = this.renderRoot.querySelector("#tarefas-do-dia");
-      if (abrir && card && card.classList.contains("fechada")) this._toggleFold(card.querySelector(".chores-head")); // a folded card opens with it
-      this._pnBusca = abrir ? "" : null;
-      if (abrir) this.updateComplete.then(() => this.renderRoot.querySelector("#pn-busca-q")?.focus());
+    /** The search of Tarefas do dia: the field, with the X (only with something written) that clears it. */
+    _pnBuscaCampo() {
+      const q = String(this._pnBusca || "");
+      return html`<form class="pn-busca" role="search" @submit=${(e) => e.preventDefault()}>
+          ${icon("search")}
+          <input id="pn-busca-q" type="search" .value=${q} placeholder="Buscar tarefa, rotina ou remédio" autocomplete="off" enterkeyhint="search" aria-label="Buscar tarefa, rotina ou remédio"
+            @input=${(e) => (this._pnBusca = e.target.value)}
+            @keydown=${(e) => {
+              if (e.key !== "Escape" || !q) return;
+              e.preventDefault();
+              e.stopPropagation(); // not the Esc of the Tela cheia
+              this._pnBusca = "";
+            }} />
+          ${q ? html`<button type="button" class="pn-busca-x" aria-label="Limpar a busca" @click=${() => (this._pnBusca = "")}>${icon("x")}</button>` : nothing}
+        </form>`;
     }
 
     _pnBuscaCorpo(now) {
@@ -729,19 +739,7 @@ export const PainelMixin = (Base) =>
           ${icon("chevron-right")}
         </div>`;
       };
-      return html`<form class="pn-busca" role="search" @submit=${(e) => e.preventDefault()}>
-          ${icon("search")}
-          <input id="pn-busca-q" type="search" .value=${this._pnBusca} placeholder="Buscar tarefa, rotina ou remédio" autocomplete="off" enterkeyhint="search" aria-label="Buscar tarefa, rotina ou remédio"
-            @input=${(e) => (this._pnBusca = e.target.value)}
-            @keydown=${(e) => {
-              if (e.key !== "Escape") return;
-              e.preventDefault();
-              e.stopPropagation(); // not the Esc of the Tela cheia
-              this._pnBuscaAbre(null, false);
-            }} />
-          <button type="button" class="pn-busca-x" aria-label="Fechar a busca" @click=${(e) => this._pnBuscaAbre(e, false)}>${icon("x")}</button>
-        </form>
-        ${!r
+      return html`${!r
           ? html`<p class="empty-line pn-busca-dica">Digite parte do nome: acha também as de outros dias.</p>`
           : r.lista.length
             ? html`${repeat(r.lista, (x) => x.ref.key || `${x.ref.cal}|${x.ref.uid}`, line)}${r.total > r.lista.length ? html`<p class="empty-line">e mais ${r.total - r.lista.length}: escreva mais do nome.</p>` : nothing}`
@@ -1738,30 +1736,7 @@ export const painelStyles = css`
     height: 11px;
     color: inherit;
   }
-  /* 1.127.0: the search of Tarefas do dia: the lupa in the head, the field, the found ones (a tap opens the sheet) */
-  .pn-busca-bt {
-    flex: none;
-    width: 38px;
-    height: 38px;
-    margin-left: 8px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    border: 1px solid var(--rv-line);
-    background: transparent;
-    color: var(--rv-text);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .pn-busca-bt .i {
-    width: 19px;
-    height: 19px;
-  }
-  .pn-busca-bt.on {
-    background: var(--rv-accent);
-    border-color: var(--rv-accent);
-    color: var(--rv-on-accent, #fff);
-  }
+  /* 1.127.0: the search of Tarefas do dia, the found ones (a tap opens the sheet); 1.144.0: the field always in sight */
   .pn-busca {
     display: flex;
     align-items: center;
@@ -1789,6 +1764,11 @@ export const painelStyles = css`
     color: var(--rv-text);
     font: inherit;
     font-size: 16px;
+  }
+  /* 1.144.0 (o dono, no CorrerIA: "está aparecendo duas vezes o X"): só o X daqui */
+  .pn-busca input::-webkit-search-cancel-button {
+    display: none;
+    -webkit-appearance: none;
   }
   .pn-busca-x {
     flex: none;

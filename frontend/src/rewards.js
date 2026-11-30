@@ -15,6 +15,10 @@ const oneLine = (e) => e.key === "Enter" && !e.shiftKey && e.preventDefault();
 
 const P_COLORS = ["turquesa", "rosa", "laranja", "lilas", "verde", "azul", "ouro", "coral", "menta", "indigo"];
 const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
+// 1.144.0 (o dono: "teria que ter um TODOS, pois os dois pontuaram"): quem fez Todos, cada pessoa do placar com os pontos
+// inteiros (o servidor: o TODOS do lib/home.js)
+export const TODOS = "*";
+const quemTxt = (who) => (who === TODOS ? "todos" : who);
 const NOUN = { semana: "semana", quinzena: "quinzena", mes: "mês" };
 const THIS = { semana: "desta semana", quinzena: "desta quinzena", mes: "deste mês" };
 const NEXT = { semana: "da próxima semana", quinzena: "da próxima quinzena", mes: "do próximo mês" };
@@ -120,6 +124,7 @@ export const RewardsMixin = (Base) =>
     /** Who got the points of this item (the placar's entry, so a "Foi Aurora" shows); else who marked it. */
     _pointsWho(key, fallback = "") {
       const s = this._score();
+      if (s && (s.entries || []).some((x) => x.key.startsWith(`${key}|+`))) return TODOS;
       const e = s && (s.entries || []).find((x) => x.key === key);
       return (e && e.who) || this._participant(fallback || "") || "";
     }
@@ -127,6 +132,7 @@ export const RewardsMixin = (Base) =>
     /** Done with points: the initial of who got them, in their color, and the points. */
     _renderWon(who, points) {
       if (!who) return html`<span class="pts got">+${points}</span>`;
+      if (who === TODOS) return html`<span class="won todos" title="Todos ganharam ${points}" aria-label="Todos ganharam ${points} ${points === 1 ? "ponto" : "pontos"}"><span class="won-who">${icon("users")}</span>+${points}</span>`;
       return html`<span class="won" style=${colorVars(this._pColor(who), this._dark)} title="${who} ganhou ${points}" aria-label="${who} ganhou ${points} ${points === 1 ? "ponto" : "pontos"}"><span class="won-who">${initial(who)}</span>+${points}</span>`;
     }
 
@@ -150,6 +156,7 @@ export const RewardsMixin = (Base) =>
       const people = s.participants.slice(0, 4);
       return html`<div class="qwho" role="group" aria-label="Quem fez ${title}">
         ${people.map((p) => html`<button class="qw-btn" style=${colorVars(this._pColor(p), this._dark)} aria-label="${p} fez ${title}${points > 0 ? ` (+${points})` : ""}" title="${p} fez${points > 0 ? ` (+${points})` : ""}" @click=${() => go(p)}>${initial(p)}</button>`)}
+        ${s.participants.length > 1 ? html`<button class="qw-btn todos" aria-label="Todos fizeram ${title}${points > 0 ? ` (+${points} cada)` : ""}" title="Todos fizeram${points > 0 ? ` (+${points} cada)` : ""}" @click=${() => go(TODOS)}>${icon("users")}</button>` : nothing}
       </div>`;
     }
 
@@ -166,8 +173,8 @@ export const RewardsMixin = (Base) =>
     }
 
     _doneToast(it, who, points, { reassignKey, undo }) {
-      const others = this._scoreOn() && who && points > 0 ? this._score().participants.filter((p) => foldText(p) !== foldText(who)) : [];
-      const text = who && points > 0 ? `Feito por ${who} · +${points}` : `${clip(it.summary, 26)}: feito`;
+      const others = this._scoreOn() && who && who !== TODOS && points > 0 ? this._score().participants.filter((p) => foldText(p) !== foldText(who)) : [];
+      const text = who === TODOS && points > 0 ? `Feito por todos · +${points} cada` : who && points > 0 ? `Feito por ${who} · +${points}` : `${clip(it.summary, 26)}: feito`;
       if (others.length === 1 && reassignKey) {
         const other = others[0];
         this._showToast(text, { label: `Foi ${other}`, run: () => this.api.scoreReassign(reassignKey, other).then(() => this._showToast(`Pontos para ${other}`)).catch((err) => this._showToast(err.message)) });
@@ -203,7 +210,7 @@ export const RewardsMixin = (Base) =>
         try {
           const r = await this.api.checkPart(it.key, frac, who);
           this._haptic("success");
-          const got = r && r.points > 0 && who ? ` por ${who} · +${r.points}` : "";
+          const got = r && r.points > 0 && who ? ` por ${quemTxt(who)} · +${r.points}${who === TODOS ? " cada" : ""}` : "";
           this._showToast(`${clip(it.summary, 30)}: ${Math.round(frac * 100)}%${got} · o resto amanhã`, { label: "Desfazer", run: () => this.api.setCheck(it.key, false, "rotina").catch((err) => this._showToast(err.message)) });
         } catch (err) {
           this._showToast(`Não consegui marcar: ${err.message}`);
@@ -221,7 +228,7 @@ export const RewardsMixin = (Base) =>
       const pts = it.points > 0 && this._scoreOn() ? Math.round(it.points * frac) : 0;
       const go = (fn) => Promise.resolve(this._closeSheet()).then(fn);
       return html`${this._sheetHead("Feito em parte")}
-        <p class="sheet-note top">${clip(it.summary, 40)} · <b>${pct}%</b>${by ? ` por ${by}` : ""}${pts ? html` · <b>+${pts}</b>` : nothing}</p>
+        <p class="sheet-note top">${clip(it.summary, 40)} · <b>${pct}%</b>${by ? ` por ${quemTxt(by)}` : ""}${pts ? html` · <b>+${pts}${by === TODOS ? " cada" : ""}</b>` : nothing}</p>
         <div class="sheet-actions part-ask">
           <button class="btn outline" @click=${() => go(() => this._markPart(it, frac, by))}>${icon("calendar-clock")}O resto amanhã</button>
           <button class="btn primary" @click=${() => go(() => this._finishPart(it, frac, by))}>${icon("circle-check")}Concluir com ${pct}%</button>
@@ -307,6 +314,7 @@ export const RewardsMixin = (Base) =>
           ${s.participants.map(
             (p) => html`<button class="who-btn" style=${colorVars(this._pColor(p), this._dark)} @click=${() => go(p)}><span class="avatar">${initial(p)}</span><b>${p}</b></button>`,
           )}
+          ${s.participants.length > 1 ? html`<button class="who-btn todos" @click=${() => go(TODOS)} aria-label="Todos fizeram${points > 0 ? `: +${points} para cada um` : ""}"><span class="avatar">${icon("users")}</span><b>Todos</b></button>` : nothing}
         </div>
       </div>`;
     }
@@ -322,6 +330,7 @@ export const RewardsMixin = (Base) =>
               <span class="avatar xl">${initial(p)}</span><b>${p}</b>
             </button>`,
           )}
+          ${s.participants.length > 1 ? html`<button class="who-btn todos" @click=${() => f.run(TODOS)} aria-label="Todos fizeram${f.points ? `: +${f.points} para cada um` : ""}"><span class="avatar xl">${icon("users")}</span><b>Todos</b></button>` : nothing}
         </div>
         <button class="btn outline" style="width:100%" @click=${() => f.run("")}>${icon("x")}Ninguém do placar (sem pontos)</button>`;
     }

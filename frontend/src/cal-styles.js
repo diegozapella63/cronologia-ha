@@ -3238,6 +3238,38 @@ export const calStyles = css`
     font-size: 15px;
     font-variant-numeric: tabular-nums;
   }
+  /* 1.144.0: Todos (feito por todos): o ícone das pessoas, sem a cor de uma pessoa */
+  .qw-btn.todos {
+    background: var(--rv-surface-2);
+    color: var(--rv-accent);
+  }
+  .qw-btn.todos .i {
+    width: 20px;
+    height: 20px;
+  }
+  .who-btn.todos {
+    border-color: var(--rv-line-strong);
+    background: var(--rv-surface-2);
+  }
+  .who-btn.todos .avatar {
+    background: var(--rv-accent-soft, var(--rv-surface));
+    color: var(--rv-accent);
+  }
+  .who-btn.todos .avatar .i {
+    width: 60%;
+    height: 60%;
+  }
+  .won.todos {
+    background: var(--rv-ok-soft);
+    color: var(--rv-ok);
+  }
+  .won.todos .won-who {
+    background: var(--rv-ok);
+  }
+  .won.todos .won-who .i {
+    width: 15px;
+    height: 15px;
+  }
   .won-who {
     width: 24px;
     height: 24px;

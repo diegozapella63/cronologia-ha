@@ -304,11 +304,12 @@ async def main():
         # 1.127.0: a busca das Tarefas do dia: acha também o que é de outro dia, e o toque abre a ficha
         alvo = await a.evaluate("(el) => { const c = (el._ix().catalog || []).filter((x) => x.kind !== 'remedio').sort((x, y) => y.next.localeCompare(x.next))[0]; return c ? [c.summary, c.next] : null; }")
         check(alvo is not None, f"há o que buscar ({alvo})")
-        lupa = a.locator("#tarefas-do-dia .pn-busca-bt")
-        check(await lupa.count() == 1 and await a.locator("#pn-busca-q").count() == 0, "a lupa no alto das Tarefas do dia")
-        await lupa.click(); await A.wait_for_timeout(200)
-        check(await a.evaluate("(el) => el.renderRoot.activeElement && el.renderRoot.activeElement.id") == "pn-busca-q", "abre com o teclado no campo")
-        check("Digite parte do nome" in await a.locator("#tarefas-do-dia").inner_text(), "antes de escrever, a dica")
+        # 1.144.0 (o dono: "coloca o buscar por padrão no topo da tela, acima do 25%, 50%"): o campo sempre à vista
+        check(await a.locator("#tarefas-do-dia #pn-busca-q").count() == 1 and await a.locator("#tarefas-do-dia .pn-busca-bt").count() == 0, "a busca à vista no alto das Tarefas do dia")
+        check(await a.locator("#tarefas-do-dia .pn-busca-x").count() == 0, "sem nada escrito, sem o X")
+        await a.locator("#pn-busca-q").fill("h"); await A.wait_for_timeout(200)
+        check("Digite parte do nome" in await a.locator("#tarefas-do-dia").inner_text(), "com uma letra, a dica")
+        check(await a.locator("#tarefas-do-dia .pn-busca-x").count() == 1, "1.144.0: com algo escrito, um X só")
         await a.locator("#pn-busca-q").fill(alvo[0][:5]); await A.wait_for_timeout(200)
         achados = [t.split("\n")[0] for t in await a.locator("#tarefas-do-dia .pn-line .pn-tx").all_inner_texts()]
         check(alvo[0] in achados, f"achou «{alvo[0]}» ({achados})")
@@ -320,7 +321,7 @@ async def main():
         check(await a.locator(".sheet").count() >= 1 and alvo[0] in await a.locator(".sheet").first.inner_text(), "o toque abre a ficha")
         await A.keyboard.press("Escape"); await A.wait_for_timeout(300)
         await a.locator("#pn-busca-q").press("Escape"); await A.wait_for_timeout(200)
-        check(await a.locator("#pn-busca-q").count() == 0 and await A.evaluate(FULL), "o Esc fecha a busca, não a tela cheia")
+        check(await a.locator("#pn-busca-q").input_value() == "" and await A.evaluate(FULL), "o Esc limpa a busca, não sai da tela cheia")
         await A.evaluate("postMessage({conversa: {aberta: true}}, location.origin)"); await A.wait_for_timeout(300)
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-painel-conversa.png")
         await ctx.close()

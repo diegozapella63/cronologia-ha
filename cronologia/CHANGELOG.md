@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.144.0
+
+- **Todos** em **Quem fez?**: quando todo mundo fez a rotina ou a manutenção, toque em **Todos**, e cada pessoa do placar ganha os pontos inteiros. Ele fica ao lado das letras de cada pessoa na linha, na ficha e na janela **Quem fez?**. O **Desfazer** tira os pontos de todos. A IA do CorrerIA também marca com quem **todos**.
+- **Pontos para quem fizer** (na rotina e na manutenção) fica com o fundo e a letra dos outros campos, sem o dourado.
+- **Tela cheia › Tarefas do dia**: a busca fica sempre à vista no alto, acima do 25% · 50% · 75% · Tudo, e mostra um X só, para limpar.
+
 ## 1.143.0
 
 - Na **Tela cheia**, dentro do CorrerIA 1.73.0, um quadro pode vir em **cartões**: um por item, com o ícone, o número grande e o detalhe; no Ar-condicionado, o ícone do modo é animado (o floco gira no frio, a gota pulsa no seco). Em linhas, o quadro pode ter 2 ou 3 colunas.

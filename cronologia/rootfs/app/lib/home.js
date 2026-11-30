@@ -55,6 +55,10 @@ function rewardsUrl() {
 
 /** Feito em parte (1.91.0) and Concluir com uma parte (1.96.0): 25, 50 or 75%. */
 export const FRACS = [0.25, 0.5, 0.75];
+// 1.144.0 (o dono: "teria que ter um TODOS, pois os dois pontuaram"): quem fez "*" (ou "todos"): cada pessoa do placar
+// ganha os pontos inteiros (a primeira na chave do feito; as outras na chave com "|+N", que o Desfazer tira junto)
+export const TODOS = "*";
+const ehTodos = (who) => who === TODOS || foldText(who || "") === "todos";
 
 /** Concluir com uma parte (1.96.0): that part of the points of a routine. */
 const fracPoints = (points, frac) => (points > 0 ? Math.round(points * frac) : 0);
@@ -728,7 +732,7 @@ export class Home {
     }
     // Feito em parte: Desfazer of a part (the one before comes back) or of the rest (the parts come back)
     if (!done && c && (c.part || c.parts)) return this.partUndo(key, c);
-    const person = this.participant(who);
+    const person = this.quemFez(who);
     const o = done ? this.findOccurrence(key) : null;
     // the rest of a routine done in part: the points that are left, and the parts kept for Desfazer
     const pid = o && o.k.kind === "rotina" ? this.partId(o) : "";
@@ -738,8 +742,7 @@ export class Home {
     if (done) {
       this.clearAlert(key).catch(() => {});
       const points = o ? (frac ? fracPoints(o.k.points, frac) : partsRest(o.k.points, pc)) : 0;
-      if (points > 0 && person) this.store.addPoints({ key, who: person, points, title: frac ? `${o.raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${o.raw.summary} · o resto` : o.raw.summary, kind: o.k.kind });
-      else this.store.removePoints(key);
+      this.darPontos({ key, points, title: o ? (frac ? `${o.raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${o.raw.summary} · o resto` : o.raw.summary) : "", kind: o ? o.k.kind : kind }, who);
     } else this.store.removePoints(key);
     this.changed();
   }
@@ -766,8 +769,8 @@ export class Home {
     if (cur.done + frac > 0.99) return this.check(key, true, by, "rotina", who);
     const c = this.store.data.checks[key];
     if (c && !c.part) throw coded("invalid_format", "Essa rotina já está feita");
-    const person = this.participant(who);
-    const points = o.k.points > 0 && person ? Math.round(o.k.points * frac) : 0;
+    const person = this.quemFez(who);
+    const points = o.k.points > 0 && this.quemGanha(who).length ? Math.round(o.k.points * frac) : 0;
     const entry = `${key}|parte|${Date.now()}`;
     const pct = Math.round(frac * 100);
     const moving = !!o.k.after && !o.raw.rrule;
@@ -778,7 +781,7 @@ export class Home {
       const recreated = await this.moveRaw(o.cal, o.raw, toTomorrow(o.raw, new Date()));
       moved = { cal: o.cal, uid: o.raw.uid, start: o.raw.start, end: o.raw.end, day: ymd(new Date()), summary: o.raw.summary || "", ...(recreated ? { recreated: true } : {}) };
     }
-    if (points > 0) this.store.addPoints({ key: entry, who: person, points, title: `${o.raw.summary} · ${pct}%`, kind: "rotina" });
+    if (points > 0) this.darPontos({ key: entry, points, title: `${o.raw.summary} · ${pct}%`, kind: "rotina" }, who);
     this.store.setParts(id, { list: [...cur.list, { frac, entry, by: person || who || by, points, at: new Date().toISOString() }] });
     this.store.setCheck(key, { by: person || who || by, kind: "rotina", part: { frac, entry, id }, ...(moved ? { moved } : {}) });
     this.log.info(`Rotina feita em parte (${pct}%): ${o.raw.summary} (${person || who || by}); o resto amanhã`);
@@ -891,6 +894,34 @@ export class Home {
     const st = scoreSettings(this.store.data.app);
     if (!st.enabled || !name) return "";
     return st.participants.find((p) => foldText(p) === foldText(name) || foldText(p).split(" ")[0] === foldText(name).split(" ")[0]) || "";
+  }
+
+  /** 1.144.0: who gets the points of a done: the participant, or (Todos) every participant on the placar. */
+  quemGanha(who) {
+    if (!ehTodos(who)) {
+      const p = this.participant(who);
+      return p ? [p] : [];
+    }
+    const st = scoreSettings(this.store.data.app);
+    return st.enabled ? [...st.participants] : [];
+  }
+
+  /** Who did it, as the check keeps it: the participant, «Todos», or "" (then the name of who marked it). */
+  quemFez(who) {
+    return ehTodos(who) ? "Todos" : this.participant(who);
+  }
+
+  /**
+   * The points of a done (`e`: key, points, title, kind): to who did it, or (Todos) to each participant, the whole
+   * points each (the first on the key, the others on "key|+N"). Nobody or no points: the points of that key go.
+   */
+  darPontos(e, who) {
+    const quem = e.points > 0 ? this.quemGanha(who) : [];
+    // what a done of before gave to others (a Todos marked again by one person) goes
+    this.store.removeExtras(e.key);
+    if (!quem.length) return this.store.removePoints(e.key) && false;
+    quem.forEach((p, i) => this.store.addPoints({ ...e, key: i ? `${e.key}|+${i}` : e.key, who: p }));
+    return true;
   }
 
   /** Gives a point entry to someone else ("Foi a Aurora"). */
@@ -1068,15 +1099,15 @@ export class Home {
       await this.recreate(cal, raw, event);
     } else throw coded("not_supported", "Esse calendário não deixa mudar eventos");
     // points: one entry per maintenance done (the event moves, so the key carries the day)
-    const person = this.participant(who);
+    const person = this.quemFez(who);
     // the local day (after 21:00 here the UTC date is already tomorrow)
     const key = `maint|${cal}|${uid}|${ymd(new Date())}`;
-    if (k.points > 0 && person) this.store.addPoints({ key, who: person, points: k.points, title: raw.summary, kind: "manutencao" });
+    const deu = k.points > 0 && this.quemGanha(who).length > 0 && this.darPontos({ key, points: k.points, title: raw.summary, kind: "manutencao" }, who);
     if (feat & F.UPDATE) this.undo.set(`${cal}|${uid}`, { ...this.undo.get(`${cal}|${uid}`), key });
     this.log.info(`Manutenção feita: ${raw.summary} (${person || who || by}); próxima em ${event.start.slice(0, 10)}`);
     this.refreshCalendar(cal);
     this.changed();
-    return { moved: true, next: event.start.slice(0, 10), undo: !!(feat & F.UPDATE), key: k.points > 0 && person ? key : null };
+    return { moved: true, next: event.start.slice(0, 10), undo: !!(feat & F.UPDATE), key: deu ? key : null };
   }
 
   /**
@@ -1158,15 +1189,14 @@ export class Home {
       await this.recreate(cal, raw, event);
       recreated = true;
     } else throw coded("not_supported", "Esse calendário não deixa mudar eventos");
-    const person = this.participant(who);
+    const person = this.quemFez(who);
     // the rest of one done in part: the points that are left; the parts kept for Desfazer
     const pid = this.partId(o);
     const pc = this.store.data.parts[pid];
     this.store.setCheck(key, { by: person || who || by, kind: "rotina", ...(frac ? { frac } : {}), moved: { cal, uid: raw.uid, start: raw.start, end: raw.end, day: ymd(today), summary: raw.summary || "", ...(recreated ? { recreated: true } : {}) }, ...(pc ? { parts: { ...pc, id: pid } } : {}) });
     if (pc) this.store.setParts(pid, null);
     const points = frac ? fracPoints(k.points, frac) : partsRest(k.points, pc);
-    if (points > 0 && person) this.store.addPoints({ key, who: person, points, title: frac ? `${raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${raw.summary} · o resto` : raw.summary, kind: "rotina" });
-    else this.store.removePoints(key);
+    this.darPontos({ key, points, title: frac ? `${raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${raw.summary} · o resto` : raw.summary, kind: "rotina" }, who);
     this.log.info(`Rotina feita: ${raw.summary} (${person || who || by}); volta em ${event.start.slice(0, 10)}`);
     this.refreshCalendar(cal);
     this.changed();
