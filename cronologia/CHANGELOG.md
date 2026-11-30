@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.145.1
+
+- No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.
+
 ## 1.145.0
 
 - **Tela cheia dentro do CorrerIA** (com o CorrerIA 1.76.0): o painel vira nove blocos, três colunas com o de cima, o do meio e o de baixo. **A seguir**, **Depois**, **Tarefas do dia**, a folha do MemorIA e o **Placar** vão para o bloco que você escolher lá, e cada bloco troca de quadro no seu tempo. De início fica tudo como estava.

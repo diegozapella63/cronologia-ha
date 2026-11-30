@@ -522,36 +522,34 @@ dialog.ss-wrap::backdrop{background:transparent}
   }
 
   /* 1.96.0: barras de rolagem finas e arredondadas, sem as setas (no Windows, o Chrome desenhava as antigas, com as
-     setas). Onde há ::-webkit-scrollbar (Chrome, Edge, Safari), ele; no Firefox, a fina dele. Nada de scrollbar-width
-     nos elementos: no Chrome, ele passa por cima destas. */
-  @supports selector(::-webkit-scrollbar) {
-    ::-webkit-scrollbar {
+     setas). 1.145.1 (o dono: "esses scrolls dos apps são muito feios, não tem como melhorar?"; o PADROES.md, «Rolagem
+     fina»): a mesma regra de todos os apps: só no computador (o mouse; no celular, a do aparelho), a barra na cor do
+     texto bem clara (currentColor), sem mudar ao passar o mouse. Onde há ::-webkit-scrollbar (Chrome, Edge, Safari),
+     ele; no Firefox, a fina dele. Nada de scrollbar-width nos elementos: no Chrome, ele passa por cima destas e as setas
+     voltam. O que rola sem barra de propósito (a Tela cheia, as abas, a linha do dia) continua sem ela. */
+  @media (hover: hover) and (pointer: fine) {
+    *::-webkit-scrollbar {
       width: 10px;
       height: 10px;
     }
-    ::-webkit-scrollbar-track,
-    ::-webkit-scrollbar-corner {
+    *::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-corner {
       background: transparent;
     }
-    ::-webkit-scrollbar-thumb {
-      background: color-mix(in srgb, var(--rv-muted) 40%, transparent);
+    *::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, currentColor 22%, transparent);
       border: 3px solid transparent;
-      border-radius: 10px;
+      border-radius: 99px;
       background-clip: padding-box;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background-color: color-mix(in srgb, var(--rv-muted) 70%, transparent);
-    }
-    ::-webkit-scrollbar-button {
+    *::-webkit-scrollbar-button {
       display: none;
-      width: 0;
-      height: 0;
     }
-  }
-  @supports not selector(::-webkit-scrollbar) {
-    * {
-      scrollbar-width: thin;
-      scrollbar-color: color-mix(in srgb, var(--rv-muted) 45%, transparent) transparent;
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent;
+      }
     }
   }
 

@@ -30,6 +30,17 @@
         font: 600 15px system-ui, sans-serif;
         color: #8fa5ab;
       }
+      /* 1.145.1 (o PADROES.md, «Rolagem fina»): no computador, a rolagem fina também no documento (as caixas de
+         seleção abrem aqui, fora do app); no celular, a do aparelho */
+      @media (hover: hover) and (pointer: fine) {
+        *::-webkit-scrollbar { width: 10px; height: 10px; }
+        *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+        *::-webkit-scrollbar-thumb { background: color-mix(in srgb, currentColor 22%, transparent); border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; }
+        *::-webkit-scrollbar-button { display: none; }
+        @supports not selector(::-webkit-scrollbar) {
+          * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent; }
+        }
+      }
     </style>
   </head>
   <body>
