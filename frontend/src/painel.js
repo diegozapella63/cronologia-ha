@@ -201,6 +201,19 @@ export function whatAt(list) {
 
 /** 1.142.0: the icon of each part of a line of the Quadro (the CorrerIA says the kind, never the icon). */
 export const PARTE_IC = { temperatura: "thermometer", umidade: "droplet" };
+/**
+ * 1.143.0 (o dono: "na parte de quadros temos que ter a opção de indicar se queremos em forma de linha (e a quantidade de
+ * colunas) ou em forma animada"): the icon of each kind of card (the CorrerIA 1.73.0 says the kind: of the line, cartao.ic, or
+ * of the quadro, ic). The same list of the CARTAO_IC of the CorrerIA.
+ */
+export const CARTAO_IC = {
+  frio: "snowflake", calor: "sun", seco: "droplet", vento: "wind", auto: "repeat", ligado: "wind", temperatura: "thermometer", umidade: "droplet",
+  luz: "lightbulb", porta: "door-open", trava: "lock", bateria: "battery", tocando: "tv", sem_sinal: "wifi-off", atualizar: "repeat",
+  combustivel: "fuel", dinheiro: "wallet", entrada: "trending-up", saida: "trending-down", energia: "zap", sensor: "activity",
+  remedio: "pill", rotina: "spray-can", conta: "receipt", manutencao: "wrench", evento: "calendar", tarefa: "list-checks", lista: "list-checks",
+  compras: "shopping-cart", repor: "repeat", consumivel: "package", garantia: "shield", fatura: "mail", aviso: "triangle-alert", beneficio: "gift",
+  oportunidade: "trending-up", saldo: "wallet", bloco: "notebook-pen", serie: "tv", filme: "clapperboard", jogo: "gamepad-2", livro: "book-open",
+};
 
 /**
  * 1.121.0: what the CorrerIA sends for the Quadro de sensores, cleaned (only text, a few lines): null when there is
@@ -233,10 +246,30 @@ export function cleanQuadro(q) {
       ),
       // 1.124.0: the number of the bar (W of the energy, or the same unit in a list of the person)
       ...(typeof l.n === "number" && Number.isFinite(l.n) && l.n >= 0 && l.destaque !== true ? { n: l.n } : {}),
+      // 1.143.0: the late one in red; the card of the line (cartao: its icon, the big text, the mode, the small text)
+      ...(l.tom === "atrasado" || l.tom === "hoje" ? { tom: l.tom } : {}),
+      ...((c) => (c ? { cartao: c } : {}))(cleanCartao(l.cartao, txt)),
     }))
     .filter((l) => l.nome || l.valor);
   if (!titulo || !linhas.length) return null;
-  return { titulo, linhas, n, de, ...(tempo ? { tempo } : {}) };
+  // 1.143.0: how to show (estilo: cartoes; nothing, the lines of always), the columns (1 to 3) and the icon of the quadro
+  const forma = {
+    ...(q.estilo === "cartoes" ? { estilo: "cartoes", ...(CARTAO_IC[q.ic] ? { ic: q.ic } : {}) } : {}),
+    ...(Number.isInteger(q.colunas) && q.colunas >= 1 && q.colunas <= 3 ? { colunas: q.colunas } : {}),
+  };
+  return { titulo, linhas, n, de, ...(tempo ? { tempo } : {}), ...forma };
+}
+
+/** 1.143.0: the card of a line, cleaned: only the known icon and short texts; null without anything. */
+function cleanCartao(c, txt) {
+  if (!c || typeof c !== "object") return null;
+  const out = {
+    ...(CARTAO_IC[c.ic] ? { ic: c.ic } : {}),
+    ...(txt(c.titulo, 24) ? { titulo: txt(c.titulo, 24) } : {}),
+    ...(txt(c.grande, 16) ? { grande: txt(c.grande, 16) } : {}),
+    ...(txt(c.pequeno, 30) ? { pequeno: txt(c.pequeno, 30) } : {}),
+  };
+  return Object.keys(out).length ? out : null;
 }
 
 /**
@@ -519,10 +552,42 @@ export const PainelMixin = (Base) =>
         const cor = cores[k++ % cores.length];
         return html`<div class="pn-qd-bar"><dt>${l.nome}</dt><span class="pn-qd-t" aria-hidden="true"><span style="width:${Math.max(2, Math.round((l.n / max) * 100))}%;background:${cor}"></span></span><dd>${l.valor}</dd></div>`;
       };
+      // 1.143.0: in cards (estilo cartoes), each line a card; the lines of always, in 1 to 3 columns
+      const cols = q.colunas || (q.estilo === "cartoes" ? 2 : 1);
+      const corpo =
+        q.estilo === "cartoes"
+          ? this._pnCartoes(q, cols)
+          : html`<dl class=${["pn-qd", barras && "barras", cols > 1 && "cols"].filter(Boolean).join(" ")} style=${cols > 1 ? `--c:${cols}` : ""}>${q.linhas.map(linha)}</dl>`;
       return html`<div class="panel pn-quadro" id=${bloco === "meio" ? "quadro-meio" : "quadro"} role="group" aria-label=${q.titulo}>
-        ${this._panelHead("activity", "accent", q.titulo, "", { extra: this._pnNav(bloco, q) })}
-        <dl class="pn-qd ${barras ? "barras" : ""}">${q.linhas.map(linha)}</dl>
+        ${this._panelHead(q.estilo === "cartoes" && q.ic ? CARTAO_IC[q.ic] : "activity", "accent", q.titulo, "", { extra: this._pnNav(bloco, q) })}
+        ${corpo}
       </div>`;
+    }
+
+    /**
+     * 1.143.0 (o dono: "em forma animada… algo mais caprichado com o ar, o modo, a temperatura atual"): the cards of a quadro:
+     * the line in evidence on top (the summary), then one card per line: the icon (of the line or of the quadro), the name,
+     * the big text (the temperature, the battery; without it, a short valor), the mode and the small text. The cold, the wind
+     * and the auto spin slowly, the dry, the heat and the playing pulse (still with the reduced motion of the device).
+     */
+    _pnCartoes(q, cols) {
+      const resumo = q.linhas.filter((l) => l.destaque);
+      const um = (l) => {
+        const c = l.cartao || {};
+        const k = CARTAO_IC[c.ic] ? c.ic : q.ic || "sensor";
+        const curto = String(l.valor || "").length <= 10;
+        const grande = c.grande || (curto ? l.valor : "");
+        const pequeno = c.pequeno || (curto ? "" : l.valor);
+        return html`<div class="pn-card ic-${k} ${l.tom || ""}">
+          <span class="pn-card-ic" aria-hidden="true">${icon(CARTAO_IC[k] || "activity")}</span>
+          <span class="pn-card-n">${l.nome}</span>
+          ${grande ? html`<b class="pn-card-g">${grande}</b>` : nothing}
+          ${c.titulo ? html`<span class="pn-card-t">${c.titulo}</span>` : nothing}
+          ${pequeno ? html`<span class="pn-card-p">${pequeno}</span>` : nothing}
+        </div>`;
+      };
+      return html`${resumo.map((l) => html`<p class="pn-card-resumo"><span>${l.nome}</span><b>${l.valor}</b></p>`)}
+        <div class="pn-cards" style=${`--c:${cols}`}>${q.linhas.filter((l) => !l.destaque).map(um)}</div>`;
     }
 
     /**
@@ -1040,6 +1105,143 @@ export const painelStyles = css`
     height: 18px;
     color: var(--rv-accent);
     align-self: center;
+  }
+  /* 1.143.0 (o dono: "em forma de linha (e a quantidade de colunas) ou em forma animada"): as linhas em colunas e os cartões */
+  .pn-qd.cols {
+    grid-template-columns: repeat(var(--c, 1), minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .pn-qd.cols > div {
+    border-top: 0;
+    border-bottom: 1px solid var(--rv-line);
+  }
+  .pn-card-resumo {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 12px;
+    font-weight: 600;
+  }
+  .pn-card-resumo b {
+    font-family: var(--rv-font-c, inherit);
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--rv-accent);
+  }
+  .pn-cards {
+    display: grid;
+    grid-template-columns: repeat(var(--c, 2), minmax(0, 1fr));
+    gap: 12px;
+  }
+  .pn-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "ic n" "ic g" "ic t" "ic p";
+    column-gap: 14px;
+    align-items: center;
+    min-width: 0;
+    padding: 14px 16px;
+    border-radius: 16px;
+    border: 1px solid var(--rv-line);
+    background: color-mix(in srgb, var(--rv-text) 4%, transparent);
+  }
+  .pn-card-ic {
+    grid-area: ic;
+    align-self: start;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--rv-accent-soft);
+    color: var(--rv-accent);
+  }
+  .pn-card-ic .i {
+    width: 28px;
+    height: 28px;
+  }
+  .pn-card-n,
+  .pn-card-p {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--rv-muted);
+  }
+  .pn-card-n {
+    grid-area: n;
+    font-size: 15px;
+  }
+  .pn-card-p {
+    grid-area: p;
+    font-size: 14px;
+  }
+  .pn-card-g {
+    grid-area: g;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--rv-font-c, inherit);
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+  .pn-card-t {
+    grid-area: t;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .pn-card-t::first-letter {
+    text-transform: uppercase;
+  }
+  .pn-card.atrasado .pn-card-ic {
+    background: color-mix(in srgb, var(--rv-late, #e5484d) 16%, transparent);
+    color: var(--rv-late, #e5484d);
+  }
+  .pn-card.atrasado .pn-card-g {
+    color: var(--rv-late, #e5484d);
+  }
+  .pn-card.ic-frio .pn-card-ic {
+    background: color-mix(in srgb, #1c7ed6 16%, transparent);
+    color: #1c7ed6;
+  }
+  .pn-card.ic-calor .pn-card-ic {
+    background: color-mix(in srgb, #e8590c 16%, transparent);
+    color: #e8590c;
+  }
+  .pn-card.ic-seco .pn-card-ic {
+    background: color-mix(in srgb, #0c8599 16%, transparent);
+    color: #0c8599;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pn-card.ic-frio .pn-card-ic .i,
+    .pn-card.ic-vento .pn-card-ic .i,
+    .pn-card.ic-ligado .pn-card-ic .i,
+    .pn-card.ic-auto .pn-card-ic .i {
+      animation: pn-gira 8s linear infinite;
+    }
+    .pn-card.ic-vento .pn-card-ic .i {
+      animation-duration: 3s;
+    }
+    .pn-card.ic-seco .pn-card-ic .i,
+    .pn-card.ic-calor .pn-card-ic .i,
+    .pn-card.ic-tocando .pn-card-ic .i {
+      animation: pn-pulsa 2.4s ease-in-out infinite;
+    }
+  }
+  @keyframes pn-gira {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes pn-pulsa {
+    50% {
+      transform: scale(0.86);
+      opacity: 0.75;
+    }
   }
   /* 1.124.0: the bars (option 2 of the owner): the name, the bar and the value in one line */
   .pn-qd > .pn-qd-bar {

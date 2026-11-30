@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.143.0
+
+- Na **Tela cheia**, dentro do CorrerIA 1.73.0, um quadro pode vir em **cartões**: um por item, com o ícone, o número grande e o detalhe; no Ar-condicionado, o ícone do modo é animado (o floco gira no frio, a gota pulsa no seco). Em linhas, o quadro pode ter 2 ou 3 colunas.
+
 ## 1.142.1
 
 - Na **Tela cheia**, um quadro de baixo fechado (com a seta para o lado) fica só com o título, embaixo da coluna, e a lista de cima ganha o espaço. Antes ele continuava grande e parecia vazio. Um toque no título abre de novo.

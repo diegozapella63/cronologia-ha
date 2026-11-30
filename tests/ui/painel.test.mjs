@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf } from "../_lit.mjs";
-import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, BUSCA_MAX, PARTE_IC } from "../../frontend/src/painel.js";
+import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, BUSCA_MAX, PARTE_IC, CARTAO_IC } from "../../frontend/src/painel.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -283,6 +283,29 @@ describe("the panel on the screen", () => {
     assert.equal(PARTE_IC.temperatura, "thermometer");
     assert.equal(PARTE_IC.umidade, "droplet");
   });
+  it("1.143.0: the cards (estilo cartoes) with the icon of the mode, and the lines in columns", () => {
+    const app = new App();
+    app._embedChat = true;
+    const ar = cleanQuadro({ titulo: "Ar-condicionado", n: 1, de: 1, estilo: "cartoes", colunas: 2, ic: "ligado", linhas: [
+      { nome: "Ligados", valor: "2 de 3", destaque: true },
+      { nome: "Ar do quarto", valor: "esfriando · 23° · agora 25°", cartao: { ic: "frio", titulo: "esfriando", grande: "23°", pequeno: "agora 25°" } },
+      { nome: "Ar da sala", valor: "secando · 24°", cartao: { ic: "fogo", grande: "24°" } },
+    ] });
+    assert.deepEqual([ar.estilo, ar.colunas, ar.ic], ["cartoes", 2, "ligado"]);
+    assert.deepEqual(ar.linhas[2].cartao, { grande: "24°" }, "an icon it doesn't know: out (the one of the quadro instead)");
+    app._quadro = ar;
+    let h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    assert.match(h, /class="pn-card-resumo"><span>Ligados<\/span><b>2 de 3<\/b>/, "the summary on top");
+    assert.match(h, /class="pn-cards" style="--c:2"/);
+    assert.match(h, /class="pn-card ic-frio\s*"[\s\S]*?Ar do quarto[\s\S]*?class="pn-card-g">23°[\s\S]*?class="pn-card-t">esfriando[\s\S]*?class="pn-card-p">agora 25°/);
+    assert.match(h, /class="pn-card ic-ligado\s*"[\s\S]*?Ar da sala/, "without its icon: the one of the quadro");
+    assert.equal(CARTAO_IC.frio, "snowflake");
+    // the lines of always, in 2 columns; a short valor is the big one in a card
+    app._quadro = cleanQuadro({ titulo: "Luzes", colunas: 2, linhas: [{ nome: "Luz da sala", valor: "Sala" }, { nome: "Luz do quarto", valor: "Quarto" }] });
+    h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    assert.match(h, /class="pn-qd cols" style="--c:2"/);
+    assert.equal(cleanQuadro({ titulo: "X", colunas: 5, estilo: "animado", linhas: [{ nome: "a", valor: "1" }] }).estilo, undefined, "a style it doesn't know: the lines");
+  });
   it("1.124.0: the two blocks of the CorrerIA: the Placar on the left, a list with bars in the middle, the arrows", () => {
     const app = new App();
     app._embedChat = true;
@@ -336,7 +359,7 @@ describe("the panel on the screen", () => {
     assert.doesNotMatch(h, /pn-quadro/);
     app._blocos = cleanBlocos({ esquerda: { titulo: "Rede", linhas: [{ nome: "CPU", valor: "20%" }, { nome: "Porta", valor: "fechada" }] } });
     h = painel();
-    assert.match(h, /class="pn-qd "/, "without numbers, no bars");
+    assert.match(h, /class="pn-qd"/, "without numbers, no bars");
     assert.doesNotMatch(h, /pn-qd-t/);
     assert.equal(app._pnLista(null, "esquerda"), nothing);
     assert.equal(app._pnLista({ placar: true }, "esquerda"), nothing);
