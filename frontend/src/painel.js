@@ -1713,6 +1713,20 @@ export const painelStyles = css`
       overflow-y: auto;
       overscroll-behavior: contain;
     }
+    /* 1.142.1 (o dono, com o print do bloco do Tempo e do Ar-condicionado fechado: "os campos tempo e ar condicionado não
+       mostram nada"): fechado, o bloco de baixo fica só com o título, embaixo; sem a divisória, a lista de cima fica com o
+       espaço. Antes ele guardava a altura da divisória e parecia um cartão vazio. */
+    .painel .pn-col > .pn-split-h:has(+ .panel.fechada) {
+      display: none;
+    }
+    .painel .pn-col > .pn-split-h + .panel.fechada {
+      margin-top: auto;
+    }
+    .painel .pn-col.alto > .pn-split-h + .panel.fechada {
+      flex: none;
+      min-height: 0;
+      overflow: visible;
+    }
   }
   /* 1.135.0 (o dono: "os botões no modo Full screen devem ter label e devem estar alinhados lá na direita"): o relógio e os
      botões juntos na direita; os botões com o nome, como o Conversar e o Falar do computador */
