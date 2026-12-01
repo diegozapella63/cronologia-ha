@@ -48,11 +48,11 @@ async def main():
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(800)
         today = a.locator(".score-today")
         row = today.locator(".chore", has_text="Arrumar a cama")
-        check([t.strip() for t in await row.locator(".qw-btn").all_inner_texts()] == ["D", "A"], "open: D and A on the right, as on the start screen")
+        check([t.strip() for t in await row.locator(".qw-btn:not(.todos)").all_inner_texts()] == ["D", "A"], "open: D and A on the right, as on the start screen")
         check("+10" in await row.locator(".pts-inline").inner_text(), "the points move next to the text")
         mrow = today.locator(".chore.maint-score").first
         if await mrow.count():
-            check(await mrow.locator(".qw-btn").count() == 2 and await mrow.locator(".btn-pts").count() == 0, "maintenance: the initials too")
+            check(await mrow.locator(".qw-btn:not(.todos)").count() == 2 and await mrow.locator(".btn-pts").count() == 0, "maintenance: the initials too")
         await row.scroll_into_view_if_needed(); await A.screenshot(path=f"{SP}/shots/crts-open.png")
         await row.locator(".qw-btn[aria-label^='Aurora']").click()
         await wait_for(lambda: bed() and bed()[0]["who"] == "Aurora", "one tap: Aurora gets the points")

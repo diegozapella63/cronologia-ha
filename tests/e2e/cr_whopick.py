@@ -73,8 +73,8 @@ async def main():
         await a.locator(".tab", has_text="Agora").click(); await A.wait_for_timeout(500)
 
         # the row shows the initials: one tap marks it done by that person, no other screen
-        qw = row.locator(".qwho .qw-btn")
-        check([t.strip() for t in await qw.all_inner_texts()] == ["D", "A"], "card: D and A on the row")
+        qw = row.locator(".qwho .qw-btn:not(.todos)")  # 1.144.0: Todos is a button of its own, after the initials
+        check([t.strip() for t in await qw.all_inner_texts()] == ["D", "A"] and await row.locator(".qwho .qw-btn.todos").count() == 1, "card: D and A on the row, and Todos (1.144.0)")
         check("+10" in await row.locator("small").inner_text(), "the points move next to the text")
         await A.screenshot(path=f"{SP}/shots/crw-card.png")
         await row.locator(".qw-btn[aria-label^='Aurora']").click(); await A.wait_for_timeout(300)
@@ -89,7 +89,7 @@ async def main():
         await a.locator(".panel.chores .chore", has_text="Arrumar a cama").locator(".chore-tx").click(); await A.wait_for_timeout(400)
         act = sheet.locator(".who-act")
         check(await act.count() == 1 and await sheet.locator(".kind-act").count() == 0, "sheet: Quem fez? buttons instead of Feito")
-        check([t.strip() for t in await act.locator(".who-btn b").all_inner_texts()] == ["Davi", "Aurora"] and "+10" in await act.inner_text(), "Davi and Aurora, with the points")
+        check([t.strip() for t in await act.locator(".who-btn:not(.todos) b").all_inner_texts()] == ["Davi", "Aurora"] and "+10" in await act.inner_text(), "Davi and Aurora, with the points")
         await A.screenshot(path=f"{SP}/shots/crw-sheet.png")
         await act.locator(".who-btn", has_text="Aurora").click()
         await wait_for(lambda: mine("Aurora"), "one tap: done by Aurora")

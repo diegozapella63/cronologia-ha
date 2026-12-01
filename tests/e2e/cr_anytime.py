@@ -62,7 +62,7 @@ async def main():
         txt = await sheet.inner_text()
         check("Qualquer hora" in txt and "Lavar a louça" in txt, "tap: the day's list opens")
         row = sheet.locator(".chore", has_text="Lavar a louça")
-        check(await row.locator(".qw-btn").count() == 2, "with Marcar por outras pessoas: D and A on the row")
+        check(await row.locator(".qw-btn:not(.todos)").count() == 2, "with Marcar por outras pessoas: D and A on the row")
         await pg.screenshot(path=f"{SP}/shots/crq-sheet.png")
         await row.locator(".qw-btn[aria-label^='Aurora']").click()
         await wait_for(lambda: any(c.get("by") == "Aurora" for c in stored().get("checks", {}).values()), "one tap: done by Aurora")
@@ -94,7 +94,7 @@ async def main():
         later = [t for d, t in first_tomorrow if d > 0]
         check(first_tomorrow and all("Trocar o filtro" in t or "ar-condicionado" in t or "Dedetiza" in t for t in later), f"routines only on today; ahead, only maintenance (can be done early) ({[t[:30] for t in later]})")
         regar = a.locator(".panel.agenda .ev-line", has_text="Regar as plantas").first
-        check(await regar.locator(".qw-btn").count() == 2, "Regar as plantas: D and A on the right")
+        check(await regar.locator(".qw-btn:not(.todos)").count() == 2, "Regar as plantas: D and A on the right")
         await pg.screenshot(path=f"{SP}/shots/crq-lista.png")
         await regar.locator(".qw-btn[aria-label^='Aurora']").click()
         await wait_for(lambda: sum(1 for c in stored().get("checks", {}).values() if c.get("by") == "Aurora") >= 2, "one tap in the list: done by Aurora")

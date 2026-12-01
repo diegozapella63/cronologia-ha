@@ -115,7 +115,7 @@ async def main():
         check(await a.locator(".score-today .chore", has_text="ficou de ontem").count() >= 1, "yesterday's open chores can still be marked")
         # mark a chore: dev session has no HA user -> asks who did it
         await a.locator(".score-today .chore", has_text="Tirar o lixo").filter(has_not_text="ontem").locator(".chk").click(); await A.wait_for_timeout(300)
-        check(await a.locator(".sheet .who-btn").count() == 2 and "+10 pontos" in await a.locator(".sheet").inner_text(), "unknown user: asks who did it (+10)")
+        check(await a.locator(".sheet .who-btn:not(.todos)").count() == 2 and await a.locator(".sheet .who-btn.todos").count() == 1 and "+10 pontos" in await a.locator(".sheet").inner_text(), "unknown user: asks who did it (+10), with Todos (1.144.0)")
         await a.locator(".sheet .who-btn", has_text="Aurora").click()
         await wait_for(lambda: any(e["who"] == "Aurora" and e["points"] == 10 for e in stored(data)["score"]["entries"]), "points saved for Aurora")
         async def aurora10(): return "10" in await bb.locator(".duel-side", has_text="Aurora").locator(".duel-pts").inner_text()
