@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.148.0
+
+- Na **Tela cheia** dentro do CorrerIA (1.84.0 ou mais novo), o **Acontecendo agora** pode ir para um bloco só dele, separado do **A seguir**. O bloco aparece só quando há algo acontecendo. Sem ele num bloco, o A seguir continua com o Acontecendo agora em cima, como antes.
+
 ## 1.147.1
 
 - Na **Conversa**, a foto do **Tirar foto** do clipe fica na conversa depois do **Pronto**. Antes, a conversa fechava junto com a câmera e a foto se perdia.

@@ -342,9 +342,12 @@ describe("Recompensas: the tab", () => {
     assert.match(comp, /rank-row/, "the ranking also with two people");
     assert.doesNotMatch(comp, /duel|board-foot/);
     const app = new App({ full: true });
-    assert.deepEqual(app._fixosTem(), { aseguir: true, depois: true, tarefasdia: true, folha: false, placar: true }, "1.145.0: the sheet only with one now");
+    // 1.148.0: the Acontecendo agora only with something going on (before the panel is drawn: nothing)
+    assert.deepEqual(app._fixosTem(), { agora: false, aseguir: true, depois: true, tarefasdia: true, folha: false, placar: true }, "1.145.0: the sheet only with one now");
     app._folhaTem = true; // 1.146.1: never _memoTem, the method of memoria-card.js
     assert.equal(app._fixosTem().folha, true);
+    app._pnAgoraTem = true;
+    assert.equal(app._fixosTem().agora, true);
   });
 });
 

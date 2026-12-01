@@ -422,6 +422,53 @@ describe("the panel on the screen", () => {
     assert.deepEqual(Object.keys(b).filter((k) => k !== "nove"), ["esq_cima", "esq_meio", "esq_baixo", "meio_cima", "meio_meio", "meio_baixo", "dir_cima", "dir_meio", "dir_baixo"]);
     assert.equal(b.dir_baixo, null);
   });
+  it("1.148.0: the Acontecendo agora alone in a block (the CorrerIA 1.84.0); the A seguir with it only when it is not in view", () => {
+    // o dono, com o print do A seguir: "separar o agora e o depois em itens separados para ser adicionado em diferentes quadros"
+    assert.deepEqual(cleanQuadro({ fixo: "agora", titulo: "Acontecendo agora" }), { fixo: "agora", titulo: "Acontecendo agora", n: 1, de: 1 });
+    const app = new App();
+    app._embedChat = true;
+    app._renderPlacarNow = () => nothing;
+    const painel = () => render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing, placar: nothing })).html;
+    const col = (h, nome) => {
+      const i = h.indexOf(`data-col="${nome}"`);
+      const fim = h.indexOf("data-col=", i + 10);
+      return h.slice(i, fim < 0 ? h.length : fim);
+    };
+    // 17:20: the Plantão (16:00–18:30) and the Gardenal (17:15) go on now; the A seguir is the Treino and the Dentista at 18:00
+    const base = { esq_cima: { fixo: "aseguir", titulo: "A seguir" }, esq_meio: { fixo: "depois", titulo: "Depois" }, meio_cima: { fixo: "tarefasdia", titulo: "Tarefas do dia" } };
+    app._blocos = cleanBlocos({ ...base, meio_meio: { fixo: "agora", titulo: "Acontecendo agora" } });
+    let h = painel();
+    const esq = col(h, "esquerda");
+    const meio = col(h, "meio");
+    assert.equal((h.match(/class="pn-now"/g) || []).length, 1, "once");
+    assert.doesNotMatch(esq, /pn-now|Acontecendo agora/, "the A seguir without it");
+    assert.match(esq, /class="hero-ev ticket many pn-hero"/);
+    assert.match(text(app._pnSlot("esq_cima", app._blocos.esq_cima, app._painelPlan(EVENTS), new Date(NOW), nothing, true)), /^A seguir/, "the A seguir first in its block");
+    assert.ok(meio.indexOf('id="acontecendo-agora"') > meio.indexOf("pn-tasks"), "in the block of the CorrerIA: under the Tarefas do dia");
+    assert.match(text(app._pnNow(app._painelPlan(EVENTS), new Date(NOW))), /Acontecendo agora\s*Plantão[\s\S]*Gardenal/);
+    assert.equal(app._fixosTem().agora, true, "the CorrerIA is told it has something to show");
+    // the CorrerIA of before (no agora), or the Acontecendo agora off there: the A seguir with it on top, as it was
+    app._blocos = cleanBlocos(base);
+    h = painel();
+    const esq2 = col(h, "esquerda");
+    assert.ok(esq2.indexOf("pn-now") >= 0 && esq2.indexOf("pn-now") < esq2.indexOf("pn-hero"), "Acontecendo agora, then A seguir, in the same block");
+    assert.equal((h.match(/class="pn-now"/g) || []).length, 1);
+    // nothing going on now (15:00): the block of the Acontecendo agora with nothing, and the CorrerIA is told (it skips it)
+    app._now = at(2026, 11, 17, 15, 0).getTime();
+    app._blocos = cleanBlocos({ ...base, meio_meio: { fixo: "agora", titulo: "Acontecendo agora" } });
+    h = painel();
+    assert.doesNotMatch(h, /pn-now/);
+    assert.equal(app._pnSlot("meio_meio", app._blocos.meio_meio, app._painelPlan(EVENTS), new Date(app._now), nothing, true), nothing);
+    assert.match(col(h, "esquerda"), /Nada mais com horário hoje|class="hero-ev ticket/, "the A seguir of always");
+    assert.equal(app._pnAgoraTem, false);
+    assert.equal(app._fixosTem().agora, false);
+    // the nine blocks off in the CorrerIA (the panel of always, without it): the two together, as they were
+    app._now = NOW.getTime();
+    app._blocos = null;
+    h = painel();
+    const esq3 = col(h, "esquerda");
+    assert.ok(esq3.indexOf("pn-now") >= 0 && esq3.indexOf("pn-now") < esq3.indexOf("pn-hero"), "the panel of always");
+  });
   it("cleanQuadro and cleanBlocos: the Placar as a page, the number of the bars (1.124.0)", () => {
     assert.deepEqual(cleanQuadro({ placar: true, n: 2, de: 3 }), { placar: true, titulo: "Placar", n: 2, de: 3 });
     const q = cleanQuadro({ titulo: "E", linhas: [{ nome: "Agora", valor: "1", destaque: true, n: 9 }, { nome: "a", valor: "1", n: 3 }, { nome: "b", valor: "1", n: -1 }, { nome: "c", valor: "1", n: "4" }, { nome: "d", valor: "1", n: Infinity }] });

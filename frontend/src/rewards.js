@@ -391,9 +391,12 @@ export const RewardsMixin = (Base) =>
       </div>`;
     }
 
-    /** 1.145.0: which fixed lists of the panel have something to show now (the CorrerIA puts only those in its blocks). */
+    /**
+     * 1.145.0: which fixed lists of the panel have something to show now (the CorrerIA puts only those in its blocks).
+     * 1.148.0: the Acontecendo agora only with something going on now (_pnAgoraTem, of the last draw of the panel).
+     */
     _fixosTem() {
-      return { aseguir: true, depois: true, tarefasdia: true, folha: !!this._folhaTem, placar: this._placarAqui() };
+      return { agora: !!this._pnAgoraTem, aseguir: true, depois: true, tarefasdia: true, folha: !!this._folhaTem, placar: this._placarAqui() };
     }
 
     /** The Placar of the Tela cheia has something to show (1.124.0: the CorrerIA asks before putting it in a block). */

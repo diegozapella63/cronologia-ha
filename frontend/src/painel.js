@@ -314,7 +314,9 @@ export function cleanBlocos(b) {
  * seguir, Depois, Tarefas do dia, the sheet of the MemorIA and the Placar) is a list the CorrerIA puts in any of them.
  */
 export const BLOCOS9 = ["esq_cima", "esq_meio", "esq_baixo", "meio_cima", "meio_meio", "meio_baixo", "dir_cima", "dir_meio", "dir_baixo"];
-export const FIXOS = ["aseguir", "depois", "tarefasdia", "folha"];
+// 1.148.0 (o dono, com o print do A seguir: "separar o agora e o depois em itens separados para ser adicionado em diferentes
+// quadros"): o Acontecendo agora (agora) é um fixo à parte do A seguir (aseguir), no bloco que o CorrerIA 1.84.0 disser
+export const FIXOS = ["agora", "aseguir", "depois", "tarefasdia", "folha"];
 
 /**
  * 1.125.0: what the CorrerIA tells of a quick request ({enviando, texto, resposta, confirmar, erro}); the answer without
@@ -357,6 +359,8 @@ export const PainelMixin = (Base) =>
     _renderPainel({ head, events, memo, top = nothing, placar = nothing }) {
       const now = new Date(this._now);
       const p = this._painelPlan(events);
+      // 1.148.0: whether the Acontecendo agora has something to show (the _fixosTem of rewards.js, for the CorrerIA)
+      this._pnAgoraTem = p.current.length > 0;
       // 1.97.0: inside the CorrerIA, its Conversa open takes the place of the sheet (the rest stays where it was): an
       // empty column here, where the page around puts it (_tellChatSlot)
       const chat = !!(this._embedChat && this._conv && this._conv.aberta);
@@ -391,7 +395,10 @@ export const PainelMixin = (Base) =>
      */
     _renderPainel9({ head, p, now, memo, top, chat, tam, alto, tem }) {
       const B = this._blocos;
-      const slot = (k) => this._pnSlot(k, B[k], p, now, memo);
+      // 1.148.0: the Acontecendo agora in a block in view: the A seguir is only the A seguir (a CorrerIA of before, or the
+      // Acontecendo agora off there: the two together, as they were)
+      const aparte = BLOCOS9.some((k) => B[k] && B[k].fixo === "agora");
+      const slot = (k) => this._pnSlot(k, B[k], p, now, memo, aparte);
       const col = (c) => ["cima", "meio", "baixo"].map((r) => slot(`${c}_${r}`));
       const E = col("esq");
       const M = col("meio");
@@ -413,10 +420,14 @@ export const PainelMixin = (Base) =>
       </section>`;
     }
 
-    /** 1.145.0: what one of the nine blocks shows now: a fixed one of this app, the Placar or a list of the CorrerIA. */
-    _pnSlot(k, q, p, now, memo) {
+    /**
+     * 1.145.0: what one of the nine blocks shows now: a fixed one of this app, the Placar or a list of the CorrerIA.
+     * 1.148.0: agora, the Acontecendo agora alone (nothing going on: nothing, like the sheet); aparte, it is in a block in view.
+     */
+    _pnSlot(k, q, p, now, memo, aparte = false) {
       if (!q) return nothing;
-      if (q.fixo === "aseguir") return html`${this._pnNow(p, now)}${this._pnHero(p, now)}`;
+      if (q.fixo === "agora") return this._pnNow(p, now);
+      if (q.fixo === "aseguir") return aparte ? this._pnHero(p, now) : html`${this._pnNow(p, now)}${this._pnHero(p, now)}`;
       if (q.fixo === "depois") return this._pnLater(p, now);
       if (q.fixo === "tarefasdia") return this._pnTasks(p, now);
       if (q.fixo === "folha") return memo === nothing ? nothing : html`<div class="full-memo">${memo}</div>`;
@@ -685,7 +696,7 @@ export const PainelMixin = (Base) =>
       if (!p.current.length) return nothing;
       // 1.97.0: Acontecendo agora, the first thing (above A seguir), big, with the live dot and how much of it went by
       // 1.99.0: with its big round icon at the side (that pulses), like the clock of A seguir
-      return html`<div class="pn-now" role="group" aria-label="Acontecendo agora" style=${colorVars(this._pnColor(p.current[0]), this._dark)}>
+      return html`<div class="pn-now" role="group" aria-label="Acontecendo agora" id="acontecendo-agora" style=${colorVars(this._pnColor(p.current[0]), this._dark)}>
         <span class="pn-now-badge" aria-hidden="true">${icon("activity")}</span>
         <div class="pn-now-body">
           <div class="pn-now-head"><span class="overline">Acontecendo agora</span></div>
@@ -1895,7 +1906,8 @@ export const painelStyles = css`
       flex: none; /* 1.124.0: whole, also in the middle column (the Tarefas do dia give the room) */
     }
     .painel .pn-col > .panel:last-child,
-    .painel .pn-col > .hero-ev:last-child {
+    .painel .pn-col > .hero-ev:last-child,
+    .painel .pn-col > .pn-now:last-child {
       margin-bottom: 0;
     }
     /* 1.145.0: in the nine blocks, a list of the CorrerIA stays where its block is (the divider takes the one at the bottom
