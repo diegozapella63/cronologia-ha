@@ -4,10 +4,12 @@
 import "./_lit.mjs";
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { render, text, click, fire, labels } from "./_lit.mjs";
+import { render, text, click, fire, labels, controls } from "./_lit.mjs";
 import { renderChat, chatFiles, chatQuestions, CHAT_MAX_FILES } from "../frontend/src/chat.js";
 
 const { html, nothing } = await import("../frontend/vendor/lit-all.min.js");
+/** The aria-labels of the controls that answer to a click (labels() gives the visible text first). */
+const arias = (v) => controls(v).filter((c) => c.on.click).map((c) => c.aria);
 const icon = (n) => html`<svg data-ic=${n}></svg>`;
 
 // localStorage of the device, in memory
@@ -234,15 +236,18 @@ describe("chat: the window", () => {
     click(v, "Falar");
     assert.equal(c.got.mic, 1);
     v = c.draw({ voice: { ready: true, on: true } });
-    assert.ok(labels(v).includes("Pronto: enviar o que falei"));
+    // the buttons of the bar carry their name beside the icon (shown when the bar is wide, the PADROES.md): the visible text
+    // is the short one (Pronto, Cancelar) and the aria-label says what it does
+    assert.ok(arias(v).includes("Pronto: enviar o que falei"));
+    assert.ok(labels(v).includes("Pronto"));
     assert.match(render(v).html, /placeholder="Ouvindo…"/);
     assert.ok(!labels(v).includes("Anexar"), "listening: no clip");
     // listening, Cancelar in the place of the clip: the app stops the microphone and nothing is sent
-    assert.ok(labels(v).includes("Cancelar: não enviar o que falei"));
+    assert.ok(arias(v).includes("Cancelar: não enviar o que falei"));
     click(v, "Cancelar: não enviar o que falei");
     assert.deepEqual([c.got.micCancel, c.got.mic, c.got.sent], [1, 1, []]);
-    assert.ok(!labels(c.draw({ voice })).includes("Cancelar: não enviar o que falei"), "not listening: no Cancelar");
-    assert.ok(!labels(renderChat({ ...c.props, voice: { ready: true, on: true }, onMicCancel: undefined })).includes("Cancelar: não enviar o que falei"), "an app without the cancel: no button");
+    assert.ok(!arias(c.draw({ voice })).includes("Cancelar: não enviar o que falei"), "not listening: no Cancelar");
+    assert.ok(!arias(renderChat({ ...c.props, voice: { ready: true, on: true }, onMicCancel: undefined })).includes("Cancelar: não enviar o que falei"), "an app without the cancel: no button");
     v = c.draw({ voice, draft: "Quanto falta?" });
     assert.ok(!labels(v).includes("Falar"));
     fire(v, "Mensagem para a IA", "keydown", { key: "Enter", shiftKey: true });

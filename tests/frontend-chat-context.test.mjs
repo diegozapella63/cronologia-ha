@@ -3,7 +3,7 @@
 // GerencIA (they go apart), today's routines and doses, the unpaid bills, the scoreboard only when on, the pending
 // tasks of the ResolvIA (also without a deadline) and how many there are when a list is cut. And what the cards do.
 import "./_lit.mjs";
-import { describe, it, mock } from "node:test";
+import { describe, it, mock, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { fakeApi, hostOf, labels, click, fire, controls, render } from "./_lit.mjs";
 import { ChatMixin } from "../frontend/src/chat-panel.js";
@@ -261,6 +261,12 @@ describe("chat: sending and the cards", () => {
 });
 
 describe("chat: the microphone", () => {
+  // each test with its own conversation: the Node 25 or newer has a sessionStorage of its own, kept between the panels of
+  // the tests (the Node 22 of the GitHub has none, and each panel started empty)
+  beforeEach(() => {
+    const kept = {};
+    globalThis.sessionStorage = { getItem: (k) => (k in kept ? kept[k] : null), setItem: (k, v) => (kept[k] = v) };
+  });
   it("Pronto sends what was understood; too short or a failure says so", async () => {
     const api = fakeApi({ voiceText: () => ({ text: "o que tem hoje" }), call: () => ({ reply: "ok" }) });
     const p = new Panel({ api });
@@ -349,7 +355,9 @@ describe("chat: the button, the window and what is kept", () => {
     assert.equal(Object.assign(new Panel(), { _aiOn: () => true, _ai: null })._renderChatBtn(), nothing);
     assert.equal(Object.assign(new Panel(), { _aiOn: () => true, _ai: { ready: false } })._renderChatBtn(), nothing);
     const btn = p._renderChatBtn();
-    assert.deepEqual(labels(btn), ["Conversar com a IA"]);
+    // the round button with the name beside the icon (shown on a computer, the PADROES.md): «Conversar»; the aria-label says more
+    assert.deepEqual(labels(btn), ["Conversar"]);
+    assert.match(render(btn).html, /aria-label="Conversar com a IA"/);
     // on a computer (a mouse), the box takes the focus; on a phone the keyboard does not jump up
     const ta = { focused: 0, focus() { this.focused++; } };
     p.renderRoot = { querySelector: (q) => (q === ".chat-input textarea" ? ta : null) };

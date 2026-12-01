@@ -73,7 +73,9 @@ describe("Mais › Rotinas on vacation: the paused ones last, folded", () => {
   it("on vacation: the ones that come back after it in the section, the others in Pausadas (n), closed", () => {
     const app = new App({ home: { catalog: CATALOG }, app: AWAY });
     const t = text(app._renderCatalog());
-    assert.match(t, /Rotina da casa 3 Tirar o lixo .* Pausadas \(2\) Nova rotina/, "the section counts them all, the active one first, then the fold");
+    // 1.133.1 (the PADROES.md, «Nova coisa no fim da lista»): no Nova rotina at the end, the + of the bar creates it
+    assert.match(t, /Rotina da casa 3 Tirar o lixo .* Pausadas \(2\) Remédios/, "the section counts them all, the active one first, then the fold");
+    assert.doesNotMatch(t, /Nova rotina/);
     assert.doesNotMatch(t, /Regar as plantas|Varrer a varanda/, "closed: the paused ones are not shown");
     assert.match(t, /Manutenção da casa 1 Pausadas \(1\) Nova manutenção/, "a section with only paused ones: no 'Nenhuma' line");
     assert.doesNotMatch(t, /Nenhuma manutenção/);
@@ -85,7 +87,7 @@ describe("Mais › Rotinas on vacation: the paused ones last, folded", () => {
     const app = new App({ home: { catalog: CATALOG }, app: AWAY });
     click(app._renderCatalog(), "Pausadas (2)");
     const t = text(app._renderCatalog());
-    assert.match(t, /Pausadas \(2\) Regar as plantas .* Varrer a varanda .* Nova rotina/);
+    assert.match(t, /Pausadas \(2\) Regar as plantas .* Varrer a varanda .* Remédios/);
     assert.doesNotMatch(t, /Trocar o filtro/, "the fold of the maintenance stays closed");
     assert.match(render(app._renderCatalog()).html, /data-fold="cat-rotina" aria-expanded="true"/);
     click(app._renderCatalog(), "Pausadas (2)");
