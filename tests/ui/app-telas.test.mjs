@@ -112,6 +112,74 @@ describe("every button of every screen can be pressed", () => {
       assert.deepEqual(quebrados, [], "no press throws a broken-code error");
     });
   }
+
+  // the same inside each sheet: each button pressed from the sheet as it opens (prepara opens it again each time)
+  async function apertaTudo(app, onde, prepara) {
+    const quebrados = [];
+    const ver = () => {
+      app._sheet = null;
+      app._sair = false;
+      prepara();
+      return app._sheet ? controls(app.render()).filter((c) => c.on.click) : [];
+    };
+    const n = ver().length;
+    for (let i = 0; i < n; i++) {
+      const c = ver()[i];
+      if (!c) break;
+      const anota = (e) => {
+        if (QUEBRADO.test(String(e && e.message))) quebrados.push(`${onde} › ${c.text || c.aria}: ${e.message}`);
+      };
+      try {
+        const r = c.on.click({ preventDefault() {}, stopPropagation() {}, target: {}, currentTarget: {} });
+        if (r && typeof r.then === "function") r.catch(anota);
+        await Promise.race([r, new Promise((ok) => setTimeout(ok, 300))]);
+      } catch (e) {
+        anota(e);
+      }
+      desenha(app, `${onde} after «${c.text || c.aria}»`);
+    }
+    return { n, quebrados };
+  }
+
+  it("each sheet: every button pressed, from the sheet as it opens", async () => {
+    globalThis.innerWidth = 390;
+    const app = await abrir();
+    const casos = [
+      ["new event", () => ((app._path = ""), app._openForm({}))],
+      ...["remedio", "conta", "rotina", "manutencao"].map((kind) => [`new ${kind}`, () => ((app._path = ""), app._openKindForm({ kind }))]),
+      ["Ler com IA", () => ((app._path = ""), app._openImport("pick"))],
+      ["export", () => app._openSheet("export", { cals: app._visible().map((c) => c.id), range: "12m" })],
+      ["order of the cards", () => app._openSheet("nowcards")],
+      ["backups", () => ((app._path = "/config/dados"), app._openSheet("backups", {}))],
+      ["versions", () => ((app._path = "/config/dados"), app._openSheet("versions", { list: null, error: null }))],
+      ["maintenance", () => app._openSheet("maint", {})],
+      ["extra points", () => ((app._path = "/recompensas"), app._openSheet("extra", { who: "", points: 10, title: "" }))],
+      ["demerit", () => ((app._path = "/mais/recompensas"), app._openSheet("demerit", { id: null, title: "", points: 5, mode: "add" }))],
+      ["bring tasks", () => ((app._path = "/mais/rotinas"), app._openSheet("bring", { step: "pick", listId: null, preview: null, chosen: [], cal: app._kindCal("rotina"), error: null, busy: false }))],
+    ];
+    // and the sheet of events of each kind that the MockApi has, with their edit forms
+    const agora = new Date();
+    const de = new Date(agora.getFullYear(), agora.getMonth() - 1, 1), ate = new Date(agora.getFullYear(), agora.getMonth() + 2, 1);
+    app._store.ensure(de, ate);
+    for (let i = 0; i < 50 && !app._store.query(de, ate).length; i++) await new Promise((r) => setTimeout(r, 20));
+    const vistos = new Set();
+    for (const e of app._store.query(de, ate)) {
+      const tipo = String((e.description || "").match(/#[a-zçã]+/i) || "simples");
+      if (vistos.has(tipo) || e.gerencia || e.movedDone) continue;
+      vistos.add(tipo);
+      casos.push([`the sheet of ${tipo}`, () => ((app._path = "/calendario"), app._openEvent(e))]);
+    }
+    let total = 0;
+    const quebrados = [];
+    for (const [onde, prepara] of casos) {
+      const r = await apertaTudo(app, onde, prepara);
+      total += r.n;
+      quebrados.push(...r.quebrados);
+    }
+    await new Promise((ok) => setTimeout(ok, 500));
+    assert.ok(total > 100, `many buttons pressed inside the sheets (${total})`);
+    assert.deepEqual(quebrados, [], "no press inside a sheet throws a broken-code error");
+  });
 });
 
 describe("the sheets that create things, drawn again and again", () => {
