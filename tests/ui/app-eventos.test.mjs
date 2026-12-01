@@ -179,7 +179,7 @@ describe("every field of every screen and sheet: typing, choosing, the keys, the
       ["new event", () => app._openForm({})],
       ...["remedio", "conta", "rotina", "manutencao"].map((kind) => [`new ${kind}`, () => app._openKindForm({ kind })]),
       ["Ler com IA", () => app._openImport("pick")],
-      ["Colar mensagem", () => app._openImport("paste")],
+      ["Colar mensagem", () => app._openImport("text")],
       ["export", () => app._openSheet("export", { cals: app._visible().map((c) => c.id), range: "12m" })],
       ["order of the cards", () => app._openSheet("nowcards")],
       ["extra points", () => ((app._path = "/recompensas"), app._openSheet("extra", { who: "", points: 10, title: "" }))],
