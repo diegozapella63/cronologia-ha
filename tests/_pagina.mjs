@@ -73,8 +73,10 @@ function lerComposto(s, i) {
         arg = s.slice(i + 1, j);
         i = j + 1;
       }
-      if (!["not", "is", "scope", "checked", "disabled"].includes(p)) throw new Error(`:${p} a página de mentira não entende`);
-      comp.pseudos.push({ p, lista: arg != null ? compilar(arg) : null });
+      if (!["not", "is", "has", "scope", "checked", "disabled"].includes(p)) throw new Error(`:${p} a página de mentira não entende`);
+      // :has(> .filho) e :has(.neto): cada parte, só os filhos ou todos os de dentro
+      const lista = arg == null ? null : p === "has" ? dividir(arg).map((x) => ({ filho: x[0] === ">", l: compilar(x.replace(/^>\s*/, "")) })) : compilar(arg);
+      comp.pseudos.push({ p, lista });
     } else break;
   }
   return [comp, i];
@@ -122,6 +124,7 @@ function casaComposto(el, c, escopo) {
     if (p === "not" && casaLista(el, lista, escopo)) return false;
     if (p === "is" && !casaLista(el, lista, escopo)) return false;
     if (p === "scope" && el !== escopo) return false;
+    if (p === "has" && !lista.some(({ filho, l }) => (filho ? el.children : el._todos).some((c) => casaLista(c, l, c)))) return false;
     if (p === "checked" && !el.checked) return false;
     if (p === "disabled" && !el.disabled) return false;
   }
@@ -530,6 +533,16 @@ class Elemento extends No {
   scrollIntoView(o) {
     this.rolou = o === undefined ? true : o;
   }
+  /** A rolagem de dentro (scrollTo e scrollBy, com números ou {left, top}). */
+  scrollTo(a, b) {
+    const o = a && typeof a === "object" ? a : { left: a, top: b };
+    if (o.left != null) this.scrollLeft = o.left;
+    if (o.top != null) this.scrollTop = o.top;
+  }
+  scrollBy(a, b) {
+    const o = a && typeof a === "object" ? a : { left: a, top: b };
+    this.scrollTo({ left: (this.scrollLeft || 0) + (o.left || 0), top: (this.scrollTop || 0) + (o.top || 0) });
+  }
 }
 
 /** O elemento com o foco visto de uma raiz: o host do Shadow DOM, na raiz de fora. */
@@ -718,6 +731,7 @@ export function novaPagina({ computador = true, celular = false } = {}) {
     CustomEvent: CustomEvento,
     MutationObserver: Observador,
     getComputedStyle: estiloDe,
+    matchMedia: (q) => win.matchMedia(q),
     requestAnimationFrame: (fn) => fila.push(fn),
   });
   globalThis.customElements ??= { define() {}, get() {} };
