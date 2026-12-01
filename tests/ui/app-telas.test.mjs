@@ -82,4 +82,91 @@ describe("the sheets that create things, drawn again and again", () => {
     assert.ok(app._sheet, "the Ler com IA opened");
     desenha(app, "Ler com IA");
   });
+
+  // the other sheets, opened with what the screen gives them (the same calls as the buttons)
+  it("export, the order of the cards, backups, versions, all the maintenance, an extra, a demerit, bring tasks", async () => {
+    const app = await abrir();
+    const abre = (nome, data, onde = "") => {
+      app._sheet = null;
+      app._path = onde;
+      app._openSheet(nome, data);
+      assert.ok(app._sheet, `${nome}: the sheet opened`);
+      desenha(app, nome);
+    };
+    abre("export", { cals: app._visible().map((c) => c.id), range: "12m" });
+    abre("nowcards");
+    abre("backups", {}, "/config/dados");
+    abre("versions", { list: null, error: null }, "/config/dados");
+    abre("maint", {});
+    abre("extra", { who: "", points: 10, title: "" }, "/recompensas");
+    abre("demerit", { id: null, title: "", points: 5, mode: "add" }, "/mais/recompensas");
+    abre("bring", { step: "pick", listId: null, preview: null, chosen: [], cal: app._kindCal("rotina"), error: null, busy: false }, "/mais/rotinas");
+  });
+});
+
+describe("the calendar in each mode and the Conversa, drawn again and again", () => {
+  for (const largura of [390, 1280]) {
+    it(`Mês, Semana, 3 dias, Dia and Lista, ${largura} px`, async () => {
+      globalThis.innerWidth = largura;
+      const app = await abrir();
+      app._path = "/calendario";
+      for (const modo of ["mes", "semana", "3dias", "dia", "lista"]) {
+        app._setMode(modo);
+        // the events come from the MockApi a moment after the first draw (the range of the mode)
+        desenha(app, `calendar ${modo}`);
+        await new Promise((r) => setTimeout(r, 30));
+        const html = desenha(app, `calendar ${modo}, with its events`);
+        assert.ok(html.length > 1000, `${modo}: drawn`);
+      }
+      // the sheet of an event that is there: a plain one and one of each model the MockApi has (a medicine, a routine…)
+      const agora = new Date();
+      const de = new Date(agora.getFullYear(), agora.getMonth() - 1, 1), ate = new Date(agora.getFullYear(), agora.getMonth() + 2, 1);
+      app._store.ensure(de, ate);
+      for (let i = 0; i < 50 && !app._store.query(de, ate).length; i++) await new Promise((r) => setTimeout(r, 20));
+      const evs = app._store.query(de, ate);
+      assert.ok(evs.length > 0, "the MockApi has events in these months");
+      const vistos = new Set();
+      for (const e of evs) {
+        const tipo = String((e.description || "").match(/#[a-zçã]+/i) || "simples");
+        if (vistos.has(tipo) || e.gerencia || e.movedDone) continue;
+        vistos.add(tipo);
+        app._sheet = null;
+        app._openEvent(e);
+        if (app._sheet) desenha(app, `the sheet of ${e.summary} (${tipo})`);
+        // and its edit form: a model in the form of its model, the rest in the event form
+        app._sheet = null;
+        const kind = { "#remédio": "remedio", "#conta": "conta", "#rotina": "rotina", "#manutenção": "manutencao" }[tipo.toLowerCase()];
+        if (kind) app._openKindForm({ kind, ev: e });
+        else app._openForm({ ev: e });
+        if (app._sheet) desenha(app, `editing ${e.summary} (${tipo})`);
+      }
+      assert.ok(vistos.size >= 2, `events of more than one kind opened (${[...vistos]})`);
+    });
+  }
+
+  it("the Tela cheia of the Agora, outside the CorrerIA, on the computer", async () => {
+    globalThis.innerWidth = 1280;
+    const app = await abrir();
+    app._path = "";
+    app._wide = true;
+    app._full = true;
+    const html = desenha(app, "Tela cheia");
+    assert.match(html, /painel/, "the panel of the Tela cheia");
+  });
+
+  it("Configurações with something written in Procurar: the cards of every tab", async () => {
+    const app = await abrir();
+    for (const p of ["/config", "/mais/rotinas", "/mais/calendarios"]) {
+      app._path = p;
+      app._busca = { config: "co", cat: "a", cats: "a" };
+      desenha(app, `${p} searching`);
+    }
+  });
+
+  it("the Conversa open, on the Agora", async () => {
+    const app = await abrir();
+    app._path = "";
+    app._openChat();
+    desenha(app, "Conversa");
+  });
 });
