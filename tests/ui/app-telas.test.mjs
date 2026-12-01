@@ -163,6 +163,35 @@ describe("the calendar in each mode and the Conversa, drawn again and again", ()
     }
   });
 
+  // the guarda.js (the same in the three apps in Lit), in the real app: «Salvar as mudanças?» only after a change
+  it("Salvar as mudanças?: nothing changed closes; a change asks; Descartar closes; touching outside keeps editing", async () => {
+    const app = await abrir();
+    app._path = "";
+    app._openForm({});
+    assert.equal(app._mudou(), false, "just opened: nothing changed");
+    app._fechar();
+    assert.equal(app._sheet, null, "without a change, the X closes at once");
+    app._openForm({});
+    app._form = { ...app._form, title: "Dentista" };
+    assert.equal(app._mudou(), true, "the title written is a change");
+    app._fechar();
+    assert.ok(app._sheet, "with a change, the X does not close…");
+    let html = desenha(app, "the question");
+    assert.match(html, /Salvar as mudanças\?/, "…it asks");
+    assert.match(html, /Descartar/);
+    app._sair = false;
+    html = desenha(app, "back to editing");
+    assert.doesNotMatch(html, /Salvar as mudanças\?/, "touching outside the question goes back to the form");
+    assert.equal(app._form.title, "Dentista", "with what was written");
+    app._fechar();
+    app._sairDescartar();
+    assert.equal(app._sheet, null, "Descartar closes without saving");
+    assert.equal(app._guarda, null);
+    // a sheet without Salvar (the Exportar) is not guarded
+    app._openSheet("export", { cals: [], range: "12m" });
+    assert.equal(app._guarda, null, "no question in a sheet without Salvar");
+  });
+
   it("the Conversa open, on the Agora", async () => {
     const app = await abrir();
     app._path = "";
