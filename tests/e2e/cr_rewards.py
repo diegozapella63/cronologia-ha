@@ -216,8 +216,8 @@ async def main():
         await wait_for(lambda: stored(data)["app"]["score"]["period"] == "mes" and stored(data)["score"]["current"]["start"].endswith("-01"), "monthly period starts on the 1st")
         check(stored(data)["score"]["history"] == [], "changing the period does not close one")
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(500)
-        async def still(): return "Mês de" in await a.locator(".brand-head .status").inner_text() or "Mês" in await a.locator(".brand-head .status").inner_text()
-        await wait_for(still, "status shows the month")
+        # 1.133.0: a linha embaixo do título só aparece sem conexão (antes dizia «Mês de …»); o período mensal fica gravado
+        check(await a.locator(".brand-head .status").count() == 0 and stored(data)["app"]["score"]["period"] == "mes", "Recompensas: monthly, no line under the title (1.133.0)")
         # 1.55.0: Recompensas, with Usar recompensas at the top like the other options; off, no deméritos
         # (1.64.0: its own screen in Mais, not a tab of Configurações)
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)

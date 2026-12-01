@@ -40,6 +40,9 @@ async def main():
         # Mais › Avisos: add someone, then who gets their alerts: Aurora
         await a.evaluate("(el) => el._go('/mais/avisos')"); await pg.wait_for_timeout(600)
         av = a.locator("#avisos")
+        # o PADROES.md, «De início, o básico»: numa casa nova os avisos começam desligados (server.js, store.nova); quem
+        # recebe os avisos de quem não tem celular só aparece com eles ligados
+        await av.locator("input[aria-label='Avisar no celular']").check(); await pg.wait_for_timeout(600)
         addb = av.locator(".btn.nova", has_text="Adicionar pessoa ou pet")
         check(await addb.count() == 1, "Avisos: Adicionar pessoa ou pet")
         await addb.click(); await pg.wait_for_timeout(300)

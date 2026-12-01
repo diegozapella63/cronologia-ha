@@ -66,7 +66,9 @@ async def main():
         await A.goto(URL); await B.goto(URL)
         # 1.25.0: sensors only with Mais › Integrações › Sensores no Home Assistant on
         await A.wait_for_timeout(1200)
-        await A.evaluate("() => document.querySelector('cronologia-app')._saveAppPrefs({ sensors_on: true })")
+        # o PADROES.md, «De início, o básico»: numa casa nova os avisos de remédio começam desligados (server.js, store.nova);
+        # aqui eles ficam ligados, como numa casa que já usa
+        await A.evaluate("() => { const e = document.querySelector('cronologia-app'); e._saveAppPrefs({ sensors_on: true, alerts: { late: 30, caregivers: [], ...(e._app('alerts', null) || {}), meds: true } }); }")
         a = A.locator("cronologia-app"); bb = B.locator("cronologia-app")
         await a.locator(".panel.meds .dose").first.wait_for(timeout=10000)
         await B.wait_for_timeout(300); await B.evaluate("() => { const e = document.querySelector('cronologia-app'); e._choresDoneOpen = true; e.requestUpdate(); }")  # Rotina da casa: the done ones unfolded
@@ -196,8 +198,12 @@ async def main():
         await a.locator(".sheet .icon-btn[aria-label=Fechar]").click(); await A.wait_for_timeout(300)
         # GerencIA bills
         await a.locator(".panel.bills").wait_for(timeout=8000)
-        check(await a.locator(".panel.bills .bill").count() == 5, "card shows 5 bills, late ones first")
-        await a.locator(".panel.bills .add-line", has_text="Mais").click(); await A.wait_for_timeout(300)
+        # o PADROES.md, «A lista inteira de uma vez: nada de Mostrar mais»: todas as contas, as atrasadas primeiro
+        nb = [" ".join(t.split()) for t in await a.locator(".panel.bills .bill").all_inner_texts()]
+        late = ["venceu" in x for x in nb]
+        nb = [x[:28] for x in nb]
+        check(len(nb) >= 5 and late == sorted(late, reverse=True) and await a.locator(".panel.bills .add-line", has_text="Mais").count() == 0,
+              f"card shows every bill, late ones first, no Mostrar mais ({nb})")
         bills = await a.locator(".panel.bills").inner_text()
         check("IPTU" in bills and "Fatura Banco Coral · Davi" in bills and "Internet" in bills, "Contas a pagar mixes GerencIA bills and #conta events")
         await a.locator(".bill", has_text="IPTU").locator(".dose-btn").click()

@@ -113,8 +113,10 @@ async def main():
         await A.wait_for_timeout(600)
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
         await sheet.locator(".ev-title-input").fill("Não salvar isto")
-        await sheet.locator(".btn.outline", has_text="Cancelar").click(); await A.wait_for_timeout(500)
-        check(await a.locator(".sheet").count() == 0 and evs("Não salvar isto") == [] and "Não salvar isto" not in st.fake_log(), "Cancelar: nothing created")
+        await sheet.locator(".btn.outline", has_text="Cancelar").click()
+        # o PADROES.md, «Mudanças sem salvar»: com o título escrito, o Cancelar pergunta «Salvar as mudanças?»; Descartar fecha
+        await a.locator(".sair-descartar").click(); await A.wait_for_timeout(500)
+        check(await a.locator(".sheet").count() == 0 and evs("Não salvar isto") == [] and "Não salvar isto" not in st.fake_log(), "Cancelar, Descartar: nothing created")
         # the sheet of the repeating one says how
         await a.locator(".tab", has_text="Calendário").click(); await A.wait_for_timeout(400)
         await a.locator(".seg.compact button", has_text="Lista").click(); await A.wait_for_timeout(500)
@@ -143,7 +145,8 @@ async def main():
         st = Stack("crnf3", fake_env={"FAKE_NO_CALENDARS": "1"})
         A, a, errs = await page(b)
         txt = await a.locator(".page").first.inner_text()
-        check("Nenhum calendário no Home Assistant" in txt and "Comece um calendário" in txt and "Adicionar calendários" in txt, "no calendar: Agora says how to start")
+        # 1.133.0: sem a linha embaixo do título (só sem conexão): o cartão diz como começar
+        check("Comece um calendário" in txt and "Adicionar calendários" in txt, f"no calendar: Agora says how to start ({' '.join(txt.split())[:160]})")
         await A.screenshot(path=f"{SP}/shots/crnf-empty.png")
         check(not errs, f"no page errors {errs}")
         await b.close()

@@ -132,8 +132,10 @@ async def main():
         check(not over, "nothing past the width")
         await A.screenshot(path=f"{SP}/shots/crcampos-fechados.png", full_page=False)
 
-        # remembered on this device: closed when the window opens again
-        await sheet.locator(".btn.outline", has_text="Cancelar").click(); await A.wait_for_timeout(300)
+        # remembered on this device: closed when the window opens again (o PADROES.md: com o Local e as Notas escritos, o
+        # Cancelar pergunta «Salvar as mudanças?»; Descartar fecha)
+        await sheet.locator(".btn.outline", has_text="Cancelar").click()
+        await a.locator(".sair-descartar").click(); await A.wait_for_timeout(300)
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
         check(await field("Tipo").get_attribute("class") and "shut" in await field("Tipo").get_attribute("class"), "Tipo stays closed")
         check("shut" in await field("Local").get_attribute("class"), "Local stays closed")
