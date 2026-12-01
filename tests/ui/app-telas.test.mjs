@@ -20,7 +20,10 @@ const guardado = {};
 globalThis.localStorage = { getItem: (k) => (k in guardado ? guardado[k] : null), setItem: (k, v) => (guardado[k] = String(v)), removeItem: (k) => delete guardado[k] };
 const { installDom } = await import("../_dom.mjs");
 installDom();
-const { render } = await import("../_lit.mjs");
+// the history of the test page as the browser's: the app goes from screen to screen by it
+for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
+  if (typeof history[nome] !== "function") history[nome] = fn;
+const { render, controls } = await import("../_lit.mjs");
 await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
 const { MENU, CONFIG_TABS, viewOf } = await import("../../frontend/src/routes.js");
@@ -31,6 +34,9 @@ const PATHS = ["", "/calendario", "/recompensas", "/rotinas", "/agendas", "/mais
 async function abrir() {
   const App = defs["cronologia-app"];
   const app = new App();
+  // drawn without a page around it, the app has no root of its own to look into (in the browser, its shadow root):
+  // an empty one, where nothing is found (each place that looks already handles «not found»)
+  if (!app.renderRoot) Object.defineProperty(app, "renderRoot", { value: { querySelector: () => null, querySelectorAll: () => [] }, configurable: true });
   app.api = new MockApi();
   await app._start();
   for (let i = 0; i < 100 && !app._ready; i++) await new Promise((r) => setTimeout(r, 10));
@@ -59,6 +65,51 @@ describe("every screen of the app, drawn again and again", () => {
         const html = desenha(app, p || "/");
         assert.ok(html.length > 500, `${p || "/"}: something drawn (${v.name}${v.tab ? ` › ${v.tab}` : ""})`);
       }
+    });
+  }
+});
+
+// every button of every screen pressed, one by one, from the screen as it opens: the app keeps drawing, and no press
+// throws a broken-code error (a method that is not a function, a property of undefined: the kind of the 1.145.0). What the
+// test page lacks (a camera, the clipboard, a file chooser) is a gap of the test page, not of the app: it is counted apart
+// and does not fail.
+const QUEBRADO = /is not a function|Cannot read properties of (undefined|null)|is not iterable|is not defined/;
+describe("every button of every screen can be pressed", () => {
+  for (const largura of [390, 1280]) {
+    it(`each screen, ${largura} px: the app keeps drawing, and no press breaks`, async () => {
+      globalThis.innerWidth = largura;
+      const app = await abrir();
+      const quebrados = [];
+      let apertados = 0;
+      for (const p of PATHS) {
+        const ver = () => {
+          app._path = p;
+          app._sheet = null;
+          app._sair = false;
+          return controls(app.render()).filter((c) => c.on.click);
+        };
+        const n = ver().length;
+        for (let i = 0; i < n; i++) {
+          const c = ver()[i];
+          if (!c) break;
+          apertados++;
+          const anota = (e) => {
+            if (QUEBRADO.test(String(e && e.message))) quebrados.push(`${p || "/"} › ${c.text || c.aria}: ${e.message}`);
+          };
+          try {
+            const r = c.on.click({ preventDefault() {}, stopPropagation() {}, target: {}, currentTarget: {} });
+            // what goes on after the 300 ms (a call to the api that answers later) is still checked
+            if (r && typeof r.then === "function") r.catch(anota);
+            await Promise.race([r, new Promise((ok) => setTimeout(ok, 300))]);
+          } catch (e) {
+            anota(e);
+          }
+          desenha(app, `${p || "/"} after «${c.text || c.aria}»`);
+        }
+      }
+      await new Promise((ok) => setTimeout(ok, 500));
+      assert.ok(apertados > 100, `many buttons pressed (${apertados})`);
+      assert.deepEqual(quebrados, [], "no press throws a broken-code error");
     });
   }
 });
