@@ -78,7 +78,7 @@ async def main():
         await A.keyboard.press("Escape"); await A.wait_for_timeout(400)
         if await sheet.count(): await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await A.wait_for_timeout(400)
         # Novo remédio from here, 2x a day: one line with both times
-        await a.locator("#cat-remedio .add-line", has_text="Novo remédio").click(); await A.wait_for_timeout(600)
+        await a.locator("#cat-remedio .cat-nova .btn.nova", has_text="Novo remédio").click(); await A.wait_for_timeout(600)
         check(await sheet.count() == 1 and "Remédio" in await sheet.inner_text(), "Novo remédio opens the form")
         await sheet.locator("textarea.ev-title-input").fill("Vitamina C")
         await sheet.locator(".field", has_text="Dose").locator("input").fill("1 comprimido")
