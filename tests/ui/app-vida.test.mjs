@@ -83,7 +83,7 @@ async function montar() {
   for (let i = 0; i < 100 && !app._ready; i++) await espera(10);
   assert.equal(app._ready, true, app._bootError || "the app opened");
   // os cartões da Agora chegam um instante depois (o índice da MockApi)
-  for (let i = 0; i < 50 && !/class="panel/.test(render(app.render()).html); i++) await espera(20);
+  for (let i = 0; i < 150 && (render(app.render()).html.match(/class="panel /g) || []).length < 3; i++) await espera(20);
   desenhar(app, true);
   return app;
 }
