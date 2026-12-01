@@ -32,6 +32,7 @@ async def main():
         b = await p.chromium.launch()
         for w in (390, 320):
             A = await b.new_page(viewport={"width": w, "height": 844}, device_scale_factor=1, color_scheme="dark")
+            A.set_default_timeout(8000)
             errs = []; A.on("pageerror", lambda e: errs.append(str(e)))
             await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(1500)
             a = A.locator("cronologia-app")

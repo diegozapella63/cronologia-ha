@@ -13,6 +13,8 @@ O Home Assistant simulado tem variações pelas variáveis `FAKE_*` (lista no co
 
 `tests/run.sh` (ou `npm test`) roda as três primeiras (só Node 22, sem instalar nada; cerca de um minuto); `tests/run.sh unit`, `ui`, `integration` ou `coverage` roda uma parte. Os visuais precisam de `python3` e `pip install playwright && playwright install chromium`, e dos outros apps da família ao lado deste repositório (`../resolvia-ha`, `../inventario-ha`, `../gerencia-ha`) ou nas variáveis `E2E_*`; um teste que precisa de um app que não está lá é pulado. As capturas ficam em `$E2E_TMP/shots`.
 
+Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_default_timeout(8000)` de cada página ou contexto; o padrão do Playwright é 30 s); um download espera até 30 s, com o motivo ao lado. No GitHub, os visuais rodam em 4 máquinas ao mesmo tempo: `E2E_PARTE=k E2E_PARTES=n tests/e2e/run.sh` roda um script a cada n, a partir do k-ésimo.
+
 `npm run test:coverage` (ou `tests/run.sh coverage`) mostra quanto do código os testes percorrem (unitários, telas montadas e integração) e falha abaixo de 95% das linhas; cada arquivo fica acima de 95% (a última coluna mostra as linhas que faltam). Janelas feitas à mão no `document` (a do horário e a da data) são testadas com o `tests/_dom.mjs`, um `document` de mentira.
 
 ## Peças que ajudam

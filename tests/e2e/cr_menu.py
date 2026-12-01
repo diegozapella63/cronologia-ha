@@ -22,6 +22,7 @@ async def main():
         async with async_playwright() as p:
             b = await p.chromium.launch()
             ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark", has_touch=True)
+            ctx.set_default_timeout(8000)
             pg = await ctx.new_page()
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto(URL); await pg.wait_for_timeout(1500)
@@ -136,6 +137,7 @@ async def main():
 
             # computer: the sidebar keeps Mais lit; the menu is a list between lines
             ctx = await b.new_context(viewport={"width": 1280, "height": 900}, color_scheme="light")
+            ctx.set_default_timeout(8000)
             pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto(URL); await pg.wait_for_timeout(1500)
             a = pg.locator("cronologia-app")
@@ -155,6 +157,7 @@ async def main():
             for scheme in ("light", "dark"):
                 for w in (320, 390, 1280):
                     ctx = await b.new_context(viewport={"width": w, "height": 844 if w < 1000 else 900}, device_scale_factor=2 if w < 1000 else 1, color_scheme=scheme)
+                    ctx.set_default_timeout(8000)
                     pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
                     await pg.goto(URL); await pg.wait_for_timeout(1300)
                     a = pg.locator("cronologia-app")

@@ -52,6 +52,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--lang=pt-BR"])
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, timezone_id="America/Sao_Paulo", locale="pt-BR", accept_downloads=True)
+        ctx.set_default_timeout(8000)
         errs = []
         A = await ctx.new_page()
         A.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
@@ -97,17 +98,17 @@ async def main():
         red = await a.locator("#zerar .btn", has_text="Apagar tudo").evaluate("b => [getComputedStyle(b).color, getComputedStyle(b).borderTopColor].map(c => { const v = c.match(/[\\d.]+/g).slice(0, 3).map(Number); return c.startsWith('color(') ? v.map(x => x * 255) : v; })")
         check(all(c[0] > c[1] + 60 and c[0] > c[2] + 60 for c in red), f"Apagar tudo red, the text and the border ({red})")
         # exports
-        async with A.expect_download() as dl:
+        async with A.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
             await a.locator("#dados a.btn", has_text="Baixar JSON").click()
         d = await dl.value; pth = os.path.join(SP, "crd.json"); await d.save_as(pth)
         j = json.load(open(pth, encoding="utf-8"))
         check(d.suggested_filename.startswith("cronologia-") and j["app_name"] == "CronologIA" and j["calendars"]["calendar.pessoal"]["name"] == "Minha agenda" and len(j["score"]["entries"]) == 1 and "sent" not in j, f"JSON export ({d.suggested_filename})")
-        async with A.expect_download() as dl:
+        async with A.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
             await a.locator("#dados a.btn", has_text="Baixar CSV").click()
         d = await dl.value; pth = os.path.join(SP, "crd.csv"); await d.save_as(pth)
         csvt = open(pth, encoding="utf-8").read()
         check(csvt.startswith("﻿Calendário;Título;Início") and "Minha agenda;Dentista" in csvt and ";Remédio;" in csvt, "CSV export of the events (with the model)")
-        async with A.expect_download() as dl:
+        async with A.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
             await a.locator("#dados a.btn", has_text="Baixar ZIP").click()
         d = await dl.value; pth = os.path.join(SP, "crd.zip"); await d.save_as(pth)
         z = zipfile.ZipFile(pth); names = z.namelist()

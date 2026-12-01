@@ -31,6 +31,7 @@ def start(uid):
     return p
 async def agora(b):
     pg = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark")
+    pg.set_default_timeout(8000)
     await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1500)
     a = pg.locator("cronologia-app")
     await a.locator(".panel.todos").wait_for(timeout=8000)

@@ -13,6 +13,7 @@ W = "calendar.trabalho"
 
 async def page(b):
     ctx = await b.new_context(viewport={"width": 390, "height": 844}, timezone_id="America/Sao_Paulo", locale="pt-BR", device_scale_factor=2, color_scheme="dark")
+    ctx.set_default_timeout(8000)
     A = await ctx.new_page(); errs = []
     A.on("pageerror", lambda e: errs.append(str(e)))
     await A.goto(URL); await A.wait_for_timeout(1500)

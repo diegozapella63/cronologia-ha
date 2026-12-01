@@ -29,6 +29,7 @@ ORDER = """() => [...document.querySelector('cronologia-app').shadowRoot.querySe
   .filter((x, i, a) => a.indexOf(x) === i)"""
 async def open_at(b, when, scheme="dark", w=390, h=844):
     ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, color_scheme=scheme, timezone_id="America/Sao_Paulo")
+    ctx.set_default_timeout(8000)
     pg = await ctx.new_page()
     await pg.clock.set_fixed_time(when)
     await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(2000)

@@ -28,6 +28,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, timezone_id="America/Sao_Paulo")
+        ctx.set_default_timeout(8000)
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         # like cr_e2e: the screen opens at 08:00, so the agenda of today has something left

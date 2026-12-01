@@ -35,6 +35,7 @@ async def main():
             for w in (390, 320):
                 k = f"{scheme} {w}"
                 ctx = await b.new_context(viewport={"width": w, "height": 844}, color_scheme=scheme, locale="en-US", timezone_id="America/Sao_Paulo", device_scale_factor=2, has_touch=True, is_mobile=True)
+                ctx.set_default_timeout(8000)
                 pg = await ctx.new_page(); errs = []
                 pg.on("pageerror", lambda e: errs.append(str(e)))
                 await pg.goto(URL); await pg.wait_for_timeout(1600)
@@ -171,6 +172,7 @@ async def main():
                 await ctx.close()
         # a computer: the window is a card in the middle; the keyboard
         ctx = await b.new_context(viewport={"width": 1200, "height": 800}, locale="pt-BR", timezone_id="America/Sao_Paulo")
+        ctx.set_default_timeout(8000)
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(URL); await pg.wait_for_timeout(1800)

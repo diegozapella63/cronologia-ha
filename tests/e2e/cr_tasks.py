@@ -53,6 +53,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--lang=pt-BR"])
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         errs = []
         A = await ctx.new_page(); B = await ctx.new_page()
         for pg in (A, B):
@@ -170,6 +171,7 @@ async def main():
         # older Home Assistant: no todo/item/subscribe -> reads the lists
         data = start(old=True)
         ctx2 = await b.new_context(viewport={"width": 390, "height": 844}, timezone_id="America/Sao_Paulo")
+        ctx2.set_default_timeout(8000)
         P = await ctx2.new_page(); await P.goto(URL)
         pp = P.locator("cronologia-app")
         await pp.locator(".panel.todos").wait_for(timeout=10000)

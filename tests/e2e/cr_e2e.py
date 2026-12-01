@@ -43,6 +43,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
         ctx = await b.new_context(viewport={"width":390,"height":844}, timezone_id="America/Sao_Paulo", accept_downloads=True, permissions=["camera"])
+        ctx.set_default_timeout(8000)
         errs = []
         A = await ctx.new_page(); B = await ctx.new_page()
         for pg in (A, B):
@@ -163,7 +164,7 @@ async def main():
         await a.locator(".tab").nth(4).click(); await A.wait_for_timeout(400)
         await open_more(a, "Dados"); await A.wait_for_timeout(400)
         await a.locator("#dados .opts li", has_text="Agenda (.ics)").locator(".btn").click(); await A.wait_for_timeout(300)
-        async with A.expect_download() as dl:
+        async with A.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
             await a.locator(".sheet a.btn.primary").click()
         d = await dl.value
         path = os.path.join(SP, "export.ics"); await d.save_as(path)
@@ -202,6 +203,7 @@ async def main():
         check(await a.locator(".sheet").count() == 0, "Back closes the sheet")
         # Android HA app: one photo at a time
         actx = await b.new_context(viewport={"width":390,"height":844}, user_agent="Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/141.0 Mobile Safari/537.36 Home Assistant/2026.10.1-full (Android 14; Pixel 8)", timezone_id="America/Sao_Paulo")
+        actx.set_default_timeout(8000)
         ap = await actx.new_page(); await ap.goto(URL); await ap.locator("cronologia-app .brand-head").first.wait_for()
         check(await ap.locator("cronologia-app #cr-photos").get_attribute("multiple") is None, "HA Android app picks one photo at a time")
         await actx.close()
@@ -209,6 +211,7 @@ async def main():
         # older Home Assistant (no calendar/event/subscribe): reads by polling
         data = start(old=True)
         ctx2 = await b.new_context(viewport={"width":390,"height":844}, timezone_id="America/Sao_Paulo")
+        ctx2.set_default_timeout(8000)
         P = await ctx2.new_page(); await P.clock.set_fixed_time(_t); await P.goto(URL)
         pp = P.locator("cronologia-app")
         await P.wait_for_timeout(1500)

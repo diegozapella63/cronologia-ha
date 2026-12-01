@@ -48,6 +48,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark", has_touch=True, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         A = await ctx.new_page(); errs = []
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto(URL); await A.wait_for_timeout(1500)
@@ -103,6 +104,7 @@ async def main():
 
         for scheme, w in (("light", 390), ("dark", 320), ("light", 320)):
             ctx = await b.new_context(viewport={"width": w, "height": 844}, device_scale_factor=2, color_scheme=scheme, has_touch=True, timezone_id="America/Sao_Paulo", locale="pt-BR")
+            ctx.set_default_timeout(8000)
             P = await ctx.new_page(); P.on("pageerror", lambda e: errs.append(str(e)))
             await P.goto(URL); await P.wait_for_timeout(1500)
             a = P.locator("cronologia-app")
@@ -118,6 +120,7 @@ async def main():
 
         # computer: in the column of the day, under it
         ctx = await b.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=1, color_scheme="light", timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         P = await ctx.new_page(); P.on("pageerror", lambda e: errs.append(str(e)))
         await P.goto(URL); await P.wait_for_timeout(1500)
         a = P.locator("cronologia-app")
@@ -129,6 +132,7 @@ async def main():
         # nothing holds now (its Fica no Agora is over): no card
         ANSWER["trechos"][0]["agora"] = False
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark", has_touch=True, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         P = await ctx.new_page(); P.on("pageerror", lambda e: errs.append(str(e)))
         n0 = len(ASKED)
         await P.goto(URL); await P.wait_for_timeout(1500)
@@ -140,6 +144,7 @@ async def main():
         # a refused key: no card; the reason in Configurações
         KEY["ok"] = "outra"
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="light", has_touch=True, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         P = await ctx.new_page(); P.on("pageerror", lambda e: errs.append(str(e)))
         await P.goto(URL); await P.wait_for_timeout(1500)
         a = P.locator("cronologia-app")

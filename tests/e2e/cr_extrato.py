@@ -56,6 +56,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         A = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark")
+        A.set_default_timeout(8000)
         errs = []
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(1500)

@@ -23,6 +23,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark", timezone_id="America/Sao_Paulo")
+        ctx.set_default_timeout(8000)
         await ctx.add_init_script("Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }); Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true }); Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });")
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -50,6 +51,7 @@ async def main():
         check(await a.locator(".sheet textarea").count() == 1 and not any(t.strip() == "Colar" for t in acts), f"http: no Colar button ({acts})")
         # over https: the button is there
         ctx2 = await b.new_context(viewport={"width": 390, "height": 844}, permissions=["clipboard-read", "clipboard-write"])
+        ctx2.set_default_timeout(8000)
         pg2 = await ctx2.new_page(); await pg2.goto("http://127.0.0.1:8099/"); await pg2.wait_for_timeout(1800)
         a2 = pg2.locator("cronologia-app")
         await a2.evaluate("(el) => el._openImport('text')"); await pg2.wait_for_timeout(500)

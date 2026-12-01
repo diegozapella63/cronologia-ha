@@ -42,6 +42,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         A = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark")
+        A.set_default_timeout(8000)
         errs = []; A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(2500)
         await wait_for(lambda: not has("sensor.cronologia_remedios_hoje") and not has("sensor.cronologia_ia_hoje"), "off by default: the old sensors are removed")

@@ -62,6 +62,7 @@ async def main():
         b = await p.chromium.launch()
         for largura in (390, 320):
             ctx = await b.new_context(viewport={"width": largura, "height": 844}, timezone_id="America/Sao_Paulo", locale="pt-BR", device_scale_factor=2, color_scheme="dark")
+            ctx.set_default_timeout(8000)
             A = await ctx.new_page(); errs = []
             A.on("pageerror", lambda e: errs.append(str(e)))
             await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(2000)

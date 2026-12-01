@@ -26,6 +26,7 @@ async def main():
         b = await p.chromium.launch()
         errs = []
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         A = await ctx.new_page()
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto(URL); await A.wait_for_timeout(2000)
@@ -124,6 +125,7 @@ async def main():
         # 320 px e o computador
         for w, h in ((320, 640), (1280, 800)):
             ctx = await b.new_context(viewport={"width": w, "height": h}, timezone_id="America/Sao_Paulo", locale="pt-BR")
+            ctx.set_default_timeout(8000)
             A = await ctx.new_page()
             A.on("pageerror", lambda e: errs.append(str(e)))
             await A.goto(URL); await A.wait_for_timeout(1800)

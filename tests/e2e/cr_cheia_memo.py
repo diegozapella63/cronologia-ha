@@ -52,6 +52,7 @@ async def main():
         for w, h, scheme in ((1280, 800, "light"), (1280, 800, "dark"), (1100, 800, "light"), (820, 1180, "light"), (390, 844, "light")):
             tag = f"{w} px {scheme}"
             ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if w < 1000 else 1, color_scheme=scheme, timezone_id="America/Sao_Paulo", locale="pt-BR")
+            ctx.set_default_timeout(8000)
             A = await ctx.new_page()
             A.on("pageerror", lambda e: errs.append(str(e)))
             await A.goto(URL); await A.wait_for_timeout(2000)
@@ -136,6 +137,7 @@ async def main():
             await ctx.close()
         # Mais › Recompensas › Na tela cheia da Agora desligado: sem o placar
         ctx = await b.new_context(viewport={"width": 1280, "height": 800}, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         A = await ctx.new_page()
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto(URL); await A.wait_for_timeout(1800)
@@ -154,6 +156,7 @@ async def main():
         # sem folha agora: a tela cheia de sempre
         STATE["agora"] = False
         ctx = await b.new_context(viewport={"width": 1280, "height": 800}, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         A = await ctx.new_page()
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto(URL); await A.wait_for_timeout(2000)
@@ -168,6 +171,7 @@ async def main():
         # 1.95.0: ?painel=1, o painel dentro do CorrerIA: já abre na tela cheia, em qualquer largura, sem o botão de sair
         for w in (1500, 900):
             ctx = await b.new_context(viewport={"width": w, "height": 900}, timezone_id="America/Sao_Paulo", locale="pt-BR")
+            ctx.set_default_timeout(8000)
             A = await ctx.new_page()
             A.on("pageerror", lambda e: errs.append(str(e)))
             await A.goto(URL + "?painel=1"); await A.wait_for_timeout(2000)
@@ -181,6 +185,7 @@ async def main():
         # 1.97.0: ?painel=1&conversa=1 (o CorrerIA 1.4.0): os botões da Conversa e do Sair no alto do painel, que avisam a
         # página em volta; ela conta de volta se a Conversa está aberta ou tem resposta nova
         ctx = await b.new_context(viewport={"width": 1500, "height": 900}, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         A = await ctx.new_page()
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.add_init_script("window.__msgs = []; window.__dados = []; addEventListener('message', (e) => { if (e.data && e.data.painel) { window.__msgs.push(e.data.painel); window.__dados.push(e.data); } });")
@@ -326,6 +331,7 @@ async def main():
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-painel-conversa.png")
         await ctx.close()
         ctx = await b.new_context(viewport={"width": 1500, "height": 900}, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         A = await ctx.new_page()
         await A.goto(URL + "?painel=1"); await A.wait_for_timeout(1800)
         check(await A.locator("cronologia-app").locator(".full-btn").count() == 0, "?painel=1 sem conversa=1: nenhum botão (o CorrerIA de antes tem a faixa dele)")

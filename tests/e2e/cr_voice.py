@@ -38,6 +38,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark", timezone_id="America/Sao_Paulo", permissions=["microphone"])
+        ctx.set_default_timeout(8000)
         A = await ctx.new_page(); errs = []
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(1800)
@@ -92,6 +93,7 @@ async def main():
         await ctx.close()
         # computer: "/" and the sidebar's Buscar
         ctx2 = await b.new_context(viewport={"width": 1200, "height": 800}, permissions=["microphone"])
+        ctx2.set_default_timeout(8000)
         D = await ctx2.new_page(); D.on("pageerror", lambda e: errs.append(str(e)))
         await D.goto("http://127.0.0.1:8099/"); await D.wait_for_timeout(1500)
         d = D.locator("cronologia-app")
@@ -111,6 +113,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         pg = await b.new_page(viewport={"width": 390, "height": 844})
+        pg.set_default_timeout(8000)
         await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1800)
         check(await pg.locator("cronologia-app").locator(".mic-top:not(.chat-top):visible").count() == 0, "without speech-to-text in Home Assistant: no microphone")
         await b.close()

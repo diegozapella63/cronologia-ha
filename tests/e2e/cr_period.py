@@ -74,6 +74,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, timezone_id="America/Sao_Paulo", locale="pt-BR", device_scale_factor=2, color_scheme="dark")
+        ctx.set_default_timeout(8000)
         A = await ctx.new_page(); errs = []
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(2000)
@@ -155,6 +156,7 @@ async def main():
         check("de manhã" in hint, f"Mais › Rotinas: de manhã ({hint!r})")
         # 8) the afternoon (the page's clock at 15:00): tarde, then the morning one (late), any time, noite
         ctx2 = await b.new_context(viewport={"width": 390, "height": 844}, timezone_id="America/Sao_Paulo", locale="pt-BR", device_scale_factor=2, color_scheme="dark")
+        ctx2.set_default_timeout(8000)
         at = datetime.datetime.now(ZoneInfo("America/Sao_Paulo")).replace(hour=15, minute=0, second=0, microsecond=0)
         P = await ctx2.new_page(); await P.clock.install(time=at); await P.clock.resume()
         await P.goto("http://127.0.0.1:8099/"); await P.wait_for_timeout(2500)

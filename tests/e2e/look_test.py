@@ -48,6 +48,7 @@ async def run(app):
             b = await p.chromium.launch()
             for scheme in ("dark", "light"):
                 pg = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme=scheme)
+                pg.set_default_timeout(8000)
                 errs = []
                 pg.on("pageerror", lambda e: errs.append(str(e)))
                 await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1500)
@@ -91,6 +92,7 @@ async def run(app):
                 await pg.close()
             # past midnight, with the app open: the color of the new day without a reload
             pg = await b.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark", timezone_id="America/Sao_Paulo")
+            pg.set_default_timeout(8000)
             errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.clock.install(time="2026-11-03T23:59:00-03:00")

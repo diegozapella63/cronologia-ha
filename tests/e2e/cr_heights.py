@@ -41,6 +41,7 @@ async def main():
         b = await p.chromium.launch()
         for w, h in ((390, 844), (320, 700), (1280, 860)):
             pg = await b.new_page(viewport={"width": w, "height": h})
+            pg.set_default_timeout(8000)
             await pg.goto(URL)
             await pg.wait_for_timeout(1200)
             more = pg.locator("nav .tab", has_text="Mais") if w < 1000 else pg.locator(".side-link", has_text="Mais")

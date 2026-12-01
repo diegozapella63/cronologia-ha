@@ -33,6 +33,7 @@ async def main():
         b = await p.chromium.launch(args=["--lang=pt-BR"])
         for scheme in ("light", "dark"):
             ctx = await b.new_context(viewport={"width": 390, "height": 844}, color_scheme=scheme, locale="pt-BR", timezone_id="America/Sao_Paulo", device_scale_factor=2, has_touch=True, is_mobile=True)
+            ctx.set_default_timeout(8000)
             pg = await ctx.new_page(); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1800)
@@ -91,6 +92,7 @@ async def main():
             await ctx.close()
         # a computer: a card in the middle; the mouse and the keyboard
         ctx = await b.new_context(viewport={"width": 1200, "height": 800}, locale="pt-BR")
+        ctx.set_default_timeout(8000)
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1800)

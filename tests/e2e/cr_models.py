@@ -57,6 +57,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--lang=pt-BR"])
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, timezone_id="America/Sao_Paulo", locale="pt-BR")
+        ctx.set_default_timeout(8000)
         errs = []
         A = await ctx.new_page(); B = await ctx.new_page()
         for pg in (A, B):

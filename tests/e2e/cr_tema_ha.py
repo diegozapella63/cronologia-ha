@@ -60,6 +60,7 @@ def serve(route):
 with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 844}, color_scheme="light")
+    ctx.set_default_timeout(8000)
     ctx.route("http://ha.test/**", serve)
     pg = ctx.new_page()
     errs = []
@@ -87,6 +88,7 @@ with sync_playwright() as p:
     # on its own (the preview, outside Home Assistant): the default theme of Home Assistant
     for scheme, want in (("light", "rgb(250, 250, 250)"), ("dark", "rgb(17, 17, 17)")):
         ctx = b.new_context(viewport={"width": 390, "height": 844}, color_scheme=scheme)
+        ctx.set_default_timeout(8000)
         pg = ctx.new_page()
         pg.goto(PREVIEW.as_uri())
         pg.wait_for_timeout(1500)
