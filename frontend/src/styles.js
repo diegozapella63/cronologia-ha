@@ -3434,9 +3434,6 @@ export const extraStyles = css`
     font-variant-numeric: tabular-nums;
     color: var(--rv-text);
   }
-  .sm-day:hover {
-    background: var(--rv-surface-2);
-  }
   .sm-day.out {
     color: var(--rv-faint);
   }
@@ -3874,4 +3871,36 @@ export const extraStyles = css`
     outline: 2px solid var(--rv-accent);
     outline-offset: 2px;
   }
-`;
+
+  /* 1.147.0 (o PADROES.md, «O contorno do foco só com o teclado»; o dono: "percebi que o foco em vários campos fica muito
+     estranho"): o contorno só com o teclado (o data-foco="teclado" que o teclas.js põe no host), na cor do app, 2 px, com os
+     cantos do próprio elemento; nas linhas de lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de volta
+     depois de desenhar a tela, nada (o campo de texto fica com a borda dele). */
+  .row:focus-visible,
+  .menu-row:focus-visible,
+  .more-row:focus-visible,
+  .tk-row:focus-visible,
+  .ev-row:focus-visible,
+  .bring-row:focus-visible,
+  .eq-row:focus-visible,
+  .side-link:focus-visible,
+  .side-list:focus-visible,
+  .side-cal:focus-visible,
+  .grp-h:focus-visible {
+    outline-offset: -2px;
+  }
+  :host(:not([data-foco="teclado"])) :focus-visible,
+  :host(:not([data-foco="teclado"])) .switch input:focus-visible + .track {
+    outline: none !important;
+  }  /* 1.147.0: o Abrir tudo e o Fechar tudo dos cartões do Agora, à direita do Procurar (na Tela cheia, sem os dois) */
+  .now-busca {
+    margin: 0 0 16px;
+  }
+  .now-busca > .home-search {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  :host([full]) .now-busca {
+    display: none;
+  }`;

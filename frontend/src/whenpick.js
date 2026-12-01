@@ -91,7 +91,11 @@ const STYLE = `
 .wp svg.i{width:20px;height:20px}
 .wp .wp-cell.on,.wp .wp-day.on{background:var(--ss-a);color:var(--wp-on-a)}
 .wp .wp-cell.on:focus-visible,.wp .wp-day.on:focus-visible{outline:2px solid var(--wp-ink);outline-offset:2px}
-@media (hover:hover){.wp-cell:not(.on):hover{background:var(--ss-soft)}.wp-nav:not(:disabled):hover,.wp-day:not(.on):not(:disabled):hover{background:var(--ss-soft2)}}
+/* 1.147.0 (o PADROES.md, «O contorno do foco só com o teclado»): com o mouse e o dedo (o data-foco do teclas.js), nem o contorno nem o fundo do foco */
+html:not([data-foco="teclado"]) .wp :focus-visible{outline:none}
+html:not([data-foco="teclado"]) .wp .wp-cell:not(.on):focus-visible{background:var(--ss-soft2)}
+html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="teclado"]) .wp .wp-day:not(.on):focus-visible{background:transparent}
+
 `;
 
 let cur = null; // {wrap, anchor, resolve, pending, closing, byBack, finish}

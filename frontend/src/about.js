@@ -184,11 +184,6 @@ export const aboutStyles = css`
     border-radius: 999px;
     padding: 2px 8px;
   }
-  @media (hover: hover) {
-    .ab-row:hover b {
-      color: var(--rv-accent-ink);
-    }
-  }
   .ab-github {
     display: flex;
     width: 100%;

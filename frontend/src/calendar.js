@@ -148,9 +148,6 @@ export const calendarStyles = `
     font-weight: 600;
     color: var(--rv-text);
   }
-  button.cal-title:hover {
-    background: color-mix(in srgb, var(--rv-text) 7%, transparent);
-  }
   .cal .cal-nav:disabled,
   .cal-day:disabled,
   .cal-month:disabled {
@@ -169,9 +166,6 @@ export const calendarStyles = `
     font-size: 15px;
     font-weight: 500;
     color: var(--rv-text);
-  }
-  .cal-month:hover:not(:disabled):not(.on) {
-    background: color-mix(in srgb, var(--rv-text) 7%, transparent);
   }
   .cal-month.today {
     box-shadow: inset 0 0 0 1.5px var(--rv-accent);
@@ -215,9 +209,6 @@ export const calendarStyles = `
     font-size: 15px;
     font-variant-numeric: tabular-nums;
     color: var(--rv-text);
-  }
-  .cal-day:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--rv-text) 7%, transparent);
   }
   .cal-day.today {
     box-shadow: inset 0 0 0 1.5px var(--rv-accent);

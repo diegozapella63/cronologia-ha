@@ -431,9 +431,6 @@ export const memoriaStyles = css`
     display: grid;
     visibility: hidden;
   }
-  .memo-step:hover {
-    background: color-mix(in srgb, var(--ink-soft) 22%, transparent);
-  }
   .memo-step .i {
     width: 22px;
     height: 22px;

@@ -1935,7 +1935,6 @@ export const painelStyles = css`
       background: var(--rv-line);
       transition: background 0.15s;
     }
-    .pn-split:hover > span,
     .pn-split.on > span,
     .pn-split:focus-visible > span {
       background: var(--rv-accent);

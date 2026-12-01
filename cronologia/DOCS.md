@@ -78,7 +78,7 @@ A IA sabe quem está usando o app e de quem é cada compromisso (a pessoa do cal
 
 ### Buscar
 
-Na **Agora**, o campo **Procurar** logo abaixo do título: a primeira letra já abre a busca do **Calendário › Lista** (do último ano ao próximo) com o que foi digitado. No computador, também pelo **Buscar** da barra lateral e pela tecla **/** de qualquer tela.
+Na **Agora**, o campo **Procurar** logo abaixo do título: a primeira letra já abre a busca do **Calendário › Lista** (do último ano ao próximo) com o que foi digitado. À direita dele, **Fechar tudo** e **Abrir tudo** fecham ou abrem de uma vez os cartões da Agora que fecham pelo título. No computador, também pelo **Buscar** da barra lateral e pela tecla **/** de qualquer tela.
 
 ## Criar, editar e apagar
 

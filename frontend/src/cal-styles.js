@@ -631,11 +631,6 @@ export const calStyles = css`
     height: 18px;
     color: var(--rv-faint);
   }
-  @media (hover: hover) {
-    .tk-row:hover {
-      background: var(--cs);
-    }
-  }
   .hero-ev.ticket.empty .tk-main {
     padding-bottom: 16px;
   }
@@ -3455,9 +3450,6 @@ export const calStyles = css`
     flex: none;
     color: var(--rv-faint);
   }
-  .hist-open:hover {
-    background: var(--rv-surface-2);
-  }
   .plog-result {
     display: flex;
     align-items: center;
@@ -3694,9 +3686,6 @@ export const calStyles = css`
     border-radius: 12px;
     text-align: left;
     width: 100%;
-  }
-  .bring-row:hover {
-    background: var(--rv-surface-2);
   }
   .bring-row .chk {
     flex: none;

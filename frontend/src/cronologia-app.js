@@ -2776,7 +2776,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // the cards in the order of the person (Ordem dos cards, at the end of Agora)
     const parts = {
       away: this._renderAwayBanner(),
-      search: html`${this._renderNowSearch()} ${hidden}`,
+      // 1.147.0 (o InventarIA: "opção para abrir e retrair tudo aqui"; o PADROES.md, nos cartões do Agora já com um): o Abrir
+      // tudo e o Fechar tudo dos cartões que fecham, na linha da busca, à direita do Procurar
+      search: html`<div class="busca-linha now-busca">${this._renderNowSearch()}<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button></div> ${hidden}`,
       meds: medsDone ? nothing : this._renderMedsPanel(),
       bills: this._renderBillsPanel(),
       // Tela cheia: without the Avisos do GerencIA (1.88.0)
