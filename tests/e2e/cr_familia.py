@@ -44,7 +44,7 @@ async def main():
                 check(not miss, f"{w}px {path or '/'}: an icon on every title {miss[:4]}")
             # ---- Integrações: the AI under Usar IA, in a box
             await go("/config"); await A.wait_for_timeout(600)
-            check(await a.locator("#leitura-ia > .sub-op > .sub-box .ai-state").count() == 1 and await a.locator("#leitura-ia .sub-box .ai-actions .btn").count() == 1, f"{w}px: the state and Verificar de novo of the AI in the box under Usar IA")
+            check(await a.locator("#leitura-ia > .sub-op > .sub-box .ai-state").count() == 1 and await a.locator("#leitura-ia > .ai-actions .btn").count() == 1, f"{w}px: the state of the AI in the box, Verificar de novo after it (1.136.0, the width of the other buttons) in the box under Usar IA")
             lines = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.panel > .row, .sub-box > .row')].filter((r) => !r.querySelector(':scope > .tile') && parseFloat(getComputedStyle(r).borderTopWidth) > 0).length")
             check(lines == 0, f"{w}px: no line between the options ({lines})")
             cls = await a.evaluate("(el) => el.renderRoot.querySelector('.tabs-wrap').className")
