@@ -827,7 +827,7 @@ export const ModelsMixin = (Base) =>
       return html`
         <label class="search-box cat-search">
           ${icon("search")}
-          <input type="search" placeholder="Buscar nas rotinas, remédios…" .value=${q} @input=${(e) => ((this._catQ = e.target.value), this.requestUpdate())} enterkeyhint="search" aria-label="Buscar nos cadastros" />
+          <input type="search" placeholder="Procurar" .value=${q} @input=${(e) => ((this._catQ = e.target.value), this.requestUpdate())} enterkeyhint="search" aria-label="Procurar nas rotinas, remédios e manutenções" />
           ${q ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => ((this._catQ = ""), this.requestUpdate())} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
         ${needle && !found.length ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("search")}</div><h3>Nada encontrado</h3><p>Nenhum cadastro com “${clip(q, 30)}”.</p></div></div>` : nothing}
@@ -1142,7 +1142,7 @@ export const ModelsMixin = (Base) =>
         <div class="ev-head">
           <span class="ev-swatch"></span>
           <div class="ev-head-text"><h3 class="display">${c.descricao}</h3><p class="ev-cal">GerencIA · <b>${dueLabel(c.vencimento, now, c.pago)}</b></p></div>
-          <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+          <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
         </div>
         <div class="ev-facts">
           <div class="fact">${icon("receipt")}<span><b>${formatMoney(c.valor)}</b>${c.tipo === "fatura" ? ` · ${plural(c.itens || 0, "compra", "compras")} na fatura` : c.tipo === "fixo" ? " · fixo do mês" : ""}</span></div>
@@ -1290,7 +1290,7 @@ export const ModelsMixin = (Base) =>
     /** The form as Home Assistant events (one per time of day). */
     _kindEvents(f, { keepRrule = true } = {}) {
       const title = (f.title || "").trim();
-      if (!title) throw new Error(f.kind === "remedio" ? "Qual é o remédio?" : "Dê um nome");
+      if (!title) throw Object.assign(new Error(f.kind === "remedio" ? "Qual é o remédio?" : "Dê um nome"), { campo: "title" });
       const k = { kind: f.kind, notes: f.notes };
       if (f.kind === "remedio") Object.assign(k, { dose: f.dose, who: f.who, alert: f.alert });
       else if (f.kind === "rotina") {
@@ -1304,7 +1304,7 @@ export const ModelsMixin = (Base) =>
       }
       else if (f.kind === "conta") {
         k.value = parseMoney(f.value);
-        if (!k.value) throw new Error("Coloque o valor");
+        if (!k.value) throw Object.assign(new Error("Coloque o valor"), { campo: "value" });
       } else {
         if (!(f.every && f.every.n > 0)) throw new Error("Escolha de quanto em quanto tempo");
         Object.assign(k, { who: f.who, every: f.every, warn: f.warn, history: f.mode === "edit" ? f.history : f.last ? [f.last] : [], points: Math.max(0, Math.round(Number(f.points) || 0)) });
@@ -1369,8 +1369,8 @@ export const ModelsMixin = (Base) =>
       if (f.kind === "tarefa") return this._saveTodoForm();
       if (f.kind === "conta" && f.dest === "gerencia" && f.mode === "add") {
         const valor = parseMoney(f.value);
-        if (!(f.title || "").trim()) return this._showToast("Dê um nome à conta");
-        if (!valor) return this._showToast("Coloque o valor");
+        if (!(f.title || "").trim()) { this._showToast("Dê um nome à conta"); return this._recusar("title"); }
+        if (!valor) { this._showToast("Coloque o valor"); return this._recusar("value"); }
         this._setForm({ saving: true });
         try {
           await this.api.newBill({ descricao: f.title.trim(), valor, vencimento: f.date, repete: f.repeat, categoria: f.categoria || "" });
@@ -1388,6 +1388,7 @@ export const ModelsMixin = (Base) =>
         evs = this._kindEvents(f);
       } catch (err) {
         this._showToast(err.message);
+        this._recusar(err.campo);
         return;
       }
       const cal = this._cal(f.cal);
@@ -1577,7 +1578,7 @@ export const ModelsMixin = (Base) =>
           ${notes}`;
       } else if (K === "conta") {
         body = html`
-          <label class="field"><span class="flabel">Valor</span><span class="money"><span>R$</span><input type="text" inputmode="decimal" .value=${f.value} placeholder="0,00" @input=${(e) => this._setForm({ value: e.target.value })} /></span></label>
+          <label class="field"><span class="flabel">Valor</span><span class="money"><span>R$</span><input type="text" inputmode="decimal" data-obrigatorio="value" aria-required="true" aria-invalid=${this._falta === "value" ? "true" : "false"} .value=${f.value} placeholder="0,00" @input=${(e) => this._setForm({ value: e.target.value })} /></span></label>
           ${this._dateField(f.repeat === "nao" ? "Vence" : "Primeiro vencimento", f.date, (v) => this._setForm({ date: v }), "kf-date")}
           <div class="field"><span class="flabel">Repete</span><div class="chip-row c3">${[["nao", "Não"], ["mensal", "Todo mês"], ["anual", "Todo ano"]].map(([k, l]) => html`<button class="pick ${f.repeat === k ? "on" : ""}" @click=${() => this._setForm({ repeat: k })}>${k !== "nao" ? icon("repeat") : nothing}<span>${l}</span></button>`)}</div></div>
           ${/* 1.117.2 (o dono: "tirar onde guardar, se está ativo a integração GerencIA, sempre vai guardar no GerencIA") */ ""}
@@ -1636,7 +1637,7 @@ export const ModelsMixin = (Base) =>
         ${f.mode === "add" ? this._renderModelChips(K) : nothing}
         <label class="field">
           <span class="flabel">${titles[0]}</span>
-          <textarea class="ev-title-input grow" rows="1" .value=${f.title} placeholder=${titles[1]} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
+          <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder=${titles[1]} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
         </label>
         ${body}
         ${f.rid ? html`<div class="field-hint">${icon("repeat")}<span>Este item se repete.</span></div>` : nothing}

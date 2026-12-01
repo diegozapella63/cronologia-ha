@@ -328,7 +328,7 @@ describe("models: Mais › Rotinas", () => {
 
   it("the search by the name, who, the dose or the place; nothing found says so; the X clears", () => {
     const a = new App({ home: { catalog: catalog(), score: SCORE } });
-    fire(a._renderCatalog(), "Buscar nos cadastros", "input", { target: { value: " losar " } });
+    fire(a._renderCatalog(), "Procurar nas rotinas, remédios e manutenções", "input", { target: { value: " losar " } });
     assert.equal(text(a._renderCatalog()), "Agrupar por Tipo Quem faz Cômodo Frequência 1 cadastro Selecionar Remédios 1 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia");
     a._catQ = "purific";
     assert.equal(text(a._renderCatalog()), "Agrupar por Tipo Quem faz Cômodo Frequência 1 cadastro Selecionar Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador");
@@ -715,6 +715,11 @@ describe("models: saving the form", () => {
     const noCal = ready("rotina", { cal: "calendar.sumiu" });
     await noCal._saveKindForm();
     assert.deepEqual([noName.toasts, noCal.toasts, noName.api.calls.length + noCal.api.calls.length], [["Qual é o remédio?"], ["Escolha o calendário"], 0]);
+    // 1.146.0 (o PADROES.md, «Campo obrigatório»): o nome recusado fica vermelho (e com o foco, no computador)
+    assert.deepEqual([noName.recusados, noCal.recusados], [["title"], undefined]);
+    const noValor = ready("conta", { title: "Luz", value: "" });
+    await noValor._saveKindForm();
+    assert.deepEqual([noValor.toasts, noValor.recusados], [["Coloque o valor"], ["value"]]);
     const bad = ready("rotina", {}, { api: fakeApi({ createEvent: new Error("sem permissão") }) });
     bad._sheet = "form";
     await bad._saveKindForm();
@@ -736,6 +741,7 @@ describe("models: saving the form", () => {
     const noValue = ready("conta", { value: "" }, g);
     await noValue._saveKindForm();
     assert.deepEqual([noName.toasts, noValue.toasts], [["Dê um nome à conta"], ["Coloque o valor"]]);
+    assert.deepEqual([noName.recusados, noValue.recusados], [["title"], ["value"]], "1.146.0: o campo recusado");
     const bad = ready("conta", { value: "10", categoria: undefined }, { ...g, api: fakeApi({ newBill: new Error("fora do ar") }) });
     bad._sheet = "form";
     await bad._saveKindForm();

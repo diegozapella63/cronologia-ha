@@ -195,7 +195,7 @@ export const TasksMixin = (Base) =>
         <div class="ev-head">
           <span class="ev-swatch"></span>
           <div class="ev-head-text"><h3 class="display">${t.summary}</h3><p class="ev-cal">${t.listName} · <b>${dueText(t, now)}</b></p></div>
-          <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+          <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
         </div>
         <div class="ev-facts">
           <div class="fact">${icon("calendar-clock")}<span>${d ? html`Prazo: ${cap(dayLabel(d, now))}${t.allDay ? "" : ` às ${hm(d)}`}` : "Sem prazo"}</span></div>
@@ -379,7 +379,7 @@ export const TasksMixin = (Base) =>
         ${this._renderModelChips("tarefa")}
         <label class="field">
           <span class="flabel">Tarefa</span>
-          <textarea class="ev-title-input grow" rows="1" .value=${f.title} placeholder="Ex.: Levar o carro na revisão" @input=${(e) => this._setForm({ title: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveTodoForm())}></textarea>
+          <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder="Ex.: Levar o carro na revisão" @input=${(e) => this._setForm({ title: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveTodoForm())}></textarea>
         </label>
         <div class="field">
           <span class="flabel">Lista do ResolvIA</span>
@@ -412,7 +412,7 @@ export const TasksMixin = (Base) =>
       const f = this._form;
       const l = this._todoLists().find((x) => x.id === f.list);
       if (!l) return this._showToast("Escolha a lista");
-      if (!(f.title || "").trim()) return this._showToast("Dê um nome à tarefa");
+      if (!(f.title || "").trim()) { this._showToast("Dê um nome à tarefa"); return this._recusar("title"); }
       const withDue = this._todoDueOk() && !f.noDue && l.features & (TF.DUE_DATE | TF.DUE_DATETIME);
       const timed = withDue && f.timed && l.features & TF.DUE_DATETIME;
       const task = { summary: f.title.trim(), date: withDue ? f.date : "", time: timed ? f.time : "", description: f.notes || "", ...((f.equips || []).length ? { equips: f.equips } : (f.rooms || []).length > 1 ? { rooms: f.rooms } : f.room ? { room: f.room } : {}) };
@@ -611,7 +611,7 @@ export const TasksMixin = (Base) =>
       const head = (title, back) => html`<div class="sheet-head">
         ${back ? html`<button class="icon-btn back" @click=${back} aria-label="Voltar">${icon("chevron-left")}</button>` : nothing}
         <h3 class="display">${title}</h3>
-        <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
       </div>`;
       const error = f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing;
       if (f.step === "loading") return html`${head("Trazer do ResolvIA")}<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Lendo a lista…</span></div>`;

@@ -90,7 +90,7 @@ export const MemoriaIaMixin = (Base) =>
         ${lista.length > 1 && this._buscaCampo ? this._buscaCampo("mem", "Procurar na memória", !vistas.length, "Nenhuma frase com isso.") : nothing}
         ${vistas.length
           ? html`<ul class="mem-lista">${vistas.map(
-              (x) => html`<li><span><b>${x.texto}</b><small>${memoriaIaDe(x)}</small></span><button class="mem-del" aria-label="Apagar" @click=${() => this._memoriaIaDel(x.id)}>${icon("trash")}</button></li>`
+              (x) => html`<li><span><b>${x.texto}</b><small>${memoriaIaDe(x)}</small></span><button class="mem-del" tabindex="-1" aria-label="Apagar" @click=${() => this._memoriaIaDel(x.id)}>${icon("trash")}</button></li>`
             )}</ul>`
           : nothing}
       </div>`;

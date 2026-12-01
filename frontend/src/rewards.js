@@ -805,7 +805,7 @@ export const RewardsMixin = (Base) =>
       return html`${this._sheetHead(f.mode === "edit" ? "Editar demérito" : "Novo demérito")}
         <label class="field">
           <span class="flabel">O que foi</span>
-          <textarea class="grow" rows="1" .value=${f.title || ""} placeholder="Ex.: Toalha molhada na cama" maxlength="80" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
+          <textarea class="grow" rows="1" aria-required="true" .value=${f.title || ""} placeholder="Ex.: Toalha molhada na cama" maxlength="80" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
         </label>
         <div class="field">
           <span class="flabel">Quantos pontos tira</span>
@@ -839,7 +839,7 @@ export const RewardsMixin = (Base) =>
       const s = this._score() || { participants: [] };
       return html`${this._sheetHead("Pontos avulsos")}
         <p class="sheet-note top">Para o que não está na agenda.</p>
-        <label class="field"><span class="flabel">O que foi feito</span><textarea class="grow" rows="1" id="ex-title" .value=${f.title} placeholder="Ex.: Lavou o carro" maxlength="120" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea></label>
+        <label class="field"><span class="flabel">O que foi feito</span><textarea class="grow" rows="1" id="ex-title" aria-required="true" .value=${f.title} placeholder="Ex.: Lavou o carro" maxlength="120" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea></label>
         <div class="field"><span class="flabel">Quem fez</span>
           <div class="chip-row">${s.participants.map((p) => html`<button class="pick person ${f.who === p ? "on" : ""}" @click=${() => this._setForm({ who: p })}><span class="avatar sm">${initial(p)}</span><span>${p}</span></button>`)}</div>
         </div>

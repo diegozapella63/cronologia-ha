@@ -81,7 +81,7 @@ async def main():
         # Buscar on Agora
         await a.locator(".tab", has_text="Agora").click(); await A.wait_for_timeout(600)
         hs = a.locator("form.home-search input")
-        check(await hs.count() == 1 and await hs.get_attribute("placeholder") == "Buscar nos eventos", "Agora: Buscar nos eventos")
+        check(await hs.count() == 1 and await hs.get_attribute("placeholder") == "Procurar" and await hs.get_attribute("aria-label") == "Procurar nos eventos", "Agora: Procurar nos eventos (1.146.0: only Procurar inside)")
         await hs.click(); await A.keyboard.type("Pil"); await A.wait_for_timeout(700)
         check(await a.locator("input[data-q='buscar']").count() == 1, "typing opens the search of the Calendário (Lista)")
         await A.keyboard.type("ates"); await A.wait_for_timeout(500)

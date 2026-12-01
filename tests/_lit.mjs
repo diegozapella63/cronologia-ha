@@ -174,6 +174,10 @@ export class Host {
   _closeSheet() {
     this._sheet = null;
   }
+  // 1.146.0: o campo obrigatório que o Salvar recusou (no app, a borda vermelha e o foco no computador)
+  _recusar(campo) {
+    if (campo) (this.recusados ||= []).push(campo);
+  }
   _setForm(p) {
     this._form = { ...this._form, ...p };
   }

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.146.0
+
+- Toda busca tem o mesmo jeito, o do **Procurar** das Configurações: o fundo cinza dos campos, a lupa dentro e o X no fim. Dentro dela está escrito só **Procurar** (no Agora, na Lista do Calendário, nos cadastros, nas Tarefas do dia da Tela cheia, no Equipamento e na Memória da IA).
+- O que não pode ficar vazio tem a borda na cor do app: o nome de um evento, de um remédio, de uma rotina, de uma conta, de uma manutenção e de uma tarefa, o valor de uma conta, o demérito e o que foi feito dos pontos extras. Salvar sem ele deixa a borda vermelha até você escrever; no computador, o cursor vai para ele, e no celular o teclado não abre sozinho.
+- No computador, o Tab não para mais no **Abrir tudo** e no **Fechar tudo**, no X das janelas (o Esc fecha), na alça de arrastar nem na lixeira de uma frase da Memória da IA.
+
 ## 1.145.1
 
 - No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.

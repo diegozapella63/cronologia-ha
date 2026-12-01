@@ -471,6 +471,7 @@ describe("tasks: Adicionar › Tarefa", () => {
     const b = new App({ todos, form: { title: "  ", list: "todo.casa" } });
     await b._saveTodoForm();
     assert.deepEqual([a.toasts, b.toasts], [["Escolha a lista"], ["Dê um nome à tarefa"]]);
+    assert.deepEqual([a.recusados, b.recusados], [undefined, ["title"]], "1.146.0: o nome recusado (a lista é uma escolha)");
     const c = new App({ todos, api: fakeApi({ addTodo: new Error("sem conexão") }), form: { title: "x", list: "todo.casa", date: "2026-11-10" } });
     c._sheet = "form";
     await c._saveTodoForm();
@@ -550,7 +551,7 @@ describe("tasks: the room and the equipment of the InventarIA (by the ResolvIA)"
     const a = app({});
     const view = () => a._renderRoomEquipFields(a._form, { multiRoom: true });
     assert.match(text(view()), /Equipamento Escolha o cômodo ou busque entre 3 equipamentos\.$/);
-    fire(view(), "Buscar equipamento", "input", { target: { value: "gela" } });
+    fire(view(), "Procurar equipamento", "input", { target: { value: "gela" } });
     assert.deepEqual([a._form.equipQ, a._form.equipMore], ["gela", false]);
     click(view(), /Geladeira/);
     assert.deepEqual([a._form.equips, a._form.equipAdding, a._form.equipQ], [["gel"], false, ""]);

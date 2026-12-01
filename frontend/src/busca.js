@@ -50,11 +50,13 @@ export const BuscaMixin = (Base) =>
       return dobra(txt.join(" ")).includes(dobra(this._busca[k]));
     }
 
-    /** O campo, no alto da lista; nada: quando nada casou (o «Nada encontrado»); lado: o que vai na mesma linha, à direita
-     *  do campo (o Abrir tudo e o Fechar tudo; o dono: "Deixa o abrir e o fechar ao lado da busca"). */
+    /** O campo, no alto da lista; ph: o nome dele para o leitor de tela («Procurar item»); dentro, só «Procurar» (o
+     *  PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"); nada:
+     *  quando nada casou (o «Nada encontrado»); lado: o que vai na mesma linha, à direita do campo (o Abrir tudo e o
+     *  Fechar tudo; o dono: "Deixa o abrir e o fechar ao lado da busca"). */
     _buscaCampo(k, ph, nada = false, vazio = "Nada encontrado.", lado = nothing) {
       const v = (this._busca && this._busca[k]) || "";
-      const campo = html`<div class="busca-rapida">${icon("search")}<input id=${`busca-${k}`} type="search" autocomplete="off" enterkeyhint="search" placeholder=${ph} aria-label=${ph}
+      const campo = html`<div class="busca-rapida">${icon("search")}<input id=${`busca-${k}`} type="search" autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label=${ph}
           .value=${v} @input=${(e) => (this._busca = { ...(this._busca || {}), [k]: e.target.value })}
           @keydown=${(e) => {
             if (e.key === "Escape" && v) {

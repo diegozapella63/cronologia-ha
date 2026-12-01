@@ -208,7 +208,7 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
     <div class="chat-head">
       <span class="chat-title">${icon("message-circle")}Conversa</span>
       ${messages.length ? html`<button type="button" class="text-btn chat-nova" aria-label="Nova conversa" @click=${() => onClear()}>${icon("plus")}<span>Nova conversa</span></button>` : nothing}
-      <button type="button" class="icon-btn" aria-label="Fechar" @click=${() => onClose()}>${icon("x")}</button>
+      <button type="button" class="icon-btn" tabindex="-1" aria-label="Fechar" @click=${() => onClose()}>${icon("x")}</button>
     </div>
     <div class="chat-log">
       ${messages.length

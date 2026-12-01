@@ -771,7 +771,7 @@ export const PainelMixin = (Base) =>
       const q = String(this._pnBusca || "");
       return html`<form class="pn-busca" role="search" @submit=${(e) => e.preventDefault()}>
           ${icon("search")}
-          <input id="pn-busca-q" type="search" .value=${q} placeholder="Buscar tarefa, rotina ou remédio" autocomplete="off" enterkeyhint="search" aria-label="Buscar tarefa, rotina ou remédio"
+          <input id="pn-busca-q" type="search" .value=${q} placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar tarefa, rotina ou remédio"
             @input=${(e) => (this._pnBusca = e.target.value)}
             @keydown=${(e) => {
               if (e.key !== "Escape" || !q) return;
@@ -1793,21 +1793,26 @@ export const painelStyles = css`
     color: inherit;
   }
   /* 1.127.0: the search of Tarefas do dia, the found ones (a tap opens the sheet); 1.144.0: the field always in sight */
+  /* 1.146.0 («Toda busca igual»): o fundo cinza, a borda e os cantos do Procurar das Configurações */
   .pn-busca {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
+    box-sizing: border-box;
     height: 50px;
     margin: 4px 0 8px;
     padding: 0 6px 0 14px;
-    border: 1px solid var(--rv-line);
-    border-radius: 14px;
-    background: var(--rv-field, transparent);
+    border: 1px solid var(--rv-line-strong);
+    border-radius: 12px;
+    background: var(--rv-surface-2);
+  }
+  .pn-busca:focus-within {
+    border-color: var(--rv-accent);
   }
   .pn-busca > .i {
     flex: none;
-    width: 19px;
-    height: 19px;
+    width: 18px;
+    height: 18px;
     color: var(--rv-muted);
   }
   .pn-busca input {

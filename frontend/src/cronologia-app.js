@@ -33,6 +33,7 @@ import { aboutPage, aboutStyles } from "./about.js";
 import { timeField, dateField, dateText } from "./whenpick.js";
 import { paintFieldVals } from "./campovalor.js";
 import { offFold } from "./offfold.js";
+import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink } from "./routes.js";
 import {
   PALETTE,
@@ -219,6 +220,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     _path: { state: true },
     _sheet: { state: true },
     _form: { state: true },
+    _falta: { state: true }, // 1.146.0: o campo obrigatório que o Salvar recusou vazio (a borda vermelha)
     _toast: { state: true },
     _theme: { state: true },
     _dark: { state: true },
@@ -1151,6 +1153,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     if (!wasOpen && this._popping) await this._popping;
     this._sheet = sheet;
     this._form = form;
+    this._falta = "";
     this._guardaAbriu(); // 1.131.0: o que era, para perguntar antes de fechar sem salvar
     // 1.133.0: no computador, o foco vai para a janela (o Tab seguinte é o primeiro campo dela), não fica na tela de trás
     if (!wasOpen && matchMedia("(hover: hover) and (pointer: fine)").matches)
@@ -1190,6 +1193,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._parentSheet = { sheet: this._sheet, form: this._form, guarda: this._guarda };
     this._sheet = sheet;
     this._form = form;
+    this._falta = "";
     this._guardaAbriu();
     // troca: a entrada da câmera (que já saiu da tela) vira a desta janela, sem entrada nova
     const st = { ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false, rvCam: false };
@@ -1255,7 +1259,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   _setForm(changes) {
+    if (this._falta && this._falta in changes) this._falta = ""; // escreveu: sai o vermelho
     this._form = { ...this._form, ...changes };
+  }
+
+  /** 1.146.0 (o PADROES.md, «Campo obrigatório»; o dono: "o foco deve ir para o campo obrigatório quando rodado em
+   *  desktop, no celular nunca ir para o campo automático, pois isso iria disparar o teclado do celular"): o Salvar recusou
+   *  o campo vazio (o data-obrigatorio dele: title ou value); a borda vermelha (aria-invalid, até a pessoa escrever) e, no
+   *  computador, o foco nele; no celular, nunca o foco: só a rolagem até ele, quando está fora da tela. */
+  async _recusar(campo) {
+    if (!campo) return;
+    this._falta = campo;
+    await this.updateComplete;
+    campoRecusado(this.renderRoot && this.renderRoot.querySelector(`.sheet [data-obrigatorio="${campo}"]`));
   }
 
   _openInHA(path) {
@@ -1412,7 +1428,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   _eventFromForm(f, { keepRrule = true } = {}) {
     if (f.kind) return this._kindEvents(f, { keepRrule })[0];
     const title = (f.title || "").trim();
-    if (!title) throw new Error("Dê um nome ao evento");
+    if (!title) throw Object.assign(new Error("Dê um nome ao evento"), { campo: "title" });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || "")) throw new Error("Escolha a data");
     const ev = { summary: title };
     // 1.103.0: Semanal com os dias da semana: o evento começa no primeiro dia escolhido (a partir da data), para a
@@ -1458,6 +1474,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       ev = this._eventFromForm(f);
     } catch (err) {
       this._showToast(err.message);
+      this._recusar(err.campo);
       return;
     }
     const cal = this._cal(f.cal);
@@ -2909,7 +2926,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
           return html`<li class="row nc-row ${s ? "off" : ""}" data-card=${id}>
             <span class="tile">${icon(ic)}</span>
             <div class="grow"><div class="label">${name}</div>${s ? html`<div class="hint">${s}</div>` : nothing}</div>
-            <button class="icon-btn grip" aria-label="Arrastar ${name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>
+            <button class="icon-btn grip" tabindex="-1" aria-label="Arrastar ${name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>
           </li>`;
         })}
       </ol>
@@ -2923,7 +2940,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       this._toSearch(e.target.q.value.trim());
     }}>
       ${icon("search")}
-      <input type="search" name="q" placeholder="Buscar nos eventos" aria-label="Buscar nos eventos" autocomplete="off" enterkeyhint="search" @input=${(e) => {
+      <input type="search" name="q" placeholder="Procurar" aria-label="Procurar nos eventos" autocomplete="off" enterkeyhint="search" @input=${(e) => {
         if (!e.target.value.trim()) return;
         const v = e.target.value;
         e.target.value = "";
@@ -3271,7 +3288,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`
       <label class="search-box">
         ${icon("search")}
-        <input type="search" data-q="buscar" placeholder="Buscar em todos os eventos" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Buscar" />
+        <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todos os eventos" />
         ${this._query ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
       </label>
       ${needle ? html`<p class="page-sub" style="margin-top:0">${loading ? "Buscando…" : plural(events.length, "evento encontrado", "eventos encontrados")} · do último ano ao próximo</p>` : nothing}
@@ -3784,7 +3801,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`<div class="sheet-head">
       ${back ? html`<button class="icon-btn back" @click=${back} aria-label="Voltar">${icon("chevron-left")}</button>` : nothing}
       <h3 class="display">${icon(ic || sheetIc(title), "sh-ic")}${title}</h3>
-      <button class="icon-btn" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
+      <button class="icon-btn" tabindex="-1" @click=${() => this._fechar()} aria-label="Fechar">${icon("x")}</button>
     </div>`;
   }
 
@@ -3809,7 +3826,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
           <h3 class="display">${e.summary}</h3>
           <p class="ev-cal">${cal ? cal.name : e.cal}${soon ? html` · <b>${soon}</b>` : nothing}</p>
         </div>
-        <button class="icon-btn" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+        <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
       </div>
       <div class="ev-facts">
         <div class="fact">${icon("clock")}<span>${when}</span></div>
@@ -3896,7 +3913,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       ${f.mode === "add" && this._aiOn() ? this._renderImportTiles() : nothing}
       <label class="field">
         <span class="flabel">Título</span>
-        <textarea class="ev-title-input grow" rows="1" .value=${f.title} placeholder="Ex.: Dentista, Reunião, Aniversário" @input=${(e) => this._setForm({ title: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveForm())}></textarea>
+        <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder="Ex.: Dentista, Reunião, Aniversário" @input=${(e) => this._setForm({ title: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveForm())}></textarea>
       </label>
       ${targets.length > 1 ? this._renderWhoseField(f, targets) : nothing}
       <div class="field">

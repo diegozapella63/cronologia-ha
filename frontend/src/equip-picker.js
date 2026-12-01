@@ -93,7 +93,7 @@ export function renderEquipPicker({ lit, icon, items, room = null, roomName = ""
   else if (!query && room && !inRoom.length) hint = html`<p class="eq-hint">${bens ? "Nenhum bem no InventarIA." : `Nenhum equipamento em ${roomName}. Busque nos outros cômodos.`}</p>`;
   else if (query && !inRoom.length && !others.length) hint = html`<p class="eq-hint">Nada com “${query}”.</p>`;
   return html`<div class="eq-pick">
-    <label class="eq-search">${icon("search")}<input type="search" .value=${query} placeholder=${room ? `Buscar em ${roomName}…` : "Buscar equipamento…"} aria-label="Buscar equipamento" ?autofocus=${autofocus} @input=${(e) => onQuery(e.target.value)} /></label>
+    <label class="eq-search">${icon("search")}<input type="search" .value=${query} placeholder="Procurar" aria-label=${room ? `Procurar em ${roomName}` : "Procurar equipamento"} ?autofocus=${autofocus} @input=${(e) => onQuery(e.target.value)} /></label>
     <div class="eq-res" data-resultados>
     ${shownIn.length ? html`<div class="eq-list">${shownIn.map((i) => row(i, false))}</div>` : nothing}
     ${shownOut.length ? html`${room ? html`<div class="eq-head">Em outros cômodos</div>` : nothing}<div class="eq-list">${shownOut.map((i) => row(i, true))}</div>` : nothing}
@@ -105,8 +105,8 @@ export function renderEquipPicker({ lit, icon, items, room = null, roomName = ""
 
 export const equipPickerStyles = `
   .eq-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .eq-search { display: flex; align-items: center; gap: 10px; padding: 0 14px; min-height: 48px; border-radius: 14px; border: 1.5px solid var(--rv-line-strong, var(--rv-line)); background: var(--rv-input-bg, transparent); color: var(--rv-muted); }
-  .eq-search:focus-within { border-color: var(--rv-accent); color: var(--rv-accent-ink); }
+  .eq-search { display: flex; align-items: center; gap: 10px; padding: 0 14px; min-height: 50px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--rv-line-strong, var(--rv-line)); background: var(--rv-surface-2, var(--rv-input-bg, transparent)); color: var(--rv-muted); }
+  .eq-search:focus-within { border-color: var(--rv-accent); }
   .eq-search .i { width: 18px; height: 18px; flex: none; }
   .eq-search input { flex: 1; min-width: 0; border: 0 !important; outline: 0; background: none !important; padding: 12px 0 !important; font: inherit; font-size: 16px; color: var(--rv-text); box-shadow: none !important; }
   .eq-search input::-webkit-search-cancel-button { filter: grayscale(1); }

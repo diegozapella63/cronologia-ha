@@ -174,7 +174,7 @@ function open(anchor, title, state, draw, focus) {
     const paint = () =>
       render(
         html`<div class="ss-grab"></div>
-          <div class="ss-head"><b>${title}</b><button type="button" class="ss-x" aria-label="Fechar" @click=${() => close(null)}>${icon("x")}</button></div>
+          <div class="ss-head"><b>${title}</b><button type="button" class="ss-x" tabindex="-1" aria-label="Fechar" @click=${() => close(null)}>${icon("x")}</button></div>
           ${draw(state, paint)}`,
         sheet,
       );
