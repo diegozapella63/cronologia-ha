@@ -1946,6 +1946,23 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   // ------------------------------------------------------------ camera ("Digitalizar com IA")
 
+  /**
+   * The entry of the camera in the history. 1.147.1: from the clip of the Conversa, the entry of the menu of the clip
+   * (rvOver, put on the tap that opened it) becomes the camera's: before, the camera went on top of it, and on Pronto
+   * the Voltar of the camera and then the one of the menu took the Conversa along (the photo was lost with it).
+   */
+  _camEntry(chat) {
+    try {
+      const st = history.state || {};
+      if (chat && st.rvOver) {
+        const { rvOver, ...rest } = st;
+        history.replaceState({ ...rest, rvCam: true }, "");
+      } else history.pushState({ ...st, rvCam: true }, "");
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   async _openCamera(opts = {}) {
     const md = navigator.mediaDevices;
     // 1.84.0: from the clip of the Conversa (Tirar foto), the photos go to the chat
@@ -1964,19 +1981,11 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
           ? "Aqui, a câmera só funciona num endereço seguro (https), como o do Home Assistant Cloud ou o seu endereço externo. Neste endereço (http), escolha uma foto: tire na hora pela câmera do celular e depois escolha."
           : "Este navegador não deixa o app usar a câmera. Escolha uma foto: dá para tirar na hora pela câmera do celular e depois escolher.",
       };
-      try {
-        history.pushState({ ...(history.state || {}), rvCam: true }, "");
-      } catch (e) {
-        /* ignore */
-      }
+      this._camEntry(chat);
       return;
     }
     this._cam = { status: "starting", shots: [], torch: false, torchOk: false, appending, chat, flash: 0 };
-    try {
-      history.pushState({ ...(history.state || {}), rvCam: true }, "");
-    } catch (e) {
-      /* ignore */
-    }
+    this._camEntry(chat);
     try {
       const stream = await md.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
       if (!this._cam) {

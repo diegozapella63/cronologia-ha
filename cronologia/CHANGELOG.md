@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.147.1
+
+- Na **Conversa**, a foto do **Tirar foto** do clipe fica na conversa depois do **Pronto**. Antes, a conversa fechava junto com a câmera e a foto se perdia.
+
 ## 1.147.0
 
 - Na **Agora**, o **Fechar tudo** e o **Abrir tudo** dos cartões, à direita do **Procurar**.
