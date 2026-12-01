@@ -37,7 +37,11 @@ async def main():
         want = (f"{h:02d}:00", f"{h + 1:02d}:00" if h < 23 else "23:59")
         got = (await value(field_of(sheet, "Começa")), await value(field_of(sheet, "Termina")))
         check(await sheet.locator(".chip-row .pick.on", has_text="Hoje").count() == 1 and got == want, f"today, at the next hour, for an hour ({got})")
-        check(await sheet.locator(".btn.primary", has_text="Criar evento").is_disabled(), "no title: Criar evento is off")
+        # 1.146.0 (o PADROES.md, «Campo obrigatório»): sem o título, o Criar evento recusa: o aviso, a borda vermelha e, no
+        # computador, o cursor no título; a janela fica
+        await sheet.locator(".btn.primary", has_text="Criar evento").click(); await A.wait_for_timeout(300)
+        titulo = sheet.locator(".ev-title-input")
+        check(await titulo.get_attribute("aria-required") == "true" and await titulo.get_attribute("aria-invalid") == "true" and await a.evaluate("(el) => el._sheet") == "form", "no title: Criar evento refuses, the title goes red")
         # duration chips; a new start keeps the duration
         await sheet.locator(".ev-title-input").fill("Reunião de alinhamento")
         await sheet.locator(".chip-row .pick", has_text="Amanhã").click()

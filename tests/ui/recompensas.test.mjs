@@ -343,7 +343,7 @@ describe("Recompensas: the tab", () => {
     assert.doesNotMatch(comp, /duel|board-foot/);
     const app = new App({ full: true });
     assert.deepEqual(app._fixosTem(), { aseguir: true, depois: true, tarefasdia: true, folha: false, placar: true }, "1.145.0: the sheet only with one now");
-    app._memoTem = true;
+    app._folhaTem = true; // 1.146.1: never _memoTem, the method of memoria-card.js
     assert.equal(app._fixosTem().folha, true);
   });
 });

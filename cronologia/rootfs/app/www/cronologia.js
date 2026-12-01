@@ -9044,7 +9044,7 @@ ${s}`:e.join(`
         ${e.rid?l`<div class="field-hint">${T("repeat")}<span>Este item se repete.</span></div>`:m}
         <div class="sheet-actions">
           <button class="btn outline" @click=${()=>this._fechar()}>${T("x")}Cancelar</button>
-          <button class="btn primary" ?disabled=${e.saving||!(e.title||"").trim()} @click=${()=>this._saveKindForm()}>${T(e.mode==="add"?"plus":"check")}${e.saving?"Salvando\u2026":e.mode==="add"?r?"Criar no GerencIA":`Criar ${a.label.toLowerCase()}`:"Salvar"}</button>
+          <button class="btn primary" ?disabled=${e.saving} @click=${()=>this._saveKindForm()}>${T(e.mode==="add"?"plus":"check")}${e.saving?"Salvando\u2026":e.mode==="add"?r?"Criar no GerencIA":`Criar ${a.label.toLowerCase()}`:"Salvar"}</button>
         </div>`}_renderAlertsPanel(){let e=this._ix(),t=this._app("alerts",null)||{},a=t.meds!==!1,s=t.late==null?30:t.late,o=t.caregivers||[],r=e.people||[],n=r.filter(b=>b.phone),c=this._app("people",null)||{},d=b=>this._saveAppPrefs({alerts:{meds:a,late:s,caregivers:o,...b}}),p=(b,w)=>{let S={...c[b]||{}};return w?S.care=w:delete S.care,this._saveAppPrefs({people:{...c,[b]:S}})},h=(b,w)=>{let S={...c[b]||{}};w?S.pet=!0:delete S.pet;let M=this._score&&this._score();return w&&M&&(M.participants||[]).some(q=>z(q)===z(b))&&this._scorePrefs({participants:M.participants.filter(q=>z(q)!==z(b))}),this._saveAppPrefs({people:{...c,[b]:S}})},u=this._writable?this._writable():[],f=(b,w)=>{let S={...c[b]||{}};return S.cal=w===""?!1:w,this._saveAppPrefs({people:{...c,[b]:S}})},v=b=>{let w=qa(b.name,c,u.map(M=>({id:M.id,name:M.name}))),S=w?w.id:"";return l`<select class="select sm p-cal" aria-label="Calendário de ${b.name}" @change=${M=>f(b.name,M.target.value)}>
           <option value="" ?selected=${!S}>Sem calendário</option>
           ${u.map(M=>l`<option value=${M.id} ?selected=${S===M.id}>Calendário: ${M.name}</option>`)}
@@ -9325,7 +9325,7 @@ ${s}`:e.join(`
         ${this._panelHead("trophy","gold","Placar",e===m?a.current.label:"",{extra:e})}
         ${t?this._renderRanking(a):a.rows.length===2?this._renderDuel(a,s):this._renderRanking(a)}
         ${t?m:this._boardFoot(a,s)}
-      </div>`}_fixosTem(){return{aseguir:!0,depois:!0,tarefasdia:!0,folha:!!this._memoTem,placar:this._placarAqui()}}_placarAqui(){try{return!!(this._fullOn&&this._fullOn())&&this._scoreOn()&&this._placarFullOn()}catch{return!1}}_renderDuel(e,t){let[a,s]=e.participants.map(d=>e.rows.find(p=>p.name===d)||{name:d,points:0,count:0,demerits:0}),o=Math.min(0,a.points,s.points),r=a.points-o+(s.points-o),n=r?(a.points-o)/r:.5,c=(d,p)=>l`<div class="duel-side ${p?"right":""} ${e.leader===d.name?"lead":""}" style=${Q(this._pColor(d.name),this._dark)}>
+      </div>`}_fixosTem(){return{aseguir:!0,depois:!0,tarefasdia:!0,folha:!!this._folhaTem,placar:this._placarAqui()}}_placarAqui(){try{return!!(this._fullOn&&this._fullOn())&&this._scoreOn()&&this._placarFullOn()}catch{return!1}}_renderDuel(e,t){let[a,s]=e.participants.map(d=>e.rows.find(p=>p.name===d)||{name:d,points:0,count:0,demerits:0}),o=Math.min(0,a.points,s.points),r=a.points-o+(s.points-o),n=r?(a.points-o)/r:.5,c=(d,p)=>l`<div class="duel-side ${p?"right":""} ${e.leader===d.name?"lead":""}" style=${Q(this._pColor(d.name),this._dark)}>
         <span class="avatar xl">${ze(d.name)}${e.leader===d.name?l`<span class="crown">${Y("crown")}</span>`:m}</span>
         <b class="duel-name">${d.name}</b>
         <span class="duel-pts">${d.points}</span>
@@ -9635,7 +9635,7 @@ ${s}`:e.join(`
 `)[0],40)}</span>`:m}</span><textarea rows="2" aria-label="Notas" .value=${e.notes} placeholder="Detalhes, links" @input=${p=>this._setForm({notes:p.target.value})}></textarea></div>`:m}
         <div class="sheet-actions">
           <button class="btn outline" @click=${()=>this._fechar()}>${X("x")}Cancelar</button>
-          <button class="btn primary" ?disabled=${e.saving||!(e.title||"").trim()||!a} @click=${()=>this._saveTodoForm()}>${X("plus")}${e.saving?"Salvando\u2026":"Criar tarefa"}</button>
+          <button class="btn primary" ?disabled=${e.saving||!a} @click=${()=>this._saveTodoForm()}>${X("plus")}${e.saving?"Salvando\u2026":"Criar tarefa"}</button>
         </div>`}async _saveTodoForm(){let e=this._form,t=this._todoLists().find(r=>r.id===e.list);if(!t)return this._showToast("Escolha a lista");if(!(e.title||"").trim())return this._showToast("D\xEA um nome \xE0 tarefa"),this._recusar("title");let a=this._todoDueOk()&&!e.noDue&&t.features&(Ie.DUE_DATE|Ie.DUE_DATETIME),s=a&&e.timed&&t.features&Ie.DUE_DATETIME,o={summary:e.title.trim(),date:a?e.date:"",time:s?e.time:"",description:e.notes||"",...(e.equips||[]).length?{equips:e.equips}:(e.rooms||[]).length>1?{rooms:e.rooms}:e.room?{room:e.room}:{}};a&&!s&&!(t.features&Ie.DUE_DATE)&&(o.time="09:00"),this._setForm({saving:!0});try{await this.api.addTodo(t.id,o);let r=this._otherOwner(t.id);if(!r)try{localStorage.setItem(Pr,JSON.stringify(t.id))}catch{}this._haptic("success"),await this._closeSheet(),this._showToast(`Tarefa criada em ${H(t.name,24)}${r?` (lista de ${r})`:t.hidden?" (lista oculta aqui)":""}`)}catch(r){this._sheet==="form"&&this._setForm({saving:!1}),this._showToast(`N\xE3o consegui criar: ${r.message}`)}}_renderMirrorSettings(e){let t=Yi(this._app("mirror",null)),a=this._ix().mirror||{},s=e.filter(d=>d.features&Ie.CREATE&&d.features&Ie.UPDATE&&!d.unavailable),o=d=>this._saveAppPrefs({mirror:{...t,...d}}),r=(d,p)=>l`<label class="field mirror-pick">
           <span class="flabel">${p}</span>
           <select class="select" aria-label=${`Lista: ${p}`} @change=${h=>o({[d]:h.target.value||null})}>
@@ -11649,7 +11649,7 @@ ${s}`:e.join(`
         ${b?C?m:l`<p class="empty-line">${s?"Carregando\u2026":d.length?"Nada mais com hor\xE1rio hoje.":"Nenhum hor\xE1rio marcado hoje."}</p>`:l`${d.length?d.map(O=>{let te=!M&&O.start>e?(M=!0,S):m;return l`${te}${this._renderRow(O,t)}`}):l`<p class="empty-line">${s?"Carregando\u2026":"Nenhum hor\xE1rio marcado hoje."}</p>`}
             ${d.length&&!M&&d[d.length-1].end<=e?S:m}`}
         <button class="add-line" @click=${()=>this._openForm({date:t})}>${A("plus")}Evento hoje</button>
-      </div>`:m}`,Oe={away:this._renderAwayBanner(),search:l`${this._renderNowSearch()} ${le}`,meds:N?m:this._renderMedsPanel(),bills:this._renderBillsPanel(),gavisos:this._fullOn()?m:this._renderGerenciaAvisos(),now:C||m,day:$e,memoria:this._renderMemoriaPanel(),home:this._renderHomePanel(),todos:this._renderTodosPanel()},P=this._nowOrder(),G=O=>P.filter(te=>O.includes(te)).map(te=>Oe[te]),Z=l`<button class="add-line now-order" @click=${()=>this._openSheet("nowcards")}>${A("sliders-horizontal")}Ordem dos cards</button>`,_e=this._fullOn()?this._renderMemoriaPanel(!0):m;this._memoTem=_e!==m;let B=this._renderPlacarNow();return this._fullOn()?this._renderPainel({head:this._renderHead("Hoje",_),events:a,memo:_e,top:Oe.away,placar:B}):this._desk?l`<section class="page now-page">
+      </div>`:m}`,Oe={away:this._renderAwayBanner(),search:l`${this._renderNowSearch()} ${le}`,meds:N?m:this._renderMedsPanel(),bills:this._renderBillsPanel(),gavisos:this._fullOn()?m:this._renderGerenciaAvisos(),now:C||m,day:$e,memoria:this._renderMemoriaPanel(),home:this._renderHomePanel(),todos:this._renderTodosPanel()},P=this._nowOrder(),G=O=>P.filter(te=>O.includes(te)).map(te=>Oe[te]),Z=l`<button class="add-line now-order" @click=${()=>this._openSheet("nowcards")}>${A("sliders-horizontal")}Ordem dos cards</button>`,_e=this._fullOn()?this._renderMemoriaPanel(!0):m;this._folhaTem=_e!==m;let B=this._renderPlacarNow();return this._fullOn()?this._renderPainel({head:this._renderHead("Hoje",_),events:a,memo:_e,top:Oe.away,placar:B}):this._desk?l`<section class="page now-page">
         ${this._renderHead("Agora",_)}
         ${G(["away","search"])}
         <div class="now-cols">
@@ -12042,7 +12042,7 @@ ${s}`:e.join(`
             </div>`:m}
       <div class="sheet-actions">
         <button class="btn outline" @click=${()=>this._fechar()}>${A("x")}Cancelar</button>
-        <button class="btn primary" ?disabled=${e.saving||!(e.title||"").trim()} @click=${()=>this._saveForm()}>${A(e.mode==="add"?"plus":"check")}${e.saving?"Salvando\u2026":e.mode==="add"?"Criar evento":"Salvar"}</button>
+        <button class="btn primary" ?disabled=${e.saving} @click=${()=>this._saveForm()}>${A(e.mode==="add"?"plus":"check")}${e.saving?"Salvando\u2026":e.mode==="add"?"Criar evento":"Salvar"}</button>
       </div>
     `}_renderScope(){let e=this._form,t=e.action==="edit",a=(s,o,r,n=!1)=>l`<button class="imp-opt ${n?"danger":""}" @click=${()=>this._applyScope(s)}>
       <span class="imp-ic">${A(s==="one"?"calendar-check":s==="future"?"calendar-range":"calendar-x")}</span>

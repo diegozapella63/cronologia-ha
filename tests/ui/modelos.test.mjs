@@ -817,7 +817,10 @@ describe("models: the fields of the form", () => {
     const a = open("remedio", {}, { home: { people: [ANA, DAVI, REX] } });
     const view = () => a._renderKindForm();
     assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose Quem toma A Ana D Davi Rex Outra pessoa ou um pet: adicione em Mais › Avisos. Horários 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Frequência Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Cancelar Criar remédio");
-    assert.match(render(view()).html, /<button class="btn primary" disabled /, "no name yet");
+    // 1.146.0 (o PADROES.md, «Campo obrigatório»): o Criar não espera o nome; o nome tem a borda do obrigatório e o Criar
+    // sem ele recusa e mostra o campo
+    assert.doesNotMatch(render(view()).html, /<button class="btn primary" disabled /, "no name yet: Criar refuses and shows the field");
+    assert.match(render(view()).html, /data-obrigatorio="title" aria-required="true"/);
     const [title, notes] = controls(view()).filter((c) => c.tag === "textarea");
     title.on.input({ target: { value: "Losartana" } });
     notes.on.input({ target: { value: "em jejum\ncom água" } });

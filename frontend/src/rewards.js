@@ -393,7 +393,7 @@ export const RewardsMixin = (Base) =>
 
     /** 1.145.0: which fixed lists of the panel have something to show now (the CorrerIA puts only those in its blocks). */
     _fixosTem() {
-      return { aseguir: true, depois: true, tarefasdia: true, folha: !!this._memoTem, placar: this._placarAqui() };
+      return { aseguir: true, depois: true, tarefasdia: true, folha: !!this._folhaTem, placar: this._placarAqui() };
     }
 
     /** The Placar of the Tela cheia has something to show (1.124.0: the CorrerIA asks before putting it in a block). */

@@ -2793,7 +2793,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // Tela cheia (1.88.0) with a sheet of the MemorIA now: the sheet, whole and big, on one side (on the phone, first),
     // and the other cards on the other, in the order of the person
     const memoFull = this._fullOn() ? this._renderMemoriaPanel(true) : nothing;
-    this._memoTem = memoFull !== nothing; // 1.145.0: for the CorrerIA (_fixosTem)
+    // 1.145.0: for the CorrerIA (_fixosTem). 1.146.1: _folhaTem, never _memoTem, the method of memoria-card.js (written
+    // over, the next render broke in _renderMemoBtn and the app stayed in «Abrindo a agenda…")
+    this._folhaTem = memoFull !== nothing;
     // Tela cheia (1.90.0): the placar, at the top of the side of the cards (Mais › Recompensas › Na tela cheia da Agora)
     const placar = this._renderPlacarNow();
     // 1.94.0: the Tela cheia is the panel of the house (painel.js): A seguir and Depois, Tarefas do dia and the placar,
@@ -3969,7 +3971,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         : nothing}
       <div class="sheet-actions">
         <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
-        <button class="btn primary" ?disabled=${f.saving || !(f.title || "").trim()} @click=${() => this._saveForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? "Criar evento" : "Salvar"}</button>
+        <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? "Criar evento" : "Salvar"}</button>
       </div>
     `;
   }

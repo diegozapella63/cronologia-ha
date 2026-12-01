@@ -390,7 +390,9 @@ describe("tasks: Adicionar › Tarefa", () => {
     assert.match(text(v), /^Adicionar Tarefa Lista do ResolvIA /);
     assert.match(text(v), /Lista de Beto: a tarefa aparece no CronologIA de Beto\./);
     assert.match(text(v), /Lista do ResolvIA Geral Beto Compras No Home Assistant: Tarefas de casa Beto/, "the short name on the button, the whole one under it");
-    assert.match(render(v).html, /<button class="btn primary" disabled /, "with no name: Criar tarefa waits");
+    // 1.146.0 (o PADROES.md, «Campo obrigatório»): sem o nome, o Criar tarefa não espera: recusa e mostra o campo
+    assert.doesNotMatch(render(v).html, /<button class="btn primary" disabled /, "with no name: Criar tarefa refuses and shows the field");
+    assert.match(render(v).html, /data-obrigatorio="title" aria-required="true"/);
     fire(v, "", "input", { target: { value: "Levar o carro" } });
     assert.equal(a._form.title, "Levar o carro");
     click(v, "Prazo: 2026-11-06");
