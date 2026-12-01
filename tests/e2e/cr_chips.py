@@ -38,6 +38,8 @@ async def main():
         await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1800)
         a = pg.locator("cronologia-app"); sheet = a.locator(".sheet")
         # Mais › Avisos (the screenshot): Avisar de novo, Quem cuida
+        # 1.130.2: in a new house the medicine alerts start off, and their choices only show with them on
+        await pg.evaluate("() => document.querySelector('cronologia-app')._saveAppPrefs({ alerts: { meds: true, late: 60 } })"); await pg.wait_for_timeout(600)
         await a.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
         await open_more(a, "Avisos"); await pg.wait_for_timeout(600)
         await uniform(a, "#avisos", "Avisos")
