@@ -54,8 +54,9 @@ async def main():
         check("próxima" in bat and "2027" in bat, f"a far one says when ({bat.splitlines()[-1]})")
         luz = await a.locator("#cat-conta .cat-row", has_text="Conta de luz").inner_text()
         check("R$" in luz and "todo mês" in luz and "vence" in luz, f"bills: value, how often, due ({luz.splitlines()[-1]})")
-        status = await a.locator(".page .status").first.inner_text()
-        check("cadastros" in status, f"the header counts them ({status.strip()})")
+        # 1.133.0: the count is in the line above the list (.res-head), not under the title
+        status = await a.locator(".res-head .res-n").first.inner_text()
+        check("cadastros" in status, f"the line above the list counts them ({status.strip()})")
         await A.screenshot(path=f"{SP}/shots/crc-top.png")
         # search
         box = a.locator(".cat-search input")
@@ -88,8 +89,8 @@ async def main():
         vc = a.locator("#cat-remedio .cat-row", has_text="Vitamina C")
         txt = await vc.first.inner_text() if await vc.count() else ""
         n_rows = await a.locator(".cat-row").count()
-        st = (await a.locator(".page .status").first.inner_text()).strip()
-        check(st.startswith(f"{n_rows} cadastros"), f"the header counts the lines ({st} / {n_rows})")
+        st = (await a.locator(".res-head .res-n").first.inner_text()).strip()
+        check(st.startswith(f"{n_rows} cadastros"), f"the line above the list counts the lines ({st} / {n_rows})")
         check(await vc.count() == 1 and "08:00, 20:00" in txt, f"a medicine twice a day: one line with both times ({txt.splitlines()[-1] if txt else ''})")
         await a.locator("#cat-remedio").screenshot(path=f"{SP}/shots/crc-remedio.png")
         # reload keeps the tab

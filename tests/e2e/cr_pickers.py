@@ -177,7 +177,7 @@ async def main():
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(URL); await pg.wait_for_timeout(1800)
         a = pg.locator("cronologia-app")
-        await a.locator(".top-acts .btn.primary", has_text="Adicionar").click(); await pg.wait_for_timeout(600)
+        await a.locator(".top-acts .btn.nova", has_text="Adicionar").click(); await pg.wait_for_timeout(600)
         start = field_of(a.locator(".sheet"), "Começa")
         await start.click(); await pg.wait_for_timeout(400)
         sb = await pg.locator(".wp.in .ss-sheet").bounding_box()

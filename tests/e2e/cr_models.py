@@ -75,7 +75,8 @@ async def main():
         # the sample Mounjaro dose is an hour before now: right after midnight it falls on yesterday
         if datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).hour >= 1:
             check(await a.locator(".panel.meds.alert .meds-alert", has_text="Mounjaro").count() == 1, "late dose turns the card red with a warning")
-            check("atrasado" in await a.locator(".brand-head .status").inner_text(), "status line warns about the late dose")
+            # 1.133.0: the late dose is in the red card above; the line under the title only shows offline
+            check(await a.locator(".brand-head .status").count() == 0, "1.133.0: no line under the title while online (only when the connection drops)")
         check(await a.locator(".meds-who", has_text="Aurora").count() == 1 and await a.locator(".meds-who", has_text="Mimi").count() == 1, "doses grouped by who takes them (people and pets)")
         check("Sem celular para Mimi" in await a.locator(".panel.meds .panel-foot").inner_text(), "warns when a person has no phone for the alerts")
         # phone alert for the late dose, then "Tomei" pressed on the phone (right after midnight the sample dose

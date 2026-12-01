@@ -24,7 +24,7 @@ today = datetime.datetime.now(SPZ).date()
 at = lambda h, m=0: datetime.datetime(today.year, today.month, today.day, h, m, tzinfo=SPZ)
 # which card each child of the Agora page is
 ORDER = """() => [...document.querySelector('cronologia-app').shadowRoot.querySelector('section.page').children].map((el) =>
-  el.matches('.away-card') ? 'away' : el.matches('.home-search') ? 'search' : el.matches('.panel.meds') ? 'meds' : el.matches('.panel.bills') ? 'bills'
+  el.matches('.away-card') ? 'away' : el.matches('.home-search, .now-busca') ? 'search' : el.matches('.panel.meds') ? 'meds' : el.matches('.panel.bills') ? 'bills'
   : el.matches('.hero-ev') ? 'now' : el.matches('.panel.agenda') ? 'day' : el.matches('.panel.memo') ? 'memoria' : el.matches('.panel.chores') ? 'home' : el.matches('.panel.todos') ? 'todos' : null).filter(Boolean)
   .filter((x, i, a) => a.indexOf(x) === i)"""
 async def open_at(b, when, scheme="dark", w=390, h=844):

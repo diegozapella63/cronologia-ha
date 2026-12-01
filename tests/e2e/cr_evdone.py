@@ -45,9 +45,7 @@ async def main():
             if not await late.count(): break
             await late.first.click(); await pg.wait_for_timeout(900)
             if await sheet.count(): await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
-        st0 = await a.locator(".brand-head .status").first.inner_text()
-        print("status:", st0.strip())
-        n0 = int(_re.search(r"(\d+) eventos? hoje", st0).group(1))
+        # 1.133.0: the line under the title (it counted the events of today) only shows offline; the row and A seguir below say it
         # the week: Pilates, today
         await a.locator(".tab", has_text="Calendário").click(); await pg.wait_for_timeout(400)
         await a.locator(".seg button", has_text="Semana").click(); await pg.wait_for_timeout(1200)
@@ -71,9 +69,6 @@ async def main():
         await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)
         # Agora: no longer "A seguir"; its row is done
         await a.locator(".tab", has_text="Agora").click(); await pg.wait_for_timeout(700)
-        st1 = await a.locator(".brand-head .status").first.inner_text()
-        m1 = _re.search(r"(\d+) eventos? hoje", st1)
-        check(m1 and int(m1.group(1)) == n0 - 1, f"the top line no longer counts the one done ({st0.strip()} -> {st1.strip()})")
         txt = await hero.inner_text() if await hero.count() else ""
         check("Pilates" not in txt, f"A seguir moves on ({txt.splitlines()[2] if len(txt.splitlines()) > 2 else txt[:30]})")
         row = a.locator(".panel.agenda .ev-row", has_text="Pilates")

@@ -41,7 +41,8 @@ async def main():
         await A.goto(URL); await A.wait_for_timeout(1500)
         a = A.locator("cronologia-app"); sheet = a.locator(".sheet")
         async def toast(): return (await a.locator(".toast").inner_text()) if await a.locator(".toast").count() else ""
-        status = lambda: a.locator(".brand-head .status").first.inner_text()
+        # 1.133.0: the line under the title (the period and when it closes) only shows offline; the period is in the prize card
+        async def status(): return (await a.locator(".panel.prize .overline").first.inner_text()).lower()  # the overline is uppercased by the CSS
         await a.locator(".tab", has_text="Recompensas").click()
 
         # the week that ended closed when the app started: the result on top
@@ -143,7 +144,7 @@ async def main():
         await wait_for(lambda: st.stored()["app"]["score"]["period"] == "quinzena", "Quinzenal saved")
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(600)
         s1 = await status()
-        check(s1.startswith("Quinzena de") and "fecha" in s1, f"Recompensas: the two weeks ({s1})")
+        check("desta quinzena" in s1, f"Recompensas: the two weeks ({s1})")
         q = st.stored()["score"]["current"]
         check((datetime.date.fromisoformat(q["end"]) - datetime.date.fromisoformat(q["start"])).days == 14 and jsday(datetime.date.fromisoformat(q["start"])) == 1, f"14 days from a Monday ({q})")
         check(await a.locator(".panel.history .hist-row").count() == 2, "no period closed by the change")
@@ -152,7 +153,7 @@ async def main():
         await wait_for(lambda: st.stored()["app"]["score"]["period"] == "mes", "Mensal saved")
         check("No primeiro dia de cada mês." in await a.locator("#placar").inner_text(), "Placar: on the 1st")
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(600)
-        check((await status()).startswith(f"Mês de {['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][today.month - 1]}"), f"Recompensas: the month ({await status()})")
+        check("deste mês" in await status(), f"Recompensas: the month ({await status()})")
         check("prêmio deste mês" in (await a.locator(".panel.prize").inner_text()).lower(), "the prize of this month")
         await placar()
         await a.locator("#placar .seg button", has_text="Semanal").click()
@@ -162,7 +163,7 @@ async def main():
         sun = week_of(today, 0)
         await wait_for(lambda: st.stored()["score"]["current"]["start"] == sun.isoformat(), "Domingo: the week of the placar starts on Sunday")
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(600)
-        check((await status()).startswith(f"Semana de {label(sun, sun + datetime.timedelta(days=7))}"), f"Recompensas: from Sunday ({await status()})")
+        check("desta semana" in await status(), f"Recompensas: the week ({await status()})")
         await placar()
         check("A semana começa no domingo." in await a.locator("#placar").inner_text(), "Placar says so")
         await open_more(a, "Opções"); await A.wait_for_timeout(300)

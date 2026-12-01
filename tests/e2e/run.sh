@@ -20,6 +20,7 @@ export E2E_INVENTARIA="${E2E_INVENTARIA:-$PARENT/inventario-ha}"
 export E2E_APPS="${E2E_APPS:-cronologia}"
 export E2E_TMP="${E2E_TMP:-$(mktemp -d)}"
 export TZ="${TZ:-America/Sao_Paulo}"
+export PYTHONIOENCODING="${PYTHONIOENCODING:-utf-8}"  # the scripts print «→» and accents: on Windows the console would be cp1252
 mkdir -p "$E2E_TMP/shots" "$E2E_TMP/logs"
 
 cleanup() {

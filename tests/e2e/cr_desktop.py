@@ -104,7 +104,7 @@ async def main():
         check("Trabalho" in names and "Pessoal" in names, "back on in Mais: back on the sidebar")
         # Novo (at the top right, like the InventarIA): a window in the middle
         check(await side.locator(".side-add").count() == 0, "no Novo on the sidebar: it is at the top right")
-        await a.locator(".top-acts .btn.primary", has_text="Adicionar").click(); await pg.wait_for_timeout(600)
+        await a.locator(".top-acts .btn.nova", has_text="Adicionar").click(); await pg.wait_for_timeout(600)
         sh = await a.locator(".sheet").bounding_box()
         check(sh and sh["y"] > 10 and sh["y"] + sh["height"] < 795 and abs((sh["x"] + sh["width"] / 2) - (272 + (1200 - 272) / 2)) < 4, f"Novo opens in the middle of the page ({sh})")
         await pg.screenshot(path=f"{SP}/shots/crdk-novo.png")
@@ -115,7 +115,8 @@ async def main():
         mb = await a.locator(".now-main").bounding_box(); sb = await a.locator(".now-side").bounding_box()
         check(sb["x"] > mb["x"] + mb["width"] and abs(sb["y"] - mb["y"]) < 2, "two columns side by side")
         bg = await a.locator(".panel.meds").evaluate("e => getComputedStyle(e).backgroundColor")
-        check(bg in ("rgba(0, 0, 0, 0)", "transparent"), f"sections, not cards ({bg})")
+        # the family (PADROES, «Tela grande»; ResolvIA 2.109.0): on the computer the sections are cards, with the card background
+        check(bg not in ("rgba(0, 0, 0, 0)", "transparent"), f"cards, with the card background ({bg})")
         acts = [t.strip() for t in await a.locator(".top-acts .btn").all_inner_texts()]
         check(acts[-1] == "Adicionar" and await a.locator(".top-acts .mic-top:not(.chat-top)").count() == 1, f"top right: Falar and the actions ({acts})")
         await pg.screenshot(path=f"{SP}/shots/crdk-agora.png")
