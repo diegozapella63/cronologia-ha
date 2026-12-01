@@ -1,14 +1,20 @@
 // frontend/src/busca.js (igual nos três apps em Lit): a busca rápida no alto das listas e das Configurações (o PADROES.md,
 // «O alto das listas»): o campo com «Procurar» dentro, o X só com algo escrito, o Esc que limpa, o «Nada encontrado» e
-// os cartões das Configurações que não casam escondidos.
-import "./_lit.mjs";
+// os cartões das Configurações que não casam escondidos. Os cartões numa página de mentira (tests/_pagina.mjs).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { render, fire, click, controls, hostOf } from "./_lit.mjs";
-import { html } from "../frontend/vendor/lit-all.min.js";
-import { BuscaMixin, dobra, buscaStyles } from "../frontend/src/busca.js";
+import { novaPagina, desenhar, botoesDe } from "./_pagina.mjs";
 
-const Painel = hostOf(BuscaMixin);
+novaPagina(); // o Lit procura o document quando carrega
+const { html } = await import("../frontend/vendor/lit-all.min.js");
+const { BuscaMixin, dobra, buscaStyles } = await import("../frontend/src/busca.js");
+const { ICONS } = await import("../frontend/src/icons.js");
+
+const Painel = BuscaMixin(class {});
+const campo = (p, k = "itens", ph = "Procurar item", ...resto) => p._buscaCampo(k, ph, ...resto);
+const marcas = (view) => desenhar(view).html;
+/** O handler de um evento do campo de busca. */
+const doCampo = (view, evento) => botoesDe(view, evento).find((c) => c.tag === "input").fn;
 
 describe("busca: o texto e o que casa", () => {
   it("dobra: sem acento, minúsculo e os espaços juntos; nada vira vazio", () => {
@@ -35,40 +41,45 @@ describe("busca: o texto e o que casa", () => {
 describe("busca: o campo", () => {
   it("«Procurar» dentro, o nome no aria-label; o X só com algo escrito; escrever guarda na chave", () => {
     const p = new Painel();
-    let h = render(p._buscaCampo("itens", "Procurar item")).html;
+    let h = marcas(campo(p));
     assert.match(h, /placeholder="Procurar" aria-label="Procurar item"/);
     assert.match(h, /id="busca-itens" type="search"/);
     assert.doesNotMatch(h, /busca-x/, "vazio: sem o X");
     assert.doesNotMatch(h, /busca-linha/, "sem o que vai ao lado, só o campo");
-    fire(p._buscaCampo("itens", "Procurar item"), "Procurar item", "input", { target: { value: "pão" } });
+    doCampo(campo(p), "input")({ target: { value: "pão" } });
     assert.deepEqual(p._busca, { itens: "pão" });
-    h = render(p._buscaCampo("itens", "Procurar item")).html;
+    h = marcas(campo(p));
     assert.match(h, /value="pão"/);
-    assert.ok(controls(p._buscaCampo("itens", "Procurar item")).some((c) => c.aria === "Limpar a busca"), "com texto, o X");
-    click(p._buscaCampo("itens", "Procurar item"), "Limpar a busca");
+    const x = botoesDe(campo(p)).find((b) => b.aria === "Limpar a busca");
+    assert.ok(x, "com texto, o X");
+    x.fn();
     assert.deepEqual(p._busca, {}, "o X limpa");
+    doCampo(campo(p, "listas", "Procurar lista"), "input")({ target: { value: "casa" } });
+    doCampo(campo(p), "input")({ target: { value: "x" } });
+    assert.deepEqual(p._busca, { listas: "casa", itens: "x" }, "cada lista com a sua busca");
   });
 
   it("o Esc com algo escrito limpa e não fecha a janela; vazio, o Esc segue para a janela", () => {
     const p = new Painel();
     p._busca = { listas: "casa", itens: "x" };
     let parou = 0;
-    fire(p._buscaCampo("listas", "Procurar lista"), "Procurar lista", "keydown", { key: "Escape", stopPropagation: () => parou++ });
+    const tecla = (k, key) => doCampo(campo(p, k, "Procurar"), "keydown")({ key, stopPropagation: () => parou++ });
+    tecla("listas", "Escape");
     assert.deepEqual([p._busca, parou], [{ itens: "x" }, 1], "só a busca dela sai");
-    fire(p._buscaCampo("listas", "Procurar lista"), "Procurar lista", "keydown", { key: "Escape", stopPropagation: () => parou++ });
-    fire(p._buscaCampo("itens", "Procurar item"), "Procurar item", "keydown", { key: "Enter", stopPropagation: () => parou++ });
+    tecla("listas", "Escape");
+    tecla("itens", "Enter");
     assert.deepEqual([p._busca, parou], [{ itens: "x" }, 1]);
   });
 
   it("o que vai ao lado fica na mesma linha; o «Nada encontrado» só procurando e quando pedido", () => {
     const p = new Painel();
     const lado = html`<button class="dobrar-tudo"></button>`;
-    assert.match(render(p._buscaCampo("config", "Procurar nas configurações", true, "Nada aqui.", lado)).html, /<div class="busca-linha"><div class="busca-rapida">.*<button class="dobrar-tudo"><\/button><\/div>/s);
-    assert.doesNotMatch(render(p._buscaCampo("config", "x", true, "Nada aqui.")).html, /busca-nada/, "sem nada escrito, sem o aviso");
+    assert.match(marcas(p._buscaCampo("config", "Procurar nas configurações", true, "Nada aqui.", lado)), /<div class="busca-linha"><div class="busca-rapida">.*<button class="dobrar-tudo"><\/button><\/div>/s);
+    assert.doesNotMatch(marcas(p._buscaCampo("config", "x", true, "Nada aqui.")), /busca-nada/, "sem nada escrito, sem o aviso");
     p._busca = { config: "tema" };
-    assert.match(render(p._buscaCampo("config", "x", true, "Nada aqui.")).html, /<p class="busca-nada" role="status">Nada aqui\.<\/p>/);
-    assert.match(render(p._buscaCampo("config", "x", true)).html, /Nada encontrado\./, "o texto de sempre");
-    assert.doesNotMatch(render(p._buscaCampo("config", "x")).html, /busca-nada/, "sem o nada, sem o aviso");
+    assert.match(marcas(p._buscaCampo("config", "x", true, "Nada aqui.")), /<p class="busca-nada" role="status">Nada aqui\.<\/p>/);
+    assert.match(marcas(p._buscaCampo("config", "x", true)), /Nada encontrado\./, "o texto de sempre");
+    assert.doesNotMatch(marcas(p._buscaCampo("config", "x")), /busca-nada/, "sem o nada, sem o aviso");
   });
 
   it("ao sair da tela, a busca acaba; sem busca, nada muda", () => {
@@ -85,35 +96,45 @@ describe("busca: o campo", () => {
     p._busca = undefined;
     p._buscaLimpar("itens");
     assert.deepEqual(p._busca, {}, "limpar sem busca não quebra");
+    p._busca = undefined;
+    doCampo(campo(p), "input")({ target: { value: "a" } });
+    assert.deepEqual(p._busca, { itens: "a" }, "a primeira letra, sem busca antes");
+  });
+
+  it("um ícone que falta não quebra o campo", () => {
+    const p = new Painel();
+    const guardados = { search: ICONS.search, star: ICONS.star };
+    try {
+      delete ICONS.search;
+      delete ICONS.star;
+      assert.match(marcas(campo(p)), /type="search"/);
+    } finally {
+      for (const [k, v] of Object.entries(guardados)) if (v !== undefined) ICONS[k] = v;
+    }
   });
 });
 
 describe("busca: os cartões das Configurações", () => {
-  const cartao = (texto, dentro = null) => {
-    const attrs = {};
-    return {
-      textContent: texto,
-      parentElement: { closest: () => dentro },
-      attrs,
-      setAttribute: (k, v) => (attrs[k] = v),
-      removeAttribute: (k) => delete attrs[k],
-    };
-  };
-  const raiz = (cs) => ({ querySelectorAll: (q) => (q === ".panel" ? cs : []) });
-
   it("esconde os que não casam (só os de fora: um cartão dentro de outro vai com ele) e diz se algum ficou", () => {
+    const pg = novaPagina();
+    const raiz = pg.html(`<div class="page">
+      <section class="panel" id="tema"><h2>Tema</h2><p>Sistema, Claro e Escuro</p><div class="panel" id="dentro">Cor do dia</div></section>
+      <section class="panel" id="dados"><h2>Dados</h2><p>Criar backup</p></section></div>`);
+    const fora = (id) => raiz.querySelector(`#${id}`).hasAttribute("data-busca-fora");
     const p = new Painel();
-    const tema = cartao("Tema · Sistema, Claro e Escuro"), dados = cartao("Dados · Criar backup"), dentro = cartao("Tema de dentro", {});
     p._busca = { config: "TEMA" };
-    assert.equal(p._buscaCartoes(raiz([tema, dados, dentro]), "config"), true);
-    assert.deepEqual([tema.attrs, dados.attrs, dentro.attrs], [{}, { "data-busca-fora": "" }, {}]);
+    assert.equal(p._buscaCartoes(raiz, "config"), true);
+    assert.deepEqual([fora("tema"), fora("dados"), fora("dentro")], [false, true, false]);
+    p._busca = { config: "cor do dia" };
+    assert.equal(p._buscaCartoes(raiz, "config"), true, "o de dentro casa: o de fora fica");
+    assert.deepEqual([fora("tema"), fora("dados")], [false, true]);
     p._busca = { config: "nada disso" };
-    assert.equal(p._buscaCartoes(raiz([tema, dados]), "config"), false, "nenhum ficou");
-    assert.deepEqual([tema.attrs, dados.attrs], [{ "data-busca-fora": "" }, { "data-busca-fora": "" }]);
+    assert.equal(p._buscaCartoes(raiz, "config"), false, "nenhum ficou");
+    assert.deepEqual([fora("tema"), fora("dados")], [true, true]);
     p._busca = {};
-    assert.equal(p._buscaCartoes(raiz([tema, dados]), "config"), true, "sem busca, todos voltam");
-    assert.deepEqual([tema.attrs, dados.attrs], [{}, {}]);
-    assert.equal(p._buscaCartoes(raiz([]), "config"), false, "sem cartões");
+    assert.equal(p._buscaCartoes(raiz, "config"), true, "sem busca, todos voltam");
+    assert.deepEqual([fora("tema"), fora("dados")], [false, false]);
+    assert.equal(p._buscaCartoes(pg.html("<div></div>"), "config"), false, "sem cartões");
   });
 
   it("o estilo esconde o que não casa e tira o X do próprio campo (o app desenha o dele)", () => {
