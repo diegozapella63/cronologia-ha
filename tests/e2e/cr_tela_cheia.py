@@ -52,7 +52,7 @@ async def main():
             check(over <= 0, f"{w} px: nada passa da largura ({over})")
             if w < 1100:
                 # 1.92.2: no celular e no tablet em pé, sem a tela cheia (como no MemorIA)
-                check(await btn.count() == 0 and await shown(a.locator("h1.page-title", has_text="Hoje")), f"{w} px: sem o botão Tela cheia")
+                check(await btn.count() == 0 and await shown(a.locator("h1.page-title", has_text="Agora")), f"{w} px: sem o botão Tela cheia (o título é Agora desde a 1.130.3)")
                 await A.evaluate("() => { const el = document.querySelector('cronologia-app'); el._full = true; el.requestUpdate(); }"); await A.wait_for_timeout(300)
                 check(not await A.evaluate(FULL), f"{w} px: nem ligada por fora ela vale")
                 if w == 390:
@@ -66,7 +66,7 @@ async def main():
             hidden = {"a linha de cima": ".brand-head .head-row", "a busca": ".home-search", "os +": ".add-line", "a barra de baixo": "nav", "a barra do lado": ".side"}
             for name, sel in hidden.items():
                 check(not await shown(a.locator(sel)), f"{w} px: sem {name}")
-            check(await shown(a.locator("h1.page-title", has_text="Hoje")) and await shown(a.locator(".brand-head .status")), f"{w} px: ficam o Hoje e a data")
+            check(await shown(a.locator(".full-clock")), f"{w} px: fica o relógio (a linha da data saiu na 1.133.0; o título fica na tela de sempre)")
             sair = a.locator(".full-btn")
             check(await shown(sair) and await sair.get_attribute("aria-label") == "Sair da tela cheia", f"{w} px: o mesmo botão vira o Sair da tela cheia")
             pad = await A.evaluate("() => getComputedStyle(document.querySelector('cronologia-app').shadowRoot.querySelector('.app')).paddingLeft")
