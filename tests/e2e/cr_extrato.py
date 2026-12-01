@@ -1,3 +1,4 @@
+import pathlib
 # CronologIA 1.19.0: Recompensas › Extrato: every change to the points, with who did it.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
@@ -103,15 +104,11 @@ async def main():
         # the screen
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(800)
         await ext.scroll_into_view_if_needed()
-        # closed: only the newest 5; Ver mais opens the rest
+        # 1.130.2 (PADROES.md, «A lista inteira de uma vez»): the whole Extrato at once, no Ver mais nor Ver menos
         n_all = len([l for l in log() if l["type"] != "fechou" and l.get("title") != "Faxina"])
-        check(await ext.locator(".ext-row").count() == 5, f"closed: the newest 5 ({await ext.locator('.ext-row').count()})")
-        vm = ext.locator(".add-line", has_text="Ver mais")
-        check(await vm.count() == 1 and f"({n_all - 5})" in await vm.inner_text(), f"Ver mais ({n_all - 5}) ({await vm.inner_text() if await vm.count() else ''})")
-        check(await ext.locator(".add-line", has_text="Ver menos").count() == 0, "closed: no Ver menos")
-        await vm.click(); await A.wait_for_timeout(400)
-        check(await ext.locator(".ext-row").count() == n_all and await vm.count() == 0, f"Ver mais: all {n_all}, no more Ver mais")
-        check(await ext.locator(".add-line", has_text="Ver menos").count() == 1, "open: Ver menos")
+        await A.wait_for_function(f"() => document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.panel.extrato .ext-row').length >= {n_all}", timeout=8000)
+        check(await ext.locator(".ext-row").count() == n_all, f"all {n_all} at once ({await ext.locator('.ext-row').count()})")
+        check(await ext.locator(".add-line", has_text="Ver mais").count() == 0 and await ext.locator(".add-line", has_text="Ver menos").count() == 0, "no Ver mais nor Ver menos")
         txt = await ext.inner_text()
         print(txt)
         check("Faxina" not in txt and "Fechou" not in txt and "venceu" not in txt, "only this period: last week's points and the close are not here")
@@ -132,17 +129,13 @@ async def main():
         lines = [t.strip() for t in await ext.locator(".ext-row b").all_inner_texts()]
         check(lines[0].startswith("Davi perdeu 10"), f"newest first ({lines[0]})")
         await A.screenshot(path=f"{SP}/shots/crx-extrato.png", full_page=True)
-        # 6. Ver mais: 25 avulsos → 31 lines, 20 shown
+        # 6. 25 avulsos more: the older lines come from the server by themselves, page after page, until the end
         for i in range(25):
             await A.evaluate(f"() => document.querySelector('cronologia-app').api.scoreExtra('Aurora', {i + 1}, 'Item {i + 1}')")
-        await A.wait_for_timeout(1000)
-        n0 = await ext.locator(".ext-row").count()
-        more = ext.locator(".add-line", has_text="Ver mais")
-        check(n0 == 20 and await more.count() == 1, f"20 lines and Ver mais ({n0})")
-        await more.click(); await A.wait_for_timeout(800)
-        n1 = await ext.locator(".ext-row").count()
         here = [l for l in log() if l["type"] != "fechou" and l.get("title") != "Faxina"]
-        check(n1 == len(here) and await more.count() == 0, f"Ver mais: all {len(here)} of this period ({n1})")
+        await A.wait_for_function(f"() => document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.panel.extrato .ext-row').length >= {len(here)}", timeout=8000)
+        n1 = await ext.locator(".ext-row").count()
+        check(n1 == len(here) and await ext.locator(".add-line", has_text="Ver mais").count() == 0, f"all {len(here)} of this period, no Ver mais ({n1})")
         # Histórico: the last 10; a period opens its Extrato
         hist = a.locator(".panel.history .hist-row")
         check(await hist.count() == 10, f"Histórico: the last 10 ({await hist.count()})")
@@ -161,25 +154,15 @@ async def main():
         check("Nada registrado nesse período" in await sheet.inner_text(), "an old period without lines says so")
         await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await A.wait_for_timeout(300)
         check("Lavou o carro" in await ext.inner_text(), "the oldest is there")
-        # Ver menos: back to 5, the head in sight
-        less = ext.locator(".add-line", has_text="Ver menos")
-        await less.scroll_into_view_if_needed(); await A.wait_for_timeout(200)
-        check(await less.count() == 1, "Ver menos at the end")
-        await less.click(); await A.wait_for_timeout(900)
-        check(await ext.locator(".ext-row").count() == 5 and await less.count() == 0, f"Ver menos: back to 5 ({await ext.locator('.ext-row').count()})")
-        top = await ext.evaluate("(el) => el.getBoundingClientRect().top")
-        check(top >= -2, f"the Extrato head in sight ({top})")
-        await ext.screenshot(path=f"{SP}/shots/crx-closed.png")
-        check("Ver mais (" in await ext.locator(".add-line").first.inner_text(), "Ver mais again")
-        await ext.locator(".add-line", has_text="Ver mais").click(); await A.wait_for_timeout(400)
-        check(await ext.locator(".ext-row").count() == 20, f"opens again: 20 ({await ext.locator('.ext-row').count()})")
-        await ext.locator(".ext-more").scroll_into_view_if_needed(); await A.wait_for_timeout(200)
-        await A.screenshot(path=f"{SP}/shots/crx-open.png")
+        await ext.screenshot(path=f"{SP}/shots/crx-all.png")
         # 7. survives a restart
+        n_antes = await ext.locator(".ext-row").count()
         procs[1].kill(); time.sleep(0.5); procs[1] = start(); time.sleep(1.5)
         await A.reload(); await A.wait_for_timeout(1500)
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(800)
-        check(await ext.locator(".ext-row").count() == 5 and "Item 25" in await ext.inner_text(), "after a restart, the same Extrato (closed)")
+        await A.wait_for_function(f"() => document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.panel.extrato .ext-row').length >= {n_antes}", timeout=8000)
+        n2 = await ext.locator(".ext-row").count()
+        check(n2 == n_antes and "Item 25" in await ext.inner_text(), f"after a restart, the same Extrato ({n2} of {n_antes})")
         check(len({l["id"] for l in log()}) == len(log()), "ids are unique")
         check(not errs, f"no page errors {errs}")
         await b.close()
@@ -189,7 +172,7 @@ finally:
     for pr in procs: pr.kill()
 # the period close goes to the Extrato too
 out = subprocess.run(["node", "--input-type=module", "-e", f"""
-import {{ Store }} from '{REPO}/cronologia/rootfs/app/lib/store.js';
+import {{ Store }} from '{pathlib.Path(REPO, 'cronologia/rootfs/app/lib/store.js').as_uri()}';
 import fs from 'node:fs';
 const dir = '{SP}/crx-store'; fs.rmSync(dir, {{ recursive: true, force: true }});
 const s = new Store(dir, {{ info() {{}}, warn() {{}} }});
