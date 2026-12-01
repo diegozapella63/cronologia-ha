@@ -6,6 +6,8 @@
 // and no key works (401). The last use (who, when and which tool) goes to /data/correria-uso.json, for the screen.
 // The same file in the ResolvIA, the CronologIA and the MemorIA (tools/iguais.py): what changes is in the options.
 // The helpers (writePrivate, keyIn, addressOf, bearerIs, localIso) also serve the share/<app>/integracao.json.
+// extra(): what this app adds to the file (the contract «Adicionar pelo CorrerIA»: tela, novos); lembrarTela and
+// telaGuardada keep the address of the screen in the browser (/data/tela.txt), from the header of the ingress.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -73,6 +75,40 @@ export function bearerIs(headers, key) {
   return h.startsWith("Bearer ") && sameKey(h.slice(7).trim(), key);
 }
 
+/** The address of the screen of this app in the browser, inside the Home Assistant: /api/hassio_ingress/<token>. */
+export const TELA_RE = /^\/api\/hassio_ingress\/[A-Za-z0-9_-]+$/;
+const telas = new Map(); // arquivo -> the address last kept there (one read of the disk per start, not one per request)
+
+/** The address of the screen kept in the file (/data/tela.txt), checked; "" before the first time the screen opened. */
+export function telaGuardada(arquivo) {
+  try {
+    const t = fs.readFileSync(arquivo, "utf8").trim();
+    return TELA_RE.test(t) ? t : "";
+  } catch {
+    return "";
+  }
+}
+
+/** A request of the screen (through the ingress): its address in the browser, the X-Ingress-Path the ingress sends with
+ * every request, kept in the file (600) when it changes. {tela: the address known ("" none yet), mudou: it changed now,
+ * so the files that carry it are written again}. Anything else in the header (another path, a direct request) is ignored. */
+export function lembrarTela(headers, arquivo) {
+  const p = String((headers && headers["x-ingress-path"]) || "").replace(/\/+$/, "");
+  if (!telas.has(arquivo)) telas.set(arquivo, telaGuardada(arquivo));
+  const antes = telas.get(arquivo);
+  if (!TELA_RE.test(p) || p === antes) return { tela: antes, mudou: false };
+  telas.set(arquivo, p);
+  try {
+    writePrivate(arquivo, p);
+  } catch {
+    /* only after a restart it is missing, until the screen is opened again */
+  }
+  return { tela: p, mudou: true };
+}
+
+/** The fields every correria.json has (the contract): extra() never changes them. */
+const FIXOS = new Set(["app", "nome", "assunto", "url", "ip_url", "chave", "versao", "ferramentas", "gravado_em"]);
+
 /** The last use kept on disk, checked ({cliente, em, nome}), or null. Also reads the name of before (correria_uso.json). */
 function readUse(files) {
   for (const f of files) {
@@ -91,8 +127,9 @@ export class Correria {
    * about: {app, nome, assunto}, what goes in the file (app: the id, the prefix of the tools). dir: the folder of this
    * app in share (share/<app>). enabled(): the switch is on. url: the address the other apps use (the *_URL_INTERNA of
    * development; none: the name of this machine and the port). host and ip: the tests swap them. onUse(): a tool was used.
+   * extra(): {campo: valor} this app adds to the file, after the address (tela, novos...); a fixed field is never changed.
    */
-  constructor({ about, dir, dataDir, port, version, log, enabled = () => false, url = "", host = () => os.hostname(), ip = () => ipOf(), onUse = () => {} }) {
+  constructor({ about, dir, dataDir, port, version, log, enabled = () => false, url = "", host = () => os.hostname(), ip = () => ipOf(), onUse = () => {}, extra = () => ({}) }) {
     this.about = { app: about.app, nome: about.nome, assunto: about.assunto };
     this.keyFile = path.join(dataDir, "correria.key");
     this.useFile = path.join(dataDir, "correria-uso.json");
@@ -105,8 +142,10 @@ export class Correria {
     this.host = host;
     this.ip = ip;
     this.onUse = onUse;
+    this.extra = extra;
     this.key = null;
     this.warned = false;
+    this.warnedExtra = false;
     this.last = readUse([this.useFile, path.join(dataDir, "correria_uso.json")]); // {cliente, em, nome}
   }
 
@@ -121,6 +160,22 @@ export class Correria {
     return addressOf(this.port, this.url, this.host, this.ip);
   }
 
+  /** What extra() gives, without the fixed fields and the undefined ones; an extra() that fails: nothing more (warned once). */
+  extras() {
+    let e;
+    try {
+      e = this.extra();
+      this.warnedExtra = false;
+    } catch (err) {
+      if (!this.warnedExtra) this.log.warn(`CorrerIA: não consegui montar o que vai a mais em ${this.file}: ${err.message}`);
+      this.warnedExtra = true;
+      return {};
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(e && typeof e === "object" ? e : {})) if (!FIXOS.has(k) && v !== undefined) out[k] = v;
+    return out;
+  }
+
   /** Writes (on) or removes (off) share/<app>/correria.json, atomically and only for the owner (600). True when written. */
   publish() {
     try {
@@ -128,7 +183,7 @@ export class Correria {
         fs.rmSync(this.file, { force: true });
         return false;
       }
-      const body = { ...this.about, ...this.address(), chave: this.chave(), versao: this.version, ferramentas: ROTA, gravado_em: localIso() };
+      const body = { ...this.about, ...this.address(), ...this.extras(), chave: this.chave(), versao: this.version, ferramentas: ROTA, gravado_em: localIso() };
       writePrivate(this.file, JSON.stringify(body, null, 1));
       this.warned = false;
       return true;
