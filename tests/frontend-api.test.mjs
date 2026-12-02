@@ -371,3 +371,24 @@ describe("api: the Home Assistant around", () => {
     window.top = window;
   });
 });
+
+describe("api: the Selecionar, the Memória da IA and an unsubscribe the server refuses", () => {
+  it("catalogBulk and memoriaIa send their commands; an unsubscribe that fails is let go", async () => {
+    const { api, ws } = up();
+    api.catalogBulk("alterar", [{ id: "c|Regar", campos: { quem: "Ana" } }]);
+    assert.deepEqual(strip(ws.last("cronologia/catalog/bulk")), { type: "cronologia/catalog/bulk", acao: "alterar", itens: [{ id: "c|Regar", campos: { quem: "Ana" } }] });
+    api.memoriaIa("add", { texto: "A Ana não come glúten" });
+    assert.deepEqual(strip(ws.last("cronologia/memoria_ia/add")), { type: "cronologia/memoria_ia/add", texto: "A Ana não come glúten" });
+    api.memoriaIa("get");
+    assert.deepEqual(strip(ws.last("cronologia/memoria_ia/get")), { type: "cronologia/memoria_ia/get" });
+    const p = api.subscribeEvents("calendar.casa", "2026-11-01", "2026-11-30", () => {});
+    const m = ws.last("calendar/event/subscribe");
+    ws.ok(m.id, null);
+    const unsub = await p;
+    await unsub();
+    const u = ws.last("unsubscribe_events");
+    ws.reply({ type: "result", id: u.id, success: false, error: { message: "Já saiu" } });
+    for (let i = 0; i < 3; i++) await Promise.resolve(); // (o setTimeout está parado nestes testes)
+    assert.equal(u.subscription, m.id, "asked, and the refusal does not break anything");
+  });
+});
