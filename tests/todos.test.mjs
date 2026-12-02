@@ -472,3 +472,25 @@ describe("todos: Casa ou Bens (1.76.0)", () => {
     assert.deepEqual(t.app(NOW).comodos.lista, [{ id: "sala", nome: "Sala" }, { id: "bens", nome: "Bens", tipo: "bens" }]);
   });
 });
+
+describe("Todos: an old Home Assistant that does not answer the reading", () => {
+  it("a failed read keeps the items there were, also in the refresh after a change made here", async () => {
+    mock.timers.enable({ apis: ["setInterval"] });
+    const ha = fakeHA({ subscribeError: { code: "unknown_command", message: "Unknown command." }, list: { "todo.casa": [{ uid: "a", summary: "Regar" }] } });
+    const { t } = make({ ha });
+    t.setState("todo.casa", state("Casa"));
+    await flushPromises();
+    assert.equal(t.items.get("todo.casa").length, 1);
+    const send = ha.send;
+    ha.send = async (msg) => {
+      if (msg.type === "todo/item/list") throw new Error("sem resposta");
+      return send(msg);
+    };
+    mock.timers.tick(120000);
+    await flushPromises();
+    t.refresh("todo.casa");
+    await flushPromises();
+    assert.deepEqual(t.items.get("todo.casa"), [{ uid: "a", summary: "Regar" }], "what there was stays");
+    t.setState("todo.casa", null);
+  });
+});
