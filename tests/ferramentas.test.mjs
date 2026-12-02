@@ -1605,3 +1605,21 @@ describe("the Extrato, the calendars and the demerits: the other answers", () =>
     await s.refused("demeritos", { acao: "mudar", nome: "Toalha molhada" }, /Nenhum demérito cadastrado/);
   });
 });
+
+describe("opcoes and recompensas: the people and the placar, the other cases", () => {
+  it("a pet with who takes care, a person added here; nobody in the placar; a pet refused", async () => {
+    const s = setup({ app: { people: { Rex: { pet: true, care: "Ana" }, Bia: {} }, score: { enabled: false, participants: [] }, alerts: { late: 45 } } });
+    const r = await s.read("opcoes");
+    assert.deepEqual(r.pessoas, [{ nome: "Ana" }, { nome: "Rex", pet: true, cuida: "Ana", adicionada_aqui: true }, { nome: "Bia", adicionada_aqui: true }]);
+    assert.equal(r.avisos.atraso_minutos, 45);
+    await s.refused("recompensas", { participantes: ["Rex"] }, /Rex não é uma pessoa da casa/);
+    s.store.data.app.people.Rex = { pet: true };
+    await s.refused("recompensas", { lembrete_para: ["Ana"] }, /Ana não participa do placar\. Participam: ninguém\./);
+    assert.equal((await s.call("recompensas", { participantes: [], periodo: "mes", lembrete: "07:30" })).texto, "Recompensas: ninguém participa; período: o mês; lembrete do placar às 07:30.");
+    assert.equal((await s.call("recompensas", { lembrete: "nao", avisar_resultado: false, pontuar_a_mao: true })).texto, "Recompensas: o resultado não vai para os celulares; dá para pontuar à mão em Recompensas; sem lembrete do placar.");
+    await s.refused("recompensas", { lembrete: "7h" }, /lembrete: HH:MM, ou nao/);
+    await s.refused("recompensas", { periodo: "ano" }, /semana, quinzena ou mes/);
+    await s.refused("recompensas", { ligado: true }, /diga quem participa/);
+    await s.refused("recompensas", {}, /Nada a mudar/);
+  });
+});
