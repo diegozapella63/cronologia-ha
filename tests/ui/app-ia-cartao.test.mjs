@@ -151,3 +151,41 @@ describe("the card Falar", () => {
     assert.deepEqual(app._voice, { ready: true });
   });
 });
+
+describe("the clock of a ticket, the order of the cards and the app offline", () => {
+  it("the clock: a long appointment is the whole dial; a short one has its arc, and while it goes on, the part gone by; none: only the hands", async () => {
+    const app = await abrir();
+    const d = (h, m = 0) => new Date(2026, 10, 17, h, m);
+    const h = (v) => render(v).html;
+    assert.match(h(app._clock({ start: d(8), end: d(21) }, d(12))), /A 34 34 0 1 1 39\.99 6/, "12 hours or more: the whole circle");
+    const vivo = h(app._clock({ start: d(11), end: d(13) }, d(12), true));
+    assert.match(vivo, /class="span faint"/);
+    assert.equal((vivo.match(/class="span"/g) || []).length, 1, "the part gone by");
+    const longe = h(app._clock({ start: d(1), end: d(10) }, d(12)));
+    assert.match(longe, /A 34 34 0 1 1 /, "more than half the dial: the large arc");
+    assert.doesNotMatch(h(app._clock(null, d(12))), /span/);
+    assert.doesNotMatch(h(app._clock({ start: d(8), end: d(21) }, d(12), true)), /class="span"/, "a long one going on: no part gone by");
+  });
+  it("a card dropped on another goes to its place; on itself or on nothing, nothing; Voltar à ordem de sempre only when changed", async () => {
+    const app = await abrir();
+    const salvos = [];
+    app._saveNowOrder = (ids) => salvos.push(ids);
+    const ids = app._nowOrder();
+    app._dropNowCard(ids[0], ids[0]);
+    app._dropNowCard("nada", ids[0]);
+    app._dropNowCard(ids[0], ids[2]);
+    assert.equal(salvos.length, 1);
+    assert.deepEqual(salvos[0].slice(0, 3), [ids[1], ids[2], ids[0]]);
+    assert.doesNotMatch(t(app._renderNowCardsSheet()), /Voltar à ordem de sempre/);
+    app._nowOrder = () => [...ids].reverse();
+    assert.match(t(app._renderNowCardsSheet()), /Voltar à ordem de sempre/);
+  });
+  it("offline: the warning on top and the head says it is reconnecting", async () => {
+    const app = await abrir();
+    app._online = false;
+    app._path = "";
+    const r = t(app.render());
+    assert.match(r, /Sem conexão com o CronologIA\. Reconectando…/);
+    assert.match(r, /Reconectando ao CronologIA…/);
+  });
+});
