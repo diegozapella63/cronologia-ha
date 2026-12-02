@@ -1,0 +1,122 @@
+// tests/ui: o cartão IA de Integrações (o _renderAiPanel, no app inteiro com a MockApi da prévia) em cada estado: desligada
+// (só a chave), verificando, pronta para fotos (com a IA usada, a padrão ou a escolhida, e a das fotos), só lê mensagens,
+// não configurada (o Como configurar), a escolhida que sumiu; e pequenos ajudantes: escolher arquivos, o foco no texto da
+// janela, mudar um card de lugar dentro dos limites, a busca das Configurações e a Agora sem calendários.
+import { registerHooks } from "node:module";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+registerHooks({ load: (url, ctx, next) => (url.endsWith(".woff2") ? { format: "module", source: `export default ${JSON.stringify(url)};`, shortCircuit: true } : next(url, ctx)) });
+globalThis.__APP_VERSION__ = "0.0.0";
+const defs = {};
+globalThis.customElements = { define: (n, c) => (defs[n] = c), get: (n) => defs[n] };
+globalThis.location = new URL("http://localhost:8099/");
+const guardado = {};
+globalThis.localStorage = { getItem: (k) => (k in guardado ? guardado[k] : null), setItem: (k, v) => (guardado[k] = String(v)), removeItem: (k) => delete guardado[k] };
+const { installDom } = await import("../_dom.mjs");
+installDom();
+for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
+  if (typeof history[nome] !== "function") history[nome] = fn;
+const { render, text } = await import("../_lit.mjs");
+await import("../../frontend/src/cronologia-app.js");
+const { MockApi } = await import("../../frontend/preview/mock-api.js");
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function abrir() {
+  const app = new defs["cronologia-app"]();
+  if (!app.renderRoot) Object.defineProperty(app, "renderRoot", { value: { querySelector: () => null, querySelectorAll: () => [] }, configurable: true });
+  app.api = new MockApi();
+  await app._start();
+  for (let i = 0; i < 100 && !app._ready; i++) await espera(10);
+  assert.equal(app._ready, true, app._bootError || "the app opened");
+  return app;
+}
+
+const t = (v) => text(v).replace(/\s+/g, " ");
+
+describe("the card IA", () => {
+  it("off: only the switch; checking; ready for photos with the one in use and the one for photos", async () => {
+    const app = await abrir();
+    await app._saveAppPrefs({ ai_off: true });
+    assert.doesNotMatch(t(app._renderAiPanel()), /Para conversar|Como configurar/);
+    await app._saveAppPrefs({ ai_off: null, ai_entity: null, ai_photos: null });
+    app._aiChecking = true;
+    app._ai = { ready: true, images: true, entities: [] };
+    assert.match(t(app._renderAiPanel()), /Verificando…/);
+    app._aiChecking = false;
+    app._ai = { ready: true, images: true, using: { name: "Claude" }, photos: { name: "Gemini" }, entities: [{ id: "ai_task.a", name: "Claude", available: true, images: true }, { id: "ai_task.b", name: "Ollama", available: false }] };
+    const r = t(app._renderAiPanel());
+    assert.match(r, /Pronta para ler fotos Usando Claude \(a IA padrão do Home Assistant\)\. Para fotos, Gemini\./);
+    assert.match(r, /Ollama \(indisponível\)/);
+    assert.doesNotMatch(r, /Como configurar/);
+  });
+  it("only messages; not set up (how to set it up, with the reason); the chosen ones that are gone", async () => {
+    const app = await abrir();
+    await app._saveAppPrefs({ ai_off: null, ai_entity: "ai_task.sumiu", ai_photos: "ai_task.foi" });
+    app._aiChecking = false;
+    app._ai = { ready: true, images: false, using: { name: "Ollama" }, entities: [] };
+    let r = t(app._renderAiPanel());
+    assert.match(r, /Só lê mensagens Usando Ollama\./);
+    assert.match(r, /ai_task\.sumiu \(não encontrada\)/);
+    assert.match(r, /ai_task\.foi \(não encontrada\)/);
+    assert.match(r, /Como configurar/);
+    await app._saveAppPrefs({ ai_entity: null, ai_photos: null });
+    app._ai = { ready: false, reason: "Nenhuma tarefa de IA." };
+    r = t(app._renderAiPanel());
+    assert.match(r, /Não configurada Nenhuma tarefa de IA\./);
+    assert.doesNotMatch(r, /Para conversar/);
+  });
+});
+
+describe("small helpers", () => {
+  it("choosing files clicks the right hidden field, emptied first; none on the page: nothing", async () => {
+    const app = await abrir();
+    const campos = { "#cr-scan": { value: "a", cliques: 0, click() { this.cliques++; } }, "#cr-ics": { value: "b", cliques: 0, click() { this.cliques++; } } };
+    Object.defineProperty(app, "renderRoot", { value: { querySelector: (s) => campos[s] || null, querySelectorAll: () => [] }, configurable: true });
+    app._pickFiles("scan");
+    app._pickFiles("ics");
+    app._pickFiles("fotos");
+    assert.deepEqual(Object.values(campos).map((c) => [c.value, c.cliques]), [["", 1], ["", 1]]);
+  });
+  it("the focus on the text of the window, after drawing; no text: nothing", async () => {
+    const app = await abrir();
+    const ta = { focos: 0, focus() { this.focos++; } };
+    let tem = true;
+    Object.defineProperty(app, "renderRoot", { value: { querySelector: () => (tem ? ta : null), querySelectorAll: () => [] }, configurable: true });
+    Object.defineProperty(app, "updateComplete", { get: () => Promise.resolve(true), configurable: true });
+    app._focusSheetText();
+    await new Promise((r) => setImmediate(r));
+    tem = false;
+    app._focusSheetText();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(ta.focos, 1);
+  });
+  it("a card moves one place, not past the ends; one that is not there: nothing", async () => {
+    const app = await abrir();
+    const salvos = [];
+    app._saveNowOrder = (ids) => salvos.push(ids.slice(0, 2));
+    const [a, b] = app._nowOrder();
+    app._moveNowCard(a, -1);
+    app._moveNowCard("nada", 1);
+    app._moveNowCard(app._nowOrder().at(-1), 1);
+    app._moveNowCard(a, 1);
+    assert.deepEqual(salvos, [[b, a]]);
+  });
+  it("the search of Configurações: hides what does not match and says when nothing did; no page: nothing", async () => {
+    const app = await abrir();
+    app._buscaConfig();
+    const nada = { hidden: true };
+    Object.defineProperty(app, "renderRoot", { value: { querySelector: (s) => (s === "#config-nada" ? nada : {}), querySelectorAll: () => [] }, configurable: true });
+    app._buscaCartoes = () => false;
+    app._buscando = () => true;
+    app._buscaConfig();
+    assert.equal(nada.hidden, false);
+    app._buscaCartoes = () => true;
+    app._buscaConfig();
+    assert.equal(nada.hidden, true);
+  });
+  it("Agora without calendars: how to begin one", async () => {
+    const app = await abrir();
+    assert.match(t(app._renderNoCalendars()), /Agora Comece um calendário[^]*Adicione um deles no Home Assistant[^]*Adicionar calendários/);
+  });
+});
