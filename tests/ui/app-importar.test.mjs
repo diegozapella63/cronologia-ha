@@ -90,3 +90,45 @@ describe("Trazer eventos", () => {
     assert.equal(avisos[1], "Não há nada copiado.");
   });
 });
+
+describe("Apagar an event and the ways into Trazer eventos", () => {
+  it("Apagar: a single event asks, then Desfazer brings it back with its place and notes; one of a series asks which", async () => {
+    const app = await abrir();
+    const e = { summary: "Dentista", cal: "calendar.x", uid: "d1", start: new Date(2026, 10, 17, 15), end: new Date(2026, 10, 17, 16), location: "Clínica", description: "Levar o cartão", raw: { start: "2026-11-17T15:00:00-03:00", end: "2026-11-17T16:00:00-03:00" } };
+    app._cal = () => null;
+    const criados = [];
+    let toast;
+    app._showToast = (t, a) => (toast = { t, a });
+    app.api.deleteEvent = async () => {};
+    app.api.createEvent = async (cal, ev) => criados.push([cal, ev]);
+    app._askDelete(e);
+    assert.equal(app._sheet, "confirm");
+    assert.match(app._form.text, /Ele sai do calendário \./, "no calendar name: empty");
+    await app._form.run();
+    assert.equal(toast.t, "Evento apagado");
+    await toast.a.run();
+    assert.deepEqual(criados, [["calendar.x", { summary: "Dentista", start: e.raw.start, end: e.raw.end, location: "Clínica", description: "Levar o cartão" }]]);
+    app._sheet = null;
+    app._askDelete({ ...e, rid: "20261117" });
+    assert.equal(app._sheet, "scope");
+    assert.equal(app._form.action, "delete");
+  });
+  it("Trazer eventos: without a calendar to create, says so; by photos, the .ics or the text, opens on its step", async () => {
+    const app = await abrir();
+    const feitos = [];
+    app._pickFiles = (k) => feitos.push(k);
+    app._focusSheetText = () => feitos.push("texto");
+    app._defaultCal = () => null;
+    await app._openImport("photos");
+    assert.equal(app._sheet, "nocal");
+    app._sheet = null;
+    app._defaultCal = () => "calendar.casa";
+    await app._openImport("photos");
+    app._sheet = null;
+    await app._openImport("ics");
+    app._sheet = null;
+    await app._openImport("text");
+    assert.equal(app._form.step, "text");
+    assert.deepEqual(feitos, ["photos", "ics", "texto"]);
+  });
+});
