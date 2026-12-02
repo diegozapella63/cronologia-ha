@@ -1677,6 +1677,6 @@ describe("the readings of a house that just began", () => {
     assert.deepEqual(p.demeritos, []);
     await s.refused("placar", { antes: 1 }, /Ainda não há período anterior/);
     const r = (await s.call("resumo")).texto;
-    assert.match(r, /"remedios_hoje": \[\]|remedios_hoje/);
+    assert.match(r, /remedios_hoje/);
   });
 });
