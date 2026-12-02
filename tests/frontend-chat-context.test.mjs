@@ -682,3 +682,27 @@ describe("the placar for the AI with little in it", () => {
     assert.deepEqual([c.recompensas.periodo, c.recompensas.premio, c.recompensas.extrato], ["", "", []]);
   });
 });
+
+describe("chat: the other answers", () => {
+  it("busy: nothing sent; an answer without text or cards; a card of a dose with its time; a failure without a message", async () => {
+    const api = fakeApi({ call: () => ({ actions: [{ tipo: "tomei", id: "m", nome: "Losartana", hora: "08:00" }, { tipo: "evento", titulo: "Viagem", data: "2026-12-20" }] }) });
+    const p = new Panel({ api });
+    p._setChat({ busy: true });
+    await p._chatSend("oi");
+    assert.equal(api.calls.length, 0, "one at a time");
+    p._setChat({ busy: false, messages: [{ role: "ia", text: "", actions: [{ label: "Regar feita" }] }] });
+    await p._chatSend("e agora?");
+    assert.deepEqual(api.calls[0][2].messages[0], { role: "ia", text: "Regar feita" }, "a message with only cards goes as their names");
+    const ia = p._chatState().messages.at(-1);
+    assert.equal(ia.text, "");
+    assert.deepEqual(ia.actions.map((a) => [a.label, a.icon]), [['Tomei "Losartana" (08:00)', "pill"], ['Marcar "Viagem" · 20/12', "calendar-plus"]]);
+    const q = new Panel({ api: fakeApi({ call: new Error("") }) });
+    await q._chatSend("oi");
+    assert.equal(q._chatState().error, "A IA não respondeu. Tente de novo.");
+    const r = new Panel({ api: fakeApi({ setCheck: new Error("") }) });
+    r._setChat({ messages: [{ role: "ia", text: "", actions: [{ tipo: "feito", id: "k", nome: "Regar", state: "todo" }] }] });
+    await r._chatDo(0, 0);
+    assert.equal(r._chatState().messages[0].actions[0].note, "Não deu certo.");
+    await r._chatDo(3, 0);
+  });
+});
