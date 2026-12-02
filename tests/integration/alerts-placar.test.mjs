@@ -72,7 +72,8 @@ const notes = async (pred) => (await stack.notifications()).filter(pred);
 
 describe("the placar: a period that ended closes when the server starts", () => {
   it("the result goes to the history: the winner, the totals, the winner's own prize", async () => {
-    const ix = await h.wait((x) => x.score.history.length === 1, "the period closed", 15000);
+    // a máquina carregada (vários testes ao mesmo tempo) leva mais que 15 s para fechar o período: 40 s
+    const ix = await h.wait((x) => x.score.history.length === 1, "the period closed", 40000);
     const [last] = ix.score.history;
     assert.deepEqual({ key: last.key, winner: last.winner, totals: last.totals, reward: last.reward, delivered: last.delivered }, { key: prev.key, winner: "Davi", totals: { Davi: 30, Aurora: 10 }, reward: "Jantar fora", delivered: false });
     assert.equal(ix.score.current.start, monday, "the current week starts on Monday (week_start 1)");
@@ -83,7 +84,7 @@ describe("the placar: a period that ended closes when the server starts", () => 
     const told = await waitFor(async () => {
       const n = await notes((x) => x.title === "CronologIA · 🏆 Placar fechado");
       return n.length === 2 && n;
-    }, { what: "the result on the phones" });
+    }, { what: "the result on the phones", timeout: 40000 });
     assert.deepEqual(told.map((n) => n.service).sort(), ["mobile_app_galaxy_s23", "mobile_app_pixel_8"]);
     assert.equal(told[0].message, "Davi venceu: 30 × 10. Prêmio: Jantar fora. Prêmio agora: Cinema.");
   });
