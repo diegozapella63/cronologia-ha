@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render } from "../_lit.mjs";
-import { PainelMixin } from "../../frontend/src/painel.js";
+import { PainelMixin, buscaTarefas, buscaPainel } from "../../frontend/src/painel.js";
 
 const NOW = at(2026, 11, 17, 17, 20);
 class Casa {
@@ -193,5 +193,42 @@ describe("O dia todo, at the end of Depois", () => {
     assert.match(t, /D1 D2 D3 \+2$/);
     t = text(p._pnAllDay([1, 2, 3, 4].map((i) => dia(`D${i}`, 17, 18)), NOWD)).replace(/\s+/g, " ");
     assert.match(t, /D1 D2 D3 D4$/, "exactly 4: all of them");
+  });
+});
+
+describe("the Procurar of the panel: the other things it finds", () => {
+  const now = new Date(2026, 10, 17, 12);
+  it("a medicine at a later time is the same; a task with a time; nothing to look in", () => {
+    const ix = {
+      catalog: [
+        { kind: "remedio", summary: "Losartana", cal: "c", who: "Ana", dose: "1", next: "2026-11-18", time: "08:00" },
+        { kind: "remedio", summary: "Losartana", cal: "c", who: "Ana", dose: "1", next: "2026-11-18", time: "20:00" },
+        { kind: "rotina", summary: "Lavar louça" },
+      ],
+      todos: { items: [{ summary: "Lavar o carro", due: "2026-11-18T09:30:00-03:00", allDay: false }] },
+    };
+    const r = buscaTarefas(ix, "la");
+    assert.deepEqual(r.lista.map((x) => [x.ref.summary, x.when, x.time]), [["Lavar o carro", "2026-11-18", "09:30"], ["Lavar louça", "", ""]]);
+    assert.equal(buscaTarefas(ix, "losartana").lista[0].time, "08:00", "one medicine: its first time");
+    assert.equal(buscaTarefas(null, undefined), null);
+    assert.deepEqual(buscaPainel({}, "xx", now), { grupos: [], total: 0 });
+  });
+  it("an appointment going on since yesterday is today, now; without uid by its name; a bill without due date; a sheet with only its block", () => {
+    const ix = {
+      events: [
+        { summary: "Plantão da feira", cal: "c", start: new Date(2026, 10, 16, 20), end: new Date(2026, 10, 17, 14) },
+        { summary: "Feira", cal: "c", start: new Date(2026, 10, 19, 8), end: new Date(2026, 10, 19, 9), location: "" },
+        { summary: "Feira", cal: "c", start: new Date(2026, 10, 26, 8), end: new Date(2026, 10, 26, 9) },
+      ],
+      gerencia: { contas: [{ id: 1, descricao: "Feira do mês", valor: 300 }, { id: 2, descricao: "Feira paga", pago: true }] },
+      memo: [null, { bloco: "Feira", bloco_id: "b", inicio: "07:00", texto: "**Feira**\n☐ comprar pão na feira", amanha: true }],
+    };
+    const r = buscaPainel(ix, "feira", now);
+    const ev = r.grupos.find((g) => g.kind === "evento");
+    assert.deepEqual(ev.lista.map((x) => [x.ref.summary, x.when, x.time, x.agora]), [["Plantão da feira", "2026-11-17", "", true], ["Feira", "2026-11-19", "08:00", false]]);
+    const conta = r.grupos.find((g) => g.kind === "conta");
+    assert.deepEqual([conta.total, conta.lista[0].when], [1, ""]);
+    const nota = r.grupos.find((g) => g.kind === "anotacao").lista[0];
+    assert.deepEqual([nota.ref.summary, nota.ref.linha, nota.when], ["Feira", "comprar pão na feira", "2026-11-18"]);
   });
 });
