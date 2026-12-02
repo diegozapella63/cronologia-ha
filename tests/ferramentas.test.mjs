@@ -1493,3 +1493,35 @@ describe("resumo, each situation", () => {
     assert.equal(r.placar, undefined);
   });
 });
+
+// Os cadastros com cada tipo de linha
+describe("cadastros, each kind of line", () => {
+  it("when, how it repeats, late, who, dose, value, points, rooms, equipments, the calendar (or its id); a room; the people and the pets", async () => {
+    const s = setup({ app: { people: { Rex: { pet: true } } } });
+    s.f.index = () => ({
+      catalog: [
+        { key: "c1", kind: "manutencao", summary: "Filtro", time: "", period: "", every: { n: 6, unit: "meses" }, next: "2026-11-10", late: true, who: "Ana", points: 30, rooms: ["Cozinha"], equips: ["Filtro de água"], cal: "calendar.casa" },
+        { key: "c2", kind: "rotina", summary: "Camas", time: "", period: "manha", after: { n: 2, unit: "dias" }, next: "2026-11-03", cal: "calendar.sumiu" },
+        { key: "c3", kind: "rotina", summary: "Lixo", time: "20:00", rrule: "FREQ=DAILY", next: "2026-11-02", rooms: ["Sala"], cal: "calendar.casa" },
+        { key: "c4", kind: "remedio", summary: "Insulina", time: "", period: "", dose: "10 UI", next: "2026-11-02", cal: "calendar.casa" },
+        { key: "c5", kind: "conta", summary: "Luz", time: "", period: "", value: 0, next: "2026-11-10", cal: "calendar.casa" },
+      ],
+      people: [{ name: "Ana" }, { name: "Rex", pet: true }],
+    });
+    const r = await s.read("cadastros");
+    const c = (id) => r.cadastrados.find((x) => x.id === id);
+    assert.deepEqual(c("c1"), { id: "c1", tipo: c("c1").tipo, nome: "Filtro", quando: "dia todo", repete: c("c1").repete, proxima: "2026-11-10", atrasada: true, quem: "Ana", pontos: 30, comodos: ["Cozinha"], equipamentos: ["Filtro de água"], calendario: "Casa" });
+    assert.match(c("c1").repete, /^a cada /);
+    assert.match(c("c2").repete, /^volta .* depois de feita$/);
+    assert.equal(c("c2").calendario, "calendar.sumiu", "a calendar that left: its id");
+    assert.notEqual(c("c2").quando, "dia todo", "the part of the day");
+    assert.equal(c("c3").quando, "20:00");
+    assert.equal(c("c4").dose, "10 UI");
+    assert.equal(c("c4").repete, "uma vez");
+    assert.equal(c("c5").valor, 0, "a value of zero is a value");
+    assert.ok(r.pessoas.includes("Rex (pet)"));
+    assert.ok(r.pessoas.some((p) => p.startsWith("Ana")));
+    const sala = await s.read("cadastros", { comodo: "SALA" });
+    assert.deepEqual(sala.cadastrados.map((x) => x.id), ["c3"], "only of that room (no accents nor capitals)");
+  });
+});
