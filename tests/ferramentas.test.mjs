@@ -1664,3 +1664,19 @@ describe("lote: the other cases", () => {
     assert.equal(n.falhas[0].nome, "calendar.feriados|fin|2026-11-02");
   });
 });
+
+describe("the readings of a house that just began", () => {
+  it("no demerits, no history, no calendar preferences: empty lists, not errors", async () => {
+    const s = setup();
+    delete s.store.data.app.demerits;
+    s.store.data.score.history = [];
+    delete s.store.data.calendars;
+    const c = await s.read("cadastros");
+    assert.deepEqual(c.placar.demeritos, []);
+    const p = await s.read("placar");
+    assert.deepEqual(p.demeritos, []);
+    await s.refused("placar", { antes: 1 }, /Ainda não há período anterior/);
+    const r = (await s.call("resumo")).texto;
+    assert.match(r, /"remedios_hoje": \[\]|remedios_hoje/);
+  });
+});
