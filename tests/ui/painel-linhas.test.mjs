@@ -2,12 +2,13 @@
 // calendário, o lugar e quanto já passou), o remédio (atrasado em minutos ou em horas, na hora, o Tomei), a rotina (os
 // pontos, o Quem fez rápido ou a marca), a tarefa do ResolvIA (venceu ontem, há dias, às tantas, hoje; os pontos com o
 // Quem fez rápido para até 3 pessoas), a manutenção (o Feito, o Quem fez, ou nada quando não muda de data) e a conta
-// (quando vence, o valor, o Paguei). Nomes inventados (Ana, Beto).
+// (quando vence, o valor, o Paguei). E os quadros do CorrerIA (_pnLista, _pnTempo, _pnCartoes): as linhas com barras ou
+// sem números, em colunas, em cartões, e a previsão do tempo com e sem o dia de hoje. Nomes inventados (Ana, Beto).
 import { at } from "../helpers.mjs";
 import "../_lit.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { html } from "../../frontend/vendor/lit-all.min.js";
+import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render } from "../_lit.mjs";
 import { PainelMixin } from "../../frontend/src/painel.js";
 
@@ -46,6 +47,9 @@ class Casa {
   }
   _cal(id) {
     return id === "calendar.ana" ? { name: "Pessoal (Ana)" } : null;
+  }
+  _panelHead(ic, tom, titulo, sub, { extra } = {}) {
+    return html`<h2 data-ic=${ic}>${titulo}${extra}</h2>`;
   }
   _doseVerb(who, longo) {
     return longo ? `Marcar que ${who} tomou` : "Tomei";
@@ -123,5 +127,55 @@ describe("each line of the Tela cheia", () => {
     assert.match(t(conta("2026-11-25", { value: null, source: "calendario", item: { summary: "Luz" } })), /^25 Luz vence em 8 dias Paguei$/);
     assert.match(render(p._pnBill(conta("2026-11-17"), NOW)).html, /dose-btn agora/);
     assert.match(render(p._pnBill(conta("2026-11-16", { overdue: true }), NOW)).html, /dose-btn atrasado/);
+  });
+});
+
+describe("the quadros of the CorrerIA", () => {
+  const p = new Painel();
+  const html_ = (v) => render(v).html;
+  it("the lines: bars from the numbers (the highlighted one without), none without numbers, in columns; ‹ › only with more lists", () => {
+    const q = { titulo: "Energia", n: 1, de: 2, linhas: [{ nome: "Total", valor: "12 kWh", destaque: true, n: 12 }, { nome: "Geladeira", valor: "4 kWh", n: 4 }, { nome: "Forno", valor: "8 kWh", n: 8 }, { nome: "Nota", valor: "ok" }] };
+    const h = html_(p._pnLista(q, "esquerda"));
+    assert.match(h, /data-ic="activity"/);
+    assert.match(h, /<div class="big"><dt>Total<\/dt>/);
+    assert.match(h, /pn-qd-bar"><dt>Geladeira[^]*width:33%/, "of the biggest number, the total too");
+    assert.match(h, /pn-qd-bar"><dt>Forno[^]*width:67%/);
+    assert.match(h, /<div class=""><dt>Nota<\/dt><dd>ok<\/dd>/, "no number: a plain line");
+    assert.match(h, /1 de 2[^]*Lista anterior[^]*Próxima lista/);
+    const sem = html_(p._pnLista({ titulo: "Portas", n: 1, de: 1, colunas: 2, linhas: [{ nome: "Sala", valor: "fechada" }] }, "meio"));
+    assert.match(sem, /<dl class="pn-qd cols" style="--c:2">/);
+    assert.doesNotMatch(sem, /pn-nav/);
+    const zero = html_(p._pnLista({ titulo: "Zeros", linhas: [{ nome: "A", valor: "0", n: 0 }] }, "meio"));
+    assert.match(zero, /<dl class="pn-qd" style="">/, "all zero: no bars");
+    assert.equal(p._pnLista(null), nothing);
+    assert.equal(p._pnLista({ placar: true }), nothing);
+  });
+  it("in cards: the summary on top; the big text short, the long one small; the icon of the line, of the quadro or the sensor", () => {
+    const q = { titulo: "Ar", estilo: "cartoes", ic: "ar", linhas: [{ nome: "Casa", valor: "24°", destaque: true }, { nome: "Sala", valor: "22°", cartao: { ic: "frio", titulo: "Frio" }, tom: "frio" }, { nome: "Quarto", valor: "desligado há duas horas" }, { nome: "Varanda", valor: "", cartao: { ic: "nada", grande: "30°", pequeno: "sol" } }] };
+    const h = html_(p._pnLista(q, "meio"));
+    assert.match(h, /<p class="pn-card-resumo"><span>Casa<\/span><b>24°<\/b><\/p>/);
+    assert.match(h, /pn-cards" style="--c:2"/, "cards: two columns at first");
+    assert.match(h, /pn-card ic-frio frio[^]*Sala[^]*pn-card-g">22°[^]*pn-card-t">Frio/);
+    assert.match(h, /pn-card ic-ar [^]*Quarto[^]*pn-card-p">desligado há duas horas/);
+    assert.doesNotMatch(h, /pn-card-g">desligado/);
+    assert.match(h, /pn-card ic-ar [^]*Varanda[^]*pn-card-g">30°[^]*pn-card-p">sol/);
+    const semIc = html_(p._pnCartoes({ linhas: [{ nome: "X", valor: "1" }] }, 3));
+    assert.match(semIc, /pn-card ic-sensor/);
+    assert.match(semIc, /--c:3/);
+  });
+  it("the weather: now, today's max and min, the days; without today or other days, only now; an unknown sky: the cloud", () => {
+    const t = (tempo) => html_(p._pnLista({ titulo: "Tempo", tempo }, "esquerda"));
+    const h = t({ un: "°C", agora: { cond: "rainy", temp: 21, texto: "Chuva" }, dias: [{ curto: "Hoje", cond: "rainy", max: 25, min: null, chuva: 80, texto: "Chuva" }, { curto: "Sex", cond: "?", max: null, min: 15, chuva: 10, texto: "?" }] });
+    assert.match(h, /21<small>°C<\/small>/);
+    assert.match(h, /aria-label="Máxima">[^]*25°<\/span><span class="mn" aria-label="Mínima">[^]*<\/span>/);
+    assert.match(h, /--n:2/);
+    assert.match(h, /<li class="chove">/);
+    const so = t({ un: "°C", agora: { cond: "nada", temp: null, texto: "" }, dias: [{ curto: "Sáb", cond: "sunny", max: 30, min: 20 }] });
+    assert.match(so, /<b>–<\/b>/, "no temperature now: a dash");
+    assert.doesNotMatch(so, /pn-tp-hoje|pn-tp-dias/);
+    const semMax = t({ un: "°C", agora: { cond: "sunny", temp: 30, texto: "Sol" }, dias: [{ curto: "Hoje", cond: "sunny", max: null, min: null }] });
+    assert.doesNotMatch(semMax, /pn-tp-hoje/, "today without max and min: nothing");
+    const vazio = t({ un: "°C", agora: { cond: "sunny", temp: 30, texto: "Sol" }, dias: [] });
+    assert.doesNotMatch(vazio, /pn-tp-hoje/);
   });
 });
