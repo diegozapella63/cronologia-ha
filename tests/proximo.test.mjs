@@ -114,3 +114,20 @@ describe("proximo: publishing", () => {
     assert.equal(calls.length, 0);
   });
 });
+
+describe("proximo: the edges", () => {
+  it("two going on now: the one that started last is the one of now; a publish that fails in the background is let go", (t) => {
+    const s = nextState([ev(CASA, "Plantão", 12, 0, 240), ev(ESCOLA, "Aula", 13, 45, 60), ev(CASA, "Dentista", 15, 0, 30)], {}, NOW);
+    assert.equal(s.attributes.agora, "Aula");
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const sensor = new NextSensor({ rest: "http://ha/api", token: "t", log: { warn() {} }, enabled: () => true, events: async () => ({ lista: [] }), checks: () => ({}) });
+    let n = 0;
+    sensor.publish = async () => {
+      n++;
+      throw new Error("sem resposta");
+    };
+    sensor.schedule();
+    t.mock.timers.tick(2000);
+    assert.equal(n, 1);
+  });
+});

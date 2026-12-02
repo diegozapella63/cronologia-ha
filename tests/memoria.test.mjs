@@ -211,3 +211,15 @@ describe("nextChange", () => {
     assert.equal("fim" in cleanTrecho(T("18:00", { agora: true, fim: "amanhã" })), false);
   });
 });
+
+describe("Memoria: the defaults and an answer that is not JSON", () => {
+  it("without the switch (enabled), the trechos are off; a refusal that is not JSON says the status", async () => {
+    writeInfo(INFO);
+    const f = mock.method(globalThis, "fetch", async () => reply(200, ANSWER));
+    const m = new Memoria({ shareDir: share, log: makeLog() });
+    assert.equal((await m.agora({ usuario: "u1" })).ligado, false, "off by default");
+    assert.equal(f.mock.callCount(), 0);
+    mock.method(globalThis, "fetch", async () => ({ ok: false, status: 502, json: async () => { throw new Error("html"); } }));
+    await assert.rejects(m.request(INFO, "/api/integracao/agora"), /O MemorIA respondeu 502/);
+  });
+});

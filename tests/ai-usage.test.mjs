@@ -396,3 +396,19 @@ describe("usage: AiUsage", () => {
     assert.match(u.log.lines[0][1], /HTTP 500/);
   });
 });
+
+describe("usage: the defaults and the sensor that fails", () => {
+  it("without the switch (enabled), the sensor counts as on; a sensor Home Assistant refuses only goes to the log", async () => {
+    const log = makeLog();
+    const u = new AiUsage({ dir: newDir(), sensor: "sensor.cronologia_ia_hoje", label: "CronologIA", rest: "http://ha/api", token: "t", log });
+    const enviados = [];
+    mock.method(globalThis, "fetch", async (url, op) => {
+      enviados.push([url, op.method]);
+      throw new Error("sem resposta");
+    });
+    u.record({ kind: "mensagem", entity: "ai_task.google", input: 400, output: 100 });
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(enviados[0], ["http://ha/api/states/sensor.cronologia_ia_hoje", "POST"], "on without the switch");
+    assert.equal(u.summary().hoje.chamadas, 1, "the call was counted");
+  });
+});
