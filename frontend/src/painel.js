@@ -1049,9 +1049,7 @@ export const PainelMixin = (Base) =>
       return html`<div class="pn-line ${x.kind} ${late ? "late" : ""} ${soon ? "soon" : ""} ${hero || live ? "big" : ""}" style=${colorVars(this._pnColor(x), this._dark)}>
         ${time ? html`<span class="pn-t">${hm(x.at)}</span><span class="pn-dot" aria-hidden="true"></span>` : nothing}
         <span class="pn-ic" aria-hidden="true">${icon(KIND_IC[x.kind])}</span>
-        <button class="pn-tx" @click=${open}><b>${title}</b>${sub ? html`<small>${sub}</small>` : nothing}${went >= 0 ? html`<span class="pn-went" aria-hidden="true"><i style="width:${went}%"></i></span>` : nothing}</button>
-        ${who ? this._pnWho(who) : nothing}
-        ${act}
+        <span class="pn-main"><button class="pn-tx" @click=${open}><b>${title}</b>${sub ? html`<small>${sub}</small>` : nothing}${went >= 0 ? html`<span class="pn-went" aria-hidden="true"><i style="width:${went}%"></i></span>` : nothing}</button>${who || act !== nothing ? html`<span class="pn-act">${who ? this._pnWho(who) : nothing}${act}</span>` : nothing}</span>
       </div>`;
     }
 
@@ -1675,6 +1673,27 @@ export const painelStyles = css`
     min-height: 56px;
     padding: 5px 4px;
   }
+  /* 1.151.1 (o dono, com o print do Depois: o nome espremido a uma letra pelos botões de quem fez e dos pontos): o nome
+     fica com pelo menos 140 px; o que não cabe ao lado (quem, os pontos, as bolinhas de quem fez, o botão) desce para
+     uma segunda linha, à direita, embaixo do nome (o horário e o ícone ficam na primeira) */
+  .pn-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .pn-act {
+    flex: none;
+    max-width: 100%;
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+  }
   .pn-t {
     width: 58px;
     flex: none;
@@ -1725,7 +1744,7 @@ export const painelStyles = css`
     color: var(--rv-today);
   }
   .pn-tx {
-    flex: 1;
+    flex: 1 1 140px;
     min-width: 0;
     display: flex;
     flex-direction: column;

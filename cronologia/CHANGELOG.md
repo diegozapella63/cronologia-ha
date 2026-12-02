@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.151.1
+
+- Correção: na Tela cheia, no Depois, o nome não fica mais espremido a uma letra pelos botões de quem fez e dos pontos. Quando não cabem ao lado do nome, eles descem para uma segunda linha, à direita.
+
 ## 1.151.0
 
 - No **CorrerIA**, o **Adicionar** ao lado do **Tela cheia** cria aqui um **Compromisso**, uma **Tarefa** (com uma lista do ResolvIA), um **Remédio**, uma **Conta**, uma **Rotina** ou uma **Manutenção**. Abre a mesma janela do + do CronologIA, por cima do CorrerIA, sem sair dele.

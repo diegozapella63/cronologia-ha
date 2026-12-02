@@ -10208,9 +10208,7 @@ ${s}`:e.join(`
         ${s?m:l`<p class="empty-line all-done">${me("circle-check")}Tudo feito hoje.</p>`}`}_pnKey(e){return`${e.kind}|${e.ref.key||`${e.ref.cal}|${e.ref.uid}|${+e.ref.start}`}`}_pnColor(e){return e.kind==="tarefa"?ue(nt):this._colorOfEvent(e.ref)}_pnWho(e){if(!e)return m;let t=(this._ix().people||[]).some(a=>a.pet&&T(a.name)===T(e));return l`<span class="pn-av ${t?"pet":""}" style=${J(this._pColor(e),this._dark)} title=${e}>${t?me("paw-print"):$c(e)}</span>`}_pnLine(e,t,{time:a=!1,hero:s=!1,soon:i=!1,late:n=!1,live:r=!1}={}){let c=e.ref,d=c.summary,h=[],p=m,u="",f=()=>this._openIndexItem(c),g=$=>$>0&&this._scoreOn()?l`<span class="pts">+${$}</span>`:m,x=($,_)=>this._pickWho()?this._renderQuickWho(c.summary,$,_):null;if(e.kind==="evento"){let $=this._cal(c.cal);h=[a||s?`${s?`${Q(c.start)} \u2013 `:"at\xE9 "}${Q(c.end)}`:`at\xE9 ${Q(c.end)}`,$&&$.name,c.location],f=()=>this._openEvent(c)}else if(e.kind==="remedio")u=c.who,h=[c.dose?`Dose: ${c.dose}`:"",c.state==="atrasado"?`atrasado${c.late_min?` ${c.late_min<60?`${c.late_min} min`:`${Math.floor(c.late_min/60)} h`}`:""}`:c.state==="agora"?"hora de tomar":""],i||(p=l`<button class="dose-btn ${c.state}" aria-label="${this._doseVerb(c.who,!0)}: ${c.summary}" @click=${()=>this._check(c,"remedio")}>${me("check")}${this._doseVerb(c.who)}</button>`);else if(e.kind==="rotina"){let $=ze(c);h=[n||!e.at?Kt(c,t):c.who];let _=x($,M=>this._markDone(c,"rotina",M));p=_?l`${g($)}${_}`:l`${g($)}${this._renderChk(c)}`,_||(u=c.who)}else if(e.kind==="tarefa"){let $=this._scoreOn()?(this._score()||{}).participants||[]:[],_=c.allDay?"":Q(new Date(c.due));h=[c.overdue?c.days<0?c.days===-1?"venceu ontem":`venceu h\xE1 ${-c.days} dias`:`venceu${_?` \xE0s ${_}`:" hoje"}`:i?"":_&&!a?`at\xE9 ${_}`:"",c.listName,"ResolvIA"],f=()=>this._openSheet("todo",{key:c.key}),i||(p=c.points>0&&$.length&&$.length<=3?l`${g(c.points)}${this._renderQuickWho(c.summary,c.points,M=>this._todoDone(c,!0,M))}`:l`${g(c.points)}<button class="chk sq" @click=${()=>this._todoDone(c,!0)} aria-label="Concluir ${c.summary}"></button>`)}else if(e.kind==="manutencao"){h=[c.days<-1?`venceu h\xE1 ${-c.days} dias`:c.days===-1?"venceu ontem":"\xE9 hoje",Rs(c)];let $=c.canMove?x(c.points||0,_=>this._maintDone(c,_)):null;p=c.canMove?$?l`${g(c.points)}${$}`:l`${g(c.points)}<button class="dose-btn ${c.days<0?"atrasado":"agora"}" @click=${()=>this._maintDone(c)}>${me("check")}Feito</button>`:m,$||(u=c.who)}let w=h.filter(Boolean).join(" \xB7 "),k=r&&e.kind==="evento"?c.end-c.start:0,v=k>0?Math.min(100,Math.max(0,Math.round((t-c.start)/k*100))):-1;return l`<div class="pn-line ${e.kind} ${n?"late":""} ${i?"soon":""} ${s||r?"big":""}" style=${J(this._pnColor(e),this._dark)}>
         ${a?l`<span class="pn-t">${Q(e.at)}</span><span class="pn-dot" aria-hidden="true"></span>`:m}
         <span class="pn-ic" aria-hidden="true">${me(Qs[e.kind])}</span>
-        <button class="pn-tx" @click=${f}><b>${d}</b>${w?l`<small>${w}</small>`:m}${v>=0?l`<span class="pn-went" aria-hidden="true"><i style="width:${v}%"></i></span>`:m}</button>
-        ${u?this._pnWho(u):m}
-        ${p}
+        <span class="pn-main"><button class="pn-tx" @click=${f}><b>${d}</b>${w?l`<small>${w}</small>`:m}${v>=0?l`<span class="pn-went" aria-hidden="true"><i style="width:${v}%"></i></span>`:m}</button>${u||p!==m?l`<span class="pn-act">${u?this._pnWho(u):m}${p}</span>`:m}</span>
       </div>`}_pnBill(e,t){let a=R(e.due),s=ie(a,t),i=e.overdue?s===-1?"venceu ontem":s<0?`venceu h\xE1 ${-s} dias`:"venceu":s===0?"vence hoje":s===1?"vence amanh\xE3":`vence em ${s} dias`,n=e.value!=null?new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(e.value):"";return l`<div class="pn-line conta ${e.overdue?"late":""}" style=${J(ue("ouro"),this._dark)}>
         <span class="pn-ic pn-due ${s<=0?"today":""}" aria-hidden="true"><b>${a.getDate()}</b></span>
         <button class="pn-tx" @click=${()=>e.source==="gerencia"?this._openSheet("bill",{b:e}):this._openIndexItem(e.item)}><b>${e.title}${n?` \xB7 ${n}`:""}</b><small>${[i,e.source==="gerencia"?"GerencIA":e.sub].filter(Boolean).join(" \xB7 ")}</small></button>
@@ -10821,6 +10819,27 @@ ${s}`:e.join(`
     min-height: 56px;
     padding: 5px 4px;
   }
+  /* 1.151.1 (o dono, com o print do Depois: o nome espremido a uma letra pelos botões de quem fez e dos pontos): o nome
+     fica com pelo menos 140 px; o que não cabe ao lado (quem, os pontos, as bolinhas de quem fez, o botão) desce para
+     uma segunda linha, à direita, embaixo do nome (o horário e o ícone ficam na primeira) */
+  .pn-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .pn-act {
+    flex: none;
+    max-width: 100%;
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+  }
   .pn-t {
     width: 58px;
     flex: none;
@@ -10871,7 +10890,7 @@ ${s}`:e.join(`
     color: var(--rv-today);
   }
   .pn-tx {
-    flex: 1;
+    flex: 1 1 140px;
     min-width: 0;
     display: flex;
     flex-direction: column;

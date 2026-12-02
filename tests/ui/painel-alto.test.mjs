@@ -11,6 +11,17 @@ const painel = readFileSync(new URL("../../frontend/src/painel.js", import.meta.
 const app = readFileSync(new URL("../../frontend/src/cronologia-app.js", import.meta.url), "utf8");
 const ordem = (sel) => Number((painel.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{\\s*order: (\\d+);")) || [])[1]);
 
+describe("1.151.1: a linha do Depois não espreme o nome", () => {
+  it("quem fez, os pontos e o botão descem para uma segunda linha, à direita, quando não cabem", () => {
+    // o dono, com o print do Depois: o nome espremido a uma letra («L», «E») pelos botões de quem fez e dos pontos
+    assert.match(painel, /<span class="pn-main"><button class="pn-tx"[^\n]*<span class="pn-act">\$\{who \? this\._pnWho\(who\) : nothing\}\$\{act\}<\/span>` : nothing\}<\/span>/, "o nome e o que vem depois dele num bloco só");
+    assert.match(painel, /\n  \.pn-main \{[^}]*flex-wrap: wrap;/, "o bloco quebra; o horário e o ícone ficam na primeira linha");
+    assert.doesNotMatch(painel, /\n  \.pn-line \{[^}]*flex-wrap/, "a linha inteira não quebra");
+    assert.match(painel, /\n  \.pn-tx \{\s*flex: 1 1 140px;/, "o nome com pelo menos 140 px");
+    assert.match(painel, /\n  \.pn-act \{\s*flex: none;[^}]*margin-left: auto;[^}]*flex-wrap: wrap;/, "os botões à direita, também na segunda linha");
+  });
+});
+
 describe("o alto do painel na Tela cheia", () => {
   it("a ordem: o relógio, o Procurar, o Pedir algo e os botões (Conversar, Sair)", () => {
     const relogio = ordem(".painel > .brand-head .full-clock");
