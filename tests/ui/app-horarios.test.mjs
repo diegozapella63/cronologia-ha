@@ -120,8 +120,11 @@ describe("the times and the dates, chosen in the window of the app", () => {
     await app._scorePrefs({ enabled: true, participants: ["Davi", "Aurora"], remind: "20:00" });
     naTela = true;
     try {
-      app.api._pushHome(); // o índice da casa de novo, com o placar ligado
-      await espera(20);
+      // o índice da casa de novo, com o placar ligado (as preferências chegam um instante depois)
+      for (let i = 0; i < 100 && !(app._score() && app._score().enabled && app._score().remind); i++) {
+        app.api._pushHome();
+        await espera(20);
+      }
       r = await cadaCampo(app, "Mais › Recompensas", () => (app._path = "/mais/recompensas"));
       assert.ok(r.n >= 1, "the time of the reminder");
       assert.equal(app._app("score", {}).remind, "07:35", "kept for the house");
