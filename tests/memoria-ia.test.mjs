@@ -126,3 +126,16 @@ describe("Memória da IA: na IA e na tela", () => {
     assert.match(app, /this\._renderAiPanel\(\)\} \$\{[^}]*this\._aiOn\(\)[^}]*\? this\._renderMemoriaIa\(\) : nothing\}/);
   });
 });
+
+describe("Memória da IA: os outros casos", () => {
+  it("uma frase sem o app; apagar sem id não muda nada; a mesma frase com outras maiúsculas não entra", () => {
+    const arq = novo();
+    const l = M.lembrar("A feira é no sábado", undefined, "", arq);
+    assert.equal(l[0].app, "");
+    assert.equal(l[0].quem, undefined);
+    assert.equal(M.esquecer(undefined, arq).length, 1);
+    assert.equal(M.lembrar("a FEIRA é no SÁBADO", "ResolvIA", "Beto", arq).length, 1);
+    assert.equal(M.esquecer(l[0].id, arq).length, 0);
+    assert.equal(M.memoriaTexto(arq), "");
+  });
+});
