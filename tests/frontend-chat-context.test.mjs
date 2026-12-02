@@ -557,3 +557,73 @@ describe("chat: starting to listen, and the newest message in view", () => {
   });
 });
 
+
+describe("chat: every case of what goes to the AI", () => {
+  it("the chores (done, skipped, late, of yesterday), the doses, the bills without a value, the placar with the prizes of each one and the Extrato, the catalog, the people, the tasks; on vacation; the calendar ahead", () => {
+    const p = new Panel({
+      view: { name: "calendar" },
+      cursor: at(25),
+      events: [ev("Feira", 26, 8, { allDay: true }), ev("Rotina", 26, 9, { kind: { kind: "rotina" } })],
+      ix: {
+        routines: [
+          { key: "r1", summary: "Regar", done: { skipped: true }, period: "manha", time: "", who: "Ana", points: 5 },
+          { key: "r2", summary: "Louça", late: 1 },
+          { key: "r3", summary: "Lixo", yesterday: true, time: "20:00" },
+        ],
+        meds: [{ key: "m1", summary: "Insulina", time: "08:00", who: "Beto", dose: "10 UI", state: "tomado" }, { key: "m2", summary: "Vitamina D" }],
+        maint: [{ summary: "Filtro", due: "2026-11-20", state: "perto" }],
+        catalog: [
+          { kind: "manutencao", summary: "Filtro", every: { n: 6, unit: "meses" }, next: "2026-11-20", late: true },
+          { kind: "rotina", summary: "Camas", after: { n: 2, unit: "dias" }, period: "manha" },
+          { kind: "rotina", summary: "Lixo", rrule: "FREQ=DAILY", time: "20:00" },
+          { kind: "conta", summary: "Luz", value: "120.5" },
+          { summary: "Sem tipo" },
+        ],
+        people: [{ name: "Ana" }, { name: "Rex", pet: true }],
+      },
+      bills: [{ title: "Luz", value: null, due: "2026-11-20", paid: false, overdue: true }, { title: "Paga", paid: true }],
+      scoreOn: true,
+      score: { rows: [{ name: "Ana", points: 3 }], current: { label: "esta semana", prizes: { Ana: "Sorvete" } }, log: [{ at: "2026-11-18T10:00:00", who: "Ana", points: "3", title: "Regar" }, {}] },
+      todos: [{ summary: "Pão", listName: "Mercado", due: "2026-11-18T10:00:00", overdue: true }, { summary: "Banco", undated: true }, { summary: "Feita", done: true }],
+      away: { from: "2026-11-15", to: "2026-11-22" },
+      awayNow: true,
+    });
+    p._demerits = () => [{ title: "Toalha", points: 5 }];
+    p._peopleCals = () => [{ cal: "calendar.casa", name: "Ana" }];
+    p._user = { name: "Ana" };
+    const c = p._chatContext();
+    assert.equal(p.asked[0].getDate(), 25, "the calendar ahead: from the day on the screen");
+    assert.match(c.tela, /^Calendário, no dia 25\/11; a família está de férias até 2026-11-22/);
+    assert.deepEqual(c.agenda.map((e) => [e.titulo, e.inicio, e.de]), [["Feira", null, "Ana"]], "the routines stay apart; all day without a time");
+    assert.deepEqual(c.rotinas.map((r) => [r.nome, r.feito, r.pulada, r.atrasada]), [["Regar", true, true, false], ["Louça", false, false, true], ["Lixo", false, false, true]]);
+    assert.ok(c.rotinas[0].periodo, "the part of the day");
+    assert.deepEqual(c.remedios[1], { id: "m2", nome: "Vitamina D", hora: null, quem: "", dose: "", estado: "" });
+    assert.deepEqual(c.contas, [{ nome: "Luz", valor: null, vence: "2026-11-20", atrasada: true }]);
+    assert.equal(c.recompensas.premio, "Ana: Sorvete");
+    assert.deepEqual(c.recompensas.extrato, [{ quando: "2026-11-18 10:00", pessoa: "Ana", pontos: 3, o_que: "Regar" }, { quando: "", pessoa: "", pontos: 0, o_que: "" }]);
+    assert.deepEqual(c.recompensas.demeritos, [{ nome: "Toalha", pontos: 5 }]);
+    assert.match(c.cadastros[0].repete, /^a cada /);
+    assert.match(c.cadastros[1].repete, /^volta .* depois de feita$/);
+    assert.notEqual(c.cadastros[2].repete, "uma vez");
+    assert.equal(c.cadastros[3].valor, 120.5);
+    assert.deepEqual([c.cadastros[4].tipo, c.cadastros[4].repete], ["", "uma vez"]);
+    assert.deepEqual(c.pessoas, [{ nome: "Ana", pet: false, calendario: "Casa" }, { nome: "Rex", pet: true, calendario: "" }]);
+    assert.equal(c.eu, "Ana");
+    assert.deepEqual(c.tarefas, [{ nome: "Pão", lista: "Mercado", prazo: "2026-11-18", atrasada: true }, { nome: "Banco", lista: "", prazo: null, atrasada: false }]);
+    assert.equal(c.tarefas_total, 2);
+  });
+
+  it("with files, by POST, the names in the conversation; failing, the files come back to send again", async () => {
+    const enviados = [];
+    const api = fakeApi({ chat: (b) => (enviados.push(b), Promise.reject(new Error(""))) });
+    const p = new Panel({ api });
+    p._setChat({ files: [{ nome: "conta.pdf", data: "AAA", mime: "application/pdf" }] });
+    await p._chatSend("Quanto é?");
+    assert.deepEqual(enviados[0].files, [{ data: "AAA", mime: "application/pdf", nome: "conta.pdf" }]);
+    assert.deepEqual(enviados[0].messages.at(-1), { role: "user", text: "Quanto é?", anexos: ["conta.pdf"] });
+    const st = p._chatState();
+    assert.equal(st.error, "A IA não respondeu. Tente de novo.");
+    assert.equal(st.files.length, 1, "the file comes back");
+    assert.ok(!st.messages.some((m) => m.text === "Quanto é?"), "and the message leaves, to be sent again");
+  });
+});
