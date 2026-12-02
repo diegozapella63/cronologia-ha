@@ -1990,3 +1990,52 @@ describe("Home: Desfazer of a part without the id of its list (an old mark)", ()
     assert.deepEqual(store.data.parts[key].list, [parte], "the list of the key stays as it was");
   });
 });
+
+describe("Home: the sensors with each kind of day", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const publica = async (home, ix) => {
+    const corpos = {};
+    globalThis.fetch = async (url, o) => ((corpos[url.split("/states/")[1]] = o.body && JSON.parse(o.body)), { ok: true });
+    home.index = { meds: [], maint: [], routines: [], away: null, score: null, ...ix };
+    home.sensorsJson = "";
+    await home.publishSensors();
+    return corpos;
+  };
+  it("doses without time or person; on vacation no maintenance is due; the placar: leader, tie, nobody, the prize per person", async () => {
+    const { home } = setup({ app: { sensors_on: true } });
+    home.token = "t";
+    let c = await publica(home, {
+      meds: [{ summary: "Vitamina", state: "depois" }, { summary: "Losartana", time: "08:00", who: "Ana", state: "atrasado" }, { summary: "Ômega", state: "pulado", taken: {} }],
+      maint: [{ summary: "Filtro", state: "vencida", due: "2026-11-01" }],
+      away: { from: "2026-11-01", to: "2026-11-05" },
+      score: { enabled: true, leader: null, rows: [{ name: "Ana", points: 3 }, { name: "Beto", points: 3 }], current: { prizes: { Ana: "Sorvete" }, label: "esta semana", end: "2026-11-09" } },
+    });
+    const r = c["sensor.cronologia_remedios_hoje"];
+    assert.deepEqual([r.state, r.attributes.proximo, r.attributes.atrasados, r.attributes.pulados], [2, "Vitamina", ["08:00 Losartana (Ana)"], 1]);
+    assert.equal(c["sensor.cronologia_manutencoes_vencidas"].state, 0, "on vacation: none due");
+    assert.equal(c["binary_sensor.cronologia_ferias"].state, "on");
+    assert.deepEqual([c["sensor.cronologia_placar"].state, c["sensor.cronologia_placar"].attributes.premio], ["Empate", "Ana: Sorvete"]);
+    c = await publica(home, { score: { enabled: true, leader: null, rows: [{ name: "Ana", points: 0 }], current: { prizes: {}, label: "" } } });
+    assert.deepEqual([c["sensor.cronologia_placar"].state, c["sensor.cronologia_placar"].attributes.premio, c["sensor.cronologia_remedios_hoje"].attributes.proximo], ["Ninguém", null, null]);
+    c = await publica(home, { score: { enabled: false } });
+    assert.equal(c["sensor.cronologia_placar"], undefined);
+    home.token = "";
+    assert.deepEqual(await publica(home, {}), {}, "no token: nothing sent");
+  });
+  it("turned off: each sensor is deleted; offline, it goes with the next restart; no token: nothing", async () => {
+    const { home } = setup();
+    const apagados = [];
+    globalThis.fetch = async (url, o) => (apagados.push(o.method), { ok: true });
+    await home.removeSensors();
+    assert.equal(apagados.length, 0);
+    home.token = "t";
+    await home.removeSensors();
+    assert.ok(apagados.length >= 5 && apagados.every((m) => m === "DELETE"));
+    globalThis.fetch = async () => Promise.reject(new Error("offline"));
+    await home.removeSensors();
+    assert.equal(home.sensorsJson, "");
+  });
+});
