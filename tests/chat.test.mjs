@@ -196,3 +196,65 @@ describe("replyOf", () => {
     assert.equal(replyOf(null), "");
   });
 });
+
+// O que a IA da Conversa lê, linha por linha, com cada caso de cada linha (o que tem e o que falta)
+describe("chat: each line of what the AI reads", () => {
+  it("the agenda, the chores, the medicines, the bills, the maintenance, the placar, the Extrato, the people and the tasks", () => {
+    const context = cleanChat({
+      messages: [{ role: "user", text: "O que tem hoje?" }],
+      context: {
+        agenda: [
+          { data: "2026-11-02", inicio: "15:00", fim: "16:00", titulo: "Dentista", calendario: "Pessoal", de: "Ana", local: "Clínica", notas: "levar o cartão" },
+          { data: "2026-11-02", inicio: "18:00", titulo: "Pilates" },
+          { data: "2026-11-03", titulo: "Feriado" },
+        ],
+        rotinas: [
+          { id: "calendar.casa|r1|20261102", nome: "Regar", hora: "08:00", quem: "Ana", pontos: 10, feito: true, pulada: true },
+          { nome: "Varrer", periodo: "manhã", feito: true },
+          { nome: "Louça", atrasada: true },
+          { nome: "Camas" },
+        ],
+        remedios: [{ nome: "Insulina", dose: "10 UI", hora: "08:00", quem: "Beto", estado: "tomado" }, { nome: "Vitamina D" }],
+        contas: [{ nome: "Luz", valor: 120.5, vence: "2026-11-05", atrasada: true }, { nome: "Água" }],
+        manutencao: [{ nome: "Filtro", vence: "2026-10-30", estado: "vencida" }, { nome: "Calhas" }],
+        placar: [{ pessoa: "Ana", pontos: 12 }],
+        recompensas: { periodo: "esta semana", premio: "Sorvete", extrato: [{ quando: "02/11 10:00", pessoa: "Ana", pontos: 5, o_que: "Regar" }, { quando: "02/11 11:00", pessoa: "Beto", pontos: -3 }], demeritos: [{ nome: "Toalha molhada", pontos: 5 }] },
+        cadastros: [{ tipo: "rotina", nome: "Regar", quem: "Ana", quando: "08:00", repete: "todo dia", proxima: "2026-11-03", atrasada: true }, { tipo: "conta", nome: "Luz", repete: "todo mês", valor: 120.5 }, { tipo: "remédio", nome: "Insulina", dose: "10 UI", repete: "todo dia" }],
+        pessoas: [{ nome: "Ana", calendario: "Pessoal" }, { nome: "Rex", pet: true }, { nome: "Beto" }],
+        tarefas: [{ nome: "Comprar pão", lista: "Mercado", prazo: "2026-11-02", atrasada: true }, { nome: "Ligar para o banco" }],
+      },
+    });
+    const t = chatInstructions(context, new Date(2026, 10, 2, 14, 0));
+    for (const linha of [
+      "2026-11-02 15:00–16:00: Dentista [Pessoal], de Ana, em Clínica (notas: levar o cartão)",
+      "2026-11-02 18:00: Pilates, da casa",
+      "2026-11-03 (dia todo): Feriado, da casa",
+      "Regar às 08:00, Ana, 10 pontos: pulada",
+      "Varrer (manhã): feita",
+      "Louça: atrasada",
+      "Camas: a fazer",
+      "Insulina (10 UI) às 08:00, Beto: tomado",
+      "Vitamina D: a tomar",
+      "Luz, R$ 120,50, vence 2026-11-05 (atrasada)",
+      "  - Água",
+      "Filtro, próxima 2026-10-30 (vencida)",
+      "  - Calhas",
+      "Ana: 12 pontos",
+      "Recompensas: período esta semana; prêmio: Sorvete.",
+      "02/11 10:00: Ana +5, Regar",
+      "02/11 11:00: Beto -3",
+      "Toalha molhada: −5 pontos",
+      "Regar (rotina), Ana, 08:00, todo dia, próxima 2026-11-03 (atrasada)",
+      "Luz (conta), todo mês, R$ 120,50",
+      "Insulina (remédio), 10 UI, todo dia",
+      "Ana (calendário Pessoal)",
+      "Rex (pet)",
+      "  - Beto",
+      "Comprar pão [Mercado], prazo 2026-11-02 (atrasada)",
+      "Ligar para o banco, sem prazo",
+    ])
+      assert.ok(t.includes(linha), linha);
+    const so = chatInstructions(cleanChat({ messages: [{ role: "user", text: "oi" }], context: { recompensas: { premio: "Pizza" } } }), new Date(2026, 10, 2));
+    assert.match(so, /Recompensas: prêmio: Pizza\./, "only the prize");
+  });
+});
