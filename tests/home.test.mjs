@@ -1438,6 +1438,23 @@ describe("Home: Trazer do ResolvIA", () => {
     assert.deepEqual(out, { created: 1, removed: 0, calendar: CAL });
     assert.equal(ha.sent.some((m) => m.service === "remove_item"), false);
   });
+  it("bringPreview: a list without name nor features, no items; a list without deadlines; a due that is no date", () => {
+    const todos = makeTodos(items, { repete: { "todo.casa": { a: "x" } }, sem_prazo: ["todo.casa"] });
+    todos.states.set("todo.cru", {});
+    const { home } = setup({ app: { resolvia_on: true }, todos });
+    assert.deepEqual(home.bringPreview("todo.cru"), { entity_id: "todo.cru", name: "todo.cru", canDelete: false, items: [] });
+    const p = home.bringPreview("todo.casa");
+    const e = p.items.find((i) => i.uid === "e");
+    assert.deepEqual([e.date, e.time], ["2026-11-02", null], "Sem prazo: the date is no deadline, it starts today");
+    assert.equal(p.items.find((i) => i.uid === "a").every, null, "a repetition that is no number: none");
+    const q = setup({ app: { resolvia_on: true }, todos: makeTodos([{ uid: "z", summary: "Feira", status: "needs_action", due: "2026-11-09Tnada" }], {}) }).home.bringPreview("todo.casa");
+    assert.deepEqual([q.items[0].date, q.items[0].time], ["2026-11-09", null]);
+  });
+  it("bring: no calendar, or the chosen ones not a list", async () => {
+    const { home } = setup({ app: { resolvia_on: true }, todos: makeTodos(items, app) });
+    await assert.rejects(home.bring({ entity_id: "todo.casa", calendar: "", uids: ["a"] }), { code: "not_supported" });
+    await assert.rejects(home.bring({ entity_id: "todo.casa", calendar: CAL, uids: "a" }), { code: "invalid_format" });
+  });
 });
 
 describe("Home: sensors and finding calendars with models (fetch stubbed)", () => {
