@@ -2,7 +2,7 @@
 // each repeating routine (the series ends the day before and a new one starts on its first day after), what waits for
 // its Feito to the day back, and everything back when the vacation ends early, is cancelled or moves.
 import { at, ymd, isoLocal, makeLog } from "./helpers.mjs";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { createCalendars } from "../frontend/preview/fake-calendars.js";
 import { AwayCal, window, onDay, dayOf, pausable, waiting } from "../cronologia/rootfs/app/lib/awaycal.js";
@@ -200,5 +200,46 @@ describe("awaycal: the vacation changes", () => {
     await t.run(at(2026, 11, 9, 8));
     assert.deepEqual(between(t.days("Lavar a louça"), "2026-11-08", "2026-11-20"), [], "still gone");
     assert.equal(t.store.data.away_cal.splits.length, 0);
+  });
+});
+
+describe("awaycal: one run at a time, and the next run by itself", () => {
+  it("sync: a change while one runs waits for it; a failure only goes to the log; without later, the next run comes by the clock", async () => {
+    const t = setup({ away: { from: "2026-11-10", to: "2026-11-12" }, events: [daily("Lavar a louça", "2026-10-01")] });
+    const log = makeLog();
+    const pedidos = [];
+    // the AwayCal of the server: the clock of the Node (setTimeout) and no refresh of its own
+    const ac = new AwayCal({ ha: { send: async (m) => (pedidos.push(m.type), t.ac.ha.send(m)) }, store: t.store, tracked: t.ac.tracked, features: t.ac.features, platform: t.ac.platform, log });
+    const ordem = [];
+    const syncNow = ac.syncNow.bind(ac);
+    ac.syncNow = async (now) => {
+      ordem.push(`começa ${ordem.length}`);
+      ac.recent.clear();
+      const r = await syncNow(now);
+      ordem.push("acaba");
+      return r;
+    };
+    await Promise.all([ac.sync(NOW), ac.sync(() => NOW)]);
+    assert.deepEqual(ordem, ["começa 0", "acaba", "começa 2", "acaba"], "one after the other");
+    assert.ok(pedidos.length > 0, "the vacation went to the calendar");
+    // the vacation moved: the days back first, the new ones on the next run, 8 s later, by the clock
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      t.store.data.app.away = { from: "2026-11-12", to: "2026-11-14" };
+      await ac.sync(NOW);
+      const antes = ordem.length;
+      mock.timers.tick(7999);
+      assert.equal(ordem.length, antes);
+      mock.timers.tick(1);
+      await ac.running;
+      assert.equal(ordem.length, antes + 2, "the next run, by itself");
+    } finally {
+      mock.timers.reset();
+    }
+    ac.syncNow = async () => {
+      throw new Error("o calendário não respondeu");
+    };
+    await ac.sync();
+    assert.match(JSON.stringify(log.lines), /Férias nos calendários: o calendário não respondeu/);
   });
 });
