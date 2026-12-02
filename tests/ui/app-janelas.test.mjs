@@ -142,6 +142,23 @@ describe("the sheets and steps the other screen tests do not open", () => {
       ["no calendar", () => app._openSheet("nocal", {})],
     ];
     if (conta) casos.push(["a bill of the GerencIA", () => app._openSheet("bill", { b: { id: conta.gerencia.id, c: conta.gerencia } })]);
+    // editing what is there: each model, a plain event all day, one that repeats every week; and the new event repeating
+    for (const [kind, tag] of [["remedio", "#remédio"], ["conta", "#conta"], ["rotina", "#rotina"], ["manutencao", "#manutenção"]]) {
+      const e = evs.find((x) => (x.description || "").toLowerCase().startsWith(tag));
+      if (e) casos.push([`editing a ${kind}`, () => app._openKindForm({ kind, ev: e })]);
+    }
+    casos.push(
+      ["editing an event, all day", () => (app._openForm({ ev: plano }), app._setForm({ allDay: true }))],
+      ["editing one that repeats", () => app._openForm({ ev: pilates })],
+      ["a new event every week, until a day", () => (app._openForm({}), app._setForm({ repeat: "WEEKLY", until: "2027-01-31", title: "Aula" }))],
+      ["the prize of now and of the next one", () => app._openPrize("current")],
+      ["the prize of the next one", () => app._openPrize("next")],
+      ["the backups", async () => (await app._openBackups(), await espera(120))],
+      ["the versions", async () => (await app._openVersions(), await espera(200))],
+      ["bring tasks", () => app._openBring()],
+    );
+    const hist = (app._score().history || [])[0];
+    if (hist) casos.push(["a closed period", async () => (await app._openPeriodLog(hist), await espera(50))]);
     let total = 0;
     const quebrados = [];
     for (const [onde, abre] of casos) {
