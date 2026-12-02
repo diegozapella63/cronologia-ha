@@ -1,0 +1,143 @@
+// tests/ui: o app dentro do CorrerIA (?painel=1&conversa=1), com a MockApi da prévia: o que a página em volta manda (a
+// Conversa aberta, o quadro, os blocos, a resposta do Pedir algo) e o que o app conta para ela (pronto, conversa, sair,
+// pedir), só com a página de cima e da mesma origem. O Pedir algo: o texto vai para a Conversa do CorrerIA sem abri-la, a
+// resposta aparece embaixo, com Sim e Não quando a IA espera o sim, Abrir na Conversa e o X; a resposta sem o Sim some em
+// 40 s. O Ctrl + Espaço, ali dentro, abre e fecha a Conversa de lá.
+import { registerHooks } from "node:module";
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+
+registerHooks({ load: (url, ctx, next) => (url.endsWith(".woff2") ? { format: "module", source: `export default ${JSON.stringify(url)};`, shortCircuit: true } : next(url, ctx)) });
+globalThis.__APP_VERSION__ = "0.0.0";
+const defs = {};
+globalThis.customElements = { define: (n, c) => (defs[n] = c), get: (n) => defs[n] };
+globalThis.location = new URL("http://localhost:8099/?painel=1&conversa=1");
+const guardado = {};
+globalThis.localStorage = { getItem: (k) => (k in guardado ? guardado[k] : null), setItem: (k, v) => (guardado[k] = String(v)), removeItem: (k) => delete guardado[k] };
+const { installDom } = await import("../_dom.mjs");
+installDom();
+for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
+  if (typeof history[nome] !== "function") history[nome] = fn;
+// a página em volta (o CorrerIA): o que o app manda para ela
+const ditos = [];
+const correria = { postMessage: (m, origem) => ditos.push([m, origem]) };
+window.parent = correria;
+const { render, text, controls } = await import("../_lit.mjs");
+await import("../../frontend/src/cronologia-app.js");
+const { MockApi } = await import("../../frontend/preview/mock-api.js");
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function abrir() {
+  const app = new defs["cronologia-app"]();
+  if (!app.renderRoot) Object.defineProperty(app, "renderRoot", { value: { querySelector: () => null, querySelectorAll: () => [] }, configurable: true });
+  app.api = new MockApi();
+  await app._start();
+  for (let i = 0; i < 100 && !app._ready; i++) await espera(10);
+  assert.equal(app._ready, true, app._bootError || "the app opened");
+  app._path = "";
+  ditos.length = 0;
+  return app;
+}
+/** Uma mensagem da página em volta (de cima e da mesma origem, salvo o que vier em `de`). */
+const manda = (app, data, de = {}) => app._onParentMsg({ origin: location.origin, source: correria, data, ...de });
+const ultimo = () => ditos.at(-1)[0];
+
+describe("inside the CorrerIA: what the page around says and what the app tells it", () => {
+  it("the Conversa of the CorrerIA open or closed, with something new: the button shows it; another origin or page is not heard", async () => {
+    const app = await abrir();
+    manda(app, { conversa: { aberta: true, novidade: true, pedir: true } });
+    assert.deepEqual([app._conv.aberta, app._conv.novidade, app._conv.pedir], [true, true, true]);
+    const antes = app._conv;
+    manda(app, { conversa: { aberta: true, novidade: true, pedir: true } });
+    assert.equal(app._conv, antes, "the same: nothing to draw again");
+    manda(app, { conversa: { aberta: false } }, { origin: "http://outro:8099" });
+    manda(app, { conversa: { aberta: false } }, { source: {} });
+    manda(app, { conversa: "sim" });
+    manda(app, null);
+    assert.equal(app._conv.aberta, true, "only the page on top, of the same origin, with an object");
+    const conv = controls(app.render()).find((c) => c.aria === "Conversar");
+    assert.ok(conv, "the Conversar of the CorrerIA at the top");
+    assert.match(conv.attrs, /aria-pressed="true"/);
+    assert.match(conv.attrs, /novo/);
+    conv.on.click();
+    assert.deepEqual(ultimo(), { painel: "conversa" });
+    assert.equal(ditos.at(-1)[1], location.origin, "only to this origin");
+    controls(app.render()).find((c) => c.aria === "Sair da tela cheia").on.click();
+    assert.deepEqual(ultimo(), { painel: "sair" });
+  });
+
+  it("the quadro and the blocos of the CorrerIA; its own message (with painel) is not read as blocos", async () => {
+    const app = await abrir();
+    manda(app, { quadro: { titulo: "Clima da casa", linhas: [{ nome: "Sala", valor: "24 °C" }], n: 1, de: 2 } });
+    assert.equal(app._quadro.titulo, "Clima da casa");
+    manda(app, { quadro: null });
+    assert.equal(app._quadro, null);
+    manda(app, { painel: "pronto", blocos: 9 });
+    assert.equal(app._blocos, undefined);
+    manda(app, { blocos: null });
+    assert.equal(app._blocos, null, "null: the panel of always");
+  });
+
+  it("Pedir algo: the text goes to the Conversa of the CorrerIA; the answer with Sim and Não; Abrir na Conversa; the X", async () => {
+    const app = await abrir();
+    manda(app, { conversa: { aberta: false, pedir: true } });
+    let v = render(app.render()).html;
+    assert.match(v, /placeholder="Pedir algo…"/);
+    const form = () => controls(app.render()).find((c) => c.on.submit && /pn-pedir/.test(c.attrs));
+    const campo = { value: "  Ligar as luzes da sala  " };
+    form().on.submit({ preventDefault() {}, currentTarget: { querySelector: () => campo } });
+    assert.deepEqual(ultimo(), { painel: "pedir", texto: "Ligar as luzes da sala" });
+    assert.equal(campo.value, "", "the line is clear for the next one");
+    assert.match(text(app.render()), /Pensando…/);
+    form().on.submit({ preventDefault() {}, currentTarget: { querySelector: () => ({ value: "outra" }) } });
+    assert.equal(ditos.length, 1, "while thinking, nothing else goes");
+    manda(app, { pedido: { resposta: "Ligo as 3 luzes da sala?", confirmar: true } });
+    assert.match(text(app.render()), /Ligo as 3 luzes da sala\?/);
+    controls(app.render()).find((c) => c.text === "Sim").on.click();
+    assert.deepEqual(ultimo(), { painel: "pedir", texto: "Sim" });
+    manda(app, { pedido: { resposta: "Quer mesmo?", confirmar: true } });
+    controls(app.render()).find((c) => c.text === "Não").on.click();
+    assert.deepEqual(ultimo(), { painel: "pedir", texto: "Não" });
+    manda(app, { pedido: { erro: "A IA do CorrerIA não respondeu" } });
+    assert.match(text(app.render()), /A IA do CorrerIA não respondeu/);
+    controls(app.render()).find((c) => c.text === "Abrir na Conversa").on.click();
+    assert.equal(app._pedido, null);
+    assert.deepEqual(ultimo(), { painel: "conversa" });
+    manda(app, { pedido: { resposta: "Feito." } });
+    controls(app.render()).find((c) => c.aria === "Fechar a resposta").on.click();
+    assert.equal(app._pedido, null);
+    form().on.submit({ preventDefault() {}, currentTarget: { querySelector: () => ({ value: "   " }) } });
+    assert.equal(app._pedido, null, "nothing written: nothing goes");
+  });
+
+  it("an answer without the Sim goes away in 40 s; one waiting for the Sim stays", async () => {
+    const app = await abrir();
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      app._setPedido({ resposta: "Feito." });
+      mock.timers.tick(39999);
+      assert.ok(app._pedido);
+      mock.timers.tick(1);
+      assert.equal(app._pedido, null);
+      app._setPedido({ resposta: "Ligo?", confirmar: true });
+      mock.timers.tick(60000);
+      assert.ok(app._pedido, "waits for the yes");
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it("Ctrl + Espaço inside the CorrerIA asks it to open or close its Conversa; nothing around: nothing breaks", async () => {
+    const app = await abrir();
+    let parou = 0;
+    app._onKey({ ctrlKey: true, code: "Space", key: " ", preventDefault: () => parou++ });
+    assert.deepEqual(ultimo(), { painel: "conversa" });
+    assert.equal(parou, 1);
+    window.parent = {};
+    try {
+      app._tellParent("sair");
+    } finally {
+      window.parent = correria;
+    }
+  });
+});
