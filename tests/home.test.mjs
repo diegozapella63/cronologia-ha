@@ -1174,6 +1174,24 @@ describe("Home: points from the ResolvIA and automations", () => {
     assert.deepEqual(store.data.checks, {});
     assert.equal(log.lines.length, 1);
   });
+
+  it("cronologia_feito: by tarefa, remedio or item too; a maintenance or a check that fails only warns; a task without a title", async () => {
+    const { home, store, log } = setup({ app: { score: SCORE, resolvia_on: true }, events: { [CAL]: [filtro(), lixo()] } });
+    home.onFeito({ tarefa: "Nada" });
+    home.onFeito({ remedio: "Nada" });
+    home.onFeito({ item: "Nada" });
+    assert.deepEqual(log.lines.map((l) => l[1]), ['cronologia_feito: nada aberto hoje com o nome "Nada"', 'cronologia_feito: nada aberto hoje com o nome "Nada"', 'cronologia_feito: nada aberto hoje com o nome "Nada"']);
+    home.maintDone = async () => Promise.reject(new Error("sem calendário"));
+    await home.onFeito({ item: "Trocar o filtro" });
+    assert.match(log.lines.at(-1)[1], /cronologia_feito: sem calendário/);
+    home.check = () => Promise.reject(new Error("fora do ar"));
+    home.onFeito({ tarefa: "Tirar o lixo" });
+    await new Promise((r) => setImmediate(r));
+    assert.match(log.lines.at(-1)[1], /cronologia_feito: fora do ar/);
+    assert.deepEqual(store.data.checks, {});
+    const r = home.todoPoints("todo.casa", "t5", null, 5, true, "Davi");
+    assert.equal(store.pointsByKey(r.key).title, "Tarefa");
+  });
 });
 
 describe("Home: extra points, demerits, removing and restoring", () => {
@@ -1891,5 +1909,29 @@ describe("Home: what fails in the background only goes to the log", () => {
     };
     s.home.rebuild();
     await flushPromises();
+  });
+});
+
+describe("Home: points from the ResolvIA, the other cases", () => {
+  const key = "resolvia|todo.casa|t1|2026-11-02";
+  it("nothing sent; espelho without Levar para o ResolvIA or failing; no one; an empty title; trocar or desfazer with nothing there", async () => {
+    const { home, store, log } = setup({ app: { score: SCORE, resolvia_on: true } });
+    home.onPoints();
+    assert.match(log.lines.at(-1)[1], /Pontos com chave inválida: $/);
+    home.mirror = null;
+    home.onPoints({ chave: "espelho|todo.casa|t9", quem: "Davi" });
+    home.mirror = { onPoints: async () => Promise.reject(new Error("sem a lista")) };
+    home.onPoints({ chave: "espelho|todo.casa|t9", quem: "Davi" });
+    await new Promise((r) => setImmediate(r));
+    assert.match(log.lines.at(-1)[1], /Levar para o ResolvIA: sem a lista/);
+    home.onPoints({ chave: "espelho|todo.casa|t9" });
+    assert.match(log.lines.at(-1)[1], /Feito pelo ResolvIA por quem não está no placar: $/);
+    home.onPoints({ chave: key, pontos: 5 });
+    assert.match(log.lines.at(-1)[1], /Pontos para quem não está no placar: $/);
+    home.onPoints({ acao: "trocar", chave: key, quem: "Davi" });
+    home.onPoints({ acao: "desfazer", chave: key });
+    assert.equal(store.data.score.entries.length, 0, "nothing to change or undo");
+    home.onPoints({ chave: key, quem: "Davi", pontos: 5, titulo: "   " });
+    assert.equal(store.pointsByKey(key).title, "Tarefa");
   });
 });
