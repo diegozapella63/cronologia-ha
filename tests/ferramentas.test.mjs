@@ -1623,3 +1623,44 @@ describe("opcoes and recompensas: the people and the placar, the other cases", (
     await s.refused("recompensas", {}, /Nada a mudar/);
   });
 });
+
+describe("ler_arquivo: the other answers", () => {
+  it("one appointment of several days with a repetition the app does not name; nothing back; a file without a type", async () => {
+    const { f } = setup();
+    f.ler = async () => ({ events: [{ title: "Viagem", date: "2026-12-20", start: "", end: "", end_date: "2026-12-27", location: "", notes: "", repeat: "biweekly" }] });
+    const arq = { tipo: "IMAGE/PNG", b64: "iVBORw0K" };
+    assert.equal((await f.chamar("ler_arquivo", { dica: 3 }, { anexo: arq })).texto, "No arquivo (lido pela IA do CronologIA) há 1 compromisso:\n- Viagem · 2026-12-20 até 2026-12-27 · repete biweekly\nNada foi criado. Mostre à pessoa e crie com cronologia_criar_compromisso os que ela quiser.");
+    f.ler = async () => null;
+    assert.match((await f.chamar("ler_arquivo", {}, { anexo: arq })).texto, /não achou nenhum compromisso/);
+    await assert.rejects(f.chamar("ler_arquivo", {}, { anexo: { b64: "iVBORw0K" } }), /lê foto/);
+    await assert.rejects(f.chamar("ler_arquivo", {}, { anexo: "iVBORw0K" }), /Falta o arquivo/);
+  });
+});
+
+describe("trazer_tarefas: the other answers", () => {
+  it("all of them to the default calendar, taken off the list; a task said twice comes once", async () => {
+    const s = setup({ app: { resolvia_on: true, default_calendar: "calendar.casa" } });
+    s.home.todos = { states: new Map([["todo.casa", { state: "2", attributes: { friendly_name: "Casa" } }], ["todo.x", null]]) };
+    s.home.bringPreview = () => ({ canDelete: true, items: [{ uid: "a", summary: "Regar" }, { uid: "b", summary: "Varrer", every: 1 }] });
+    const pedidos = [];
+    s.home.bring = async (p) => (pedidos.push(p), { created: p.uids.length, removed: p.remove });
+    assert.equal((await s.call("trazer_tarefas", { lista: "Casa", tarefas: ["todas"] })).texto, "2 rotinas criadas em Casa, de Casa (tiradas da lista): Regar; Varrer.");
+    assert.equal((await s.call("trazer_tarefas", { lista: "todo.casa", tarefas: ["regar", "Regar", ""] })).texto, "1 rotina criada em Casa, de Casa (tiradas da lista): Regar.");
+    assert.deepEqual(pedidos.map((p) => [p.calendar, p.uids, p.remove]), [["calendar.casa", ["a", "b"], true], ["calendar.casa", ["a"], true]]);
+    await s.refused("trazer_tarefas", { lista: "Casa", tarefas: "todas" }, /Em Casa: Regar; Varrer \(a cada 1 dia\)\./);
+  });
+});
+
+describe("lote: the other cases", () => {
+  it("an item without campos or without a known row; a row without points; the name of a failure; the default client", async () => {
+    const s = setup();
+    s.f.index = () => ({ catalog: [{ key: "calendar.casa|cama|2026-11-02", summary: "Arrumar a cama", who: "Beto" }] });
+    const r = await s.f.lote("alterar", [null, { id: "calendar.casa|lixo|20261102" }, { id: "calendar.casa|cama|2026-11-02", campos: { pontos: 7 } }, { id: "calendar.pessoal|dent|x", campos: { pontos: 3 } }], { cliente: "" }, new Date());
+    assert.equal(r.feitos, 1);
+    assert.deepEqual(r.desfazer, [{ id: "calendar.casa|cama|2026-11-02", campos: { pontos: 0 } }], "no points before: 0");
+    assert.deepEqual(r.falhas.map((x) => [x.nome, x.erro]), [["?", "Item inválido."], ["calendar.casa|lixo|20261102", "Nada para mudar."], ["calendar.pessoal|dent|x", r.falhas[2].erro]]);
+    s.f.index = () => ({});
+    const n = await s.f.lote("apagar", ["calendar.feriados|fin|2026-11-02"]);
+    assert.equal(n.falhas[0].nome, "calendar.feriados|fin|2026-11-02");
+  });
+});
