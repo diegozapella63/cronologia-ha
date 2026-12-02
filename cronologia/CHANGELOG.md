@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.151.2
+
+- Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.
+- Correção: na janela de cadastro aberta pelo Adicionar do CorrerIA, abrir e fechar uma caixa de escolhas ou de horário não mexe mais no Voltar do navegador.
+
 ## 1.151.1
 
 - Correção: na Tela cheia, no Depois, o nome não fica mais espremido a uma letra pelos botões de quem fez e dos pontos. Quando não cabem ao lado do nome, eles descem para uma segunda linha, à direita.

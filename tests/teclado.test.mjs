@@ -130,6 +130,17 @@ describe("teclado: no celular, nada abre o teclado sozinho", () => {
     assert.equal(p.ativo(), p.doc.body, "o navegador pôs o foco e ele saiu");
   });
 
+  it("o foco que o navegador pôs e saiu não abre o prazo de 1 s para o app pôr o foco num campo", () => {
+    // o bug achado na cobertura: o blur desse foco contava como «a pessoa saiu de um campo», e por 1 s o app abria o teclado
+    mock.timers.enable({ apis: ["Date"], now: 2_000_000 });
+    const { p, $ } = celular(JANELA);
+    FOCO.call($("#t"));
+    assert.equal(p.ativo(), p.doc.body, "saiu");
+    mock.timers.tick(200);
+    $("#n").focus();
+    assert.equal(p.ativo(), p.doc.body, "o app não consegue pôr o foco logo depois");
+  });
+
   it("um toque na página (fora de um elemento) não conta; num navegador sem o composedPath, o toque é o target", () => {
     const { p, $ } = celular(JANELA);
     p.doc.dispatchEvent(new Evento("pointerdown", { bubbles: true }));

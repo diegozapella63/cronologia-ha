@@ -1,3 +1,4 @@
+import { historicoNaMemoria } from "./historico-memoria.js";
 import { LitElement, html, svg, nothing, unsafeSVG, unsafeCSS, repeat, live } from "../vendor/lit-all.min.js";
 import "./teclas.js"; // 1.133.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
@@ -106,6 +107,8 @@ const EMBED_CHAT = (() => {
 // quadro do CorrerIA: sem a barra de baixo, a lateral e o alto, sem entradas no histórico (o Voltar é do CorrerIA) e com os
 // avisos {novo: "pronto" | "salvo" | "fechou", tipo} para a página em volta
 const JANELA = typeof location !== "undefined" ? janelaDe(location.search) : null;
+// 1.151.2: o histórico da janela na memória (a caixa de seleção e a de horário também não tocam no do navegador)
+if (JANELA && typeof window !== "undefined") historicoNaMemoria(window);
 // the types of the + of this app (the novos of the correria.json)
 const NOVOS_TIPOS = new Set(NOVOS.map((n) => n.tipo));
 
