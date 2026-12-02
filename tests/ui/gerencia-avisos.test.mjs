@@ -55,3 +55,19 @@ describe("Agora › Avisos do GerencIA", () => {
     }
   });
 });
+
+describe("Agora › Avisos do GerencIA: the other alerts", () => {
+  it("days to go (one or more), a count, nothing on the right; a kind the app does not know; an alert without a place", () => {
+    const avisos = [
+      { tipo: "vence", titulo: "Vencem", texto: "Dois CDBs", dias: 3 },
+      { tipo: "valores", titulo: "Valores a atualizar", texto: "Ações", n: 4 },
+      { tipo: "novo_tipo", titulo: "Novidade", texto: "Algo novo" },
+    ];
+    const h = render(new App({ ligado: true, contas: [], avisos, painel: "/app/g" })._renderGerenciaAvisos()).html;
+    assert.match(h, /gav-n late">3<small>dias<\/small>/);
+    assert.match(h, /<span class="gav-n">4<\/span>/);
+    assert.equal((h.match(/href="\/app\/g"/g) || []).length, 3, "no place: the GerencIA where it opens");
+    const t = text(new App({ ligado: true, contas: [], avisos, painel: "/app/g" })._renderGerenciaAvisos()).replace(/\s+/g, " ");
+    assert.match(t, /Novidade Algo novo/);
+  });
+});
