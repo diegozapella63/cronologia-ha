@@ -1787,3 +1787,56 @@ describe("Home.start: the events of the Home Assistant, the people when it is re
     }
   });
 });
+
+describe("Home: the sensors of the maintenance and of the placar; what fails in the background goes to the log", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  it("maintenance late and near (none on vacation); the placar: the leader, a tie, nobody; the prizes of each one", async () => {
+    const { home } = setup({ app: { sensors_on: true } });
+    home.token = "t";
+    const bodies = {};
+    globalThis.fetch = async (url, opts) => ((bodies[url.split("/").pop()] = JSON.parse(opts.body)), { ok: true });
+    const placar = (rows, leader, current) => ({ enabled: true, rows, leader, current: { label: "esta semana", end: "2026-11-09", reward: "", prizes: {}, ...current } });
+    home.index = {
+      meds: [],
+      routines: [],
+      maint: [{ summary: "Calhas", due: "2026-10-30", state: "vencida" }, { summary: "Filtro", due: "2026-11-07", state: "perto" }, { summary: "Caixa", due: "2027-01-01", state: "ok" }],
+      score: placar([{ name: "Davi", points: 5 }, { name: "Aurora", points: 5 }], null, { prizes: { Davi: "Sorvete", Aurora: "Cinema" } }),
+    };
+    await home.publishSensors();
+    const m = bodies["sensor.cronologia_manutencoes_vencidas"];
+    assert.deepEqual([m.state, m.attributes.vencidas, m.attributes.proximas], [1, ["Calhas (2026-10-30)"], ["Filtro (2026-11-07)"]]);
+    const p = bodies["sensor.cronologia_placar"];
+    assert.deepEqual([p.state, p.attributes.pontos, p.attributes.premio], ["Empate", { Davi: 5, Aurora: 5 }, "Davi: Sorvete · Aurora: Cinema"]);
+    home.index = { ...home.index, away: true, score: placar([{ name: "Davi", points: 0 }], null, {}) };
+    home.sensorsJson = "";
+    await home.publishSensors();
+    assert.equal(bodies["sensor.cronologia_manutencoes_vencidas"].state, 0, "on vacation, the house rests");
+    assert.deepEqual([bodies["sensor.cronologia_placar"].state, bodies["sensor.cronologia_placar"].attributes.premio], ["Ninguém", null]);
+    home.index = { ...home.index, score: placar([{ name: "Davi", points: 9 }], "Davi", { reward: "Pizza" }) };
+    home.sensorsJson = "";
+    await home.publishSensors();
+    assert.deepEqual([bodies["sensor.cronologia_placar"].state, bodies["sensor.cronologia_placar"].attributes.premio], ["Davi", "Pizza"]);
+  });
+
+  it("the calendars and the people read again in the background: a failure waits for the next time", async () => {
+    const s = setup();
+    s.ha.on = () => {};
+    let descobrir = 0, pessoas = 0;
+    s.home.discover = async () => {
+      descobrir++;
+      throw new Error("sem resposta");
+    };
+    s.home.loadPeople = async () => {
+      pessoas++;
+      throw new Error("sem resposta");
+    };
+    s.home.start();
+    mock.timers.tick(6 * 3600 * 1000);
+    await flushPromises();
+    assert.ok(descobrir >= 1 && pessoas >= 1);
+    clearInterval(s.home.timer);
+  });
+});
