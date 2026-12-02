@@ -77,9 +77,10 @@ with sync_playwright() as p:
     # the person turns Home Assistant dark (a theme with its own dark): the app goes along, without reopening
     pg.emulate_media(color_scheme="dark")
     pg.evaluate("() => window.modo(true, '#0d1a26', '#172636')")
-    # o app relê o modo do Home Assistant a cada 3 s (o _themeTimer): espera o escuro chegar, não um tempo fixo
+    # espera o hatema.js ler o tema de novo (o MutationObserver no <html> do Home Assistant, 60 ms depois), não um tempo
+    # fixo; o _dark do app vira na hora, pelo prefers-color-scheme, e esperar só por ele conferia antes da leitura
     try:
-        app.wait_for_function("() => document.querySelector('cronologia-app')._dark === true", timeout=6000)
+        app.wait_for_function("() => window.__haTema.doHA === 'dark' && document.querySelector('cronologia-app')._dark === true", timeout=6000)
     except Exception:
         pass
     check(app.evaluate("() => window.__haTema.doHA") == "dark", "Home Assistant dark: read again")

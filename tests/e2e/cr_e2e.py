@@ -137,9 +137,16 @@ async def main():
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(300)
         await a.locator("#cr-photos").set_input_files(os.path.join(FIX, "note.png"))
         await a.locator(".rv-card").first.wait_for(timeout=8000)
-        check("/media/cronologia/ia-temp/foto-" in fake_log(data), "photo handed to the AI from media/cronologia/ia-temp")
+        check(re.search(r"media.{1,2}cronologia.{1,2}ia-temp.{1,2}foto-", fake_log(data)), "photo handed to the AI from media/cronologia/ia-temp")
         check(os.listdir(f"{data}/media/cronologia/ia-temp") == [], "temporary photo removed")
         await a.locator(".sheet .icon-btn[aria-label=Fechar]").click(); await A.wait_for_timeout(300)
+        # 1.137.3: a revisão aberta pelas fotos do Novo volta para ele no X (uma janela aberta de dentro de outra volta
+        # para ela): fecha também a de baixo
+        for _ in range(3):
+            if not await a.locator(".sheet").count():
+                break
+            await a.locator(".sheet .icon-btn[aria-label=Fechar]").first.click(); await A.wait_for_timeout(300)
+        check(await a.locator(".sheet").count() == 0, "Fechar closes the review and the Novo under it")
         # .ics import
         await a.locator(".tab").nth(4).click(); await A.wait_for_timeout(500)
         # the dates of the fixture follow today (the wedding in two months, the holidays after it, the class a month ago):
@@ -199,6 +206,9 @@ async def main():
         await a.locator(".cam-done").click()
         await a.locator(".rv-card").first.wait_for(timeout=8000)
         check("Oftalmologista" in await a.locator(".rv-card .rv-title").first.input_value(), "camera shot read by the AI")
+        # 1.137.3: a revisão da câmera abre por cima do Novo: o Voltar volta para ele, e o seguinte fecha
+        await A.go_back(); await A.wait_for_timeout(400)
+        check(await a.locator(".sheet").count() == 1 and await a.locator(".rv-card").count() == 0, "Back goes back to the Novo under the review")
         await A.go_back(); await A.wait_for_timeout(400)
         check(await a.locator(".sheet").count() == 0, "Back closes the sheet")
         # Android HA app: one photo at a time
