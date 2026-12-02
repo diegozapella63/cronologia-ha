@@ -19,6 +19,7 @@ installDom();
 for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
   if (typeof history[nome] !== "function") history[nome] = fn;
 const { render, text } = await import("../_lit.mjs");
+const { nothing } = await import("../../frontend/vendor/lit-all.min.js");
 await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
 const { MENU, CONFIG_TABS } = await import("../../frontend/src/routes.js");
@@ -67,4 +68,27 @@ describe("each screen with the options of Configurações changed", () => {
         assert.doesNotMatch(text(app.render()), /Conversar/, "the AI off: no Conversar");
       }
     });
+});
+
+describe("Ordem dos cards: what each card says under its name", () => {
+  it("an integration off; on with nothing now; Agora and Hoje with nothing; Férias only when marked", async () => {
+    const app = await abrir();
+    const linhas = () => {
+      const t = text(app._renderNowCardsSheet()).replace(/\s+/g, " ");
+      return Object.fromEntries(["Contas do GerencIA", "Avisos do GerencIA", "MemorIA", "Tarefas do ResolvIA", "Férias", "Agora ou a seguir", "Hoje"].map((n) => [n, (t.split(` ${n} `)[1] || "").split(" ").slice(0, 3).join(" ")]));
+    };
+    await app._saveAppPrefs({ gerencia_on: false, memoria_on: false, resolvia_on: false, away: null });
+    let l = linhas();
+    for (const n of ["Contas do GerencIA", "Avisos do GerencIA", "MemorIA", "Tarefas do ResolvIA"]) assert.match(l[n], /^Integração desligada/, n);
+    assert.match(l["Férias"], /^Só com férias/);
+    app._nowShown = { now: false, day: false };
+    await app._saveAppPrefs({ gerencia_on: true, memoria_on: true, resolvia_on: true });
+    app._renderGerenciaAvisos = () => nothing;
+    app._renderBillsPanel = () => nothing;
+    app._renderMemoriaPanel = () => nothing;
+    app._renderTodosPanel = () => nothing;
+    l = linhas();
+    for (const n of ["Contas do GerencIA", "Avisos do GerencIA", "MemorIA", "Tarefas do ResolvIA", "Agora ou a seguir"]) assert.match(l[n], /^Sem nada agora/, n);
+    assert.match(l.Hoje, /^Nada mais hoje/);
+  });
 });
