@@ -627,3 +627,58 @@ describe("chat: every case of what goes to the AI", () => {
     assert.ok(!st.messages.some((m) => m.text === "Quanto é?"), "and the message leaves, to be sent again");
   });
 });
+
+describe("what goes to the AI from a screen that has little", () => {
+  class Pouco extends hostOf(ChatMixin) {
+    constructor(o = {}) {
+      super(fakeApi());
+      this.o = o;
+      this._now = NOW;
+    }
+    _view() {
+      return { name: "home" };
+    }
+    _ix() {
+      return this.o.ix || {};
+    }
+    _cal() {
+      return null;
+    }
+    _events() {
+      return this.o.events || null;
+    }
+    _defaultCal() {
+      return null;
+    }
+  }
+  it("no score, no tasks, no bills, no lists of the index: empty, not errors", () => {
+    const c = new Pouco()._chatContext();
+    assert.deepEqual([c.agenda, c.rotinas, c.remedios, c.contas, c.manutencao, c.placar, c.recompensas, c.cadastros, c.pessoas, c.tarefas, c.eu, c.criar], [[], [], [], [], [], [], null, [], [], [], "", false]);
+    assert.match(c.tela, /^Agora/);
+  });
+  it("each thing with only its name: the empty fields of each", () => {
+    const ix = {
+      routines: [{ key: "r", summary: "Louça", done: { skipped: true } }],
+      meds: [{ key: "m", summary: "Losartana" }],
+      catalog: [{ summary: "Sem tipo" }, { kind: "rotina", summary: "Cama", after: { n: 2, unit: "dias" }, period: "manha" }, { kind: "rotina", summary: "Pilates", rrule: "FREQ=WEEKLY", value: 10 }],
+      people: [{ name: "Rex", pet: true }],
+    };
+    const c = new Pouco({ ix, events: [{ summary: "", start: at(18, 10), end: at(18, 11), allDay: true, cal: "calendar.x", description: "a\n  b" }] })._chatContext();
+    assert.deepEqual(c.rotinas[0], { id: "r", nome: "Louça", feito: true, pulada: true, periodo: "", hora: null, quem: "", pontos: 0, atrasada: false });
+    assert.deepEqual(c.remedios[0], { id: "m", nome: "Losartana", hora: null, quem: "", dose: "", estado: "" });
+    assert.deepEqual(c.cadastros.map((x) => [x.tipo, x.quando, x.repete, x.valor]), [["", "", "uma vez", null], ["rotina", "Manhã", "volta 2 dias depois de feita", null], ["rotina", "", c.cadastros[2].repete, 10]]);
+    assert.notEqual(c.cadastros[2].repete, "uma vez");
+    assert.deepEqual(c.agenda[0], { titulo: "", data: "2026-11-18", inicio: null, fim: null, calendario: "", de: "", local: "", notas: "a b" });
+    assert.deepEqual(c.pessoas, [{ nome: "Rex", pet: true, calendario: "" }]);
+  });
+});
+
+describe("the placar for the AI with little in it", () => {
+  it("no rows, no label, a prize per person, extrato lines without fields; no current period", () => {
+    let c = new Panel({ scoreOn: true, score: { current: { prizes: { Ana: "Sorvete", Beto: "Cinema" } }, log: [{}] } })._chatContext();
+    assert.deepEqual(c.placar, []);
+    assert.deepEqual(c.recompensas, { periodo: "", premio: "Ana: Sorvete · Beto: Cinema", extrato: [{ quando: "", pessoa: "", pontos: 0, o_que: "" }], demeritos: [] });
+    c = new Panel({ scoreOn: true, score: {} })._chatContext();
+    assert.deepEqual([c.recompensas.periodo, c.recompensas.premio, c.recompensas.extrato], ["", "", []]);
+  });
+});
