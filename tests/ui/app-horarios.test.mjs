@@ -77,6 +77,9 @@ async function cadaCampo(app, onde, abre) {
     app._sheet = null;
     await abre();
     const { f, escolhido } = await escolhe(app, i);
+    // what is saved by the server (the reminder of the placar) comes back a moment later: on a busy machine, more
+    const viu = () => (campos(app)[i] || {}).valor === escolhido || render(app._renderSheet()).html.includes(escolhido) || JSON.stringify(app._form).includes(escolhido);
+    for (let k = 0; k < 100 && !viu(); k++) await espera(10);
     const agora = campos(app)[i];
     if (agora && agora.valor === escolhido) mudou.push(f.aria);
     else if (render(app._renderSheet()).html.includes(escolhido) || JSON.stringify(app._form).includes(escolhido)) mudou.push(f.aria);
