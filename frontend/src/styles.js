@@ -1838,7 +1838,8 @@ export const styles = css`
     color: var(--rv-late);
     border: 1.5px solid color-mix(in srgb, var(--rv-late) 55%, transparent);
   }
-  .menu-row {
+  /* 1.151.3: o botão da janela do calendário (Abrir na tela padrão do HA); era .menu-row e passava por cima do Mais */
+  .ha-row {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -1849,17 +1850,17 @@ export const styles = css`
     text-align: left;
     border-top: 1px solid var(--rv-line);
   }
-  .menu-row:first-of-type {
+  .ha-row:first-of-type {
     border-top: 0;
   }
-  .menu-row .i {
+  .ha-row .i {
     color: var(--rv-muted);
   }
-  .menu-row.danger,
-  .menu-row.danger .i {
+  .ha-row.danger,
+  .ha-row.danger .i {
     color: var(--rv-late);
   }
-  .menu-row .sub {
+  .ha-row .sub {
     margin-left: auto;
     color: var(--rv-muted);
     font-weight: 400;

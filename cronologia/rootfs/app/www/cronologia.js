@@ -2258,7 +2258,8 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     color: var(--rv-late);
     border: 1.5px solid color-mix(in srgb, var(--rv-late) 55%, transparent);
   }
-  .menu-row {
+  /* 1.151.3: o botão da janela do calendário (Abrir na tela padrão do HA); era .menu-row e passava por cima do Mais */
+  .ha-row {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -2269,17 +2270,17 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     text-align: left;
     border-top: 1px solid var(--rv-line);
   }
-  .menu-row:first-of-type {
+  .ha-row:first-of-type {
     border-top: 0;
   }
-  .menu-row .i {
+  .ha-row .i {
     color: var(--rv-muted);
   }
-  .menu-row.danger,
-  .menu-row.danger .i {
+  .ha-row.danger,
+  .ha-row.danger .i {
     color: var(--rv-late);
   }
-  .menu-row .sub {
+  .ha-row .sub {
     margin-left: auto;
     color: var(--rv-muted);
     font-weight: 400;
@@ -12401,7 +12402,7 @@ ${s}`:e.join(`
         <div class="grow"><div class="label">Mostrar na agenda</div><div class="hint">${t.canCreate?t.canUpdate?"Cria e edita eventos":"Cria eventos":"S\xF3 leitura"} · <code>${t.id}</code></div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${!e.hidden} @change=${s=>this._setForm({hidden:!s.target.checked})} aria-label="Mostrar na agenda" /><span class="track"></span></label>
       </div>
-      ${this._isAdmin()?l`<button class="menu-row" @click=${()=>this._openInHA(`/calendar?entity_id=${t.id}`)}>${S("external-link")}Abrir na tela padrão do HA</button>`:m}
+      ${this._isAdmin()?l`<button class="ha-row" @click=${()=>this._openInHA(`/calendar?entity_id=${t.id}`)}>${S("external-link")}Abrir na tela padrão do HA</button>`:m}
       <div class="sheet-actions">
         <button class="btn outline" @click=${()=>this._setForm({name:"",color:null,hidden:!1})}>${S("rotate-ccw")}Padrão</button>
         <button class="btn primary" @click=${()=>this._saveCalSheet()}>${S("check")}Salvar</button>

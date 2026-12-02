@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.151.3
+
+- Correção: no Mais, a linha fina entre as opções voltou, e os ícones dos quadrados ficam na cor do app.
+
 ## 1.151.2
 
 - Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.
