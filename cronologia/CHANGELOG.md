@@ -49,6 +49,7 @@
 - Na **Agora**, o **Fechar tudo** e o **Abrir tudo** dos cartões, à direita do **Procurar**.
 - No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas. Um clique ou um toque não deixa mais o contorno em volta do que você tocou, também na escolha do dia e da hora.
 - Passar o mouse não pinta mais nada: as linhas de tarefas e de compras, os dias do calendário e do mês, a escolha do dia e da hora, a divisória da Tela cheia, as cores da Aparência, os apps do Sobre e as opções das caixas de seleção ficam como estão (só a barra lateral continua com o fundo claro).
+
 ## 1.146.1
 
 - Correção: o app e a Tela cheia ficavam parados em «Abrindo a agenda…».
