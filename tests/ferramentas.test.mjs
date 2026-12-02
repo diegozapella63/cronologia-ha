@@ -1525,3 +1525,39 @@ describe("cadastros, each kind of line", () => {
     assert.deepEqual(sala.cadastrados.map((x) => x.id), ["c3"], "only of that room (no accents nor capitals)");
   });
 });
+
+// O placar com os casos de cada linha e dos períodos anteriores
+describe("placar, the edges", () => {
+  it("the lines of the Extrato (from, by, via, the id while it counts); the prize of now and of the next one; a tied past one", async () => {
+    const s = setup();
+    s.home.scoreIndex = () => ({ current: { label: "esta semana", start: "2026-11-02", end: "2026-11-09", reward: "", prizes: { Ana: "Sorvete" } }, next: { reward: "Cinema" }, rows: [{ name: "Ana", points: 5 }, { name: "Beto", points: 5 }], leader: null, log_count: 2 });
+    s.home.scoreLog = () => [
+      { at: "2026-11-02T10:00:00-03:00", type: "feito", who: "Ana", points: 5, title: "Regar", from: "Beto", by: "Ana", via: "ResolvIA", key: "k1" },
+      { at: "2026-11-02T11:00:00-03:00", type: "extra", who: "Beto", points: 5, key: "k-sumiu" },
+    ];
+    s.store.pointsByKey = (k) => (k === "k1" ? [{}] : null);
+    s.store.data.score.history = [{ start: "2026-10-26", end: "2026-11-02", totals: { Ana: 3, Beto: 3 } }, { start: "2026-10-19", end: "2026-10-26", totals: { Ana: 0, Beto: 0 } }];
+    s.store.logCount = () => 0;
+    const r = await s.read("placar", { anteriores: 1 });
+    assert.equal(r.lider, "empate");
+    assert.equal(r.premio, "Ana: Sorvete");
+    assert.equal(r.premio_do_proximo, "Cinema");
+    assert.deepEqual(r.extrato[0], { quando: "02/11/2026 10:00", tipo: "feito", pessoa: "Ana", pontos: 5, o_que: "Regar", de: "Beto", por: "Ana", via: "ResolvIA", id: "k1" });
+    assert.deepEqual(r.extrato[1], { quando: "02/11/2026 11:00", tipo: "extra", pessoa: "Beto", pontos: 5, o_que: "" }, "the line that no longer counts: no id");
+    assert.deepEqual(r.anteriores, [{ antes: 1, de: "2026-10-26", ate: "2026-11-01", vencedor: "empate", pontos: { Ana: 3, Beto: 3 } }]);
+    assert.equal(r.anteriores_total, 2);
+    const p1 = await s.read("placar", { antes: 1 });
+    assert.equal(p1.vencedor, "empate");
+    const p2 = await s.read("placar", { antes: 2 });
+    assert.equal(p2.vencedor, "ninguém pontuou");
+    assert.equal(p2.entregue, undefined, "without a winner, nothing to deliver");
+    await s.refused("placar", { antes: 3 }, /Há 2 períodos anteriores: antes vai de 1 a 2/);
+    await s.refused("placar", { antes: 1.5 }, /antes: um número inteiro de 0 a 104/);
+    s.store.data.score.history = [];
+    await s.refused("placar", { antes: 1 }, /Ainda não há período anterior/);
+    s.home.scoreIndex = () => ({ current: { label: "esta semana", start: "2026-11-02", end: "2026-11-09" }, next: {}, rows: [{ name: "Ana", points: 0 }], leader: null, log_count: 0 });
+    const vazio = await s.read("placar");
+    assert.equal(vazio.lider, "ninguém pontuou");
+    assert.equal(vazio.premio, undefined);
+  });
+});
