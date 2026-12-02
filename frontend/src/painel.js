@@ -912,8 +912,10 @@ export const PainelMixin = (Base) =>
       if (at < 0) return false;
       if (this._embedChat && this._conv && this._conv.aberta) this._tellParent("conversa");
       this._memoAbrir(true);
+      // 1.150.1: the one found, not the last one opened that the _memoAbrir of 1.150.0 picks (it becomes the last one)
+      this._memoPick = at > 0 ? memoKey(list[at]) : null;
+      if (this._memoGuardar) this._memoGuardar(list[at]);
       if (at > 0) {
-        this._memoPick = memoKey(list[at]);
         clearTimeout(this._memoBack);
         this._memoBack = setTimeout(() => ((this._memoPick = null), this._memoTop()), this._memoBackMs());
         this._memoTop();

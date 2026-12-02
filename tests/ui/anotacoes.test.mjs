@@ -219,6 +219,41 @@ class Painel extends hostOf(PainelMixin, TasksMixin, RewardsMixin, ModelsMixin) 
   }
 }
 
+describe("1.150.1: o Procurar abre a folha achada, não a última aberta", () => {
+  class Busca extends hostOf(PainelMixin, MemoriaMixin) {
+    constructor() {
+      super(fakeApi());
+      this._app_ = { memoria_on: true };
+      this._memo = OK(DEPOIS);
+      this._embedChat = true;
+      this._conv = { aberta: false, recolher_ms: 60000 };
+      this.avisos = [];
+    }
+    _tellParent(acao) {
+      this.avisos.push(acao);
+    }
+    _accent() {
+      return { id: "turquesa", fill: "#3CCBDA", ink: "#0B7285" };
+    }
+  }
+  beforeEach(() => (disco.clear(), mock.timers.enable({ apis: ["setTimeout"] })));
+  afterEach(() => mock.timers.reset());
+  it("com a Cozinha guardada como a última, achar a das 07:00 abre a das 07:00", () => {
+    disco.set(MEMO_ULTIMA_KEY, JSON.stringify({ folha_id: "fc", bloco_id: "b2" }));
+    const app = new Busca();
+    assert.equal(app._pnAbreFolha(DEPOIS[0]), true);
+    assert.equal(app._memoForce, true);
+    assert.match(text(app._renderMemoriaPanel(true)), /Diário[\s\S]*Folha das 07:00/);
+    assert.deepEqual(JSON.parse(disco.get(MEMO_ULTIMA_KEY)), { folha_id: "f07:00", bloco_id: "b1" }, "a achada vira a última aberta");
+    // a outra (a segunda) também, e com a Conversa aberta ela fecha antes
+    app._conv = { aberta: true };
+    assert.equal(app._pnAbreFolha(DEPOIS[1]), true);
+    assert.deepEqual(app.avisos, ["conversa"]);
+    assert.match(text(app._renderMemoriaPanel(true)), /Cozinha[\s\S]*Folha das 12:00/);
+    assert.equal(app._pnAbreFolha(T("09:00")), false, "uma que não está mais na lista");
+  });
+});
+
 describe("1.150.0: a folha aberta pelo Anotações no lugar da Conversa", () => {
   const memo = html`<div class="panel memo">Folha</div>`;
   const nove = { esq_cima: { fixo: "aseguir", titulo: "A seguir" }, meio_cima: { fixo: "tarefasdia", titulo: "Tarefas do dia" }, dir_cima: { titulo: "Rede", linhas: [{ nome: "CPU", valor: "20%" }] }, dir_baixo: { fixo: "folha", titulo: "Folha do MemorIA" } };

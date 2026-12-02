@@ -307,7 +307,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       if (ev.data && typeof ev.data === "object" && "pedido" in ev.data && !("painel" in ev.data)) this._setPedido(cleanPedido(ev.data.pedido));
       const c = ev.data && ev.data.conversa;
       if (!c || typeof c !== "object") return;
-      // 1.150.0: recolher_ms, the Recolher of its Conversa (the CorrerIA 1.86.0), also the time of the Anotações opened here
+      // 1.150.0: recolher_ms, the Recolher of its Conversa (the CorrerIA 1.85.0), also the time of the Anotações opened here
       const rec = Number(c.recolher_ms);
       const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0 };
       const antes = this._conv;

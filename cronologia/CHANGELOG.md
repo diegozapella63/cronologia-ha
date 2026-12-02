@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.150.1
+
+- Na **Tela cheia**, uma folha do MemorIA achada pelo **Procurar** abre de novo a folha achada. Antes, com outra folha aberta por último no aparelho, abria aquela outra.
+
 ## 1.150.0
 
 - Na **Tela cheia** dentro do CorrerIA, o botão **Anotações** fica sempre à esquerda do **Conversar** quando o MemorIA está ligado e responde, também sem folha no horário.
