@@ -2039,3 +2039,19 @@ describe("Home: the sensors with each kind of day", () => {
     assert.equal(home.sensorsJson, "");
   });
 });
+
+describe("Home: the text of a dose warning", () => {
+  it("late without a person nor a dose; on time with the dose and without a person; no phone: only marked as sent", async () => {
+    const { home, ha, store } = setup();
+    const m = { key: "calendar.casa|vit|1", summary: "Vitamina", time: "08:00", start: "2026-11-02T13:30:00-03:00" };
+    await home.notify(m, ["mobile_app_a"], "late");
+    await home.notify({ ...m, dose: "1 gota" }, ["mobile_app_a"], "due");
+    await home.notify(m, [], "due");
+    const msgs = ha.sent.filter((x) => x.domain === "notify").map((x) => [x.service_data.title, x.service_data.message]);
+    assert.equal(msgs.length, 2);
+    assert.match(msgs[0][0], /Vitamina atrasado/);
+    assert.equal(msgs[0][1], "Alguém ainda não tomou o das 08:00 (30 min).");
+    assert.equal(msgs[1][1], "1 gota · 08:00");
+    assert.ok(store.data.sent[m.key], "marked as sent");
+  });
+});
