@@ -147,3 +147,52 @@ describe("the Back of the phone, each state", () => {
     assert.equal(idas.length, 5, "nothing open: nothing to close");
   });
 });
+
+describe("a window opened from another, and opening an event", () => {
+  it("with nothing open, it is a window of its own; over another: its entry, or the one left by the camera taken over; the CorrerIA window puts none", async () => {
+    const app = await abrir();
+    const pos = [];
+    const troca = [];
+    history.pushState = (st) => (pos.push(st), (history.state = st));
+    history.replaceState = (st) => (troca.push(st), (history.state = st));
+    app._sheet = null;
+    history.state = {};
+    await app._openSubSheet("import", { step: "pick" });
+    assert.ok(!app._parentSheet, "nothing under it");
+    assert.equal(app._sheet, "import");
+    app._sheet = "form";
+    app._form = { mode: "add" };
+    await app._openSubSheet("import", { step: "pick" });
+    assert.equal(app._parentSheet.sheet, "form");
+    assert.equal(pos.at(-1).rvSub, true);
+    app._sheet = "form";
+    app._sobra = true;
+    await app._openSubSheet("import", {});
+    assert.equal(troca.at(-1).rvSub, true, "the entry left by the camera becomes this one");
+    assert.equal(app._sobra, false);
+    const antes = pos.length + troca.length;
+    app._janela = true;
+    app._sheet = "form";
+    await app._openSubSheet("import", {});
+    assert.equal(pos.length + troca.length, antes);
+    app._janela = false;
+    history.pushState = () => {
+      throw new Error("sem histórico");
+    };
+    app._sheet = "form";
+    await app._openSubSheet("import", {});
+  });
+  it("an event done on another day says when and by whom; today's opens the routine", async () => {
+    const app = await abrir();
+    let toast = "";
+    let aberto = null;
+    app._showToast = (t) => (toast = t);
+    app._openIndexItem = (it) => (aberto = it);
+    app._openEvent({ summary: "Cama", movedDone: { day: "2026-11-01", by: "Ana" } });
+    assert.match(toast, /^Cama: feita .* por Ana$/);
+    app._openEvent({ summary: "Cama", movedDone: { day: "2026-11-01" } });
+    assert.doesNotMatch(toast, /por/);
+    app._openEvent({ summary: "Cama", movedDone: { item: { key: "k" } } });
+    assert.deepEqual(aberto, { key: "k" });
+  });
+});
