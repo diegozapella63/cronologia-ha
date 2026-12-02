@@ -40,8 +40,9 @@ async function abrir() {
 const janela = () => dom.doc.body.children.filter((c) => c.classes.has("wp")).pop();
 const vista = () => janela().children[1].view;
 /** Os campos de horário e de data da janela aberta no app: [{tipo: "t"|"d", aria, valor, abre}]. */
+let naTela = false; // os campos de uma tela (não de uma janela)
 const campos = (app) =>
-  controls(app._renderSheet())
+  controls(naTela ? app.render() : app._renderSheet())
     .filter((c) => /class="pickf (t|d)\b/.test(c.attrs) && c.on.click)
     .map((c) => ({ tipo: /class="pickf (t|d)\b/.exec(c.attrs)[1], aria: c.aria, valor: (/data-value="([^"]*)"/.exec(c.attrs) || [])[1] || "", abre: c.on.click }));
 
@@ -109,5 +110,23 @@ describe("the times and the dates, chosen in the window of the app", () => {
       assert.equal(r.mudou.length, r.n, onde);
     }
     assert.ok(total >= 8, `many fields (${total})`);
+  });
+
+  it("a new task with a time; and on a screen, the time of the reminder of the placar", async () => {
+    const { app } = await abrir();
+    let r = await cadaCampo(app, "a new task with a time", () => (app._openSheet("todo", {}), app._setForm({ timed: true })));
+    assert.equal(r.mudou.length, r.n);
+    app._sheet = null;
+    await app._scorePrefs({ enabled: true, participants: ["Davi", "Aurora"], remind: "20:00" });
+    naTela = true;
+    try {
+      app.api._pushHome(); // o índice da casa de novo, com o placar ligado
+      await espera(20);
+      r = await cadaCampo(app, "Mais › Recompensas", () => (app._path = "/mais/recompensas"));
+      assert.ok(r.n >= 1, "the time of the reminder");
+      assert.equal(app._app("score", {}).remind, "07:35", "kept for the house");
+    } finally {
+      naTela = false;
+    }
   });
 });
