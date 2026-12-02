@@ -118,3 +118,52 @@ describe("after drawing", () => {
     assert.match(render(app._ticketMany(lista, { label: "A seguir", pill: "", now: s })).html, /aria-label="A seguir: 2 compromissos às 18:00"/);
   });
 });
+
+describe("inside the CorrerIA, after drawing; a calendar that changes; Agora with something going on", () => {
+  it("the Placar and the fixed blocks are told to the page around only when they change", async () => {
+    const app = await comPagina({});
+    const ditos = [];
+    app._embedChat = true;
+    app._started = true;
+    app._tellChatSlot = () => {};
+    let placar = true;
+    app._placarAqui = () => placar;
+    app._fixosTem = () => ({ folha: placar });
+    app._tellParent = (k, v) => ditos.push([k, v.tem]);
+    app.updated(new Map());
+    app.updated(new Map());
+    placar = false;
+    app.updated(new Map());
+    assert.deepEqual(ditos, [["placar", true], ["fixos", { folha: true }], ["placar", false], ["fixos", { folha: false }]]);
+  });
+  it("a new calendar or one that went away: the names read again; a known one that changed: only its state", async () => {
+    const app = await abrir();
+    let lidas = 0;
+    app.api.registry = async () => (lidas++, { entities: { "calendar.novo": {} } });
+    const id = Object.keys(app._states).find((k) => k.startsWith("calendar."));
+    assert.ok(id, "the preview has calendars");
+    app._onCalendar({ entity_id: id, new_state: { state: "on", attributes: {} } });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(lidas, 0, "a known one changed: no reading");
+    assert.equal(app._states[id].state, "on");
+    const antes = lidas;
+    app._onCalendar({ entity_id: "calendar.novo", new_state: { state: "off", attributes: {} } });
+    app._onCalendar({ entity_id: "calendar.novo", new_state: null });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(lidas, antes + 2);
+    assert.equal("calendar.novo" in app._states, false);
+    assert.deepEqual(app._entities, { "calendar.novo": {} });
+    app.api.registry = async () => Promise.reject(new Error("fora do ar"));
+    app._onCalendar({ entity_id: "calendar.outro", new_state: null });
+    await new Promise((r) => setImmediate(r));
+  });
+  it("Agora with an appointment going on: its card says until when, and what comes next", async () => {
+    const app = await abrir();
+    const agora = new Date();
+    const ev = (summary, a, b) => ({ summary, cal: "calendar.casa", uid: summary, start: new Date(agora.getTime() + a * 60000), end: new Date(agora.getTime() + b * 60000), allDay: false });
+    app._now = agora.getTime();
+    app._events = () => [ev("Reunião", -30, 30), ev("Dentista", 60, 120)];
+    const t = text(app._renderNow()).replace(/\s+/g, " ");
+    assert.match(t, /Agora termina [^]*Reunião[^]*Depois \d\d:\d\d Dentista/);
+  });
+});
