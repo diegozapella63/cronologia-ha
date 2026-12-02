@@ -179,3 +179,19 @@ describe("the quadros of the CorrerIA", () => {
     assert.doesNotMatch(vazio, /pn-tp-hoje/);
   });
 });
+
+describe("O dia todo, at the end of Depois", () => {
+  it("up to 4 chips, then +N; one of several days says until when; one that ends today does not", () => {
+    const p = new Painel();
+    const NOWD = new Date(2026, 10, 17, 12);
+    const dia = (summary, d1, d2, allDay = true) => ({ summary, cal: "calendar.casa", allDay, start: new Date(2026, 10, d1), end: new Date(2026, 10, d2) });
+    assert.equal(p._pnAllDay([], NOWD), nothing);
+    let t = text(p._pnAllDay([dia("Viagem", 16, 20), dia("Feriado", 17, 18), dia("Plantão", 17, 18, false)], NOWD)).replace(/\s+/g, " ");
+    assert.match(t, /O dia todo Viagem · até [^F]+Feriado Plantão/);
+    assert.doesNotMatch(t, /Feriado ·/);
+    t = text(p._pnAllDay([1, 2, 3, 4, 5].map((i) => dia(`D${i}`, 17, 18)), NOWD)).replace(/\s+/g, " ");
+    assert.match(t, /D1 D2 D3 \+2$/);
+    t = text(p._pnAllDay([1, 2, 3, 4].map((i) => dia(`D${i}`, 17, 18)), NOWD)).replace(/\s+/g, " ");
+    assert.match(t, /D1 D2 D3 D4$/, "exactly 4: all of them");
+  });
+});
