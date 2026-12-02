@@ -1366,3 +1366,66 @@ describe("the edges of the tools of the options (what each one says)", () => {
     assert.deepEqual(s.store.data.app.people.Rex, {});
   });
 });
+
+// O agora (1.126.0) com cada tipo de linha, um caso de cada, a partir do índice da Agora
+describe("1.126.0: agora, each kind of line", () => {
+  it("medicines, routines, bills and maintenance in each state; a line without a title; the placar tied, with the prizes of each one", async () => {
+    const s = setup();
+    const hoje = "2026-11-02";
+    s.f.index = () => ({
+      meds: [
+        { summary: "Tomado", state: "tomado" },
+        { summary: "Pulado", state: "pulado" },
+        { summary: "Sertralina", state: "atrasado", late_min: 30, who: "" },
+        { summary: "Insulina", state: "atrasado", late_min: 0, who: "Ana" },
+        { summary: "Gardenal", state: "agora", who: "" },
+        { summary: "Probiótico", state: "depois", time: "", who: "" },
+      ],
+      routines: [
+        { summary: "Feita", done: { by: "Ana" } },
+        { summary: "Lavar a louça", yesterday: true, who: "Beto" },
+        { summary: "Regar", late: 2, who: "" },
+        { summary: "Banheiro", period: "manha", time: "", who: "" },
+        { summary: "", time: "", period: "", who: "" },
+      ],
+      bills: [
+        { summary: "Paga", paid: true },
+        { summary: "Água", overdue: true, value: null },
+        { summary: "Aluguel", due: "2026-11-10", value: 1000 },
+      ],
+      maint: [
+        { summary: "Calhas", state: "vencida", days: -2 },
+        { summary: "Filtro", state: "perto", days: 0 },
+        { summary: "Caixa", state: "perto", days: 5 },
+      ],
+    });
+    s.f.eventos = async () => ({ lista: [] });
+    s.home.scoreIndex = () => ({ current: { label: "esta semana", reward: "", prizes: { Ana: "Sorvete", Beto: "Cinema" } }, rows: [{ name: "Ana", points: 10 }, { name: "Beto", points: 10 }], leader: null });
+    const r = await s.read("agora");
+    const de = (t) => r.linhas.find((l) => l.texto === t);
+    assert.equal(r.total, 11);
+    assert.deepEqual(de("Sertralina"), { texto: "Sertralina", detalhe: "atrasado 30 min", tom: "atrasado", tipo: "remedio" });
+    assert.equal(de("Insulina").detalhe, "atrasado 1 min · Ana", "late since this minute: 1 min");
+    assert.deepEqual(de("Gardenal"), { texto: "Gardenal", detalhe: "agora", tom: "hoje", tipo: "remedio" });
+    assert.equal(de("Lavar a louça").detalhe, "de ontem · Beto");
+    assert.equal(de("Regar").detalhe, "atrasada 2 dias");
+    assert.deepEqual(de("Água"), { texto: "Água", detalhe: "atrasada", tom: "atrasado", tipo: "conta" });
+    assert.equal(de("Calhas").detalhe, "vencida há 2 dias");
+    assert.deepEqual(de("Filtro"), { texto: "Filtro", detalhe: "vence hoje", tom: "hoje", tipo: "manutencao" });
+    assert.equal(r.linhas.length, 8, "up to 8 lines: the late, then what is due now");
+    assert.ok(!de("Probiótico"), "the rest of the day after the 8");
+    assert.ok(!de("Tomado") && !de("Pulado") && !de("Feita") && !de("Paga") && !de("Caixa"), "what is done, paid or far stays out");
+    assert.deepEqual(r.placar, { periodo: { nome: "esta semana" }, pontos: { Ana: 10, Beto: 10 }, lider: "empate", premio: "Ana: Sorvete · Beto: Cinema" });
+    // the rest: the lines after the first 8 (the day, the bill of today, the line without a title)
+    s.f.index = () => ({ meds: [{ summary: "Probiótico", state: "depois", time: "", who: "" }], routines: [{ summary: "", time: "", period: "", who: "" }, { summary: "Banheiro", period: "manha", time: "", who: "" }], bills: [{ summary: "Luz", due: hoje, value: 99.5 }], maint: [] });
+    const r2 = await s.read("agora");
+    assert.deepEqual(r2.linhas.map((l) => l.texto), ["Luz", "Probiótico", "(sem título)", "Banheiro"], "what is due now first, then the rest of the day");
+    assert.deepEqual(r2.linhas[0], { texto: "Luz", detalhe: "vence hoje · R$ 99,50", tom: "hoje", tipo: "conta" });
+    assert.equal(r2.linhas[1].detalhe, "hoje", "a medicine without a time: today");
+    assert.equal(r2.linhas[2].detalhe, "rotina");
+    assert.match(r2.linhas[3].detalhe, /^rotina · ./, "the part of the day of the routine");
+    // on vacation, the maintenance rests; an index without lists: nothing
+    s.f.index = () => ({ away: true, maint: [{ summary: "Calhas", state: "vencida", days: -2 }] });
+    assert.deepEqual((await s.read("agora")).linhas, []);
+  });
+});
