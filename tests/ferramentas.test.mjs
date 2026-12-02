@@ -1429,3 +1429,67 @@ describe("1.126.0: agora, each kind of line", () => {
     assert.deepEqual((await s.read("agora")).linhas, []);
   });
 });
+
+// O resumo com cada situação, a partir do índice da Agora
+describe("resumo, each situation", () => {
+  it("doses, routines (skipped, done in part, of yesterday, late, with its part left), bills, maintenance; the placar tied with prizes", async () => {
+    const s = setup({ app: { gerencia_on: true } });
+    s.f.index = () => ({
+      meds: [
+        { key: "m1", summary: "Insulina", time: "", state: "tomado", taken: { by: "Ana" } },
+        { key: "m2", summary: "Vitamina D", time: "08:00", dose: "1 gota", who: "Beto", state: "pulado" },
+        { key: "m3", summary: "Sertralina", time: "09:00", state: "atrasado", late_min: 45 },
+        { key: "m4", summary: "Gardenal", time: "14:00", state: "agora" },
+      ],
+      routines: [
+        { key: "r1", summary: "Regar", done: { skipped: true, by: "Ana" } },
+        { key: "r2", summary: "Varrer", period: "manha", points: 10, done: { part: { frac: 0.5 }, by: "Beto" }, part: { done: 0.5, points: 5 } },
+        { key: "r3", summary: "Banheiro", done: { part: { frac: 0.25 } } },
+        { key: "r4", summary: "Louça", yesterday: true, who: "Ana" },
+        { key: "r5", summary: "Lixo", late: 2 },
+        { key: "r6", summary: "Camas", points: 8, part: { done: 0.25, points: 2 }, after: { n: 2, unit: "dias" } },
+        { key: "r7", summary: "Plantas", time: "18:00" },
+      ],
+      bills: [
+        { key: "b1", summary: "Água", value: 80, due: "2026-11-01", paid: true },
+        { key: "b2", summary: "Luz", value: 120, due: "2026-11-01", overdue: true },
+      ],
+      maint: [{ key: "x1", summary: "Filtro", due: "2026-11-10", state: "perto", days: 8, every: { n: 6, unit: "meses" }, who: "Ana", history: ["2026-05-10"], points: 30 }],
+    });
+    s.gerencia.state = { ligado: true, contas: [{ id: 7, descricao: "Internet", valor: 119.9, vencimento: "2026-11-05" }, { id: 8, descricao: "Paga", pago: true, vencimento: "2026-11-03" }, { id: 9, descricao: "Longe", vencimento: "2026-12-30" }, { id: 10, descricao: "Antiga", vencimento: "2026-10-30" }] };
+    s.home.scoreIndex = () => ({ current: { label: "esta semana", end: "2026-11-09", reward: "", prizes: { Ana: "Sorvete" } }, rows: [{ name: "Ana", points: 0 }, { name: "Beto", points: 0 }], leader: null });
+    const r = await s.read("resumo");
+    const rem = (id) => r.remedios_hoje.find((x) => x.id === id);
+    assert.deepEqual(rem("m1"), { id: "m1", nome: "Insulina", hora: "dia todo", situacao: "tomado", marcado_por: "Ana" });
+    assert.deepEqual(rem("m2"), { id: "m2", nome: "Vitamina D", hora: "08:00", dose: "1 gota", quem: "Beto", situacao: "pulado" });
+    assert.equal(rem("m3").situacao, "atrasado (45 min)");
+    assert.equal(rem("m4").situacao, "na hora");
+    const rot = (id) => r.rotinas_hoje.find((x) => x.id === id);
+    assert.equal(rot("r1").situacao, "pulada");
+    assert.equal(rot("r1").feita_por, undefined, "a skipped one has no one who did it");
+    assert.equal(rot("r2").situacao, "feita em parte hoje (50%), o resto amanhã");
+    assert.equal(rot("r2").feita_por, "Beto");
+    assert.equal(rot("r3").situacao, "feita em parte hoje (25%), o resto amanhã", "the part from the Feito when the index has none");
+    assert.equal(rot("r4").situacao, "de ontem, não feita");
+    assert.equal(rot("r5").situacao, "atrasada 2 dias");
+    assert.equal(rot("r6").falta, "75% (+6)");
+    assert.match(rot("r6").volta, /depois de feita$/);
+    assert.equal(rot("r7").quando, "18:00");
+    assert.deepEqual(r.contas.map((c) => [c.nome, c.situacao, c.origem]), [["Antiga", "atrasada", "GerencIA"], ["Água", "paga", "calendário"], ["Luz", "atrasada", "calendário"], ["Internet", "a pagar", "GerencIA"]]);
+    assert.deepEqual(r.manutencao[0], { id: "x1", nome: "Filtro", proxima: "2026-11-10", situacao: "vence em 8 dias", a_cada: r.manutencao[0].a_cada, quem: "Ana", ultima_vez: "2026-05-10", pontos: 30 });
+    assert.equal(r.placar.lider, "ninguém pontuou");
+    assert.equal(r.placar.premio, "Ana: Sorvete");
+    assert.equal(r.placar.ate, "2026-11-08");
+  });
+
+  it("on vacation: the maintenance rests; without the placar, no placar and no points", async () => {
+    const s = setup({ app: { away: { from: "2026-11-01", to: "2026-11-05" }, score: { enabled: false } } });
+    s.f.index = () => ({ away: true, meds: [], routines: [{ key: "r", summary: "Regar", points: 5, part: { done: 0.5, points: 2 } }], bills: [], maint: [{ key: "x", summary: "Filtro", due: "2026-11-10", days: 8, state: "perto" }] });
+    const r = await s.read("resumo");
+    assert.deepEqual(r.ferias, { de: "2026-11-01", ate: "2026-11-05", agora: true, regra: "rotinas, tarefas e manutenção pausadas; remédios continuam" });
+    assert.equal(r.manutencao[0].situacao, "pausada nas férias");
+    assert.equal(r.rotinas_hoje[0].pontos, undefined);
+    assert.equal(r.rotinas_hoje[0].falta, "50%");
+    assert.equal(r.placar, undefined);
+  });
+});
