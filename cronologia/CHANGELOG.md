@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.150.0
+
+- Na **Tela cheia** dentro do CorrerIA, o botão **Anotações** fica sempre à esquerda do **Conversar** quando o MemorIA está ligado e responde, também sem folha no horário.
+- O toque abre a folha de agora; sem ela, a última que você abriu neste aparelho; sem nenhuma, a próxima. Ela abre no lugar da Conversa: abrir uma fecha a outra.
+- A folha fecha sozinha no tempo do **Recolher** da Conversa do CorrerIA (Configurações › Opções › Tela cheia), e cada toque nela conta o tempo de novo. O **Fixar**, no alto da folha, deixa ela aberta.
+
 ## 1.149.0
 
 - Na **Tela cheia**, o **Procurar** saiu das **Tarefas do dia** e foi para o alto do painel, logo depois do relógio. Dentro do CorrerIA, fica entre o relógio e o **Pedir algo**.

@@ -307,8 +307,12 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       if (ev.data && typeof ev.data === "object" && "pedido" in ev.data && !("painel" in ev.data)) this._setPedido(cleanPedido(ev.data.pedido));
       const c = ev.data && ev.data.conversa;
       if (!c || typeof c !== "object") return;
-      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir };
-      if (!this._conv || this._conv.aberta !== now.aberta || this._conv.novidade !== now.novidade || this._conv.pedir !== now.pedir) this._conv = now;
+      // 1.150.0: recolher_ms, the Recolher of its Conversa (the CorrerIA 1.86.0), also the time of the Anotações opened here
+      const rec = Number(c.recolher_ms);
+      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0 };
+      const antes = this._conv;
+      if (!antes || antes.aberta !== now.aberta || antes.novidade !== now.novidade || antes.pedir !== now.pedir || antes.recolher_ms !== now.recolher_ms) this._conv = now;
+      this._memoConversa(antes, now);
     };
     this._full = EMBED;
     this._wideMq = window.matchMedia ? window.matchMedia(`(min-width: ${FULL_MIN}px)`) : null;
@@ -2357,7 +2361,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       // 1.125.0: the quick request (the CorrerIA 1.51.0 says it takes it: pedir). 1.139.0 (o dono: "o pedir algo deve ficar
       // lá na direita, depois da hora e antes do conversar"): depois do relógio
       const pedir = EMBED_CHAT && on && c.pedir ? this._renderPedir() : nothing;
-      // 1.140.0: the Anotações of the MemorIA, before the Conversar (with it open, the button closes it and shows the sheet)
+      // 1.140.0: the Anotações of the MemorIA, before the Conversar (with it open, the button closes it and shows the sheet);
+      // 1.150.0: always with the MemorIA answering, and the sheet opens in the place of the Conversa (_renderPainel9)
       const memo = on ? this._renderMemoBtn(!!(EMBED_CHAT && c.aberta), () => tell("conversa")) : nothing;
       // 1.149.0 (o dono: "colocar ao lado do pedir algo o buscar"; "pode seguir"): o Procurar sempre logo depois do relógio
       // (com o Pedir algo, entre os dois)

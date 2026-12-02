@@ -22,6 +22,37 @@ export const MEMO_BACK_MS = 3 * 60 * 1000;
 export const MEMO_BACK = [1, 3, 5, 10];
 /** A time of the MemorIA, the same across the answers of the minute (to keep the one shown). */
 export const memoKey = (t) => `${t.bloco_id}|${t.inicio}|${t.amanha ? 1 : 0}`;
+// 1.150.0 (o dono, no CorrerIA: "ele deve abrir a anotação atual do memoria ou a última que estava aberta… e também deve ter o
+// botão de fixar, igual o modo conversa"): no aparelho, a folha aberta por último ({folha_id, bloco_id}) e o Fixar
+export const MEMO_ULTIMA_KEY = "cronologia-memo-ultima";
+export const MEMO_FIXA_KEY = "cronologia-memo-fixa";
+const guardado = {
+  get(k) {
+    try {
+      return globalThis.localStorage ? globalThis.localStorage.getItem(k) : null;
+    } catch {
+      return null;
+    }
+  },
+  set(k, v) {
+    try {
+      if (!globalThis.localStorage) return;
+      if (v == null) globalThis.localStorage.removeItem(k);
+      else globalThis.localStorage.setItem(k, v);
+    } catch {
+      /* private mode: only for now */
+    }
+  },
+};
+/** The time to open with the button: the one of now; else the last one opened here (its sheet or its block); else the next. */
+export function memoAbrirEm(trechos, ultima) {
+  const list = trechos || [];
+  if (!list.length || list[0].agora) return 0;
+  const u = ultima && typeof ultima === "object" ? ultima : {};
+  const i = u.folha_id ? list.findIndex((t) => t.folha_id === u.folha_id) : -1;
+  const j = i < 0 && u.bloco_id ? list.findIndex((t) => t.bloco_id === u.bloco_id) : i;
+  return Math.max(0, j);
+}
 // MemorIA 1.32.0 (texto_formatado): **negrito**, ++maior++ and {cor:texto}, as in its lib/format.js (one line each, no
 // braces inside); the colors are the five of its bar of the writing
 const FORMAT_COLORS = ["vermelho", "laranja", "verde", "azul", "lilas"];
@@ -101,10 +132,56 @@ export const MemoriaMixin = (Base) =>
       this.requestUpdate();
     }
 
-    /** Integrações › MemorIA › Voltar para a folha de agora, in ms (3 minutes by default). */
+    /**
+     * Integrações › MemorIA › Voltar para a folha de agora, in ms (3 minutes by default). 1.150.0: inside the CorrerIA, the
+     * Recolher of its Conversa (Configurações › Opções › Tela cheia), that it tells in {conversa: {recolher_ms}}.
+     */
     _memoBackMs() {
+      const rec = this._embedChat && this._conv ? Number(this._conv.recolher_ms) : 0;
+      if (rec >= 60000 && rec <= 3600000) return rec;
       const mins = Number(this._app ? this._app("memo_back", null) : null);
       return MEMO_BACK.includes(mins) ? mins * 60000 : MEMO_BACK_MS;
+    }
+
+    /** 1.150.0: the integration on and answering (also with no sheet at any time). */
+    _memoResponde() {
+      const m = this._memo;
+      return !!(this._memoriaOn() && m && m.ligado && m.encontrado !== false && !m.erro);
+    }
+
+    /** 1.150.0: the Fixar of the sheet opened by the button (on this device): it doesn't leave by itself. */
+    _memoFixa() {
+      return guardado.get(MEMO_FIXA_KEY) === "1";
+    }
+
+    _memoFixar(on = !this._memoFixa()) {
+      guardado.set(MEMO_FIXA_KEY, on ? "1" : null);
+      this._memoArmar();
+      this.requestUpdate();
+    }
+
+    /** 1.150.0: inside the CorrerIA, the sheet opened by the button goes where its Conversa goes. */
+    _memoNaConversa() {
+      return !!(this._embedChat && this._memoForce);
+    }
+
+    /** 1.150.0: the sheet on the screen, opened by the button, is the last one opened on this device. */
+    _memoGuardar(t) {
+      if (t && this._memoForce) guardado.set(MEMO_ULTIMA_KEY, JSON.stringify({ folha_id: t.folha_id || null, bloco_id: t.bloco_id || "" }));
+    }
+
+    _memoUltima() {
+      try {
+        return JSON.parse(guardado.get(MEMO_ULTIMA_KEY) || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    /** 1.150.0: the CorrerIA told whether its Conversa is open: it opening takes the sheet away (they share the place). */
+    _memoConversa(antes, agora) {
+      if (agora && agora.aberta && !(antes && antes.aberta) && this._memoForce) this._memoAbrir(false);
+      else if (this._memoForce && (antes && antes.recolher_ms) !== (agora && agora.recolher_ms)) this._memoArmar();
     }
 
     /** 1.98.0: the Tela cheia, one time ahead (1) or back (-1); after 3 minutes without a step, the one of now again. */
@@ -117,7 +194,9 @@ export const MemoriaMixin = (Base) =>
       if (to === at) return false;
       this._memoPick = to ? memoKey(list[to]) : null;
       clearTimeout(this._memoBack);
-      if (to) this._memoBack = setTimeout(() => ((this._memoPick = null), this._memoTop()), this._memoBackMs());
+      // 1.150.0: fixed, it stays where the person left it
+      if (to && !(this._memoForce && this._memoFixa())) this._memoBack = setTimeout(() => ((this._memoPick = null), this._memoTop()), this._memoBackMs());
+      this._memoGuardar(list[to]);
       this._memoArmar();
       this._memoTop();
       return true;
@@ -135,14 +214,21 @@ export const MemoriaMixin = (Base) =>
       clearTimeout(this._memoBack);
       this._memoForce = !!on;
       this._memoPick = null;
+      // 1.150.0: no sheet now: the last one opened here (memoAbrirEm), else the next
+      const list = (this._memo && this._memo.trechos) || [];
+      if (on && list.length) {
+        const at = memoAbrirEm(list, this._memoUltima());
+        if (at) this._memoPick = memoKey(list[at]);
+        this._memoGuardar(list[at]);
+      }
       this._memoArmar();
       this._memoTop();
     }
 
-    /** The sheet opened by the button: counts again from now (any use of it). */
+    /** The sheet opened by the button: counts again from now (any use of it); 1.150.0: fixed, never. */
     _memoArmar() {
       clearTimeout(this._memoForceT);
-      if (!this._memoForce) return;
+      if (!this._memoForce || this._memoFixa()) return;
       this._memoForceT = setTimeout(() => {
         this._memoForce = false;
         this._memoPick = null;
@@ -158,6 +244,18 @@ export const MemoriaMixin = (Base) =>
 
     /** The button of the top of the Tela cheia (next to the Conversar): on while the sheet is on the screen. */
     _renderMemoBtn(chatAberta = false, fecharChat = null) {
+      // 1.150.0 (o dono: "no correria tem que ter do lado esquerdo do botão conversa o botão de Anotações"): inside the CorrerIA,
+      // always with the integration answering; it opens the sheet in the place of the Conversa (one or the other)
+      if (this._embedChat) {
+        if (!this._memoResponde()) return nothing;
+        const aberta = !!this._memoForce && !chatAberta;
+        const toque = () => {
+          if (aberta) return this._memoAbrir(false);
+          if (chatAberta && fecharChat) fecharChat();
+          this._memoAbrir(true);
+        };
+        return html`<button class="full-btn memo-btn ${aberta ? "on" : ""}" aria-pressed=${aberta ? "true" : "false"} @click=${toque} aria-label="Anotações do MemorIA" title="Anotações do MemorIA">${icon("notebook-pen")}<span class="top-lbl">Anotações</span></button>`;
+      }
       if (!this._memoTem()) return nothing;
       const agora = !!this._memo.trechos[0].agora;
       const vis = (agora || !!this._memoForce) && !chatAberta;
@@ -192,6 +290,9 @@ export const MemoriaMixin = (Base) =>
     /** full: the Tela cheia of Agora (1.88.0): the whole text, no Ver mais. */
     _renderMemoriaPanel(full = false) {
       const m = this._memo;
+      // 1.150.0: opened by the button inside the CorrerIA, with no block that opens by itself: says so in the place of the sheet
+      if (full && this._memoNaConversa() && this._memoResponde() && !(m.trechos || []).length)
+        return html`<div class="panel memo memo-full memo-vazia" id="memoria"><span class="sec-ic memo-ic">${icon("notebook-pen")}</span><span>Nenhum bloco do MemorIA abre sozinho.</span></div>`;
       if (!this._memoriaOn() || !m || !m.ligado || m.erro || !(m.trechos || []).length) return nothing;
       // only the sheet that holds now (the MemorIA 1.14.0 may have none: the time of the one before is over); the next
       // ones only say when to ask again (memoNextChange)
@@ -220,7 +321,7 @@ export const MemoriaMixin = (Base) =>
                 <button class="memo-step" ?hidden=${at === 0} aria-label="Horário anterior" title="Horário anterior" @click=${() => this._memoStep(-1)}>${icon("chevron-left")}</button>
                 <span class="memo-pin ${ahead ? "next" : ""}">${icon("clock")}${cur.amanha ? "amanhã " : ""}${cur.inicio}</span>
                 <button class="memo-step" ?hidden=${at >= list.length - 1} aria-label="Próximo horário" title="Próximo horário" @click=${() => this._memoStep(1)}>${icon("chevron-right")}</button>
-              </span>`
+              </span>${forced ? this._renderMemoFixar() : nothing}`
             : html`<span class="memo-pin">${icon("clock")}${cur.inicio}</span>`}</span>
           ${text.trim()
             ? html`<span class="memo-ink ${cur.letra === "normal" ? "normal" : ""} ${open ? "open" : ""}">${lines.map((l, i) => {
@@ -249,6 +350,13 @@ export const MemoriaMixin = (Base) =>
         ${pad}
         ${long ? html`<button class="text-btn memo-more" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._memoOpen = !open), this.requestUpdate())}>${icon(open ? "chevron-up" : "chevron-down")}${open ? "Ver menos" : "Ver mais"}</button>` : nothing}
       </div>`;
+    }
+
+    /** 1.150.0: the Fixar at the top of the sheet opened by the button, like the Fixar of the Conversa of the CorrerIA. */
+    _renderMemoFixar() {
+      const f = this._memoFixa();
+      const label = f ? "Soltar a folha" : "Fixar a folha aberta";
+      return html`<button class="memo-fixar ${f ? "on" : ""}" aria-pressed=${f ? "true" : "false"} aria-label=${label} title=${label} @click=${() => this._memoFixar(!f)}>${icon("pin")}<span>Fixar</span></button>`;
     }
 
     /** Mais › Configurações › Integrações › MemorIA: Trechos no Agora (off by default), then whether it answers. */
@@ -426,6 +534,37 @@ export const memoriaStyles = css`
     border: 1px solid color-mix(in srgb, var(--ink-soft) 25%, transparent);
     font: inherit;
     cursor: pointer;
+  }
+  /* 1.150.0: o Fixar da folha aberta pelo botão (o ícone e o nome), como o da Conversa do CorrerIA */
+  .memo-fixar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 19px;
+    color: var(--ink-soft);
+    background: color-mix(in srgb, var(--ink-soft) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink-soft) 25%, transparent);
+    font: 600 14px var(--rv-body);
+    cursor: pointer;
+  }
+  .memo-fixar .i {
+    width: 18px;
+    height: 18px;
+  }
+  .memo-fixar.on {
+    color: var(--paper);
+    background: var(--ci);
+    border-color: var(--ci);
+  }
+  .memo-vazia {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+    color: var(--rv-muted);
   }
   .memo-step[hidden] {
     display: grid;

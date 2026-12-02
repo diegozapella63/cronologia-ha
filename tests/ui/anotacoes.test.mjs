@@ -1,0 +1,246 @@
+// 1.150.0 (o dono, no CorrerIA: "no correria tem que ter do lado esquerdo do botão conversa o botão de Anotações, ele deve abrir
+// a anotação atual do memoria ou a última que estava aberta, essa opção deve considerar o tempo para retrair automático e também
+// deve ter o botão de fixar, igual o modo conversa"): o Anotações do alto da Tela cheia dentro do CorrerIA (?painel=1&conversa=1).
+import { at } from "../helpers.mjs";
+import "../_lit.mjs";
+import { describe, it, mock, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
+import { text, render, click, fakeApi, hostOf } from "../_lit.mjs";
+import { MemoriaMixin, memoAbrirEm, MEMO_ULTIMA_KEY, MEMO_FIXA_KEY } from "../../frontend/src/memoria-card.js";
+import { PainelMixin, cleanBlocos } from "../../frontend/src/painel.js";
+import { TasksMixin } from "../../frontend/src/tasks.js";
+import { RewardsMixin } from "../../frontend/src/rewards.js";
+import { ModelsMixin } from "../../frontend/src/models.js";
+
+// the storage of the device (the Fixar and the last sheet opened), in memory
+const disco = new Map();
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  writable: true,
+  value: { getItem: (k) => (disco.has(k) ? disco.get(k) : null), setItem: (k, v) => disco.set(k, String(v)), removeItem: (k) => disco.delete(k) },
+});
+
+const NOW = at(2026, 11, 8, 20, 50);
+const T = (inicio, extra = {}) => ({ inicio, agora: false, ontem: false, amanha: false, bloco: "Diário", bloco_id: "b1", cor: "lilas", folha_id: `f${inicio}`, titulo: "", texto: `Folha das ${inicio}`, tipo: "trecho", outros: 0, ...extra });
+const OK = (trechos, extra = {}) => ({ ligado: true, encontrado: true, erro: null, versao: "1.73.1", painel: null, pessoa: "", trechos, ...extra });
+const AGORA = [T("18:00", { agora: true }), T("07:00", { amanha: true }), T("12:00", { amanha: true, bloco: "Cozinha", bloco_id: "b2", folha_id: "fc" })];
+const DEPOIS = [T("07:00", { amanha: true }), T("12:00", { amanha: true, bloco: "Cozinha", bloco_id: "b2", folha_id: "fc" })];
+
+class App extends hostOf(MemoriaMixin) {
+  constructor({ app = { memoria_on: true }, memo = OK(AGORA), conv = { aberta: false, recolher_ms: 60000 } } = {}) {
+    super(fakeApi({ memoriaNow: memo }));
+    this._app_ = { ...app };
+    this._memo = memo;
+    this._now = NOW.getTime();
+    this._dark = false;
+    this._ready = true;
+    this._embedChat = true;
+    this._conv = conv;
+  }
+  _accent() {
+    return { id: "turquesa", fill: "#3CCBDA", ink: "#0B7285" };
+  }
+  _view() {
+    return { name: "now" };
+  }
+}
+
+describe("1.150.0: Anotações dentro do CorrerIA", () => {
+  // os tempos da folha aberta nunca de verdade (o teste não espera um minuto)
+  beforeEach(() => (disco.clear(), mock.timers.enable({ apis: ["setTimeout"] })));
+  afterEach(() => mock.timers.reset());
+
+  it("o botão sempre com o MemorIA ligado e respondendo, também sem folha agora; nunca desligado ou sem resposta", () => {
+    const tem = (o) => render(new App(o)._renderMemoBtn()).html.includes("memo-btn");
+    assert.ok(tem({}), "com a folha de agora");
+    assert.ok(tem({ memo: OK(DEPOIS) }), "só com as próximas");
+    assert.ok(tem({ memo: OK([]) }), "sem bloco que abre sozinho");
+    assert.ok(!tem({ app: {} }), "Trechos no Agora desligado");
+    assert.ok(!tem({ memo: OK([], { erro: "O MemorIA não respondeu." }) }), "o MemorIA sem responder");
+    assert.ok(!tem({ memo: { ligado: true, encontrado: false, erro: null, trechos: [] } }), "o MemorIA não achado");
+    assert.ok(!tem({ memo: null }), "antes da resposta");
+    const app = new App();
+    assert.match(text(app._renderMemoBtn()), /Anotações/);
+    assert.match(render(app._renderMemoBtn()).html, /aria-pressed="false"/, "fechada no começo, também com a folha de agora");
+  });
+
+  it("abre a folha de agora; sem ela, a última aberta aqui; sem nenhuma, a próxima", () => {
+    let app = new App();
+    click(app._renderMemoBtn(), "Anotações");
+    assert.equal(app._memoForce, true);
+    assert.match(text(app._renderMemoriaPanel(true)), /Folha das 18:00/, "a de agora");
+    assert.match(render(app._renderMemoBtn()).html, /class="full-btn memo-btn on"/);
+    // sem folha agora e nada guardado: a próxima
+    app = new App({ memo: OK(DEPOIS) });
+    click(app._renderMemoBtn(), "Anotações");
+    assert.match(text(app._renderMemoriaPanel(true)), /Folha das 07:00/);
+    // andou até a da Cozinha: ela fica guardada no aparelho
+    app._memoStep(1);
+    assert.deepEqual(JSON.parse(disco.get(MEMO_ULTIMA_KEY)), { folha_id: "fc", bloco_id: "b2" });
+    app._memoAbrir(false);
+    click(app._renderMemoBtn(), "Anotações");
+    assert.match(text(app._renderMemoriaPanel(true)), /Cozinha[\s\S]*Folha das 12:00/, "volta na última que estava aberta");
+    // a regra, por si
+    assert.equal(memoAbrirEm(AGORA, { folha_id: "fc" }), 0, "com a de agora, ela");
+    assert.equal(memoAbrirEm(DEPOIS, { folha_id: "fc" }), 1);
+    assert.equal(memoAbrirEm(DEPOIS, { folha_id: "outra", bloco_id: "b2" }), 1, "outra folha do mesmo bloco: o bloco");
+    assert.equal(memoAbrirEm(DEPOIS, { folha_id: "sumiu", bloco_id: "zz" }), 0, "a de antes não está mais: a próxima");
+    assert.equal(memoAbrirEm(DEPOIS, null), 0);
+    assert.equal(memoAbrirEm([], null), 0);
+    // de novo no botão: fecha
+    click(app._renderMemoBtn(), "Anotações");
+    assert.equal(app._memoForce, false);
+  });
+
+  it("sem bloco que abre sozinho: diz isso no lugar da folha", () => {
+    const app = new App({ memo: OK([]) });
+    click(app._renderMemoBtn(), "Anotações");
+    assert.match(text(app._renderMemoriaPanel(true)), /Nenhum bloco do MemorIA abre sozinho\./);
+    assert.equal(render(new App({ memo: OK([]) })._renderMemoriaPanel(true)).html.trim(), "", "fechada: nada");
+  });
+
+  it("fecha sozinha no tempo do Recolher da Conversa do CorrerIA, sem mexer nela; o Fixar segura", () => {
+    {
+      const app = new App({ conv: { aberta: false, recolher_ms: 60000 } });
+      click(app._renderMemoBtn(), "Anotações");
+      mock.timers.tick(59000);
+      assert.equal(app._memoForce, true);
+      app._memoArmar(); // um toque na folha conta de novo
+      mock.timers.tick(59000);
+      assert.equal(app._memoForce, true, "mexeu: conta de novo");
+      mock.timers.tick(1000);
+      assert.equal(app._memoForce, false, "1 minuto sem mexer: fecha");
+      // sem o recolher_ms (um CorrerIA de antes): o Voltar para a folha de agora daqui (3 minutos)
+      app._conv = { aberta: false };
+      click(app._renderMemoBtn(), "Anotações");
+      mock.timers.tick(179000);
+      assert.equal(app._memoForce, true);
+      mock.timers.tick(1000);
+      assert.equal(app._memoForce, false);
+      // o Fixar, no alto da folha aberta: não fecha mais
+      app._conv = { aberta: false, recolher_ms: 60000 };
+      click(app._renderMemoBtn(), "Anotações");
+      const folha = app._renderMemoriaPanel(true);
+      assert.match(render(folha).html, /class="memo-fixar\s*" aria-pressed="false"/);
+      assert.match(text(folha), /Fixar/);
+      click(folha, "Fixar a folha aberta");
+      assert.equal(disco.get(MEMO_FIXA_KEY), "1", "guardado no aparelho");
+      assert.match(render(app._renderMemoriaPanel(true)).html, /class="memo-fixar on" aria-pressed="true"/);
+      mock.timers.tick(10 * 60000);
+      assert.equal(app._memoForce, true, "fixada: fica");
+      app._memoStep(1);
+      mock.timers.tick(10 * 60000);
+      assert.match(text(app._renderMemoriaPanel(true)), /amanhã 07:00/, "fixada, fica também na que a pessoa escolheu");
+      click(app._renderMemoriaPanel(true), "Soltar a folha");
+      assert.equal(disco.has(MEMO_FIXA_KEY), false);
+      mock.timers.tick(60000);
+      assert.equal(app._memoForce, false, "solta: fecha no tempo");
+      assert.doesNotMatch(render(new App()._renderMemoriaPanel(true)).html, /memo-fixar/, "a folha de agora sem o botão: o Fixar é da aberta pelo Anotações");
+    }
+  });
+
+  it("uma ou a outra: o Anotações com a Conversa aberta fecha a Conversa; a Conversa abrindo fecha a folha", () => {
+    const app = new App({ conv: { aberta: true, recolher_ms: 60000 } });
+    let fechou = 0;
+    const bt = app._renderMemoBtn(true, () => fechou++);
+    assert.match(render(bt).html, /aria-pressed="false"/);
+    click(bt, "Anotações");
+    assert.equal(fechou, 1, "a Conversa fecha");
+    assert.equal(app._memoForce, true);
+    // o CorrerIA conta que a Conversa fechou: a folha fica
+    app._memoConversa({ aberta: true, recolher_ms: 60000 }, { aberta: false, recolher_ms: 60000 });
+    assert.equal(app._memoForce, true);
+    // a pessoa abre a Conversa: a folha sai
+    app._memoConversa({ aberta: false, recolher_ms: 60000 }, { aberta: true, recolher_ms: 60000 });
+    assert.equal(app._memoForce, false);
+  });
+
+  it("o aparelho que não guarda (modo privado, ou sem o armazenamento): abre e fixa só por agora; o guardado quebrado vale nada", () => {
+    const antes = globalThis.localStorage;
+    const falha = () => {
+      throw new Error("sem acesso");
+    };
+    try {
+      for (const ls of [{ getItem: falha, setItem: falha, removeItem: falha }, undefined]) {
+        globalThis.localStorage = ls;
+        const app = new App({ memo: OK(DEPOIS) });
+        click(app._renderMemoBtn(), "Anotações");
+        assert.equal(app._memoForce, true);
+        assert.match(text(app._renderMemoriaPanel(true)), /Folha das 07:00/);
+        app._memoFixar(true);
+        app._memoFixar(false);
+        assert.equal(app._memoFixa(), false);
+      }
+    } finally {
+      globalThis.localStorage = antes;
+    }
+    disco.set(MEMO_ULTIMA_KEY, "{quebrado");
+    const app = new App({ memo: OK(DEPOIS) });
+    click(app._renderMemoBtn(), "Anotações");
+    assert.match(text(app._renderMemoriaPanel(true)), /Folha das 07:00/, "a próxima");
+  });
+
+  it("fora do CorrerIA, como era: só com alguma folha e o tempo do Voltar para a folha de agora", () => {
+    const app = new App({ memo: OK([]) });
+    app._embedChat = false;
+    assert.equal(render(app._renderMemoBtn()).html.trim(), "");
+    app._memo = OK(DEPOIS);
+    app._app_.memo_back = 5;
+    assert.equal(app._memoBackMs(), 5 * 60000);
+  });
+});
+
+class Painel extends hostOf(PainelMixin, TasksMixin, RewardsMixin, ModelsMixin) {
+  constructor() {
+    super(fakeApi());
+    this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [], caregivers: [], gerencia: { ligado: false, contas: [] }, score: { enabled: false, participants: [], rows: [], entries: [] } };
+    this._now = NOW.getTime();
+    this._embedChat = true;
+    this._user = { person: "Ana" };
+  }
+  _todos() {
+    return { items: [] };
+  }
+  _billsList() {
+    return [];
+  }
+  _cals() {
+    return [];
+  }
+  _renderPlacarNow() {
+    return nothing;
+  }
+  _clock() {
+    return html`<svg></svg>`;
+  }
+  _ticket(e, o) {
+    return html`<div class="hero-ev ticket">${o.label} ${e.summary}</div>`;
+  }
+}
+
+describe("1.150.0: a folha aberta pelo Anotações no lugar da Conversa", () => {
+  const memo = html`<div class="panel memo">Folha</div>`;
+  const nove = { esq_cima: { fixo: "aseguir", titulo: "A seguir" }, meio_cima: { fixo: "tarefasdia", titulo: "Tarefas do dia" }, dir_cima: { titulo: "Rede", linhas: [{ nome: "CPU", valor: "20%" }] }, dir_baixo: { fixo: "folha", titulo: "Folha do MemorIA" } };
+  it("no de cima da direita, onde a Conversa abre; a do bloco Folha não aparece duas vezes", () => {
+    const app = new Painel();
+    app._blocos = cleanBlocos(nove);
+    const painel = () => render(app._renderPainel({ head: nothing, events: [], memo, placar: nothing })).html;
+    let h = painel();
+    assert.ok(h.indexOf('id="quadro-dir_cima"') > 0 && h.indexOf("full-memo") > h.indexOf('id="quadro-dir_cima"'), "fechada: a folha de agora no bloco dela, embaixo");
+    app._memoForce = true;
+    h = painel();
+    assert.equal((h.match(/full-memo/g) || []).length, 1, "uma vez só");
+    assert.doesNotMatch(h, /quadro-dir_cima/, "no lugar do de cima da direita");
+    assert.ok(h.indexOf("full-memo") > h.indexOf("pn-dir"));
+    // a Conversa aberta vence (o CorrerIA logo conta, e a folha fecha)
+    app._conv = { aberta: true };
+    h = painel();
+    assert.match(h, /lugar-conversa/);
+    assert.equal((h.match(/full-memo/g) || []).length, 0);
+    // sem os nove blocos (o Quadro desligado no CorrerIA): na coluna da direita, como sempre
+    app._conv = null;
+    app._blocos = null;
+    assert.match(painel(), /pn-cols three[\s\S]*full-memo/);
+  });
+});

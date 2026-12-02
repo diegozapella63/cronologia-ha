@@ -495,6 +495,8 @@ export const PainelMixin = (Base) =>
       const M = col("meio");
       const D = col("dir");
       if (chat) D[0] = html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>`;
+      // 1.150.0: the sheet opened by the Anotações goes to the same place (opening one closes the other)
+      else if (this._embedChat && this._memoForce && memo !== nothing) D[0] = html`<div class="full-memo">${memo}</div>`;
       const hasD = chat || D.some(tem);
       const modo = hasD ? "three" : "two";
       const cols = Array.isArray(tam[modo]) && tam[modo].length === (hasD ? 3 : 2) ? tam[modo] : null;
@@ -521,7 +523,8 @@ export const PainelMixin = (Base) =>
       if (q.fixo === "aseguir") return aparte ? this._pnHero(p, now) : html`${this._pnNow(p, now)}${this._pnHero(p, now)}`;
       if (q.fixo === "depois") return this._pnLater(p, now);
       if (q.fixo === "tarefasdia") return this._pnTasks(p, now);
-      if (q.fixo === "folha") return memo === nothing ? nothing : html`<div class="full-memo">${memo}</div>`;
+      // 1.150.0: the sheet opened by the Anotações is in the place of the Conversa, not twice
+      if (q.fixo === "folha") return memo === nothing || (this._embedChat && this._memoForce) ? nothing : html`<div class="full-memo">${memo}</div>`;
       if (q.placar) return this._renderPlacarNow(this._pnNav(k, q), !!q.compacto);
       return this._pnLista(q, k);
     }
