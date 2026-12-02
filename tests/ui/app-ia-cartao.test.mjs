@@ -189,3 +189,29 @@ describe("the clock of a ticket, the order of the cards and the app offline", ()
     assert.match(r, /Reconectando ao CronologIA…/);
   });
 });
+
+describe("Mais › Calendários: what each line says; the sidebar", () => {
+  it("did not load, unavailable, creates and edits, only creates, only reads; the device in front", async () => {
+    const app = await abrir();
+    const cor = { id: "azul", fill: "#4dabf7", ink: "#1c7ed6" };
+    const c = (id, o) => ({ id, name: id, group: "Local", icon: "calendar", color: cor, ...o });
+    app._cals = () => [c("a", { device: "Google", canCreate: true, canUpdate: true }), c("b", { unavailable: true }), c("x", { canCreate: true }), c("d", {}), c("e", { hidden: true })];
+    app._store = { ...app._store, errors: () => new Map([["a", "falhou"]]) };
+    const r = t(app._renderCalendarsTab());
+    assert.match(r, /a Google · não carregou/);
+    assert.match(r, /b indisponível/);
+    assert.match(r, /x cria eventos/);
+    assert.match(r, /d só leitura/);
+  });
+  it("the sidebar: the calendars (shown of all), and the version at the foot", async () => {
+    const app = await abrir();
+    app._version = "1.2.3";
+    app._wide = app._desk = true;
+    globalThis.innerWidth = 1280;
+    app._path = "";
+    const r = t(app.render());
+    assert.match(r, /CronologIA 1\.2\.3/);
+    app._version = "";
+    assert.match(t(app.render()), /CronologIA/);
+  });
+});
