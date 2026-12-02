@@ -1710,3 +1710,34 @@ describe("evento, donos and calendario: the other inputs", () => {
     assert.throws(() => s.f.calendario("Nada"), /Calendário não encontrado: Nada\. Os calendários: /);
   });
 });
+
+describe("the demerits, the calendars, the placar off and the rotinas: the other answers", () => {
+  it("40 demerits; a name already there; a new name only; no calendars at all; the placar off", async () => {
+    const s = setup({ app: { demerits: Array.from({ length: 40 }, (_, i) => ({ id: `d${i}`, title: `D${i}`, points: 1 })) } });
+    await s.refused("demeritos", { acao: "novo", nome: "Outro", pontos: 2 }, /Já são 40 deméritos/);
+    await s.refused("demeritos", { acao: "mudar", nome: "D1", novo_nome: "d2" }, /Já existe o demérito d2/);
+    assert.equal((await s.call("demeritos", { acao: "mudar", nome: "D1", novo_nome: "Toalha" })).texto, "Demérito mudado: Toalha (1 ponto).");
+    s.f.calendarios = () => [];
+    assert.equal((await s.call("calendarios")).texto, "Nenhum calendário no Home Assistant.");
+    const off = setup({ app: { score: { enabled: false, participants: [] } } });
+    await off.refused("demeritos", { acao: "novo", nome: "X", pontos: 1 }, /O placar está desligado/);
+    await off.refused("alterar_rotinas", { ids: [7, ""] }, /ids: a lista dos ids/);
+  });
+});
+
+describe("editar_compromisso: the other inputs", () => {
+  it("an empty title keeps the name; a routine of the whole day given a time lasts 30 minutes; points that are no number are 0; the rooms as text; a repetition the app does not know", async () => {
+    const s = setup();
+    // Arrumar a cama is a routine of the whole day
+    let t = (await s.call("editar_compromisso", { id: "calendar.casa|cama|2026-11-02", titulo: "  ", inicio: "07:00", pontos: "muitos", comodos: "Quarto; quarto;Sala" })).texto;
+    const cama = s.calls.at(-1)[3];
+    assert.equal(cama.summary, "Arrumar a cama");
+    assert.equal(Date.parse(cama.end) - Date.parse(cama.start), 30 * 60000, "a routine: 30 minutes");
+    assert.deepEqual([parseKind(cama.description).points, parseKind(cama.description).rooms], [0, ["Quarto", "Sala"]]);
+    assert.match(t, /^Alterado/);
+    await s.refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", repete: "quinzenal" }, /repete: /);
+    await s.refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", repete_ate: "2026-12-01" }, /Diga a repetição: repete/);
+    await s.refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", valor: "nada" }, /valor inválido/);
+    await s.refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", dia_todo: false }, /Para tirar do dia todo, mande o inicio/);
+  });
+});
