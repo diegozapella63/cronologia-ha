@@ -427,6 +427,56 @@ describe("models: Mais › Rotinas › Selecionar (1.114.0)", () => {
     await a.undos.at(-1).run();
     assert.deepEqual(api.calls[1], ["catalogBulk", "alterar", [{ id: "c|Regar", campos: { quem: "Ana" } }]]);
   });
+  it("Alterar: Ninguém, Manter de novo, Nenhum, Todos e um cômodo tirado; Cancelar; o Desfazer que falha diz o porquê", async () => {
+    let desfazer = { feitos: 0, falhas: [{ nome: "Regar", erro: "O calendário não deixa." }], desfazer: [] };
+    const api = fakeApi({
+      catalogBulk: (acao, itens) => {
+        if (itens[0].campos.quem !== "Ana") return { feitos: itens.length, falhas: [], desfazer: [{ id: "c|Regar", campos: { quem: "Ana" } }] };
+        if (desfazer instanceof Error) throw desfazer; // o Desfazer sem conexão
+        return desfazer;
+      },
+    });
+    const a = new App({ api, home: withInv({ catalog: catalog(), score: SCORE }) });
+    a._cselStart("rotina", "c|Regar");
+    a._renderCatalog();
+    a._cselAlter();
+    click(a._renderCatBulkSheet(), "Ninguém");
+    assert.equal(a._form.quem, "");
+    click(a._renderCatBulkSheet(), "Todos");
+    assert.deepEqual(a._form.comodos, ["Cozinha", "Sala", "Área"], "Todos: every room");
+    click(a._renderCatBulkSheet(), "Todos");
+    assert.deepEqual(a._form.comodos, [], "Todos again: none");
+    click(a._renderCatBulkSheet(), "Sala");
+    click(a._renderCatBulkSheet(), "Sala");
+    assert.deepEqual(a._form.comodos, [], "a room tapped twice: out again");
+    click(a._renderCatBulkSheet(), "Nenhum");
+    assert.deepEqual(a._form.comodos, []);
+    // Manter de novo em cada campo: nada muda, e o Salvar fica inativo
+    const manter = () => controls(a._renderCatBulkSheet()).filter((c) => c.text === "Manter");
+    for (let i = 0; i < 3; i++) manter()[i].on.click();
+    assert.deepEqual([a._form.quem, a._form.pontos, a._form.comodos], [undefined, undefined, undefined]);
+    assert.match(controls(a._renderCatBulkSheet()).find((c) => c.text === "Salvar").attrs, /disabled/);
+    await a._cselSave();
+    assert.equal(api.calls.length, 0, "nothing to change: nothing sent");
+    click(a._renderCatBulkSheet(), "Cancelar");
+    assert.equal(a._sheet, null);
+    a._cselAlter();
+    click(a._renderCatBulkSheet(), "Ninguém");
+    await click(a._renderCatBulkSheet(), "Salvar");
+    await tick();
+    const desfaz = a.undos.at(-1);
+    await desfaz.run();
+    await tick();
+    assert.equal(a.toasts.at(-1), "Não deu para desfazer: O calendário não deixa.");
+    desfazer = { feitos: 1, falhas: [], desfazer: [] };
+    await desfaz.run();
+    await tick();
+    assert.equal(a.toasts.at(-1), "Desfeito");
+    desfazer = new Error("Sem conexão");
+    await desfaz.run();
+    await tick();
+    assert.equal(a.toasts.at(-1), "Sem conexão");
+  });
   it("Apagar pede a confirmação e apaga deste em diante; o que o calendário recusa é dito", async () => {
     const api = fakeApi({ catalogBulk: () => ({ feitos: 1, falhas: [{ nome: "Losartana", erro: "O calendário não deixa." }], desfazer: [] }) });
     const a = new App({ api, home: { catalog: catalog(), score: SCORE } });
