@@ -590,3 +590,36 @@ describe("Mirror: without the options, and its clock", () => {
     assert.match(JSON.stringify(log.lines), /Levar para o ResolvIA: a lista sumiu/);
   });
 });
+
+describe("Mirror: the other cases", () => {
+  it("published and status count only the tasks written; a store without the mirror yet", () => {
+    const s = setup();
+    s.store.data.mirror = { a: { list: LIST, type: "rotina" }, b: { uid: "t2", list: LIST, type: "rotina" }, c: { uid: "t3", list: LIST, type: "manutencao", written: {} } };
+    assert.deepEqual(s.m.published(), { [LIST]: { t3: { pontos: 0, tipo: "manutencao" } } });
+    assert.equal(s.m.status().count, 2);
+    delete s.store.data.mirror;
+    assert.deepEqual(s.m.recs, {});
+    assert.ok(s.store.data.mirror, "created");
+  });
+  it("remove: no task yet, or a list that cannot delete: nothing; a failure only warns", async () => {
+    const s = setup({ features: 0 });
+    await s.m.remove({ list: LIST });
+    await s.m.remove({ uid: "t1", list: LIST });
+    assert.equal(services(s.ha).length, 0);
+    const t = setup();
+    t.m.call = () => Promise.reject(new Error("fora do ar"));
+    await t.m.remove({ uid: "t1", list: LIST });
+  });
+  it("process: gone from the records, still open in the list (sync again), done: a maintenance whose date did not move keeps its key", async () => {
+    const s = setup({ items: [{ uid: "t1", status: "needs_action" }, { uid: "t2", status: "completed" }] });
+    await s.m.process("nada");
+    s.store.data.mirror = { m: { uid: "t1", list: LIST, type: "manutencao", cal: "calendar.casa", evUid: "f", written: { occKey: "k", summary: "Filtro" } } };
+    await s.m.process("m");
+    assert.deepEqual(s.m.scheduled, [0], "still open: look again");
+    s.store.data.mirror.m.uid = "t2";
+    s.home.maintResult = { moved: false, key: "maint-key" };
+    await s.m.process("m");
+    assert.deepEqual(s.store.data.mirror.m.lastDone.pointsKey, "maint-key");
+    assert.equal(s.store.data.mirror.m.lastDone.who, null);
+  });
+});
