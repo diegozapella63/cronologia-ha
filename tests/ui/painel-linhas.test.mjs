@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render } from "../_lit.mjs";
-import { PainelMixin, buscaTarefas, buscaPainel } from "../../frontend/src/painel.js";
+import { PainelMixin, buscaTarefas, buscaPainel, cleanQuadro, cleanTempo } from "../../frontend/src/painel.js";
 
 const NOW = at(2026, 11, 17, 17, 20);
 class Casa {
@@ -230,5 +230,17 @@ describe("the Procurar of the panel: the other things it finds", () => {
     assert.deepEqual([conta.total, conta.lista[0].when], [1, ""]);
     const nota = r.grupos.find((g) => g.kind === "anotacao").lista[0];
     assert.deepEqual([nota.ref.summary, nota.ref.linha, nota.when], ["Feira", "comprar pão na feira", "2026-11-18"]);
+  });
+});
+
+describe("what comes from the CorrerIA, cleaned: the other cases", () => {
+  it("a line without name nor value goes; the tom only late or today; a card with only an unknown icon is none; the big text of a card", () => {
+    const q = cleanQuadro({ titulo: "Ar", n: 1, de: 1, linhas: [{ nome: "", valor: "" }, { nome: "Sala", valor: "22°", tom: "atrasado", cartao: { ic: "nada" } }, { nome: "Quarto", valor: "x", tom: "outro", cartao: { grande: "30°" } }] });
+    assert.deepEqual(q.linhas.map((l) => [l.nome, l.tom, l.cartao]), [["Sala", "atrasado", undefined], ["Quarto", undefined, { grande: "30°" }]]);
+  });
+  it("the weather: no unit is °C; only a temperature now is enough; a sky unknown, none", () => {
+    assert.deepEqual(cleanTempo({ agora: { temp: 21.4, cond: "nada" } }), { un: "°C", agora: { cond: "", texto: "", temp: 21 }, dias: [] });
+    assert.equal(cleanTempo({ agora: { texto: " " } }), null);
+    assert.equal(cleanTempo({ agora: "sol" }), null);
   });
 });
