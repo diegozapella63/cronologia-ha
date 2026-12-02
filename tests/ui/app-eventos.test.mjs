@@ -114,12 +114,12 @@ const VARIANTES = {
 };
 
 /** Cada handler que não é de clique, de cada controle do que está aberto agora, uma vez com cada variante. */
-async function cadaEvento(app, onde, prepara) {
+async function cadaEvento(app, onde, prepara, soJanela = false) {
   const quebrados = [];
   let n = 0;
   const ver = () => {
     prepara();
-    return controls(app.render()).filter((c) => Object.keys(c.on).some((t) => t !== "click"));
+    return controls(soJanela ? app._renderSheet() : app.render()).filter((c) => Object.keys(c.on).some((t) => t !== "click"));
   };
   const total = ver().length;
   for (let i = 0; i < total; i++) {
@@ -203,12 +203,12 @@ describe("every field of every screen and sheet: typing, choosing, the keys, the
         app._sair = false;
         app._path = app._path || "";
         abre();
-      });
+      }, true); // só a janela (a tela de trás, o teste das telas)
       total += r.n;
       quebrados.push(...r.quebrados);
     }
     await new Promise((ok) => setTimeout(ok, 300));
-    assert.ok(total > 40, `many events inside the sheets (${total})`);
+    assert.ok(total > 25, `many events inside the sheets (${total})`);
     assert.deepEqual(quebrados, [], "no event inside a sheet breaks the app");
   });
 });
