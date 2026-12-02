@@ -120,3 +120,29 @@ describe("the helpers of the app", () => {
     assert.equal(app._isAdmin(), true, "no Home Assistant around: the screen shows what is of the admin");
   });
 });
+
+describe("the form as a Home Assistant event (_eventFromForm)", () => {
+  it("no date; all day of several days; weekly with days starts on the first chosen one; the time ends after midnight or too soon; notes and place", async () => {
+    const app = await abrir();
+    assert.throws(() => app._eventFromForm({ title: "Festa", date: "" }), /Escolha a data/);
+    assert.throws(() => app._eventFromForm({ title: "  ", date: "2026-11-17" }), (e) => e.campo === "title");
+    assert.deepEqual(app._eventFromForm({ title: "Viagem", date: "2026-11-17", endDate: "2026-11-19", allDay: true }), { summary: "Viagem", start: "2026-11-17", end: "2026-11-20" });
+    assert.deepEqual(app._eventFromForm({ title: "Feriado", date: "2026-11-17", endDate: "2026-11-10", allDay: true }), { summary: "Feriado", start: "2026-11-17", end: "2026-11-18" }, "an end before the start: one day");
+    // 17/11/2026 is a Tuesday: weekly on Thursdays starts on the 19th, and its end moves with it
+    const sem = app._eventFromForm({ title: "Pilates", date: "2026-11-17", endDate: "2026-11-18", allDay: true, repeat: "WEEKLY", rrule: "FREQ=WEEKLY;BYDAY=TH" });
+    assert.deepEqual([sem.start, sem.end, sem.rrule], ["2026-11-19", "2026-11-21", "FREQ=WEEKLY;BYDAY=TH"]);
+    const um = app._eventFromForm({ title: "Pilates", date: "2026-11-17", allDay: true, repeat: "WEEKLY", rrule: "FREQ=WEEKLY;BYDAY=TH", rid: "20261117" });
+    assert.equal(um.start, "2026-11-17", "one day of the series: where it is");
+    const noite = app._eventFromForm({ title: "Plantão", date: "2026-11-17", start: "22:00", end: "06:00", location: " Hospital ", notes: " levar crachá " });
+    assert.match(noite.start, /^2026-11-17T22:00/);
+    assert.match(noite.end, /^2026-11-18T06:00/);
+    assert.deepEqual([noite.location, noite.description, noite.rrule], ["Hospital", "levar crachá", undefined]);
+    const igual = app._eventFromForm({ title: "X", date: "2026-11-17", start: "10:00", end: "10:00", endDate: "2026-11-16" });
+    assert.match(igual.end, /T10:00/);
+    assert.match(igual.end, /^2026-11-18/, "ends when it starts: the next day");
+    const padrao = app._eventFromForm({ title: "X", date: "2026-11-17", repeat: "DAILY", rrule: "FREQ=WEEKLY" }, {});
+    assert.equal(padrao.rrule, "FREQ=DAILY", "the repetition changed: the new one");
+    assert.match(padrao.start, /T09:00/);
+    assert.equal(app._eventFromForm({ title: "X", date: "2026-11-17", repeat: "DAILY" }, { keepRrule: false }).rrule, undefined);
+  });
+});
