@@ -1957,3 +1957,19 @@ describe("Home: demerits and removed points, the other cases", () => {
     assert.equal(home.removed.size, 1, "the removal of 11 minutes ago is forgotten");
   });
 });
+
+describe("Home: Desfazer of a part without the id of its list (an old mark)", () => {
+  it("the rest undone: the parts come back under the key; a part undone: only its points go", () => {
+    const { home, store } = setup({ app: { score: SCORE } });
+    const key = "calendar.casa|lixo|20261102";
+    const parte = { frac: 0.5, entry: `${key}|p1`, by: "Davi", at: "2026-11-02T10:00:00.000Z", points: 3 };
+    home.partUndo(key, { parts: { list: [parte] } });
+    assert.deepEqual(store.data.parts[key].list, [parte]);
+    assert.deepEqual(store.data.checks[key].part, { frac: 0.5, entry: `${key}|p1`, id: key });
+    store.addPoints({ key: `${key}|p2`, who: "Davi", points: 2, title: "Lixo · 25%", kind: "rotina" });
+    home.partUndo(key, { part: { entry: `${key}|p2` } });
+    assert.equal(store.pointsByKey(`${key}|p2`), null);
+    assert.equal(store.data.checks[key], undefined, "nothing before it without its list");
+    assert.deepEqual(store.data.parts[key].list, [parte], "the list of the key stays as it was");
+  });
+});
