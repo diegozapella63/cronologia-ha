@@ -7,7 +7,7 @@ import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { Home, TODOS } from "../cronologia/rootfs/app/lib/home.js";
+import { Home, TODOS, ofApp } from "../cronologia/rootfs/app/lib/home.js";
 import { Store } from "../cronologia/rootfs/app/lib/store.js";
 import { Todos } from "../cronologia/rootfs/app/lib/todos.js";
 import { parseKind, occurrenceKey, buildDescription } from "../cronologia/rootfs/app/lib/kinds.js";
@@ -2053,5 +2053,24 @@ describe("Home: the text of a dose warning", () => {
     assert.equal(msgs[0][1], "Alguém ainda não tomou o das 08:00 (30 min).");
     assert.equal(msgs[1][1], "1 gota · 08:00");
     assert.ok(store.data.sent[m.key], "marked as sent");
+  });
+});
+
+describe("Home: people, the other answers", () => {
+  it("nothing back from Home Assistant: no people, no phones; a person without attributes", async () => {
+    const { home, ha } = setup();
+    ha.reply = () => null;
+    await home.loadPeople();
+    assert.equal(home.persons.size, 0);
+    assert.equal(home.targets.size, 0);
+    ha.reply = (m) => (m.type === "get_states" ? [{ entity_id: "person.zeca" }] : {});
+    await home.loadPeople();
+    assert.deepEqual(home.persons.get("person.zeca"), { ...home.persons.get("person.zeca"), name: "zeca", user_id: null, trackers: [] });
+  });
+  it("an alert keeps the app's own data; clearing one has no title", () => {
+    assert.deepEqual(ofApp({ message: "clear_notification", data: { tag: "x" } }), { message: "clear_notification", data: { tag: "x" } });
+    const o = ofApp({ title: "Oi", message: "m" });
+    assert.match(o.title, /^CronologIA/);
+    assert.equal(o.data.notification_icon, "mdi:calendar-clock");
   });
 });
