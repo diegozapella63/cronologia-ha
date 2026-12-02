@@ -1935,3 +1935,25 @@ describe("Home: points from the ResolvIA, the other cases", () => {
     assert.equal(store.pointsByKey(key).title, "Tarefa");
   });
 });
+
+describe("Home: demerits and removed points, the other cases", () => {
+  it("cronologia_demerito with nothing, by demerito, with no list or no one; a removed demerit; an old removal forgotten", () => {
+    const { home, store, log } = setup({ app: { score: SCORE } });
+    home.onDemerit();
+    home.onDemerit({ demerito: "Toalha" });
+    assert.deepEqual(log.lines.map((l) => l[1]), ["Demérito não encontrado: ", "Demérito não encontrado: "]);
+    store.setApp({ demerits: [{ id: "toalha", title: "Toalha", points: 5 }] });
+    home.onDemerit({ demerito: "toalha" });
+    assert.match(log.lines.at(-1)[1], /Demérito "Toalha": Escolha quem foi/);
+    home.onDemerit({ demerito: "toalha", quem: "Davi" });
+    const e = store.data.score.entries[0];
+    assert.equal(e.points, -5);
+    assert.throws(() => home.extraPoints("Davi", 5, null), { message: "Diga o que foi feito" });
+    home.removePoints(e.key);
+    assert.equal(log.lines.at(-1)[1], "Pontos tirados: Toalha (Davi, -5)");
+    mock.timers.tick(11 * 60000);
+    home.extraPoints("Davi", 3, "Ajudou");
+    home.removePoints(store.data.score.entries[0].key);
+    assert.equal(home.removed.size, 1, "the removal of 11 minutes ago is forgotten");
+  });
+});
