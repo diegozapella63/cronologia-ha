@@ -2074,3 +2074,27 @@ describe("Home: people, the other answers", () => {
     assert.equal(o.data.notification_icon, "mdi:calendar-clock");
   });
 });
+
+describe("Home: a routine that moved, the other cases", () => {
+  it("found again by its name when recreated; Desfazer with the event gone only clears; a skipped one keeps its text; Quem fez without the check or the person", async () => {
+    const { home, store, ha } = setup({ app: { score: SCORE } });
+    const cama = { uid: "novo", summary: "Cama", start: "2026-11-04", end: "2026-11-05", description: "#rotina\nPontos: 5\nVolta: 2 dias depois de feita" };
+    home.tracked.set(CAL, { events: [{ uid: "x", summary: "Cama", rrule: "FREQ=DAILY" }, cama] });
+    assert.equal(home.movedRaw({ cal: CAL, uid: "velho", summary: "Cama", recreated: true }), cama);
+    assert.ok(!home.movedRaw({ cal: "calendar.nada", uid: "velho", summary: "Cama", recreated: true }));
+    assert.ok(!home.movedRaw({ cal: CAL, uid: "velho", summary: "Cama" }), "not recreated: only by its uid");
+    store.setCheck("k1", { by: "Davi", kind: "rotina", moved: { cal: "calendar.nada", uid: "u", day: "2026-11-02" } });
+    assert.deepEqual(await home.afterUndo("k1", store.data.checks.k1), { moved: false });
+    assert.equal(store.data.checks.k1, undefined);
+    const antes = ha.sent.length;
+    await home.afterUndo("k2", { skipped: true, moved: { cal: CAL, uid: "novo", day: "2026-11-02", start: "2026-11-02", end: "2026-11-03" } });
+    const upd = ha.sent.slice(antes).find((m) => m.type === "calendar/event/update");
+    assert.equal(upd.event.description, cama.description, "skipped: its history was not touched");
+    assert.equal(home.afterWho("nada", "Davi"), null);
+    store.setCheck("k3", { by: "Davi", kind: "rotina", moved: { cal: CAL, uid: "novo" } });
+    assert.equal(home.afterWho("k3", "Visita"), null);
+    assert.equal(store.data.checks.k3.by, "Davi");
+    home.afterWho("k3", "Aurora");
+    assert.equal(store.pointsByKey("k3").who, "Aurora", "no points yet: the routine's points go to who did it");
+  });
+});
