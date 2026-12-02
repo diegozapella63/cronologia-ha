@@ -784,3 +784,25 @@ describe("the panel on the screen", () => {
     assert.match(h, /aria-label="Davi fez Camas \(\+10\)"/);
   });
 });
+
+describe("the panel: every button of the lines", () => {
+  it("Tomei, Feito, Concluir, Paguei, the initials of who did it and the text of each line ask the right thing", async () => {
+    const app = new App();
+    const pedidos = [];
+    for (const m of ["_check", "_markDone", "_todoDone", "_maintDone", "_pay", "_openSheet", "_openEvent", "_openIndexItem"]) app[m] = (...a) => pedidos.push([m, a[0] && (a[0].summary || a[0].title || a[0])]);
+    app._pickWho = () => true;
+    const v = app._renderPainel({ head: nothing, events: EVENTS, memo: nothing, placar: nothing });
+    const bts = controls(v).filter((c) => c.on.click);
+    assert.ok(bts.length > 20, `the buttons of the panel (${bts.length})`);
+    for (const b of bts) await b.on.click({ preventDefault() {}, stopPropagation() {}, currentTarget: {}, target: {} });
+    const feito = (m) => pedidos.filter(([x]) => x === m).map(([, s]) => s);
+    assert.deepEqual([...new Set(feito("_check"))], ["Gardenal", "Vitamina D", "Losartana", "Probiótico"], "Tomei on each dose not taken");
+    assert.ok(["Lixo", "Banheiro da manhã", "Plantas", "Louça", "Camas"].every((r) => feito("_markDone").includes(r)), "the initials of who did each chore");
+    assert.equal(feito("_markDone").filter((r) => r === "Lixo").length, 3, "one for each person (Ana, Davi) and for Todos");
+    assert.deepEqual([...new Set(feito("_todoDone"))], ["Ligar para o banco", "Pagar o IPVA", "Ração da Luna"], "Concluir each task of the day");
+    assert.deepEqual([...new Set(feito("_maintDone"))], ["Calhas", "Filtro do ar"], "Feito on the maintenance late and of today");
+    assert.ok(feito("_pay").length >= 2, "Paguei on the bills of today and late");
+    assert.ok(["Plantão", "Treino", "Dentista", "Reunião da escola", "Viagem"].every((e) => feito("_openEvent").includes(e)), "the text of each appointment opens it");
+    assert.ok(feito("_openSheet").includes("todo") && feito("_openSheet").includes("bill"), "the text of a task and of a bill of the GerencIA open them");
+  });
+});
