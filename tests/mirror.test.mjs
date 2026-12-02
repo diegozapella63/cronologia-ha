@@ -554,3 +554,39 @@ describe("Mirror: concluded in the list", () => {
     assert.deepEqual(s.m.find(LIST, "t2"), [null, null]);
   });
 });
+
+describe("Mirror: without the options, and its clock", () => {
+  it("without enabled, scored and onChange: on, with the points, and a change goes nowhere", async () => {
+    mock.timers.enable({ apis: ["Date"], now: NOW });
+    const s = setup({ maint: [maintItem()] });
+    const m = new Mirror({ ha: s.ha, store: s.store, todos: s.todos, home: s.home, log: makeLog() });
+    assert.deepEqual(m.active(), m.settings(), "on");
+    await m.sync();
+    assert.match(services(s.ha)[0][1].description, /\+30 pontos/, "with the points");
+  });
+
+  it("start: the first sync after 4 s, then every 2 minutes; schedule takes the one before back; a failure only goes to the log", async () => {
+    mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+    const s = setup();
+    const log = makeLog();
+    const m = new Mirror({ ha: s.ha, store: s.store, todos: s.todos, home: s.home, log });
+    let n = 0;
+    m.sync = async () => {
+      n++;
+      if (n === 3) throw new Error("a lista sumiu");
+    };
+    m.start();
+    mock.timers.tick(3999);
+    assert.equal(n, 0);
+    mock.timers.tick(1);
+    assert.equal(n, 1);
+    mock.timers.tick(2 * 60 * 1000);
+    assert.equal(n, 2);
+    m.schedule(500);
+    m.schedule(500);
+    mock.timers.tick(500);
+    assert.equal(n, 3, "two schedules close together: one sync");
+    await flushPromises();
+    assert.match(JSON.stringify(log.lines), /Levar para o ResolvIA: a lista sumiu/);
+  });
+});

@@ -1663,3 +1663,127 @@ describe("1.144.0: Todos (o dono: \"teria que ter um TODOS, pois os dois pontuar
     assert.deepEqual(home.quemGanha(TODOS), []);
   });
 });
+
+// ------------------------------------------------------------------ start: what the server listens to and its clock
+
+describe("Home.start: the events of the Home Assistant, the people when it is ready, and the clock", () => {
+  it("each event goes to its handler, with who and where it came from (the Extrato)", async () => {
+    const { actor } = await import("../cronologia/rootfs/app/lib/actor.js");
+    const s = setup({ persons: PLAYERS.persons });
+    const subs = {};
+    const on = {};
+    s.ha.subscribe = (msg, fn) => ((subs[msg.event_type] = fn), { unsubscribe() {} });
+    s.ha.on = (ev, fn) => (on[ev] = fn);
+    const visto = [];
+    for (const m of ["onAction", "onFeito", "onPoints", "onDemerit"]) s.home[m] = (data) => visto.push([m, data, { ...actor() }]);
+    s.home.start();
+    assert.deepEqual(Object.keys(subs).sort(), ["cronologia_demerito", "cronologia_feito", "cronologia_pontos", "mobile_app_notification_action"]);
+    subs.mobile_app_notification_action({ data: { action: "CR_TOMEI" } });
+    subs.cronologia_feito({ data: { quem: "davi", chave: "k" }, context: {} });
+    subs.cronologia_pontos({ data: { quem: "Aurora", acao: "somar" } });
+    subs.cronologia_demerito({ data: { id: "toalha" } });
+    subs.cronologia_feito(null);
+    assert.deepEqual(visto.map(([m, d, a]) => [m, d, a]), [
+      ["onAction", { action: "CR_TOMEI" }, {}],
+      ["onFeito", { quem: "davi", chave: "k" }, { by: "Davi", via: "Automação" }],
+      ["onPoints", { quem: "Aurora", acao: "somar" }, { by: "Aurora", via: "ResolvIA" }],
+      ["onDemerit", { id: "toalha" }, { by: "", via: "Automação" }],
+      ["onFeito", null, { by: "", via: "Automação" }],
+    ]);
+    assert.equal(typeof on.ready, "function");
+  });
+
+  it("ready: the people, each calendar of the models followed, the first look after 4 s; then every 20 s, the people every 10 minutes", async () => {
+    const s = setup();
+    const on = {};
+    s.ha.on = (ev, fn) => (on[ev] = fn);
+    s.store.data.kind_cals = ["calendar.casa", "calendar.remedios"];
+    const feito = [];
+    s.home.loadPeople = async () => feito.push("pessoas");
+    s.home.track = (id) => feito.push(`seguir ${id}`);
+    s.home.tick = () => feito.push("olhar");
+    s.home.discover = async () => feito.push("descobrir");
+    s.home.start();
+    on.ready();
+    assert.deepEqual(feito, ["pessoas", "seguir calendar.casa", "seguir calendar.remedios"]);
+    mock.timers.tick(4000);
+    assert.equal(feito.filter((x) => x === "olhar").length, 1);
+    mock.timers.tick(16000);
+    assert.equal(feito.filter((x) => x === "olhar").length, 2, "every 20 s");
+    mock.timers.tick(10 * 60 * 1000);
+    assert.ok(feito.filter((x) => x === "pessoas").length >= 2, "the people again every 10 minutes");
+    mock.timers.tick(6 * 3600 * 1000);
+    assert.ok(feito.includes("descobrir"), "the calendars of the models again every 6 hours");
+    clearInterval(s.home.timer);
+  });
+
+  it("the people that fail to load only go to the log", async () => {
+    const s = setup();
+    const on = {};
+    s.ha.on = (ev, fn) => (on[ev] = fn);
+    s.store.data.kind_cals = [];
+    s.home.loadPeople = async () => {
+      throw new Error("sem resposta");
+    };
+    s.home.start();
+    on.ready();
+    await flushPromises();
+    assert.match(JSON.stringify(s.log.lines), /Pessoas: sem resposta/);
+  });
+
+  it("tick: a new day moves the followed window; the placar, the alerts and the reminder that fail only go to the log", async () => {
+    const s = setup();
+    const seguidos = [];
+    s.home.track = (id) => seguidos.push(id);
+    s.home.tracked.set("calendar.ontem", { sub: null, poll: null, events: [], day: "2026-11-01" });
+    s.home.rollover = async () => {
+      throw new Error("placar");
+    };
+    s.home.sendAlerts = async () => {
+      throw new Error("avisos");
+    };
+    s.home.scoreReminder = async () => {
+      throw new Error("lembrete");
+    };
+    s.home.tick();
+    await flushPromises();
+    assert.deepEqual(seguidos, ["calendar.ontem"], "only the one of another day");
+    const log = JSON.stringify(s.log.lines);
+    for (const m of ["Placar: placar", "Avisos: avisos", "Lembrete do placar: lembrete"]) assert.match(log, new RegExp(m));
+  });
+
+  it("an old Home Assistant without the live calendar: read by the REST every 2 minutes (the dates as they come)", async () => {
+    const s = setup();
+    let erro;
+    s.ha.subscribe = (msg, fn, onErr) => ((erro = onErr), { unsubscribe() {} });
+    const pedidos = [];
+    const fetchAntes = globalThis.fetch;
+    let falha = false;
+    globalThis.fetch = async (url, op) => {
+      pedidos.push([url, op.headers.authorization]);
+      if (falha) return { ok: false, status: 502 };
+      return { ok: true, json: async () => [{ uid: "a", summary: "Feira", start: { date: "2026-11-03" }, end: { date: "2026-11-04" } }, { uid: "b", summary: "Reunião", start: { dateTime: "2026-11-02T15:00:00-03:00" }, end: "2026-11-02T16:00:00-03:00" }] };
+    };
+    try {
+      s.home.track("calendar.velho");
+      erro({ code: "unknown_command" });
+      await flushPromises();
+      const t = s.home.tracked.get("calendar.velho");
+      assert.ok(t.poll, "polling");
+      assert.match(pedidos[0][0], /^http:\/\/ha\/api\/calendars\/calendar\.velho\?start=/);
+      assert.deepEqual(t.events.map((e) => [e.summary, e.start, e.end]), [["Feira", "2026-11-03", "2026-11-04"], ["Reunião", "2026-11-02T15:00:00-03:00", "2026-11-02T16:00:00-03:00"]]);
+      erro({ code: "unknown_command" });
+      assert.equal(pedidos.length, 1, "one poll only");
+      falha = true;
+      mock.timers.tick(120000);
+      await flushPromises();
+      assert.equal(pedidos.length, 2);
+      assert.equal(t.events.length, 2, "a failed read keeps what was there");
+      await assert.rejects(s.home.fetchRange("calendar.velho", "a", "b"), /HTTP 502/);
+      erro({ code: "outro" });
+      clearInterval(t.poll);
+    } finally {
+      globalThis.fetch = fetchAntes;
+    }
+  });
+});
