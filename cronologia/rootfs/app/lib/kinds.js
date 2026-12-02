@@ -619,3 +619,24 @@ export function personCalendar(name, people, cals) {
   const c = hits.find((x) => /pessoa|agenda|particular/.test(foldText(x.name))) || hits[0];
   return c ? { id: c.id, auto: true } : null;
 }
+
+/**
+ * 1.149.0 («Adicionar pelo CorrerIA»; o dono: "não queria escrever as telas do zero no correria para inserir, ele deveria
+ * abrir a tela do próprio app"): o que o + daqui cria, na ordem do Tipo do Adicionar (o `_renderModelChips` do models.js):
+ * `{tipo, nome, ic}`. Vai no `novos` do share/cronologia/correria.json, e o CorrerIA abre `<tela>/?novo=<tipo>&janela=1`
+ * (ou `/app/<slug>/novo/<tipo>`). A Tarefa só com uma lista do Home Assistant que aceita tarefas novas (como no Tipo).
+ */
+export const NOVOS = [
+  { tipo: "evento", nome: "Compromisso", ic: "calendar-plus" },
+  { tipo: "tarefa", nome: "Tarefa", ic: "list-checks" },
+  { tipo: "remedio", nome: "Remédio", ic: "pill" },
+  { tipo: "conta", nome: "Conta", ic: "receipt" },
+  { tipo: "rotina", nome: "Rotina", ic: "spray-can" },
+  { tipo: "manutencao", nome: "Manutenção", ic: "wrench" },
+];
+
+/** O `novos` de agora: todos, menos a Tarefa sem uma lista que aceite (tarefas: o `todos.lists` do índice da Agora). */
+export function novosDaqui(tarefas) {
+  const lista = (tarefas || []).some((l) => l && !l.unavailable && (Number(l.features) & 1) === 1);
+  return NOVOS.filter((n) => n.tipo !== "tarefa" || lista).map((n) => ({ ...n }));
+}

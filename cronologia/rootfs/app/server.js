@@ -19,7 +19,7 @@ import { AI, comLembrancas } from "./lib/ai.js";
 import * as memoriaIa from "./lib/memoria-ia.js";
 import { AiUsage } from "./lib/usage.js";
 import { normalizeApiEvent, toICS, toHAEvent } from "./lib/events.js";
-import { parseKind, medsList } from "./lib/kinds.js";
+import { parseKind, medsList, novosDaqui } from "./lib/kinds.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { AwayCal } from "./lib/awaycal.js";
 import { Gerencia } from "./lib/gerencia.js";
@@ -29,7 +29,7 @@ import { Mirror } from "./lib/mirror.js";
 import { appData, eventsCSV, backupZip, parseImport, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
 import { asActor } from "./lib/actor.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
-import { Correria, ROTA as FERRAMENTAS_ROTA } from "./lib/correria.js";
+import { Correria, ROTA as FERRAMENTAS_ROTA, lembrarTela, telaGuardada } from "./lib/correria.js";
 import { Ferramentas, lista as listaFerramentas, INSTRUCOES } from "./lib/ferramentas.js";
 // the version is written only in config.yaml (copied into the image next to this file)
 import { VERSION } from "./lib/version.js";
@@ -47,8 +47,10 @@ const SHARE_DIR = process.env.SHARE_DIR || "/share";
 const INGRESS_IPS = new Set(["172.30.32.2"]);
 // 1.95.0: the address of this app in the browser, inside the Home Assistant (/api/hassio_ingress/<token>), from the
 // header the ingress sends (X-Ingress-Path); it goes to share/cronologia/integracao.json (tela), so the CorrerIA shows
-// the panel of the Tela cheia beside its Conversa. Kept in /data, for the restarts.
-const INGRESS_PATH = /^\/api\/hassio_ingress\/[A-Za-z0-9_-]{8,128}$/;
+// the panel of the Tela cheia beside its Conversa. Kept in /data (600), for the restarts. 1.149.0: also in the
+// correria.json (the «Adicionar pelo CorrerIA»), by the lembrarTela and the telaGuardada of lib/correria.js
+const TELA_FILE = path.join(DATA_DIR, "tela.txt");
+let telaPath = telaGuardada(TELA_FILE);
 const MAX_UPLOAD = 30 * 1024 * 1024;
 // 1.101.0: the search of the Calendário (a year back and one ahead) with the 62 days each window holds before it
 // (BACK_DAYS in events.js) and the week after: 801 days, and the 800 of before left it empty
@@ -94,6 +96,7 @@ let registryCache = null;
 const pushHome = (index) => {
   for (const w of homeWatchers) w.session.event(w.id, index);
   publishPresence(); // people or scoreboard may have changed (writes only on a change)
+  correriaSync(); // 1.149.0: the lists of tasks (the Tarefa of the novos) may have changed
   mirror.schedule();
   nextSensor.schedule(); // a calendar or a Feito changed: the next appointment may be another
 };
@@ -110,7 +113,20 @@ const correria = new Correria({
   about: { app: "cronologia", nome: "CronologIA", assunto: "agenda da família: compromissos, rotinas da casa, remédios, contas, manutenção e placar" },
   dir: path.join(SHARE_DIR, "cronologia"), dataDir: DATA_DIR, port: PORT, version: VERSION, log, enabled: correriaOn,
   url: process.env.CRONOLOGIA_URL_INTERNA || "", onUse: () => home.changed(),
+  // 1.149.0 («Adicionar pelo CorrerIA»): the address of the screen (none before it was first opened) and what the + of
+  // this app creates (tipo, nome, ic), which the CorrerIA opens in its own window: <tela>/?novo=<tipo>&janela=1
+  extra: () => ({ tela: telaPath || undefined, novos: novosAgora() }),
 });
+/** The novos of now: the Tarefa only with a list of tasks that takes new ones (the ResolvIA on). */
+const novosAgora = () => novosDaqui(home.index && home.index.todos && home.index.todos.lists);
+let correriaLast = "";
+/** 1.149.0: the correria.json written again when its tela or its novos change. */
+function correriaSync() {
+  const now = JSON.stringify([telaPath, novosAgora()]);
+  if (now === correriaLast) return;
+  correriaLast = now;
+  correria.publish();
+}
 home.correria = () => correria.state();
 // Modo férias nos calendários que avisam no celular (Google…): the routines out of the days away, back on the day back
 const awayCal = new AwayCal({
@@ -1118,26 +1134,13 @@ server.on("upgrade", (req, socket, head) => {
 let presenceLast = "";
 let presenceAt = 0;
 let presenceWarned = false;
-const TELA_FILE = path.join(DATA_DIR, "tela.txt");
-let telaPath = (() => {
-  try {
-    const t = fs.readFileSync(TELA_FILE, "utf8").trim();
-    return INGRESS_PATH.test(t) ? t : "";
-  } catch {
-    return "";
-  }
-})();
-/** A request through the ingress: its address in the browser (X-Ingress-Path), kept and told to the other apps. */
+/** A request through the ingress: its address in the browser (X-Ingress-Path), kept (600) and told to the other apps. */
 function noteIngress(req) {
-  const p = String(req.headers["x-ingress-path"] || "").replace(/\/+$/, "");
-  if (!INGRESS_PATH.test(p) || p === telaPath) return;
-  telaPath = p;
-  try {
-    fs.writeFileSync(TELA_FILE, p);
-  } catch {
-    /* only after a restart it is missing until the app is opened again */
-  }
+  const { tela, mudou } = lembrarTela(req.headers, TELA_FILE);
+  if (!mudou) return;
+  telaPath = tela;
   publishPresence();
+  correriaSync();
 }
 function publishPresence() {
   const placar = home.placarInfo();
@@ -1173,6 +1176,7 @@ publishPresence();
 setInterval(publishPresence, 30 * 1000);
 // CorrerIA: the file of this start (the address may change after a restart); removed while off
 correria.publish();
+correriaLast = JSON.stringify([telaPath, novosAgora()]);
 setInterval(() => correria.ensure(), 60 * 1000);
 // Modo férias: a routine made during the days away, a restart, the end of the vacation (every 30 min; first once
 // the events have been read)
