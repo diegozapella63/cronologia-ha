@@ -120,3 +120,34 @@ describe("small helpers", () => {
     assert.match(t(app._renderNoCalendars()), /Agora Comece um calendário[^]*Adicione um deles no Home Assistant[^]*Adicionar calendários/);
   });
 });
+
+describe("the card Falar", () => {
+  it("checking; ready (the chosen one missing: the automatic); not ready with how to set it up; the chosen one gone from the list", async () => {
+    const app = await abrir();
+    app._voice = null;
+    assert.match(t(app._renderVoicePanel()), /Verificando…/);
+    await app._saveAppPrefs({ voice_engine: "stt.sumiu" });
+    app._voice = { ready: true, name: "Whisper", missing: true, options: [{ id: "stt.w", name: "Whisper" }], auto: { name: "Whisper" } };
+    let r = t(app._renderVoicePanel());
+    assert.match(r, /Pronto para ouvir Transcreve com Whisper\. O escolhido não foi encontrado: usando o automático\./);
+    assert.match(r, /Automático: Whisper/);
+    assert.match(r, /stt\.sumiu \(não encontrado\)/);
+    assert.doesNotMatch(r, /Como configurar/);
+    await app._saveAppPrefs({ voice_engine: null });
+    app._voice = { ready: false };
+    r = t(app._renderVoicePanel());
+    assert.match(r, /Sem fala para texto/);
+    assert.match(r, /Como configurar/);
+    assert.doesNotMatch(r, /Fala para texto Automático/, "no options and nothing chosen: no list");
+  });
+  it("Verificar de novo reads again; a failure says why; no way to ask: nothing", async () => {
+    const app = await abrir();
+    app.api.voiceStatus = async () => Promise.reject(new Error("sem resposta"));
+    await app._loadVoice(true);
+    assert.deepEqual(app._voice, { ready: false, reason: "sem resposta" });
+    app.api.voiceStatus = undefined;
+    app._voice = { ready: true };
+    await app._loadVoice(true);
+    assert.deepEqual(app._voice, { ready: true });
+  });
+});
