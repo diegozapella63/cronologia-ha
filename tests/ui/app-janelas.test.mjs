@@ -52,12 +52,13 @@ const alvo = (extra = {}) => ({
 const evento = (tipo, extra = {}) => {
   const t = alvo();
   return { type: tipo, target: t, currentTarget: t, key: "a", detail: { value: "2026-12-09" }, clientX: 10, clientY: 10, button: 0,
+    touches: [{ clientX: 10, clientY: 10 }], changedTouches: [{ clientX: 200, clientY: 12 }], // um arrasto para o lado
     composedPath: () => [t], preventDefault() {}, stopPropagation() {}, ...extra };
 };
 const VARIANTES = { click: [{}], keydown: [{ key: "Enter" }, { key: "Escape" }], input: [{}, { target: alvo({ value: "" }) }], change: [{}, { target: alvo({ checked: false, value: "" }) }] };
 
 /** Cada controle do que `abre` desenha, cada evento dele com cada variante, de novo a partir da janela recém-aberta. */
-async function cadaControle(app, onde, abre) {
+async function cadaControle(app, onde, abre, tela = false) {
   const quebrados = [];
   let n = 0;
   const ver = async () => {
@@ -65,8 +66,8 @@ async function cadaControle(app, onde, abre) {
     app._sair = false;
     app._form = null;
     await abre();
-    // só os controles da janela (os da tela de trás, o app-telas.test.mjs aperta)
-    return controls(app._renderSheet()).filter((c) => Object.keys(c.on).length);
+    // só os controles da janela (os da tela de trás, o app-telas.test.mjs aperta); com `tela`, os da tela
+    return controls(tela ? app.render() : app._renderSheet()).filter((c) => Object.keys(c.on).length);
   };
   const total = (await ver()).length;
   for (let i = 0; i < total; i++) {
@@ -156,6 +157,8 @@ describe("the sheets and steps the other screen tests do not open", () => {
       ["the backups", async () => (await app._openBackups(), await espera(120))],
       ["the versions", async () => (await app._openVersions(), await espera(200))],
       ["bring tasks", () => app._openBring()],
+      ["Ler com IA › the choices", () => app._openImport("pick")],
+      ["export", () => app._openSheet("export", { cals: app._visible().map((c) => c.id), range: "12m" })],
     );
     const hist = (app._score().history || [])[0];
     if (hist) casos.push(["a closed period", async () => (await app._openPeriodLog(hist), await espera(50))]);
@@ -163,6 +166,26 @@ describe("the sheets and steps the other screen tests do not open", () => {
     const quebrados = [];
     for (const [onde, abre] of casos) {
       const r = await cadaControle(app, onde, abre);
+      total += r.n;
+      quebrados.push(...r.quebrados);
+    }
+    await espera(300);
+    assert.ok(total > 50, `many controls (${total})`);
+    assert.deepEqual(quebrados, [], "no control breaks the app");
+  });
+
+  it("the calendar in each mode: every button and every touch (the days, the weeks, Hoje, ‹ ›, the events, Qualquer hora)", async () => {
+    globalThis.innerWidth = 390;
+    const { app } = await abrir();
+    let total = 0;
+    const quebrados = [];
+    for (const modo of ["mes", "semana", "3dias", "dia", "lista"]) {
+      const r = await cadaControle(app, `calendar ${modo}`, () => {
+        app._path = "/calendario";
+        app._setMode(modo);
+        app._cursor = new Date();
+        app._query = "";
+      }, true);
       total += r.n;
       quebrados.push(...r.quebrados);
     }
