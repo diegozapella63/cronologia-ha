@@ -1680,3 +1680,33 @@ describe("the readings of a house that just began", () => {
     assert.match(r, /remedios_hoje/);
   });
 });
+
+describe("repeteTexto and quandoMs: the other inputs", () => {
+  it("a weekday the app does not name; an UNTIL that is no date; a recurrence id with only the day; nothing", () => {
+    assert.equal(repeteTexto("FREQ=WEEKLY;BYDAY=MO,XX"), "toda semana (seg, XX)");
+    assert.equal(repeteTexto("FREQ=DAILY;UNTIL=nunca"), "todo dia");
+    assert.equal(repeteTexto("FREQ=HOURLY"), "repete");
+    assert.equal(repeteTexto("RRULE:FREQ=MONTHLY;INTERVAL=2;COUNT=1"), "a cada 2 meses, 1 vez");
+    assert.equal(quandoMs("20261108"), new Date(2026, 10, 8).getTime());
+    assert.equal(quandoMs("20261108T190000Z"), Date.UTC(2026, 10, 8, 19));
+    assert.ok(Number.isNaN(quandoMs(undefined)));
+    assert.equal(partesId(undefined), null);
+  });
+});
+
+describe("evento, donos and calendario: the other inputs", () => {
+  it("an event without title, end or kind notes; a routine with its notes; a pet owns no calendar; a calendar refused", async () => {
+    const s = setup({ app: { people: { Rex: { pet: true, cal: "calendar.casa" } } } });
+    const cal = { id: "calendar.casa", nome: "Casa" };
+    const sem = s.f.evento({ cal, e: { uid: "x", start: "2026-11-02T10:00:00-03:00" }, s: Date.parse("2026-11-02T10:00:00-03:00"), f: Date.parse("2026-11-02T10:00:00-03:00") }, false, new Map());
+    assert.deepEqual(sem, { id: sem.id, titulo: "(sem título)", data: "2026-11-02", de: "casa", inicio: "10:00", fim: "10:00" });
+    const rot = s.f.evento({ cal, e: { uid: "r", summary: "Cama", start: "2026-11-02", end: "2026-11-03", description: "#rotina\nTrocar o lençol" }, s: new Date(2026, 10, 2).getTime(), f: new Date(2026, 10, 3).getTime() });
+    assert.equal(rot.notas, "Trocar o lençol");
+    assert.equal(rot.pontos, undefined, "no points: not said");
+    s.home.index = { ...s.home.index, people: [{ name: "Rex", pet: true }] };
+    s.f.index = () => s.home.index;
+    assert.equal(s.f.donos().size, 0);
+    assert.throws(() => s.f.calendario("Feriados", true), /O calendário Feriados não aceita eventos novos\. Os que aceitam: /);
+    assert.throws(() => s.f.calendario("Nada"), /Calendário não encontrado: Nada\. Os calendários: /);
+  });
+});
