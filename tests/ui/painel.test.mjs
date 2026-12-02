@@ -4,11 +4,12 @@
 // placar under the tasks; the sheet of the MemorIA on the right. Names, medicines and bills invented.
 import { at } from "../helpers.mjs";
 import "../_lit.mjs";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
-import { text, render, fakeApi, hostOf } from "../_lit.mjs";
-import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, BUSCA_MAX, PARTE_IC, CARTAO_IC } from "../../frontend/src/painel.js";
+import { text, render, fakeApi, hostOf, controls, click, fire } from "../_lit.mjs";
+import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, buscaPainel, quandoPainel, BUSCA_MAX, BUSCA_GRUPOS, BUSCA_POR_GRUPO, BUSCA_DIAS, PARTE_IC, CARTAO_IC } from "../../frontend/src/painel.js";
+import { MemoriaMixin, memoKey, MEMO_BACK_MS } from "../../frontend/src/memoria-card.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -111,6 +112,114 @@ describe("1.127.0: buscaTarefas and quandoBusca", () => {
   });
 });
 
+// 1.149.0 (o dono: "colocar ao lado do pedir algo o buscar, ele deve buscar na tela inteira o que digitado, daí sai o
+// buscar dali onde está"; "pode considerar do memoria"): the Procurar of the top looks in everything the panel shows and
+// what is to come, grouped by kind. Dates fixed (now: Saturday, 28 Nov 2026, 19:00); names and values invented.
+describe("1.149.0: buscaPainel and quandoPainel", () => {
+  const now = new Date(2026, 10, 28, 19, 0);
+  const evt = (summary, start, end, over = {}) => ({ summary, cal: "calendar.ana", uid: `u-${summary}`, start, end, allDay: false, kind: null, todo: null, location: "", ...over });
+  const d = (day, h = 0, m = 0, month = 10) => new Date(2026, month, day, h, m);
+  const memo = (inicio, over = {}) => ({ inicio, agora: false, ontem: false, amanha: false, bloco: "Diário", bloco_id: "b1", cor: "lilas", titulo: "Noite", texto: "", tipo: "trecho", outros: 0, ...over });
+  const ix = {
+    catalog: [
+      { kind: "rotina", summary: "Trocar a toalha", next: "2026-12-10", time: "", cal: "calendar.casa", uid: "r1", who: "Ana" },
+      { kind: "manutencao", summary: "Trocar o filtro", next: "2026-12-01", time: "08:00", cal: "calendar.casa", uid: "m1" },
+      { kind: "remedio", summary: "Vitamina D", next: "2026-11-29", time: "08:00", cal: "calendar.ana", uid: "v1", who: "Ana", dose: "1" },
+    ],
+    todos: { items: [{ key: "todo.casa|t1", summary: "Trocar a lâmpada", due: "2026-11-29", allDay: true, listName: "Casa" }] },
+    events: [
+      evt("Troca de turno", d(30, 10), d(30, 11)),
+      evt("Troca de turno", d(7, 10, 0, 11), d(7, 11, 0, 11), { rid: "2" }), // the same weekly one: only the next
+      evt("Treino de troca", d(28, 18, 30), d(28, 19, 30)),
+      evt("Viagem da troca", d(27), d(30), { allDay: true }),
+      evt("Jantar", d(2, 20, 0, 11), d(2, 22, 0, 11), { location: "Rua da Troca, 12" }),
+      evt("Troca que já foi", d(28, 10), d(28, 11)),
+      evt("Trocar a toalha", d(10, 0, 0, 11), d(11, 0, 0, 11), { allDay: true, kind: { kind: "rotina" } }),
+      evt("Trocar a lâmpada", d(29), d(30), { allDay: true, todo: { key: "t1" } }),
+      evt("Troca do gás", d(30), d(1, 0, 0, 11), { allDay: true, gerencia: { id: 7 } }),
+      evt("Troca movida", d(29, 9), d(29, 10), { movedDone: { day: "2026-11-27" } }),
+    ],
+    gerencia: {
+      contas: [
+        { id: 7, descricao: "Troca do gás", valor: 120, vencimento: "2026-11-30", pago: false },
+        { id: 8, descricao: "Troca paga", valor: 50, vencimento: "2026-11-30", pago: true },
+      ],
+    },
+    memo: [
+      memo("18:00", { agora: true, fim: "20:00", texto: "Noite\n☐ **Trocar** a roupa de cama\n☑ Ler" }),
+      memo("07:00", { amanha: true, titulo: "", bloco: "Cozinha", bloco_id: "b2", texto: "{azul:Trocar} o pano de prato" }),
+      memo("12:00", { amanha: true, titulo: "Almoço", texto: "Arroz e feijão" }),
+    ],
+  };
+  it("needs two letters, like the search of before", () => {
+    assert.equal(buscaPainel(ix, "t", now), null);
+    assert.equal(buscaPainel(ix, "  ", now), null);
+    assert.equal(buscaPainel(null, "troca", now).total, 0);
+  });
+  it("everything of the screen and what is to come, by kind, in the order of BUSCA_GRUPOS", () => {
+    assert.deepEqual(BUSCA_GRUPOS.map(([, n]) => n), ["Compromissos", "Remédios", "Rotinas", "Manutenções", "Contas", "Tarefas", "Anotações"]);
+    const r = buscaPainel(ix, "TROCA", now);
+    assert.deepEqual(r.grupos.map((g) => g.nome), ["Compromissos", "Rotinas", "Manutenções", "Contas", "Tarefas", "Anotações"]);
+    const of = (k) => r.grupos.find((g) => g.kind === k).lista;
+    // the appointments: going on now first, then by the day and the time; a weekly one once (the next); the place counts;
+    // not the ones over, nor the models, the tasks, the bills or the routines done (they come from their own lists)
+    assert.deepEqual(of("evento").map((x) => x.ref.summary), ["Viagem da troca", "Treino de troca", "Troca de turno", "Jantar"]);
+    assert.deepEqual(of("evento").map((x) => [x.when, x.time, !!x.agora]), [["2026-11-28", "", true], ["2026-11-28", "18:30", true], ["2026-11-30", "10:00", false], ["2026-12-02", "20:00", false]]);
+    assert.deepEqual(of("conta").map((x) => x.ref.summary), ["Troca do gás"], "the GerencIA ones not paid");
+    assert.equal(of("conta")[0].gerencia.id, 7);
+    assert.deepEqual(of("tarefa").map((x) => x.ref.summary), ["Trocar a lâmpada"]);
+    assert.deepEqual(of("rotina").map((x) => x.ref.summary), ["Trocar a toalha"]);
+    // the sheets of the MemorIA: the title (or the block) and the line where it is, without the marks
+    const notas = of("anotacao");
+    assert.deepEqual(notas.map((x) => [x.ref.summary, x.ref.bloco, x.ref.linha, x.when, x.time, !!x.agora]), [
+      ["Noite", "Diário", "Trocar a roupa de cama", "2026-11-28", "18:00", true],
+      ["Cozinha", "Cozinha", "Trocar o pano de prato", "2026-11-29", "07:00", false],
+    ]);
+    assert.equal(notas[1].ref.key, "memo|b2|07:00|1");
+    assert.equal(notas[0].ref.trecho, ix.memo[0], "the sheet itself, to open it");
+    assert.equal(r.total, 10);
+  });
+  it("a sheet found by its title or its block: no line of the text", () => {
+    const r = buscaPainel(ix, "almoço", now);
+    assert.deepEqual(r.grupos.map((g) => g.nome), ["Anotações"]);
+    assert.equal(r.grupos[0].lista[0].ref.linha, "", "the title is not said twice");
+    assert.equal(buscaPainel(ix, "cozinha", now).grupos[0].lista[0].ref.linha, "");
+    assert.equal(buscaPainel({ memo: [memo("09:00", { titulo: "", bloco: "", texto: "Folha solta" })] }, "solta", now).grupos[0].lista[0].ref.summary, "Folha");
+    assert.equal(buscaPainel({ memo: [null, memo("09:00", { titulo: undefined, bloco: undefined, texto: undefined })] }, "solta", now).total, 0);
+  });
+  it("up to BUSCA_POR_GRUPO in each kind, and how many there are", () => {
+    const many = { catalog: Array.from({ length: BUSCA_POR_GRUPO + 2 }, (_, i) => ({ kind: "rotina", summary: `Regar ${i}`, next: `2026-12-0${i + 1}`, cal: "c", uid: `u${i}` })) };
+    const g = buscaPainel(many, "regar", now).grupos[0];
+    assert.equal(g.lista.length, BUSCA_POR_GRUPO);
+    assert.equal(g.total, BUSCA_POR_GRUPO + 2);
+    assert.equal(g.lista[0].ref.summary, "Regar 0", "the nearest first");
+    assert.equal(BUSCA_DIAS, 90);
+  });
+  it("says when: now (until when), today, tomorrow, the day; a bill, when it falls due", () => {
+    const r = buscaPainel(ix, "troca", now);
+    const q = (k, i = 0) => quandoPainel(r.grupos.find((g) => g.kind === k).lista[i], now);
+    assert.equal(q("evento", 0), "até 29 nov", "a trip of some days: until its last day");
+    assert.equal(q("evento", 1), "agora, até 19:30");
+    assert.equal(q("evento", 2), "seg, 30 nov às 10:00");
+    assert.equal(quandoPainel({ kind: "evento", agora: true, ref: evt("Feira", d(28), d(29), { allDay: true }) }, now), "hoje");
+    assert.equal(quandoPainel({ kind: "evento", agora: true, ref: evt("Plantão", d(28, 6), d(28, 20)) }, now), "hoje", "12 hours or more: the day");
+    assert.equal(q("anotacao", 0), "agora, até 20:00");
+    assert.equal(q("anotacao", 1), "amanhã às 07:00");
+    assert.equal(quandoPainel({ kind: "anotacao", agora: true, ref: {} }, now), "agora");
+    assert.equal(quandoPainel({ kind: "anotacao", agora: false, when: "2026-11-28", time: "21:00", ref: {} }, now), "hoje às 21:00");
+    const conta = (when, late = false) => quandoPainel({ kind: "conta", when, time: "", late, ref: {} }, now);
+    assert.equal(conta("2026-11-30"), "vence seg, 30 nov");
+    assert.equal(conta("2026-11-28"), "vence hoje");
+    assert.equal(conta("2026-11-29"), "vence amanhã");
+    assert.equal(conta("2026-11-27"), "venceu ontem");
+    assert.equal(conta("2026-11-20"), "venceu há 8 dias");
+    assert.equal(conta("2026-11-28", true), "venceu");
+    assert.equal(conta(""), "sem data");
+    assert.equal(q("tarefa"), "amanhã");
+    assert.equal(q("manutencao"), "ter, 1 dez às 08:00");
+  });
+});
+
 describe("painelPlan", () => {
   it("A seguir: the next time and everything at that minute, from every calendar", () => {
     const p = plan();
@@ -168,6 +277,17 @@ class App extends hostOf(PainelMixin, TasksMixin, RewardsMixin, ModelsMixin) {
   _todos() {
     return { items: TODOS };
   }
+  // 1.149.0: the appointments the Procurar of the top asks for, and what a tap opens
+  _events(a, b) {
+    this.eventsAsked = [a, b];
+    return EVENTS;
+  }
+  _openEvent(e) {
+    this.opened = e;
+  }
+  _openIndexItem(it) {
+    this.openedItem = it;
+  }
   _billsList() {
     return BILLS;
   }
@@ -215,26 +335,157 @@ describe("the panel on the screen", () => {
     assert.match(h, /class="full-cols pn-cols three"/);
     assert.ok(h.indexOf("pn-day") < h.indexOf("full-memo"), "the sheet on the right");
   });
-  it("1.127.0: the search of Tarefas do dia: the hint, the found ones (another day too), nothing found", () => {
+  it("1.149.0: the Procurar left the Tarefas do dia for the top of the panel; with something written, the list under it", () => {
     const app = new App();
     app._home = { ...app._home, catalog: [{ kind: "rotina", summary: "Regar a horta", next: "2026-12-12", time: "", cal: "calendar.casa", uid: "h1", who: "Ana" }] };
-    let h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
-    // 1.144.0 (o dono: "coloca o buscar por padrão no topo da tela, acima do 25%, 50%"): the field always in sight, under
-    // the title and above the groups; no lupa; the X only with something written
-    assert.match(h, /id="pn-busca-q"/);
-    assert.doesNotMatch(h, /pn-busca-bt/);
-    assert.doesNotMatch(h, /pn-busca-x/);
-    assert.ok(h.indexOf('id="pn-busca-q"') < h.indexOf("Atrasadas"), "the field above the groups");
+    const h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    assert.doesNotMatch(h, /pn-busca/, "no field in the Tarefas do dia");
+    assert.match(text(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })), /Tarefas do dia[\s\S]*Atrasadas/);
+    // the field: «Procurar», the lupa; the X only with something written; the list only while it is in use
+    let campo = render(app._pnBuscaCampo()).html;
+    assert.match(campo, /<form class="pn-busca\s+" role="search"/);
+    assert.match(campo, /id="pn-busca-q" type="search"[^>]*placeholder="Procurar"/);
+    assert.match(campo, /aria-label="Procurar na tela: compromissos, rotinas, remédios, contas, tarefas e anotações"/);
+    assert.doesNotMatch(campo, /pn-busca-x|class="pn-achados"/);
     app._pnBusca = "h";
-    h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
-    assert.match(h, /class="pn-busca-x" aria-label="Limpar a busca"/);
-    assert.match(text(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })), /Digite parte do nome/);
-    assert.doesNotMatch(h, /Atrasadas/, "the groups give way to the search");
+    campo = render(app._pnBuscaCampo()).html;
+    assert.match(campo, /class="pn-busca tem"/);
+    assert.match(campo, /class="pn-busca-x" tabindex="-1" aria-label="Limpar a busca"/);
+    assert.doesNotMatch(campo, /class="pn-achados"/, "out of the field: the list closed, the text kept");
+    app._pnBuscaAberta = true;
+    assert.match(text(app._pnBuscaCampo()), /Escreva mais uma letra/);
+    assert.match(render(app._pnBuscaCampo()).html, /aria-expanded="true"/);
     app._pnBusca = "horta";
-    const t = text(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing }));
-    assert.match(t, /Regar a horta\s*sáb, 12 dez · Ana/);
+    assert.match(text(app._pnBuscaCampo()), /Rotinas 1 Regar a horta Ana sáb, 12 dez/);
+    assert.deepEqual(app.eventsAsked.map((x) => +x), [+at(2026, 11, 17), +at(2026, 11, 17 + 90)], "the appointments of today to 90 days ahead");
     app._pnBusca = "zzqq";
-    assert.match(text(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })), /Nada com «zzqq»/);
+    assert.match(text(app._pnBuscaCampo()), /Nada com «zzqq» na tela nem nos próximos dias/);
+  });
+  it("1.149.0: the found ones of every kind, each with when, and a tap opens its sheet", () => {
+    const app = new App();
+    app._home = {
+      ...app._home,
+      catalog: [
+        { key: "c|luz", kind: "conta", summary: "Conta de luz", next: "2026-11-20", time: "", cal: "calendar.familia", uid: "c1", value: 245.9 },
+        { key: "m|calha", kind: "manutencao", summary: "Limpar a calha", next: "2026-12-01", time: "", cal: "calendar.casa", uid: "m1", rooms: ["Quintal"] },
+        { key: "r|vit", kind: "remedio", summary: "Vitamina D", next: "2026-11-17", time: "20:00", cal: "calendar.ana", uid: "v1", who: "Ana", dose: "1" },
+      ],
+      gerencia: { ligado: true, contas: [{ id: 9, descricao: "Internet fibra", valor: 99.9, vencimento: "2026-11-20", pago: false, categoria: "Casa" }] },
+    };
+    app._pnBuscaAberta = true;
+    app._pnBusca = "dentista";
+    let v = app._pnBuscaCampo();
+    assert.match(text(v), /Compromissos 1 Dentista Pessoal \(Ana\) hoje às 18:00/);
+    click(v, /^Dentista/);
+    assert.equal(app.opened.summary, "Dentista", "an appointment: its sheet");
+    assert.equal(app._pnBuscaAberta, false, "and the list closes");
+    app._pnBuscaAberta = true;
+    app._pnBusca = "ração";
+    v = app._pnBuscaCampo();
+    assert.match(text(v), /Tarefas 1 Ração da Luna Casa · ResolvIA hoje/);
+    click(v, /^Ração da Luna/);
+    assert.deepEqual([app._sheet, app._form.key], ["todo", "t|Ração da Luna"]);
+    app._pnBuscaAberta = true;
+    app._pnBusca = "internet";
+    v = app._pnBuscaCampo();
+    assert.match(text(v), /Contas 1 Internet fibra R\$\s*99,90 · GerencIA vence sex, 20 nov/);
+    click(v, /^Internet fibra/);
+    assert.equal(app._sheet, "bill");
+    assert.deepEqual([app._form.b.source, app._form.b.id, app._form.b.title, app._form.b.due, app._form.b.sub], ["gerencia", 9, "Internet fibra", "2026-11-20", "Casa"]);
+    app._pnBuscaAberta = true;
+    app._pnBusca = "luz";
+    v = app._pnBuscaCampo();
+    assert.match(text(v), /Contas 1 Conta de luz R\$\s*245,90 · Família vence sex, 20 nov/);
+    click(v, /^Conta de luz/);
+    assert.equal(app.openedItem.key, "c|luz", "a model: its sheet (_openIndexItem)");
+    app._pnBuscaAberta = true;
+    app._pnBusca = "calha";
+    assert.match(text(app._pnBuscaCampo()), /Manutenções 1 Limpar a calha Quintal ter, 1 dez/);
+    app._pnBusca = "vitamina";
+    assert.match(text(app._pnBuscaCampo()), /Remédios 1 Vitamina D Ana · Dose: 1 hoje às 20:00/);
+    app._pnBusca = "reunião";
+    assert.match(text(app._pnBuscaCampo()), /Reunião da escola Família hoje às 19:30/);
+    // more than BUSCA_POR_GRUPO: the rest is counted
+    app._home = { ...app._home, catalog: Array.from({ length: 7 }, (_, i) => ({ key: `r|${i}`, kind: "rotina", summary: `Varrer ${i}`, next: "2026-11-18", cal: "calendar.casa", uid: `v${i}` })) };
+    app._pnBusca = "varrer";
+    assert.match(text(app._pnBuscaCampo()), /Rotinas 7[\s\S]*Varrer 4[\s\S]*e mais 2: escreva mais do nome\./);
+    assert.doesNotMatch(text(app._pnBuscaCampo()), /Varrer 5/);
+  });
+  it("1.149.0: the field: writing opens the list, the X and the Esc clear it, leaving the field closes it", () => {
+    const app = new App();
+    const ROTULO = "Procurar na tela: compromissos, rotinas, remédios, contas, tarefas e anotações";
+    fire(app._pnBuscaCampo(), ROTULO, "input", { target: { value: "tre" } });
+    assert.deepEqual([app._pnBusca, app._pnBuscaAberta], ["tre", true]);
+    const form = controls(app._pnBuscaCampo()).find((c) => c.tag === "form");
+    form.on.focusout({ currentTarget: { contains: () => true }, relatedTarget: {} });
+    assert.equal(app._pnBuscaAberta, true, "the focus on a found one: the list stays");
+    form.on.focusout({ currentTarget: { contains: () => false }, relatedTarget: null });
+    assert.equal(app._pnBuscaAberta, false, "the focus out of the field: the list closes");
+    form.on.focusin();
+    assert.equal(app._pnBuscaAberta, true, "back in the field: it opens again");
+    let prevented = 0;
+    form.on.submit({ preventDefault: () => prevented++ });
+    const lista = controls(app._pnBuscaCampo()).find((c) => c.tag === "div" && /pn-achados/.test(c.attrs));
+    lista.on.pointerdown({ preventDefault: () => prevented++ });
+    const achado = controls(app._pnBuscaCampo()).find((c) => c.tag === "button" && /class="pn-ach /.test(c.attrs));
+    achado.on.pointerdown({ preventDefault: () => prevented++ });
+    assert.equal(prevented, 3, "the Enter stays, and a tap on the list keeps the focus in the field");
+    click(app._pnBuscaCampo(), "Limpar a busca");
+    assert.equal(app._pnBusca, "");
+    app._pnBusca = "tre";
+    let stopped = 0;
+    const tecla = (key) => fire(app._pnBuscaCampo(), ROTULO, "keydown", { key, preventDefault() {}, stopPropagation: () => stopped++ });
+    tecla("a");
+    assert.equal(app._pnBusca, "tre", "another key: nothing");
+    tecla("Escape");
+    assert.deepEqual([app._pnBusca, stopped], ["", 1], "the Esc clears, and not the Esc of the Tela cheia");
+    tecla("Escape");
+    assert.equal(stopped, 1, "empty: the Esc of the Tela cheia");
+  });
+  it("1.149.0: the sheets of the MemorIA in the Procurar (Anotações): a tap opens that sheet in the Tela cheia", () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const T = (inicio, over = {}) => ({ inicio, agora: false, ontem: false, amanha: false, bloco: "Diário", bloco_id: "b1", cor: "lilas", folha_id: `f${inicio}`, titulo: "Noite", texto: "", tipo: "trecho", outros: 0, papel: "pautado", letra: "mao", ...over });
+      const folhas = [T("18:00", { agora: true, texto: "Noite\n☐ Regar a horta" }), T("07:00", { amanha: true, titulo: "Manhã", texto: "Manhã\nRegar as plantas" })];
+      class AppM extends MemoriaMixin(App) {
+        _accent() {
+          return { id: "turquesa", fill: "#3CCBDA", ink: "#0B7285" };
+        }
+        _tellParent(acao) {
+          (this.told ||= []).push(acao);
+        }
+      }
+      const app = new AppM();
+      app._app_ = { memoria_on: true };
+      app._memo = { ligado: true, encontrado: true, erro: null, trechos: folhas };
+      app._full = true;
+      app._pnBuscaAberta = true;
+      app._pnBusca = "regar";
+      const v = app._pnBuscaCampo();
+      assert.match(text(v), /Anotações 2 Noite Diário · Regar a horta agora Manhã Diário · Regar as plantas amanhã às 07:00/);
+      // a next sheet: open, also outside its time, picked as the › does
+      click(v, /^Manhã/);
+      assert.equal(app._memoForce, true);
+      assert.equal(app._memoPick, memoKey(folhas[1]));
+      assert.match(text(app._renderMemoriaPanel(true)), /amanhã 07:00[\s\S]*Regar as plantas/);
+      mock.timers.tick(MEMO_BACK_MS);
+      assert.deepEqual([app._memoPick, app._memoForce], [null, false], "back to the one of now by itself");
+      // the one of now: the sheet of now, no pick; inside the CorrerIA with its Conversa open, the Conversa closes first
+      app._embedChat = true;
+      app._conv = { aberta: true };
+      app._pnBuscaAberta = true;
+      click(app._pnBuscaCampo(), /^Noite/);
+      assert.deepEqual(app.told, ["conversa"]);
+      assert.deepEqual([app._memoForce, app._memoPick], [true, null]);
+      assert.equal(app._pnAbreFolha(null), false);
+      assert.equal(app._pnAbreFolha(T("09:00", { bloco_id: "outro" })), false, "a sheet that is not there any more");
+      // the MemorIA off: no Anotações
+      app._app_ = {};
+      app._pnBuscaAberta = true;
+      assert.doesNotMatch(text(app._pnBuscaCampo()), /Anotações/);
+    } finally {
+      mock.timers.reset();
+    }
   });
   it("Acontecendo agora: big, with the live dot and how much of the appointment went by (1.97.0)", () => {
     const h = render(view()).html;

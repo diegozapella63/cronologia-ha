@@ -9,15 +9,16 @@ import { html, nothing, unsafeSVG, css, repeat } from "../vendor/lit-all.min.js"
 import { ICONS } from "./icons.js";
 import { PERIODS, periodInfo, periodOfHour, periodPassed, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { atSameStart } from "./events.js";
-import { PALETTE, colorById, colorVars, plural, hm, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort, WEEKDAYS_SHORT } from "./util.js";
+import { PALETTE, colorById, colorVars, plural, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort, WEEKDAYS_SHORT } from "./util.js";
 import { routineSub, partLeft, placeText } from "./models.js";
 import { TODO_COLOR } from "./tasks.js";
+import { memoKey } from "./memoria-card.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
 const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
 const LONG = 12 * 3600000;
-const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench", conta: "receipt" };
+const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench", conta: "receipt", anotacao: "notebook-pen" };
 
 /**
  * 1.135.0: the sizes of the Tela cheia set by the dividers, on this device: {three: [fr, fr, fr], two: [fr, fr], esquerda:
@@ -91,6 +92,96 @@ export function quandoBusca(x, now) {
   if (d === 1) return `amanhã${at}`;
   const day = fromYmd(x.when);
   return `${WEEKDAYS_SHORT[day.getDay()]}, ${dateShort(day, now)}${at}`;
+}
+/**
+ * 1.149.0 (o dono, com o print do alto da Tela cheia: "colocar ao lado do pedir algo o buscar, ele deve buscar na tela
+ * inteira o que digitado, dai sai o buscar dali onde está"): the search of the top of the panel, over everything the panel
+ * shows and what is to come: the appointments (A seguir, Depois and the next days, the next one of each: a weekly one
+ * once), and what buscaTarefas finds (rotinas, remédios, manutenções, contas, the tasks of the ResolvIA), plus the bills
+ * of the GerencIA not paid and (the owner: "pode considerar do memoria") the sheets of the MemorIA this app already has
+ * (their title, block and text). ix: {catalog, todos, events, gerencia, memo: the trechos}. Grouped by kind, in
+ * BUSCA_GRUPOS order, the nearest first, up to porGrupo in each: {grupos: [{kind, nome, lista, total}], total}, or null
+ * (less than 2 letters).
+ */
+export const BUSCA_GRUPOS = [
+  ["evento", "Compromissos"],
+  ["remedio", "Remédios"],
+  ["rotina", "Rotinas"],
+  ["manutencao", "Manutenções"],
+  ["conta", "Contas"],
+  ["tarefa", "Tarefas"],
+  ["anotacao", "Anotações"],
+];
+export const BUSCA_POR_GRUPO = 5;
+/** How far ahead the search of the top looks for appointments (days). */
+export const BUSCA_DIAS = 90;
+export function buscaPainel(ix, q, now = new Date(), porGrupo = BUSCA_POR_GRUPO) {
+  const base = buscaTarefas(ix, q, Infinity);
+  if (!base) return null;
+  const f = foldText(String(q || "")).trim();
+  const out = base.lista.slice();
+  const today = startOfDay(now);
+  const prox = new Map();
+  for (const e of (ix && ix.events) || []) {
+    // only the appointments (the models, the tasks and the bills come from the catalog), from now on
+    if (e.kind || e.todo || e.gerencia || e.movedDone || e.afterDue || e.awayBack || !(e.end > now)) continue;
+    if (!foldText(`${e.summary || ""} ${e.location || ""}`).includes(f)) continue;
+    const id = `${e.cal}|${e.uid || e.summary}`;
+    const old = prox.get(id);
+    if (old && old.ref.start <= e.start) continue;
+    const dia = e.start < today ? today : startOfDay(e.start);
+    const it = { kind: "evento", ref: e, when: ymd(dia), time: e.allDay || e.start < today ? "" : hm(e.start), agora: e.start <= now };
+    if (old) out.splice(out.indexOf(old), 1);
+    prox.set(id, it);
+    out.push(it);
+  }
+  for (const c of (ix && ix.gerencia && ix.gerencia.contas) || []) {
+    if (c.pago || !foldText(c.descricao).includes(f)) continue;
+    out.push({ kind: "conta", ref: { summary: c.descricao, key: `gerencia|${c.id}`, value: c.valor }, gerencia: c, when: c.vencimento || "", time: "", late: !!c.atrasada });
+  }
+  // the sheets of the MemorIA (now and the next times, today or tomorrow): the line of the text where it is
+  for (const t of (ix && ix.memo) || []) {
+    if (!t || !foldText(`${t.titulo || ""} ${t.bloco || ""} ${t.texto || ""}`).includes(f)) continue;
+    const nome = String(t.titulo || t.bloco || "Folha");
+    const linha = String(t.texto || "").split("\n").map(semMarcas).find((l) => l && foldText(l).includes(f) && foldText(l) !== foldText(nome)) || "";
+    out.push({ kind: "anotacao", ref: { summary: nome, key: `memo|${t.bloco_id}|${t.inicio}|${t.amanha ? 1 : 0}`, bloco: t.bloco || "", linha, cor: t.cor, trecho: t }, when: ymd(t.amanha ? addDays(today, 1) : today), time: String(t.inicio || ""), agora: !!t.agora });
+  }
+  const ordem = (a, b) => Number(!!b.agora) - Number(!!a.agora) || (a.when || "9999").localeCompare(b.when || "9999") || a.time.localeCompare(b.time) || String(a.ref.summary).localeCompare(String(b.ref.summary), "pt-BR");
+  const grupos = BUSCA_GRUPOS.map(([kind, nome]) => {
+    const todos = out.filter((x) => x.kind === kind).sort(ordem);
+    return { kind, nome, lista: todos.slice(0, porGrupo), total: todos.length };
+  }).filter((g) => g.total);
+  return { grupos, total: out.length };
+}
+
+/** A line of a sheet of the MemorIA as it is read: without the box of the checklist and the marks of the format. */
+const semMarcas = (l) =>
+  String(l || "")
+    .replace(/^\s*(☐|☑|\[ \]|\[[xX]\])\s*/, "")
+    .replace(/\*\*|\+\+/g, "")
+    .replace(/\{[a-z]+:([^{}\n]+)\}/g, "$1")
+    .trim();
+
+/** When a found one of the top is: an appointment going on now says until when; the rest, as quandoBusca. */
+export function quandoPainel(x, now) {
+  // a sheet of the MemorIA: the one of now (until when it holds), or the time it starts, today or tomorrow
+  if (x.kind === "anotacao") {
+    const t = x.ref.trecho || {};
+    if (x.agora) return t.fim ? `agora, até ${t.fim}` : "agora";
+    return quandoBusca(x, now);
+  }
+  if (x.kind === "evento" && x.agora) {
+    const e = x.ref;
+    if (!e.allDay && e.end - e.start < LONG) return `agora, até ${hm(e.end)}`;
+    const last = startOfDay(new Date(e.end - 1));
+    return dayDiff(last, now) >= 1 ? `até ${dateShort(last, now)}` : "hoje";
+  }
+  if (x.kind === "conta" && x.when) {
+    const d = dayDiff(fromYmd(x.when), now);
+    if (x.late || d < 0) return d === -1 ? "venceu ontem" : d < 0 ? `venceu há ${-d} dias` : "venceu";
+    return d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : `vence ${quandoBusca(x, now)}`;
+  }
+  return quandoBusca(x, now);
 }
 const KIND_NAME = { evento: ["compromisso", "compromissos"], remedio: ["remédio", "remédios"], rotina: ["rotina", "rotinas"], tarefa: ["tarefa", "tarefas"], manutencao: ["manutenção", "manutenções"] };
 // where each part of the day ends (the night: midnight, or 05:00 in the small hours)
@@ -767,50 +858,113 @@ export const PainelMixin = (Base) =>
       const routine = [p.late, p.groups.manha, p.groups.tarde, p.groups.noite, p.groups.dia].some((l) => l.some((x) => x.kind === "rotina"));
       const grp = (ic, label, right = "", cls = "") => html`<div class="pn-grp ${cls}">${icon(ic)}<span>${label}</span>${right ? html`<small>${right}</small>` : nothing}</div>`;
       const rows = (list, late = false) => repeat(list, (x) => this._pnKey(x), (x) => this._pnLine(x, now, { late }));
-      // 1.144.0 (o dono, com o print das Tarefas do dia: "coloca o buscar por padrão no topo da tela, acima do 25%, 50%"):
-      // o campo sempre à vista, logo abaixo do título; com algo escrito, os achados no lugar dos grupos
-      const busca = !!String(this._pnBusca || "").trim();
-      return html`<div class="panel pn-tasks ${p.late.length && !busca ? "alert" : ""}" id="tarefas-do-dia">
+      // 1.149.0: o Procurar saiu daqui e foi para o alto do painel, ao lado do Pedir algo (_pnBuscaCampo)
+      return html`<div class="panel pn-tasks ${p.late.length ? "alert" : ""}" id="tarefas-do-dia">
         ${this._panelHead("list-checks", "ok", "Tarefas do dia", open ? `${open} para fazer` : "tudo feito")}
-        ${this._pnBuscaCampo()}
-        ${busca ? this._pnBuscaCorpo(now) : this._pnTasksBody(p, now, parts, open, routine, grp, rows)}
+        ${this._pnTasksBody(p, now, parts, open, routine, grp, rows)}
       </div>`;
     }
 
-    /** The search of Tarefas do dia: the field, with the X (only with something written) that clears it. */
+    /**
+     * 1.149.0 (o dono: "colocar ao lado do pedir algo o buscar, ele deve buscar na tela inteira o que digitado, dai sai o
+     * buscar dali onde está"; "pode seguir"): the search of the top of the panel, always right after the clock (with the
+     * Pedir algo, between the two). With something written (and the field in use), the found ones open under it, over the
+     * panel (_pnAchados); the X (only with something written) and the Esc clear it.
+     */
     _pnBuscaCampo() {
       const q = String(this._pnBusca || "");
-      return html`<form class="pn-busca" role="search" @submit=${(e) => e.preventDefault()}>
+      const aberta = !!this._pnBuscaAberta && !!q.trim();
+      return html`<form class="pn-busca ${q ? "tem" : ""}" role="search" @submit=${(e) => e.preventDefault()}
+          @focusin=${() => (this._pnBuscaAberta = true)}
+          @focusout=${(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) this._pnBuscaAberta = false;
+          }}>
           ${icon("search")}
-          <input id="pn-busca-q" type="search" .value=${q} placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar tarefa, rotina ou remédio"
-            @input=${(e) => (this._pnBusca = e.target.value)}
+          <input id="pn-busca-q" type="search" .value=${q} placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar na tela: compromissos, rotinas, remédios, contas, tarefas e anotações"
+            aria-expanded=${aberta ? "true" : "false"} aria-controls="pn-achados"
+            @input=${(e) => {
+              this._pnBusca = e.target.value;
+              this._pnBuscaAberta = true;
+            }}
             @keydown=${(e) => {
               if (e.key !== "Escape" || !q) return;
               e.preventDefault();
               e.stopPropagation(); // not the Esc of the Tela cheia
               this._pnBusca = "";
             }} />
-          ${q ? html`<button type="button" class="pn-busca-x" aria-label="Limpar a busca" @click=${() => (this._pnBusca = "")}>${icon("x")}</button>` : nothing}
+          ${q ? html`<button type="button" class="pn-busca-x" tabindex="-1" aria-label="Limpar a busca" @click=${() => (this._pnBusca = "")}>${icon("x")}</button>` : nothing}
+          ${aberta ? this._pnAchados(new Date(this._now)) : nothing}
         </form>`;
     }
 
-    _pnBuscaCorpo(now) {
-      const r = buscaTarefas({ catalog: this._ix().catalog, todos: this._todos() }, this._pnBusca); // the tasks of the lists this person sees
+    /**
+     * 1.149.0 (o dono: "pode considerar do memoria"): a sheet of the MemorIA found by the Procurar opens in the Tela cheia,
+     * also outside its time, the way the Anotações button opens it (_memoAbrir); a next one is picked as the ‹ › do
+     * (_memoPick), and both go back to the one of now by themselves after the Voltar para a folha de agora. Inside the
+     * CorrerIA with its Conversa open, the Conversa closes first (the sheet takes its place back). false: no such sheet now.
+     */
+    _pnAbreFolha(t) {
+      const list = (this._memo && this._memo.trechos) || [];
+      const at = t ? list.findIndex((x) => memoKey(x) === memoKey(t)) : -1;
+      if (at < 0) return false;
+      if (this._embedChat && this._conv && this._conv.aberta) this._tellParent("conversa");
+      this._memoAbrir(true);
+      if (at > 0) {
+        this._memoPick = memoKey(list[at]);
+        clearTimeout(this._memoBack);
+        this._memoBack = setTimeout(() => ((this._memoPick = null), this._memoTop()), this._memoBackMs());
+        this._memoTop();
+      }
+      return true;
+    }
+
+    /** The found ones, by kind (Compromissos, Remédios, Rotinas, Manutenções, Contas, Tarefas, Anotações), each with when. */
+    _pnAchados(now) {
+      const today = startOfDay(now);
+      const ix = this._ix();
+      // the appointments: from today to BUSCA_DIAS ahead (the window loads once, like the Lista of the Calendário)
+      const events = this._events(today, addDays(today, BUSCA_DIAS));
+      const memo = this._memoTem && this._memoTem() ? this._memo.trechos : [];
+      const r = buscaPainel({ catalog: ix.catalog, todos: this._todos(), events, gerencia: ix.gerencia, memo }, this._pnBusca, now);
+      const keep = (e) => e.preventDefault(); // the field keeps the focus (the list stays) until the tap opens the sheet
       const line = (x) => {
         const it = x.ref;
-        const sub = [quandoBusca(x, now), x.kind === "tarefa" ? it.listName : it.who, x.kind === "tarefa" ? "ResolvIA" : ""].filter(Boolean).join(" · ");
-        const open = () => (x.kind === "tarefa" ? this._openSheet("todo", { key: it.key }) : this._openIndexItem(it));
-        return html`<div class="pn-line ${x.kind} ${x.late ? "late" : ""}" style=${colorVars(this._pnColor(x), this._dark)}>
+        const cal = x.kind === "evento" || x.kind === "conta" ? this._cal(it.cal) : null;
+        const onde =
+          x.kind === "evento" ? [cal && cal.name, it.location]
+          : x.kind === "tarefa" ? [it.listName, "ResolvIA"]
+          : x.kind === "conta" ? [it.value != null ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(it.value) : "", x.gerencia ? "GerencIA" : cal && cal.name]
+          : x.kind === "manutencao" ? [placeText(it)]
+          : x.kind === "anotacao" ? [it.bloco !== it.summary ? it.bloco : "", it.linha]
+          : [it.who, x.kind === "remedio" && it.dose ? `Dose: ${it.dose}` : ""];
+        const open = () => {
+          this._pnBuscaAberta = false;
+          if (x.kind === "evento") return this._openEvent(it);
+          if (x.kind === "tarefa") return this._openSheet("todo", { key: it.key });
+          if (x.kind === "anotacao") return this._pnAbreFolha(it.trecho);
+          if (x.gerencia) {
+            const c = x.gerencia;
+            return this._openSheet("bill", { b: { id: c.id, source: "gerencia", title: c.descricao, value: c.valor, due: c.vencimento, paid: !!c.pago, overdue: !!c.atrasada, sub: c.categoria || "", c } });
+          }
+          return this._openIndexItem(it);
+        };
+        const cor = x.gerencia ? colorById("ouro") : x.kind === "anotacao" ? this._memoColor(it.cor) : this._pnColor(x);
+        return html`<button type="button" class="pn-ach ${x.late ? "late" : ""} ${x.agora ? "agora" : ""}" role="option" style=${colorVars(cor, this._dark)} @pointerdown=${keep} @click=${open}>
           <span class="pn-ic" aria-hidden="true">${icon(KIND_IC[x.kind] || "calendar")}</span>
-          <button class="pn-tx" @click=${open}><b>${it.summary}</b><small>${sub}</small></button>
-          ${icon("chevron-right")}
-        </div>`;
+          <span class="pn-ach-tx"><b>${it.summary}</b>${onde.filter(Boolean).length ? html`<small>${onde.filter(Boolean).join(" · ")}</small>` : nothing}</span>
+          <span class="pn-ach-q">${quandoPainel(x, now)}</span>
+        </button>`;
       };
-      return html`${!r
-          ? html`<p class="empty-line pn-busca-dica">Digite parte do nome: acha também as de outros dias.</p>`
-          : r.lista.length
-            ? html`${repeat(r.lista, (x) => x.ref.key || `${x.ref.cal}|${x.ref.uid}`, line)}${r.total > r.lista.length ? html`<p class="empty-line">e mais ${r.total - r.lista.length}: escreva mais do nome.</p>` : nothing}`
-            : html`<p class="empty-line">Nada com «${this._pnBusca.trim()}».</p>`}`;
+      const corpo = !r
+        ? html`<p class="pn-ach-dica">Escreva mais uma letra: acha compromissos, rotinas, remédios, contas, tarefas e anotações, também dos próximos dias.</p>`
+        : !r.grupos.length
+          ? html`<p class="pn-ach-dica">Nada com «${this._pnBusca.trim()}» na tela nem nos próximos dias.</p>`
+          : r.grupos.map(
+              (g) => html`<div class="pn-ach-grp" role="presentation">${icon(KIND_IC[g.kind] || "calendar")}<span>${g.nome}</span><small>${g.total}</small></div>
+                ${repeat(g.lista, (x) => `${x.kind}|${x.ref.key || `${x.ref.cal}|${x.ref.uid}`}`, line)}
+                ${g.total > g.lista.length ? html`<p class="pn-ach-mais">e mais ${g.total - g.lista.length}: escreva mais do nome.</p>` : nothing}`,
+            );
+      return html`<div class="pn-achados" id="pn-achados" role="listbox" aria-label="Achados" @pointerdown=${keep}>${corpo}</div>`;
     }
 
     _pnTasksBody(p, now, parts, open, routine, grp, rows) {
@@ -991,7 +1145,7 @@ export const painelStyles = css`
   .painel > .brand-head .pn-pedir {
     order: 4;
     flex: 0 1 460px;
-    min-width: 240px;
+    min-width: 200px;
     position: relative;
     display: flex;
     align-items: center;
@@ -1046,12 +1200,14 @@ export const painelStyles = css`
       transform: rotate(360deg);
     }
   }
+  /* 1.149.0: com o Procurar ao lado, o Pedir algo pode ficar estreito: a resposta tem pelo menos 420 px (cresce para a esquerda) */
   .pn-resp {
     position: absolute;
     top: calc(100% + 8px);
-    left: 0;
     right: 0;
     z-index: 20;
+    box-sizing: border-box;
+    width: max(100%, 420px);
     padding: 12px 14px;
     border: 1px solid var(--rv-line);
     border-radius: 16px;
@@ -1805,14 +1961,16 @@ export const painelStyles = css`
   }
   /* 1.127.0: the search of Tarefas do dia, the found ones (a tap opens the sheet); 1.144.0: the field always in sight */
   /* 1.146.0 («Toda busca igual»): o fundo cinza, a borda e os cantos do Procurar das Configurações */
+  /* 1.149.0: no alto do painel, ao lado do Pedir algo (a mesma altura), e os achados embaixo dele, por cima do painel */
   .pn-busca {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
     box-sizing: border-box;
-    height: 50px;
-    margin: 4px 0 8px;
-    padding: 0 6px 0 14px;
+    height: 46px;
+    margin: 0;
+    padding: 0 4px 0 14px;
     border: 1px solid var(--rv-line-strong);
     border-radius: 12px;
     background: var(--rv-surface-2);
@@ -1857,6 +2015,128 @@ export const painelStyles = css`
   .pn-busca-x .i {
     width: 18px;
     height: 18px;
+  }
+  /* sempre logo depois do relógio (a mesma ordem 4 do Pedir algo, antes dele no HTML) */
+  .painel > .brand-head .pn-busca {
+    order: 4;
+    flex: 0 1 320px;
+    min-width: 200px;
+  }
+  /* escrevendo (ou com algo escrito), o Procurar cresce e o Pedir algo cede */
+  .painel > .brand-head .pn-busca:focus-within,
+  .painel > .brand-head .pn-busca.tem {
+    flex-basis: 400px;
+  }
+  .pn-achados {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: -1px;
+    z-index: 20;
+    box-sizing: border-box;
+    width: max(calc(100% + 2px), 520px);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
+    border: 1px solid var(--rv-line);
+    border-radius: 16px;
+    background: var(--rv-surface);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  }
+  .pn-ach-grp {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 10px 4px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--rv-muted);
+  }
+  .pn-ach-grp:not(:first-child) {
+    margin-top: 4px;
+    border-top: 1px solid var(--rv-line);
+    padding-top: 12px;
+  }
+  .pn-ach-grp .i {
+    width: 16px;
+    height: 16px;
+  }
+  .pn-ach-grp small {
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .pn-ach {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--rv-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .pn-ach > .pn-ic {
+    width: 36px;
+    height: 36px;
+  }
+  .pn-ach-tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pn-ach-tx b,
+  .pn-ach-tx small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pn-ach-tx b {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .pn-ach-tx small {
+    font-size: 13px;
+    color: var(--rv-muted);
+  }
+  /* o quando de cada um, à direita */
+  .pn-ach-q {
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--rv-surface-2);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pn-ach.agora .pn-ach-q {
+    background: var(--cs);
+    color: var(--ci);
+  }
+  .pn-ach.late .pn-ach-q {
+    background: var(--rv-late-soft);
+    color: var(--rv-late);
+  }
+  .pn-ach-dica,
+  .pn-ach-mais {
+    margin: 6px 10px 8px;
+    font-size: 14px;
+    color: var(--rv-muted);
+  }
+  .pn-ach-mais {
+    margin-top: 2px;
+    font-size: 13px;
   }
   .pn-tasks .pn-line > .i:last-child {
     flex: none;
@@ -2041,14 +2321,56 @@ export const painelStyles = css`
     background: var(--rv-accent);
     color: var(--rv-on-accent);
   }
-  @media (max-width: 1099px) {
-    .painel > .brand-head .full-btn {
+  /* 1.149.0 (o dono: "somente acima de 1280, abaixo você tira o label e deixa somente os botões sem label"): os botões do
+     alto com o nome só acima de 1280 px (antes, a partir de 1100 px); até lá, só o ícone, com o nome no title */
+  @media (max-width: 1280px) {
+    .painel > .brand-head .full-btn,
+    .painel > .brand-head .full-btn.conv {
       width: 44px;
       padding: 0;
       justify-content: center;
     }
     .painel > .brand-head .full-btn .top-lbl {
       display: none;
+    }
+  }
+  /* com o Procurar e o Pedir algo lado a lado, o nome a partir de 1400 px: com o nome, abaixo disso, os dois campos ficavam
+     com menos de 240 px; a partir dele, os dois com 240 px ou mais */
+  @media (min-width: 1281px) and (max-width: 1399px) {
+    .painel > .brand-head:has(.pn-pedir) .full-btn {
+      width: 44px;
+      padding: 0;
+      justify-content: center;
+    }
+    .painel > .brand-head:has(.pn-pedir) .full-btn .top-lbl {
+      display: none;
+    }
+  }
+  @media (min-width: 1400px) {
+    .painel > .brand-head:has(.pn-pedir) .pn-busca,
+    .painel > .brand-head .pn-pedir {
+      min-width: 240px;
+    }
+  }
+  /* abaixo de 1100 px (só dentro do CorrerIA), os dois campos numa segunda linha, metade cada um */
+  @media (max-width: 1099px) {
+    .painel > .brand-head:has(.pn-busca) {
+      flex-wrap: wrap;
+      row-gap: 10px;
+    }
+    .painel > .brand-head:has(.pn-busca)::after {
+      content: "";
+      order: 6;
+      flex-basis: 100%;
+      height: 0;
+    }
+    .painel > .brand-head .pn-busca,
+    .painel > .brand-head .pn-busca:focus-within,
+    .painel > .brand-head .pn-busca.tem,
+    .painel > .brand-head .pn-pedir {
+      order: 7;
+      flex: 1 1 0;
+      min-width: 0;
     }
   }
 `;

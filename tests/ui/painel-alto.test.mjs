@@ -1,7 +1,8 @@
 // 1.139.1 (o dono, com o print do painel na Tela cheia do CorrerIA: "o modo full screen mostra scrolls muito feios e o pedir
 // algo deve ficar lá na direita, depois da hora e antes do conversar"; "colocar ao lado da hora a temperatura atual";
 // "colocar um relógio na hora de ícone"): o alto do painel na ordem título, relógio, Pedir algo, Conversar e Sair; as listas
-// sem a barra de rolagem à vista; o relógio com o ícone e a temperatura do weather.* do Home Assistant.
+// sem a barra de rolagem à vista; o relógio com o ícone e a temperatura do weather.* do Home Assistant. 1.149.0: o Procurar
+// logo depois do relógio, e os botões com o nome só acima de 1280 px.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,15 +12,41 @@ const app = readFileSync(new URL("../../frontend/src/cronologia-app.js", import.
 const ordem = (sel) => Number((painel.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{\\s*order: (\\d+);")) || [])[1]);
 
 describe("o alto do painel na Tela cheia", () => {
-  it("a ordem: o relógio, o Pedir algo e os botões (Conversar, Sair)", () => {
+  it("a ordem: o relógio, o Procurar, o Pedir algo e os botões (Conversar, Sair)", () => {
     const relogio = ordem(".painel > .brand-head .full-clock");
+    const busca = ordem(".painel > .brand-head .pn-busca");
     const pedir = ordem(".painel > .brand-head .pn-pedir");
     const botoes = ordem(".painel > .brand-head .full-btn");
-    assert.ok(relogio < pedir && pedir < botoes, `${relogio} < ${pedir} < ${botoes}`);
+    // 1.149.0 (o dono: "colocar ao lado do pedir algo o buscar"; "pode seguir" a deixar sempre logo depois do relógio): o
+    // Procurar com a ordem do Pedir algo, antes dele no HTML
+    assert.ok(relogio < busca && busca === pedir && pedir < botoes, `${relogio} < ${busca} = ${pedir} < ${botoes}`);
+    assert.doesNotMatch(painel, /\.pn-busca\.antes/, "sem o Pedir algo, o Procurar não vai mais para antes do relógio");
     // 1.140.0: as Anotações do MemorIA entre o Pedir algo e o Conversar
-    assert.match(app, /\$\{h1\}\$\{on \? this\._fullClock\(\) : nothing\}\$\{pedir\}\$\{memo\}\$\{chat\}/, "no HTML também, depois do relógio");
-    assert.match(app, /this\._fullClock\(\) : nothing\}\$\{on \? this\._renderMemoBtn\(\) : nothing\}<button class="full-btn"/, "fora do CorrerIA, antes do Sair");
+    assert.match(app, /\$\{h1\}\$\{on \? this\._fullClock\(\) : nothing\}\$\{on \? this\._pnBuscaCampo\(\) : nothing\}\$\{pedir\}\$\{memo\}\$\{chat\}/, "no HTML também, depois do relógio");
+    assert.match(app, /this\._fullClock\(\) : nothing\}\$\{on \? this\._pnBuscaCampo\(\) : nothing\}\$\{on \? this\._renderMemoBtn\(\) : nothing\}<button class="full-btn"/, "fora do CorrerIA, o Procurar depois do relógio e as Anotações antes do Sair");
     assert.match(painel, /\.full-btn\.memo-btn \{\s*background: var\(--rv-accent-soft\);/, "com o fundo do Conversar");
+  });
+  it("1.149.0: os botões do alto com o nome só acima de 1280 px; com o Procurar e o Pedir algo, a partir de 1400 px", () => {
+    // o dono: "somente acima de 1280, abaixo você tira o label e deixa somente os botões sem label"
+    const bloco = (q) => {
+      const i = painel.indexOf(`@media ${q} {`);
+      assert.ok(i >= 0, q);
+      return painel.slice(i, painel.indexOf("\n  }\n", i));
+    };
+    const ate1280 = bloco("(max-width: 1280px)");
+    // o Conversar (.full-btn.conv, com o width: auto dele) também: antes, abaixo de 1100 px, ficava com 22 px
+    assert.match(ate1280, /\.painel > \.brand-head \.full-btn,\s*\.painel > \.brand-head \.full-btn\.conv \{\s*width: 44px;\s*padding: 0;/);
+    assert.match(ate1280, /\.painel > \.brand-head \.full-btn \.top-lbl \{\s*display: none;/);
+    assert.doesNotMatch(painel, /@media \(max-width: 1099px\) \{\s*\.painel > \.brand-head \.full-btn \{/, "o limite de antes (1100 px) saiu");
+    // com o Pedir algo, os dois campos com 240 px ou mais com o nome nos botões: medido na prévia, a partir de 1400 px
+    const meio = bloco("(min-width: 1281px) and (max-width: 1399px)");
+    assert.match(meio, /\.painel > \.brand-head:has\(\.pn-pedir\) \.full-btn \.top-lbl \{\s*display: none;/);
+    assert.match(bloco("(min-width: 1400px)"), /\.pn-busca,\s*\.painel > \.brand-head \.pn-pedir \{\s*min-width: 240px;/);
+  });
+  it("1.149.0: o Procurar saiu das Tarefas do dia", () => {
+    const tarefas = painel.slice(painel.indexOf("    _pnTasks(p, now) {"), painel.indexOf("    _pnBuscaCampo() {"));
+    assert.doesNotMatch(tarefas, /_pnBuscaCampo\(|_pnBuscaCorpo/);
+    assert.doesNotMatch(painel, /_pnBuscaCorpo/);
   });
   it("as listas do painel rolam sem a barra à vista", () => {
     assert.match(painel, /\.painel \*::-webkit-scrollbar \{\s*display: none;/);

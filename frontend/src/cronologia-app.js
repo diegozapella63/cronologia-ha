@@ -212,6 +212,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     _blocos: { state: true },
     _pedido: { state: true },
     _pnBusca: { state: true },
+    _pnBuscaAberta: { state: true },
     api: { attribute: false },
     env: { attribute: false },
     _ready: { state: true },
@@ -2358,11 +2359,14 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       const pedir = EMBED_CHAT && on && c.pedir ? this._renderPedir() : nothing;
       // 1.140.0: the Anotações of the MemorIA, before the Conversar (with it open, the button closes it and shows the sheet)
       const memo = on ? this._renderMemoBtn(!!(EMBED_CHAT && c.aberta), () => tell("conversa")) : nothing;
-      return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${pedir}${memo}${chat}</div>`;
+      // 1.149.0 (o dono: "colocar ao lado do pedir algo o buscar"; "pode seguir"): o Procurar sempre logo depois do relógio
+      // (com o Pedir algo, entre os dois)
+      return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${on ? this._pnBuscaCampo() : nothing}${pedir}${memo}${chat}</div>`;
     }
     const label = on ? "Sair da tela cheia" : "Tela cheia";
     // 1.94.0: in the Tela cheia, the clock, big (for the TV); 1.140.0: the Anotações of the MemorIA before the Sair
-    return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${on ? this._renderMemoBtn() : nothing}<button class="full-btn" @click=${() => this._setFull(!on)} aria-label=${label} title=${label}>${icon(on ? "minimize" : "maximize")}${on ? html`<span class="top-lbl">${label}</span>` : nothing}</button></div>`;
+    // 1.149.0: o Procurar da tela inteira logo depois do relógio, como dentro do CorrerIA
+    return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${on ? this._pnBuscaCampo() : nothing}${on ? this._renderMemoBtn() : nothing}<button class="full-btn" @click=${() => this._setFull(!on)} aria-label=${label} title=${label}>${icon(on ? "minimize" : "maximize")}${on ? html`<span class="top-lbl">${label}</span>` : nothing}</button></div>`;
   }
 
   /**

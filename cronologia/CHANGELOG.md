@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.149.0
+
+- Na **Tela cheia**, o **Procurar** saiu das **Tarefas do dia** e foi para o alto do painel, logo depois do relógio. Dentro do CorrerIA, fica entre o relógio e o **Pedir algo**.
+- Ele procura em tudo o que a tela mostra e no que vem pela frente: os compromissos dos próximos 90 dias, os remédios, as rotinas, as manutenções, as contas (também as do GerencIA), as tarefas do ResolvIA e as folhas do MemorIA.
+- Os achados abrem embaixo do campo, por tipo, até 5 de cada, com quando é cada um. Um toque abre a ficha; numa folha do MemorIA, abre aquela folha na Tela cheia, também fora do horário dela.
+- No alto da Tela cheia, os botões (**Anotações**, **Conversar**, **Sair da tela cheia**) mostram o nome só acima de 1280 px; com o **Procurar** e o **Pedir algo** lado a lado, a partir de 1400 px. Abaixo disso, só o ícone.
+
 ## 1.148.0
 
 - Na **Tela cheia** dentro do CorrerIA (1.84.0 ou mais novo), o **Acontecendo agora** pode ir para um bloco só dele, separado do **A seguir**. O bloco aparece só quando há algo acontecendo. Sem ele num bloco, o A seguir continua com o Acontecendo agora em cima, como antes.
