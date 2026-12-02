@@ -65,7 +65,8 @@ async function cadaControle(app, onde, abre) {
     app._sair = false;
     app._form = null;
     await abre();
-    return controls(app.render()).filter((c) => Object.keys(c.on).length);
+    // só os controles da janela (os da tela de trás, o app-telas.test.mjs aperta)
+    return controls(app._renderSheet()).filter((c) => Object.keys(c.on).length);
   };
   const total = (await ver()).length;
   for (let i = 0; i < total; i++) {
@@ -149,7 +150,7 @@ describe("the sheets and steps the other screen tests do not open", () => {
       quebrados.push(...r.quebrados);
     }
     await espera(300);
-    assert.ok(total > 60, `many controls (${total})`);
+    assert.ok(total > 50, `many controls (${total})`);
     assert.deepEqual(quebrados, [], "no control breaks the app");
   });
 });
