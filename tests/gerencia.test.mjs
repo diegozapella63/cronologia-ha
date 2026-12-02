@@ -137,3 +137,44 @@ describe("Gerencia", () => {
     assert.equal(f.mock.callCount(), 1);
   });
 });
+
+describe("Gerencia: the clock and the default", () => {
+  it("start: at once, then every minute while someone has the app open, every 10 minutes otherwise", async () => {
+    mock.timers.enable({ apis: ["setInterval", "Date"], now: at(2026, 11, 2, 14).getTime() });
+    const { g } = make();
+    let lidas = 0;
+    g.refresh = async () => {
+      lidas++;
+      if (lidas === 2) throw new Error("sem resposta"); // a failure waits for the next turn
+    };
+    let aberto = true;
+    g.start(() => aberto);
+    assert.equal(lidas, 1, "at once");
+    mock.timers.tick(45000);
+    assert.equal(lidas, 1);
+    mock.timers.tick(15000);
+    assert.equal(lidas, 2, "a minute later, with the app open");
+    aberto = false;
+    mock.timers.tick(5 * 60000);
+    assert.equal(lidas, 2, "closed: every 10 minutes");
+    mock.timers.tick(5 * 60000);
+    assert.equal(lidas, 3);
+    clearInterval(g.timer);
+  });
+
+  it("without the switch (enabled), the integration counts as on: the requests go", async () => {
+    writeInfo({ url: "http://gerencia:8099", chave: "k" });
+    const g = new Gerencia({ shareDir: share, log: makeLog(), onChange: () => {} });
+    const pedidos = [];
+    mock.method(globalThis, "fetch", async (url) => (pedidos.push(url), reply(200, { ok: true })));
+    assert.deepEqual(await g.request("GET", "/api/integracao/contas"), { ok: true });
+    assert.deepEqual(pedidos, ["http://gerencia:8099/api/integracao/contas"]);
+  });
+
+  it("an answer that is not JSON counts as empty; the error says the status", async () => {
+    writeInfo({ url: "http://gerencia:8099", chave: "k" });
+    const { g } = make();
+    mock.method(globalThis, "fetch", async () => ({ ok: false, status: 500, json: async () => { throw new Error("html"); } }));
+    await assert.rejects(g.request("GET", "/x"), /O GerencIA respondeu 500/);
+  });
+});
