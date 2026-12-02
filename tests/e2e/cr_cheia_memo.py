@@ -284,6 +284,18 @@ async def main():
         await tp.screenshot(path=f"{SP}/shots/crcheiamemo-tempo.png")
         await A.evaluate("postMessage({blocos: null}, location.origin)"); await A.wait_for_timeout(300)
         check(await a.locator("#quadro-meio").count() == 0, "o Quadro desligado no CorrerIA: o painel de sempre")
+        # 1.148.0 (o dono: "separar o agora e o depois em itens separados para ser adicionado em diferentes quadros"): o
+        # Acontecendo agora num bloco só dele (o CorrerIA 1.84.0); o A seguir fica só com o A seguir
+        tem_agora = (await A.evaluate("window.__dados.filter((d) => d.painel === 'pronto' || d.painel === 'fixos').map((d) => d.tem).pop()")).get("agora")
+        check(isinstance(tem_agora, bool), f"1.148.0: o painel diz se há algo acontecendo agora ({tem_agora})")
+        nove = "esq_cima: {fixo: 'aseguir', titulo: 'A seguir'}, esq_meio: {fixo: 'depois', titulo: 'Depois'}, meio_cima: {fixo: 'tarefasdia', titulo: 'Tarefas do dia'}"
+        await A.evaluate("postMessage({blocos: {" + nove + ", meio_meio: {fixo: 'agora', titulo: 'Acontecendo agora'}}}, location.origin)"); await A.wait_for_timeout(400)
+        esq, meio9 = a.locator(".pn-col.nove[data-col='esquerda']"), a.locator(".pn-col.nove[data-col='meio']")
+        check(await esq.locator(".pn-hero, .hero-ev").count() >= 1 and await esq.locator(".pn-now").count() == 0, "o A seguir sem o Acontecendo agora, que está em outro bloco")
+        check(await meio9.locator("#acontecendo-agora").count() == (1 if tem_agora else 0) and await a.locator(".pn-now").count() == (1 if tem_agora else 0), f"o Acontecendo agora no bloco dele, só com algo agora ({tem_agora})")
+        await A.evaluate("postMessage({blocos: {" + nove + "}}, location.origin)"); await A.wait_for_timeout(400)
+        check(await meio9.locator(".pn-now").count() == 0 and await esq.locator(".pn-now").count() == (1 if tem_agora else 0), "sem ele num bloco (um CorrerIA de antes): o A seguir com ele em cima, como sempre")
+        await A.evaluate("postMessage({blocos: null}, location.origin)"); await A.wait_for_timeout(300)
         # 1.125.0: a linha de pedido rápido (o CorrerIA 1.51.0 diz pedir: true), entre o título e o relógio
         check(await a.locator(".pn-pedir").count() == 0, "sem o pedir do CorrerIA, sem a linha")
         await A.evaluate("postMessage({conversa: {aberta: false, pedir: true}}, location.origin)"); await A.wait_for_timeout(300)
