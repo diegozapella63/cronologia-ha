@@ -1561,3 +1561,47 @@ describe("placar, the edges", () => {
     assert.equal(vazio.premio, undefined);
   });
 });
+
+describe("what the refusals say with nothing to choose from", () => {
+  it("no person, no list, no calendar with that name", async () => {
+    const s = setup();
+    s.home.persons.clear();
+    await s.refused("recompensas", { participantes: ["Zeca"] }, /participantes: Zeca não é uma pessoa da casa\. As pessoas: nenhuma\./);
+    await s.refused("recompensas", { participantes: [""] }, /participantes: \(vazio\) não é uma pessoa da casa/);
+    await s.refused("mudar_opcoes", { listas_de_fora: ["Mercado"] }, /listas_de_fora: lista não encontrada: Mercado\. As listas do ResolvIA: nenhuma\./);
+    await s.refused("mudar_opcoes", { listas_de_fora: [""] }, /lista não encontrada: \(vazio\)/);
+    await s.refused("mudar_calendario", { calendario: "Nada", oculto: true }, /Calendário não encontrado: Nada\. Os calendários: .*Casa \(calendar\.casa\)/);
+    await s.refused("mudar_calendario", { calendario: "", oculto: true }, /Calendário não encontrado: \(vazio\)/);
+  });
+});
+
+describe("marcar_feito em parte: what the Home answers, each case", () => {
+  it("nothing back; moved with the next date; a part without points", async () => {
+    const s = setup();
+    const ID = "calendar.casa|lixo|20261102";
+    s.home.part = async () => null;
+    assert.equal((await s.call("marcar_feito", { id: ID, parte: 50 })).texto, "Feita por Ana: Tirar o lixo (era o que faltava).");
+    s.home.part = async () => ({ moved: true, next: "2026-11-04" });
+    assert.equal((await s.call("marcar_feito", { id: ID, parte: 50 })).texto, "Feita por Ana: Tirar o lixo (era o que faltava); volta em 04/11/2026.");
+    s.home.part = async () => ({ points: 0, done: 0.25 });
+    assert.equal((await s.call("marcar_feito", { id: ID, parte: 25 })).texto, "Feita em parte (25%) por Ana: Tirar o lixo; o resto (75%) fica para amanhã.");
+  });
+});
+
+describe("the Extrato, the calendars and the demerits: the other answers", () => {
+  it("devolver: a line back with points taken, or nothing found; a calendar of nobody; the demerits", async () => {
+    const s = setup();
+    s.home.restorePoints = () => {};
+    s.store.pointsByKey = (k) => (k === "k1" ? { title: "Toalha molhada", who: "Beto", points: -5 } : null);
+    assert.equal((await s.call("mudar_extrato", { acao: "devolver", id: "k1" })).texto, "De volta no placar: Toalha molhada (Beto, -5).");
+    assert.equal((await s.call("mudar_extrato", { acao: "devolver" })).texto, "De volta no placar.");
+    await s.refused("mudar_calendario", { calendario: "Família", de_quem: "ninguém" }, /Família já não é o calendário de ninguém/);
+    s.home.persons.clear();
+    await s.refused("mudar_calendario", { calendario: "Família", de_quem: "Zeca" }, /Pessoa não encontrada: Zeca\. As pessoas: nenhuma\./);
+    await s.refused("demeritos", { acao: "mudar", nome: "Nada" }, /Demérito não encontrado: Nada\. Os deméritos: Toalha molhada\./);
+    await s.refused("demeritos", { acao: "trocar", nome: "Toalha molhada" }, /acao: novo, mudar ou apagar/);
+    assert.equal((await s.call("demeritos", { acao: "mudar", nome: "Toalha molhada", pontos: 3 })).texto, "Demérito mudado: Toalha molhada (3 pontos).");
+    assert.equal((await s.call("demeritos", { acao: "apagar", nome: "Toalha molhada" })).texto, "Demérito apagado: Toalha molhada. O que já foi descontado continua no placar.");
+    await s.refused("demeritos", { acao: "mudar", nome: "Toalha molhada" }, /Nenhum demérito cadastrado/);
+  });
+});
