@@ -158,3 +158,19 @@ export function haLink(p) {
   }
   return ["/calendario", "/recompensas"].includes(p) ? { path: p, room: "" } : null;
 }
+
+/**
+ * 1.151.0 («Adicionar pelo CorrerIA»): ?novo=<tipo>&janela=1, a página só com a janela de cadastro de um tipo (o NOVOS do
+ * lib/kinds.js), dentro de um quadro do CorrerIA: {tipo} (o tipo como veio, até 20 letras; um que o app não tem, o app diz),
+ * ou null fora desse modo.
+ */
+export function janelaDe(search) {
+  const q = new URLSearchParams(search || "");
+  return q.has("janela") && q.has("novo") ? { tipo: String(q.get("novo") || "").slice(0, 20) } : null;
+}
+
+/** 1.151.0: o caminho /novo/<tipo> que o painel do Home Assistant passa (/app/<slug>/novo/<tipo>, sem o tela): o tipo, ou "". */
+export function novoDoCaminho(p) {
+  const m = /^\/novo\/([a-z_]{1,20})$/.exec(String(p || "").replace(/\/+$/, ""));
+  return m ? m[1] : "";
+}

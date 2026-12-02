@@ -23,7 +23,7 @@ import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import { ModelsMixin, byPeriod, partLeft } from "./models.js";
 import { ChatMixin } from "./chat-panel.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
-import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { RewardsMixin } from "./rewards.js";
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
@@ -34,7 +34,7 @@ import { timeField, dateField, dateText } from "./whenpick.js";
 import { paintFieldVals } from "./campovalor.js";
 import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
-import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink } from "./routes.js";
+import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
 import {
   PALETTE,
   colorById,
@@ -101,6 +101,13 @@ const EMBED_CHAT = (() => {
     return false;
   }
 })();
+// 1.151.0 («Adicionar pelo CorrerIA»; o dono: "não queria escrever as telas do zero no correria para inserir, ele deveria
+// abrir a tela do próprio app"): ?novo=<tipo>&janela=1 ({tipo}), a página só com a janela de cadastro do tipo, dentro de um
+// quadro do CorrerIA: sem a barra de baixo, a lateral e o alto, sem entradas no histórico (o Voltar é do CorrerIA) e com os
+// avisos {novo: "pronto" | "salvo" | "fechou", tipo} para a página em volta
+const JANELA = typeof location !== "undefined" ? janelaDe(location.search) : null;
+// the types of the + of this app (the novos of the correria.json)
+const NOVOS_TIPOS = new Set(NOVOS.map((n) => n.tipo));
 
 const PLATFORMS = {
   local_calendar: { label: "Calendário local", icon: "calendar" },
@@ -247,8 +254,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // an old address (kept in the history by an earlier version) becomes the new one
     this._path = canonPath((history.state && history.state.rvPath) || "");
     if (history.state && history.state.rvPath != null && history.state.rvPath !== this._path) history.replaceState({ ...history.state, rvPath: this._path }, "");
-    // a notification of the placar: the app opens on Recompensas
-    const open = openTab();
+    // 1.151.0: the window of a type inside the CorrerIA ({tipo}); null: the app of always
+    this._janela = JANELA;
+    // a notification of the placar: the app opens on Recompensas (not in the window of the CorrerIA: its address is not read)
+    const open = this._janela ? null : openTab();
     if (open) {
       this._path = open;
       history.replaceState({ ...(history.state || {}), rvDepth: 0, rvPath: open }, "");
@@ -299,6 +308,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._pedidoFim = 0;
     this._onSlotResize = () => this._tellChatSlot && this._tellChatSlot();
     this._onParentMsg = (ev) => {
+      if (this._janela) return this._janelaOrdem(ev);
       if (!EMBED_CHAT || ev.origin !== location.origin || ev.source !== window.parent) return;
       // 1.121.0: the Quadro de sensores of the CorrerIA 1.47.0 ({quadro: {titulo, linhas, n, de}}; null takes the card away)
       if (ev.data && typeof ev.data === "object" && "quadro" in ev.data) this._quadro = cleanQuadro(ev.data.quadro);
@@ -345,10 +355,13 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     if (EMBED_CHAT) this._tellParent("pronto", { blocos: 9, placar: this._placarAqui(), tem: this._fixosTem() });
     // 1.109.1: /app/<slug>/mais/rotinas (the link of a round of the CorrerIA): the panel of the Home Assistant passes the rest
     // of the address by message, also to a screen that was already open
-    if (!EMBED) {
+    if (!EMBED && !this._janela) {
       this._stopHaPath = watchHaPath((p) => {
         // 1.137.0: também as telas da barra lateral (a aba nova do botão do meio do mouse)
         if (p === "/buscar") return this._toSearch();
+        // 1.151.0: /app/<slug>/novo/<tipo> (o CorrerIA sem o tela): a janela do tipo, assim que o app tiver os dados
+        const tipo = novoDoCaminho(p);
+        if (tipo) return this._novoPede(tipo);
         const to = haLink(p) || { path: canonPath(p), room: "" };
         if (to.room) this._catQ = to.room;
         if (to.path !== this._path) this._go(to.path);
@@ -569,6 +582,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._buscaConfig();
     this._overSync();
     this.toggleAttribute("full", this._fullOn());
+    this.toggleAttribute("janela", !!this._janela);
+    this._novoPasso(); // 1.151.0: the window of /novo/<tipo> or of ?novo=<tipo>&janela=1, once the data came
     // 1.97.0: inside the CorrerIA, where its Conversa goes (after the layout of this render)
     if (this._embedChat) requestAnimationFrame(() => this._tellChatSlot());
     // 1.124.0: the Placar can be a list of a block of the CorrerIA only when it has something to show (the scoreboard on,
@@ -933,6 +948,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // Feito em parte: back to Tudo on another screen
     this._part = 1;
     if (this._sheet) this._closeSheet();
+    // 1.151.0: the window of the CorrerIA has no screens (nor entries in the history)
+    if (this._janela) return void (this._path = path);
     this._buscaSaiu(); // 1.131.0: a busca é da tela de onde se saiu
     if (this._popping) await this._popping;
     // only waits when the selection has its entry (a promise always waited would make _go never synchronous)
@@ -1068,7 +1085,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   _overSync() {
-    if (!this._sheet || this._cam) return;
+    if (this._janela || !this._sheet || this._cam) return;
     const has = !!(history.state && history.state.rvOver);
     const want = this._overWant();
     if (want && !has) {
@@ -1084,6 +1101,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   _onPopState() {
+    // 1.151.0: the window of the CorrerIA puts no entries: a Back is the CorrerIA's (it sends {novo: "fechar"})
+    if (this._janela) return;
     this._sobra = false; // 1.137.4: a entrada que sobrou da câmera saiu (o Voltar na escolha da foto)
     // o PADROES.md (o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de gravar"):
     // a gravação e o menu do clipe (ou as perguntas prontas) da Conversa têm a entrada deles (_overSync); o Voltar que a tira
@@ -1166,7 +1185,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
         if (sh && !sh.contains(this.renderRoot.activeElement)) sh.focus({ preventScroll: true });
       });
-    if (!wasOpen) {
+    if (!wasOpen && !this._janela) {
       try {
         history.pushState({ ...(history.state || {}), rvSheet: true }, "");
       } catch (e) {
@@ -1180,6 +1199,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._releaseImages();
     this._stopVoice();
     this._chatStop();
+    if (this._janela) return this._janelaFecha();
     const st = history.state || {};
     const sub = !!(this._parentSheet && st.rvSub);
     const n = 1 + (sub ? 1 : 0) + (st.rvStep || (this._sobra && !sub) ? 1 : 0) + (st.rvOver ? 1 : 0);
@@ -1203,7 +1223,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // troca: a entrada da câmera (que já saiu da tela) vira a desta janela, sem entrada nova
     const st = { ...(history.state || {}), rvSheet: true, rvSub: true, rvOver: false, rvCam: false };
     try {
-      if (troca || this._sobra) history.replaceState(st, "");
+      // 1.151.0: the window of the CorrerIA puts no entries (the X and the Cancelar go back to the one under it)
+      if (this._janela) this.requestUpdate();
+      else if (troca || this._sobra) history.replaceState(st, "");
       else history.pushState(st, "");
     } catch (e) {
       /* ignore */
@@ -1222,9 +1244,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   /** O X, o Cancelar, o toque fora e o Esc: numa janela aberta de dentro de outra, volta para ela; senão, o de sempre. */
   _fechar() {
-    if (this._parentSheet && history.state && history.state.rvSub && !this._mudou()) {
+    if (this._parentSheet && (this._janela || (history.state && history.state.rvSub)) && !this._mudou()) {
       const pai = this._parentSheet;
-      const over = !!history.state.rvOver;
+      const over = !this._janela && !!history.state.rvOver;
       this._releaseImages();
       this._stopVoice();
       this._chatStop();
@@ -1232,6 +1254,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       this._sheet = pai.sheet;
       this._form = pai.form;
       this._guarda = pai.guarda;
+      if (this._janela) return this.requestUpdate(); // 1.151.0: no entries to go back by
       if (over) this._overPop = true;
       history.go(over ? -2 : -1);
       return;
@@ -1242,7 +1265,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   /** 1.137.2: no Trazer eventos, o Colar mensagem e as fotos ganham uma entrada no histórico (rvStep); o Voltar e a seta
    *  voltam para as opções. Aberto do Novo › Evento, não: ali o Voltar volta para ele. */
   _passoEntra(troca = false) {
-    if (this._sheet !== "import" || this._parentSheet || (history.state && history.state.rvStep)) return;
+    if (this._janela || this._sheet !== "import" || this._parentSheet || (history.state && history.state.rvStep)) return;
     // 1.137.4: depois da câmera, a entrada dela vira a do passo (troca), sem voltar e pôr outra: uma entrada posta logo depois
     // de um Voltar, sem um toque novo, o Chrome pula, e o Voltar fechava a janela
     const st = { ...(history.state || {}), rvStep: true, rvOver: false, rvCam: false };
@@ -1537,6 +1560,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   _done(text, calId, start) {
     this._haptic("success");
+    if (this._janela) this._janelaSalvo = true; // 1.151.0: the window of the CorrerIA tells {novo: "salvo"}
     this._closeSheet();
     this._store.refresh(calId);
     const day = start ? startOfDay(new Date(/^\d{4}-\d{2}-\d{2}$/.test(start) ? fromYmd(start) : start)) : null;
@@ -1957,6 +1981,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
    * the Voltar of the camera and then the one of the menu took the Conversa along (the photo was lost with it).
    */
   _camEntry(chat) {
+    if (this._janela) return; // 1.151.0: the window of the CorrerIA puts no entries (the X of the camera closes it)
     try {
       const st = history.state || {};
       if (chat && st.rvOver) {
@@ -2068,7 +2093,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const chat = this._cam.chat;
     this._cam = { ...this._cam, used: true };
     // 1.137.3: do Novo › Evento, a entrada da câmera vira a do Trazer eventos (sem voltar e pôr outra)
-    if (!chat && this._sheet === "form" && this._form && this._form.mode === "add" && history.state && history.state.rvCam) {
+    if (!chat && this._sheet === "form" && this._form && this._form.mode === "add" && (this._janela || (history.state && history.state.rvCam))) {
       this._closeCamera(true);
       await this._importDaqui(true);
       return this._readImages(shots, false);
@@ -2164,6 +2189,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const accent = this._accent();
     const dark = this._dark;
     const style = `--rv-accent:${accent.fill};--rv-accent-ink:${dark ? accent.fill : accent.ink};--rv-accent-soft:${hexToRgba(accent.fill, dark ? 0.18 : 0.14)};--rv-accent-faint:${hexToRgba(accent.fill, dark ? 0.08 : 0.07)};--rv-accent-ink-light:${accent.ink};`;
+    // 1.151.0: inside the CorrerIA (?novo=<tipo>&janela=1), the page is the window: nothing of the app around it
+    if (this._janela) return html`<div class="root" style=${style}><div class="app"></div>${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderFileInputs()}</div>`;
     let page;
     if (view.name === "calendar") page = this._renderCalendar();
     else if (view.name === "more") page = this._renderMore();
@@ -2180,12 +2207,104 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
           <main @touchstart=${(e) => this._onSwipeStart(e)} @touchend=${(e) => this._onSwipeEnd(e)}>${page}</main>
           ${this._renderNav(view)}
         </div>
-        ${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()}
-        <input id="cr-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
-        <input id="cr-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
-        <input id="cr-ics" class="sr" type="file" accept=".ics,text/calendar" tabindex="-1" aria-hidden="true" @change=${(e) => this._onIcsFile(e)} />
+        ${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderFileInputs()}
       </div>
     `;
+  }
+
+  /** The pickers of the photos, of the camera of the phone and of the .ics (opened by the Trazer eventos). */
+  _renderFileInputs() {
+    return html`<input id="cr-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
+      <input id="cr-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${(e) => this._onFiles(e)} @cancel=${() => this._sobraSai()} />
+      <input id="cr-ics" class="sr" type="file" accept=".ics,text/calendar" tabindex="-1" aria-hidden="true" @change=${(e) => this._onIcsFile(e)} />`;
+  }
+
+  // ------------------------------------------------------------ «Adicionar pelo CorrerIA» (1.151.0)
+
+  /** The window of a type of the novos (lib/kinds.js), the same as the + of the app, with what Agora would start with.
+   *  false: a type this app doesn't have (or the Tarefa without a list that takes new tasks). */
+  _novoAbre(tipo) {
+    if (tipo === "evento") this._openForm({});
+    else if (tipo === "tarefa") {
+      if (!this._todoLists().length) return false;
+      this._openTodoForm();
+    } else if (NOVOS_TIPOS.has(tipo)) this._openKindForm({ kind: tipo });
+    else return false;
+    return true;
+  }
+
+  /** /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the app of always, with the window of the type open (and
+   *  its entry in the history) as soon as the data came. */
+  _novoPede(tipo) {
+    this._novoQuer = tipo;
+    this.requestUpdate();
+  }
+
+  /** The data the windows need: the calendars and the people (the start) and the index of Agora (the lists of tasks). */
+  _novoDados() {
+    return this._ready && !!(this._home || !(this.api && this.api.subscribeHome));
+  }
+
+  /** At each render: opens the window asked by the path (/novo/<tipo>) or, inside the CorrerIA, the one of the address. */
+  _novoPasso() {
+    if (this._novoQuer && this._novoDados()) {
+      const tipo = this._novoQuer;
+      this._novoQuer = "";
+      this._novoAbre(tipo);
+    }
+    const j = this._janela;
+    if (!j || this._janelaFase) return;
+    if (!NOVOS_TIPOS.has(j.tipo)) return this._janelaFim("fechou", { erro: "tipo" });
+    if (!this._novoDados()) return;
+    this._janelaFase = "aberta";
+    if (!this._novoAbre(j.tipo)) return this._janelaFim("fechou", { erro: "tipo" });
+    this.updateComplete.then(() => this._janelaFase === "aberta" && this._tellJanela("pronto"));
+  }
+
+  /** To the CorrerIA around (only window.parent, with the origin of this app): {novo: acao, tipo, ...extra}. */
+  _tellJanela(acao, extra = {}) {
+    if (window.parent === window) return;
+    try {
+      window.parent.postMessage({ novo: acao, tipo: this._janela.tipo, ...extra }, location.origin);
+    } catch (e) {
+      /* nothing around */
+    }
+  }
+
+  /** The window is over: «salvo» (with the name of what was made) or «fechou», told once. */
+  _janelaFim(acao, extra = {}) {
+    if (this._janelaFase === "fim") return;
+    this._janelaFase = "fim";
+    this._tellJanela(acao, extra);
+  }
+
+  /** _closeSheet inside the CorrerIA: no entries to take out; saved (the _done, or a form closed while saving: the task
+   *  and the bill of the GerencIA close so after saving) or not. The page stays empty: the CorrerIA closes its frame. */
+  _janelaFecha() {
+    const f = this._form || {};
+    const salvo = !!(this._janelaSalvo || f.saving === true);
+    const nome = String(f.title || "").trim().slice(0, 80);
+    this._janelaSalvo = false;
+    this._parentSheet = null;
+    this._passo = false;
+    this._sobra = false;
+    this._sair = false;
+    this._sheet = null;
+    this._form = null;
+    this._janelaFim(salvo ? "salvo" : "fechou", salvo && nome ? { nome } : {});
+    return Promise.resolve();
+  }
+
+  /** The order of the CorrerIA ({novo: "fechar"}: its Voltar, its Esc, a tap outside), only from window.parent and the
+   *  same origin: the same as the X (with the question when something changed; with the question open, closes without
+   *  saving, like the Voltar); the camera open, it closes first. Before the window opened, it closes at once. */
+  _janelaOrdem(ev) {
+    if (window.parent === window || ev.source !== window.parent || ev.origin !== location.origin) return;
+    if (!ev.data || typeof ev.data !== "object" || ev.data.novo !== "fechar") return;
+    if (this._janelaFase !== "aberta" || !this._sheet) return this._janelaFim("fechou");
+    if (this._cam) return this._closeCamera();
+    if (this._sair) return this._sairDescartar();
+    this._fechar();
   }
 
   /** 1.129.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Rotinas, o + cria uma rotina; no resto, o Adicionar. */
@@ -3803,9 +3922,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     }
     const style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
     return html`
-      <div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>
+      ${this._janela ? nothing : html`<div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>`}
       <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
-        <div class="grab"></div>
+        ${this._janela ? nothing : html`<div class="grab"></div>`}
         ${body}
       </div>
       ${this._renderSair()}

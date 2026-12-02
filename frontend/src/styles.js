@@ -3903,4 +3903,27 @@ export const extraStyles = css`
   }
   :host([full]) .now-busca {
     display: none;
+  }
+  /* 1.151.0 («Adicionar pelo CorrerIA», ?novo=<tipo>&janela=1): a página é a janela, e o CorrerIA põe a moldura: a janela
+     ocupa a página toda, sem a sombra e os cantos (o fundo escuro e a alça nem são desenhados); o fundo é o do cartão */
+  :host([janela]) .app {
+    background: var(--rv-surface);
+    padding-left: 0;
+  }
+  :host([janela]) .sheet {
+    inset: 0;
+    left: 0;
+    max-width: none;
+    max-height: none;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+    padding-top: 16px;
+  }
+  :host([janela]) .toast,
+  :host([janela]) .toast.has-sheet {
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   }`;

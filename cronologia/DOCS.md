@@ -313,6 +313,8 @@ As mudanças aparecem na tela na hora, e quem ganha os pontos é quem fez (ou a 
 
 Ligado, o CronologIA grava `share/cronologia/correria.json` com o endereço dele e uma chave própria (guardada em `/data/correria.key`); o CorrerIA usa essa chave. Desligar apaga o arquivo e a chave deixa de valer na hora. Restaurar, importar e começar do zero ficam só na tela.
 
+**Adicionar pelo CorrerIA** (1.151.0): no CorrerIA, o **Adicionar** ao lado do **Tela cheia** lista os apps da casa; aqui, ele cria um **Compromisso**, uma **Tarefa** (só com uma lista do ResolvIA que aceita tarefas novas), um **Remédio**, uma **Conta**, uma **Rotina** ou uma **Manutenção**. Abre a mesma janela do **+** daqui, com o que ela traz de início, por cima do CorrerIA. Salvo, a janela fecha e o CorrerIA diz «Salvo no CronologIA»; o Voltar, o Esc e o toque fora fecham (com algo mudado, vem antes a pergunta **Salvar as mudanças?**). O CorrerIA sabe o endereço da tela depois que o CronologIA é aberto uma vez; antes disso, ele abre o CronologIA com a janela do tipo já aberta.
+
 **Ler foto ou PDF** (1.110.0, com o CorrerIA 1.24.0): mande no CorrerIA a foto de um convite, de um bilhete, de uma receita ou um PDF e peça para pôr na agenda. A IA do CronologIA lê (precisa do Usar IA ligado) e o CorrerIA mostra os compromissos que achou para você escolher o que criar.
 
 ## Atalho no celular

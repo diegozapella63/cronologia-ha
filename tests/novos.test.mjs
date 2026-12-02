@@ -1,12 +1,13 @@
-// 1.149.0 («Adicionar pelo CorrerIA»): o que o + daqui cria vai no `novos` do share/cronologia/correria.json, na ordem do
+// 1.151.0 («Adicionar pelo CorrerIA»): o que o + daqui cria vai no `novos` do share/cronologia/correria.json, na ordem do
 // Tipo do Adicionar, e o CorrerIA abre a janela de cadastro de cada um (<tela>/?novo=<tipo>&janela=1).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { NOVOS, novosDaqui } from "../cronologia/rootfs/app/lib/kinds.js";
+import { janelaDe, novoDoCaminho } from "../frontend/src/routes.js";
 
 const LISTA = { id: "todo.casa", name: "Casa", features: 1 | 2 | 4 | 16, unavailable: false };
 
-describe("1.149.0: os novos do correria.json", () => {
+describe("1.151.0: os novos do correria.json", () => {
   it("o contrato: tipo em [a-z_] (até 20), nome curto (até 30), o ícone, até 12, sem tipo repetido", () => {
     assert.ok(NOVOS.length >= 1 && NOVOS.length <= 12);
     for (const n of NOVOS) {
@@ -41,5 +42,28 @@ describe("1.149.0: os novos do correria.json", () => {
     assert.equal(novosDaqui([LISTA])[0].nome, "Compromisso");
     assert.equal(novosDaqui([LISTA]).length, 6);
     assert.equal(NOVOS[0].nome, "Compromisso");
+  });
+});
+
+describe("1.151.0: o endereço da janela e o caminho /novo/<tipo> (frontend/src/routes.js)", () => {
+  it("?novo=<tipo>&janela=1: o tipo como veio (até 20 letras); sem os dois, o app de sempre", () => {
+    assert.deepEqual(janelaDe("?novo=rotina&janela=1"), { tipo: "rotina" });
+    assert.deepEqual(janelaDe("?janela=1&novo=conta&outra=x"), { tipo: "conta" });
+    assert.deepEqual(janelaDe("?novo=&janela=1"), { tipo: "" }, "vazio: o app responde que não tem");
+    assert.deepEqual(janelaDe("?novo=um_tipo_comprido_demais_aqui&janela=1"), { tipo: "um_tipo_comprido_dem" });
+    for (const fora of ["", "?novo=rotina", "?janela=1", "?painel=1&conversa=1", null, undefined]) assert.equal(janelaDe(fora), null, String(fora));
+  });
+
+  it("/novo/<tipo> (a barra do fim não conta); outro caminho, nada", () => {
+    assert.equal(novoDoCaminho("/novo/remedio"), "remedio");
+    assert.equal(novoDoCaminho("/novo/manutencao/"), "manutencao");
+    for (const fora of ["", "/novo", "/novo/", "/novo/a b", "/novo/Rotina", "/novo/rotina/x", "/mais/rotinas", null]) assert.equal(novoDoCaminho(fora), "", String(fora));
+  });
+
+  it("cada tipo dos novos cabe no endereço e no caminho", () => {
+    for (const n of NOVOS) {
+      assert.deepEqual(janelaDe(`?novo=${n.tipo}&janela=1`), { tipo: n.tipo });
+      assert.equal(novoDoCaminho(`/novo/${n.tipo}`), n.tipo);
+    }
   });
 });

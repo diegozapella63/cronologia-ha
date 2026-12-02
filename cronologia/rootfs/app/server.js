@@ -47,7 +47,7 @@ const SHARE_DIR = process.env.SHARE_DIR || "/share";
 const INGRESS_IPS = new Set(["172.30.32.2"]);
 // 1.95.0: the address of this app in the browser, inside the Home Assistant (/api/hassio_ingress/<token>), from the
 // header the ingress sends (X-Ingress-Path); it goes to share/cronologia/integracao.json (tela), so the CorrerIA shows
-// the panel of the Tela cheia beside its Conversa. Kept in /data (600), for the restarts. 1.149.0: also in the
+// the panel of the Tela cheia beside its Conversa. Kept in /data (600), for the restarts. 1.151.0: also in the
 // correria.json (the «Adicionar pelo CorrerIA»), by the lembrarTela and the telaGuardada of lib/correria.js
 const TELA_FILE = path.join(DATA_DIR, "tela.txt");
 let telaPath = telaGuardada(TELA_FILE);
@@ -96,7 +96,7 @@ let registryCache = null;
 const pushHome = (index) => {
   for (const w of homeWatchers) w.session.event(w.id, index);
   publishPresence(); // people or scoreboard may have changed (writes only on a change)
-  correriaSync(); // 1.149.0: the lists of tasks (the Tarefa of the novos) may have changed
+  correriaSync(); // 1.151.0: the lists of tasks (the Tarefa of the novos) may have changed
   mirror.schedule();
   nextSensor.schedule(); // a calendar or a Feito changed: the next appointment may be another
 };
@@ -113,14 +113,14 @@ const correria = new Correria({
   about: { app: "cronologia", nome: "CronologIA", assunto: "agenda da família: compromissos, rotinas da casa, remédios, contas, manutenção e placar" },
   dir: path.join(SHARE_DIR, "cronologia"), dataDir: DATA_DIR, port: PORT, version: VERSION, log, enabled: correriaOn,
   url: process.env.CRONOLOGIA_URL_INTERNA || "", onUse: () => home.changed(),
-  // 1.149.0 («Adicionar pelo CorrerIA»): the address of the screen (none before it was first opened) and what the + of
+  // 1.151.0 («Adicionar pelo CorrerIA»): the address of the screen (none before it was first opened) and what the + of
   // this app creates (tipo, nome, ic), which the CorrerIA opens in its own window: <tela>/?novo=<tipo>&janela=1
   extra: () => ({ tela: telaPath || undefined, novos: novosAgora() }),
 });
 /** The novos of now: the Tarefa only with a list of tasks that takes new ones (the ResolvIA on). */
 const novosAgora = () => novosDaqui(home.index && home.index.todos && home.index.todos.lists);
 let correriaLast = "";
-/** 1.149.0: the correria.json written again when its tela or its novos change. */
+/** 1.151.0: the correria.json written again when its tela or its novos change. */
 function correriaSync() {
   const now = JSON.stringify([telaPath, novosAgora()]);
   if (now === correriaLast) return;

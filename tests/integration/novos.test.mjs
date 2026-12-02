@@ -1,4 +1,4 @@
-// Integration (1.149.0, «Adicionar pelo CorrerIA»): with Mais › Configurações › Integrações › CorrerIA on, the
+// Integration (1.151.0, «Adicionar pelo CorrerIA»): with Mais › Configurações › Integrações › CorrerIA on, the
 // share/cronologia/correria.json carries the `tela` (the address of the screen in the browser, from the X-Ingress-Path of
 // a request through the ingress; kept in /data/tela.txt) and the `novos` (what the + of this app creates; the Tarefa only
 // with a list of tasks, so not with the ResolvIA off), written again when they change. The screen can open inside a frame
@@ -14,7 +14,7 @@ const TELA = "/api/hassio_ingress/Ana_Beto-123abc";
 const TODOS = ["evento", "tarefa", "remedio", "conta", "rotina", "manutencao"];
 const SEM_TAREFA = TODOS.filter((t) => t !== "tarefa");
 
-describe("1.149.0: the tela and the novos of the correria.json", () => {
+describe("1.151.0: the tela and the novos of the correria.json", () => {
   let stack;
   let c;
   const file = () => path.join(stack.dirs.share, "cronologia", "correria.json");
@@ -82,7 +82,7 @@ describe("1.149.0: the tela and the novos of the correria.json", () => {
   });
 });
 
-describe("1.149.0: after a restart, the tela kept in /data goes in the correria.json at start", () => {
+describe("1.151.0: after a restart, the tela kept in /data goes in the correria.json at start", () => {
   let stack;
   let dados;
   after(async () => {

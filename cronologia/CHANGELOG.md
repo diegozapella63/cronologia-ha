@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.151.0
+
+- No **CorrerIA**, o **Adicionar** ao lado do **Tela cheia** cria aqui um **Compromisso**, uma **Tarefa** (com uma lista do ResolvIA), um **Remédio**, uma **Conta**, uma **Rotina** ou uma **Manutenção**. Abre a mesma janela do + do CronologIA, por cima do CorrerIA, sem sair dele.
+- Salvo, a janela fecha e o CorrerIA avisa. O Voltar, o Esc e o toque fora fecham; com algo mudado, vem antes a pergunta **Salvar as mudanças?**.
+- Sem o endereço da tela (o CronologIA ainda não foi aberto desde que instalou), o CorrerIA abre o CronologIA com a janela daquele tipo já aberta.
+
 ## 1.150.1
 
 - Na **Tela cheia**, uma folha do MemorIA achada pelo **Procurar** abre de novo a folha achada. Antes, com outra folha aberta por último no aparelho, abria aquela outra.

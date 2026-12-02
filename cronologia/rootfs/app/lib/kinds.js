@@ -621,7 +621,7 @@ export function personCalendar(name, people, cals) {
 }
 
 /**
- * 1.149.0 («Adicionar pelo CorrerIA»; o dono: "não queria escrever as telas do zero no correria para inserir, ele deveria
+ * 1.151.0 («Adicionar pelo CorrerIA»; o dono: "não queria escrever as telas do zero no correria para inserir, ele deveria
  * abrir a tela do próprio app"): o que o + daqui cria, na ordem do Tipo do Adicionar (o `_renderModelChips` do models.js):
  * `{tipo, nome, ic}`. Vai no `novos` do share/cronologia/correria.json, e o CorrerIA abre `<tela>/?novo=<tipo>&janela=1`
  * (ou `/app/<slug>/novo/<tipo>`). A Tarefa só com uma lista do Home Assistant que aceita tarefas novas (como no Tipo).
