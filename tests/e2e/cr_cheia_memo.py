@@ -8,7 +8,7 @@
 # remédios acima do placar.
 # 1.94.0: a tela cheia é o painel da casa: A seguir e Depois (o que tem horário), Tarefas do dia (o que não tem, pelo
 # prazo) com o placar embaixo e a folha do MemorIA à direita; sem folha agora, as duas primeiras colunas.
-import os, sys, asyncio, json, threading
+import os, re, sys, asyncio, json, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stack_lib import Stack, URL, SP, check, summary
@@ -304,6 +304,13 @@ async def main():
         lb, rb, tb = await linha.bounding_box(), await a.locator(".full-clock").bounding_box(), await a.locator(".page-title").bounding_box()
         # 1.139.1 (o dono: "o pedir algo deve ficar lá na direita, depois da hora e antes do conversar")
         check(tb["x"] + tb["width"] <= rb["x"] and rb["x"] + rb["width"] <= lb["x"] and abs((lb["y"] + lb["height"] / 2) - (rb["y"] + rb["height"] / 2)) < 12, f"depois do relógio, na mesma linha (título {tb}, linha {lb}, relógio {rb})")
+        # 1.149.0 (o dono: "colocar ao lado do pedir algo o buscar"; "pode seguir"): o Procurar entre o relógio e o Pedir algo,
+        # na mesma linha; em 1500 px, com o nome nos botões, os dois campos com 240 px ou mais
+        bb = await a.locator(".brand-head .pn-busca").bounding_box()
+        check(rb["x"] + rb["width"] <= bb["x"] and bb["x"] + bb["width"] <= lb["x"] and abs((bb["y"] + bb["height"] / 2) - (lb["y"] + lb["height"] / 2)) < 4, f"o Procurar entre o relógio e o Pedir algo ({bb}, {lb})")
+        nomes = [t.strip() for t in await a.locator(".brand-head .full-btn").all_inner_texts()]
+        check(min(bb["width"], lb["width"]) >= 240 and nomes == ["Anotações", "Conversar", "Sair da tela cheia"], f"1.149.0: os dois campos com 240 px ou mais e os botões com o nome ({bb['width']:.0f}, {lb['width']:.0f}, {nomes})")
+        await A.screenshot(path=f"{SP}/shots/crcheiamemo-alto-1500.png")
         await A.evaluate("window.__dados = []")
         await linha.locator("input").fill("liga a luz da sala"); await linha.locator("input").press("Enter"); await A.wait_for_timeout(200)
         pedidos = await A.evaluate("window.__dados.filter((d) => d.painel === 'pedir').map((d) => d.texto)")
@@ -324,27 +331,53 @@ async def main():
         check(await A.evaluate("window.__dados.some((d) => d.painel === 'conversa')") and await a.locator(".pn-resp").count() == 0, "Abrir na Conversa abre e fecha a resposta")
         await A.evaluate("postMessage({conversa: {aberta: false, pedir: false}}, location.origin)"); await A.wait_for_timeout(300)
         check(await a.locator(".pn-pedir").count() == 0, "a IA desligada no CorrerIA: a linha sai")
-        # 1.127.0: a busca das Tarefas do dia: acha também o que é de outro dia, e o toque abre a ficha
+        # 1.149.0 (o dono: "ele deve buscar na tela inteira o que digitado, daí sai o buscar dali onde está"): o Procurar no
+        # alto do painel, logo depois do relógio (também sem o Pedir algo); os achados numa lista embaixo dele, por tipo, com
+        # o quando de cada um; acha também o que é de outro dia, e o toque abre a ficha
         alvo = await a.evaluate("(el) => { const c = (el._ix().catalog || []).filter((x) => x.kind !== 'remedio').sort((x, y) => y.next.localeCompare(x.next))[0]; return c ? [c.summary, c.next] : null; }")
         check(alvo is not None, f"há o que buscar ({alvo})")
-        # 1.144.0 (o dono: "coloca o buscar por padrão no topo da tela, acima do 25%, 50%"): o campo sempre à vista
-        check(await a.locator("#tarefas-do-dia #pn-busca-q").count() == 1 and await a.locator("#tarefas-do-dia .pn-busca-bt").count() == 0, "a busca à vista no alto das Tarefas do dia")
-        check(await a.locator("#tarefas-do-dia .pn-busca-x").count() == 0, "sem nada escrito, sem o X")
-        await a.locator("#pn-busca-q").fill("h"); await A.wait_for_timeout(200)
-        check("Digite parte do nome" in await a.locator("#tarefas-do-dia").inner_text(), "com uma letra, a dica")
-        check(await a.locator("#tarefas-do-dia .pn-busca-x").count() == 1, "1.144.0: com algo escrito, um X só")
-        await a.locator("#pn-busca-q").fill(alvo[0][:5]); await A.wait_for_timeout(200)
-        achados = [t.split("\n")[0] for t in await a.locator("#tarefas-do-dia .pn-line .pn-tx").all_inner_texts()]
-        check(alvo[0] in achados, f"achou «{alvo[0]}» ({achados})")
+        campo = a.locator(".brand-head #pn-busca-q")
+        check(await a.locator("#tarefas-do-dia .pn-busca").count() == 0 and await campo.count() == 1, "o Procurar saiu das Tarefas do dia e está no alto")
+        rb, bb = await a.locator(".full-clock").bounding_box(), await a.locator(".brand-head .pn-busca").bounding_box()
+        check(rb["x"] + rb["width"] <= bb["x"] < rb["x"] + rb["width"] + 30, f"sem o Pedir algo, logo depois do relógio ({rb}, {bb})")
+        check(await a.locator(".pn-busca-x").count() == 0 and await a.locator(".pn-achados").count() == 0, "sem nada escrito, sem o X e sem a lista")
+        await campo.fill("h"); await A.wait_for_timeout(200)
+        check("Escreva mais uma letra" in await a.locator(".pn-achados").inner_text(), "com uma letra, a dica")
+        check(await a.locator(".pn-busca-x").count() == 1, "com algo escrito, um X só")
+        await campo.fill(alvo[0]); await A.wait_for_timeout(300)
+        achados = [t.split("\n")[0] for t in await a.locator(".pn-achados .pn-ach .pn-ach-tx").all_inner_texts()]
+        check(alvo[0] in achados, f"achou «{alvo[0]}», de outro dia ({achados})")
+        lista = await a.locator(".pn-achados").bounding_box()
+        check(lista["y"] >= bb["y"] + bb["height"] and lista["x"] + lista["width"] <= 1500 and lista["width"] >= 500, f"a lista embaixo do campo, por cima do painel ({lista})")
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-busca.png")
-        await a.locator("#pn-busca-q").fill("zzqq nada"); await A.wait_for_timeout(200)
-        check("Nada com «zzqq nada»." in await a.locator("#tarefas-do-dia").inner_text(), "sem nada, diz")
-        await a.locator("#pn-busca-q").fill(alvo[0][:5]); await A.wait_for_timeout(200)
-        await a.locator("#tarefas-do-dia .pn-line .pn-tx", has_text=alvo[0]).first.click(); await A.wait_for_timeout(400)
+        # os compromissos da agenda, também dos próximos dias (até 90)
+        ACHA_EV = """(el) => { const t = new Date(); t.setHours(0, 0, 0, 0);
+          const e = el._events(t, new Date(+t + 90 * 864e5)).filter((e) => !e.kind && !e.todo && !e.gerencia && !e.movedDone && !e.afterDue && e.end > new Date() && e.summary.length >= 5).pop();
+          return e ? e.summary : null; }"""
+        await a.evaluate(ACHA_EV); await A.wait_for_timeout(1500)
+        ev = await a.evaluate(ACHA_EV)
+        check(ev is not None, f"há compromisso por vir ({ev})")
+        await campo.fill(ev or "zzqq"); await A.wait_for_timeout(400)
+        grupos = [t.strip().upper() for t in await a.locator(".pn-achados .pn-ach-grp span").all_inner_texts()]
+        achados = [t.split("\n")[0] for t in await a.locator(".pn-achados .pn-ach .pn-ach-tx").all_inner_texts()]
+        check("COMPROMISSOS" in grupos and ev in achados, f"o compromisso «{ev}» no grupo Compromissos ({grupos}, {achados})")
+        # 1.149.0 (o dono: "pode considerar do memoria"): as folhas do MemorIA, no grupo Anotações; o toque abre aquela folha
+        # na tela cheia, também fora do horário dela
+        await campo.fill("manhã"); await A.wait_for_timeout(300)
+        nota = a.locator(".pn-achados .pn-ach").filter(has_text=re.compile(r"^\s*Noite"))
+        txt = await a.locator(".pn-achados").inner_text()
+        check("ANOTAÇÕES" in txt.upper() and await nota.count() == 1 and "amanhã às 07:00" in await nota.inner_text(), f"a folha das 07:00 em Anotações ({txt[:200]})")
+        await A.screenshot(path=f"{SP}/shots/crcheiamemo-busca-anotacoes.png")
+        await nota.click(); await A.wait_for_timeout(500)
+        check(await a.locator(".memo-full").count() == 1 and "07:00" in await a.locator(".memo-full").inner_text() and await a.locator(".pn-achados").count() == 0, "o toque abre a folha das 07:00 e fecha a lista")
+        await campo.fill("zzqq nada"); await A.wait_for_timeout(200)
+        check("Nada com «zzqq nada» na tela nem nos próximos dias." in await a.locator(".pn-achados").inner_text(), "sem nada, diz")
+        await campo.fill(alvo[0]); await A.wait_for_timeout(300)
+        await a.locator(".pn-achados .pn-ach", has_text=alvo[0]).first.click(); await A.wait_for_timeout(400)
         check(await a.locator(".sheet").count() >= 1 and alvo[0] in await a.locator(".sheet").first.inner_text(), "o toque abre a ficha")
         await A.keyboard.press("Escape"); await A.wait_for_timeout(300)
-        await a.locator("#pn-busca-q").press("Escape"); await A.wait_for_timeout(200)
-        check(await a.locator("#pn-busca-q").input_value() == "" and await A.evaluate(FULL), "o Esc limpa a busca, não sai da tela cheia")
+        await campo.press("Escape"); await A.wait_for_timeout(200)
+        check(await campo.input_value() == "" and await A.evaluate(FULL), "o Esc limpa a busca, não sai da tela cheia")
         await A.evaluate("postMessage({conversa: {aberta: true}}, location.origin)"); await A.wait_for_timeout(300)
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-painel-conversa.png")
         await ctx.close()
