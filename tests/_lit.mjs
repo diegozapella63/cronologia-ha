@@ -54,8 +54,9 @@ export function render(view) {
     if (isDir(x)) {
       const vals = x.values || [];
       const last = vals[vals.length - 1];
-      // repeat(items, key, template) or repeat(items, template)
-      if (vals.length >= 2 && vals[0] && typeof vals[0][Symbol.iterator] === "function" && typeof last === "function") return [...vals[0]].map((it, k) => out(last(it, k))).join("");
+      // repeat(items, key, template) or repeat(items, template); the key of each item is asked too, as Lit does
+      if (vals.length >= 2 && vals[0] && typeof vals[0][Symbol.iterator] === "function" && typeof last === "function")
+        return [...vals[0]].map((it, k) => (vals.length >= 3 && typeof vals[1] === "function" && vals[1](it, k), out(last(it, k)))).join("");
       // unsafeSVG / unsafeHTML: the icons; a mark is enough
       if (typeof vals[0] === "string") return "<svg/>";
       // classMap / styleMap
