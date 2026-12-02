@@ -1322,3 +1322,47 @@ describe("1.126.0: agora, for the Agora of the CorrerIA", () => {
   });
 });
 
+
+// Os casos de cada ferramenta das opções, um a um: o que ela muda e o que diz quando o pedido não vale.
+describe("the edges of the tools of the options (what each one says)", () => {
+  const gente = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Pessoa ${i + 1}`, {}]));
+  it("mudar_opcoes: the week from Sunday", async () => {
+    const s = setup();
+    assert.equal((await s.call("mudar_opcoes", { semana_comeca: "domingo" })).texto, "Opções mudadas: a semana começa no domingo.");
+    assert.equal(s.store.data.app.week_start, 0);
+  });
+
+  it("recompensas: the people as a list, up to 10; the reminder for some of them or for all", async () => {
+    const s = setup({ app: { people: { ...gente(11), Beto: {}, Carla: {} } } });
+    await s.refused("recompensas", { participantes: "Ana" }, /participantes: a lista das pessoas/);
+    await s.refused("recompensas", { participantes: [...Object.keys(gente(11))] }, /participantes: até 10 pessoas/);
+    await s.refused("recompensas", { lembrete_para: "Ana" }, /lembrete_para: a lista de quem recebe/);
+    await s.refused("recompensas", { lembrete_para: ["Carla"] }, /Carla não participa do placar\. Participam: Ana, Beto\./);
+    assert.equal((await s.call("recompensas", { lembrete_para: ["Ana"] })).texto, "Recompensas: o lembrete vai para Ana.");
+    assert.deepEqual(s.store.data.app.score.remind_to, ["Ana"]);
+    assert.equal((await s.call("recompensas", { lembrete_para: [] })).texto, "Recompensas: o lembrete vai para todos.");
+    assert.equal(s.store.data.app.score.remind_to, null);
+    // quem sai do placar sai também do lembrete
+    await s.call("recompensas", { lembrete_para: ["Beto"] });
+    assert.equal((await s.call("recompensas", { participantes: ["Ana", "Carla"] })).texto, "Recompensas: participam Ana, Carla.");
+    assert.deepEqual(s.store.data.app.score.remind_to, []);
+  });
+
+  it("avisos: the medicines stop warning on the phone", async () => {
+    const s = setup();
+    assert.equal((await s.call("avisos", { remedios: false })).texto, "Avisos: os remédios não avisam no celular.");
+    assert.equal(s.store.data.app.alerts.meds, false);
+  });
+
+  it("pessoas: up to 40; who is not there; deleting who takes care of a pet; a person of the Home Assistant does not become a pet", async () => {
+    const cheia = setup({ app: { people: gente(40) } });
+    await cheia.refused("pessoas", { acao: "nova", nome: "Zeca" }, /Já são 40 pessoas e pets adicionados/);
+    const s = setup({ app: { people: { Rex: { pet: true, care: "Bia" }, Bia: {} } } });
+    await s.refused("pessoas", { acao: "mudar", nome: "Zeca", pet: true }, /Zeca não está na lista\. Pessoas e pets: .*Rex/);
+    assert.equal((await s.call("pessoas", { acao: "apagar", nome: "Bia" })).texto, "Tirado de Pessoas e pets: Bia. O que já foi marcado continua.");
+    assert.deepEqual(s.store.data.app.people.Rex, { pet: true }, "the pet has no one chosen for its warnings now");
+    await s.refused("pessoas", { acao: "mudar", nome: "Ana", pet: true }, /Ana é uma pessoa do Home Assistant: não vira pet/);
+    assert.equal((await s.call("pessoas", { acao: "mudar", nome: "Rex", pet: false })).texto, "Rex: não é um pet.");
+    assert.deepEqual(s.store.data.app.people.Rex, {});
+  });
+});
