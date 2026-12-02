@@ -103,3 +103,58 @@ describe("a line of the agenda", () => {
     assert.doesNotMatch(r.h, /ev-rep/);
   });
 });
+
+describe("how a line can be marked here (_markerOf)", () => {
+  const marcador = async ({ check = null, parte = null, quem = false, placar = true, maint = [] } = {}) => {
+    const app = await abrir();
+    app._now = D(17, 12).getTime();
+    app._checkOf = () => check;
+    app._partOfEvent = () => parte;
+    app._pickWho = () => quem;
+    app._scoreOn = () => placar;
+    const ix = app._ix();
+    app._ix = () => ({ ...ix, maint });
+    const feito = [];
+    for (const f of ["_markDone", "_undoCheck", "_check", "_todoDone", "_maintDone"]) app[f] = (...a) => feito.push([f, ...a.filter((x) => typeof x !== "object" || x === null)]);
+    return { app, feito, m: (e, dia = DIA) => app._markerOf({ cal: "calendar.casa", uid: "u", summary: "X", ...e }, dia) };
+  };
+  it("a routine or a dose: today or before, not later; done on another day: only shown", async () => {
+    const { m, feito } = await marcador();
+    const rot = { kind: { kind: "rotina", points: 10 } };
+    m(rot).mark("Ana");
+    m(rot).unmark();
+    assert.equal(m(rot, D(18)).mark, null, "tomorrow: not yet");
+    const dose = { kind: { kind: "remedio" } };
+    m(dose).mark();
+    m(dose).unmark();
+    assert.equal(m(dose, D(18)).mark, null);
+    assert.equal(m({ ...rot, movedDone: { day: "2026-11-16" } }).mark, null);
+    assert.ok(m({ ...rot, movedDone: { item: {} } }).mark, "done here as an item of the list: it can be marked");
+    assert.deepEqual(feito.map((x) => x[0]), ["_markDone", "_undoCheck", "_check", "_undoCheck"]);
+  });
+  it("a task any day; a maintenance only the one that moves; a bill: nothing here", async () => {
+    const { m, feito } = await marcador({ maint: [{ cal: "calendar.casa", uid: "f", canMove: true }, { cal: "calendar.casa", uid: "g", canMove: false }] });
+    const t = m({ todo: { done: false, points: 0 } }, D(20));
+    t.mark("Beto");
+    t.unmark();
+    m({ uid: "f", kind: { kind: "manutencao" } }).mark("Ana");
+    assert.equal(m({ uid: "g", kind: { kind: "manutencao" } }).mark, null);
+    const conta = m({ gerencia: { id: 1 } });
+    assert.deepEqual([conta.kind, conta.mark, conta.unmark], ["conta", null, null]);
+    assert.deepEqual(feito.map((x) => x[0]), ["_todoDone", "_todoDone", "_maintDone"]);
+  });
+  it("Quem fez: a routine, a maintenance, a task with points; not done ones; the points of the rest or of what was done in part", async () => {
+    const { m } = await marcador({ quem: true });
+    assert.equal(m({ kind: { kind: "rotina", points: 10 } }).quick, true);
+    assert.equal(m({ todo: { done: false, points: 0 } }).quick, false, "a task without points: the plain check");
+    assert.equal(m({ todo: { done: false, points: 4 } }).quick, true);
+    assert.equal(m({ kind: { kind: "remedio" } }).quick, false);
+    const parte = await marcador({ quem: true, parte: { done: 0.5, points: 5 } });
+    assert.equal(parte.m({ kind: { kind: "rotina", points: 10 } }).pts, 5, "what is left");
+    const feita = await marcador({ check: {}, parte: { done: 1, points: 7 } });
+    const r = feita.m({ kind: { kind: "rotina", points: 10 } });
+    assert.deepEqual([r.done, r.quick, r.pts], [true, false, 7], "done: the points it got");
+    const sem = await marcador({ placar: false });
+    assert.equal(sem.m({ kind: { kind: "rotina", points: 10 } }).pts, 0);
+  });
+});
