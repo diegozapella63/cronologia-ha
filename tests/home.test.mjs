@@ -1840,3 +1840,56 @@ describe("Home: the sensors of the maintenance and of the placar; what fails in 
     clearInterval(s.home.timer);
   });
 });
+
+describe("Home: what fails in the background only goes to the log", () => {
+  it("the alert of a dose taken away from a phone that does not answer; a phone without alerts: nothing", async () => {
+    const s = setup();
+    s.store.markSent("k1", "on", ["mobile_app_pixel_8", "mobile_app_galaxy_s23"]);
+    s.ha.fail = (m) => m.service === "mobile_app_pixel_8";
+    await s.home.clearAlert("k1");
+    const limpos = s.ha.sent.filter((m) => m.service_data && m.service_data.message === "clear_notification").map((m) => m.service);
+    assert.deepEqual(limpos, ["mobile_app_pixel_8", "mobile_app_galaxy_s23"], "the second phone too, after the first failed");
+    await s.home.clearAlert("sem-aviso");
+  });
+
+  it("cronologia_feito: the maintenance or the chore that fails to be marked goes to the log", async () => {
+    const s = setup({ events: { [CAL]: [filtro(), cama()] }, persons: PLAYERS.persons });
+    s.home.rebuild();
+    s.home.maintDone = async () => {
+      throw new Error("o calendário não deixa");
+    };
+    await s.home.onFeito({ nome: "Trocar o filtro", quem: "Davi" });
+    s.home.check = async () => {
+      throw new Error("sem conexão");
+    };
+    s.home.onFeito({ nome: "Arrumar a cama" });
+    await flushPromises();
+    const log = JSON.stringify(s.log.lines);
+    assert.match(log, /cronologia_feito: o calendário não deixa/);
+    assert.match(log, /cronologia_feito: sem conexão/);
+  });
+
+  it("the points of the ResolvIA for a task kept by the Levar para o ResolvIA: a failure goes to the log", async () => {
+    const s = setup({ app: { score: SCORE, resolvia_on: true }, persons: PLAYERS.persons });
+    s.home.mirror = { onPoints: async () => { throw new Error("lista sumiu"); } };
+    s.home.onPoints({ chave: "espelho|todo.casa|a1b2c3d4", quem: "Davi", acao: "somar" });
+    await flushPromises();
+    assert.match(JSON.stringify(s.log.lines), /Levar para o ResolvIA: lista sumiu/);
+  });
+
+  it("a calendar followed live: its events come by the subscription; the sensors that fail are tried again later", async () => {
+    const s = setup();
+    let evento;
+    s.ha.subscribe = (msg, fn) => ((evento = fn), { unsubscribe() {} });
+    s.home.track("calendar.vivo");
+    evento({ events: [{ uid: "x", summary: "Feira", start: "2026-11-03", end: "2026-11-04" }] });
+    assert.equal(s.home.tracked.get("calendar.vivo").events.length, 1);
+    evento(null);
+    assert.deepEqual(s.home.tracked.get("calendar.vivo").events, [], "nothing: no events");
+    s.home.publishSensors = async () => {
+      throw new Error("sem token");
+    };
+    s.home.rebuild();
+    await flushPromises();
+  });
+});
