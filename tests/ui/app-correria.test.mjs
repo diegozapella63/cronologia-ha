@@ -66,6 +66,22 @@ describe("inside the CorrerIA: what the page around says and what the app tells 
     assert.deepEqual(ultimo(), { painel: "sair" });
   });
 
+  it("1.152.0: o Adicionar do CorrerIA no alto, depois do Sair, só quando ele diz que há o que criar; o toque manda o lugar dele", async () => {
+    const app = await abrir();
+    manda(app, { conversa: { aberta: false } });
+    const doAlto = () => controls(app.render()).find((c) => c.aria === "Adicionar" && /full-btn/.test(c.attrs));
+    assert.equal(doAlto(), undefined, "sem o adicionar: sem o botão");
+    manda(app, { conversa: { aberta: false, adicionar: true } });
+    assert.equal(app._conv.adicionar, true);
+    const bts = controls(app.render()).filter((c) => /full-btn/.test(c.attrs)).map((c) => c.aria);
+    assert.ok(bts.indexOf("Adicionar") > bts.indexOf("Sair da tela cheia"), `depois do Sair (${bts})`);
+    const add = doAlto();
+    assert.match(add.attrs, /class="full-btn add"/);
+    add.on.click({ currentTarget: { getBoundingClientRect: () => ({ left: 900.4, top: 12, width: 130.6, height: 44 }) } });
+    assert.deepEqual(ultimo(), { painel: "adicionar", x: 900, y: 12, w: 131, h: 44 });
+    assert.equal(ditos.at(-1)[1], location.origin);
+  });
+
   it("the quadro and the blocos of the CorrerIA; its own message (with painel) is not read as blocos", async () => {
     const app = await abrir();
     manda(app, { quadro: { titulo: "Clima da casa", linhas: [{ nome: "Sala", valor: "24 °C" }], n: 1, de: 2 } });

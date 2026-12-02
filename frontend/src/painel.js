@@ -2336,6 +2336,11 @@ export const painelStyles = css`
     color: var(--rv-on-accent);
     box-shadow: none;
   }
+  /* 1.152.0: o Adicionar do CorrerIA, o laranja da família (PADROES.md, «Nova e Adicionar em laranja»), como o dele */
+  .painel > .brand-head .full-btn.add {
+    background: var(--nova, #d9480f);
+    color: #fff;
+  }
   /* 1.140.0: as Anotações do MemorIA, como o Conversar (aberta: cheio na cor do app) */
   .painel > .brand-head .full-btn.memo-btn {
     background: var(--rv-accent-soft);

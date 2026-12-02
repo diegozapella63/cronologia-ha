@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.152.0
+
+- Na Tela cheia do CorrerIA, o **Adicionar** laranja fica no alto, depois do **Sair da tela cheia**. O toque abre o menu dos apps do CorrerIA, como fora da Tela cheia. Precisa do CorrerIA 1.87.0.
+
 ## 1.151.3
 
 - Correção: no Mais, a linha fina entre as opções voltou, e os ícones dos quadrados ficam na cor do app.

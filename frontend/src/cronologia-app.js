@@ -322,9 +322,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       if (!c || typeof c !== "object") return;
       // 1.150.0: recolher_ms, the Recolher of its Conversa (the CorrerIA 1.85.0), also the time of the Anotações opened here
       const rec = Number(c.recolher_ms);
-      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0 };
+      // 1.152.0: adicionar, o Adicionar daqui do alto (o CorrerIA 1.87.0 diz quando há um app da família para criar algo)
+      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0, adicionar: !!c.adicionar };
       const antes = this._conv;
-      if (!antes || antes.aberta !== now.aberta || antes.novidade !== now.novidade || antes.pedir !== now.pedir || antes.recolher_ms !== now.recolher_ms) this._conv = now;
+      if (!antes || antes.aberta !== now.aberta || antes.novidade !== now.novidade || antes.pedir !== now.pedir || antes.recolher_ms !== now.recolher_ms || antes.adicionar !== now.adicionar) this._conv = now;
       this._memoConversa(antes, now);
     };
     this._full = EMBED;
@@ -2467,6 +2468,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return !!this._full && (!!this._wide || !!this._embed) && this._shownView().name === "now";
   }
 
+  /**
+   * 1.152.0 (o dono, no CorrerIA, com o print do Tela cheia e do Adicionar: "o adicionar ficou lindo, deixa esse botão na tela
+   * cheia também"): dentro do CorrerIA, o Adicionar laranja depois do Sair da tela cheia; o toque manda ao CorrerIA o lugar do
+   * botão ({painel: "adicionar", x, y, w, h}), e o menu dos apps dele abre embaixo, por cima do painel.
+   */
+  _renderAddPainel(tell) {
+    const abre = (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      tell("adicionar", { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) });
+    };
+    return html`<button class="full-btn add" @click=${abre} aria-haspopup="true" aria-label="Adicionar" title="Adicionar">${icon("plus")}<span class="top-lbl">Adicionar</span></button>`;
+  }
+
   /** Agora, on a big screen (1.92.2, like the MemorIA): the title with the button of the Tela cheia at its right (on, the same place leaves it). */
   _withFullBtn(h1) {
     if (this._view().name !== "now" || !this._cals().length || (!this._wide && !this._embed)) return h1;
@@ -2474,11 +2488,11 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // inside the CorrerIA: the clock only (the CorrerIA has its own Sair da tela cheia)
     if (this._embed) {
       // 1.97.0: inside the CorrerIA, its Conversa and its Sair da tela cheia here at the top (no strip at its side)
-      const tell = (acao) => this._tellParent(acao);
+      const tell = (acao, extra) => this._tellParent(acao, extra);
       const c = this._conv || {};
       const chat = EMBED_CHAT
         ? html`<button class="full-btn conv ${c.aberta ? "on" : ""} ${c.novidade ? "novo" : ""}" aria-pressed=${c.aberta ? "true" : "false"} @click=${() => tell("conversa")} aria-label="Conversar" title="Conversar">${icon("message-circle")}<span class="top-lbl">Conversar</span></button>
-            <button class="full-btn" @click=${() => tell("sair")} aria-label="Sair da tela cheia" title="Sair da tela cheia">${icon("minimize")}<span class="top-lbl">Sair da tela cheia</span></button>`
+            <button class="full-btn" @click=${() => tell("sair")} aria-label="Sair da tela cheia" title="Sair da tela cheia">${icon("minimize")}<span class="top-lbl">Sair da tela cheia</span></button>${c.adicionar ? this._renderAddPainel(tell) : nothing}`
         : nothing;
       // 1.125.0: the quick request (the CorrerIA 1.51.0 says it takes it: pedir). 1.139.0 (o dono: "o pedir algo deve ficar
       // lá na direita, depois da hora e antes do conversar"): depois do relógio
