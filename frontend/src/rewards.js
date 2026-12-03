@@ -5,7 +5,8 @@ import { ICONS } from "./icons.js";
 import { foldText, everyLabel, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { PERIODS, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
 import { colorById, colorVars, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, WEEKDAYS } from "./util.js";
-import { routineSub, routineLate, byPeriod, partLeft } from "./models.js";
+import { routineSub, routineLate, byPeriod, partLeft, KIND_UI } from "./models.js";
+import { pathOf } from "./routes.js";
 import { timeField } from "./whenpick.js";
 
 const icon = (name, cls = "") =>
@@ -782,11 +783,16 @@ export const RewardsMixin = (Base) =>
     /** Mais › Placar › Deméritos: create, change and delete. */
     _renderDemeritsSettings() {
       const list = this._demerits();
+      // 1.155.0 (o dono: "botão de procurar nos deméritos e também o botão de novo deve ficar no canto da direita… ou ficar
+      // no mesmo padrão dos outros apps"): o Procurar no alto (o PADROES.md, «Busca rápida») e o Novo demérito como o Novo
+      // remédio de Mais › Rotinas (.cat-nova: na largura do cartão no celular; no computador, 280 px à direita)
+      const vistas = list.filter((d) => this._casa("dm", d.title));
       return html`<div class="panel chores demerits-set" id="demeritos-ajustes">
         ${this._secHead("thumbs-down", "Deméritos", "O que tira pontos de quem fizer.")}
+        ${list.length > 1 ? this._buscaCampo("dm", "Procurar nos deméritos", !vistas.length, "Nenhum demérito com isso.") : nothing}
         ${list.length
           ? repeat(
-              list,
+              vistas,
               (d) => d.id,
               (d) => html`<button class="demerit dm-edit" @click=${() => this._openDemeritForm(d)}>
                 <span class="dm-tx"><b>${d.title}</b></span>
@@ -795,8 +801,8 @@ export const RewardsMixin = (Base) =>
               </button>`,
             )
           : html`<div class="chip-row dm-ideas">${DEMERIT_IDEAS.map(([t, n]) => html`<button class="pick" @click=${() => this._addDemerit(t, n)}>${icon("plus")}<span>${t} −${n}</span></button>`)}</div>`}
-        <div class="score-actions">
-          <button class="btn nova sm" @click=${() => this._openDemeritForm()}>${icon("plus")}Novo demérito</button>
+        <div class="cat-nova">
+          <button class="btn nova" @click=${() => this._openDemeritForm()}>${icon("plus")}Novo demérito</button>
         </div>
       </div>`;
     }
@@ -1092,7 +1098,52 @@ export const RewardsMixin = (Base) =>
       // Mais › Recompensas (its own screen since 1.64.0: the title is already Recompensas)
       // 1.85.0: with a heading (Placar), the card closes and opens in a tap like the others
       if (!on) return html`<div class="panel score-set" id="placar">${this._secHead("trophy", "Placar")}${sw}</div>`;
-      return html`${this._renderScoreSettingsPanel(s, sw)} ${this._renderDemeritsSettings()}`;
+      return this._renderScoreSettingsPanel(s, sw);
+    }
+
+    /**
+     * 1.155.0 (o dono: "na aba de recompensas deve aparecer os deméritos configurados e os itens com recompensas"): Mais ›
+     * Recompensas com os Deméritos (criar, mudar, apagar) e o que vale pontos (as rotinas, manutenções e remédios com
+     * pontos; o toque abre a ficha). O Placar foi para Configurações › Opções; desligado, a tela diz onde ligar.
+     */
+    _renderRewardsMais() {
+      const s = this._score();
+      if (!(s && s.enabled && s.participants.length))
+        return html`<div class="panel score-off" id="recompensas-off">
+          ${this._secHead("trophy", "Placar desligado", "Ligue o Usar recompensas em Configurações › Opções.")}
+          <div class="cat-nova"><button class="btn outline" @click=${() => this._go(pathOf({ name: "more", tab: "opcoes", config: true }))}>${icon("sliders-horizontal")}Abrir as Opções</button></div>
+        </div>`;
+      return html`${this._renderDemeritsSettings()} ${this._renderValemPontos()}`;
+    }
+
+    /** 1.155.0: o que vale pontos, do catálogo (Mais › Rotinas), do que vale mais para o que vale menos. */
+    _renderValemPontos() {
+      const all = (this._ix().catalog || []).filter((c) => c.points > 0);
+      const seen = new Set();
+      const list = all
+        .filter((c) => {
+          // um remédio com vários horários é uma linha só
+          const id = `${c.kind}|${c.cal}|${c.summary}|${c.who || ""}`;
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        })
+        .sort((a, b) => b.points - a.points || String(a.summary).localeCompare(String(b.summary), "pt-BR"));
+      const vistas = list.filter((c) => this._casa("pts", c.summary, c.who || ""));
+      return html`<div class="panel valem-pontos" id="valem-pontos">
+        ${this._secHead("star", "Valem pontos", list.length ? null : "Nenhuma rotina com pontos ainda. Os pontos ficam na ficha de cada uma.")}
+        ${list.length > 1 ? this._buscaCampo("pts", "Procurar no que vale pontos", !vistas.length, "Nada com isso.") : nothing}
+        ${repeat(
+          vistas,
+          (c) => c.key,
+          (c) => html`<button class="row cat-row vp-row" style=${colorVars(this._colorOfEvent(c), this._dark)} @click=${() => this._openIndexItem(c)}>
+            <span class="tile" aria-hidden="true">${icon(KIND_UI[c.kind] ? KIND_UI[c.kind].icon : "repeat")}</span>
+            <span class="grow"><div class="label">${c.summary}</div><div class="hint">${KIND_UI[c.kind] ? KIND_UI[c.kind].label : ""}${c.who ? ` · ${c.who}` : ""}</div></span>
+            <span class="pts">+${c.points}</span>
+            ${icon("chevron-right")}
+          </button>`,
+        )}
+      </div>`;
     }
 
     _renderScoreSettingsPanel(s, sw) {

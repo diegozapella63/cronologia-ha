@@ -239,10 +239,11 @@ describe("Mais › Recompensas: Usar recompensas at the top (1.55.0; a row of Ma
     assert.doesNotMatch(t, /Deméritos|Quem participa|Desligar o placar|Ir para Recompensas/);
     assert.doesNotMatch(render(view).html, /aria-label="Usar recompensas"[^>]*checked/);
   });
-  it("on: the switch first, then the settings and the deméritos; no Desligar o placar", () => {
+  it("on: the switch first, then the settings; no Desligar o placar (1.155.0: the deméritos in Mais › Recompensas)", () => {
     const view = new App({ home: { score: on } })._renderScoreSettings();
     const t = text(view);
-    assert.match(t, /^\s*Placar\s*Usar recompensas[\s\S]*Quem participa[\s\S]*Deméritos/);
+    assert.match(t, /^\s*Placar\s*Usar recompensas[\s\S]*Quem participa/);
+    assert.doesNotMatch(t, /Deméritos/);
     assert.doesNotMatch(t, /Desligar o placar/);
   });
   it("nobody in Home Assistant: the switch can't be turned on, and says why", () => {

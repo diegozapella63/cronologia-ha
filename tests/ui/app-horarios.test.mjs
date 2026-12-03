@@ -128,7 +128,8 @@ describe("the times and the dates, chosen in the window of the app", () => {
         app.api._pushHome();
         await espera(20);
       }
-      r = await cadaCampo(app, "Mais › Recompensas", () => (app._path = "/mais/recompensas"));
+      // 1.155.0: o Placar foi para Configurações › Opções
+      r = await cadaCampo(app, "Configurações › Opções", () => (app._path = "/config/opcoes"));
       assert.ok(r.n >= 1, "the time of the reminder");
       assert.equal(app._app("score", {}).remind, "07:35", "kept for the house");
     } finally {

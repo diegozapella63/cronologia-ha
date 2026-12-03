@@ -60,9 +60,9 @@ async def main():
         check(await sheet.locator(".kind-act").count() == 1 and await sheet.locator(".who-act").count() == 0, "off: the single Feito")
         await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await A.wait_for_timeout(300)
 
-        # Mais › Placar › Marcar por outras pessoas
+        # Configurações › Opções › Placar › Marcar por outras pessoas (1.155.0)
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
-        await open_more(a, "Recompensas"); await A.wait_for_timeout(500)
+        await open_more(a, "Opções"); await A.wait_for_timeout(500)
         sw = a.locator("input[aria-label='Marcar por outras pessoas']")
         if not await sw.is_visible():
             await a.locator("details.score-set summary").first.click(); await A.wait_for_timeout(300)

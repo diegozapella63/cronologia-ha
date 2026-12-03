@@ -35,7 +35,7 @@ import { timeField, dateField, dateText } from "./whenpick.js";
 import { paintFieldVals } from "./campovalor.js";
 import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
-import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
+import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 import {
   PALETTE,
@@ -149,7 +149,7 @@ const LABEL_IC = [
   [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Notas|^Observações|^O que foi feito/, "notebook-pen"],
   [/^Título|^Nome|^O que foi/, "pencil"], [/^Quando/, "calendar-clock"], [/^Horário/, "clock"], [/^Até|^Período/, "calendar-range"], [/^Repet|^A cada/, "repeat"],
   [/^Dose/, "pill"], [/^Valor/, "wallet"], [/^Categoria/, "layers"], [/^Caminho/, "smartphone"], [/^Mensagem/, "message-square-text"],
-  [/^Cômodo/, "door-open"], [/^Equipamento|^Bem/, "package"], [/^Calendários/, "layers"],
+  [/^Cômodo/, "door-open"], [/^Equipamento|^Bem/, "package"], [/^Calendários/, "layers"], [/^Opções$/, "sliders-horizontal"],
 ];
 const labelIc = (t) => (LABEL_IC.find(([re]) => re.test(t)) || [0, "circle-check"])[1];
 const svgNode = (name, cls) => {
@@ -158,6 +158,9 @@ const svgNode = (name, cls) => {
   return t.content.firstChild;
 };
 const FOLD_KEY = "cronologia-fechadas";
+const MOSAICO_LINHA = 2; // 1.155.0: a linha da grade do mosaico do Agora, em px
+const MOSAICO_VAO = 18; // o vão entre os cartões (a margem de baixo de cada um)
+const SETA_BORDA = 19; // 1.155.0: a seta de um cartão que fecha, da borda direita dele (a borda e o respiro de 18 px)
 const FIELD_KEY = "cronologia-campos";
 /** The heading of a card (Mais and the cards of the Agora): its first child, one of these. */
 const HEAD = ".mais-head, .meds-head, .bills-head, .chores-head, .prize-head, .sec-head";
@@ -310,7 +313,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._placarDito = undefined; // what the CorrerIA was told about the Placar (can it be one of its lists)
     this._pedido = null; // 1.125.0: the quick request of the panel ({texto, enviando, resposta, confirmar, erro})
     this._pedidoFim = 0;
-    this._onSlotResize = () => this._tellChatSlot && this._tellChatSlot();
+    this._onSlotResize = () => {
+      if (this._tellChatSlot) this._tellChatSlot();
+      this._mosaicoDepois(); // 1.155.0: o mosaico do Agora, de novo na largura nova
+    };
     this._onParentMsg = (ev) => {
       if (this._janela) return this._janelaOrdem(ev);
       if (!EMBED_CHAT || ev.origin !== location.origin || ev.source !== window.parent) return;
@@ -541,6 +547,78 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     else set.add(key);
     keep(field ? FIELD_KEY : FOLD_KEY, set);
     this._applyFolds();
+    this._mosaicoDepois(); // 1.155.0: um cartão fechado ou aberto muda o mosaico
+  }
+
+  /**
+   * 1.155.0 (o PADROES.md, «Tela grande»; o modelo é o mosaico() dos Gráficos do CorrerIA 1.79.0): no computador, a
+   * .now-grade do Agora é um mosaico. As linhas da grade têm 2 px (MOSAICO_LINHA) e cada cartão ocupa as linhas da altura
+   * dele com o vão (MOSAICO_VAO, a margem de baixo), então o seguinte entra na coluna mais curta. No fim de cada trecho (até
+   * um cartão na largura toda, a Rotina da casa), o último de cada coluna estica até o mais comprido; o fechado não estica.
+   */
+  _mosaico() {
+    const g = this.renderRoot && this.renderRoot.querySelector(".now-grade");
+    if (!g) return;
+    const cards = [...g.children];
+    cards.forEach((c) => c.style.removeProperty("--mos"));
+    g.classList.remove("mosaico");
+    if (!this._desk || g.classList.contains("solo") || getComputedStyle(g).gridTemplateColumns.split(" ").length < 2) return;
+    g.classList.add("mosaico", "medindo"); // as alturas sem esticar
+    const alt = cards.map((c) => c.getBoundingClientRect().height);
+    g.classList.remove("medindo");
+    const span = alt.map((a) => Math.max(1, Math.ceil((a + MOSAICO_VAO) / MOSAICO_LINHA)));
+    cards.forEach((c, i) => c.style.setProperty("--mos", span[i]));
+    const larg = g.getBoundingClientRect().width;
+    const fim = (ts) => {
+      const ult = new Map();
+      ts.forEach((i) => {
+        const r = cards[i].getBoundingClientRect();
+        const x = Math.round(r.left);
+        if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
+      });
+      const max = Math.max(...[...ult.values()].map((u) => u.b));
+      ult.forEach(({ i, b }) => {
+        const n = Math.round((max - b) / MOSAICO_LINHA);
+        if (n > 0 && !cards[i].classList.contains("fechada")) cards[i].style.setProperty("--mos", span[i] + n);
+      });
+    };
+    let trecho = [];
+    cards.forEach((c, i) => {
+      if (c.getBoundingClientRect().width > larg * 0.75) {
+        if (trecho.length) fim(trecho);
+        trecho = [];
+      } else trecho.push(i);
+    });
+    if (trecho.length) fim(trecho);
+  }
+
+  /** O mosaico depois do desenho (uma vez por quadro). */
+  _mosaicoDepois() {
+    if (this._mosPede) return;
+    this._mosPede = true;
+    requestAnimationFrame(() => {
+      this._mosPede = false;
+      this._mosaico();
+      this._setas();
+    });
+  }
+
+  /**
+   * 1.155.0 (o dono, com o print de dois cartões fechados: "está torto o '>'"): a seta de cada cartão que fecha
+   * (.panel.dobra > .fold-head::after) fica a SETA_BORDA px da borda direita do cartão, em todos. Ela é desenhada no fim
+   * do título, e os títulos vão até lugares diferentes (o cartão com o respiro de 18 px, o .chores sem, o .sec-head com 2
+   * px de margem): o --seta-x de cada título acerta a diferença.
+   */
+  _setas() {
+    const raiz = this.renderRoot;
+    if (!raiz || !raiz.querySelectorAll) return;
+    for (const h of raiz.querySelectorAll(".panel.dobra > .fold-head")) {
+      const pr = h.parentElement.getBoundingClientRect();
+      const hr = h.getBoundingClientRect();
+      if (!hr.width) continue;
+      const x = `${Math.round(SETA_BORDA - (pr.right - hr.right))}px`;
+      if (h.style.getPropertyValue("--seta-x") !== x) h.style.setProperty("--seta-x", x);
+    }
   }
 
   firstUpdated() {
@@ -584,6 +662,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   updated(changed) {
     this.toggleAttribute("dark", this._dark);
+    this._mosaicoDepois(); // 1.155.0: o mosaico do Agora (só no computador) e a seta de cada cartão (_setas)
     this._buscaConfig();
     this._overSync();
     this.toggleAttribute("full", this._fullOn());
@@ -2401,17 +2480,13 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const on = (name) => view.name === name;
     // 1.137.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
     const item = (name, path, label, ic) => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${on(name) ? "page" : "false"} @click=${() => this._goTab(path)}>${icon(ic)}<span>${label}</span></button>`;
-    // only the calendars that are on (Mais › Calendários); one turned off here stays, unchecked,
-    // until the page is reloaded, so it can be turned back on with another tap
-    const held = this._sideHeld || (this._sideHeld = new Set());
-    const cals = this._cals().filter((c) => !c.hidden || held.has(c.id));
-    const shown = cals.filter((c) => !c.hidden).length;
-    // 1.154.0 (o dono: "tirar os ocultos aqui do inicial"): os ocultos ficam só em Mais › Calendários
-    const sideCal = (c) => html`<button class="side-cal ${c.hidden ? "off" : ""}" role="switch" aria-checked=${c.hidden ? "false" : "true"} title=${c.hidden ? "Mostrar na agenda" : "Esconder da agenda"} style=${colorVars(c.color, this._dark)} @click=${() => {
-        if (!c.hidden) held.add(c.id);
-        this._saveCalPrefs(c.id, { hidden: c.hidden ? null : true });
-      }}>
-        <span class="sc-box">${c.hidden ? nothing : icon("check")}</span><span class="sl-name">${this._calLabel(c)}</span>
+    // 1.155.0 (o dono, com o print da barra lateral: "aqui substituir a seleção do calendário pelos remédios, o calendário
+    // com a seleção das datas pode deixar"): os Remédios no lugar dos Calendários (quais aparecem fica em Mais ›
+    // Calendários), com o Procurar em cima (o PADROES.md, «Busca rápida»: à vista também com um só)
+    const meds = this._sideMeds();
+    const vistos = meds.filter((m) => this._casa("lateral", m.c.summary, m.c.who || "", m.c.dose || ""));
+    const sideMed = (m) => html`<button class="side-med" data-resultado style=${colorVars(this._colorOfEvent(m.c), this._dark)} @click=${() => this._openIndexItem(m.c)}>
+        <span class="side-tile">${icon("pill")}</span><span class="sl-name">${m.c.summary}<small>${[m.c.who, m.times.join(" · ")].filter(Boolean).join(" · ")}</small></span>
       </button>`;
     return html`<aside class="side" aria-label="Navegação">
       ${this._marca("side-brand")}
@@ -2422,12 +2497,29 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         ${item(...this._fourthTab())} ${item("more", "/mais", "Mais", "ellipsis")}
       </div>
       ${this._renderSideMonth(view)}
-      ${cals.length
-        ? html`<div class="side-h"><span>Calendários</span><small>${shown === cals.length ? cals.length : `${shown} de ${cals.length}`}</small></div>
-            <div class="side-lists">${cals.map(sideCal)}</div>`
+      ${meds.length
+        ? html`<div class="side-h"><span>Remédios</span><small>${meds.length}</small></div>
+            <div class="side-busca">${this._buscaCampo("lateral", "Procurar nos remédios", !vistos.length, "Nenhum remédio com isso.")}</div>
+            <div class="side-lists" data-resultados>${vistos.map(sideMed)}</div>`
         : nothing}
       <div class="side-foot">CronologIA${this._version ? ` ${this._version}` : ""}</div>
     </aside>`;
+  }
+
+  /**
+   * 1.155.0: os remédios da barra lateral, um por nome, pessoa e dose (como em Mais › Rotinas), com os horários; o
+   * primeiro horário é o que abre a ficha.
+   */
+  _sideMeds() {
+    const meds = [];
+    for (const c of (this._ix().catalog || []).filter((x) => x.kind === "remedio")) {
+      const id = `${c.cal}|${foldText(c.summary)}|${foldText(c.who || "")}|${foldText(c.dose || "")}`;
+      const m = meds.find((x) => x.id === id);
+      if (!m) meds.push({ id, c, times: c.time ? [c.time] : [] });
+      else if (c.time && !m.times.includes(c.time)) m.times.push(c.time);
+    }
+    for (const m of meds) m.times.sort();
+    return meds.sort((a, b) => String(a.c.summary).localeCompare(String(b.c.summary), "pt-BR") || String(a.c.who || "").localeCompare(String(b.c.who || ""), "pt-BR"));
   }
 
   /** The small month of the sidebar: a tap opens that day in the Calendário. */
@@ -2485,8 +2577,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       ${this._renderChatBtn()}${this._renderMicBtn()}
       ${'' /* 1.139.0 (o dono: "se eu clico em adicionar dentro da lista de compras ele deve já sugerir por padrão… vale para
          todos os apps"): o do alto sabe onde está, como o + da barra (_addHere): o dia do Calendário, a rotina nas Rotinas */}
+      ${this._fullTopBtn()}
       <button class="btn nova sm" @click=${() => (onCal ? this._openForm({ date: this._cursor }) : this._addHere(this._view()))}>${icon("plus")}Adicionar</button>
     </div>`;
+  }
+
+  /**
+   * 1.155.0 (o dono: "nao entendi o botão tela cheia do nada ficou embaixo, ajustar"): o Tela cheia do Agora vai com as ações
+   * do alto, antes do Adicionar, com o nome ao lado do ícone, como o Conversar e o Falar; antes ficava sozinho na linha do
+   * título. Na Tela cheia, o Sair continua no alto dela (o _withFullBtn).
+   */
+  _fullTopBtn() {
+    if (this._view().name !== "now" || !this._cals().length || !this._wide || this._embed || this._fullOn()) return nothing;
+    return html`<button class="mic-top full-top" @click=${() => this._setFull(true)} aria-label="Tela cheia" title="Tela cheia">${icon("maximize")}<span class="top-lbl">Tela cheia</span></button>`;
   }
 
   // ---------- Tela cheia (1.87.0), like the MemorIA: Agora only, for the tablet on the wall or the TV of the house
@@ -2532,7 +2635,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       // (com o Pedir algo, entre os dois)
       return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${on ? this._pnBuscaCampo() : nothing}${pedir}${memo}${chat}</div>`;
     }
-    const label = on ? "Sair da tela cheia" : "Tela cheia";
+    if (!on) return h1; // 1.155.0: fora da Tela cheia, o botão vai com as ações do alto (_fullTopBtn)
+    const label = "Sair da tela cheia";
     // 1.94.0: in the Tela cheia, the clock, big (for the TV); 1.140.0: the Anotações of the MemorIA before the Sair
     // 1.149.0: o Procurar da tela inteira logo depois do relógio, como dentro do CorrerIA
     return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${on ? this._pnBuscaCampo() : nothing}${on ? this._renderMemoBtn() : nothing}<button class="full-btn" @click=${() => this._setFull(!on)} aria-label=${label} title=${label}>${icon(on ? "minimize" : "maximize")}${on ? html`<span class="top-lbl">${label}</span>` : nothing}</button></div>`;
@@ -2990,18 +3094,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     if (this._desk) {
       // 1.153.0 (o dono, com o print das férias, só com os Remédios de hoje na coluna da direita: "se a unica coisa
       // disponivel é os remédios de hoje, coloca em 2 colunas dai, igual fizemos em outros apps"): uma coluna vazia sai, e
-      // a outra fica na largura toda (.now-cols.solo), com as doses em duas colunas
+      // a outra fica na largura toda (.now-grade.solo), com as doses em duas colunas
+      // 1.155.0 (o dono: "rotinas deixa em duas colunas, faz os cards se organizarem, igual fizemos na parte das rondas, no
+      // correria"; "veja como os cards estão feios e mal distribuidos"): os cartões numa grade só, na ordem da pessoa (o
+      // placar logo depois dos remédios), em mosaico (_mosaico): cada um entra na coluna mais curta; a Rotina da casa na
+      // largura toda, com as rotinas em duas colunas. Um cartão só: na largura toda (.solo), com a lista em duas colunas.
       const tem = (x) => x != null && x !== nothing && x !== "";
-      const main = pick(["now", "day", "memoria", "todos"]).filter(tem);
-      const side = [...pick(["meds"]), placar, ...pick(["bills", "gavisos", "home"])].filter(tem);
-      const solo = !main.length || !side.length;
+      const cards = order.filter((id) => id !== "away" && id !== "search").flatMap((id) => (id === "meds" ? [parts[id], placar] : [parts[id]])).filter(tem);
+      if (!order.includes("meds")) cards.unshift(...[placar].filter(tem));
+      const solo = cards.length < 2;
       return html`<section class="page now-page">
         ${this._renderHead("Agora", status)}
         ${pick(["away", "search"])}
-        <div class="now-cols ${solo ? "solo" : ""}">
-          ${main.length ? html`<div class="now-main">${main}</div>` : nothing}
-          ${side.length ? html`<div class="now-side">${side}</div>` : nothing}
-        </div>
+        <div class="now-grade ${solo ? "solo" : ""}">${cards}</div>
         ${orderBtn}
       </section>`;
     }
@@ -3496,8 +3601,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   // ---------- Agendas
 
   /** Mais › Calendários: every calendar (name, color, show/hide), where new events go, adding calendars. */
-  _renderCalendarsTab() {
-    const cals = this._cals();
+  _renderCalendarsTab(lado = nothing) {
+    const todos = this._cals();
+    // 1.155.0: o Procurar (o BuscaMixin), pelo nome, o nome de antes, o dono, a integração e o id
+    const cals = todos.filter((c) => this._casa("cals", c.name, c.origName || "", this._donosCal().get(c.id) || "", c.group || "", c.id));
     // each group of calendars (an integration, like Google Agenda) in its card; its hidden ones last in it, folded under
     // Ocultos (1.85.0: inside the card of their group, no longer a card of their own)
     const groups = [];
@@ -3518,6 +3625,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       <span class="abre-sep" aria-hidden="true"></span><label class="switch"><input type="checkbox" role="switch" .checked=${live(!c.hidden)} @change=${(e) => this._saveCalPrefs(c.id, { hidden: e.target.checked ? null : true })} aria-label="Mostrar ${c.name}" /><span class="track"></span></label>
     </div>`;
     return html`
+      ${todos.length ? this._buscaCampo("cals", "Procurar nos calendários", !cals.length, "Nenhum calendário com isso.", lado) : nothing}
       ${groups.map(
         (g) => html`<div class="panel">
           ${this._secHead("calendar-days", g.label)}
@@ -3631,19 +3739,20 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       body = this._renderCatalog();
       const n = this._catalogCount();
       status = { text: n ? `${plural(n, "cadastro", "cadastros")}` : "Nada cadastrado ainda" };
-    } else if (tab === "recompensas") body = this._renderScoreSettings();
+    } else if (tab === "recompensas") body = this._renderRewardsMais();
     else if (tab === "avisos") body = this._renderAlertsPanel();
     else if (tab === "ferias") body = this._renderAwayOptions("tela");
     else if (tab === "sobre") body = aboutPage({ app: "CronologIA", version: this._version });
     else {
-      body = this._renderCalendarsTab();
+      // 1.155.0 (o dono: "e na aba calendários, criar campo de procurar"): o Procurar no alto, com o Abrir tudo ao lado
+      body = this._renderCalendarsTab(html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`);
       const cals = this._cals();
       const editable = cals.filter((c) => c.canCreate).length;
       status = { text: cals.length ? `${plural(cals.length, "calendário", "calendários")} · ${editable ? plural(editable, "com edição", "com edição") : "só leitura"}` : "Nenhum calendário ainda" };
     }
     // 1.154.0 (o dono: "tela de férias, tela de avisos, tela de recompensas, opção de abrir e fechar tudo no padrão geral";
     // "aba calendários, opção de abrir e fechar tudo"): sem busca, no fim de uma linha fina; nas Rotinas, na linha da contagem
-    const dobrar = tab === "sobre" || tab === "rotinas" ? nothing : html`<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button></div>`;
+    const dobrar = tab === "sobre" || tab === "rotinas" || tab === "calendarios" ? nothing : html`<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button></div>`;
     if (!v.config) return html`<section class="page more-page">${this._renderHead(moreTitle(v), status, nothing, true)} ${dobrar} ${body}</section>`;
     const go = (k) => {
       if (k === tab) return;
@@ -3711,6 +3820,9 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
           ].map(([k, label]) => html`<button class=${ws === k ? "on" : ""} role="radio" aria-checked=${ws === k ? "true" : "false"} @click=${() => this._saveAppPrefs({ week_start: k })}>${icon("calendar-days")}<span>${label}</span></button>`)}
         </div>
       </div>
+      ${'' /* 1.155.0 (o dono, com o print do Placar: "essa parte do recompensas deve ir para as configurações"): o Placar
+         (Usar recompensas e os ajustes) nas Opções; o Mais › Recompensas fica com os deméritos e o que vale pontos */}
+      ${this._renderScoreSettings()}
       ${this._renderShortcut()}
     `;
   }
@@ -4340,11 +4452,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         <span class="flabel">Cor</span>
         <div class="swatches">${PALETTE.map((p) => html`<button class="sw ${color.id === p.id ? "on" : ""}" style="--c:${p.fill}" aria-label=${p.label} @click=${() => this._setForm({ color: p.id })}>${color.id === p.id ? icon("check") : nothing}</button>`)}</div>
       </div>
-      <div class="row" style="border:0;padding-top:0">
-        <div class="grow"><div class="label">Mostrar na agenda</div><div class="hint">${c.canCreate ? (c.canUpdate ? "Cria e edita eventos" : "Cria eventos") : "Só leitura"} · <code>${c.id}</code></div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar na agenda" /><span class="track"></span></label>
+      ${'' /* 1.155.0 (o dono: "mostrar na agenda e abrir tela padrao devem estar dentro de uma sessão de opções, igual outros
+         apps"): o campo Opções, com os dois no quadro recuado (o .opt-rows do Personalizar do ResolvIA; o PADROES.md, «Itens
+         dentro de um campo») */}
+      <div class="field" data-f="opcoes">
+        <span class="flabel">Opções</span>
+        <div class="opt-rows">
+          <div class="row">
+            <div class="grow"><div class="label">Mostrar na agenda</div><div class="hint">${c.canCreate ? (c.canUpdate ? "Cria e edita eventos" : "Cria eventos") : "Só leitura"} · <code>${c.id}</code></div></div>
+            <label class="switch"><input type="checkbox" role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar na agenda" /><span class="track"></span></label>
+          </div>
+          ${this._isAdmin() ? html`<button class="ha-row" @click=${() => this._openInHA(`/calendar?entity_id=${c.id}`)}>${icon("external-link")}Abrir na tela padrão do HA</button>` : nothing}
+        </div>
       </div>
-      ${this._isAdmin() ? html`<button class="ha-row" @click=${() => this._openInHA(`/calendar?entity_id=${c.id}`)}>${icon("external-link")}Abrir na tela padrão do HA</button>` : nothing}
       <div class="sheet-actions">
         <button class="btn outline" @click=${() => this._setForm({ name: "", color: null, hidden: false })}>${icon("rotate-ccw")}Padrão</button>
         <button class="btn primary" @click=${() => this._saveCalSheet()}>${icon("check")}Salvar</button>

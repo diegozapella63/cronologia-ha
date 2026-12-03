@@ -8,7 +8,7 @@
 export const MENU = [
   ["calendarios", "/mais/calendarios", "Calendários", "layers", "Nome, cor e quais aparecem na agenda."],
   ["rotinas", "/mais/rotinas", "Rotinas", "repeat", "Rotinas, remédios, manutenções e contas cadastrados."],
-  ["recompensas", "/mais/recompensas", "Recompensas", "trophy", "Placar, prêmio, deméritos e lembrete."],
+  ["recompensas", "/mais/recompensas", "Recompensas", "trophy", "Deméritos e o que vale pontos."],
   ["avisos", "/mais/avisos", "Avisos", "bell-ring", "Avisos de remédio no celular, pessoas e pets."],
   ["ferias", "/mais/ferias", "Férias", "plane", "Rotinas, tarefas e manutenção pausadas; remédios continuam."],
   ["config", "/config", "Configurações", "sliders-horizontal", "Integrações, dados, aparência e opções."],

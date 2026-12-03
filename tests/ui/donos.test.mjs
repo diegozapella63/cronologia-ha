@@ -51,7 +51,8 @@ async function salvarDono(app, id, dono, nome) {
 }
 
 describe("1.154.0: Abrir tudo e Fechar tudo nas telas do Mais", () => {
-  for (const tab of ["calendarios", "recompensas", "avisos", "ferias"]) {
+  // 1.155.0: em Calendários, com a busca, o botão vai na linha dela (o teste do «1.155.0» no tests/ui/agora-mosaico.test.mjs)
+  for (const tab of ["recompensas", "avisos", "ferias"]) {
     it(`${tab}: the button at the end of a thin line, for the cards of the page, already with one`, async () => {
       const app = await novoApp();
       app._view = () => ({ name: "more", tab });
@@ -156,14 +157,10 @@ describe("1.154.0: o calendário de uma pessoa", () => {
 });
 
 describe("1.154.0: a barra lateral e o ícone do app", () => {
-  it("the calendars of the sidebar have no Ocultos: a hidden one is only in Mais › Calendários", async () => {
+  it("the sidebar has no calendars nor Ocultos (1.155.0: the Remédios in their place)", async () => {
     const app = await novoApp();
-    await app._saveCalPrefs("calendar.casa", { hidden: true });
-    await espera(20);
-    app._sideHeld = new Set();
     const h = render(app._renderSide({ name: "now" })).html;
-    assert.doesNotMatch(h, /Ocultos/);
-    assert.doesNotMatch(text(app._renderSide({ name: "now" })), new RegExp(app._cal("calendar.casa").name));
+    assert.doesNotMatch(h, /Ocultos|side-cal|Calendários/);
   });
   it("the icon and the name of the app, on top and in the sidebar, are a button to the Agora", async () => {
     const app = await novoApp();
@@ -181,9 +178,9 @@ describe("1.154.0: a barra lateral e o ícone do app", () => {
 });
 
 describe("1.154.0: os Avisos do GerencIA em duas colunas", () => {
-  it("with one column of the Agora (.now-cols.solo), the Avisos of the GerencIA in two columns, the title across", () => {
+  it("with one card in the Agora (.now-grade.solo), the Avisos of the GerencIA in two columns, the title across", () => {
     const css = ler("frontend/src/styles.js");
-    assert.match(css, /\.now-cols\.solo \.panel\.gavisos \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    assert.match(css, /\.now-cols\.solo \.panel\.gavisos > :not\(\.bill\) \{\s*grid-column: 1 \/ -1;/);
+    assert.match(css, /\.now-grade\.solo \.panel\.gavisos \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    assert.match(css, /\.now-grade\.solo \.panel\.gavisos > :not\(\.bill\) \{\s*grid-column: 1 \/ -1;/);
   });
 });

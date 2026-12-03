@@ -13,7 +13,7 @@ ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas",
 TABS = [("integracoes", "Integrações", "/config"), ("dados", "Dados", "/config/dados"), ("aparencia", "Aparência", "/config/aparencia"), ("opcoes", "Opções", "/config/opcoes")]
 # what each screen has (an element only that screen shows)
 MARK = {"calendarios": ".cal-row", "rotinas": ".cat-sec", "avisos": "#avisos", "ferias": "#ferias", "config": "#leitura-ia", "sobre": ".about-hero",
-        "integracoes": "#leitura-ia", "recompensas": "#placar", "dados": "#dados", "aparencia": ".seg.themes", "opcoes": ".week-seg"}
+        "integracoes": "#leitura-ia", "recompensas": "#demeritos-ajustes", "dados": "#dados", "aparencia": ".seg.themes", "opcoes": ".week-seg"}
 
 async def main():
     # Recompensas on: the menu has all its rows (off, Rotinas goes to the bar: cr_rewards)

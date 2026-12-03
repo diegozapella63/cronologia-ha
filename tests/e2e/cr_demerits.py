@@ -120,7 +120,8 @@ async def main():
         # delete from the list
         await placar()
         await cfg.locator(".dm-edit", has_text="Roupa no chão").click(); await A.wait_for_timeout(300)
-        await a.locator(".sheet .btn", has_text="Apagar").click(); await A.wait_for_timeout(300)
+        # 1.154.0: o Apagar do Editar demérito é a lixeira sozinha (o nome no aria-label); depois, o da confirmação
+        await a.locator(".sheet .btn.danger[aria-label='Apagar']").click(); await A.wait_for_timeout(300)
         await a.locator(".sheet .btn", has_text="Apagar").click()
         await wait_for(lambda: [d["title"] for d in dms()] == ["Toalha molhada na cama"], "delete a demérito (marks stay)")
         check(any(e["kind"] == "demerito" for e in entries()), "earlier marks kept")

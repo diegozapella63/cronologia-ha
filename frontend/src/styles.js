@@ -1855,6 +1855,35 @@ export const styles = css`
   .ha-row .i {
     color: var(--rv-muted);
   }
+  /* 1.155.0: o campo Opções da janela do calendário, os itens no quadro recuado (como o Personalizar do ResolvIA) */
+  .sheet .opt-rows {
+    margin-left: 26px;
+    padding: 2px 12px;
+    border: 1px solid var(--rv-line);
+    border-radius: 14px;
+    background: var(--rv-surface-2);
+  }
+  .sheet .opt-rows > .row {
+    padding: 10px 0;
+    border: 0;
+  }
+  .sheet .opt-rows > .row .label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--rv-text-2);
+  }
+  .sheet .opt-rows > .ha-row {
+    padding: 12px 0;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--rv-text-2);
+    border-top: 1px solid var(--rv-line);
+  }
+  .sheet .opt-rows > .ha-row .i {
+    width: 18px;
+    height: 18px;
+    color: var(--rv-accent);
+  }
   .ha-row.danger,
   .ha-row.danger .i {
     color: var(--rv-late);
@@ -3243,7 +3272,7 @@ export const extraStyles = css`
   }
   .side-link,
   .side-list,
-  .side-cal {
+  .side-med {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -3263,7 +3292,7 @@ export const extraStyles = css`
   }
   .side-link:hover,
   .side-list:hover,
-  .side-cal:hover {
+  .side-med:hover {
     background: var(--rv-surface-2);
   }
   .side-link[aria-current="page"],
@@ -3307,7 +3336,7 @@ export const extraStyles = css`
     color: var(--rv-muted);
   }
   .side-list,
-  .side-cal {
+  .side-med {
     min-height: 38px;
     padding: 5px 10px;
     font-weight: 400;
@@ -3460,26 +3489,28 @@ export const extraStyles = css`
     color: var(--rv-on-accent);
     font-weight: 700;
   }
-  .sc-box {
-    width: 18px;
-    height: 18px;
-    border-radius: 5px;
-    display: grid;
-    place-items: center;
-    flex: none;
-    background: var(--c);
-    color: #fff;
-    box-shadow: inset 0 0 0 2px var(--c);
+  /* 1.155.0: os Remédios da barra lateral no lugar dos Calendários (o nome, e embaixo quem toma e os horários), com o
+     Procurar em cima */
+  .side-med .side-tile {
+    background: var(--cs);
+    color: var(--ci);
   }
-  .sc-box .i {
-    width: 13px;
-    height: 13px;
-    stroke-width: 3;
+  .side-med .sl-name small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    color: var(--rv-muted);
   }
-  .side-cal.off .sc-box {
-    background: transparent;
+  .side-busca {
+    padding: 0 0 6px;
   }
-  .side-cal.off .sl-name {
+  .side-busca .busca-rapida {
+    margin: 0;
+  }
+  .side-busca .busca-nada {
+    margin: 8px 10px 0;
+    font-size: 13px;
     color: var(--rv-muted);
   }
   @media (min-width: 1000px) {
@@ -3549,38 +3580,73 @@ export const extraStyles = css`
     .cal-page .head-row {
       min-height: 56px;
     }
-    .now-cols {
+    /* 1.155.0 (o dono: "rotinas deixa em duas colunas, faz os cards se organizarem, igual fizemos na parte das rondas, no
+       correria"): os cartões do Agora numa grade de duas colunas, em mosaico (o _mosaico põe a .mosaico e o --mos de cada
+       um: as linhas de 2 px que ele ocupa); a Rotina da casa na largura toda */
+    .now-grade {
       display: grid;
-      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-      gap: 0 48px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 18px;
       align-items: start;
     }
-    .now-main,
-    .now-side {
+    .now-grade > * {
       min-width: 0;
     }
-    /* 1.153.0: uma coluna só (a outra sem nada), na largura toda; os Remédios de hoje com as doses em duas colunas, a
-       linha fina em pé entre elas; o nome de cada pessoa, o aviso dos atrasados e o resto na largura do cartão */
-    .now-cols.solo {
+    .now-grade.mosaico {
+      grid-auto-rows: 2px;
+      row-gap: 0;
+      align-items: stretch;
+    }
+    .now-grade.mosaico > * {
+      margin: 0 0 18px;
+      grid-row-end: span var(--mos, 1);
+    }
+    .now-grade.mosaico.medindo > *,
+    .now-grade.mosaico > .fechada {
+      align-self: start;
+    }
+    .now-grade > .panel.chores {
+      grid-column: 1 / -1;
+    }
+    /* as rotinas e as manutenções em duas colunas, com a linha fina em pé entre elas; o título, a escolha de quem e o
+       Concluídas na largura do cartão */
+    .now-grade .panel.chores {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 0;
+      align-content: start;
+    }
+    .now-grade .panel.chores > :not(.chore):not(.maint) {
+      grid-column: 1 / -1;
+    }
+    .now-grade .panel.chores > .chore:nth-child(odd of .chore:not(.done)),
+    .now-grade .panel.chores > .chore.done:nth-child(odd of .chore.done),
+    .now-grade .panel.chores > .maint:nth-child(odd of .maint) {
+      box-shadow: inset -1px 0 0 var(--rv-line);
+      margin-right: 0;
+    }
+    /* 1.153.0: um cartão só, na largura toda; os Remédios de hoje com as doses em duas colunas; o nome de cada pessoa, o
+       aviso dos atrasados e o resto na largura do cartão */
+    .now-grade.solo {
       grid-template-columns: minmax(0, 1fr);
     }
-    .now-cols.solo .panel.meds {
+    .now-grade.solo .panel.meds {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 12px;
       align-items: start;
     }
-    .now-cols.solo .panel.meds > :not(.dose) {
+    .now-grade.solo .panel.meds > :not(.dose) {
       grid-column: 1 / -1;
     }
     /* 1.154.0 (o dono: "avisos do gerencia no agora do cronologia também em duas colunas"): os Avisos do GerencIA também,
        o título na largura do cartão */
-    .now-cols.solo .panel.gavisos {
+    .now-grade.solo .panel.gavisos {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 12px;
     }
-    .now-cols.solo .panel.gavisos > :not(.bill) {
+    .now-grade.solo .panel.gavisos > :not(.bill) {
       grid-column: 1 / -1;
     }
   }
@@ -3923,7 +3989,7 @@ export const extraStyles = css`
   .eq-row:focus-visible,
   .side-link:focus-visible,
   .side-list:focus-visible,
-  .side-cal:focus-visible,
+  .side-med:focus-visible,
   .grp-h:focus-visible {
     outline-offset: -2px;
   }

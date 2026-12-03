@@ -134,10 +134,10 @@ async def main():
         nx = " ".join((await prize.locator(".prize-next > span").inner_text()).split())
         check(nx == "Próxima semana: Davi: Churrasco · Aurora: livre", f"the next one: Davi's and Aurora's free ({nx})")
 
-        # Mais › Placar: the period length; Opções: the week start
+        # the Placar (1.155.0: in Configurações › Opções): the period length; Opções: the week start
         async def placar():
             await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
-            await open_more(a, "Recompensas"); await A.wait_for_timeout(400)
+            await open_more(a, "Opções"); await A.wait_for_timeout(400)
         await placar()
         check("A semana começa na segunda." in await a.locator("#placar").inner_text(), "Placar says the week starts on Monday")
         await a.locator("#placar .seg button", has_text="Quinzenal").click()

@@ -47,7 +47,7 @@ async def main():
             A.on("pageerror", lambda e: errs.append(str(e)))
             await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(1800)
             a = A.locator("cronologia-app")
-            btn = a.locator(".full-btn")
+            btn = a.locator(".full-top")  # 1.155.0: no alto, com as ações
             over = await A.evaluate("() => { const r = document.querySelector('cronologia-app').shadowRoot.querySelector('main'); return r.scrollWidth - r.clientWidth; }")
             check(over <= 0, f"{w} px: nada passa da largura ({over})")
             if w < 1100:
@@ -59,8 +59,7 @@ async def main():
                     await a.locator(".brand-head").screenshot(path=f"{SP}/shots/crcheia-390-topo.png")
                 await ctx.close(); continue
             check(await btn.count() == 1 and await btn.get_attribute("aria-label") == "Tela cheia" and await btn.locator("svg").count() == 1, f"{w} px: o botão Tela cheia, com o ícone")
-            tb, hb = await btn.bounding_box(), await a.locator("h1.page-title").bounding_box()
-            check(tb["x"] > hb["x"] + hb["width"] - 1 and abs((tb["y"] + tb["height"] / 2) - (hb["y"] + hb["height"] / 2)) < 12, f"{w} px: à direita do Hoje, na altura dele")
+            check(await a.locator(".top-acts .full-top").count() == 1 and await a.locator(".full-btn").count() == 0, f"{w} px: no alto, com as ações (1.155.0; antes, ao lado do título)")
             await btn.click(); await A.wait_for_timeout(500)
             check(await A.evaluate(FULL) and await A.evaluate(STATE), f"{w} px: ligada (com a entrada no histórico)")
             hidden = {"a linha de cima": ".brand-head .head-row", "a busca": ".home-search", "os +": ".add-line", "a barra de baixo": "nav", "a barra do lado": ".side"}
@@ -81,9 +80,9 @@ async def main():
             # 1.92.2: a tela que fica estreita (o tablet que vira em pé) sai da tela cheia
             await btn.click(); await A.wait_for_timeout(400)
             await A.set_viewport_size({"width": 900, "height": 1200}); await A.wait_for_timeout(500)
-            check(not await A.evaluate(FULL) and not await A.evaluate(STATE) and await a.locator(".full-btn").count() == 0, "estreita: sai da tela cheia, e o botão some")
+            check(not await A.evaluate(FULL) and not await A.evaluate(STATE) and await a.locator(".full-top").count() == 0, "estreita: sai da tela cheia, e o botão some")
             await A.set_viewport_size({"width": w, "height": h}); await A.wait_for_timeout(500)
-            check(not await A.evaluate(FULL) and await a.locator(".full-btn").count() == 1, "larga de novo: o botão volta, sem ligar sozinha")
+            check(not await A.evaluate(FULL) and await a.locator(".full-top").count() == 1, "larga de novo: o botão volta, sem ligar sozinha")
             # o Voltar do celular sai, e fica na Agora
             await btn.click(); await A.wait_for_timeout(400)
             await A.go_back(); await A.wait_for_timeout(500)
@@ -112,7 +111,7 @@ async def main():
             check(not await A.evaluate(FULL) and not await A.evaluate(STATE), "o Sair da tela cheia sai")
             # só na Agora
             await A.evaluate("() => document.querySelector('cronologia-app')._go('/calendario')"); await A.wait_for_timeout(900)
-            check(await a.locator(".full-btn").count() == 0, "no Calendário, sem o botão")
+            check(await a.locator(".full-top").count() == 0, "no Calendário, sem o botão")
             await ctx.close()
         check(not errs, f"sem erros na página {errs[:2]}")
         await b.close()

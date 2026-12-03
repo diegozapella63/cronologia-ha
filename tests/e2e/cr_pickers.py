@@ -139,8 +139,8 @@ async def main():
                     check(tx == ["ellipsis", "nowrap"], f"{k}: a long choice ends in … ({tx})")
                     await a.locator("#falar").scroll_into_view_if_needed()
                     await pg.screenshot(path=f"{SP}/shots/crpk-caixa-{scheme}-{w}.png")
-                # Recompensas › Lembrete diário: the time of the app, as tall as Testar
-                await open_more(a, "Recompensas")
+                # Opções › Placar › Lembrete diário (1.155.0): the time of the app, as tall as Testar
+                await open_more(a, "Opções")
                 rt = a.locator(".pickf.remind-time")
                 await rt.scroll_into_view_if_needed()
                 hb = [await x.bounding_box() for x in (rt, a.locator(".remind-test"))]

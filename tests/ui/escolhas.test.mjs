@@ -7,7 +7,7 @@
 // - "o quem participa… não fica com os botões na largura grande da tela? revisar isto": as escolhas de pessoas numa grade
 //   de dois por linha, na largura do campo; e as escolhas de uma grade (o De e o Até das Férias) esticam até a borda.
 // - "se a unica coisa disponivel é os remédios de hoje, coloca em 2 colunas dai": no computador, a coluna do Agora sem
-//   nada sai e a outra fica na largura toda (.now-cols.solo), com as doses em duas colunas.
+//   nada sai e a outra fica na largura toda (.now-grade.solo, desde a 1.155.0), com as doses em duas colunas.
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -114,37 +114,28 @@ describe("1.153.0: the Agora on the computer with one column only", () => {
     app._desk = true;
     return app;
   }
-  it("with both sides, two columns as always", async () => {
+  // 1.155.0: as duas colunas viraram o mosaico (.now-grade), um cartão por vez; o .solo é um cartão só
+  it("two cards or more: one grid, the mosaic of two columns", async () => {
     const app = await agora();
     app._renderMedsPanel = () => html`<section class="panel meds">Remédios de hoje</section>`;
     app._renderTodosPanel = () => html`<section class="panel todos">Tarefas</section>`;
-    const html1 = render(app._renderNow()).html;
-    assert.match(html1, /class="now-cols "/);
-    assert.match(html1, /class="now-main"/);
-    assert.match(html1, /class="now-side"/);
+    const h = render(app._renderNow()).html;
+    assert.match(h, /class="now-grade "/);
+    assert.doesNotMatch(h, /now-main|now-side|now-cols/);
   });
-  it("nothing on the left (no appointment, no MemorIA, no tasks): the right alone, across the page", async () => {
+  it("one card only (the Remédios de hoje in the férias): across the page", async () => {
     const app = await agora();
     app._renderMedsPanel = () => html`<section class="panel meds">Remédios de hoje</section>`;
-    app._renderMemoriaPanel = () => nothing;
-    app._renderTodosPanel = () => nothing;
+    app._renderPlacarNow = () => nothing;
+    app._nowOrder = () => ["away", "search", "meds"];
     const h = render(app._renderNow()).html;
-    assert.match(h, /class="now-cols solo"/);
-    assert.doesNotMatch(h, /class="now-main"/);
-    assert.match(h, /class="now-side"/);
-  });
-  it("and the left alone when the right has nothing", async () => {
-    const app = await agora();
-    app._renderTodosPanel = () => html`<section class="panel todos">Tarefas</section>`;
-    const h = render(app._renderNow()).html;
-    assert.match(h, /class="now-cols solo"/);
-    assert.match(h, /class="now-main"/);
-    assert.doesNotMatch(h, /class="now-side"/);
+    assert.match(h, /class="now-grade solo"/);
+    assert.match(h, /Remédios de hoje/);
   });
   it("the doses of the card alone: two columns, the name of each person and the rest across the card", () => {
     const css = ler("frontend/src/styles.js");
-    assert.match(css, /\.now-cols\.solo \{\s+grid-template-columns: minmax\(0, 1fr\);/);
-    assert.match(css, /\.now-cols\.solo \.panel\.meds \{\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    assert.match(css, /\.now-cols\.solo \.panel\.meds > :not\(\.dose\) \{\s+grid-column: 1 \/ -1;/);
+    assert.match(css, /\.now-grade\.solo \{\s+grid-template-columns: minmax\(0, 1fr\);/);
+    assert.match(css, /\.now-grade\.solo \.panel\.meds \{\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    assert.match(css, /\.now-grade\.solo \.panel\.meds > :not\(\.dose\) \{\s+grid-column: 1 \/ -1;/);
   });
 });

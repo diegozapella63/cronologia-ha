@@ -11,6 +11,7 @@ import { text, render, click, fire, labels, controls, fakeApi, hostOf } from "..
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
+import { BuscaMixin } from "../../frontend/src/busca.js";
 
 const NOW = at(2026, 11, 18, 19);
 const row = (name, points, count = 0, demerits = 0) => ({ name, points, count, demerits });
@@ -27,7 +28,7 @@ const pano = (over = {}) => ({ key: "k-pano", cal: "calendar.casa", uid: "u-pano
 const filtro = (over = {}) => ({ key: "k-filtro", cal: "calendar.casa", uid: "u-filtro", kind: "manutencao", summary: "Trocar o filtro", points: 15, state: "due", days: 0, ...over });
 const tarefa = (summary, over = {}) => ({ key: `todo.casa|${summary}`, list: "todo.casa", uid: `u-${summary}`, summary, listName: "Casa", allDay: true, due: "2026-11-18", days: 0, undated: false, done: false, overdue: false, points: 5, every: 0, ...over });
 
-class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
+class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixin) {
   constructor({ score = SCORE(), home = {}, app = {}, api = fakeApi(), me = "Ana", view = "rewards", away = null, full = false, form = {} } = {}) {
     super(api);
     this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [ANA, DAVI], caregivers: [], gerencia: { ligado: false, contas: [] }, catalog: [], todos: { lists: [], items: [] }, score, ...home };
@@ -835,12 +836,14 @@ describe("Mais › Recompensas: the settings", () => {
     assert.equal(text(Object.assign(new App({ score: null }), { _ix: () => ({}) })._renderScoreSettings()), "Placar Usar recompensas Sem pessoas no Home Assistant.");
   });
 
-  it("on: who plays, when it closes, each switch, and the deméritos after", () => {
+  it("on: who plays, when it closes, each switch (1.155.0: the deméritos stay in Mais › Recompensas)", () => {
     const a = new App({ home: { people: [ANA, DAVI, REX, { name: "Caio", pet: false }] } });
     const v = a._renderScoreSettings();
     const t = text(v);
     assert.match(t, /^Placar Usar recompensas Placar da casa, prêmio e deméritos\. Quem participa A Ana D Davi C Caio O placar fecha /);
-    assert.match(t, /A semana começa na segunda\. Marcar pontos em Recompensas O card Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia da Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\. Deméritos /);
+    assert.match(t, /A semana começa na segunda\. Marcar pontos em Recompensas O card Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia da Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\.$/);
+    // 1.155.0: o Placar foi para Configurações › Opções; os deméritos ficam em Mais › Recompensas (_renderRewardsMais)
+    assert.doesNotMatch(t, /Deméritos/);
     const turn = (label, checked) => fire(v, label, "change", { target: { checked } });
     click(v, /Caio/);
     click(v, /Davi/);

@@ -28,7 +28,7 @@ function hovers(css) {
   return out;
 }
 const PODE = new Set(["cursor", "text-decoration", "text-decoration-line", "text-underline-offset", "opacity"]);
-const LATERAL = /^\.side-link:hover, \.side-list:hover, \.side-cal:hover$/;
+const LATERAL = /^\.side-link:hover, \.side-list:hover, \.side-med:hover$/;
 
 test("1.147.0: o teclas.js marca o jeito da última mexida (o teclado ou o ponteiro)", () => {
   const t = ler("frontend/src/teclas.js");

@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.155.0
+
+- No computador, a tela **Agora** monta os cartões em duas colunas, em mosaico: cada um entra na coluna mais curta, e o último de cada coluna vai até o fim da mais comprida. A **Rotina da casa** ocupa a largura toda, com as rotinas em duas colunas e uma linha fina entre elas.
+- O botão **Tela cheia** fica no alto, junto do Conversar, do Falar e do Adicionar.
+- Na barra lateral, os **Remédios** ficam no lugar dos calendários, com o **Procurar** em cima; um toque abre a ficha. O mês pequeno continua.
+- **Mais › Calendários** tem o **Procurar**. Na janela de cada calendário, o **Mostrar na agenda** e o **Abrir na tela padrão do HA** ficam no campo **Opções**.
+- O **Placar** (Usar recompensas, quem participa, quando fecha, o lembrete…) foi para **Configurações › Opções**. **Mais › Recompensas** mostra os **Deméritos**, com o **Procurar** e o **Novo demérito** na largura do cartão, e **Valem pontos**: o que dá pontos, do que vale mais para o que vale menos.
+- A seta de abrir e fechar fica na mesma distância da borda em todos os cartões.
+
 ## 1.154.0
 
 - Em **Mais › Calendários**, cada calendário diz **De quem** é. Com a pessoa escolhida, o app mostra o nome dela no lugar do nome do calendário: na agenda, no Agora e nos campos dos cadastros.

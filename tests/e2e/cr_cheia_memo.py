@@ -62,9 +62,9 @@ async def main():
             check(await a.locator("#gerencia-avisos").count() == 1 and (await a.locator("#tarefas").inner_text()).split("\n")[0].lower() == "tarefas", f"{tag}: antes, os Avisos do GerencIA e as tarefas sem prazo (o título é Tarefas)")
             if w < 1100:
                 # 1.92.2: no celular e no tablet em pé, sem a tela cheia (como no MemorIA)
-                check(await a.locator(".full-btn").count() == 0, f"{tag}: sem o botão Tela cheia")
+                check(await a.locator(".full-top").count() == 0, f"{tag}: sem o botão Tela cheia")
                 await ctx.close(); continue
-            await a.locator(".full-btn").click(); await A.wait_for_timeout(700)
+            await a.locator(".full-top").click(); await A.wait_for_timeout(700)  # 1.155.0: no alto, com as ações
             memo, tcol, rest = a.locator(".pn-cols.three > .full-memo"), a.locator(".pn-cols > .pn-time"), a.locator(".pn-cols > .pn-day")
             check(await memo.count() == 1 and await tcol.count() == 1 and await rest.count() == 1 and await a.locator(".panel.memo").count() == 1, f"{tag}: as três colunas do painel (a folha uma vez só)")
             first = await tcol.evaluate("(el) => { const c = [...el.children].find((x) => x.matches('.hero-ev, .panel, .pn-now')); return c ? c.className : ''; }")
@@ -135,22 +135,22 @@ async def main():
             check(await a.locator("#gerencia-avisos").count() == 1 and (await a.locator("#tarefas").inner_text()).split("\n")[0].lower() == "tarefas", f"{tag}: saindo, voltam os avisos e as tarefas sem prazo")
             check(await a.locator("#placar-agora").count() == 0, f"{tag}: fora da tela cheia, sem o placar na Agora")
             await ctx.close()
-        # Mais › Recompensas › Na tela cheia da Agora desligado: sem o placar
+        # Configurações › Opções › Placar › Na tela cheia da Agora desligado (1.155.0): sem o placar
         ctx = await b.new_context(viewport={"width": 1280, "height": 800}, timezone_id="America/Sao_Paulo", locale="pt-BR")
         ctx.set_default_timeout(8000)
         A = await ctx.new_page()
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto(URL); await A.wait_for_timeout(1800)
         a = A.locator("cronologia-app")
-        await A.evaluate("() => document.querySelector('cronologia-app')._go('/mais/recompensas')"); await A.wait_for_timeout(700)
+        await A.evaluate("() => document.querySelector('cronologia-app')._go('/config/opcoes')"); await A.wait_for_timeout(700)
         sw = a.locator("input[aria-label='Placar na tela cheia da Agora']")
-        check(await sw.count() == 1 and await sw.is_checked(), "Mais › Recompensas: Na tela cheia da Agora, ligado de início")
+        check(await sw.count() == 1 and await sw.is_checked(), "Configurações › Opções: Na tela cheia da Agora, ligado de início")
         await sw.uncheck(); await A.wait_for_timeout(600)
         await A.evaluate("() => document.querySelector('cronologia-app')._go('/')"); await A.wait_for_timeout(900)
-        await a.locator(".full-btn").click(); await A.wait_for_timeout(600)
+        await a.locator(".full-top").click(); await A.wait_for_timeout(600)
         check(await A.evaluate(FULL) and await a.locator("#placar-agora").count() == 0, "desligado: a tela cheia sem o placar")
         await A.keyboard.press("Escape"); await A.wait_for_timeout(300)
-        await A.evaluate("() => document.querySelector('cronologia-app')._go('/mais/recompensas')"); await A.wait_for_timeout(700)
+        await A.evaluate("() => document.querySelector('cronologia-app')._go('/config/opcoes')"); await A.wait_for_timeout(700)
         await a.locator("input[aria-label='Placar na tela cheia da Agora']").check(); await A.wait_for_timeout(500)
         await ctx.close()
         # sem folha agora: a tela cheia de sempre
@@ -162,7 +162,7 @@ async def main():
         await A.goto(URL); await A.wait_for_timeout(2000)
         a = A.locator("cronologia-app")
         await A.evaluate("() => document.querySelector('cronologia-app')._loadMemoria(true)"); await A.wait_for_timeout(600)  # past the cache of the server
-        await a.locator(".full-btn").click(); await A.wait_for_timeout(600)
+        await a.locator(".full-top").click(); await A.wait_for_timeout(600)
         await A.evaluate("() => document.querySelector('cronologia-app')._loadMemoria(true)"); await A.wait_for_timeout(600)  # the Tela cheia asks apart (proximos)
         check(await A.evaluate(FULL) and await a.locator(".pn-cols.two").count() == 1 and await a.locator(".full-memo").count() == 0, "sem folha agora: as duas colunas do painel")
         check(await a.locator(".pn-day > #placar-agora").count() == 1, "sem folha agora: o placar embaixo das Tarefas do dia")

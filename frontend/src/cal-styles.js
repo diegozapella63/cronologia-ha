@@ -3985,7 +3985,10 @@ export const calStyles = css`
   /* Mais › Placar › Deméritos: the card has no padding of its own (the rows go edge to edge),
      so the heading and the text get the same 16 px as the rows */
   .panel.demerits-set > .mais-head,
-  .panel.demerits-set > .panel-lead {
+  .panel.demerits-set > .panel-lead,
+  .panel.demerits-set > .busca-rapida,
+  .panel.demerits-set > .busca-nada,
+  .panel.demerits-set > .cat-nova {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -4344,7 +4347,8 @@ export const calStyles = css`
   }
   .panel.dobra > .fold-head {
     position: relative;
-    padding-right: 30px;
+    /* 1.155.0: a seta vai para dentro (--seta-x, o _setas): o lugar dela cresce junto */
+    padding-right: calc(30px + max(var(--seta-x, 0px), 0px)) !important;
   }
   .sheet .field.dobravel > .flabel {
     display: flex;
@@ -4382,7 +4386,7 @@ export const calStyles = css`
   }
   .panel.dobra > .fold-head::after {
     position: absolute;
-    right: 0;
+    right: var(--seta-x, 0px);
     top: 50%;
     margin-top: -10px;
   }

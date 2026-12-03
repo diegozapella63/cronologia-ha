@@ -53,55 +53,24 @@ async def main():
         await side.locator(".sm-day:not(.out)", has_text="12").first.click(); await pg.wait_for_timeout(800)
         check(await a.locator(".cal-page").count() == 1, "a day opens the Calendário")
         check(await side.locator(".sm-day.sel").inner_text() == "12", "the day is selected in the small month")
-        # the calendars: a tap hides and shows
-        cal = side.locator(".side-cal", has_text="Pessoal")
-        check(await cal.get_attribute("aria-checked") == "true", "Pessoal is shown")
-        await cal.click()
-        await wait_for(lambda: stored()["calendars"].get("calendar.pessoal", {}).get("hidden") is True, "a tap hides it (saved)")
-        await pg.wait_for_timeout(400)
-        check(await cal.get_attribute("aria-checked") == "false" and "de" in await side.locator(".side-h small").inner_text(), "unchecked, and the count says how many are shown")
-        await cal.click()
-        await wait_for(lambda: not stored()["calendars"].get("calendar.pessoal", {}).get("hidden"), "another tap shows it again")
-        # turned off in Mais › Calendários: it leaves the sidebar (and stays out after a reload)
-        n_before = await side.locator(".side-cal").count()
-        await side.locator(".side-link", has_text="Mais").click(); await pg.wait_for_timeout(600)
-        await open_more(a, "Calendários")
-        await a.locator(".cal-row", has_text="Trabalho").locator("input[role='switch']").click()  # hidden: it leaves for Ocultos
-        await wait_for(lambda: stored()["calendars"].get("calendar.trabalho", {}).get("hidden") is True, "Trabalho off in Mais (saved)")
-        await pg.wait_for_timeout(400)
-        names = [t.strip() for t in await side.locator(".side-cal").all_inner_texts()]
-        check("Trabalho" not in names and len(names) == n_before - 1, f"off in Mais: not on the sidebar ({names})")
-        check("de" not in await side.locator(".side-h small").inner_text(), "and the count is of the ones shown")
-        await pg.reload(); await pg.wait_for_timeout(1800)
-        names = [t.strip() for t in await side.locator(".side-cal").all_inner_texts()]
-        check("Trabalho" not in names, "still out after a reload")
-        # hidden from the sidebar itself: gone after a reload too
-        await side.locator(".side-cal", has_text="Pessoal").click()
-        await wait_for(lambda: stored()["calendars"].get("calendar.pessoal", {}).get("hidden") is True, "Pessoal off from the sidebar")
-        await pg.reload(); await pg.wait_for_timeout(1800)
-        names = [t.strip() for t in await side.locator(".side-cal").all_inner_texts()]
-        check("Pessoal" not in names, f"turned off from the sidebar: gone after a reload ({names})")
-        # 1.63.0: the hidden ones last, folded under Ocultos (2); a tap opens it, unchecked, to show one again
-        fold = side.locator(".off-fold")
-        check(await fold.count() == 1 and (await fold.inner_text()).strip() == "Ocultos (2)" and await fold.get_attribute("aria-expanded") == "false", "the sidebar: Ocultos (2), closed")
-        await fold.click(); await pg.wait_for_timeout(300)
-        offs = [t.strip() for t in await side.locator(".side-cal.off").all_inner_texts()]
-        check(sorted(offs) == ["Pessoal", "Trabalho"], f"open: the hidden ones, unchecked ({offs})")
-        await fold.click(); await pg.wait_for_timeout(300)
-        # back on in Mais
-        await side.locator(".side-link", has_text="Mais").click(); await pg.wait_for_timeout(600)
-        await open_more(a, "Calendários")
-        # 1.63.0: in Mais › Calendários too, last and folded under Ocultos; 1.85.0: each group's in its own card
-        mfolds = a.locator(".cal-ocultos .off-fold")
-        mt = [t.strip() for t in await mfolds.all_inner_texts()]
-        check(mt and all(t.startswith("Ocultos (") for t in mt) and await a.locator(".cal-ocultos .cal-row").count() == 0, f"Mais › Calendários: Ocultos, closed, in the cards of their groups ({mt})")
-        for f in await mfolds.all(): await f.click(); await pg.wait_for_timeout(250)
-        for nm, cid in (("Trabalho", "calendar.trabalho"), ("Pessoal", "calendar.pessoal")):
-            await a.locator(".cal-ocultos .cal-row", has_text=nm).first.locator("input[role='switch']").click()
-            await wait_for(lambda cid=cid: not stored()["calendars"].get(cid, {}).get("hidden"), f"{nm} back on")
-        await pg.wait_for_timeout(400)
-        names = [t.strip() for t in await side.locator(".side-cal").all_inner_texts()]
-        check("Trabalho" in names and "Pessoal" in names, "back on in Mais: back on the sidebar")
+        # 1.155.0 (o dono: "aqui substituir a seleção do calendário pelos remédios, o calendário com a seleção das datas pode
+        # deixar"): the Remédios in place of the calendars, with Procurar on top
+        check(await side.locator(".side-cal").count() == 0 and await side.locator(".off-fold").count() == 0, "no calendars on the sidebar")
+        meds = side.locator(".side-med")
+        n_meds = await meds.count()
+        check(n_meds >= 1 and (await side.locator(".side-h span").last.inner_text()).strip() == "Remédios", f"the Remédios ({n_meds})")
+        check(await side.locator(".side-busca input[type='search']").is_visible(), "Procurar on top of them")
+        first = (await meds.first.locator(".sl-name").inner_text()).split(chr(10))[0].strip()
+        await side.locator(".side-busca input").fill(first[:4]); await pg.wait_for_timeout(300)
+        shown = [t.split(chr(10))[0].strip() for t in await meds.all_inner_texts()]
+        check(shown and all(first[:4].lower() in t.lower() for t in shown), f"it filters as you type ({shown})")
+        await side.locator(".side-busca input").fill("zzzz"); await pg.wait_for_timeout(300)
+        check(await meds.count() == 0 and "Nenhum remédio com isso." in await side.inner_text(), "nothing found says so")
+        await side.locator(".side-busca input").fill(""); await pg.wait_for_timeout(300)
+        check(await meds.count() == n_meds, "cleared: the whole list")
+        await meds.first.click(); await pg.wait_for_timeout(600)
+        check(await a.locator(".sheet").count() == 1 and first in await a.locator(".sheet").inner_text(), "a tap opens it")
+        await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
         # Novo (at the top right, like the InventarIA): a window in the middle
         check(await side.locator(".side-add").count() == 0, "no Novo on the sidebar: it is at the top right")
         await a.locator(".top-acts .btn.nova", has_text="Adicionar").click(); await pg.wait_for_timeout(600)
@@ -109,20 +78,30 @@ async def main():
         check(sh and sh["y"] > 10 and sh["y"] + sh["height"] < 795 and abs((sh["x"] + sh["width"] / 2) - (272 + (1200 - 272) / 2)) < 4, f"Novo opens in the middle of the page ({sh})")
         await pg.screenshot(path=f"{SP}/shots/crdk-novo.png")
         await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
-        # Agora like the InventarIA: two columns, sections instead of cards, actions at the top right
-        await side.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(700)
-        check(await a.locator(".now-cols .now-main > *").count() >= 1 and await a.locator(".now-cols .now-side .panel.meds").count() == 1, "Agora: the day on the left, the doses on the right")
-        mb = await a.locator(".now-main").bounding_box(); sb = await a.locator(".now-side").bounding_box()
-        check(sb["x"] > mb["x"] + mb["width"] and abs(sb["y"] - mb["y"]) < 2, "two columns side by side")
+        # Agora: the cards in two columns, in mosaic (1.155.0: "faz os cards se organizarem, igual… no correria")
+        await side.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(900)
+        check(await a.locator(".now-grade.mosaico > .panel.meds").count() == 1, "Agora: the cards in one grid, in mosaic")
+        xs = await a.locator(".now-grade > *").evaluate_all("es => es.filter(e => e.getBoundingClientRect().width < e.parentElement.getBoundingClientRect().width * 0.75).map(e => Math.round(e.getBoundingClientRect().left))")
+        check(len(set(xs)) == 2, f"two columns side by side ({sorted(set(xs))})")
+        # por trecho (um cartão na largura toda separa os trechos): o último aberto de cada coluna termina com o mais comprido
+        fundo = await a.locator(".now-grade").evaluate("""g => {
+            const larg = g.getBoundingClientRect().width, trechos = [[]];
+            [...g.children].forEach(e => { if (e.getBoundingClientRect().width > larg * 0.75) trechos.push([]); else trechos[trechos.length - 1].push(e); });
+            return trechos.filter(t => t.length).map(t => { const b = {}; t.forEach(e => { const r = e.getBoundingClientRect(), x = Math.round(r.left);
+              if (!b[x] || r.bottom > b[x].b) b[x] = { b: r.bottom, f: e.classList.contains('fechada'), c: e.className }; }); return Object.values(b); });
+        }""")
+        ruins = [t for t in fundo if len(t) == 2 and not any(c["f"] for c in t) and abs(t[0]["b"] - t[1]["b"]) > 3]
+        check(any(len(t) == 2 for t in fundo) and not ruins, f"the last of each column ends with the longest ({fundo})")
+        check(await a.locator(".top-acts .full-top").is_visible() and await a.locator(".full-btn").count() == 0, "Tela cheia at the top, with the actions")
         bg = await a.locator(".panel.meds").evaluate("e => getComputedStyle(e).backgroundColor")
         # the family (PADROES, «Tela grande»; ResolvIA 2.109.0): on the computer the sections are cards, with the card background
         check(bg not in ("rgba(0, 0, 0, 0)", "transparent"), f"cards, with the card background ({bg})")
         acts = [t.strip() for t in await a.locator(".top-acts .btn").all_inner_texts()]
-        check(acts[-1] == "Adicionar" and await a.locator(".top-acts .mic-top:not(.chat-top)").count() == 1, f"top right: Falar and the actions ({acts})")
+        check(acts[-1] == "Adicionar" and await a.locator(".top-acts .mic-top:not(.chat-top):not(.full-top)").count() == 1, f"top right: Falar and the actions ({acts})")
         await pg.screenshot(path=f"{SP}/shots/crdk-agora.png")
         # the phone stays the same
         await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(700)
-        check(await a.locator(".now-cols").count() == 0, "390 px: Agora in one column")
+        check(await a.locator(".now-grade").count() == 0, "390 px: Agora in one column")
         order = await a.evaluate("""() => { const r = document.querySelector('cronologia-app').renderRoot; const m = r.querySelector('.panel.meds'), h = r.querySelector('.hero-ev, .panel.agenda'); return m && h ? !!(m.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) : null; }""")
         check(order is True or (order is None and await a.locator(".hero-ev, .panel.agenda").count() == 0), f"390 px: the doses first, as before ({order})")
         check(not await a.locator(".top-acts").first.is_visible(), "390 px: no top actions")
