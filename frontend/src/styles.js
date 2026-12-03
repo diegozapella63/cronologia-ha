@@ -3534,6 +3534,66 @@ export const extraStyles = css`
     .page > .brand-head {
       margin-bottom: 22px;
     }
+    /* 1.158.0 (o dono: "deixar o cabeçalho dos outros apps igual do correria, onde ele se adequa ao tamanho da tela, do
+       zoom"): como o alto do CorrerIA, o Olá e o título numa coluna, do tamanho deles, e os botões no resto, à direita, da
+       altura dos dois. Sem lugar para os nomes (a tela estreita, o zoom), os botões ficam só com o ícone; sem lugar nem
+       assim, vão para a linha de baixo. Nunca por cima do título. No Calendário, o Olá e os botões na mesma linha. */
+    .brand-head {
+      display: grid;
+      /* os botões ficam com o lugar deles só com o ícone (224 px): um título comprido quebra a linha */
+      grid-template-columns: minmax(0, max-content) minmax(224px, 1fr);
+      column-gap: 20px;
+      align-items: start;
+    }
+    .brand-head > *,
+    .brand-head > .head-row > * {
+      grid-column: 1;
+    }
+    .brand-head > .head-row {
+      display: contents;
+    }
+    .brand-head > .head-row > .top-acts {
+      grid-column: 2;
+      grid-row: 1 / span 4;
+      justify-self: stretch;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-content: flex-start;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    .cal-page > .head-row > .eyebrow {
+      flex: none;
+    }
+    .cal-page > .head-row > .top-acts {
+      flex: 1 1 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    @container (max-width: 470px) {
+      .head-row > .top-acts:has(.full-top) .mic-top .top-lbl {
+        display: none;
+      }
+      .head-row > .top-acts:has(.full-top) .mic-top {
+        width: 44px;
+        padding: 0;
+        justify-content: center;
+        border-radius: 50%;
+      }
+    }
+    @container (max-width: 360px) {
+      .head-row > .top-acts .mic-top .top-lbl {
+        display: none;
+      }
+      .head-row > .top-acts .mic-top {
+        width: 44px;
+        padding: 0;
+        justify-content: center;
+        border-radius: 50%;
+      }
+    }
     .top-acts {
       display: flex;
       align-items: center;

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.158.0
+
+- No computador, os botões do alto (Conversar, Falar, Adicionar…) ficam à direita do título e se ajustam à largura da janela e ao zoom: sem lugar, passam para a linha de baixo e ficam só com o ícone. Um título comprido quebra a linha em vez de ficar embaixo dos botões.
+
 ## 1.157.0
 
 - Em Mais › Rotinas, o **Selecionar** volta para a direita da linha da contagem, como era. No Selecionar, a marca de cada cadastro fica na ponta esquerda da linha, antes do ícone, o mesmo lugar em todos os apps (antes ficava no fim, no lugar da seta).
