@@ -38,13 +38,15 @@ async def main():
         await open_more(a, "Rotinas"); await A.wait_for_timeout(800)
         rot = a.locator("#cat-rotina .cat-row")
         check(await a.locator(".sel-start").is_visible(), "o Selecionar acima das seções")
-        # 1.156.0 (o dono: "padronizar tudo na esquerda, em todos os apps"): o Selecionar na ponta esquerda, a contagem à direita
-        s, n, h = [await a.locator(x).first.bounding_box() for x in (".res-head > .sel-start", ".res-head > .res-n", ".res-head")]
-        check(s["x"] - h["x"] < 12 and n["x"] > s["x"] + s["width"] and abs((n["x"] + n["width"]) - (h["x"] + h["width"])) < 4, f"o Selecionar à esquerda, a contagem à direita ({s}, {n}, {h})")
         await a.locator(".sel-start").click(); await A.wait_for_timeout(300)
         check(await a.locator(".sel-head").count() == 1 and "Toque nos cadastros" in await a.locator(".sel-head").inner_text(), "selecionando: nada marcado ainda")
         check(await A.evaluate("() => !!(history.state && history.state.rvSel)"), "a seleção é uma entrada do histórico")
-        check(await a.locator(".cat-row .cat-mark").count() == await a.locator(".cat-row").count(), "a marca em cada linha, no lugar da seta")
+        check(await a.locator(".cat-row .cat-mark").count() == await a.locator(".cat-row").count(), "a marca em cada linha")
+        # 1.157.0 (o dono: "o check de seleção de cada linha fique em um lugar só na esquerda"): a marca é o primeiro da linha
+        check(await A.evaluate("""() => [...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.cat-row')]
+            .every((r) => r.firstElementChild && r.firstElementChild.classList.contains('cat-mark')
+              && r.querySelector('.cat-mark').getBoundingClientRect().left < r.querySelector('.tile').getBoundingClientRect().left)"""),
+            "a marca na ponta esquerda, antes do ícone")
         check(await a.locator(".add-line", has_text="Nova rotina").count() == 0, "sem os Novo… enquanto seleciona")
         await rot.filter(has_text="Regar as plantas").click(); await A.wait_for_timeout(200)
         check(await rot.filter(has_text="Regar as plantas").get_attribute("aria-pressed") == "true", "o toque marca")

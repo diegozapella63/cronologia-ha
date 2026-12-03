@@ -6930,8 +6930,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   /* 1.114.0: Selecionar (como no ResolvIA e no GerencIA): a linha da contagem com o Selecionar, a marca em cada linha e a
      barra de baixo com Apagar e Alterar */
-  /* 1.117.0 (PADROES.md): a contagem em 15 px, cinza; o Selecionar na cor do app; 1.156.0 (o dono: "padronizar tudo na
-     esquerda, em todos os apps"): o Selecionar na ponta esquerda e a contagem à direita */
+  /* 1.117.0 (PADROES.md): a contagem à esquerda, 15 px, cinza; o Selecionar à direita, na cor do app */
   .res-head {
     display: flex;
     align-items: center;
@@ -6947,13 +6946,9 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .res-head .text-btn {
     font-size: 15px;
   }
-  /* 1.154.0: o Abrir tudo das Rotinas; 1.156.0: logo à direita do Selecionar, e a contagem empurrada para a direita */
-  .res-head > .sel-start + .dobrar-tudo {
-    margin-left: -2px;
-  }
-  .res-head:not(.sel-head) > .res-n {
+  /* 1.154.0: o Abrir tudo das Rotinas, logo à esquerda do Selecionar */
+  .res-head > .dobrar-tudo {
     margin-left: auto;
-    text-align: right;
   }
   .res-head.end {
     justify-content: flex-end;
@@ -9020,9 +9015,10 @@ ${s}`:e.join(`
         <div class="sheet-actions"><button class="btn nova" @click=${()=>this._openKindForm({kind:"manutencao"})}>${z("plus")}Nova manutenção</button></div>`}_catalogCount(){let e=new Set;for(let t of this._ix().catalog||[])e.add(t.kind==="remedio"?`${t.cal}|${E(t.summary)}|${E(t.who)}|${E(t.dose)}`:`${t.key}`);return e.size}_renderCatalog(){let e=new Date(this._now),t=this._ix().catalog||[],a=this._roomNamesAll(),s=(this._catQ||"").trim(),o=E(s),n=o?t.filter(S=>E(`${S.summary} ${S.who} ${S.dose} ${S.location} ${we(S.rooms,S.room).join(" ")} ${we(S.equips,S.equip).join(" ")}`).includes(o)):t,l=S=>S?S.charAt(0).toLowerCase()+S.slice(1):"",c=S=>/FREQ=DAILY/.test(S.rrule||"")&&!/INTERVAL=([2-9]|\d\d)/.test(S.rrule||""),d=S=>S.kind==="manutencao"?`a cada ${be(S.every)}`:S.after?`volta ${be(S.after)} depois de feita`:S.rrule?l(je(S.rrule)):"uma vez",h=this._awayNow()?this._away():null,p=S=>!!h&&(S.kind==="rotina"||S.kind==="manutencao")&&(S.late||S.next<=h.to),u=S=>{let U=ie(R(S.next),e);if(p(S))return null;if(S.late||U<0){let ae=S.kind==="rotina"?"atrasada":"venceu";return{text:U===-1?`${ae} ontem`:`${ae} h\xE1 ${-U} dias`,late:!0}}return c(S)&&U<=1?null:{text:`${S.kind==="conta"?"vence":(S.kind==="manutencao","pr\xF3xima")} ${ce(R(S.next),e,{long:!1,cap:!1})}`}},f=S=>S.points>0&&this._scoreOn()?r`<span class="pts-inline">+${S.points}</span>`:"",g=[];for(let S of n.filter(U=>U.kind==="remedio")){let U=`${S.cal}|${E(S.summary)}|${E(S.who)}|${E(S.dose)}`,I=g.find(ae=>ae.id===U);I?(S.time&&!I.times.includes(S.time)&&I.times.push(S.time),(S.next<I.first.next||S.next===I.first.next&&S.time<I.first.time)&&(I.first=S),I.keys.push(S.key)):g.push({id:U,first:S,times:S.time?[S.time]:[],keys:[S.key]})}let x=this._cselOn(),w=new Map,k=(S,U,I=null,ae=m,oe=S.key,ge=[S.key])=>{w.set(oe,{kind:S.kind,keys:ge,c:S});let Ye=x&&this._csel.ids.has(oe),la=x&&!!this._csel.kind&&this._csel.kind!==S.kind;return r`<button class="row cat-row ${Ye?"sel-on":""} ${la?"fora":""}" style=${J(this._colorOfEvent(S),this._dark)} ?disabled=${la} aria-pressed=${x?Ye?"true":"false":m}
           @click=${()=>x?this._cselToggle(S.kind,oe):this._openIndexItem(S)}
           @contextmenu=${ca=>{x||(ca.preventDefault(),this._cselStart(S.kind,oe))}}>
+        ${x?r`<span class="cat-mark" aria-hidden="true">${z("check")}</span>`:m}
         <span class="tile" aria-hidden="true">${z(Ae[S.kind].icon)}</span>
         <span class="grow"><div class="label">${S.summary}</div><div class="hint">${U}${I?r`${U?" \xB7 ":""}<span class=${I.late?"late":""}>${I.text}</span>`:m}</div>${ae}</span>
-        ${x?r`<span class="cat-mark" aria-hidden="true">${z("check")}</span>`:z("chevron-right")}
+        ${x?m:z("chevron-right")}
       </button>`},v=(S,U,I=m)=>{let ae=U.filter(Boolean);return k(S,ae.length?ae.map((oe,ge)=>r`${ge?" \xB7 ":""}${oe}`):"",u(S),I)},$=[{kind:"rotina",ic:"spray-can",tone:"ok",title:"Rotina da casa",add:"Nova rotina",none:"Nenhuma rotina cadastrada."},{kind:"remedio",ic:"pill",tone:"accent",title:"Rem\xE9dios",add:"Novo rem\xE9dio",none:"Nenhum rem\xE9dio cadastrado."},{kind:"manutencao",ic:"wrench",tone:"gold",title:"Manuten\xE7\xE3o da casa",add:"Nova manuten\xE7\xE3o",none:"Nenhuma manuten\xE7\xE3o cadastrada."},{kind:"conta",ic:"receipt",tone:"violet",title:"Contas a pagar",add:"Nova conta",none:"Nenhuma conta cadastrada aqui."}],_=this._ix().gerencia||{},D=(S,U)=>S.kind==="remedio"?g.filter(({first:I})=>U.includes(I)).map(({id:I,first:ae,times:oe,keys:ge})=>{let Ye=[...oe].sort();return k(ae,[ae.dose,ae.who,Ye.length?Ye.join(", "):"",d(ae),ae.alert===!1?"sem aviso":""].filter(Boolean).join(" \xB7 "),null,m,I,ge)}):S.kind==="rotina"?U.map(I=>v(I,[I.who,d(I),I.time||(ke(I.period)||{}).when,f(I)],Et(we(I.rooms,I.room),we(I.equips,I.equip),a))):S.kind==="manutencao"?U.map(I=>v(I,[d(I),I.who,f(I)],Et(we(I.rooms,I.room),we(I.equips,I.equip),a))):U.map(I=>v(I,[I.value!=null?it(I.value):"",d(I)])),C=$.map(S=>{let U=n.filter(ae=>ae.kind===S.kind),I=U.filter(p);return{sec:S,list:U,off:I,rows:D(S,U.filter(ae=>!p(ae)))}}),b=[...new Set([...a,...t.flatMap(S=>we(S.rooms,S.room))])],A=[["tipo","Tipo","layers"],["quem","Quem faz","user-round"],...b.length?[["comodo","C\xF4modo","door-open"]]:[],["freq","Frequ\xEAncia","repeat"]],T=(()=>{try{return JSON.parse(localStorage.getItem(fn)||'"tipo"')}catch{return"tipo"}})(),y=A.some(([S])=>S===T)?T:"tipo",q=(()=>{try{return localStorage.getItem(gn)==="true"}catch{return!1}})(),P=(S,U)=>{try{localStorage.setItem(S,JSON.stringify(U))}catch{}this.requestUpdate()},V=S=>{let U=/FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/.exec(S.rrule||""),I=+((/INTERVAL=(\d+)/.exec(S.rrule||"")||[])[1]||1);if(U)return{DAILY:1,WEEKLY:7,MONTHLY:30,YEARLY:365}[U[1]]*I;let ae=S.kind==="manutencao"?S.every:S.after;return ae&&bt[ae.unit]?bt[ae.unit][0]*ae.n:0},ne=[["dia","Todo dia","sunrise"],["semana","At\xE9 uma semana","calendar-days"],["mes","At\xE9 um m\xEAs","calendar-range"],["mais","Mais de um m\xEAs","calendar-clock"],["uma","Uma vez","calendar-check"]],he=S=>{let U=V(S);return U?U<=1?"dia":U<=7?"semana":U<=31?"mes":"mais":"uma"},Z=()=>{let S=n.filter(oe=>!p(oe)),U,I;y==="quem"?(U=[...[...new Set(S.map(ge=>(ge.who||"").trim()).filter(Boolean))].sort((ge,Ye)=>ge.localeCompare(Ye,"pt-BR")).map(ge=>[ge,ge,"user-round"]),["","Sem quem faz","users"]],I=ge=>[(ge.who||"").trim()]):y==="comodo"?(U=[...b.map(oe=>[oe,oe,"door-open"]),["","Sem c\xF4modo","house"]],I=oe=>{let ge=we(oe.rooms,oe.room);return ge.length?ge:[""]}):(U=ne,I=oe=>[he(oe)]);let ae=new Map(U.map(([oe])=>[oe,[]]));for(let oe of S)for(let ge of I(oe))ae.has(ge)&&ae.get(ge).push(oe);return U.map(([oe,ge,Ye])=>{let la=ae.get(oe);return{k:oe,nome:ge,ic:Ye,rows:$.flatMap(ca=>D(ca,la.filter(Fr=>Fr.kind===ca.kind)))}}).filter(oe=>oe.rows.length)},te=n.filter(p),fe=(A.find(([S])=>S===y)||A[0])[1],Me=x?m:r`<div class="panel alto-lista"><div class="agrupar ${q?"fechado":""}">
             <button type="button" class="agrupar-l" id="cat-agrupar" tabindex="-1" aria-expanded=${q?"false":"true"} @click=${()=>P(gn,!q)}>${z("layers","lbl-ic")}<span>Agrupar por</span>${q?r`<span class="agrupar-val">· ${fe}</span>`:m}${z("chevron-down","seta")}</button>
             ${q?m:r`<div class="seg agrupar-seg" role="radiogroup" aria-labelledby="cat-agrupar" style="--n:${A.length}">
@@ -9032,7 +9028,7 @@ ${s}`:e.join(`
             <button class="icon-btn" @click=${()=>this._cselEnd()} aria-label="Cancelar seleção">${z("x")}</button>
             <b class="res-n">${H?`${H} ${H===1?"selecionado":"selecionados"}`:"Toque nos cadastros"}</b>
             ${this._csel.kind?r`<button class="text-btn" @click=${()=>this._cselAll(B?[]:se)}>${z(B?"x":"list-checks")}${B?"Nenhum":"Todos"}</button>`:m}
-          </div>`:j&&n.length?r`<div class="res-head"><button class="text-btn sel-start" @click=${()=>this._cselStart()}>${z("list-checks")}Selecionar</button><button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button><span class="res-n">${L(O,"cadastro","cadastros")}</span></div>`:m,$e=x?this._csel.kind:"";return r`
+          </div>`:j&&n.length?r`<div class="res-head"><span class="res-n">${L(O,"cadastro","cadastros")}</span><button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button><button class="text-btn sel-start" @click=${()=>this._cselStart()}>${z("list-checks")}Selecionar</button></div>`:m,$e=x?this._csel.kind:"";return r`
         <label class="search-box cat-search">
           ${z("search")}
           <input type="search" placeholder="Procurar" .value=${s} @input=${S=>(this._catQ=S.target.value,this.requestUpdate())} enterkeyhint="search" aria-label="Procurar nas rotinas, remédios e manutenções" />

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.157.0
+
+- Em Mais › Rotinas, o **Selecionar** volta para a direita da linha da contagem, como era. No Selecionar, a marca de cada cadastro fica na ponta esquerda da linha, antes do ícone, o mesmo lugar em todos os apps (antes ficava no fim, no lugar da seta).
+
 ## 1.156.0
 
 - Em Mais › Rotinas, o **Selecionar** fica à esquerda da linha da contagem, como em todos os apps; o **Abrir tudo** e o **Fechar tudo** vêm logo depois dele, e a contagem vai para a direita.
