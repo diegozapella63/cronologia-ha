@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.153.0
+
+- No computador, o alto não tem mais o **Ler com IA**: ele continua no **Adicionar**, em Novo › Evento.
+- As escolhas em barra (o **O placar fecha**, o **Tema**, o **Agrupar por**) são botões com borda, do mesmo tamanho, lado a lado; a marcada fica cheia na cor do app.
+- As escolhas de pessoas (**Quem participa**, **Quem faz**) ficam duas por linha, na largura da tela, e as datas das **Férias** esticam até a borda.
+- No computador, quando o Agora só tem uma coluna (nas férias, só os **Remédios de hoje**), ela ocupa a largura toda, com as doses em duas colunas.
+
 ## 1.152.2
 
 - Na Tela cheia, o **Fixar** da folha aberta pelo Anotações é o mesmo botão do Fixar da Conversa: só o alfinete, num círculo.

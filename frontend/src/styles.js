@@ -1210,7 +1210,7 @@ export const styles = css`
   /* choices: buttons of the same width, in columns, like the EconomIA */
   .chip-row {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
     gap: 8px;
   }
   .chip-row > .pick {
@@ -1312,20 +1312,22 @@ export const styles = css`
     width: 20px;
     height: 20px;
   }
+  /* 1.153.0 (o dono, com o print do O placar fecha: "colocar os botões no modelo padrão, isso tem que estar no nosso
+     padroes.md, esse jeito sem borda não fica bom"; à pergunta, "Em todo lugar"): a barra de escolhas é feita dos mesmos
+     botões das escolhas (o .pick): cada um com a borda, do mesmo tamanho, lado a lado; a marcada cheia na cor do app.
+     Nunca a barra cinza com a escolhida em branco. */
   .seg {
     display: flex;
-    background: var(--rv-surface-2);
-    border-radius: 14px;
-    padding: 4px;
-    gap: 4px;
+    gap: 8px;
   }
   .seg button {
     flex: 1;
     padding: 9px 6px;
-    border-radius: 10px;
+    border: 1.5px solid var(--rv-line-strong);
+    border-radius: 12px;
     font-weight: 500;
     font-size: 14px;
-    color: var(--rv-muted);
+    color: var(--rv-text-2);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1336,13 +1338,10 @@ export const styles = css`
     height: 17px;
   }
   .seg button.on {
-    background: var(--rv-surface);
-    color: var(--rv-text);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    background: var(--rv-accent);
+    border-color: var(--rv-accent);
+    color: var(--rv-on-accent);
     font-weight: 600;
-  }
-  :host([dark]) .seg button.on {
-    background: var(--rv-line-strong);
   }
   /* 1.116.0: Agrupar por, no padrão da família (o dos Consumíveis do InventarIA): o título pequeno que fecha o bloco (fechado,
      o escolhido ao lado), as escolhas numa barra só, do mesmo tamanho */
@@ -3545,6 +3544,20 @@ export const extraStyles = css`
     .now-main,
     .now-side {
       min-width: 0;
+    }
+    /* 1.153.0: uma coluna só (a outra sem nada), na largura toda; os Remédios de hoje com as doses em duas colunas, a
+       linha fina em pé entre elas; o nome de cada pessoa, o aviso dos atrasados e o resto na largura do cartão */
+    .now-cols.solo {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .now-cols.solo .panel.meds {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 12px;
+      align-items: start;
+    }
+    .now-cols.solo .panel.meds > :not(.dose) {
+      grid-column: 1 / -1;
     }
   }
 

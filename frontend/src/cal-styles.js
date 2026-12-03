@@ -729,7 +729,7 @@ export const calStyles = css`
       display: none;
     }
     .cal-tools .seg.compact {
-      gap: 2px;
+      gap: 4px;
     }
     .cal-tools .seg.compact button {
       font-size: 13.5px;
@@ -3758,7 +3758,7 @@ export const calStyles = css`
   /* phones: smaller, so the five fit */
   @media (max-width: 440px) {
     .seg.compact.more-tabs {
-      gap: 1px;
+      gap: 4px;
     }
     .seg.compact.more-tabs button {
       font-size: 13px;
@@ -3836,9 +3836,19 @@ export const calStyles = css`
     display: block;
     margin-top: 14px;
   }
+  /* 1.153.0 (o dono, com o print do Quem participa: "não fica com os botões na largura grande da tela? revisar isto"): toda
+     escolha de pessoas (o Quem participa, o Quem faz, o De quem, o Quem fez) é uma grade de dois por linha, na largura do
+     campo, como o Quem recebe dos outros apps */
   .chip-row.quem,
-  .chip-row.care-pick {
+  .chip-row.care-pick,
+  .chip-row:has(> .pick.person) {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .chip-row > .pick.person {
+    justify-content: center;
+    min-width: 0;
   }
   .chip-row > .pick.quem-p {
     flex-wrap: wrap;
@@ -4103,7 +4113,7 @@ export const calStyles = css`
   }
   .chip-row.grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
     gap: 8px;
   }
   .chip-row.grid .pick {
@@ -4442,7 +4452,7 @@ export const calStyles = css`
   /* inside a box of sub-options, the choices two by row, as everywhere */
   .sub-box .chip-row:not(.care-pick):not(.quem) {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 7em), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
     gap: 8px;
   }
   .sub-box .chip-row .pick {

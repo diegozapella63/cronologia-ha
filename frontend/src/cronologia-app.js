@@ -2448,13 +2448,12 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     </header>`;
   }
 
-  /** Computador: the actions at the top right, like the InventarIA (Ler com IA, Adicionar). */
+  /** Computador: the actions at the top right (Conversar, Falar, Adicionar). 1.153.0 (o dono: "se o ler com IA já aparece no
+   *  adicionar, pode tirar daqui"): sem o Ler com IA, que fica nos quadrinhos do Novo › Evento. */
   _renderTopActs() {
-    const ai = this._aiOn() && this._ai && this._ai.ready;
     const onCal = this._view().name === "calendar";
     return html`<div class="top-acts">
       ${this._renderChatBtn()}${this._renderMicBtn()}
-      ${ai ? html`<button class="btn outline sm" @click=${() => this._openImport("pick")}>${icon("scan-text")}Ler com IA</button>` : nothing}
       ${'' /* 1.139.0 (o dono: "se eu clico em adicionar dentro da lista de compras ele deve já sugerir por padrão… vale para
          todos os apps"): o do alto sabe onde está, como o + da barra (_addHere): o dia do Calendário, a rotina nas Rotinas */}
       <button class="btn nova sm" @click=${() => (onCal ? this._openForm({ date: this._cursor }) : this._addHere(this._view()))}>${icon("plus")}Adicionar</button>
@@ -2938,7 +2937,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       // Tela cheia: without the Avisos do GerencIA (1.88.0)
       gavisos: this._fullOn() ? nothing : this._renderGerenciaAvisos(),
       now: hero || nothing,
-      day: dayPart,
+      day: dayShown ? dayPart : nothing,
       memoria: this._renderMemoriaPanel(),
       home: this._renderHomePanel(),
       todos: this._renderTodosPanel(),
@@ -2960,12 +2959,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // Computador, like the InventarIA: the day on the left (next appointment, Hoje, tasks), doses, bills
     // and the house on the right, each column in the order of the person. Phone: one column, in that order.
     if (this._desk) {
+      // 1.153.0 (o dono, com o print das férias, só com os Remédios de hoje na coluna da direita: "se a unica coisa
+      // disponivel é os remédios de hoje, coloca em 2 colunas dai, igual fizemos em outros apps"): uma coluna vazia sai, e
+      // a outra fica na largura toda (.now-cols.solo), com as doses em duas colunas
+      const tem = (x) => x != null && x !== nothing && x !== "";
+      const main = pick(["now", "day", "memoria", "todos"]).filter(tem);
+      const side = [...pick(["meds"]), placar, ...pick(["bills", "gavisos", "home"])].filter(tem);
+      const solo = !main.length || !side.length;
       return html`<section class="page now-page">
         ${this._renderHead("Agora", status)}
         ${pick(["away", "search"])}
-        <div class="now-cols">
-          <div class="now-main">${pick(["now", "day", "memoria", "todos"])}</div>
-          <div class="now-side">${pick(["meds"])}${placar}${pick(["bills", "gavisos", "home"])}</div>
+        <div class="now-cols ${solo ? "solo" : ""}">
+          ${main.length ? html`<div class="now-main">${main}</div>` : nothing}
+          ${side.length ? html`<div class="now-side">${side}</div>` : nothing}
         </div>
         ${orderBtn}
       </section>`;
