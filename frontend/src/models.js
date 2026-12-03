@@ -9,7 +9,8 @@ import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { datePickField } from "./datepick.js";
 import { offFold } from "./offfold.js";
-import { colorVars, nearestColor, colorById, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
+import { colorVars, nearestColor, colorById, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
+import { calLabel, emCal, calOpcoes } from "./donos.js";
 
 const CAT_AGRUPAR = "cronologia-rotinas-agrupar"; // 1.116.0: Mais › Rotinas › Agrupar por (o aparelho lembra)
 const CAT_AGRUPAR_FECHADO = "cronologia-rotinas-agrupar-fechado";
@@ -300,7 +301,7 @@ export const ModelsMixin = (Base) =>
       }
       for (const b of ix.bills || []) {
         const cal = this._cal(b.cal);
-        out.push({ id: b.key, source: "cal", title: b.summary, value: b.value, due: b.due, paid: !!b.paid, overdue: b.overdue, sub: cal ? cal.name : "", item: b });
+        out.push({ id: b.key, source: "cal", title: b.summary, value: b.value, due: b.due, paid: !!b.paid, overdue: b.overdue, sub: cal ? calLabel(this, cal) : "", item: b });
       }
       return out.sort((a, b) => Number(a.paid) - Number(b.paid) || a.due.localeCompare(b.due) || a.title.localeCompare(b.title, "pt-BR"));
     }
@@ -820,7 +821,7 @@ export const ModelsMixin = (Base) =>
             ${this._csel.kind ? html`<button class="text-btn" @click=${() => this._cselAll(todos ? [] : mesmo)}>${icon(todos ? "x" : "list-checks")}${todos ? "Nenhum" : "Todos"}</button>` : nothing}
           </div>`
         : total && found.length
-          ? html`<div class="res-head"><span class="res-n">${plural(nShown, "cadastro", "cadastros")}</span><button class="text-btn sel-start" @click=${() => this._cselStart()}>${icon("list-checks")}Selecionar</button></div>`
+          ? html`<div class="res-head"><span class="res-n">${plural(nShown, "cadastro", "cadastros")}</span><button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button><button class="text-btn sel-start" @click=${() => this._cselStart()}>${icon("list-checks")}Selecionar</button></div>`
           : nothing;
       const kindSel = sel ? this._csel.kind : "";
       // 1.117.0: quantos na lista (um remédio é uma linha só, com os horários dele)
@@ -1404,12 +1405,12 @@ export const ModelsMixin = (Base) =>
       try {
         if (f.mode === "add") {
           for (const e of evs) await this.api.createEvent(f.cal, e);
-          this._done(evs.length > 1 ? `${label} criad${o}: ${evs.length} horários em ${clip(cal.name, 20)}` : `${label} criad${o} em ${clip(cal.name, 24)}`, f.cal, ev.start);
+          this._done(evs.length > 1 ? `${label} criad${o}: ${evs.length} horários ${emCal(this, cal, 20)}` : `${label} criad${o} ${emCal(this, cal)}`, f.cal, ev.start);
         } else if (f.cal !== f.origCal) {
           await this.api.createEvent(f.cal, ev);
           await this.api.deleteEvent(f.origCal, f.uid);
           this._store.refresh(f.origCal);
-          this._done(`${label} movid${o} para ${clip(cal.name, 24)}`, f.cal, ev.start);
+          this._done(`${label} movid${o} ${emCal(this, cal, 24, "para")}`, f.cal, ev.start);
         } else {
           await this._saveInPlace(f, ev);
           this._done(`${label} salv${o}${f.rid && !cal.canUpdate ? " · a série recomeça neste dia" : ""}`, f.cal, ev.start);
@@ -1456,8 +1457,7 @@ export const ModelsMixin = (Base) =>
         <div class="chip-row">
           ${names.map((n) => html`<button class="pick person ${f.who === n ? "on" : ""}" @click=${() => this._setForm({ who: f.who === n ? "" : n })}><span class="avatar sm">${isPet(n) ? icon("paw-print") : initial(n)}</span><span>${n}</span></button>`)}
         </div>
-        <span class="field-hint">${icon("info")}<span>${pets ? "Outra pessoa ou um pet" : "Outra pessoa"}: adicione em Mais › Avisos.</span></span>
-      </div>`;
+      </div>`; // 1.154.0 (o dono: "tira essa info de outra pessoa, é desnecessário para o dia a dia"): sem o «Outra pessoa: adicione em Mais › Avisos»
     }
 
     _freqField(label) {
@@ -1532,9 +1532,10 @@ export const ModelsMixin = (Base) =>
       const writable = this._writable();
       const targets = f.mode === "edit" ? (f.rid ? writable.filter((c) => c.id === f.cal) : writable.filter((c) => c.id === f.origCal || (this._cal(f.origCal) && this._cal(f.origCal).canDelete))) : writable;
       if (targets.length <= 1) return nothing;
+      const op = calOpcoes(this, targets); // 1.154.0: a pessoa no lugar do calendário dela
       return html`<div class="field">
-        <span class="flabel">${f.mode === "edit" ? "Calendário (mover)" : "Calendário"}</span>
-        <div class="chip-row">${targets.map((c) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${clip(c.name, 24)}</span></button>`)}</div>
+        <span class="flabel">${op.pessoas ? "De quem" : "Calendário"}</span>
+        <div class="chip-row">${op.lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${clip(label, 24)}</span></button>`)}</div>
       </div>`;
     }
 

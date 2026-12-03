@@ -35,7 +35,7 @@ async def main():
         who = sheet.locator(".field", has_text="Quem toma")
         check(await who.count() == 1, "Remédio: Quem toma")
         check(await who.locator(".pick", has_text="Outra pessoa").count() == 0 and await sheet.locator(".who-input").count() == 0, "no Outra pessoa in the form")
-        check("Mais › Avisos" in await who.inner_text(), "says where to add someone")
+        check("Mais › Avisos" not in await who.inner_text(), "Quem toma: no hint of where to add someone (1.154.0)")
         await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
         # Mais › Avisos: add someone, then who gets their alerts: Aurora
         await a.evaluate("(el) => el._go('/mais/avisos')"); await pg.wait_for_timeout(600)
@@ -104,7 +104,7 @@ async def main():
         # Quem faz: no pets; Quem toma: the pet too
         await a.evaluate("(el) => el._openKindForm({ kind: 'rotina' })"); await pg.wait_for_timeout(500)
         faz = sheet.locator(".field", has_text="Quem faz")
-        check(await faz.locator(".pick", has_text="Mel").count() == 0 and "Outra pessoa: adicione" in await faz.inner_text(), "Rotina › Quem faz: no pet")
+        check(await faz.locator(".pick", has_text="Mel").count() == 0 and "Outra pessoa" not in await faz.inner_text(), "Rotina › Quem faz: no pet, no Outra pessoa (1.154.0)")
         await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
         await a.evaluate("(el) => el._openKindForm({ kind: 'remedio' })"); await pg.wait_for_timeout(500)
         toma = sheet.locator(".field", has_text="Quem toma")

@@ -614,7 +614,9 @@ describe("Mais › Recompensas: the deméritos to set up", () => {
     click(a._renderDemeritSheet(), "Cancelar");
     assert.equal(a._sheet, null);
     const edit = new App({ form: { id: "d1", title: "Louça", points: 7, mode: "edit" } });
-    assert.match(text(edit._renderDemeritSheet()), /^Editar demérito .* Outro pontos Apagar Salvar$/, "7 is not one of the usual: Outro, with the number");
+    assert.match(text(edit._renderDemeritSheet()), /^Editar demérito .* Outro pontos Salvar$/, "7 is not one of the usual: Outro, with the number");
+    // 1.154.0 (o dono: "o apagar do editar demérito deixa só o botão sem label"): a lixeira sozinha, com o nome no aria-label
+    assert.match(render(edit._renderDemeritSheet()).html, /<button class="btn danger" data-on-click="\d+" aria-label="Apagar" title="Apagar"><svg[^]*?<\/svg><\/button>/);
     edit._deleteDemerit = function () { this.asked = true; };
     click(edit._renderDemeritSheet(), "Apagar");
     edit._saveDemeritForm = function () { this.saved = true; };

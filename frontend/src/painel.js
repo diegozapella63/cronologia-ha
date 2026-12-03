@@ -12,7 +12,8 @@ import { atSameStart } from "./events.js";
 import { PALETTE, colorById, colorVars, plural, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort, WEEKDAYS_SHORT } from "./util.js";
 import { routineSub, partLeft, placeText } from "./models.js";
 import { TODO_COLOR } from "./tasks.js";
-import { memoKey } from "./memoria-card.js";
+import { memoKey } from "./memoria-card.js";
+import { calLabel, emCal, calOpcoes } from "./donos.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
@@ -821,7 +822,7 @@ export const PainelMixin = (Base) =>
           label: "A seguir",
           pill,
           when: html`<b>${hm(e.start)}</b> – ${hm(e.end)} · hoje`,
-          stub: html`<span class="dot"></span><span>${[cal && cal.name, e.location].filter(Boolean).join(" · ")}</span>`,
+          stub: html`<span class="dot"></span><span>${[cal && calLabel(this, cal), e.location].filter(Boolean).join(" · ")}</span>`,
           now,
         })}`;
       }
@@ -936,9 +937,9 @@ export const PainelMixin = (Base) =>
         const it = x.ref;
         const cal = x.kind === "evento" || x.kind === "conta" ? this._cal(it.cal) : null;
         const onde =
-          x.kind === "evento" ? [cal && cal.name, it.location]
+          x.kind === "evento" ? [cal && calLabel(this, cal), it.location]
           : x.kind === "tarefa" ? [it.listName, "ResolvIA"]
-          : x.kind === "conta" ? [it.value != null ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(it.value) : "", x.gerencia ? "GerencIA" : cal && cal.name]
+          : x.kind === "conta" ? [it.value != null ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(it.value) : "", x.gerencia ? "GerencIA" : cal && calLabel(this, cal)]
           : x.kind === "manutencao" ? [placeText(it)]
           : x.kind === "anotacao" ? [it.bloco !== it.summary ? it.bloco : "", it.linha]
           : [it.who, x.kind === "remedio" && it.dose ? `Dose: ${it.dose}` : ""];
@@ -1014,7 +1015,7 @@ export const PainelMixin = (Base) =>
       const quick = (n, go) => this._pickWho() ? this._renderQuickWho(it.summary, n, go) : null;
       if (x.kind === "evento") {
         const cal = this._cal(it.cal);
-        meta = [time || hero ? `${hero ? `${hm(it.start)} – ` : "até "}${hm(it.end)}` : `até ${hm(it.end)}`, cal && cal.name, it.location];
+        meta = [time || hero ? `${hero ? `${hm(it.start)} – ` : "até "}${hm(it.end)}` : `até ${hm(it.end)}`, cal && calLabel(this, cal), it.location];
         open = () => this._openEvent(it);
       } else if (x.kind === "remedio") {
         who = it.who;

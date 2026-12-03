@@ -866,7 +866,7 @@ describe("models: the fields of the form", () => {
   it("a medicine: the dose, who takes it (pets too), the times, how often, until when, the calendar and the alert", () => {
     const a = open("remedio", {}, { home: { people: [ANA, DAVI, REX] } });
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose Quem toma A Ana D Davi Rex Outra pessoa ou um pet: adicione em Mais › Avisos. Horários 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Frequência Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Cancelar Criar remédio");
+    assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose Quem toma A Ana D Davi Rex Horários 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Frequência Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Cancelar Criar remédio");
     // 1.146.0 (o PADROES.md, «Campo obrigatório»): o Criar não espera o nome; o nome tem a borda do obrigatório e o Criar
     // sem ele recusa e mostra o campo
     assert.doesNotMatch(render(view()).html, /<button class="btn primary" disabled /, "no name yet: Criar refuses and shows the field");
@@ -966,7 +966,7 @@ describe("models: the fields of the form", () => {
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
     const a = open("rotina");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Tarefa Quem faz A Ana D Davi Outra pessoa: adicione em Mais › Avisos. Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Cancelar Criar rotina");
+    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Tarefa Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Cancelar Criar rotina");
     click(view(), "Tarde");
     assert.deepEqual([a._form.allDay, a._form.period], [true, "tarde"]);
     click(view(), "Num horário");
@@ -986,7 +986,7 @@ describe("models: the fields of the form", () => {
     assert.equal(a._form.date, "2026-11-25");
     const edit = new App();
     edit._openKindForm({ ev: ROT() });
-    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Feita hoje, volta daqui a 3 dias\. Próxima vez Calendário \(mover\) Casa Saúde Observações Cancelar Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Feita hoje, volta daqui a 3 dias\. Próxima vez Calendário Casa Saúde Observações Cancelar Salvar$/);
     assert.match(text(edit._pointsField()), /O placar está desligado \(aba Recompensas ?\)\./);
     const daily = new App();
     daily._openKindForm({ ev: ROT({ description: "#rotina", rrule: "FREQ=DAILY" }) });
@@ -996,7 +996,7 @@ describe("models: the fields of the form", () => {
   it("a maintenance: how often, the last time (or the next), the points and how long before it shows", () => {
     const a = open("manutencao");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Manutenção Evento Remédio Conta Rotina Manutenção O que fazer Quem faz A Ana D Davi Outra pessoa: adicione em Mais › Avisos. A cada · 6 meses 1 mês 3 meses 6 meses 1 ano dias semanas meses anos Feito hoje, volta em 6 meses. Feito pela última vez Próxima: Terça, 18 de mai de 2027 · em 181 dias Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Mostrar na tela inicial, antes da data 1 dia 3 dias 7 dias 15 dias 30 dias Calendário Casa Saúde Observações Cancelar Criar manutenção");
+    assert.equal(text(view()), "Adicionar Tipo · Manutenção Evento Remédio Conta Rotina Manutenção O que fazer Quem faz A Ana D Davi A cada · 6 meses 1 mês 3 meses 6 meses 1 ano dias semanas meses anos Feito hoje, volta em 6 meses. Feito pela última vez Próxima: Terça, 18 de mai de 2027 · em 181 dias Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Mostrar na tela inicial, antes da data 1 dia 3 dias 7 dias 15 dias 30 dias Calendário Casa Saúde Observações Cancelar Criar manutenção");
     click(view(), "1 ano");
     fire(view(), "Quantidade", "input", { target: { value: "2" } });
     click(view(), "semanas");

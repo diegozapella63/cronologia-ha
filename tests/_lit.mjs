@@ -79,7 +79,7 @@ export const text = (view) =>
   (typeof view === "string" ? view : render(view).html)
     .replace(/<svg[^>]*\/>|<svg[\s\S]*?<\/svg>/g, " ")
     .replace(/<\/?(mark|em|strong|u|wbr)\b[^>]*>/g, "") // inside a word: <mark>, the found part of a search
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<(?:[^>"']|"[^"]*"|'[^']*')+>/g, " ") // 1.154.0: a tag inteira, também com um > num atributo (o data-cabecas)
     .replace(/&quot;/g, '"')
     .replace(/\s+/g, " ")
     .replace(/ ([.,;:!?)])(?=\s|$)/g, "$1") // "<b>8 chamadas</b>." reads "8 chamadas." (but ".ics" stays)

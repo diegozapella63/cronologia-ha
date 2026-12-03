@@ -1,5 +1,16 @@
 # Mudanças
 
+## 1.154.0
+
+- Em **Mais › Calendários**, cada calendário diz **De quem** é. Com a pessoa escolhida, o app mostra o nome dela no lugar do nome do calendário: na agenda, no Agora e nos campos dos cadastros.
+- **Abrir tudo** e **Fechar tudo** em **Mais › Calendários**, **Rotinas**, **Recompensas**, **Avisos** e **Férias**.
+- O **Apagar** do demérito é só a lixeira, como nas outras janelas.
+- Ao editar, o campo do calendário não diz mais «(mover)».
+- O campo **Quem faz** não tem mais a frase «Outra pessoa: adicione em Mais › Avisos».
+- Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.
+- No computador, a lista de calendários da barra lateral não mostra mais os **Ocultos**: eles ficam em Mais › Calendários.
+- No computador, quando o Agora tem uma coluna só, os **Avisos do GerencIA** também vão em duas colunas.
+
 ## 1.153.0
 
 - No computador, o alto não tem mais o **Ler com IA**: ele continua no **Adicionar**, em Novo › Evento.

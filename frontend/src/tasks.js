@@ -8,7 +8,8 @@ import { foldText, mirrorLists } from "../../cronologia/rootfs/app/lib/kinds.js"
 import { renderEquipPicker } from "./equip-picker.js";
 import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
-import { offFold } from "./offfold.js";
+import { offFold } from "./offfold.js";
+import { calLabel, emCal, calOpcoes } from "./donos.js";
 
 const TF = { CREATE: 1, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const LAST_LIST = "cronologia.todo_list";
@@ -599,7 +600,7 @@ export const TasksMixin = (Base) =>
         const cal = this._cal(r.calendar);
         await this._closeSheet();
         this._haptic("success");
-        this._showToast(`${plural(r.created, "rotina criada", "rotinas criadas")}${cal ? ` em ${clip(cal.name, 18)}` : ""}${r.removed ? " · tiradas do ResolvIA" : ""}`);
+        this._showToast(`${plural(r.created, "rotina criada", "rotinas criadas")}${cal ? ` ${emCal(this, cal, 18)}` : ""}${r.removed ? " · tiradas do ResolvIA" : ""}`);
       } catch (err) {
         if (this._sheet === "bring") this._setForm({ busy: false, error: err.message });
       }
@@ -643,7 +644,7 @@ export const TasksMixin = (Base) =>
             : nothing}
           ${writable.length > 1
             ? html`<div class="field"><span class="flabel">Calendário das rotinas</span>
-                <div class="chip-row">${writable.map((c) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${clip(c.name, 22)}</span></button>`)}</div>
+                <div class="chip-row">${calOpcoes(this, writable).lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${clip(label, 22)}</span></button>`)}</div>
               </div>`
             : nothing}
           ${error}

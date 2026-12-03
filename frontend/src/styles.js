@@ -3216,6 +3216,20 @@ export const extraStyles = css`
   .side-brand span {
     color: var(--rv-accent-ink);
   }
+  /* 1.154.0: o ícone e o nome do app são um botão que leva ao Agora */
+  button.marca {
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.brand.marca {
+    padding: 0;
+  }
+  button.side-brand.marca {
+    display: block;
+  }
   .side-add {
     flex: none;
     width: 100%;
@@ -3557,6 +3571,16 @@ export const extraStyles = css`
       align-items: start;
     }
     .now-cols.solo .panel.meds > :not(.dose) {
+      grid-column: 1 / -1;
+    }
+    /* 1.154.0 (o dono: "avisos do gerencia no agora do cronologia também em duas colunas"): os Avisos do GerencIA também,
+       o título na largura do cartão */
+    .now-cols.solo .panel.gavisos {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 12px;
+    }
+    .now-cols.solo .panel.gavisos > :not(.bill) {
       grid-column: 1 / -1;
     }
   }

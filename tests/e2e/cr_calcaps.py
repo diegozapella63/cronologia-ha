@@ -81,7 +81,7 @@ async def main():
         # Mover: Editar › another calendar = a copy there, then the original deleted
         await open_ev("Almoço com a família")
         await sheet.locator(".btn", has_text="Editar").click(); await A.wait_for_timeout(500)
-        check(await sheet.locator(".flabel", has_text="Calendário (mover)").count() == 1, "Editar offers Calendário (mover)")
+        check(await sheet.locator(".flabel", has_text="Calendário").count() == 1 and await sheet.locator(".flabel", has_text="(mover)").count() == 0, "Editar offers Calendário, sem o (mover) (1.154.0)")
         targets = [c.strip() for c in await sheet.locator(".pick.list").all_inner_texts()]
         check("Outlook da empresa" not in targets and "Feriados Brasil" not in targets and "Nextcloud" in targets, f"only calendars that create ({targets})")
         orig = evs("calendar.pessoal", "Almoço com a família")[0]

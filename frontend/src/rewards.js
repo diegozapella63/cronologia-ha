@@ -821,7 +821,7 @@ export const RewardsMixin = (Base) =>
             : nothing}
         </div>
         <div class="sheet-actions">
-          ${f.mode === "edit" ? html`<button class="btn outline danger" @click=${() => this._deleteDemerit()}>${icon("trash")}Apagar</button>` : html`<button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>`}
+          ${f.mode === "edit" ? html`<button class="btn danger" @click=${() => this._deleteDemerit()} aria-label="Apagar" title="Apagar">${icon("trash")}</button>` : html`<button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>`}
           <button class="btn primary" ?disabled=${!(f.title || "").trim() || !(n > 0)} @click=${() => this._saveDemeritForm()}>${icon(f.mode === "edit" ? "check" : "plus")}${f.mode === "edit" ? "Salvar" : "Criar"}</button>
         </div>`;
     }

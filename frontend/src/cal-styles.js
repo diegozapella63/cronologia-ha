@@ -2498,6 +2498,10 @@ export const calStyles = css`
   .res-head .text-btn {
     font-size: 15px;
   }
+  /* 1.154.0: o Abrir tudo das Rotinas, logo à esquerda do Selecionar */
+  .res-head > .dobrar-tudo {
+    margin-left: auto;
+  }
   .res-head.end {
     justify-content: flex-end;
   }
@@ -4192,13 +4196,13 @@ export const calStyles = css`
     justify-content: flex-end;
     padding-right: 6px;
     border-radius: 0 12px 12px 0;
-    background: linear-gradient(to right, transparent, var(--rv-surface-2) 62%);
+    background: linear-gradient(to right, transparent, var(--rv-bg) 62%);
   }
   .tabs-fim.esq {
     left: 1px;
     padding-left: 6px;
     border-radius: 12px 0 0 12px;
-    background: linear-gradient(to left, transparent, var(--rv-surface-2) 62%);
+    background: linear-gradient(to left, transparent, var(--rv-bg) 62%);
   }
   .tabs-fim .i {
     width: 18px;
