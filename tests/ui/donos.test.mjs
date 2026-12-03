@@ -60,13 +60,14 @@ describe("1.154.0: Abrir tudo e Fechar tudo nas telas do Mais", () => {
       assert.match(h, /<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="\.panel\.dobra > \.fold-head" data-escopo="\.page" data-min="1"/);
     });
   }
-  it("rotinas: in the count line, right before Selecionar, and no thin line", async () => {
+  it("rotinas: in the count line, right after Selecionar (1.156.0: Selecionar at the left), and no thin line", async () => {
     const app = await novoApp();
     app._view = () => ({ name: "more", tab: "rotinas" });
     assert.doesNotMatch(render(app._renderMore()).html, /dobrar-linha/);
     // a linha da contagem só existe com cadastros (o MockApi daqui não tem): o que o _renderCatalog desenha nela
-    assert.match(ler("frontend/src/models.js"), /<span class="res-n">\$\{plural\(nShown, "cadastro", "cadastros"\)\}<\/span><button type="button" class="dobrar-tudo" data-cabecas="\.panel\.cat-sec > \.fold-head" data-escopo="\.page" data-min="1" hidden><\/button><button class="text-btn sel-start"/);
-    assert.match(ler("frontend/src/cal-styles.js"), /\.res-head > \.dobrar-tudo \{\s*margin-left: auto;/);
+    assert.match(ler("frontend/src/models.js"), /<div class="res-head"><button class="text-btn sel-start" @click=\$\{\(\) => this\._cselStart\(\)\}>\$\{icon\("list-checks"\)\}Selecionar<\/button><button type="button" class="dobrar-tudo" data-cabecas="\.panel\.cat-sec > \.fold-head" data-escopo="\.page" data-min="1" hidden><\/button><span class="res-n">\$\{plural\(nShown, "cadastro", "cadastros"\)\}<\/span><\/div>/);
+    assert.match(ler("frontend/src/cal-styles.js"), /\.res-head:not\(\.sel-head\) > \.res-n \{\s*margin-left: auto;\s*text-align: right;/);
+    assert.doesNotMatch(ler("frontend/src/cal-styles.js"), /\.res-head > \.dobrar-tudo \{\s*margin-left: auto;/);
   });
   it("sobre: no button", async () => {
     const app = await novoApp();

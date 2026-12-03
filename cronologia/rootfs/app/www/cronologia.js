@@ -6930,7 +6930,8 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   /* 1.114.0: Selecionar (como no ResolvIA e no GerencIA): a linha da contagem com o Selecionar, a marca em cada linha e a
      barra de baixo com Apagar e Alterar */
-  /* 1.117.0 (PADROES.md): a contagem à esquerda, 15 px, cinza; o Selecionar à direita, na cor do app */
+  /* 1.117.0 (PADROES.md): a contagem em 15 px, cinza; o Selecionar na cor do app; 1.156.0 (o dono: "padronizar tudo na
+     esquerda, em todos os apps"): o Selecionar na ponta esquerda e a contagem à direita */
   .res-head {
     display: flex;
     align-items: center;
@@ -6946,9 +6947,13 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .res-head .text-btn {
     font-size: 15px;
   }
-  /* 1.154.0: o Abrir tudo das Rotinas, logo à esquerda do Selecionar */
-  .res-head > .dobrar-tudo {
+  /* 1.154.0: o Abrir tudo das Rotinas; 1.156.0: logo à direita do Selecionar, e a contagem empurrada para a direita */
+  .res-head > .sel-start + .dobrar-tudo {
+    margin-left: -2px;
+  }
+  .res-head:not(.sel-head) > .res-n {
     margin-left: auto;
+    text-align: right;
   }
   .res-head.end {
     justify-content: flex-end;
@@ -9027,7 +9032,7 @@ ${s}`:e.join(`
             <button class="icon-btn" @click=${()=>this._cselEnd()} aria-label="Cancelar seleção">${z("x")}</button>
             <b class="res-n">${H?`${H} ${H===1?"selecionado":"selecionados"}`:"Toque nos cadastros"}</b>
             ${this._csel.kind?r`<button class="text-btn" @click=${()=>this._cselAll(B?[]:se)}>${z(B?"x":"list-checks")}${B?"Nenhum":"Todos"}</button>`:m}
-          </div>`:j&&n.length?r`<div class="res-head"><span class="res-n">${L(O,"cadastro","cadastros")}</span><button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button><button class="text-btn sel-start" @click=${()=>this._cselStart()}>${z("list-checks")}Selecionar</button></div>`:m,$e=x?this._csel.kind:"";return r`
+          </div>`:j&&n.length?r`<div class="res-head"><button class="text-btn sel-start" @click=${()=>this._cselStart()}>${z("list-checks")}Selecionar</button><button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button><span class="res-n">${L(O,"cadastro","cadastros")}</span></div>`:m,$e=x?this._csel.kind:"";return r`
         <label class="search-box cat-search">
           ${z("search")}
           <input type="search" placeholder="Procurar" .value=${s} @input=${S=>(this._catQ=S.target.value,this.requestUpdate())} enterkeyhint="search" aria-label="Procurar nas rotinas, remédios e manutenções" />

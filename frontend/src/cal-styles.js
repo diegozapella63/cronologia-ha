@@ -2482,7 +2482,8 @@ export const calStyles = css`
   }
   /* 1.114.0: Selecionar (como no ResolvIA e no GerencIA): a linha da contagem com o Selecionar, a marca em cada linha e a
      barra de baixo com Apagar e Alterar */
-  /* 1.117.0 (PADROES.md): a contagem à esquerda, 15 px, cinza; o Selecionar à direita, na cor do app */
+  /* 1.117.0 (PADROES.md): a contagem em 15 px, cinza; o Selecionar na cor do app; 1.156.0 (o dono: "padronizar tudo na
+     esquerda, em todos os apps"): o Selecionar na ponta esquerda e a contagem à direita */
   .res-head {
     display: flex;
     align-items: center;
@@ -2498,9 +2499,13 @@ export const calStyles = css`
   .res-head .text-btn {
     font-size: 15px;
   }
-  /* 1.154.0: o Abrir tudo das Rotinas, logo à esquerda do Selecionar */
-  .res-head > .dobrar-tudo {
+  /* 1.154.0: o Abrir tudo das Rotinas; 1.156.0: logo à direita do Selecionar, e a contagem empurrada para a direita */
+  .res-head > .sel-start + .dobrar-tudo {
+    margin-left: -2px;
+  }
+  .res-head:not(.sel-head) > .res-n {
     margin-left: auto;
+    text-align: right;
   }
   .res-head.end {
     justify-content: flex-end;

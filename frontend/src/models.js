@@ -9,7 +9,7 @@ import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { datePickField } from "./datepick.js";
 import { offFold } from "./offfold.js";
-import { colorVars, nearestColor, colorById, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
+import { colorVars, nearestColor, colorById, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 
 const CAT_AGRUPAR = "cronologia-rotinas-agrupar"; // 1.116.0: Mais › Rotinas › Agrupar por (o aparelho lembra)
@@ -821,7 +821,9 @@ export const ModelsMixin = (Base) =>
             ${this._csel.kind ? html`<button class="text-btn" @click=${() => this._cselAll(todos ? [] : mesmo)}>${icon(todos ? "x" : "list-checks")}${todos ? "Nenhum" : "Todos"}</button>` : nothing}
           </div>`
         : total && found.length
-          ? html`<div class="res-head"><span class="res-n">${plural(nShown, "cadastro", "cadastros")}</span><button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button><button class="text-btn sel-start" @click=${() => this._cselStart()}>${icon("list-checks")}Selecionar</button></div>`
+          ? // 1.156.0 (o dono: "padronizar tudo na esquerda, em todos os apps"): o Selecionar na ponta esquerda, o Abrir tudo
+            // logo depois dele e a contagem à direita
+            html`<div class="res-head"><button class="text-btn sel-start" @click=${() => this._cselStart()}>${icon("list-checks")}Selecionar</button><button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button><span class="res-n">${plural(nShown, "cadastro", "cadastros")}</span></div>`
           : nothing;
       const kindSel = sel ? this._csel.kind : "";
       // 1.117.0: quantos na lista (um remédio é uma linha só, com os horários dele)

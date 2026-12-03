@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.156.0
+
+- Em Mais › Rotinas, o **Selecionar** fica à esquerda da linha da contagem, como em todos os apps; o **Abrir tudo** e o **Fechar tudo** vêm logo depois dele, e a contagem vai para a direita.
+
 ## 1.155.0
 
 - No computador, a tela **Agora** monta os cartões em duas colunas, em mosaico: cada um entra na coluna mais curta, e o último de cada coluna vai até o fim da mais comprida. A **Rotina da casa** ocupa a largura toda, com as rotinas em duas colunas e uma linha fina entre elas.
