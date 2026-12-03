@@ -356,7 +356,7 @@ export const MemoriaMixin = (Base) =>
     _renderMemoFixar() {
       const f = this._memoFixa();
       const label = f ? "Soltar a folha" : "Fixar a folha aberta";
-      return html`<button class="memo-fixar ${f ? "on" : ""}" aria-pressed=${f ? "true" : "false"} aria-label=${label} title=${label} @click=${() => this._memoFixar(!f)}>${icon("pin")}<span>Fixar</span></button>`;
+      return html`<button class="memo-fixar ${f ? "on" : ""}" aria-pressed=${f ? "true" : "false"} aria-label=${label} title=${label} @click=${() => this._memoFixar(!f)}>${icon("pin")}</button>`;
     }
 
     /** Mais › Configurações › Integrações › MemorIA: Trechos no Agora (off by default), then whether it answers. */
@@ -535,29 +535,30 @@ export const memoriaStyles = css`
     font: inherit;
     cursor: pointer;
   }
-  /* 1.150.0: o Fixar da folha aberta pelo botão (o ícone e o nome), como o da Conversa do CorrerIA */
+  /* 1.152.2 (o dono: "o modo fixar das anotações deixar o mesmo botão da conversa"): o Fixar da folha aberta pelo botão é
+     o da Conversa do CorrerIA na Tela cheia: só o alfinete, num círculo de 40 px, o fundo na cor do bloco clarinha e, fixado,
+     cheio */
   .memo-fixar {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    place-items: center;
     flex: none;
-    height: 38px;
-    padding: 0 12px;
-    border-radius: 19px;
-    color: var(--ink-soft);
-    background: color-mix(in srgb, var(--ink-soft) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--ink-soft) 25%, transparent);
-    font: 600 14px var(--rv-body);
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--ci);
+    background: color-mix(in srgb, var(--ci) 17%, transparent);
+    border: 0;
+    font: inherit;
     cursor: pointer;
   }
   .memo-fixar .i {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
   .memo-fixar.on {
     color: var(--paper);
     background: var(--ci);
-    border-color: var(--ci);
   }
   .memo-vazia {
     display: flex;

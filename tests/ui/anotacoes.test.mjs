@@ -7,7 +7,7 @@ import { describe, it, mock, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, click, fakeApi, hostOf } from "../_lit.mjs";
-import { MemoriaMixin, memoAbrirEm, MEMO_ULTIMA_KEY, MEMO_FIXA_KEY } from "../../frontend/src/memoria-card.js";
+import { MemoriaMixin, memoAbrirEm, MEMO_ULTIMA_KEY, MEMO_FIXA_KEY, memoriaStyles } from "../../frontend/src/memoria-card.js";
 import { PainelMixin, cleanBlocos } from "../../frontend/src/painel.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -123,7 +123,11 @@ describe("1.150.0: Anotações dentro do CorrerIA", () => {
       click(app._renderMemoBtn(), "Anotações");
       const folha = app._renderMemoriaPanel(true);
       assert.match(render(folha).html, /class="memo-fixar\s*" aria-pressed="false"/);
-      assert.match(text(folha), /Fixar/);
+      // 1.152.2 (o dono: "o modo fixar das anotações deixar o mesmo botão da conversa"): só o alfinete, como o Fixar da
+      // Conversa do CorrerIA; o nome fica no aria-label e no title
+      assert.match(render(folha).html, /class="memo-fixar\s*"[^>]*title="Fixar a folha aberta"[^>]*>\s*(?:<!--[^>]*-->\s*)*<svg/);
+      assert.doesNotMatch(text(folha), /Fixar/, "sem o nome escrito ao lado");
+      assert.match(memoriaStyles.cssText, /\.memo-fixar \{[^}]*width: 40px;[^}]*height: 40px;[^}]*border-radius: 50%;/, "o círculo de 40 px da Conversa na Tela cheia");
       click(folha, "Fixar a folha aberta");
       assert.equal(disco.get(MEMO_FIXA_KEY), "1", "guardado no aparelho");
       assert.match(render(app._renderMemoriaPanel(true)).html, /class="memo-fixar on" aria-pressed="true"/);

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.152.2
+
+- Na Tela cheia, o **Fixar** da folha aberta pelo Anotações é o mesmo botão do Fixar da Conversa: só o alfinete, num círculo.
+
 ## 1.152.1
 
 - Correção: na Tela cheia, o **Procurar** do alto fica do mesmo tamanho quando você toca nele ou escreve.

@@ -9773,7 +9773,7 @@ ${s}`:e.join(`
         <div class="chores-head sec-head"><span class="sec-ic memo-ic">${qe("notebook-pen")}</span><span class="overline">MemorIA</span><small>${g}</small></div>
         ${k}
         ${p?l`<button class="text-btn memo-more" aria-expanded=${u?"true":"false"} @click=${()=>(this._memoOpen=!u,this.requestUpdate())}>${qe(u?"chevron-up":"chevron-down")}${u?"Ver menos":"Ver mais"}</button>`:m}
-      </div>`}_renderMemoFixar(){let e=this._memoFixa(),t=e?"Soltar a folha":"Fixar a folha aberta";return l`<button class="memo-fixar ${e?"on":""}" aria-pressed=${e?"true":"false"} aria-label=${t} title=${t} @click=${()=>this._memoFixar(!e)}>${qe("pin")}<span>Fixar</span></button>`}_renderMemoriaSettings(){let e=this._memoriaOn(),t=this._memo,a=l`<div class="row switch-row integ-switch">
+      </div>`}_renderMemoFixar(){let e=this._memoFixa(),t=e?"Soltar a folha":"Fixar a folha aberta";return l`<button class="memo-fixar ${e?"on":""}" aria-pressed=${e?"true":"false"} aria-label=${t} title=${t} @click=${()=>this._memoFixar(!e)}>${qe("pin")}</button>`}_renderMemoriaSettings(){let e=this._memoriaOn(),t=this._memo,a=l`<div class="row switch-row integ-switch">
         <div class="grow"><div class="label">Trechos no Agora</div><div class="hint" style="white-space:normal">A folha de agora do MemorIA, de cada pessoa.</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${e} @change=${r=>this._saveMemoria(r.target.checked)} aria-label="Trechos do MemorIA no Agora" /><span class="track"></span></label>
       </div>`,s=m;if(e&&t&&t.ligado){let r=t.encontrado?t.erro?"warn":"ok":"off",c=(t.trechos||[]).length;s=l`<div class="sub-op"><div class="sub-box"><div class="ai-state ${r}" id="memoria-estado"><span class="dot"></span><div>
@@ -9921,29 +9921,30 @@ ${s}`:e.join(`
     font: inherit;
     cursor: pointer;
   }
-  /* 1.150.0: o Fixar da folha aberta pelo botão (o ícone e o nome), como o da Conversa do CorrerIA */
+  /* 1.152.2 (o dono: "o modo fixar das anotações deixar o mesmo botão da conversa"): o Fixar da folha aberta pelo botão é
+     o da Conversa do CorrerIA na Tela cheia: só o alfinete, num círculo de 40 px, o fundo na cor do bloco clarinha e, fixado,
+     cheio */
   .memo-fixar {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    place-items: center;
     flex: none;
-    height: 38px;
-    padding: 0 12px;
-    border-radius: 19px;
-    color: var(--ink-soft);
-    background: color-mix(in srgb, var(--ink-soft) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--ink-soft) 25%, transparent);
-    font: 600 14px var(--rv-body);
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--ci);
+    background: color-mix(in srgb, var(--ci) 17%, transparent);
+    border: 0;
+    font: inherit;
     cursor: pointer;
   }
   .memo-fixar .i {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
   .memo-fixar.on {
     color: var(--paper);
     background: var(--ci);
-    border-color: var(--ci);
   }
   .memo-vazia {
     display: flex;
