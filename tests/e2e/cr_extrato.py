@@ -95,7 +95,7 @@ async def main():
         await a.locator(".toast button", has_text="Desfazer").click()
         await wait_for(lambda: has(type="voltou", who="Davi", points=10), "voltou: Desfazer")
         # 4. a demérito for Aurora, marked by Davi
-        await a.locator(".dm-btn[aria-label*='Aurora']").first.click()
+        await a.locator("#demeritos .qw-btn[aria-label*='descontar de Aurora']").first.click()
         await wait_for(lambda: has(type="perdeu", who="Aurora", points=-5, by="Davi", kind="demerito"), "perdeu: demérito on Aurora by Davi")
         # 5. unchecking in Agora: Davi loses the 10
         await a.locator(".tab", has_text="Agora").click(); await A.wait_for_timeout(600)

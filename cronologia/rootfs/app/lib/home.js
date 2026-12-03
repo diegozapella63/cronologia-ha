@@ -954,10 +954,14 @@ export class Home {
     const d = (this.store.data.app.demerits || []).find((x) => x.id === id);
     if (!d) throw coded("not_found", "Esse demérito não existe mais");
     if (awayOn(this.store.data.app.away, ymdOf(new Date()))) throw coded("away", "De férias: os deméritos estão pausados");
-    const person = this.participant(who);
-    if (!person) throw coded("invalid_format", "Escolha quem foi");
+    // 1.159.0 (o dono: "coloca a opção todos, que indica que os 2 passaram pelo demérito"): Todos desconta de cada pessoa
+    // do placar, os pontos inteiros cada (a primeira na chave, as outras em "chave|+N", como o darPontos; o
+    // removePoints da chave tira todas, e o Desfazer volta tudo)
+    const quem = this.quemGanha(who);
+    if (!quem.length) throw coded("invalid_format", "Escolha quem foi");
     const key = `demerito|${d.id}|${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    this.store.addPoints({ key, who: person, points: -d.points, title: d.title, kind: "demerito" });
+    quem.forEach((p, i) => this.store.addPoints({ key: i ? `${key}|+${i}` : key, who: p, points: -d.points, title: d.title, kind: "demerito" }));
+    const person = ehTodos(who) ? "Todos" : quem[0];
     this.log.info(`-${d.points} para ${person}: ${d.title}`);
     this.changed();
     return { key, who: person, points: -d.points };

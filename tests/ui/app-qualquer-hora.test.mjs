@@ -16,7 +16,7 @@ const { installDom } = await import("../_dom.mjs");
 installDom();
 for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
   if (typeof history[nome] !== "function") history[nome] = fn;
-const { text, controls } = await import("../_lit.mjs");
+const { text, controls, render } = await import("../_lit.mjs");
 await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -81,6 +81,55 @@ describe("Qualquer hora", () => {
     if (app._sheet !== "anyday") app._openAnyDay(new Date());
     for (let i = 0; i < 100 && feitas(app) !== antes; i++) await espera(20);
     assert.equal(feitas(app), antes, "back as it was");
+  });
+
+  // 1.159.0 (o dono, com o print do Qualquer hora: "opção de procurar aqui")
+  it("Procurar on top filters the lines; nothing found says so; opening again starts clean", async () => {
+    const app = await abrir();
+    app._openAnyDay(new Date());
+    for (let i = 0; i < 50 && !/Marcar /.test(controls(app.render()).map((c) => c.aria).join(" ")); i++) await espera(20);
+    const linhas = () => controls(app.render()).filter((c) => /^(Des)?[Mm]arcar /.test(c.aria || "")).map((c) => c.aria.replace(/^(Des)?[Mm]arcar /, ""));
+    const todas = linhas();
+    assert.ok(todas.length >= 2, `the preview has lines today (${todas})`);
+    assert.match(render(app.render()).html, /aria-label="Procurar no Qualquer hora"/);
+    const alvo = todas[0].split(" ")[0];
+    app._busca = { qhora: alvo };
+    const achadas = linhas();
+    assert.ok(achadas.length >= 1 && achadas.length < todas.length + 1 && achadas.every((l) => text(app.render()).includes(l)), `${alvo}: ${achadas}`);
+    app._busca = { qhora: "zzzz nada" };
+    assert.equal(linhas().length, 0);
+    assert.match(text(app.render()), /Nada com isso\./);
+    assert.doesNotMatch(text(app.render()), /Nada sem horário/);
+    app._openAnyDay(new Date());
+    assert.equal(linhas().length, todas.length, "a new opening, no search");
+  });
+
+  // 1.159.0 (o dono: "a opção procurar também deve aparecer quando eu pesquiso por mês, não só por dia")
+  it("Mês: Procurar on top of the list of the chosen day; nothing found says so; a day with nothing has no Procurar", async () => {
+    const app = await abrir();
+    app._cursor = new Date();
+    const linhas = () => (render(app._renderMonth()).html.match(/class="ev-row/g) || []).length;
+    for (let i = 0; i < 50 && !linhas(); i++) await espera(20);
+    const todas = linhas();
+    assert.ok(todas >= 2, `the preview has events today (${todas})`);
+    assert.match(render(app._renderMonth()).html, /<div class="day-busca">[\s\S]*aria-label="Procurar neste dia"/);
+    const h0 = new Date(new Date().setHours(0, 0, 0, 0));
+    const visto = text(app._renderMonth());
+    const titulo = ((app._events(h0, new Date(h0.getTime() + 864e5)).find((e) => e.summary && visto.includes(e.summary)) || {}).summary || "").split(" ")[0];
+    assert.ok(titulo, "a title to look for");
+    app._busca = { mesdia: titulo };
+    const achadas = linhas();
+    assert.ok(achadas >= 1 && achadas <= todas, `${titulo}: ${achadas} of ${todas}`);
+    app._busca = { mesdia: "zzzz nada" };
+    assert.equal(linhas(), 0);
+    const t = text(app._renderMonth());
+    assert.match(t, /Nada com isso\./);
+    assert.doesNotMatch(t, /Nada marcado/);
+    app._busca = {};
+    const longe = new Date();
+    longe.setFullYear(longe.getFullYear() + 3);
+    app._cursor = longe;
+    assert.doesNotMatch(render(app._renderMonth()).html, /Procurar neste dia/);
   });
 
   it("a day far away has nothing without a time", async () => {

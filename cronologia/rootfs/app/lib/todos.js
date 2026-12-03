@@ -62,6 +62,19 @@ const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const coded = (code, message) => Object.assign(new Error(message), { code });
 
+/** 1.159.0: the listas of the ResolvIA ([{id, nome, cor}]) as {todo.x: {nome, cor}}; anything else is left out. */
+export function cleanListas(v) {
+  const out = {};
+  if (!Array.isArray(v)) return out;
+  for (const l of v) {
+    if (!l || !isTodo(l.id) || out[l.id]) continue;
+    const nome = String(l.nome || "").trim().slice(0, 80);
+    const cor = /^#[0-9a-f]{6}$/i.test(String(l.cor || "")) ? String(l.cor) : "";
+    if (nome) out[l.id] = { nome, ...(cor ? { cor } : {}) };
+  }
+  return out;
+}
+
 /** Due of an item as a moment: date-only dues count from the start of that day. */
 function dueMs(due) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(due)) {
@@ -176,6 +189,9 @@ export class Todos {
           equipamentos: cleanRooms(j.equipamentos),
           // donos: whose each list is, chosen there (Personalizar › De quem é, 2.42.0+); null for an older ResolvIA
           donos: cleanOwners(j.donos),
+          // listas: the lists as the ResolvIA shows them (its name and color, 2.103.0+), {list: {nome, cor}}; 1.159.0 (o
+          // dono, com o print da Lista do ResolvIA: "no cronologia não parece ser os mesmos nomes")
+          listas: cleanListas(j.listas),
         };
       }
     } catch (e) {
@@ -200,7 +216,8 @@ export class Todos {
     const lists = [];
     const items = [];
     for (const [id, st] of this.states) {
-      const name = (st.attributes && st.attributes.friendly_name) || id;
+      const look = app && app.listas[id];
+      const name = (look && look.nome) || (st.attributes && st.attributes.friendly_name) || id;
       // the tasks kept by Levar para o ResolvIA are the maintenance and routines of this app: left out
       let all = (this.items.get(id) || []).filter((i) => !(exclude && exclude.has(`${id}|${i.uid}`)));
       const features = Number((st.attributes && st.attributes.supported_features) || 0);
@@ -215,7 +232,7 @@ export class Todos {
       const appDue = this.appDue(id, app);
       const info = kept || appDue ? null : !(features & (TODO_F.DUE_DATE | TODO_F.DUE_DATETIME)) ? "integracao" : allOff || turnedOff.has(id) ? "resolvia" : null;
       const withDue = info ? [] : all.filter((i) => i.due && i.status !== "completed");
-      lists.push({ id, name, features: appDue ? features | TODO_F.DUE_DATE | TODO_F.DUE_DATETIME : features, ...(appDue ? { appDue: true } : {}), info, open: all.filter((i) => i.status !== "completed").length, due: withDue.length, overdue: withDue.filter((i) => dueMs(i.due) < (i.due.length > 10 ? now : t0)).length, hidden: off.has(id), unavailable: st.state === "unavailable" });
+      lists.push({ id, name, ...(look && look.cor ? { cor: look.cor } : {}), features: appDue ? features | TODO_F.DUE_DATE | TODO_F.DUE_DATETIME : features, ...(appDue ? { appDue: true } : {}), info, open: all.filter((i) => i.status !== "completed").length, due: withDue.length, overdue: withDue.filter((i) => dueMs(i.due) < (i.due.length > 10 ? now : t0)).length, hidden: off.has(id), unavailable: st.state === "unavailable" });
       if (off.has(id)) continue;
       if (undated) {
         // Agora › tasks without a due date (or whose dates aren't deadlines), pending only

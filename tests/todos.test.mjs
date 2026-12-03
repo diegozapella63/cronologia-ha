@@ -3,7 +3,7 @@
 import { at, isoLocal, makeLog, flushPromises } from "./helpers.mjs";
 import { describe, it, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { Todos, taskKey, TODO_F } from "../cronologia/rootfs/app/lib/todos.js";
+import { Todos, taskKey, TODO_F, cleanListas } from "../cronologia/rootfs/app/lib/todos.js";
 
 const NOW = at(2026, 11, 2, 14, 0).getTime();
 const ALL = 127; // every feature
@@ -463,6 +463,24 @@ describe("Todos: add and setDone", () => {
     assert.equal(await code(t.setDone("todo.nada", "t1", true)), "invalid_format");
     assert.equal(await code(t.setDone("todo.casa", "", true)), "invalid_format");
     assert.equal(await code(t.setDone("todo.casa", 5, true)), "invalid_format");
+  });
+});
+
+describe("todos: the names of the lists as the ResolvIA shows them (1.159.0)", () => {
+  // o dono, com o print da Lista do ResolvIA: "no cronologia não parece ser os mesmos nomes"
+  it("the name and the color of listas take the place of the friendly_name; the tasks carry the name", () => {
+    const { t, ha } = make({ app: appFile({ listas: [{ id: "todo.casa", nome: "Tarefas da casa", cor: "#3B82F6" }, { id: "todo.compras", nome: "Compras" }] }) });
+    t.setState("todo.casa", state("casa"));
+    t.setState("todo.compras", state("compras"));
+    t.setState("todo.outra", state("outra"));
+    ha.subs[0].onEvent({ items: [{ uid: "t1", summary: "Passar pano na casa", status: "needs_action", due: "2026-11-02" }] });
+    const ix = t.index(NOW);
+    assert.deepEqual(ix.lists.map((l) => [l.id, l.name, l.cor || ""]), [["todo.compras", "Compras", ""], ["todo.outra", "outra", ""], ["todo.casa", "Tarefas da casa", "#3B82F6"]]);
+    assert.equal(ix.items.find((i) => i.uid === "t1").listName, "Tarefas da casa");
+  });
+  it("cleanListas: only todo ids with a name, the first of each, a color only in hex", () => {
+    assert.deepEqual(cleanListas([{ id: "todo.a", nome: " A ", cor: "red" }, { id: "todo.a", nome: "B" }, { id: "x", nome: "C" }, { id: "todo.d", nome: "" }, null, { id: "todo.e", nome: "E", cor: "#00ff00" }]), { "todo.a": { nome: "A" }, "todo.e": { nome: "E", cor: "#00ff00" } });
+    assert.deepEqual(cleanListas("x"), {});
   });
 });
 

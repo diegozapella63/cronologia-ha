@@ -283,10 +283,27 @@ export const calStyles = css`
     border-top: 2px solid var(--rv-line);
   }
   .panel.agenda > .overline + .day-head,
-  .panel.agenda > .day-head:first-child {
+  .panel.agenda > .day-head:first-child,
+  .panel.agenda.lista > .ag-dia:first-child > .day-head {
     margin-top: 0;
     border-top: 0;
     padding-top: 10px;
+  }
+  /* 1.159.0 (o dono: "no modo lista em tela grande, quebra em 2 colunas, igual nos outros apps"): os dias da Lista em duas
+     colunas, na ordem de sempre (de cima para baixo, depois a outra), um dia nunca partido, com a linha fina em pé entre
+     elas; no alto de cada coluna, o dia sem a linha de cima */
+  @media (min-width: 1000px) {
+    .panel.agenda.lista {
+      columns: 2;
+      column-gap: 28px;
+      column-rule: 1px solid var(--rv-line);
+    }
+    .panel.agenda.lista > .ag-dia {
+      break-inside: avoid;
+    }
+    .panel.agenda.lista > .ag-dia > .day-head {
+      border-top: 0;
+    }
   }
   .dh-cal {
     flex: none;
@@ -1622,41 +1639,9 @@ export const calStyles = css`
     color: var(--rv-muted);
     font-size: 13px;
   }
-  /* 1.59.0: whoever has no dose left today, one name each (the doses folded under Tomados (n)) */
-  .meds-ready {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 12px 16px 4px;
-  }
-  .ready-who {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 36px;
-    padding: 3px 12px 3px 4px;
-    border-radius: 999px;
-    background: var(--rv-surface-2);
-    font-size: 14px;
-    color: var(--rv-muted);
-  }
-  .ready-who b {
-    color: var(--rv-text);
-    font-weight: 600;
-  }
-  .ready-who .avatar {
-    width: 26px;
-    height: 26px;
-    font-size: 13px;
-  }
-  .ready-who > .i {
-    width: 17px;
-    height: 17px;
-    stroke-width: 2.6;
-    color: var(--rv-ok);
-  }
-  .ready-who.skipped > .i {
-    color: var(--rv-warn);
+  /* 1.159.0: o que foi tomado, embaixo do Tomados (n) (até a 1.158.0, «Ana tomou todos» em cima dele) */
+  .meds-tomados {
+    padding: 0 0 4px;
   }
   .who-bell {
     margin-left: auto;
@@ -2373,6 +2358,13 @@ export const calStyles = css`
     width: 16px;
     height: 16px;
     color: var(--rv-accent-ink);
+  }
+  /* 1.159.0: o Procurar da lista do dia, no Mês */
+  .day-panel > .day-busca {
+    padding: 0 0 8px;
+  }
+  .day-panel > .day-busca .busca-rapida {
+    margin: 0;
   }
   .cell.away:not(.sel) b {
     color: var(--rv-accent-ink);
@@ -3403,15 +3395,40 @@ export const calStyles = css`
   }
 
   /* ---------- Recompensas: Extrato ---------- */
+  /* 1.159.0: o título de cada dia fecha e abre o dia (quantas linhas e a seta, à direita) */
   .extrato .ext-day {
-    padding: 10px 16px 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    padding: 8px 16px 2px;
+    background: none;
+    border: 0;
+    font: inherit;
     font-size: 12.5px;
     font-weight: 600;
     letter-spacing: 0.04em;
+    text-align: left;
     color: var(--rv-muted);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .extrato .ext-day:first-of-type {
+  .extrato .ext-day .ext-n {
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .extrato .ext-day .ext-seta {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+  }
+  .extrato.plog > .ext-dia:first-child > .ext-day {
     padding-top: 0;
+  }
+  .panel.extrato > .sec-head > .dobrar-tudo {
+    margin-left: auto;
   }
   .panel.extrato {
     padding: 0 0 6px;
@@ -3931,12 +3948,6 @@ export const calStyles = css`
     font-size: 12.5px;
     color: var(--rv-muted);
   }
-  .dm-who {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 8px;
-  }
   .dm-btn {
     display: inline-flex;
     align-items: center;
@@ -4022,6 +4033,11 @@ export const calStyles = css`
   }
   :host([dark]) .pts-inline {
     color: #f2c14e;
+  }
+  /* 1.159.0: os pontos de um demérito, na linha de baixo, no vermelho dos deméritos */
+  .pts-inline.neg,
+  :host([dark]) .pts-inline.neg {
+    color: var(--rv-late);
   }
 
   /* Mais › Configurações › Integrações › Levar para o ResolvIA */

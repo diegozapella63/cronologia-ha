@@ -25,7 +25,7 @@ const { installDom } = await import("../_dom.mjs");
 installDom();
 for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
   if (typeof history[nome] !== "function") history[nome] = fn;
-const { render, text, click } = await import("../_lit.mjs");
+const { render, text, click, controls } = await import("../_lit.mjs");
 const { nothing } = await import("../../frontend/vendor/lit-all.min.js");
 await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
@@ -132,6 +132,98 @@ describe("1.155.0: o Agora do computador em mosaico", () => {
   });
 });
 
+// 1.159.0 (o dono, com o print do cartão do MemorIA ao lado dos Remédios de hoje: "o caderno pode se expandir sempre ao
+// maximo que der na borda que ele cabe e dai sim o ver mais no final")
+describe("1.159.0: a folha do MemorIA enche o cartão", () => {
+  /** O cartão de mentira: a folha com `tudo` px de texto num lugar de `cabe` px. */
+  function cartao(tudo, cabe, cls = "memo-ink") {
+    const ink = caixa(rect(0, 0, 400, cabe));
+    ink.scrollHeight = tudo;
+    ink.clientHeight = cabe;
+    ink.matches = cls;
+    const attrs = new Set();
+    const p = {
+      setAttribute: (k) => attrs.add(k),
+      removeAttribute: (k) => attrs.delete(k),
+      attrs,
+      querySelector: (s) => (s === ".memo-ink:not(.open):not(.empty)" && cls === "memo-ink" ? ink : null),
+    };
+    return { p, ink };
+  }
+
+  it("_memoEncher: before measuring, the 6 lines of always; after stretching, the lines that fit, or no Ver mais", async () => {
+    const app = await novoApp();
+    const antes = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = () => ({ lineHeight: "28px" });
+    try {
+      // o texto passa do lugar: 300 px de lugar são 10 linhas de 28 px
+      let { p, ink } = cartao(900, 300);
+      Object.defineProperty(app, "renderRoot", { value: raizCom(".now-grade .panel.memo", p), configurable: true });
+      app._memoEncher(true);
+      assert.equal(ink.props.get("--memo-linhas"), "10");
+      assert.ok(!p.attrs.has("data-cabe"), "the Ver mais stays");
+      app._memoEncher(false);
+      assert.equal(ink.props.get("--memo-linhas"), undefined, "measured with the 6 lines of always");
+      // o texto inteiro cabe: o Ver mais some
+      ({ p, ink } = cartao(250, 300));
+      Object.defineProperty(app, "renderRoot", { value: raizCom(".now-grade .panel.memo", p), configurable: true });
+      app._memoEncher(true);
+      assert.ok(p.attrs.has("data-cabe"));
+      assert.equal(ink.props.get("--memo-linhas"), "none", "the whole text");
+      app._memoEncher(false);
+      assert.ok(!p.attrs.has("data-cabe"));
+      // aberta (Ver menos) ou em branco: nada muda na folha
+      ({ p, ink } = cartao(900, 300, "memo-ink open"));
+      Object.defineProperty(app, "renderRoot", { value: raizCom(".now-grade .panel.memo", p), configurable: true });
+      app._memoEncher(true);
+      assert.equal(ink.props.size, 0);
+      // sem a linha do CSS, 28 px
+      globalThis.getComputedStyle = () => ({});
+      ({ p, ink } = cartao(900, 56));
+      Object.defineProperty(app, "renderRoot", { value: raizCom(".now-grade .panel.memo", p), configurable: true });
+      app._memoEncher(true);
+      assert.equal(ink.props.get("--memo-linhas"), "2");
+    } finally {
+      globalThis.getComputedStyle = antes;
+    }
+    Object.defineProperty(app, "renderRoot", { value: raizCom("x", null), configurable: true });
+    app._memoEncher(true); // sem o cartão, nada
+  });
+
+  it("the CSS: in the mosaic the sheet fills the card, the Ver mais at the end and gone when the text fits", () => {
+    const css = ler("frontend/src/memoria-card.js");
+    assert.match(css, /\.now-grade\.mosaico > \.panel\.memo \{\s+display: flex;\s+flex-direction: column;/);
+    assert.match(css, /\.now-grade\.mosaico > \.panel\.memo > \.memo-pad \{\s+flex: 1 1 auto;\s+min-height: 0;/);
+    assert.match(css, /\.now-grade\.mosaico > \.panel\.memo \.memo-ink \{\s+flex: 1 1 auto;\s+min-height: 0;\s+-webkit-line-clamp: var\(--memo-linhas, 6\);/);
+    assert.match(css, /\.now-grade\.mosaico > \.panel\.memo\[data-cabe\] > \.memo-more \{\s+display: none;/);
+    // o _mosaico mede com as 6 linhas e enche depois de esticar
+    const app = ler("frontend/src/cronologia-app.js");
+    assert.match(app, /g\.classList\.remove\("mosaico"\);\s+this\._memoEncher\(false\);/);
+    assert.match(app, /if \(trecho\.length\) fim\(trecho\);\s+this\._memoEncher\(true\);/);
+  });
+});
+
+// 1.159.0 (o dono: "no modo lista em tela grande, quebra em 2 colunas, igual nos outros apps")
+describe("1.159.0: a Lista em duas colunas", () => {
+  it("each day in its block; on the computer two columns with the thin line between, a day never split", async () => {
+    const app = await novoApp();
+    const hoje = new Date();
+    const de = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    app._cursor = de;
+    app._store.ensure(de, new Date(de.getTime() + 31 * 864e5));
+    for (let i = 0; i < 50 && !app._store.query(de, new Date(de.getTime() + 31 * 864e5)).length; i++) await espera(20);
+    const html = render(app._renderList()).html;
+    assert.match(html, /class="panel agenda lista"/);
+    const dias = html.split('class="ag-dia"').length - 1;
+    assert.ok(dias >= 2, `the preview has days ahead (${dias})`);
+    assert.equal(dias, html.split('class="day-head').length - 1, "one day head in each block");
+    const css = ler("frontend/src/cal-styles.js");
+    assert.match(css, /@media \(min-width: 1000px\) \{\s+\.panel\.agenda\.lista \{\s+columns: 2;\s+column-gap: 28px;\s+column-rule: 1px solid var\(--rv-line\);/);
+    assert.match(css, /\.panel\.agenda\.lista > \.ag-dia \{\s+break-inside: avoid;/);
+    assert.match(css, /\.panel\.agenda\.lista > \.ag-dia:first-child > \.day-head \{/);
+  });
+});
+
 describe("1.155.0: a seta dos cartões que fecham", () => {
   it("_setas: each arrow SETA_BORDA px from the right edge of its card, whatever the padding", async () => {
     const app = await novoApp();
@@ -222,15 +314,16 @@ describe("1.155.0: o Placar nas Opções e Mais › Recompensas", () => {
     const t = text(v);
     assert.match(t, /^Deméritos/);
     assert.match(h, /<div class="cat-nova">\s*<button class="btn nova"/);
-    assert.match(h, /aria-label="Procurar nos deméritos"/);
+    assert.match(h, /aria-label="Procurar nos deméritos e no que vale pontos"/);
     // a mais pontos primeiro; o repetido uma vez; o sem pontos fora
     assert.match(t, /Valem pontos Lavar a louça Rotina \+10 Tirar o lixo Rotina · Beto \+5 Trocar o filtro Manutenção \+5/);
     assert.doesNotMatch(t, /Sem pontos/);
-    app._busca = { pts: "filtro" };
+    app._busca = { rec: "filtro" };
     assert.match(text(app._renderValemPontos()), /Trocar o filtro/);
     assert.doesNotMatch(text(app._renderValemPontos()), /Lavar a louça/);
-    app._busca = { pts: "zz nada" };
-    assert.match(text(app._renderValemPontos()), /Nada com isso\./);
+    app._busca = { rec: "zz nada" };
+    assert.equal(render(app._renderValemPontos()).html.trim(), "", "nothing found: the card goes away");
+    assert.match(text(app._renderRewardsMais()), /Nada com isso\./);
     app._busca = {};
     click(app._renderValemPontos(), /Tirar o lixo/);
     assert.equal(aberto, "Tirar o lixo", "a tap opens the item");
@@ -254,33 +347,74 @@ describe("1.155.0: o Placar nas Opções e Mais › Recompensas", () => {
   });
 });
 
-describe("1.155.0: os Remédios na barra lateral", () => {
-  it("one per name, person and dose, with the times; Procurar on top; a tap opens the item", async () => {
+describe("1.159.0: a barra lateral", () => {
+  // o dono: "pode tirar o botão de buscar"; "em telas grandes, deixa só o calendário do painel da direita, e nele coloca
+  // as cores e regras que temos no painel principal"; "essa parte aqui de baixo do cronologia pode tirar fora"; "colocar a
+  // aba de rotinas no painel da direita em telas grandes"
+  it("no Buscar, Rotinas beside Recompensas, nothing under the month; the month with the colors of the Mês", async () => {
     const app = await novoApp();
-    const base = app._ix();
-    const dose = (summary, who, time, dosagem = "") => ({ key: `r|${summary}|${who}|${time}`, cal: "calendar.remedios", summary, kind: "remedio", who, time, dose: dosagem, next: "2026-12-03" });
-    const catalog = [dose("Vitamina D", "Ana", "20:00"), dose("Vitamina D", "Ana", "08:00"), dose("Vitamina D", "Ana", "08:00"), dose("Vitamina D", "Beto", "09:00"), dose("Antipulgas", "Rex", ""), { key: "x", kind: "rotina", summary: "Tirar o lixo" }];
-    app._ix = () => ({ ...base, catalog });
-    const meds = app._sideMeds();
-    assert.deepEqual(meds.map((m) => [m.c.summary, m.c.who, m.times]), [["Antipulgas", "Rex", []], ["Vitamina D", "Ana", ["08:00", "20:00"]], ["Vitamina D", "Beto", ["09:00"]]]);
+    app._now = new Date(2026, 11, 3, 10, 0).getTime();
+    app._cursor = new Date(2026, 11, 3);
+    const ev = (summary, dia) => ({ key: `k|${summary}`, cal: "calendar.casa", summary, start: new Date(2026, 11, dia, 9), end: new Date(2026, 11, dia, 10), allDay: false });
+    const eventos = [ev("Feito", 1), ev("Esquecido", 2), ev("Hoje", 3), ev("Depois", 9)];
+    app._events = (a, b) => eventos.filter((e) => e.start < b && e.end > a);
+    app._checkOf = (e) => e.summary === "Feito";
+    app._awayDay = (d) => d.getDate() === 9 && d.getMonth() === 11;
+    app._scoreOn = () => true;
     const v = app._renderSide({ name: "now" });
     const h = render(v).html;
-    assert.match(h, /<div class="side-h"><span>Remédios<\/span><small>3<\/small><\/div>/);
-    assert.match(h, /<div class="side-busca"><div class="busca-rapida">/);
-    assert.match(h, /<div class="side-lists" data-resultados>/);
-    assert.match(text(v), /Vitamina D Ana · 08:00 · 20:00/);
-    assert.doesNotMatch(h, /side-cal|Calendários/);
+    assert.doesNotMatch(h, /Buscar|side-h|Remédios|Compromissos|side-busca/);
+    assert.deepEqual([...h.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map((m) => m[1]).filter((x) => !/^\d|^IA$/.test(x)), ["Agora", "Calendário", "Rotinas", "Recompensas", "Mais"]);
+    assert.match(h, /class="sm-day  [^"]*all-done" aria-label="Terça, 1 de dezembro: 1 evento, tudo feito"/);
+    assert.match(h, /class="sm-day  [^"]*left" aria-label="Ontem: 1 evento, algo ficou para trás"/);
+    assert.match(h, /class="sm-day[^"]* away [^"]*" aria-label="Quarta, 9 de dezembro \(férias\): 1 evento"/);
+    assert.match(h, /aria-label="Hoje: 1 evento"[^>]*><span class="num">3<\/span><span class="dots"><i style="background:/);
     let aberto = null;
-    app._openIndexItem = (c) => (aberto = `${c.summary} ${c.who}`);
-    click(v, /Antipulgas/);
-    assert.equal(aberto, "Antipulgas Rex");
-    app._busca = { lateral: "beto" };
-    assert.equal((render(app._renderSide({ name: "now" })).html.match(/class="side-med"/g) || []).length, 1);
-    app._busca = { lateral: "zz" };
-    assert.match(text(app._renderSide({ name: "now" })), /Nenhum remédio com isso\./);
-    app._busca = {};
-    app._ix = () => ({ ...base, catalog: [] });
-    assert.doesNotMatch(render(app._renderSide({ name: "now" })).html, /side-busca|Remédios/);
-    assert.match(ler("frontend/src/styles.js"), /\.side-med \{\s+display: flex;/);
+    app._openDay = (d) => (aberto = d.getDate());
+    click(v, /^Ontem: 1 evento/);
+    assert.equal(aberto, 2);
+    app._desk = true;
+    assert.doesNotMatch(text(app._renderMenu()), /Rotinas Rotinas, remédios/, "the computer: Rotinas only on the sidebar");
+    app._desk = false;
+    assert.match(text(app._renderMenu()), /Rotinas Rotinas, remédios/);
+    app._scoreOn = () => false;
+    assert.equal((render(app._renderSide({ name: "now" })).html.match(/>Rotinas</g) || []).length, 1, "Recompensas off: Rotinas is the fourth tab, once");
+    const css = ler("frontend/src/styles.js");
+    assert.match(css, /@media \(min-width: 1000px\) \{\s+\.cal-page \.month \{\s+display: none;/);
+    assert.match(css, /\.sm-day\.all-done:not\(\.sel\) \.num \{\s+color: var\(--rv-ok\);/);
+  });
+});
+
+describe("1.159.0: o mês da barra lateral com as regras do Mês", () => {
+  it("green when all is done, red when something stayed behind, the vacation, the colors; the arrows and a tap", async () => {
+    const app = await novoApp();
+    const hoje = new Date(2026, 11, 3, 10);
+    app._now = hoje.getTime();
+    app._cursor = new Date(2026, 11, 3);
+    app._sideMonth = null;
+    const ev = (d, cor) => ({ summary: "Ana", start: new Date(2026, 11, d, 9), end: new Date(2026, 11, d, 10), _cor: cor });
+    app._events = () => [ev(1, "#111"), ev(1, "#222"), ev(2, "#111"), ev(3, "#333")];
+    app._colorOfEvent = (e) => ({ fill: e._cor });
+    app._dayState = (list, d) => (!list.length ? "" : d.getDate() === 1 ? "all-done" : d.getDate() === 2 ? "left" : "");
+    app._awayDay = (d) => d.getDate() === 10 && d.getMonth() === 11;
+    const h = render(app._renderSideMonth({ name: "calendar" })).html;
+    assert.match(h, /class="sm-day[^"]*all-done"[^>]*aria-label="[^"]*: 2 eventos, tudo feito"/);
+    assert.match(h, /class="sm-day[^"]*left"[^>]*aria-label="[^"]*: 1 evento, algo ficou para trás"/);
+    assert.match(h, /class="sm-day[^"]*away[^"]*"[^>]*aria-label="[^"]*\(férias\): 0 eventos"/);
+    assert.match(h, /class="sm-day[^"]*today[^"]*sel/, "today, chosen in the Calendário");
+    assert.match(h, /<i style="background:#111"><\/i><i style="background:#222"><\/i>/);
+    assert.doesNotMatch(render(app._renderSideMonth({ name: "now" })).html, /\bsel\b/, "no chosen day outside the Calendário");
+    const v = app._renderSideMonth({ name: "now" });
+    click(v, "Próximo mês");
+    assert.equal(app._sideMonth.getMonth(), 0);
+    assert.match(text(app._renderSideMonth({ name: "now" })), /Janeiro 2027/, "another year says the year");
+    click(app._renderSideMonth({ name: "now" }), "Mês anterior");
+    assert.equal(app._sideMonth.getMonth(), 11);
+    let aberto = null;
+    app._openDay = (d) => (aberto = d);
+    const dias = controls(app._renderSideMonth({ name: "now" })).filter((c) => /sm-day/.test(c.attrs));
+    dias.find((c) => /today/.test(c.attrs)).on.click({});
+    assert.equal(aberto.getDate(), 3);
+    assert.equal(app._sideMonth, null, "the tap goes back to the month of the Calendário");
   });
 });

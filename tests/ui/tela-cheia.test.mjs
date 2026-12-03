@@ -79,7 +79,8 @@ describe("Tela cheia › Remédios de hoje: from 1 h before", () => {
     const later = [dose("Losartana", 8, 0, { state: "tomado", taken: { at: iso(8, 5), by: "Ana" } }), dose("Melatonina", 21, 0, { who: "Davi" })];
     assert.equal(new App({ meds: later })._renderMedsPanel(), nothing, "Ana took all and Davi's is at 21:00: no card");
     assert.equal(new App({ meds: [dose("Melatonina", 21, 0)] })._renderMedsPanel(), nothing);
-    assert.match(text(new App({ meds: later, full: false })._renderMedsPanel()), /tomou todos/, "out of the Tela cheia, as always");
+    // 1.159.0: also out of the Tela cheia, no «tomou todos» (the Tomados (n) has them)
+    assert.match(text(new App({ meds: later, full: false })._renderMedsPanel()), /Tomados \(1\)/);
   });
   it("out of the Tela cheia: the whole day, as always", () => {
     const t = text(new App({ meds: MEDS, full: false })._renderMedsPanel());

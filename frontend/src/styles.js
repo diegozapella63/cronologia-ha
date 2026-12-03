@@ -3265,14 +3265,11 @@ export const extraStyles = css`
     height: 46px;
     margin: 0 0 14px;
   }
-  .side-nav,
-  .side-lists {
+  .side-nav {
     display: grid;
     gap: 2px;
   }
-  .side-link,
-  .side-list,
-  .side-med {
+  .side-link {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -3290,13 +3287,10 @@ export const extraStyles = css`
     flex: none;
     color: var(--rv-muted);
   }
-  .side-link:hover,
-  .side-list:hover,
-  .side-med:hover {
+  .side-link:hover {
     background: var(--rv-surface-2);
   }
-  .side-link[aria-current="page"],
-  .side-list[aria-current="page"] {
+  .side-link[aria-current="page"] {
     background: var(--rv-surface);
     box-shadow: inset 3px 0 0 var(--rv-accent);
     font-weight: 600;
@@ -3317,56 +3311,6 @@ export const extraStyles = css`
     font-weight: 600;
     line-height: 20px;
     text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-  .side-h {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding: 22px 10px 8px;
-  }
-  .side-h span {
-    font-family: var(--rv-display);
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--rv-text);
-  }
-  .side-h small {
-    font-size: 13px;
-    color: var(--rv-muted);
-  }
-  .side-list,
-  .side-med {
-    min-height: 38px;
-    padding: 5px 10px;
-    font-weight: 400;
-  }
-  .side-tile {
-    width: 26px;
-    height: 26px;
-    border-radius: 8px;
-    display: grid;
-    place-items: center;
-    flex: none;
-    background: var(--cs);
-    color: var(--ci);
-  }
-  .side-tile .i {
-    width: 15px;
-    height: 15px;
-  }
-  .sl-name {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .sl-num {
-    font-family: var(--rv-display);
-    font-size: 15px;
-    font-weight: 500;
-    color: var(--rv-muted);
     font-variant-numeric: tabular-nums;
   }
   .side-foot {
@@ -3489,33 +3433,72 @@ export const extraStyles = css`
     color: var(--rv-on-accent);
     font-weight: 700;
   }
-  /* 1.155.0: os Remédios da barra lateral no lugar dos Calendários (o nome, e embaixo quem toma e os horários), com o
-     Procurar em cima */
-  .side-med .side-tile {
-    background: var(--cs);
-    color: var(--ci);
+  /* 1.159.0 (o dono: "em telas grandes, deixa só o calendário do painel da direita, e nele coloca as cores e regras que
+     temos no painel principal"): o número num círculo (verde com tudo feito, vermelho com algo para trás), as cores do
+     dia embaixo e a faixa das férias; no computador, o mês grande do Calendário some */
+  .sm-day {
+    height: 38px;
+    border-radius: 10px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
   }
-  .side-med .sl-name small {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 12.5px;
-    color: var(--rv-muted);
+  .sm-day .num {
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+    border-radius: 50%;
   }
-  .side-busca {
-    padding: 0 0 6px;
+  .sm-day .dots {
+    display: flex;
+    gap: 2px;
+    height: 4px;
   }
-  .side-busca .busca-rapida {
-    margin: 0;
+  .sm-day .dots i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
   }
-  .side-busca .busca-nada {
-    margin: 8px 10px 0;
-    font-size: 13px;
-    color: var(--rv-muted);
+  .sm-day.out .dots {
+    opacity: 0.45;
+  }
+  .sm-day.all-done:not(.sel) .num {
+    color: var(--rv-ok);
+    background: var(--rv-ok-soft);
+  }
+  .sm-day.left:not(.sel) .num {
+    color: var(--rv-late);
+    background: var(--rv-late-soft);
+  }
+  .sm-day.out.all-done:not(.sel) .num,
+  .sm-day.out.left:not(.sel) .num {
+    opacity: 0.6;
+  }
+  .sm-day.sel .dots i {
+    box-shadow: 0 0 0 1px var(--rv-on-accent);
+  }
+  .sm-day.away::after {
+    content: "";
+    position: absolute;
+    left: 18%;
+    right: 18%;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--rv-accent);
+    opacity: 0.45;
+  }
+  @media (min-width: 1000px) {
+    .cal-page .month {
+      display: none;
+    }
   }
   @media (min-width: 1000px) {
     .page.cal-page {
-      max-width: 1240px;
+      max-width: none;
     }
   }
   /*
@@ -3524,8 +3507,9 @@ export const extraStyles = css`
    * The calendar keeps its cards (the grid needs them).
    */
   @media (min-width: 1000px) {
+    /* 1.159.0 (o dono: "quero que a tela inteira se adeque a tela do notebook, igual o correria faz"; "os outros ficam presos e sobram os lados"): a tela na largura toda, ao lado da barra lateral, como a Conversa do CorrerIA */
     .page {
-      max-width: 1040px;
+      max-width: none;
       padding: 28px 40px 72px;
     }
     .head-row {
@@ -4048,8 +4032,6 @@ export const extraStyles = css`
   .bring-row:focus-visible,
   .eq-row:focus-visible,
   .side-link:focus-visible,
-  .side-list:focus-visible,
-  .side-med:focus-visible,
   .grp-h:focus-visible {
     outline-offset: -2px;
   }

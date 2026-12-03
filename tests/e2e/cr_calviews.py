@@ -19,7 +19,7 @@ def week_of(d, ws): return d - datetime.timedelta(days=(jsday(d) - ws + 7) % 7)
 HOUR_H = 48
 P = "calendar.pessoal"
 st = Stack("crcv")
-for n, name in [(-300, "Formatura da Bia"), (300, "Viagem para Lisboa"), (-400, "Mudança antiga"), (400, "Bodas de prata")]:
+for n, name in [(-12, "Formatura da Bia"), (80, "Viagem para Lisboa"), (-20, "Mudança antiga"), (100, "Bodas de prata")]:
     st.create(P, {"summary": name, "dtstart": D(n), "dtend": D(n + 1)})
 
 async def main():
@@ -131,21 +131,21 @@ async def main():
         check(await title() == month_title(DD(30)) and (await a.locator(".panel.agenda .day-head .dh-label").first.inner_text()).strip() != "Hoje", f"Próximo: 30 days later ({await title()})")
         await hoje.click(); await A.wait_for_timeout(600)
 
-        # Buscar: from a year back to a year ahead
+        # Buscar: 1.159.0, from 14 days back to 90 days ahead
         search = a.locator("input[data-q='buscar']")
         async def find(q):
             await search.fill(q); await A.wait_for_timeout(1200)
             return (await a.locator(".page-sub").first.inner_text()) if await a.locator(".page-sub").count() else "", await a.locator(".panel.agenda .ev-row", has_text=q.split()[0]).count()
         sub, n = await find("Lisboa")
-        check(n == 1 and sub == "1 evento encontrado · do último ano ao próximo", f"10 months ahead: found ({sub})")
+        check(n == 1 and sub == "1 evento encontrado · dos últimos 14 dias aos próximos 90", f"80 days ahead: found ({sub})")
         sub, n = await find("Formatura")
-        check(n == 1, "10 months back: found")
+        check(n == 1, "12 days back: found")
         sub, n = await find("bodas")
-        check(n == 0 and "Nenhum evento com “bodas”." in await a.locator(".page").first.inner_text(), "more than a year ahead: not found, and it says so")
+        check(n == 0 and "Nenhum evento com “bodas”." in await a.locator(".page").first.inner_text(), "more than 90 days ahead: not found, and it says so")
         sub, n = await find("Mudança antiga")
-        check(n == 0, "more than a year back: not found")
+        check(n == 0, "more than 14 days back: not found")
         sub, n = await find("pilates")
-        check(53 <= n <= 56 and "eventos encontrados" in sub, f"a weekly event (since 2 weeks ago): every week up to a year ahead ({n})")
+        check(13 <= n <= 16 and "eventos encontrados" in sub, f"a weekly event (since 2 weeks ago): every week up to 90 days ahead ({n})")
         await a.locator(".search-box .icon-btn[aria-label='Limpar']").click(); await A.wait_for_timeout(700)
         check(await search.input_value() == "" and (await a.locator(".panel.agenda .day-head .dh-label").first.inner_text()).strip() == "Hoje", "Limpar: back to the next 30 days")
 

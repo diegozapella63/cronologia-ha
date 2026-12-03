@@ -1219,6 +1219,18 @@ describe("Home: extra points, demerits, removing and restoring", () => {
     assert.equal(log.lines.filter((l) => l[0] === "warn").length, 2);
     assert.throws(() => home.demerit("nada", "Davi"), { code: "not_found" });
   });
+  // 1.159.0 (o dono: "coloca a opção todos, que indica que os 2 passaram pelo demérito")
+  it("1.159.0: a demerit for Todos: each one of the placar loses the whole points; removing the key takes all back", () => {
+    const { home, store } = setup({ app: { score: SCORE, demerits: [{ id: "toalha", title: "Toalha molhada na cama", points: 5 }] } });
+    const out = home.demerit("toalha", "*");
+    assert.deepEqual([out.who, out.points], ["Todos", -5]);
+    const es = store.data.score.entries;
+    assert.deepEqual(es.map((e) => [e.who, e.points, e.kind]), SCORE.participants.map((p) => [p, -5, "demerito"]));
+    assert.deepEqual(es.map((e) => e.key), SCORE.participants.map((_, i) => (i ? `${out.key}|+${i}` : out.key)));
+    home.removePoints(out.key);
+    assert.equal(store.data.score.entries.length, 0, "Desfazer and the × take all of them");
+    assert.throws(() => home.demerit("toalha", "Visita"), { code: "invalid_format" });
+  });
   it("on vacation (Modo férias) the deméritos are paused: from the app and from an automation", () => {
     const { home, store, log } = setup({ app: { score: SCORE, demerits: [{ id: "toalha", title: "Toalha molhada na cama", points: 5 }], away: { from: "2026-11-01", to: "2026-11-05" } } });
     assert.throws(() => home.demerit("toalha", "Aurora"), { code: "away", message: /De férias/ });

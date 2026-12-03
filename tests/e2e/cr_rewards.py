@@ -76,7 +76,7 @@ async def main():
         # Mais is a menu (1.43.0); Calendários is its first row, Configurações the last
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         mt = [t.strip() for t in await a.locator(".menu-row b").all_inner_texts()]
-        check(mt == ["Calendários", "Recompensas", "Avisos", "Férias", "Configurações", "Sobre"], f"off: Mais rows without Rotinas, with Recompensas to turn it on ({mt})")
+        check(mt == ["Calendários", "Pontos e deméritos", "Avisos", "Férias", "Configurações", "Sobre"], f"off: Mais rows without Rotinas, with Recompensas to turn it on ({mt})")
         await open_more(a, "Calendários")
         check(await a.locator(".cal-row").count() >= 5, "Calendários: the calendars")
         await open_more(a, "Dados"); await A.wait_for_timeout(300)
@@ -96,7 +96,7 @@ async def main():
         check([t.strip() for t in tabs] == ["Agora", "Calendário", "", "Recompensas", "Mais"], f"on: Recompensas back in the bar ({tabs})")
         await a.locator(".uplink").click(); await A.wait_for_timeout(400)
         mt = [t.strip() for t in await a.locator(".menu-row b").all_inner_texts()]
-        check(mt == ["Calendários", "Rotinas", "Recompensas", "Avisos", "Férias", "Configurações", "Sobre"], f"on: Rotinas back in Mais ({mt})")
+        check(mt == ["Calendários", "Rotinas", "Pontos e deméritos", "Avisos", "Férias", "Configurações", "Sobre"], f"on: Rotinas back in Mais ({mt})")
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(300)
         await a.locator(".panel.board").wait_for(timeout=5000)
         board = await a.locator(".panel.board").inner_text()
@@ -201,7 +201,7 @@ async def main():
         # settings: switch to monthly keeps the points
         check(await a.locator(".score-set").count() == 0, "scoreboard settings are not in Recompensas anymore")
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
-        await open_more(a, "Recompensas"); await A.wait_for_timeout(400)
+        await open_more(a, "Pontos e deméritos"); await A.wait_for_timeout(400)
         # 1.155.0 (o dono: "essa parte do recompensas deve ir para as configurações"): Mais › Recompensas com os deméritos
         # e o que vale pontos; o Placar em Configurações › Opções
         check(await a.locator("#placar").count() == 0 and await a.locator("#demeritos-ajustes").count() == 1 and await a.locator("#valem-pontos").count() == 1, "Mais › Recompensas: the deméritos and Valem pontos, no Placar")
@@ -225,7 +225,7 @@ async def main():
         # 1.55.0: Recompensas, with Usar recompensas at the top like the other options; off, no deméritos
         # (1.64.0: its own screen in Mais, not a tab of Configurações)
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
-        await open_more(a, "Recompensas"); await A.wait_for_timeout(400)
+        await open_more(a, "Pontos e deméritos"); await A.wait_for_timeout(400)
         check((await a.locator(".page-title").first.inner_text()).strip() == "Recompensas" and await a.locator(".more-tabs").count() == 0 and await a.locator(".uplink").count() == 1, "Mais › Recompensas: its own screen, ‹ Mais, no tabs")
         await open_more(a, "Opções"); await A.wait_for_timeout(400)  # 1.155.0: o Usar recompensas no Placar das Opções
         use = a.locator("#placar .switch input[aria-label='Usar recompensas']")
@@ -235,7 +235,7 @@ async def main():
         await wait_for(lambda: stored(data)["app"]["score"]["enabled"] is False, "off: saved")
         await A.wait_for_timeout(400)
         check(await a.locator("#placar .field").count() == 0 and await use.count() == 1, "off: only the switch")
-        await open_more(a, "Recompensas"); await A.wait_for_timeout(400)
+        await open_more(a, "Pontos e deméritos"); await A.wait_for_timeout(400)
         check(await a.locator("#demeritos-ajustes").count() == 0 and await a.locator("#recompensas-off").count() == 1, "off: Mais › Recompensas says where to turn it on, no deméritos")
         await open_more(a, "Integrações"); await A.wait_for_timeout(400)
         sens = await a.locator("#sensores").inner_text()
@@ -246,7 +246,7 @@ async def main():
         await a.locator("#placar .switch input[aria-label='Usar recompensas']").check()
         await wait_for(lambda: stored(data)["app"]["score"]["enabled"] is True and stored(data)["app"]["score"]["participants"] == ["Aurora", "Davi"] and stored(data)["app"]["score"]["period"] == "mes", "on again: the same people and period")
         await A.wait_for_timeout(400)
-        await open_more(a, "Recompensas"); await A.wait_for_timeout(400)
+        await open_more(a, "Pontos e deméritos"); await A.wait_for_timeout(400)
         check(await a.locator("#demeritos-ajustes").count() == 1, "on: the deméritos back")
         print("errors:", [e for e in errs if "status of 4" not in e] or "none")
         print(f"{n_ok} checks passed")

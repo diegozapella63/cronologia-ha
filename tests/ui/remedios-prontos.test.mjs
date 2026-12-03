@@ -1,6 +1,5 @@
-// tests/ui: Agora › Remédios de hoje fora da Tela cheia (models.js, o _renderMedsPanel): quem já tomou tudo vira uma
-// linha («tomou todos», «em dia» com uma pulada, «pulou» só com puladas; sem pessoa, «Tomados todos»; um pet com a
-// pata), o título do cartão (Tudo tomado, Doses puladas, «N de M tomados»), o aviso de uma ou de várias atrasadas, e o
+// tests/ui: Agora › Remédios de hoje fora da Tela cheia (models.js, o _renderMedsPanel): 1.159.0, em cima só o que falta
+// (sem o «Ana tomou todos»; o dono: "no tomados já aparece quem tomou"), o título do cartão (Tudo tomado, Doses puladas, «N de M tomados»), o aviso de uma ou de várias atrasadas, e o
 // Tomados (n), que abre e fecha a lista do que foi tomado (e fecha de novo quando nada mais está tomado). Nomes e
 // remédios inventados.
 import { at } from "../helpers.mjs";
@@ -40,23 +39,21 @@ const tomou = (summary, h, over = {}) => dose(summary, h, { state: "tomado", tak
 const pulou = (summary, h, over = {}) => dose(summary, h, { state: "pulado", taken: { at: iso(h, 5), by: "Ana", skipped: true }, ...over });
 const t = (app) => text(app._renderMedsPanel()).replace(/\s+/g, " ").trim();
 
-describe("Remédios de hoje: who has nothing left is one line", () => {
-  it("took all; up to date with a skipped one; skipped all; without a person; a pet with the paw", () => {
+describe("Remédios de hoje: on top, only what is left", () => {
+  it("1.159.0: whoever has nothing left has no line (no «tomou todos»); the title and the count stay", () => {
     const tudo = new App([tomou("Losartana", 8), tomou("Vitamina D", 10), pulou("Gardenal", 9, { who: "Rex" }), dose("Melatonina", 21, { who: "Beto" })]);
     const h = render(tudo._renderMedsPanel()).html;
-    assert.match(t(tudo), /Ana tomou todos/);
-    assert.match(t(tudo), /Rex pulou/);
-    assert.match(h, /ready-who skipped"><span class="avatar"><svg[^]*?<\/span><b>Rex<\/b>/, "the pet: the paw, not the initial");
-    assert.match(h, /<span class="avatar">A<\/span><b>Ana<\/b><span>tomou todos/, "a person: the initial");
+    assert.doesNotMatch(t(tudo), /tomou todos|Rex pulou|em dia/);
+    assert.doesNotMatch(h, /ready-who|meds-ready/);
+    assert.match(t(tudo), /Beto 0 de 1 21:00 Melatonina/);
     assert.match(t(tudo), /2 de 3 tomados/, "the skipped one leaves the count");
     const emDia = new App([tomou("Losartana", 8), pulou("Vitamina D", 10)]);
-    assert.match(t(emDia), /Ana em dia/);
     assert.match(t(emDia), /Tudo tomado/);
-    const semNinguem = new App([tomou("Losartana", 8, { who: "" }), tomou("Vitamina D", 10, { who: "" })]);
-    assert.match(t(semNinguem), /Tomados todos/);
     const puladas = new App([pulou("Losartana", 8)]);
     assert.match(t(puladas), /Doses puladas/);
-    assert.match(t(puladas), /Ana pulou/);
+    puladas._medsDoneOpen = true;
+    const hp = render(puladas._renderMedsPanel()).html;
+    assert.match(hp, /<div class="meds-tomados">/);
   });
 
   it("the warning: one late dose with whose it is, or how many", () => {
@@ -69,7 +66,7 @@ describe("Remédios de hoje: who has nothing left is one line", () => {
     assert.match(t(duas), /2 doses atrasadas: Losartana, Vitamina D/);
   });
 
-  it("Tomados (n) opens the list of what was taken and closes it; nothing taken any more: closed again", () => {
+  it("Tomados (n) opens the list of what was taken below it and closes it; nothing taken any more: closed again", () => {
     const meds = [tomou("Losartana", 8), dose("Melatonina", 21)];
     const app = new App(meds);
     assert.match(t(app), /Tomados \(1\)/);
@@ -77,7 +74,9 @@ describe("Remédios de hoje: who has nothing left is one line", () => {
     let botao = render(app._renderMedsPanel()).html;
     assert.match(botao, /aria-expanded="false"/);
     app._medsDoneOpen = true;
-    assert.match(t(app), /Losartana/);
+    // 1.159.0 (o dono: "ao clicar em tomados deve aparecer abaixo dele os tomados e não na parte de cima")
+    assert.match(t(app), /Melatonina [^]*Tomados \(1\) [^]*Losartana/, "what was taken comes below Tomados");
+    assert.doesNotMatch(t(app), /Losartana[^]*Tomados \(1\)/);
     botao = render(app._renderMedsPanel()).html;
     assert.match(botao, /aria-expanded="true"/);
     app._home.meds = [dose("Losartana", 8), dose("Melatonina", 21)];

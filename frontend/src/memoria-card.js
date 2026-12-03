@@ -352,6 +352,28 @@ export const MemoriaMixin = (Base) =>
       </div>`;
     }
 
+    /**
+     * 1.159.0 (o dono, com o print do cartão ao lado dos Remédios de hoje: "o caderno pode se expandir sempre ao maximo que
+     * der na borda que ele cabe e dai sim o ver mais no final"): no mosaico do Agora, o _mosaico chama com `medir` false
+     * antes de medir (as 6 linhas de sempre) e true depois de esticar: a folha mostra as linhas que cabem no cartão
+     * (--memo-linhas) e, com o texto inteiro à vista, o Ver mais some (data-cabe).
+     */
+    _memoEncher(medir) {
+      const p = this.renderRoot && this.renderRoot.querySelector(".now-grade .panel.memo");
+      if (!p) return;
+      p.removeAttribute("data-cabe");
+      const ink = p.querySelector(".memo-ink:not(.open):not(.empty)");
+      if (!ink) return;
+      ink.style.removeProperty("--memo-linhas");
+      if (!medir) return;
+      ink.style.setProperty("--memo-linhas", "none"); // o texto inteiro, para saber a altura dele
+      const tudo = ink.scrollHeight;
+      const cabe = ink.clientHeight;
+      if (tudo <= cabe + 1) return p.setAttribute("data-cabe", "");
+      const linha = parseFloat(getComputedStyle(ink).lineHeight) || 28;
+      ink.style.setProperty("--memo-linhas", Math.max(1, Math.floor((cabe + 1) / linha)));
+    }
+
     /** 1.150.0: the Fixar at the top of the sheet opened by the button, like the Fixar of the Conversa of the CorrerIA. */
     _renderMemoFixar() {
       const f = this._memoFixa();
@@ -713,6 +735,35 @@ export const memoriaStyles = css`
     }
     .page:not(.cal-page) .panel.memo .memo-more {
       margin-left: -4px;
+    }
+    /* 1.159.0: no mosaico do Agora, a folha enche o cartão (esticado até o mais comprido da linha) e o Ver mais fica no
+       fim; as linhas que cabem são o --memo-linhas do _memoEncher */
+    .now-grade.mosaico > .panel.memo {
+      display: flex;
+      flex-direction: column;
+    }
+    .now-grade.mosaico > .panel.memo > .memo-pad {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .now-grade.mosaico > .panel.memo .memo-leaf {
+      flex: 1 1 auto;
+    }
+    .now-grade.mosaico > .panel.memo .memo-ink {
+      flex: 1 1 auto;
+      min-height: 0;
+      -webkit-line-clamp: var(--memo-linhas, 6);
+    }
+    .now-grade.mosaico > .panel.memo .memo-ink.open {
+      -webkit-line-clamp: unset;
+    }
+    .now-grade.mosaico > .panel.memo > .memo-more {
+      align-self: flex-start;
+    }
+    .now-grade.mosaico > .panel.memo[data-cabe] > .memo-more {
+      display: none;
     }
     a.memo-pad:hover .memo-name {
       text-decoration: underline;

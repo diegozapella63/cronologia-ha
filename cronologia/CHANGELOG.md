@@ -1,5 +1,20 @@
 # Mudanças
 
+## 1.159.0
+
+- No computador, a tela usa a largura toda da janela: os lados não sobram mais vazios.
+- No computador, a **Lista** do Calendário fica em duas colunas, com a linha fina entre elas.
+- No computador, a barra lateral tem o mês com as cores do Mês (verde com tudo feito, vermelho com algo para trás, as férias e os pontinhos do que há no dia), e o mês grande do Calendário sai. Embaixo do mês, nada mais. A barra ganhou também as **Rotinas**.
+- O cartão do **MemorIA** no Agora: a folha enche o cartão, e o **Ver mais** fica no fim, só quando o texto não cabe.
+- **Pontos e deméritos** (era Mais › Recompensas, com o mesmo nome da aba): com o **Procurar** e o **Abrir tudo** e **Fechar tudo**.
+- Deméritos com **Todos**: o demérito tira pontos de cada pessoa do placar. Na hora de dar, os botões redondos com as iniciais e o Todos.
+- **Extrato**: os dias fecham e abrem num toque, com a contagem; o **Abrir tudo** e o **Fechar tudo**; no extrato de um período, o **Procurar**.
+- **Procurar** também no Qualquer hora e na lista do dia escolhido no Mês.
+- A busca da Lista procura dos últimos 14 dias aos próximos 90.
+- Saiu o botão Buscar do alto: o Calendário faz o mesmo.
+- Remédios: sai o «… tomou todos»; o **Tomados** abre logo embaixo dele.
+- As listas do ResolvIA aparecem com os mesmos nomes que lá.
+
 ## 1.158.0
 
 - No computador, os botões do alto (Conversar, Falar, Adicionar…) ficam à direita do título e se ajustam à largura da janela e ao zoom: sem lugar, passam para a linha de baixo e ficam só com o ícone. Um título comprido quebra a linha em vez de ficar embaixo dos botões.

@@ -38,7 +38,7 @@ async def main():
         await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1500)
         a = pg.locator("cronologia-app"); side = a.locator("aside.side")
         check(await side.is_visible() and not await a.locator("nav .tabs").is_visible(), "1200 px: sidebar, no bottom tabs")
-        check([t.strip().split("\n")[0] for t in await side.locator(".side-link").all_inner_texts()] == ["Agora", "Buscar", "Calendário", "Recompensas", "Mais"], "the sections (with Buscar)")
+        check([t.strip().split("\n")[0] for t in await side.locator(".side-link").all_inner_texts()] == ["Agora", "Calendário", "Rotinas", "Recompensas", "Mais"], "the sections (no Buscar; Rotinas beside Recompensas)")
         check(await side.locator(".side-link[aria-current='page']").inner_text() == "Agora", "Agora is the current one")
         box = await side.bounding_box(); main = await a.locator("main").bounding_box()
         check(box["x"] == 0 and abs(box["width"] - 272) < 2 and main["x"] >= 271, f"sidebar on the left, the page beside it ({box['width']}, {main['x']})")
@@ -53,24 +53,17 @@ async def main():
         await side.locator(".sm-day:not(.out)", has_text="12").first.click(); await pg.wait_for_timeout(800)
         check(await a.locator(".cal-page").count() == 1, "a day opens the Calendário")
         check(await side.locator(".sm-day.sel").inner_text() == "12", "the day is selected in the small month")
-        # 1.155.0 (o dono: "aqui substituir a seleção do calendário pelos remédios, o calendário com a seleção das datas pode
-        # deixar"): the Remédios in place of the calendars, with Procurar on top
-        check(await side.locator(".side-cal").count() == 0 and await side.locator(".off-fold").count() == 0, "no calendars on the sidebar")
-        meds = side.locator(".side-med")
-        n_meds = await meds.count()
-        check(n_meds >= 1 and (await side.locator(".side-h span").last.inner_text()).strip() == "Remédios", f"the Remédios ({n_meds})")
-        check(await side.locator(".side-busca input[type='search']").is_visible(), "Procurar on top of them")
-        first = (await meds.first.locator(".sl-name").inner_text()).split(chr(10))[0].strip()
-        await side.locator(".side-busca input").fill(first[:4]); await pg.wait_for_timeout(300)
-        shown = [t.split(chr(10))[0].strip() for t in await meds.all_inner_texts()]
-        check(shown and all(first[:4].lower() in t.lower() for t in shown), f"it filters as you type ({shown})")
-        await side.locator(".side-busca input").fill("zzzz"); await pg.wait_for_timeout(300)
-        check(await meds.count() == 0 and "Nenhum remédio com isso." in await side.inner_text(), "nothing found says so")
-        await side.locator(".side-busca input").fill(""); await pg.wait_for_timeout(300)
-        check(await meds.count() == n_meds, "cleared: the whole list")
-        await meds.first.click(); await pg.wait_for_timeout(600)
-        check(await a.locator(".sheet").count() == 1 and first in await a.locator(".sheet").inner_text(), "a tap opens it")
-        await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
+        # 1.159.0 (o dono: "essa parte aqui de baixo do cronologia pode tirar fora"; "deixa só o calendário do painel da
+        # direita, e nele coloca as cores e regras que temos no painel principal"): nothing under the small month, its days
+        # with the dots of the Mês, and on the Calendário the big month hidden
+        check(await side.locator(".side-cal, .off-fold, .side-ev, .side-h").count() == 0, "nothing under the small month")
+        check(await side.locator(".sm-day .dots i").count() >= 1, "the days with the dots of their events")
+        big = a.locator(".cal-page .month")
+        check(await big.count() == 0 or not await big.is_visible(), "the big month hidden on the computer")
+        # 1.159.0 (o dono: "colocar a aba de rotinas no painel da direita em telas grandes")
+        await side.locator(".side-link", has_text="Rotinas").click(); await pg.wait_for_timeout(600)
+        check("Rotinas" in await side.locator(".side-link[aria-current='page']").inner_text(), "Rotinas on the sidebar")
+        await side.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(600)
         # Novo (at the top right, like the InventarIA): a window in the middle
         check(await side.locator(".side-add").count() == 0, "no Novo on the sidebar: it is at the top right")
         await a.locator(".top-acts .btn.nova", has_text="Adicionar").click(); await pg.wait_for_timeout(600)

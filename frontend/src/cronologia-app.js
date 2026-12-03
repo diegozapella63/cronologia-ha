@@ -37,6 +37,7 @@ import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
+import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
 import {
   PALETTE,
   colorById,
@@ -562,6 +563,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const cards = [...g.children];
     cards.forEach((c) => c.style.removeProperty("--mos"));
     g.classList.remove("mosaico");
+    this._memoEncher(false); // 1.159.0: a folha do MemorIA medida com as 6 linhas de sempre
     if (!this._desk || g.classList.contains("solo") || getComputedStyle(g).gridTemplateColumns.split(" ").length < 2) return;
     g.classList.add("mosaico", "medindo"); // as alturas sem esticar
     const alt = cards.map((c) => c.getBoundingClientRect().height);
@@ -590,6 +592,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       } else trecho.push(i);
     });
     if (trecho.length) fim(trecho);
+    this._memoEncher(true);
   }
 
   /** O mosaico depois do desenho (uma vez por quadro). */
@@ -664,6 +667,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this.toggleAttribute("dark", this._dark);
     this._mosaicoDepois(); // 1.155.0: o mosaico do Agora (só no computador) e a seta de cada cartão (_setas)
     this._buscaConfig();
+    this._buscaRecompensas(); // 1.159.0
     this._overSync();
     this.toggleAttribute("full", this._fullOn());
     this.toggleAttribute("janela", !!this._janela);
@@ -2480,46 +2484,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const on = (name) => view.name === name;
     // 1.137.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
     const item = (name, path, label, ic) => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${on(name) ? "page" : "false"} @click=${() => this._goTab(path)}>${icon(ic)}<span>${label}</span></button>`;
-    // 1.155.0 (o dono, com o print da barra lateral: "aqui substituir a seleção do calendário pelos remédios, o calendário
-    // com a seleção das datas pode deixar"): os Remédios no lugar dos Calendários (quais aparecem fica em Mais ›
-    // Calendários), com o Procurar em cima (o PADROES.md, «Busca rápida»: à vista também com um só)
-    const meds = this._sideMeds();
-    const vistos = meds.filter((m) => this._casa("lateral", m.c.summary, m.c.who || "", m.c.dose || ""));
-    const sideMed = (m) => html`<button class="side-med" data-resultado style=${colorVars(this._colorOfEvent(m.c), this._dark)} @click=${() => this._openIndexItem(m.c)}>
-        <span class="side-tile">${icon("pill")}</span><span class="sl-name">${m.c.summary}<small>${[m.c.who, m.times.join(" · ")].filter(Boolean).join(" · ")}</small></span>
-      </button>`;
+    // 1.159.0 (o dono: "essa parte aqui de baixo do cronologia pode tirar fora"): embaixo do mês, nada (até a 1.158.0, os
+    // Remédios; antes, os Calendários)
     return html`<aside class="side" aria-label="Navegação">
       ${this._marca("side-brand")}
       <div class="side-nav">
         ${item("now", "", "Agora", "clock-3")}
-        <button class="side-link" data-caminho="/buscar" @click=${() => this._toSearch()}>${icon("search")}<span>Buscar</span><kbd>/</kbd></button>
         ${item("calendar", "/calendario", "Calendário", "calendar-days")}
+        ${this._scoreOn() ? item("routines", "/rotinas", "Rotinas", "repeat") : nothing}
         ${item(...this._fourthTab())} ${item("more", "/mais", "Mais", "ellipsis")}
       </div>
       ${this._renderSideMonth(view)}
-      ${meds.length
-        ? html`<div class="side-h"><span>Remédios</span><small>${meds.length}</small></div>
-            <div class="side-busca">${this._buscaCampo("lateral", "Procurar nos remédios", !vistos.length, "Nenhum remédio com isso.")}</div>
-            <div class="side-lists" data-resultados>${vistos.map(sideMed)}</div>`
-        : nothing}
       <div class="side-foot">CronologIA${this._version ? ` ${this._version}` : ""}</div>
     </aside>`;
-  }
-
-  /**
-   * 1.155.0: os remédios da barra lateral, um por nome, pessoa e dose (como em Mais › Rotinas), com os horários; o
-   * primeiro horário é o que abre a ficha.
-   */
-  _sideMeds() {
-    const meds = [];
-    for (const c of (this._ix().catalog || []).filter((x) => x.kind === "remedio")) {
-      const id = `${c.cal}|${foldText(c.summary)}|${foldText(c.who || "")}|${foldText(c.dose || "")}`;
-      const m = meds.find((x) => x.id === id);
-      if (!m) meds.push({ id, c, times: c.time ? [c.time] : [] });
-      else if (c.time && !m.times.includes(c.time)) m.times.push(c.time);
-    }
-    for (const m of meds) m.times.sort();
-    return meds.sort((a, b) => String(a.c.summary).localeCompare(String(b.c.summary), "pt-BR") || String(a.c.who || "").localeCompare(String(b.c.who || ""), "pt-BR"));
   }
 
   /** The small month of the sidebar: a tap opens that day in the Calendário. */
@@ -2532,6 +2509,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const weeks = addDays(start, 35).getMonth() === first.getMonth() ? 6 : 5;
     const days = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i));
     const sel = view.name === "calendar" ? this._cursor : null;
+    // 1.159.0 (o dono: "em telas grandes, deixa só o calendário do painel da direita, e nele coloca as cores e regras que
+    // temos no painel principal (verde quando tudo feito, etc...), e dai o calendário do principal pode sumir"): o dia
+    // verde com tudo feito, vermelho com algo para trás, as férias e as cores do que há no dia, como no Mês
+    const events = this._events(start, addDays(start, weeks * 7));
     const move = (n) => {
       this._sideMonth = addMonths(first, n);
       this.requestUpdate();
@@ -2545,10 +2526,16 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       <div class="sm-grid">
         ${[0, 1, 2, 3, 4, 5, 6].map((i) => html`<span class="sm-wd">${WEEKDAYS_SHORT[(i + ws) % 7].slice(0, 1).toUpperCase()}</span>`)}
         ${days.map(
-          (d) => html`<button class="sm-day ${d.getMonth() !== first.getMonth() ? "out" : ""} ${sameDay(d, now) ? "today" : ""} ${sel && sameDay(d, sel) ? "sel" : ""}" aria-label=${dayLabel(d, now)} @click=${() => {
-            this._sideMonth = null;
-            this._openDay(d);
-          }}>${d.getDate()}</button>`,
+          (d) => {
+            const list = eventsOfDay(events, d);
+            const st = this._dayState(list, d, now);
+            const away = this._awayDay(d);
+            const colors = [...new Set(list.map((e) => this._colorOfEvent(e).fill))].slice(0, 3);
+            return html`<button class="sm-day ${d.getMonth() !== first.getMonth() ? "out" : ""} ${sameDay(d, now) ? "today" : ""} ${sel && sameDay(d, sel) ? "sel" : ""} ${away ? "away" : ""} ${st}" aria-label="${dayLabel(d, now)}${away ? " (férias)" : ""}: ${plural(list.length, "evento", "eventos")}${st === "all-done" ? ", tudo feito" : st === "left" ? ", algo ficou para trás" : ""}" @click=${() => {
+              this._sideMonth = null;
+              this._openDay(d);
+            }}><span class="num">${d.getDate()}</span><span class="dots">${colors.map((c) => html`<i style="background:${c}"></i>`)}</span></button>`;
+          },
         )}
       </div>
     </div>`;
@@ -2761,6 +2748,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   /** Semana / Dia › Qualquer hora: the day's routines, tasks, maintenance and bills, to mark. */
   _openAnyDay(d) {
+    this._buscaLimpar("qhora");
     this._openSheet("anyday", { day: ymd(d) });
   }
 
@@ -2768,13 +2756,17 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const now = new Date(this._now);
     const d = fromYmd(this._form.day);
     const list = eventsOfDay(this._events(d, addDays(d, 1)), d).filter((e) => e.allDay && !this._realEvent(e));
-    const rows = [...this._byPeriod(list.filter((e) => !this._rowDone(e)), d), ...list.filter((e) => this._rowDone(e))];
+    const todas = [...this._byPeriod(list.filter((e) => !this._rowDone(e)), d), ...list.filter((e) => this._rowDone(e))];
     const done = list.length - list.filter((e) => !this._rowDone(e)).length;
+    // 1.159.0 (o dono, com o print do Qualquer hora: "opção de procurar aqui"): o Procurar em cima da lista (o título, quem
+    // faz, a lista do ResolvIA e o calendário)
+    const rows = todas.filter((e) => this._casa("qhora", e.summary, (e.kind && e.kind.who) || "", (e.todo && e.todo.listName) || "", this._calLabel(this._cal(e.cal) || {}) || ""));
     return html`${this._sheetHead("Qualquer hora")}
       <p class="sheet-note top">${cap(dayLabel(d, now))} · ${done} de ${plural(list.length, "feita", "feitas")}</p>
+      ${todas.length ? this._buscaCampo("qhora", "Procurar no Qualquer hora", !rows.length, "Nada com isso.") : nothing}
       <div class="any-list">
         ${this._partPickFor(rows, d)}
-        ${rows.length ? rows.map((e) => this._renderAnyRow(e, d)) : html`<p class="empty-line">Nada sem horário neste dia.</p>`}
+        ${rows.length ? rows.map((e) => this._renderAnyRow(e, d)) : todas.length ? nothing : html`<p class="empty-line">Nada sem horário neste dia.</p>`}
       </div>`;
   }
 
@@ -3433,7 +3425,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       cells.push({ d, list });
     }
     const weeks = cells[35].d.getMonth() !== cur.getMonth() ? 5 : 6;
-    const dayEvents = eventsOfDay(events, cur);
+    // 1.159.0 (o dono: "a opção procurar também deve aparecer quando eu pesquiso por mês, não só por dia"): o Procurar
+    // em cima da lista do dia escolhido (o título, o local, quem faz e a lista do ResolvIA)
+    const dayAll = eventsOfDay(events, cur);
+    const dayEvents = dayAll.filter((e) => this._casa("mesdia", e.summary, e.location || "", (e.kind && e.kind.who) || "", (e.todo && e.todo.listName) || ""));
     const touch = { x: 0, y: 0 };
     return html`
       <div class="month" @touchstart=${(e) => ((touch.x = e.touches[0].clientX), (touch.y = e.touches[0].clientY))} @touchend=${(e) => {
@@ -3460,7 +3455,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
           <span class="dt-label">${dayLabel(cur, now)}</span>
           <button class="text-btn" @click=${() => this._openForm({ date: cur })}>${icon("plus")}Evento</button>
         </div>
-        ${dayEvents.length ? this._renderDayRows(dayEvents, cur) : html`<p class="empty-line">${this._store.loading(gridStart, gridEnd) ? "Carregando…" : "Nada marcado."}</p>`}
+        ${dayAll.length ? html`<div class="day-busca">${this._buscaCampo("mesdia", "Procurar neste dia", !dayEvents.length, "Nada com isso.")}</div>` : nothing}
+        ${dayEvents.length ? this._renderDayRows(dayEvents, cur) : dayAll.length ? nothing : html`<p class="empty-line">${this._store.loading(gridStart, gridEnd) ? "Carregando…" : "Nada marcado."}</p>`}
       </div>
     `;
   }
@@ -3559,8 +3555,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     let start;
     let end;
     if (needle) {
-      start = addDays(startOfDay(now), -365);
-      end = addDays(startOfDay(now), 366);
+      // 1.159.0 (o dono: "ultimos 14 dias e próximos 90 dias")
+      ({ start, end } = janelaBusca(now));
     } else {
       start = this._cursor;
       end = addDays(this._cursor, 30);
@@ -3589,10 +3585,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todos os eventos" />
         ${this._query ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
       </label>
-      ${needle ? html`<p class="page-sub" style="margin-top:0">${loading ? "Buscando…" : plural(events.length, "evento encontrado", "eventos encontrados")} · do último ano ao próximo</p>` : nothing}
+      ${needle ? html`<p class="page-sub" style="margin-top:0">${loading ? "Buscando…" : plural(events.length, "evento encontrado", "eventos encontrados")} · ${BUSCA_LISTA}</p>` : nothing}
       ${byDay.length
-        ? html`<div class="panel agenda">
-            ${byDay.map(({ d, list }) => html`${this._dayHead(d, list.length, () => this._openDay(d, "dia"))}${this._renderDayRows(list, d)}`)}
+        ? html`<div class="panel agenda lista">
+            ${byDay.map(({ d, list }) => html`<div class="ag-dia">${this._dayHead(d, list.length, () => this._openDay(d, "dia"))}${this._renderDayRows(list, d)}</div>`)}
           </div>`
         : html`<div class="panel"><div class="empty"><div class="em-icon">${icon(needle ? "search" : "calendar-check")}</div><h3>${needle ? "Nada encontrado" : loading ? "Carregando…" : "Nada marcado"}</h3><p>${needle ? `Nenhum evento com “${clip(q, 30)}”.` : "Nenhum evento nos próximos 30 dias."}</p></div></div>`}
     `;
@@ -3697,7 +3693,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`<section class="page more-menu">
       ${this._renderHead("Mais", null)}
       <ul class="panel menu-list" aria-label="Mais">
-        ${MENU.filter(([k]) => k !== "rotinas" || this._scoreOn()).map(
+        ${MENU.filter(([k]) => k !== "rotinas" || (this._scoreOn() && !this._desk)).map(
           ([k, path, title, ic, lead]) => html`<li>
             <button class="menu-row" data-k=${k} @click=${() => this._go(path)}>
               <span class="mais-ic" aria-hidden="true">${icon(ic)}</span><span class="mb"><b>${title}</b><span>${lead}</span></span>${icon("chevron-right")}
@@ -3739,7 +3735,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       body = this._renderCatalog();
       const n = this._catalogCount();
       status = { text: n ? `${plural(n, "cadastro", "cadastros")}` : "Nada cadastrado ainda" };
-    } else if (tab === "recompensas") body = this._renderRewardsMais();
+    } else if (tab === "recompensas") body = this._renderRewardsMais(html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`);
     else if (tab === "avisos") body = this._renderAlertsPanel();
     else if (tab === "ferias") body = this._renderAwayOptions("tela");
     else if (tab === "sobre") body = aboutPage({ app: "CronologIA", version: this._version });
@@ -3752,7 +3748,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     }
     // 1.154.0 (o dono: "tela de férias, tela de avisos, tela de recompensas, opção de abrir e fechar tudo no padrão geral";
     // "aba calendários, opção de abrir e fechar tudo"): sem busca, no fim de uma linha fina; nas Rotinas, na linha da contagem
-    const dobrar = tab === "sobre" || tab === "rotinas" || tab === "calendarios" ? nothing : html`<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button></div>`;
+    const dobrar = tab === "sobre" || tab === "rotinas" || tab === "calendarios" || tab === "recompensas" ? nothing : html`<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button></div>`;
     if (!v.config) return html`<section class="page more-page">${this._renderHead(moreTitle(v), status, nothing, true)} ${dobrar} ${body}</section>`;
     const go = (k) => {
       if (k === tab) return;

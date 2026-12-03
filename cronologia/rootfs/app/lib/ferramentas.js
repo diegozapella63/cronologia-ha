@@ -187,7 +187,7 @@ export const FERRAMENTAS = [
     descricao: "No placar: pontos avulsos para alguém (algo fora da agenda, como lavar o carro; negativos tiram) ou um demérito da lista (desconta os pontos dele). Um dos dois. Pausado nas férias.",
     entrada: obj(
       {
-        quem: { type: "string" },
+        quem: { type: "string", description: "Quem; num demérito, «todos» desconta de cada pessoa do placar." },
         pontos: { type: "integer", minimum: -1000, maximum: 1000 },
         motivo: { type: "string", description: "O que foi feito (com pontos)." },
         demerito: { type: "string", description: "O nome do demérito (de cronologia_cadastros)." },
@@ -1885,7 +1885,9 @@ export class Ferramentas {
   async _dar_pontos(a, ctx, now) {
     const st = this.placarOn();
     if (!st) throw erro("O placar está desligado no CronologIA (Mais › Configurações › Placar).");
-    const quem = this.home.participant(linha(a.quem, 40));
+    // 1.159.0: o demérito também para todos («todos»: cada pessoa do placar perde os pontos)
+    const todos = !!linha(a.demerito) && foldText(linha(a.quem, 40)) === "todos";
+    const quem = todos ? "todos" : this.home.participant(linha(a.quem, 40));
     if (!quem) throw erro(`${a.quem || "(vazio)"} não está no placar. No placar: ${st.participants.join(", ")}.`);
     const temPontos = a.pontos != null && a.pontos !== "";
     if (temPontos === !!linha(a.demerito)) throw erro("Mande pontos (com o motivo) ou um demerito, um dos dois.");
@@ -1895,6 +1897,7 @@ export class Ferramentas {
       const d = list.find((x) => x.id === a.demerito || foldText(x.title) === n) || list.find((x) => n && foldText(x.title).includes(n));
       if (!d) throw erro(list.length ? `Demérito não encontrado: ${a.demerito}. Os deméritos: ${list.map((x) => `${x.title} (${plural(x.points, "ponto", "pontos")})`).join(", ")}.` : "Nenhum demérito cadastrado (Recompensas › Deméritos).");
       this.home.demerit(d.id, quem);
+      if (todos) return `Demérito para todos (${st.participants.join(", ")}): ${d.title} (−${plural(d.points, "ponto", "pontos")} cada).`;
       return `Demérito para ${quem}: ${d.title} (−${plural(d.points, "ponto", "pontos")}).`;
     }
     const n = Math.round(Number(a.pontos));

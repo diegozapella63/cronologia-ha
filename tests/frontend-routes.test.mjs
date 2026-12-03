@@ -7,10 +7,10 @@ import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, mor
 import { ChatMixin } from "../frontend/src/chat-panel.js";
 
 describe("routes: the menu of Mais", () => {
-  it("Calendários, Rotinas, Recompensas, Avisos, Férias, Configurações and, last, Sobre; each with an icon and a short line", () => {
+  it("Calendários, Rotinas, Pontos e deméritos (1.159.0; was Recompensas), Avisos, Férias, Configurações and, last, Sobre; each with an icon and a short line", () => {
     assert.deepEqual(
       MENU.map(([, , title]) => title),
-      ["Calendários", "Rotinas", "Recompensas", "Avisos", "Férias", "Configurações", "Sobre"],
+      ["Calendários", "Rotinas", "Pontos e deméritos", "Avisos", "Férias", "Configurações", "Sobre"],
     );
     assert.deepEqual(
       MENU.map(([, path]) => path),
@@ -104,7 +104,7 @@ describe("routes: the screen in words (Conversa)", () => {
     assert.equal(moreName(viewOf("/mais/calendarios")), "Mais › Calendários");
     assert.equal(moreName(viewOf("/mais/ferias")), "Mais › Férias");
     assert.equal(moreName(viewOf("/mais/sobre")), "Mais › Sobre");
-    assert.equal(moreName(viewOf("/config/placar")), "Mais › Recompensas", "the settings of the placar: Mais › Recompensas (1.64.0)");
+    assert.equal(moreName(viewOf("/config/placar")), "Mais › Pontos e deméritos", "the settings of the placar: Mais › Pontos e deméritos (1.64.0; the name since 1.159.0)");
     assert.equal(moreName(viewOf("/config")), "Mais › Configurações › Integrações");
     assert.equal(moreName(viewOf("/mais/dados")), "Mais › Configurações › Dados");
   });

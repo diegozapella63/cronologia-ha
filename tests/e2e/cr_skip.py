@@ -163,12 +163,14 @@ async def main():
         await row.locator(".dose-done").click(); await A.wait_for_timeout(1200)
         check(await meds.locator(".dose.pulado").count() == 0 and k not in stored()["checks"], "tapping the mark undoes it")
         await meds.locator(".done-fold").count() and await meds.locator(".done-fold").click()
-        # whoever has nothing left: one name on a line (Mimi has one dose: Gardenal)
+        # 1.159.0: whoever has nothing left has no line (no «tomou todos»); the Tomados (n) has the dose, below it
         await meds.locator(".dose", has_text="Gardenal").locator(".dose-btn").click(); await A.wait_for_timeout(1200)
-        ready = meds.locator(".meds-ready .ready-who", has_text="Mimi")
-        check(await ready.count() == 1 and "tomou todos" in await ready.inner_text() and await meds.locator(".dose", has_text="Gardenal").count() == 0, f"Mimi tomou todos, without the dose ({await ready.inner_text() if await ready.count() else ''})")
+        check(await meds.locator(".meds-ready").count() == 0 and await meds.locator(".dose", has_text="Gardenal").count() == 0, "Mimi took all: no line, without the dose")
         check(await meds.locator(".meds-who", has_text="Mimi").count() == 0, "and without her heading")
+        await meds.locator(".done-fold").click(); await A.wait_for_timeout(400)
+        check(await meds.locator(".done-fold ~ .meds-tomados .dose", has_text="Gardenal").count() == 1, "Tomados opens it below")
         await meds.screenshot(path=f"{data}/meds-ready.png")
+        await meds.locator(".done-fold").click(); await A.wait_for_timeout(300)
         # 1.80.0: Pular a maintenance: not done this time; the next one 6 months after the day it was due, no points
         mt = a.locator(".panel.chores .maint", has_text="Limpar paredes")
         check(await mt.count() == 1, "the maintenance on Agora")

@@ -88,7 +88,7 @@ async def main():
         n_lines = await lines.count()
         check(n_lines >= 1, f"Lista: rows with initials ({n_lines})")
         first_tomorrow = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').shadowRoot.querySelector('.panel.agenda');
-          const kids = [...r.children]; let day = -1; const out = [];
+          const kids = [...r.querySelectorAll('.day-head, .ev-line')]; let day = -1; const out = [];
           for (const k of kids) { if (k.classList.contains('day-head')) day++; if (k.classList.contains('ev-line')) out.push([day, k.querySelector('.kind-ic') ? k.textContent : '']); }
           return out; }""")
         later = [t for d, t in first_tomorrow if d > 0]

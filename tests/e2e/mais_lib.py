@@ -2,7 +2,7 @@
 # Avisos and Férias (1.45) are rows, each its own screen; Integrações, Dados, Aparência and Opções are the tabs of
 # Mais › Configurações (the same four in every app of the family).
 CONFIG = ("Integrações", "Dados", "Aparência", "Opções")
-ROWS = {"Calendários": "calendarios", "Rotinas": "rotinas", "Recompensas": "recompensas", "Avisos": "avisos", "Férias": "ferias", "Configurações": "config", "Sobre": "sobre"}
+ROWS = {"Calendários": "calendarios", "Rotinas": "rotinas", "Pontos e deméritos": "recompensas", "Avisos": "avisos", "Férias": "ferias", "Configurações": "config", "Sobre": "sobre"}
 
 async def open_more(a, name, wait=400):
     """Opens Mais › <name> (a row of the menu, or a tab of Configurações) from anywhere, as a person would:

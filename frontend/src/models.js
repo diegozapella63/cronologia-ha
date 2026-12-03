@@ -458,10 +458,17 @@ export const ModelsMixin = (Base) =>
       const open = !full && !!this._medsDoneOpen;
       const untaken = (g) => g.list.filter((m) => !m.taken);
       const left = (g) => untaken(g).filter(soon);
-      const ready = full ? [] : groups.filter((g) => !untaken(g).length);
       const pet = (who) => (this._ix().people || []).some((p) => p.pet && foldText(p.name) === foldText(who));
-      const shown = open ? groups : groups.filter((g) => left(g).length);
+      // 1.159.0 (o dono: "tira os indicativos de quem tomou… no tomados já aparece quem tomou";
+      // "ao clicar em tomados deve aparecer abaixo dele os tomados e não na parte de cima"): em cima, só o que falta; o
+      // Tomados (n) abre, embaixo dele, o que foi tomado (ou pulado), por pessoa
+      const shown = groups.filter((g) => left(g).length);
+      const tomados = open ? groups.filter((g) => g.list.some((m) => m.taken)) : [];
       if (full && !shown.length) return nothing;
+      const whoHead = (g) =>
+        groups.length > 1 || g.who
+          ? html`<div class="meds-who"><span class="avatar">${pet(g.who) ? icon("paw-print") : initial(g.who)}</span><b>${g.who || "Sem pessoa"}</b>${g.list.some((m) => m.state !== "pulado") ? html`<small>${g.list.filter((m) => m.state === "tomado").length} de ${g.list.filter((m) => m.state !== "pulado").length}</small>` : nothing}${g.phone ? html`<span class="who-bell" title="Aviso no celular de ${this._phoneOwner(g.who)}">${icon("bell-ring")}</span>` : nothing}</div>`
+          : nothing;
       return html`<div class="panel meds ${late.length ? "alert" : ""} ${all ? "all" : ""}" id="remedios-hoje">
         <div class="meds-head">
           <span class="meds-ic">${icon("pill")}</span>
@@ -473,24 +480,12 @@ export const ModelsMixin = (Base) =>
               ? html`<b>${late[0].summary}</b>${late[0].who ? ` de ${late[0].who}` : ""} está atrasado ${lateLabel(late[0].late_min)}`
               : html`<b>${late.length} doses atrasadas</b>: ${late.map((m) => m.summary).join(", ")}`}</span></div>`
           : nothing}
-        ${shown.map(
-          (g) => html`${groups.length > 1 || g.who
-              ? html`<div class="meds-who"><span class="avatar">${pet(g.who) ? icon("paw-print") : initial(g.who)}</span><b>${g.who || "Sem pessoa"}</b>${g.list.some((m) => m.state !== "pulado") ? html`<small>${g.list.filter((m) => m.state === "tomado").length} de ${g.list.filter((m) => m.state !== "pulado").length}</small>` : nothing}${g.phone ? html`<span class="who-bell" title="Aviso no celular de ${this._phoneOwner(g.who)}">${icon("bell-ring")}</span>` : nothing}</div>`
-              : nothing}
-            ${repeat(open ? g.list : left(g), (m) => m.key, (m) => this._renderDose(m))}`,
-        )}
-        ${ready.length && !open
-          ? html`<div class="meds-ready">${ready.map((g) => {
-              const skipped = g.list.some((m) => m.state === "pulado");
-              const took = g.list.some((m) => m.state === "tomado");
-              const what = took && !skipped ? `${g.who ? "tomou" : "Tomados"} todos` : took ? "em dia" : "pulou";
-              return html`<span class="ready-who ${took && !skipped ? "" : "skipped"}">${g.who ? html`<span class="avatar">${pet(g.who) ? icon("paw-print") : initial(g.who)}</span><b>${g.who}</b>` : nothing}<span>${what}</span>${icon(took && !skipped ? "check" : "skip-forward")}</span>`;
-            })}</div>`
-          : nothing}
+        ${shown.map((g) => html`${whoHead(g)}${repeat(left(g), (m) => m.key, (m) => this._renderDose(m))}`)}
         ${doneN && !full
           ? html`<button class="add-line done-fold" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._medsDoneOpen = !open), this.requestUpdate())}>
               ${icon(open ? "chevron-down" : "chevron-right")}<span>Tomados (${doneN})</span>
-            </button>`
+            </button>
+            ${tomados.length ? html`<div class="meds-tomados">${tomados.map((g) => html`${whoHead(g)}${repeat(g.list.filter((m) => m.taken), (m) => m.key, (m) => this._renderDose(m))}`)}</div>` : nothing}`
           : nothing}
         ${full ? nothing : this._alertsHint(meds)}
       </div>`;

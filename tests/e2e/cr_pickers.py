@@ -123,7 +123,7 @@ async def main():
                 await pg.screenshot(path=f"{SP}/shots/crpk-remedio-{scheme}-{w}.png")
                 await a.evaluate("(el) => el._closeSheet()"); await pg.wait_for_timeout(400)
                 # the boxes closed: like the fields (height, corners, border, the arrow), a long text ends in …
-                for name in ("Calendários", "Integrações", "Avisos", "Rotinas", "Férias", "Recompensas", "Dados", "Aparência", "Opções"):
+                for name in ("Calendários", "Integrações", "Avisos", "Rotinas", "Férias", "Pontos e deméritos", "Dados", "Aparência", "Opções"):
                     await open_more(a, name)
                     await no_native(a, f"{k} {name}")
                     await fits(pg, a, f"{k} {name}")

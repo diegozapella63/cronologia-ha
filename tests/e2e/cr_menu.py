@@ -8,7 +8,7 @@ from stack_lib import Stack, URL, SP, check, wait_for, summary
 from mais_lib import open_more
 from playwright.async_api import async_playwright
 
-ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas", "Recompensas"), ("avisos", "Avisos"), ("ferias", "Férias"), ("config", "Configurações"), ("sobre", "Sobre")]
+ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas", "Pontos e deméritos"), ("avisos", "Avisos"), ("ferias", "Férias"), ("config", "Configurações"), ("sobre", "Sobre")]
 # 1.64.0: the four tabs of every app of the family (Recompensas became a row of Mais)
 TABS = [("integracoes", "Integrações", "/config"), ("dados", "Dados", "/config/dados"), ("aparencia", "Aparência", "/config/aparencia"), ("opcoes", "Opções", "/config/opcoes")]
 # what each screen has (an element only that screen shows)
@@ -128,7 +128,7 @@ async def main():
             # the helper of the other tests: from anywhere to a tab of Configurações or a row
             await open_more(a, "Férias")
             check((await view())["tab"] == "ferias", "open_more: Férias from Configurações")
-            await open_more(a, "Recompensas")
+            await open_more(a, "Pontos e deméritos")
             check((await view())["tab"] == "recompensas" and not (await view()).get("config"), "open_more: Recompensas (a row of Mais since 1.64.0) from Férias")
             await open_more(a, "Aparência")
             check((await view())["tab"] == "aparencia", "open_more: Aparência from Recompensas")

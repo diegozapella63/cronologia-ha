@@ -8,6 +8,41 @@ import { colorById, colorVars, plural, clip, cap, ymd, hm, fromYmd, startOfDay, 
 import { routineSub, routineLate, byPeriod, partLeft, KIND_UI } from "./models.js";
 import { pathOf } from "./routes.js";
 import { timeField } from "./whenpick.js";
+import { dobra } from "./busca.js";
+
+/** 1.159.0: as linhas que a busca da aba Recompensas olha, cartão por cartão (o resto do cartão é o título dele). */
+export const REC_LINHAS = ".chore, .demerit, .ext-row, .hist-row, .prize-person, .prize-next";
+
+/**
+ * 1.159.0 (o dono, com o print da aba Recompensas: "opção de procurar e de abrir/fechar aqui"): esconde, em cada cartão
+ * da raiz, as linhas que não casam com q (já dobrado), e o dia do Extrato que ficou sem linha; o cartão sem nenhuma linha
+ * que case (e sem o texto dele casar, como o placar) some inteiro. Devolve true quando algum cartão ficou.
+ */
+export function buscaRecompensas(raiz, q) {
+  let algum = false;
+  for (const p of raiz.querySelectorAll(":scope > .panel")) {
+    const linhas = [...p.querySelectorAll(REC_LINHAS)];
+    let tem = false;
+    for (const l of linhas) {
+      const v = !q || dobra(l.textContent).includes(q);
+      l.toggleAttribute("data-busca-fora", !v);
+      tem = tem || v;
+    }
+    for (const d of p.querySelectorAll(".ext-day")) {
+      let n = d.nextElementSibling;
+      let vivo = false;
+      while (n && !n.classList.contains("ext-day")) {
+        if (n.matches(REC_LINHAS) && !n.hasAttribute("data-busca-fora")) vivo = true;
+        n = n.nextElementSibling;
+      }
+      d.toggleAttribute("data-busca-fora", !!q && !vivo);
+    }
+    const fica = !q || tem || (!linhas.length && dobra(p.textContent).includes(q));
+    p.toggleAttribute("data-busca-fora", !fica);
+    algum = algum || fica;
+  }
+  return algum;
+}
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
@@ -152,12 +187,17 @@ export const RewardsMixin = (Base) =>
       return html`<button class="chk ${full ? "on" : ""} ${part != null ? "part" : ""}" style=${part != null ? `--f:${Math.round(part * 100)}%` : ""} @click=${() => (r.done ? this._undoCheck(r, "rotina") : this._markDone(r, "rotina"))} aria-label="${r.done ? "Desmarcar" : "Marcar"} ${r.summary}">${full ? icon(r.done.skipped ? "skip-forward" : "check") : nothing}</button>`;
     }
 
-    _renderQuickWho(title, points, go) {
+    /** 1.159.0: demerito, os mesmos botões para um demérito (quem foi, e Todos: cada um perde os pontos). */
+    _renderQuickWho(title, points, go, demerito = false) {
       const s = this._score() || { participants: [] };
       const people = s.participants.slice(0, 4);
-      return html`<div class="qwho" role="group" aria-label="Quem fez ${title}">
-        ${people.map((p) => html`<button class="qw-btn" style=${colorVars(this._pColor(p), this._dark)} aria-label="${p} fez ${title}${points > 0 ? ` (+${points})` : ""}" title="${p} fez${points > 0 ? ` (+${points})` : ""}" @click=${() => go(p)}>${initial(p)}</button>`)}
-        ${s.participants.length > 1 ? html`<button class="qw-btn todos" aria-label="Todos fizeram ${title}${points > 0 ? ` (+${points} cada)` : ""}" title="Todos fizeram${points > 0 ? ` (+${points} cada)` : ""}" @click=${() => go(TODOS)}>${icon("users")}</button>` : nothing}
+      const um = (p) => (demerito ? `${title}: descontar de ${p} (−${points})` : `${p} fez ${title}${points > 0 ? ` (+${points})` : ""}`);
+      const dica = (p) => (demerito ? `Foi ${p} (−${points})` : `${p} fez${points > 0 ? ` (+${points})` : ""}`);
+      const todos = demerito ? `${title}: descontar de todos (−${points} cada)` : `Todos fizeram ${title}${points > 0 ? ` (+${points} cada)` : ""}`;
+      const todosDica = demerito ? `Foram todos (−${points} cada)` : `Todos fizeram${points > 0 ? ` (+${points} cada)` : ""}`;
+      return html`<div class="qwho" role="group" aria-label="${demerito ? "Quem foi" : "Quem fez"} ${title}">
+        ${people.map((p) => html`<button class="qw-btn" style=${colorVars(this._pColor(p), this._dark)} aria-label=${um(p)} title=${dica(p)} @click=${() => go(p)}>${initial(p)}</button>`)}
+        ${s.participants.length > 1 ? html`<button class="qw-btn todos" aria-label=${todos} title=${todosDica} @click=${() => go(TODOS)}>${icon("users")}</button>` : nothing}
       </div>`;
     }
 
@@ -348,8 +388,12 @@ export const RewardsMixin = (Base) =>
       const closes = left <= 1 ? "fecha hoje à meia-noite" : `fecha em ${plural(left, "dia", "dias")}`;
       const lead = s.leader;
       const total = s.rows.reduce((a, r) => a + r.points, 0);
+      // 1.159.0 (o dono: "opção de procurar e de abrir/fechar aqui"): o Procurar no alto, com o Abrir tudo na mesma linha
+      // (como em Mais › Calendários); o _buscaRecompensas, no updated, esconde as linhas e os cartões que não casam
+      const lado = html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`;
       return html`<section class="page rewards">
         ${this._renderHead("Recompensas", { text: `${cap(NOUN[s.period])} de ${cur.label} · ${closes}` })}
+        ${this._buscaCampo("recompensas", "Procurar nas recompensas", false, "", lado)}${this._buscando("recompensas") ? html`<p class="busca-nada" id="rec-nada" hidden>Nada com isso.</p>` : nothing}
         ${this._renderLastResult(s)}
         <div class="panel board">
           ${s.rows.length === 2 ? this._renderDuel(s, total) : this._renderRanking(s)}
@@ -361,6 +405,16 @@ export const RewardsMixin = (Base) =>
         ${this._renderExtrato(s)}
         ${this._renderHistory(s)}
       </section>`;
+    }
+
+    /** 1.159.0: a busca da aba Recompensas (no updated): as linhas e os cartões que não casam somem. */
+    _buscaRecompensas() {
+      const raiz = this.renderRoot && this.renderRoot.querySelector(".page.rewards");
+      if (!raiz) return;
+      const q = this._buscando("recompensas") ? dobra(this._busca.recompensas) : "";
+      const algum = buscaRecompensas(raiz, q);
+      const nada = raiz.querySelector("#rec-nada");
+      if (nada) nada.hidden = algum || !q;
     }
 
     /** Who is ahead (and by how much), a tie, or nobody yet. */
@@ -697,7 +751,7 @@ export const RewardsMixin = (Base) =>
       try {
         const r = await this.api.scoreDemerit(d.id, who);
         this._haptic("warning");
-        this._showToast(`−${d.points} para ${who}: ${clip(d.title, 24)}`, {
+        this._showToast(`−${d.points}${who === TODOS ? " cada, para todos" : ` para ${who}`}: ${clip(d.title, 24)}`, {
           label: "Desfazer",
           run: () => this.api.scoreRemove(r.key).catch((err) => this._showToast(err.message)),
         });
@@ -762,17 +816,13 @@ export const RewardsMixin = (Base) =>
           (d) => d.id,
           (d) => {
             const m = marks(d);
+            // 1.159.0 (o dono: "coloca o A D dos deméritos igual lá de cima no para pontuar hoje e também coloca a opção
+            // todos, que indica que os 2 passaram pelo demérito"): os botões redondos do _renderQuickWho, à direita do
+            // nome, e os pontos na linha de baixo, como no Para pontuar hoje
             return html`<div class="demerit">
               <div class="dm-top">
-                <div class="dm-tx"><b>${d.title}</b>${m ? html`<small>${m} ${IN[s.period]}</small>` : nothing}</div>
-                <span class="pts neg">−${d.points}</span>
-              </div>
-              <div class="dm-who">
-                ${s.participants.map(
-                  (p) => html`<button class="dm-btn" style=${colorVars(this._pColor(p), this._dark)} aria-label="${d.title}: descontar de ${p}" @click=${() => this._markDemerit(d, p)}>
-                    <span class="avatar sm2">${initial(p)}</span><span>${p}</span>
-                  </button>`,
-                )}
+                <div class="dm-tx"><b>${d.title}</b><small><span class="pts-inline neg">−${d.points}</span>${m ? ` · ${m} ${IN[s.period]}` : ""}</small></div>
+                ${this._renderQuickWho(d.title, d.points, (p) => this._markDemerit(d, p), true)}
               </div>
             </div>`;
           },
@@ -784,12 +834,14 @@ export const RewardsMixin = (Base) =>
     _renderDemeritsSettings() {
       const list = this._demerits();
       // 1.155.0 (o dono: "botão de procurar nos deméritos e também o botão de novo deve ficar no canto da direita… ou ficar
-      // no mesmo padrão dos outros apps"): o Procurar no alto (o PADROES.md, «Busca rápida») e o Novo demérito como o Novo
-      // remédio de Mais › Rotinas (.cat-nova: na largura do cartão no celular; no computador, 280 px à direita)
-      const vistas = list.filter((d) => this._casa("dm", d.title));
+      // no mesmo padrão dos outros apps"): o Novo demérito como o Novo remédio de Mais › Rotinas (.cat-nova: na largura do
+      // cartão no celular; no computador, 280 px à direita). 1.159.0 (o dono: "na aba recompensas coloca o procurar lá no
+      // topo, igual nos outros, ele deve procurar nas duas sessões"): o Procurar saiu daqui e foi para o alto da tela
+      // (_renderRewardsMais, a chave "rec"); procurando, o cartão sem nada que case some.
+      const vistas = list.filter((d) => this._casa("rec", d.title));
+      if (this._buscando("rec") && !vistas.length) return nothing;
       return html`<div class="panel chores demerits-set" id="demeritos-ajustes">
         ${this._secHead("thumbs-down", "Deméritos", "O que tira pontos de quem fizer.")}
-        ${list.length > 1 ? this._buscaCampo("dm", "Procurar nos deméritos", !vistas.length, "Nenhum demérito com isso.") : nothing}
         ${list.length
           ? repeat(
               vistas,
@@ -927,9 +979,12 @@ export const RewardsMixin = (Base) =>
         const before = Math.min(...list.map((l) => l.id));
         Promise.resolve().then(() => this._loadExtrato(before, s.current));
       }
+      // 1.159.0: o Abrir tudo e o Fechar tudo dos dias no título do cartão, à direita (o PADROES.md: o que fecha só o que
+      // está dentro de um cartão); o Procurar é o do alto da aba (o _buscaRecompensas também olha estas linhas)
+      const dobrar = html`<button type="button" class="dobrar-tudo" data-cabecas=".ext-dia > .ext-day" data-escopo="^.panel" data-min="1" hidden></button>`;
       return html`<div class="panel extrato">
-        ${this._panelHead("file-text", "accent", `Extrato ${THIS[s.period]}`, list.length ? plural(total, "mudança", "mudanças") : "")}
-        ${list.length ? this._extRows(list, s, new Map((s.entries || []).map((e) => [e.key, e]))) : html`<p class="empty-line">Nada mexeu nos pontos ${IN[s.period]} ainda.</p>`}
+        ${this._panelHead("file-text", "accent", `Extrato ${THIS[s.period]}`, list.length ? plural(total, "mudança", "mudanças") : "", { extra: list.length ? dobrar : nothing })}
+        ${list.length ? this._extRows(list, s, new Map((s.entries || []).map((e) => [e.key, e])), { busca: "recompensas" }) : html`<p class="empty-line">Nada mexeu nos pontos ${IN[s.period]} ainda.</p>`}
         ${this._extBusy ? html`<p class="empty-line">Carregando…</p>` : nothing}
       </div>`;
     }
@@ -937,26 +992,55 @@ export const RewardsMixin = (Base) =>
     /**
      * The lines with a header per day. `live` (this period only): the entries still on the
      * placar; the × goes on the newest line of each.
+     * 1.159.0 (o dono, no Extrato: "opção de abrir/retrair aqui pelo dia, opção de procurar e opção de abrir fechar
+     * todos"): cada dia é um bloco (.ext-dia) que fecha e abre no título (.ext-day, com quantas linhas e a seta; os fechados
+     * no _extFechados, pela data). `busca`: a chave do Procurar em volta; com algo escrito, os dias ficam abertos, para o
+     * achado aparecer. `filtra`: só as linhas que casam (a janela do Extrato de um período; na aba, o _buscaRecompensas
+     * esconde depois do desenho).
      */
-    _extRows(list, s, live = null) {
+    _extRows(list, s, live = null, { busca = "", filtra = false } = {}) {
       const now = new Date(this._now);
       const dayOf = (iso) => {
         const d = new Date(iso);
         const diff = dayDiff(d, now);
         return diff === 0 ? "Hoje" : diff === -1 ? "Ontem" : `${cap(WEEKDAYS[d.getDay()])}, ${dateShort(d, now)}`;
       };
+      const fechados = this._extFechados || (this._extFechados = new Set());
+      const procura = !!busca && this._buscando(busca);
       const seen = new Set();
-      const out = [];
-      let last = "";
+      const dias = [];
       for (const l of list) {
-        const day = dayOf(l.at);
-        if (day !== last) out.push(html`<div class="ext-day">${day}</div>`);
-        last = day;
+        const k = ymd(new Date(l.at));
+        let g = dias[dias.length - 1];
+        if (!g || g.k !== k) dias.push((g = { k, label: dayOf(l.at), rows: [] }));
         const entry = live && l.key && !seen.has(l.key) && ["ganhou", "perdeu", "trocou", "voltou", "ajuste"].includes(l.type) ? live.get(l.key) : null;
         if (l.key) seen.add(l.key);
-        out.push(this._renderExtLine(l, s, entry, !!live));
+        if (filtra && !this._casa(busca, ...this._extBusca(l))) continue;
+        g.rows.push(this._renderExtLine(l, s, entry, !!live));
       }
-      return out;
+      return dias
+        .filter((g) => g.rows.length)
+        .map((g) => {
+          const shut = fechados.has(g.k) && !procura;
+          return html`<div class="ext-dia ${shut ? "shut" : ""}" data-dia=${g.k}>
+            <button type="button" class="ext-day" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => this._extDobra(g.k)}><span>${g.label}</span><small class="ext-n">${g.rows.length}</small>${icon(shut ? "chevron-right" : "chevron-down", "ext-seta")}</button>
+            ${shut ? nothing : g.rows}
+          </div>`;
+        });
+    }
+
+    /** 1.159.0: um dia do Extrato fecha ou abre. */
+    _extDobra(k) {
+      const f = this._extFechados || (this._extFechados = new Set());
+      if (f.has(k)) f.delete(k);
+      else f.add(k);
+      this.requestUpdate();
+    }
+
+    /** 1.159.0: o que o Procurar da janela do Extrato olha numa linha (as pessoas, o título e a frase dela). */
+    _extBusca(l) {
+      const base = [l.who, l.by, l.from, l.title, l.winner, l.reward].filter(Boolean);
+      return l.type === "fechou" ? base : [...base, ...this._extText(l)];
     }
 
     async _loadExtrato(before, period) {
@@ -976,6 +1060,7 @@ export const RewardsMixin = (Base) =>
 
     /** Histórico › a period: its result and its Extrato (no ×: it is closed). */
     async _openPeriodLog(x) {
+      this._buscaLimpar("plog"); // 1.159.0: cada abertura começa sem busca
       await this._openSheet("periodlog", { period: x, lines: null, end: false, busy: true });
       this._morePeriodLog();
     }
@@ -1008,11 +1093,20 @@ export const RewardsMixin = (Base) =>
           <span class="hist-ic ${x.winner ? "" : "tie"}" style=${x.winner ? colorVars(this._pColor(x.winner), this._dark) : ""}>${x.winner ? initial(x.winner) : "="}</span>
           <span class="hist-tx"><b>${x.winner ? `${x.winner} venceu` : "Empate"}</b><small>${totals.map(([n, p]) => `${n} ${p}`).join(" × ")}${x.reward ? ` · ${x.reward}` : ""}</small></span>
         </div>
+        ${f.lines && f.lines.length
+          ? this._buscaCampo(
+              "plog",
+              "Procurar no extrato",
+              !f.lines.some((l) => this._casa("plog", ...this._extBusca(l))),
+              "Nada com isso.",
+              html`<button type="button" class="dobrar-tudo" data-cabecas=".ext-dia > .ext-day" data-escopo="^.sheet" data-min="1" hidden></button>`,
+            )
+          : nothing}
         <div class="extrato plog">
           ${f.lines == null
             ? html`<p class="empty-line">Carregando…</p>`
             : f.lines.length
-              ? this._extRows(f.lines, s)
+              ? this._extRows(f.lines, s, null, { busca: "plog", filtra: true })
               : html`<p class="empty-line">Nada registrado nesse período.</p>`}
           ${f.lines && f.lines.length && !f.end ? html`<p class="empty-line">Carregando…</p>` : nothing}
         </div>`;
@@ -1106,18 +1200,23 @@ export const RewardsMixin = (Base) =>
      * Recompensas com os Deméritos (criar, mudar, apagar) e o que vale pontos (as rotinas, manutenções e remédios com
      * pontos; o toque abre a ficha). O Placar foi para Configurações › Opções; desligado, a tela diz onde ligar.
      */
-    _renderRewardsMais() {
+    _renderRewardsMais(lado = nothing) {
       const s = this._score();
       if (!(s && s.enabled && s.participants.length))
         return html`<div class="panel score-off" id="recompensas-off">
           ${this._secHead("trophy", "Placar desligado", "Ligue o Usar recompensas em Configurações › Opções.")}
           <div class="cat-nova"><button class="btn outline" @click=${() => this._go(pathOf({ name: "more", tab: "opcoes", config: true }))}>${icon("sliders-horizontal")}Abrir as Opções</button></div>
         </div>`;
-      return html`${this._renderDemeritsSettings()} ${this._renderValemPontos()}`;
+      // 1.159.0 (o dono: "na aba recompensas coloca o procurar lá no topo, igual nos outros, ele deve procurar nas duas
+      // sessões"): um Procurar só, no alto, como nos Calendários (o Abrir tudo na mesma linha, `lado`), que procura nos
+      // Deméritos e no Valem pontos
+      const achou = this._demerits().some((d) => this._casa("rec", d.title)) || this._valemLista().some((c) => this._casa("rec", c.summary, c.who || ""));
+      return html`${this._buscaCampo("rec", "Procurar nos deméritos e no que vale pontos", !achou, "Nada com isso.", lado)}
+        ${this._renderDemeritsSettings()} ${this._renderValemPontos()}`;
     }
 
     /** 1.155.0: o que vale pontos, do catálogo (Mais › Rotinas), do que vale mais para o que vale menos. */
-    _renderValemPontos() {
+    _valemLista() {
       const all = (this._ix().catalog || []).filter((c) => c.points > 0);
       const seen = new Set();
       const list = all
@@ -1129,10 +1228,15 @@ export const RewardsMixin = (Base) =>
           return true;
         })
         .sort((a, b) => b.points - a.points || String(a.summary).localeCompare(String(b.summary), "pt-BR"));
-      const vistas = list.filter((c) => this._casa("pts", c.summary, c.who || ""));
+      return list;
+    }
+
+    _renderValemPontos() {
+      const list = this._valemLista();
+      const vistas = list.filter((c) => this._casa("rec", c.summary, c.who || ""));
+      if (this._buscando("rec") && !vistas.length) return nothing;
       return html`<div class="panel valem-pontos" id="valem-pontos">
         ${this._secHead("star", "Valem pontos", list.length ? null : "Nenhuma rotina com pontos ainda. Os pontos ficam na ficha de cada uma.")}
-        ${list.length > 1 ? this._buscaCampo("pts", "Procurar no que vale pontos", !vistas.length, "Nada com isso.") : nothing}
         ${repeat(
           vistas,
           (c) => c.key,

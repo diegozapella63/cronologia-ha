@@ -49,7 +49,7 @@ async def main():
         a = A.locator("cronologia-app")
         async def placar():
             await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
-            await open_more(a, "Recompensas"); await A.wait_for_timeout(400)
+            await open_more(a, "Pontos e deméritos"); await A.wait_for_timeout(400)
         async def recompensas():
             await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(500)
         await recompensas()
@@ -63,15 +63,16 @@ async def main():
         await recompensas()
         row = panel.locator(".demerit", has_text="Toalha molhada na cama")
         check(await panel.locator(".btn", has_text="Novo demérito").count() == 0 and await panel.locator(".dm-ideas").count() == 0, "Recompensas only shows and marks")
-        check(await row.locator(".pts.neg").inner_text() == "−5" and await row.locator(".dm-btn").count() == 2, "row shows −5 and one button per person")
-        await row.locator(".dm-btn", has_text="Davi").click()
+        # 1.159.0: the round buttons of Para pontuar hoje (one per person and Todos), the points on the line below
+        check(await row.locator(".pts-inline.neg").inner_text() == "−5" and await row.locator(".qw-btn").count() == 3 and await row.locator(".qw-btn.todos").count() == 1, "row shows −5, one round button per person and Todos")
+        await row.locator(".qw-btn[aria-label*='descontar de Davi']").click()
         await wait_for(lambda: any(e["kind"] == "demerito" and e["who"] == "Davi" and e["points"] == -5 for e in entries()), "tapping Davi takes 5 points")
         toast = await a.locator(".toast").inner_text()
         check("−5 para Davi" in toast and "Desfazer" in toast, f"toast with Desfazer ({toast.strip()})")
         await a.locator(".toast button", has_text="Desfazer").click()
         await wait_for(lambda: not any(e["kind"] == "demerito" for e in entries()), "Desfazer gives them back")
         await A.wait_for_timeout(2700)
-        await row.locator(".dm-btn", has_text="Davi").click()
+        await row.locator(".qw-btn[aria-label*='descontar de Davi']").click()
         await wait_for(lambda: sum(1 for e in entries() if e["kind"] == "demerito") == 1, "marked again")
         await A.wait_for_timeout(500)
         duel = await a.locator(".duel").inner_text()
