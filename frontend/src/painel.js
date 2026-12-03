@@ -2046,11 +2046,8 @@ export const painelStyles = css`
     flex: 0 1 320px;
     min-width: 200px;
   }
-  /* escrevendo (ou com algo escrito), o Procurar cresce e o Pedir algo cede */
-  .painel > .brand-head .pn-busca:focus-within,
-  .painel > .brand-head .pn-busca.tem {
-    flex-basis: 400px;
-  }
+  /* 1.152.1 (o dono: "quando eu clico em procurar ele aumenta de tamanho o campo, não faz sentido, pode deixar padrão"):
+     o Procurar fica do mesmo tamanho ao escrever (antes crescia para 400 px) */
   .pn-achados {
     position: absolute;
     top: calc(100% + 8px);
@@ -2394,8 +2391,6 @@ export const painelStyles = css`
       height: 0;
     }
     .painel > .brand-head .pn-busca,
-    .painel > .brand-head .pn-busca:focus-within,
-    .painel > .brand-head .pn-busca.tem,
     .painel > .brand-head .pn-pedir {
       order: 7;
       flex: 1 1 0;

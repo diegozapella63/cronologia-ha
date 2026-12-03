@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.152.1
+
+- Correção: na Tela cheia, o **Procurar** do alto fica do mesmo tamanho quando você toca nele ou escreve.
+
 ## 1.152.0
 
 - Na Tela cheia do CorrerIA, o **Adicionar** laranja fica no alto, depois do **Sair da tela cheia**. O toque abre o menu dos apps do CorrerIA, como fora da Tela cheia. Precisa do CorrerIA 1.87.0.

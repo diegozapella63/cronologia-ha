@@ -311,6 +311,11 @@ async def main():
         nomes = [t.strip() for t in await a.locator(".brand-head .full-btn").all_inner_texts()]
         check(min(bb["width"], lb["width"]) >= 240 and nomes == ["Anotações", "Conversar", "Sair da tela cheia"], f"1.149.0: os dois campos com 240 px ou mais e os botões com o nome ({bb['width']:.0f}, {lb['width']:.0f}, {nomes})")
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-alto-1500.png")
+        # 1.152.1 (o dono: "quando eu clico em procurar ele aumenta de tamanho o campo, não faz sentido, pode deixar padrão")
+        await a.locator(".brand-head .pn-busca input").click(); await A.wait_for_timeout(150)
+        bf = await a.locator(".brand-head .pn-busca").bounding_box()
+        check(abs(bf["width"] - bb["width"]) < 1, f"1.152.1: com o foco, o Procurar fica do mesmo tamanho ({bb['width']:.0f} → {bf['width']:.0f})")
+        await a.locator(".brand-head .pn-busca input").blur()
         await A.evaluate("window.__dados = []")
         await linha.locator("input").fill("liga a luz da sala"); await linha.locator("input").press("Enter"); await A.wait_for_timeout(200)
         pedidos = await A.evaluate("window.__dados.filter((d) => d.painel === 'pedir').map((d) => d.texto)")

@@ -77,3 +77,12 @@ describe("o alto do painel na Tela cheia", () => {
     assert.equal(ic(".full-clock > .full-temp .i"), ic(".full-clock > .fc-ic"));
   });
 });
+
+describe("1.152.1: o Procurar do alto não cresce", () => {
+  it("escrevendo ou com algo escrito, o campo fica do mesmo tamanho", () => {
+    // o dono: "quando eu clico em procurar ele aumenta de tamanho o campo, não faz sentido, pode deixar padrão"
+    assert.doesNotMatch(painel, /\.pn-busca:focus-within,?[^{]*\{[^}]*flex/, "o foco não muda o flex");
+    assert.doesNotMatch(painel, /\.pn-busca\.tem[^{]*\{[^}]*flex/, "algo escrito também não");
+    assert.match(painel, /\.painel > \.brand-head \.pn-busca \{\s*order: 4;\s*flex: 0 1 320px;/, "o tamanho de sempre");
+  });
+});
