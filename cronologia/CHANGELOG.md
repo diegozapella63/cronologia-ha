@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.160.0
+
+- No computador, a **Lista** do Calendário vai em duas colunas da esquerda para a direita: hoje e amanhã lado a lado, depois os dias seguintes. Antes, amanhã ficava embaixo de hoje.
+- No **Mês**, a lista do dia escolhido também em duas colunas no computador, da esquerda para a direita.
+- No mês da barra lateral, o **Hoje** volta para a semana de hoje quando outro mês ou outro dia está à vista.
+- No Agora do computador, os cartões fechados ficam todos da mesma altura, com o título no meio.
+
 ## 1.159.0
 
 - No computador, a tela usa a largura toda da janela: os lados não sobram mais vazios.

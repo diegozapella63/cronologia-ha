@@ -110,6 +110,34 @@ describe("1.155.0: o Agora do computador em mosaico", () => {
     app._mosaico(); // sem a grade, nada
   });
 
+  // 1.160.0 (o dono, com o MemorIA e os Remédios de hoje fechados lado a lado: "deixar do mesmo tamanho")
+  it("_mosaico: every closed card with the height of the tallest closed one; one closed alone keeps its own", async () => {
+    const app = await novoApp();
+    app._desk = true;
+    const memo = caixa(rect(0, 0, 440, 86), ["fechada"]);
+    const meds = caixa(rect(460, 0, 440, 104), ["fechada"]);
+    const aberto = caixa(rect(0, 104, 440, 300));
+    const g = caixa(rect(0, 0, 900, 600));
+    g.children = [memo, meds, aberto];
+    const antes = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = () => ({ gridTemplateColumns: "440px 440px" });
+    try {
+      Object.defineProperty(app, "renderRoot", { value: raizCom(".now-grade", g), configurable: true });
+      app._mosaico();
+      assert.equal(g.props.get("--fechada-h"), "104px");
+      assert.equal(memo.props.get("--mos"), String(Math.ceil((104 + 18) / 2)), "the low one takes the rows of the tall one");
+      assert.equal(meds.props.get("--mos"), memo.props.get("--mos"));
+      assert.equal(aberto.props.get("--mos"), String(Math.ceil((300 + 18) / 2)), "an open one keeps its height");
+      memo.classList.remove("fechada");
+      app._mosaico();
+      assert.equal(g.props.get("--fechada-h"), undefined, "one closed alone: nothing to match");
+    } finally {
+      globalThis.getComputedStyle = antes;
+    }
+    const css = ler("frontend/src/styles.js");
+    assert.match(css, /\.now-grade\.mosaico:not\(\.medindo\) > \.fechada \{\s+min-height: var\(--fechada-h, 0\);\s+display: flex;\s+flex-direction: column;\s+justify-content: center;/);
+  });
+
   it("_mosaicoDepois: once per frame, the mosaic and the arrows", async () => {
     const app = await novoApp();
     const quadros = [];
@@ -218,9 +246,12 @@ describe("1.159.0: a Lista em duas colunas", () => {
     assert.ok(dias >= 2, `the preview has days ahead (${dias})`);
     assert.equal(dias, html.split('class="day-head').length - 1, "one day head in each block");
     const css = ler("frontend/src/cal-styles.js");
-    assert.match(css, /@media \(min-width: 1000px\) \{\s+\.panel\.agenda\.lista \{\s+columns: 2;\s+column-gap: 28px;\s+column-rule: 1px solid var\(--rv-line\);/);
-    assert.match(css, /\.panel\.agenda\.lista > \.ag-dia \{\s+break-inside: avoid;/);
-    assert.match(css, /\.panel\.agenda\.lista > \.ag-dia:first-child > \.day-head \{/);
+    // 1.160.0 (o dono: "hoje | amanha / depois de amanha | depois de depois de amanha"): uma grade, linha por linha
+    assert.match(css, /@media \(min-width: 1000px\) \{\s+\.panel\.agenda\.lista \{\s+position: relative;\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);\s+column-gap: 28px;\s+align-items: start;/);
+    assert.doesNotMatch(css, /columns: 2;/, "never the columns that run top to bottom");
+    assert.match(css, /\.panel\.agenda\.lista:has\(> \.ag-dia:only-child\) \{\s+grid-template-columns: minmax\(0, 1fr\);/, "one day: the whole width");
+    assert.match(css, /\.panel\.agenda\.lista:has\(> \.ag-dia:nth-child\(2\)\)::before \{[^}]*left: 50%;\s+width: 1px;\s+background: var\(--rv-line\);/, "the thin line in the middle");
+    assert.match(css, /\.panel\.agenda\.lista > \.ag-dia:nth-child\(-n \+ 2\) > \.day-head \{\s+margin-top: 0;\s+border-top: 0;/, "the first row without the line on top");
   });
 });
 
@@ -416,5 +447,60 @@ describe("1.159.0: o mês da barra lateral com as regras do Mês", () => {
     dias.find((c) => /today/.test(c.attrs)).on.click({});
     assert.equal(aberto.getDate(), 3);
     assert.equal(app._sideMonth, null, "the tap goes back to the month of the Calendário");
+  });
+
+  // 1.160.0 (o dono, com o mês da barra em outro mês: "ter opção de voltar a semana atual")
+  it("Hoje only away from today: another month on view or another day chosen; it goes back to today", async () => {
+    const app = await novoApp();
+    const hoje = new Date(2026, 11, 3, 10);
+    app._now = hoje.getTime();
+    app._cursor = new Date(2026, 11, 3);
+    app._sideMonth = null;
+    const tem = () => /Voltar para hoje/.test(render(app._renderSideMonth({ name: "calendar" })).html);
+    assert.equal(tem(), false, "today on view: no Hoje");
+    click(app._renderSideMonth({ name: "calendar" }), "Próximo mês");
+    assert.equal(tem(), true, "another month");
+    click(app._renderSideMonth({ name: "calendar" }), "Voltar para hoje");
+    assert.equal(app._sideMonth, null);
+    assert.equal(tem(), false);
+    app._cursor = new Date(2026, 11, 20);
+    assert.equal(tem(), true, "another day of this month");
+    click(app._renderSideMonth({ name: "calendar" }), "Voltar para hoje");
+    assert.deepEqual(app._cursor, new Date(2026, 11, 3), "the Calendário back to today");
+    app._cursor = new Date(2027, 1, 12);
+    assert.match(text(app._renderSideMonth({ name: "now" })), /Fevereiro 2027 Hoje/, "the Hoje after the name of the month");
+    const css = ler("frontend/src/styles.js");
+    assert.match(css, /\.sm-hoje \{[^}]*background: none;[^}]*color: var\(--rv-accent-ink\);/);
+  });
+});
+
+describe("1.160.0: a lista do dia do Mês em duas colunas", () => {
+  it("the rows of the day go in .mes-linhas; from 1000 px, two columns with the line between them", async () => {
+    const app = await novoApp();
+    const hoje = new Date(2026, 11, 3, 10);
+    app._now = hoje.getTime();
+    app._cursor = new Date(2026, 11, 3);
+    app._busca = {};
+    app._events = () => [{ summary: "Ana no dentista", start: new Date(2026, 11, 3, 9), end: new Date(2026, 11, 3, 10), cal: "calendar.casa" }];
+    const real = app._renderDayRows.bind(app);
+    let pedido = null;
+    app._renderDayRows = (l, d, op) => ((pedido = op), "LINHAS");
+    assert.match(render(app._renderMonth()).html, /<div class="panel agenda day-panel">[\s\S]*<div class="mes-linhas">LINHAS<\/div>/);
+    assert.deepEqual(pedido, { grupos: true });
+    app._renderDayRows = real;
+    app._events = () => [];
+    assert.doesNotMatch(render(app._renderMonth()).html, /mes-linhas/, "nothing on the day: no list");
+    // os compromissos e o resto, cada parte num .dia-grupo (na ordem: da esquerda para a direita, linha por linha)
+    const ev = (h, kind) => ({ summary: `Ana ${h}`, start: new Date(2026, 11, 3, h), end: new Date(2026, 11, 3, h + 1), cal: "calendar.casa", kind });
+    app._rowDone = () => false;
+    app._partPickFor = () => nothing;
+    app._renderRow = (e) => `[${e.summary}]`;
+    const h = render(app._renderDayRows([ev(9), ev(11), ev(8, { kind: "rotina" })], new Date(2026, 11, 3), { grupos: true })).html;
+    assert.match(h, /^(<!---->)*<div class="dia-grupo">(<!---->)*\[Ana 9\](<!---->)*\[Ana 11\](<!---->)*<\/div>[\s\S]*<div class="day-sep ">Rotinas, tarefas e lembretes<\/div>[\s\S]*<div class="dia-grupo">(<!---->)*\[Ana 8\]/);
+    assert.doesNotMatch(render(app._renderDayRows([ev(9)], new Date(2026, 11, 3))).html, /dia-grupo/, "the Lista and the others: no groups");
+    const css = ler("frontend/src/cal-styles.js");
+    const bloco = css.slice(css.indexOf("@media (min-width: 1000px) {", css.indexOf(".panel.agenda.lista > .ag-dia:first-child")));
+    assert.match(bloco, /^@media \(min-width: 1000px\) \{[\s\S]*?\.mes-linhas > \.dia-grupo \{\s+position: relative;\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);\s+column-gap: 28px;/);
+    assert.match(bloco, /\.mes-linhas > \.dia-grupo:has\(> :nth-child\(2\)\)::before \{[^}]*left: 50%;\s+width: 1px;\s+background: var\(--rv-line\);/);
   });
 });

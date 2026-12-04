@@ -3398,9 +3398,34 @@ export const extraStyles = css`
   }
   .sm-head b {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-family: var(--rv-display);
     font-size: 17px;
     font-weight: 600;
+  }
+  /* 1.160.0: o Hoje do mês da barra (só longe de hoje), na cor do app, sem caixa */
+  .sm-hoje {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--rv-accent-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sm-hoje .i {
+    width: 15px;
+    height: 15px;
   }
   .sm-grid {
     display: grid;
@@ -3648,6 +3673,14 @@ export const extraStyles = css`
     .now-grade.mosaico.medindo > *,
     .now-grade.mosaico > .fechada {
       align-self: start;
+    }
+    /* 1.160.0 (o dono: "deixar do mesmo tamanho, veja que o card tem tamanhos diferentes"): os fechados com a altura do
+       mais alto deles (o --fechada-h do _mosaico), com o título no meio */
+    .now-grade.mosaico:not(.medindo) > .fechada {
+      min-height: var(--fechada-h, 0);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
     .now-grade > .panel.chores {
       grid-column: 1 / -1;

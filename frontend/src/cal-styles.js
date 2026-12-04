@@ -289,20 +289,59 @@ export const calStyles = css`
     border-top: 0;
     padding-top: 10px;
   }
-  /* 1.159.0 (o dono: "no modo lista em tela grande, quebra em 2 colunas, igual nos outros apps"): os dias da Lista em duas
-     colunas, na ordem de sempre (de cima para baixo, depois a outra), um dia nunca partido, com a linha fina em pé entre
-     elas; no alto de cada coluna, o dia sem a linha de cima */
+  /* 1.159.0 (o dono: "no modo lista em tela grande, quebra em 2 colunas, igual nos outros apps"); 1.160.0 (o dono: "as
+     colunas organizar, da esquerda para direita Hoje, amanhã, etc."; "hoje | amanha / depois de amanha | depois de depois
+     de amanha"): os dias da Lista numa grade de duas colunas, linha por linha, com a linha fina em pé no meio (o ::before,
+     no meio do cartão: os dois lados com o mesmo respiro); na primeira linha, o dia sem a linha de cima; um dia só, na
+     largura toda */
   @media (min-width: 1000px) {
     .panel.agenda.lista {
-      columns: 2;
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 28px;
-      column-rule: 1px solid var(--rv-line);
+      align-items: start;
+    }
+    .panel.agenda.lista:has(> .ag-dia:only-child) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .panel.agenda.lista:has(> .ag-dia:nth-child(2))::before {
+      content: "";
+      position: absolute;
+      top: 14px;
+      bottom: 14px;
+      left: 50%;
+      width: 1px;
+      background: var(--rv-line);
     }
     .panel.agenda.lista > .ag-dia {
-      break-inside: avoid;
+      min-width: 0;
     }
-    .panel.agenda.lista > .ag-dia > .day-head {
+    .panel.agenda.lista > .ag-dia:nth-child(-n + 2) > .day-head {
+      margin-top: 0;
       border-top: 0;
+      padding-top: 10px;
+    }
+    /* 1.160.0 (o dono, com a lista do dia no Mês: "pode colocar em 2 colunas no modo mês também, igual do modo lista"):
+       os compromissos do dia e, depois do «Rotinas, tarefas e lembretes», o resto, cada parte (.dia-grupo) numa grade de
+       duas colunas, linha por linha, com a linha fina em pé no meio */
+    .mes-linhas > .dia-grupo {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 28px;
+    }
+    .mes-linhas > .dia-grupo:has(> :nth-child(2))::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 50%;
+      width: 1px;
+      background: var(--rv-line);
+    }
+    .mes-linhas > .dia-grupo > * {
+      min-width: 0;
     }
   }
   .dh-cal {
