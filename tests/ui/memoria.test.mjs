@@ -6,6 +6,7 @@ import { at } from "../helpers.mjs";
 import "../_lit.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { text, render, fire, click, fakeApi, hostOf } from "../_lit.mjs";
 import { MemoriaMixin, memoLong, memoNextChange, memoParts, memoKey, MEMO_BACK_MS } from "../../frontend/src/memoria-card.js";
 import { mock } from "node:test";
@@ -69,8 +70,13 @@ describe("Agora › MemorIA", () => {
     const long = Array.from({ length: 10 }, (_, i) => `☐ Item ${i + 1}`).join("\n");
     const app = new App({ memo: OK([T("18:00", { agora: true, texto: long })]) });
     assert.match(render(app._renderMemoriaPanel()).html, /class="memo-ink\s+"/);
+    // 1.160.1 (o dono: "o ver mais deve ficar igual o tomados"): o botão do Tomados (n), com a seta para o lado
+    assert.match(render(app._renderMemoriaPanel()).html, /<button class="add-line done-fold memo-more"[^>]*>\s*<svg[^>]*><svg\/><\/svg><span>Ver mais<\/span>/);
     click(app._renderMemoriaPanel(), "Ver mais");
     assert.match(render(app._renderMemoriaPanel()).html, /class="memo-ink\s+open"/);
+    assert.match(render(app._renderMemoriaPanel()).html, /class="add-line done-fold memo-more"[^>]*>\s*<svg[^>]*><svg\/><\/svg><span>Ver menos<\/span>/);
+    const src = readFileSync(new URL("../../frontend/src/memoria-card.js", import.meta.url), "utf8");
+    assert.match(src, /memo-more"[^\n]*icon\(open \? "chevron-down" : "chevron-right"\)/, "a seta para o lado fechada, para baixo aberta");
     click(app._renderMemoriaPanel(), "Ver menos");
     assert.doesNotMatch(render(app._renderMemoriaPanel()).html, /memo-ink\s+open/);
   });

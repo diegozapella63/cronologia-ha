@@ -348,7 +348,7 @@ export const MemoriaMixin = (Base) =>
       return html`<div class="panel memo" id="memoria" style=${style}>
         <div class="chores-head sec-head"><span class="sec-ic memo-ic">${icon("notebook-pen")}</span><span class="overline">MemorIA</span><small>${since}</small></div>
         ${pad}
-        ${long ? html`<button class="text-btn memo-more" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._memoOpen = !open), this.requestUpdate())}>${icon(open ? "chevron-up" : "chevron-down")}${open ? "Ver menos" : "Ver mais"}</button>` : nothing}
+        ${long ? html`<button class="add-line done-fold memo-more" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._memoOpen = !open), this.requestUpdate())}>${icon(open ? "chevron-down" : "chevron-right")}<span>${open ? "Ver menos" : "Ver mais"}</span></button>` : nothing}
       </div>`;
     }
 
@@ -721,8 +721,10 @@ export const memoriaStyles = css`
     border-right-color: transparent;
     transform: rotate(-9deg);
   }
+  /* 1.160.1 (o dono: "o ver mais deve ficar igual o tomados"): o .add-line.done-fold do Tomados (n), cinza, a seta para
+     o lado; só sobe um pouco, para ficar junto da folha */
   .memo-more {
-    margin: -8px 14px 4px;
+    margin-top: -6px;
   }
   a.memo-pad:active .memo-leaf {
     filter: brightness(0.97);
@@ -732,9 +734,6 @@ export const memoriaStyles = css`
     .page:not(.cal-page) .panel.memo .memo-pad {
       margin-left: 12px;
       margin-right: 6px;
-    }
-    .page:not(.cal-page) .panel.memo .memo-more {
-      margin-left: -4px;
     }
     /* 1.159.0: no mosaico do Agora, a folha enche o cartão (esticado até o mais comprido da linha) e o Ver mais fica no
        fim; as linhas que cabem são o --memo-linhas do _memoEncher */

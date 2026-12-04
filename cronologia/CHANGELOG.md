@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.160.1
+
+- Em **Mais › Rotinas**, a **Nova rotina** voltou ao fim da Rotina da casa, como o Novo remédio e a Nova manutenção.
+- No Agora, o **Ver mais** da folha do MemorIA ficou igual ao **Tomados** dos remédios: cinza, com a seta para o lado e no mesmo lugar.
+
 ## 1.160.0
 
 - No computador, a **Lista** do Calendário vai em duas colunas da esquerda para a direita: hoje e amanhã lado a lado, depois os dias seguintes. Antes, amanhã ficava embaixo de hoje.

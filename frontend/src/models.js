@@ -846,7 +846,7 @@ export const ModelsMixin = (Base) =>
             ${rows.length ? rows : off.length ? nothing : html`<p class="empty-line">${sec.none}</p>`}
             ${offFold(this, `cat-${sec.kind}`, "Pausadas", off.length, () => body(sec, off))}
             ${sec.kind === "conta" && g.ligado ? html`<p class="cat-note">${icon("info")}As contas do GerencIA ficam no GerencIA.</p>` : nothing}
-            ${needle || sel || (sec.kind === "rotina" && n) ? nothing : html`<div class="cat-nova"><button class="btn nova" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
+            ${needle || sel ? nothing : html`<div class="cat-nova"><button class="btn nova" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
           </div>`;
         })}
         ${sel

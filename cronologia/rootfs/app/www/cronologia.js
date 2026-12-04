@@ -9177,7 +9177,7 @@ ${o}`:e.join(`
             ${ae.length?ae:R.length?m:l`<p class="empty-line">${S.none}</p>`}
             ${$t(this,`cat-${S.kind}`,"Pausadas",R.length,()=>D(S,R))}
             ${S.kind==="conta"&&k.ligado?l`<p class="cat-note">${z("info")}As contas do GerencIA ficam no GerencIA.</p>`:m}
-            ${s||b||S.kind==="rotina"&&se?m:l`<div class="cat-nova"><button class="btn nova" @click=${()=>this._openKindForm({kind:S.kind})}>${z("plus")}${S.add}</button></div>`}
+            ${s||b?m:l`<div class="cat-nova"><button class="btn nova" @click=${()=>this._openKindForm({kind:S.kind})}>${z("plus")}${S.add}</button></div>`}
           </div>`})}
         ${b?l`<div class="sel-bar ${$e&&$e!=="conta"?"two":""}">
               <button class="btn outline danger sel-apagar" ?disabled=${!H} @click=${()=>this._cselDelete()}>${z("trash")}Apagar</button>
@@ -10034,7 +10034,7 @@ ${o}`:e.join(`
         <span class="memo-spiral" aria-hidden="true">${zc}</span>`,_=c?`${r.bloco}: a folha de ${r.amanha?"amanh\xE3 \xE0s ":""}${r.inicio}`:`${r.bloco}: a folha de agora, ${g}`,w=t.painel&&!e?l`<a class="memo-pad" href=${t.painel} target="_top" aria-label=${_}>${b}</a>`:l`<div class="memo-pad" role="group" aria-label=${_}>${b}</div>`,v=J(this._memoColor(r.cor),this._dark),$=()=>this._memoArmar();return e?l`<div class="panel memo memo-full${c?" memo-ahead":""}${o&&!a?" memo-aberta":""}" id="memoria" style=${v} @pointerdown=${$} @wheel=${$} @touchmove=${$} @keydown=${$}>${w}</div>`:l`<div class="panel memo" id="memoria" style=${v}>
         <div class="chores-head sec-head"><span class="sec-ic memo-ic">${Oe("notebook-pen")}</span><span class="overline">MemorIA</span><small>${g}</small></div>
         ${w}
-        ${p?l`<button class="text-btn memo-more" aria-expanded=${u?"true":"false"} @click=${()=>(this._memoOpen=!u,this.requestUpdate())}>${Oe(u?"chevron-up":"chevron-down")}${u?"Ver menos":"Ver mais"}</button>`:m}
+        ${p?l`<button class="add-line done-fold memo-more" aria-expanded=${u?"true":"false"} @click=${()=>(this._memoOpen=!u,this.requestUpdate())}>${Oe(u?"chevron-down":"chevron-right")}<span>${u?"Ver menos":"Ver mais"}</span></button>`:m}
       </div>`}_memoEncher(e){let t=this.renderRoot&&this.renderRoot.querySelector(".now-grade .panel.memo");if(!t)return;t.removeAttribute("data-cabe");let a=t.querySelector(".memo-ink:not(.open):not(.empty)");if(!a||(a.style.removeProperty("--memo-linhas"),!e))return;a.style.setProperty("--memo-linhas","none");let o=a.scrollHeight,s=a.clientHeight;if(o<=s+1)return t.setAttribute("data-cabe","");let n=parseFloat(getComputedStyle(a).lineHeight)||28;a.style.setProperty("--memo-linhas",Math.max(1,Math.floor((s+1)/n)))}_renderMemoFixar(){let e=this._memoFixa(),t=e?"Soltar a folha":"Fixar a folha aberta";return l`<button class="memo-fixar ${e?"on":""}" aria-pressed=${e?"true":"false"} aria-label=${t} title=${t} @click=${()=>this._memoFixar(!e)}>${Oe("pin")}</button>`}_renderMemoriaSettings(){let e=this._memoriaOn(),t=this._memo,a=l`<div class="row switch-row integ-switch">
         <div class="grow"><div class="label">Trechos no Agora</div><div class="hint" style="white-space:normal">A folha de agora do MemorIA, de cada pessoa.</div></div>
         <label class="switch"><input type="checkbox" role="switch" .checked=${e} @change=${r=>this._saveMemoria(r.target.checked)} aria-label="Trechos do MemorIA no Agora" /><span class="track"></span></label>
@@ -10347,8 +10347,10 @@ ${o}`:e.join(`
     border-right-color: transparent;
     transform: rotate(-9deg);
   }
+  /* 1.160.1 (o dono: "o ver mais deve ficar igual o tomados"): o .add-line.done-fold do Tomados (n), cinza, a seta para
+     o lado; só sobe um pouco, para ficar junto da folha */
   .memo-more {
-    margin: -8px 14px 4px;
+    margin-top: -6px;
   }
   a.memo-pad:active .memo-leaf {
     filter: brightness(0.97);
@@ -10358,9 +10360,6 @@ ${o}`:e.join(`
     .page:not(.cal-page) .panel.memo .memo-pad {
       margin-left: 12px;
       margin-right: 6px;
-    }
-    .page:not(.cal-page) .panel.memo .memo-more {
-      margin-left: -4px;
     }
     /* 1.159.0: no mosaico do Agora, a folha enche o cartão (esticado até o mais comprido da linha) e o Ver mais fica no
        fim; as linhas que cabem são o --memo-linhas do _memoEncher */
