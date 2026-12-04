@@ -163,6 +163,21 @@ export const ModelsMixin = (Base) =>
       return e && e.kind && e.raw && e.raw.start ? afterStuck(e.raw, e.kind) : "";
     }
 
+    /**
+     * 1.160.2 (o dono: "diz que tá feito mas não mostra como feito na tela de trás"): a routine that comes back N days
+     * after done, done (or skipped) here, whose event the calendar still shows where it was, unchanged (the same start,
+     * its "Feito em" without the day: the calendar of Home Assistant takes a while to show the move). The copy of
+     * _movedDoneEvents shows it done on the day it was done; this one leaves, so the list has it once, done.
+     */
+    _movedStale(e) {
+      const k = e && e.kind;
+      if (!k || k.kind !== "rotina" || !k.after || e.rrule || !e.raw || !e.raw.start || this._afterDoneOn(e)) return false;
+      return Object.values(this._ix().checks || {}).some((c) => {
+        const m = c && c.moved;
+        return !!m && m.cal === e.cal && m.start === e.raw.start && (m.uid === e.uid || (!!m.recreated && m.summary === e.summary));
+      });
+    }
+
     /** That routine's Feito: today's (and its key, for Desfazer), or the day of its history; null for any other. */
     _afterDone(e) {
       const day = this._afterDoneOn(e);

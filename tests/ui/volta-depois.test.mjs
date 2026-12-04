@@ -55,3 +55,34 @@ describe("Calendário › a routine that comes back N days after done, stuck on 
     assert.equal(app._checkOf(e), done);
   });
 });
+
+// 1.160.2 (o dono: "diz que tá feito mas não mostra como feito na tela de trás"): done here today, the calendar of Home
+// Assistant still shows the event where it was (the same start, its "Feito em" without today): it leaves the list, and the
+// copy of the day done shows it done, once
+describe("Calendário › a routine done here, before the calendar shows it moved", () => {
+  const roupa = (over = {}) => lixo({
+    key: "calendar.casa|u-roupa|2026-11-17", uid: "u-roupa", summary: "Estender roupa", start: at(2026, 11, 17), end: at(2026, 11, 18),
+    raw: { start: "2026-11-17", end: "2026-11-18", summary: "Estender roupa" },
+    kind: { kind: "rotina", after: { n: 7, unit: "dias" }, history: ["2026-11-10"], points: 20 }, ...over,
+  });
+  const feito = (moved = {}) => ({ by: "Ana", at: NOW.toISOString(), kind: "rotina", moved: { cal: "calendar.casa", uid: "u-roupa", start: "2026-11-17", end: "2026-11-18", day: "2026-11-17", summary: "Estender roupa", ...moved } });
+  it("the event that did not move yet leaves; the copy of today is done", () => {
+    const app = new App();
+    app._home.checks = { "calendar.casa|u-roupa|2026-11-17": feito() };
+    assert.equal(app._movedStale(roupa()), true);
+    const [copy] = app._movedDoneEvents(...day(17));
+    assert.equal(copy.summary, "Estender roupa");
+    assert.ok(app._checkOf(copy), "done");
+  });
+  it("one recreated (Google) by its name; one already moved, stuck with today in its history, or not done stays", () => {
+    const app = new App();
+    app._home.checks = { k: feito({ uid: "u-velho", recreated: true }) };
+    assert.equal(app._movedStale(roupa()), true, "recreated: by the name");
+    app._home.checks = { k: feito() };
+    assert.equal(app._movedStale(roupa({ start: at(2026, 11, 24), raw: { start: "2026-11-24", summary: "Estender roupa" } })), false, "moved");
+    assert.equal(app._movedStale(roupa({ kind: { kind: "rotina", after: { n: 7, unit: "dias" }, history: ["2026-11-17"], points: 20 } })), false, "stuck: the event shows it");
+    assert.equal(app._movedStale(roupa({ rrule: "FREQ=WEEKLY" })), false, "fixed days");
+    app._home.checks = {};
+    assert.equal(app._movedStale(roupa()), false, "not done");
+  });
+});

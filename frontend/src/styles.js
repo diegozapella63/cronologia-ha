@@ -4105,4 +4105,22 @@ export const extraStyles = css`
   :host([janela]) .toast.has-sheet {
     left: 50%;
     bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  }`;
+  }
+
+  /* 1.160.2 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, o
+     Conversar, o Falar e os outros botões redondos do alto com 50 px, a altura do Adicionar (o PADROES.md, «uma altura
+     só»); sem o nome, o círculo também com 50. O nome de todos com a mesma letra (14 px, peso 600) e, no Adicionar, o texto
+     branco no laranja (o .btn.sm, que vem depois do .btn.nova, deixava o texto escuro) */
+  @media (min-width: 1000px) {
+    .top-acts .mic-top {
+      height: 50px;
+      min-width: 50px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+    }
+  }
+  .btn.nova.sm {
+    color: #fff;
+  }
+`;

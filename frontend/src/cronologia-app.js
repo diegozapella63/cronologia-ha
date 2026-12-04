@@ -134,7 +134,7 @@ const icon = (name, cls = "") =>
 // 1.82.0 (padrão da família): an icon on every title (of each screen, each window, each option and each field), every
 // section folds with a tap on its heading and each field of choices of a window with a tap on its title (the device
 // keeps the closed ones)
-const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", Rotinas: "repeat", Mais: "ellipsis", "Calendários": "layers", Avisos: "bell-ring", "Férias": "plane", "Configurações": "sliders-horizontal", Sobre: "info" };
+const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontos e deméritos": "award", Rotinas: "repeat", Mais: "ellipsis", "Calendários": "layers", Avisos: "bell-ring", "Férias": "plane", "Configurações": "sliders-horizontal", Sobre: "info" };
 /** The icon of a window, by its title. */
 export const sheetIc = (t = "") =>
   /^Apagar/.test(t) ? "trash" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
@@ -965,6 +965,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // Modo férias: the routines and the maintenance of the days away are not there (the medicines are)
     const away = this._away();
     if (away) list = [...list.filter((e) => !(e.kind && (e.kind.kind === "rotina" || e.kind.kind === "manutencao") && this._awayDay(e.start))), ...this._awayBack(away, start, end)];
+    // 1.160.2: a routine done here whose event the calendar still shows where it was, unchanged: the copy below shows it done
+    list = list.filter((e) => !this._movedStale(e));
     // a routine done that day whose event stayed there (the calendar did not move it): the event shows it, no copy
     const stuck = new Set(list.filter((e) => this._afterDoneOn(e) === ymd(e.start)).map((e) => `${e.cal}|${e.summary}|${ymd(e.start)}`));
     const moved = this._movedDoneEvents(start, end).filter((e) => !stuck.has(`${e.cal}|${e.summary}|${ymd(e.start)}`));

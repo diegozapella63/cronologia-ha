@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.160.2
+
+- No computador, os botões do alto (Conversar, Falar, Adicionar) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho. O texto do **Adicionar** voltou a ficar branco no laranja.
+- Uma rotina que volta alguns dias depois de feita, marcada como feita, aparece feita na hora no Calendário. Antes, até o calendário do Home Assistant mostrar a mudança, a linha continuava sem a marca.
+- **Pontos e deméritos** tem o ícone ao lado do título, como as outras telas do Mais.
+
 ## 1.160.1
 
 - Em **Mais › Rotinas**, a **Nova rotina** voltou ao fim da Rotina da casa, como o Novo remédio e a Nova manutenção.
