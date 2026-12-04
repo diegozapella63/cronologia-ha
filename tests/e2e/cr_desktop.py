@@ -78,8 +78,9 @@ async def main():
         check(len(set(xs)) == 2, f"two columns side by side ({sorted(set(xs))})")
         # por trecho (um cartão na largura toda separa os trechos): o último aberto de cada coluna termina com o mais comprido
         fundo = await a.locator(".now-grade").evaluate("""g => {
-            const larg = g.getBoundingClientRect().width, trechos = [[]];
-            [...g.children].forEach(e => { if (e.getBoundingClientRect().width > larg * 0.75) trechos.push([]); else trechos[trechos.length - 1].push(e); });
+            const larg = g.getBoundingClientRect().width, es = [...g.children], largos = es.filter(e => e.getBoundingClientRect().width > larg * 0.75).map(e => e.getBoundingClientRect().top), trechos = [];
+            // 1.160.3: os trechos pela posição (o dense leva um cartão de depois para o vão de antes do largo)
+            es.forEach(e => { const r = e.getBoundingClientRect(); if (r.width > larg * 0.75) return; const t = largos.filter(y => y <= r.top).length; (trechos[t] = trechos[t] || []).push(e); });
             return trechos.filter(t => t.length).map(t => { const b = {}; t.forEach(e => { const r = e.getBoundingClientRect(), x = Math.round(r.left);
               if (!b[x] || r.bottom > b[x].b) b[x] = { b: r.bottom, f: e.classList.contains('fechada'), c: e.className }; }); return Object.values(b); });
         }""")

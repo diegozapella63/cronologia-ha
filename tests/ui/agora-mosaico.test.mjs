@@ -60,7 +60,7 @@ describe("1.155.0: o Agora do computador em mosaico", () => {
   it("one grid with the cards in the order of the person; the Rotina da casa across, its rows in two columns", () => {
     const css = ler("frontend/src/styles.js");
     assert.match(css, /\.now-grade \{\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);\s+gap: 0 18px;/);
-    assert.match(css, /\.now-grade\.mosaico \{\s+grid-auto-rows: 2px;\s+row-gap: 0;\s+align-items: stretch;/);
+    assert.match(css, /\.now-grade\.mosaico \{\s+grid-auto-rows: 2px;\s+grid-auto-flow: row dense;\s+row-gap: 0;\s+align-items: stretch;/);
     assert.match(css, /\.now-grade\.mosaico > \* \{\s+margin: 0 0 18px;\s+grid-row-end: span var\(--mos, 1\);/);
     assert.match(css, /\.now-grade\.mosaico > \.fechada \{\s+align-self: start;/);
     assert.match(css, /\.now-grade > \.panel\.chores \{\s+grid-column: 1 \/ -1;/);
@@ -108,6 +108,32 @@ describe("1.155.0: o Agora do computador em mosaico", () => {
     }
     Object.defineProperty(app, "renderRoot", { value: raizCom("x", null), configurable: true });
     app._mosaico(); // sem a grade, nada
+  });
+
+  // 1.160.3 (o dono, com o vão ao lado dos Remédios de hoje: "o card de tarefas caberia tranquilamente ali, pq não foi?")
+  it("_mosaico: a later card that fits the hole before a wide one goes there (dense), and its stretch is of that stretch", async () => {
+    const css = ler("frontend/src/styles.js");
+    assert.match(css, /\.now-grade\.mosaico \{\s+grid-auto-rows: 2px;\s+grid-auto-flow: row dense;/);
+    const app = await novoApp();
+    app._desk = true;
+    // na ordem: os Remédios, a Rotina da casa (larga), os Avisos e as Tarefas; o dense pôs as Tarefas ao lado dos Remédios
+    const meds = caixa(rect(0, 0, 440, 400));
+    const rotina = caixa(rect(0, 418, 900, 300));
+    const avisos = caixa(rect(0, 736, 440, 500));
+    const tarefas = caixa(rect(460, 0, 440, 250));
+    const g = caixa(rect(0, 0, 900, 1300));
+    g.children = [meds, rotina, avisos, tarefas];
+    const antes = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = () => ({ gridTemplateColumns: "440px 440px" });
+    try {
+      Object.defineProperty(app, "renderRoot", { value: raizCom(".now-grade", g), configurable: true });
+      app._mosaico();
+      assert.equal(tarefas.props.get("--mos"), String(Math.ceil((250 + 18) / 2) + 75), "the Tarefas stretch to the bottom of the Remédios");
+      assert.equal(meds.props.get("--mos"), String(Math.ceil((400 + 18) / 2)));
+      assert.equal(avisos.props.get("--mos"), String(Math.ceil((500 + 18) / 2)), "alone under the wide one: not stretched by the Tarefas");
+    } finally {
+      globalThis.getComputedStyle = antes;
+    }
   });
 
   // 1.160.0 (o dono, com o MemorIA e os Remédios de hoje fechados lado a lado: "deixar do mesmo tamanho")
@@ -227,7 +253,7 @@ describe("1.159.0: a folha do MemorIA enche o cartão", () => {
     // o _mosaico mede com as 6 linhas e enche depois de esticar
     const app = ler("frontend/src/cronologia-app.js");
     assert.match(app, /g\.classList\.remove\("mosaico"\);\s+this\._memoEncher\(false\);/);
-    assert.match(app, /if \(trecho\.length\) fim\(trecho\);\s+this\._memoEncher\(true\);/);
+    assert.match(app, /trechos\.forEach\(fim\);\s+this\._memoEncher\(true\);/);
   });
 });
 

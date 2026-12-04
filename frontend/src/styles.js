@@ -3661,8 +3661,12 @@ export const extraStyles = css`
     .now-grade > * {
       min-width: 0;
     }
+    /* 1.160.3 (o dono, com o vão ao lado dos Remédios de hoje, antes da Rotina da casa: "o card de tarefas caberia
+       tranquilamente ali, pq não foi?"): o dense põe no vão antes de um cartão na largura toda o primeiro dos seguintes
+       que cabe nele */
     .now-grade.mosaico {
       grid-auto-rows: 2px;
+      grid-auto-flow: row dense;
       row-gap: 0;
       align-items: stretch;
     }

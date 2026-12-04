@@ -593,14 +593,16 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         if (n > 0 && !cards[i].classList.contains("fechada")) cards[i].style.setProperty("--mos", span[i] + n);
       });
     };
-    let trecho = [];
-    cards.forEach((c, i) => {
-      if (c.getBoundingClientRect().width > larg * 0.75) {
-        if (trecho.length) fim(trecho);
-        trecho = [];
-      } else trecho.push(i);
+    // 1.160.3: os trechos pela posição na tela (o dense leva um cartão de depois para o vão de antes do largo)
+    const caixas = cards.map((c) => c.getBoundingClientRect());
+    const largos = caixas.filter((r) => r.width > larg * 0.75).map((r) => r.top);
+    const trechos = new Map();
+    caixas.forEach((r, i) => {
+      if (r.width > larg * 0.75) return;
+      const t = largos.filter((y) => y <= r.top).length;
+      trechos.set(t, [...(trechos.get(t) || []), i]);
     });
-    if (trecho.length) fim(trecho);
+    trechos.forEach(fim);
     this._memoEncher(true);
   }
 

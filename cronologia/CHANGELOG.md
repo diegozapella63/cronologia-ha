@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.160.3
+
+- No computador, no Agora, um cartão que cabe no espaço vazio ao lado de outro (como as Tarefas ao lado dos Remédios de hoje, antes da Rotina da casa) vai para lá, em vez de ficar no fim.
+
 ## 1.160.2
 
 - No computador, os botões do alto (Conversar, Falar, Adicionar) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho. O texto do **Adicionar** voltou a ficar branco no laranja.
