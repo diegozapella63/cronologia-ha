@@ -132,6 +132,23 @@ describe("Qualquer hora", () => {
     assert.doesNotMatch(render(app._renderMonth()).html, /Procurar neste dia/);
   });
 
+  // 1.161.0 (o dono: "não tá mostrando titulo aqui de calendários"; "procurar deve estar acima do hoje, igual o modo lista")
+  it("1.161.0: Calendário has the title of every screen, the month below it; the Procurar of Mês sits above the day card", async () => {
+    const app = await abrir();
+    app._cursor = new Date();
+    app._mode = "mes";
+    const h = render(app._renderCalendar()).html;
+    assert.match(h, /<h1 class="page-title"><span class="mais-ic page-ic"[^>]*><svg[\s\S]*?<\/svg><\/span>Calendário<\/h1>/, "the title with its icon");
+    assert.match(h, /<header class="brand-head">/, "the top of every screen");
+    assert.match(h, /<h2 class="cal-mes">[A-ZÇ][a-zç]+/, "the month below, smaller");
+    assert.doesNotMatch(h, /class="cal-title"/, "not the class of the date picker (calendar.js), that centers it");
+    for (let i = 0; i < 50 && !/day-busca/.test(render(app._renderMonth()).html); i++) await espera(20);
+    const m = render(app._renderMonth()).html;
+    const busca = m.indexOf('class="day-busca"'), cartao = m.indexOf('class="panel agenda day-panel"');
+    assert.ok(busca > 0 && cartao > busca, `the Procurar before the day card (${busca}, ${cartao})`);
+    assert.doesNotMatch(m.slice(cartao), /Procurar neste dia/, "and not inside it");
+  });
+
   it("a day far away has nothing without a time", async () => {
     const app = await abrir();
     const longe = new Date();

@@ -69,9 +69,9 @@ async def main():
         check(await view() == "calendar", "and to Calendário")
         # in the month grid the swipe still changes the month
         await a.locator(".seg button", has_text="Mês").click(); await pg.wait_for_timeout(500)
-        t1 = await a.locator(".page-title").first.inner_text()
+        t1 = await a.locator(".cal-mes").first.inner_text()
         await swipe(pg, H, ".month .cells", 300, 400, 110, 400)
-        t2 = await a.locator(".page-title").first.inner_text()
+        t2 = await a.locator(".cal-mes").first.inner_text()
         check(await view() == "calendar" and t1 != t2, f"in the month: the next month, same tab ({t1} -> {t2})")
         await swipe(pg, H, "main .page", 110, 120, 300, 120)
         check(await view() == "now", "to the right from Calendário: Agora")

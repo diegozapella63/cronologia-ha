@@ -743,15 +743,23 @@ export const calStyles = css`
   }
   .cal-top {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 8px;
     margin: 2px 0 12px 2px;
   }
-  .cal-title {
+  .cal-mes-box {
     min-width: 0;
   }
-  .cal-title .page-title {
+  /* 1.161.0: o mês embaixo do título Calendário, menor */
+  .cal-mes {
+    font-family: var(--rv-display);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin: 0;
+  }
+  .cal-mes-box .cal-mes {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2398,11 +2406,11 @@ export const calStyles = css`
     height: 16px;
     color: var(--rv-accent-ink);
   }
-  /* 1.159.0: o Procurar da lista do dia, no Mês */
-  .day-panel > .day-busca {
-    padding: 0 0 8px;
+  /* 1.159.0: o Procurar da lista do dia, no Mês; 1.161.0: em cima do cartão do dia, como o da Lista */
+  .day-busca {
+    margin: 0 0 12px;
   }
-  .day-panel > .day-busca .busca-rapida {
+  .day-busca .busca-rapida {
     margin: 0;
   }
   .cell.away:not(.sel) b {

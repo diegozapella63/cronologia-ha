@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.161.0
+
+- O Calendário tem o título no alto, com o ícone, como as outras telas. O mês (ou a semana, o dia) fica logo abaixo, menor, com as setas.
+- No Mês, o Procurar fica em cima do cartão do dia, como na Lista.
+
 ## 1.160.3
 
 - No computador, no Agora, um cartão que cabe no espaço vazio ao lado de outro (como as Tarefas ao lado dos Remédios de hoje, antes da Rotina da casa) vai para lá, em vez de ficar no fim.

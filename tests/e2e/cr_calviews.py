@@ -31,7 +31,7 @@ async def main():
         A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto(URL); await A.wait_for_timeout(1500)
         a = A.locator("cronologia-app"); sheet = a.locator(".sheet")
-        title = lambda: a.locator(".page-title").first.inner_text()
+        title = lambda: a.locator(".cal-mes").first.inner_text()  # 1.161.0: the month below the title Calendário
         mode = lambda m: a.locator(".seg.compact button", has_text=re.compile(r"^\s*" + m + r"\s*$"))
         nav = lambda which: a.locator(f".cal-nav .icon-btn[aria-label='{which}']")
         hoje = a.locator(".cal-tools .pick", has_text="Hoje")
@@ -39,6 +39,7 @@ async def main():
 
         # Mês: the grid from Monday (the default, the same as the placar), a tap on a day lists it, the arrows change the month, Hoje comes back
         await mode("Mês").click(); await A.wait_for_timeout(700)
+        check((await a.locator("h1.page-title").first.inner_text()).strip() == "Calendário" and await a.locator("h1.page-title svg").count() >= 1, "1.161.0: the title Calendário, with its icon, like the other screens")
         check(await title() == month_title(today), f"Mês: the month's name ({await title()})")
         check([t.strip() for t in await a.locator(".month .wd span").all_inner_texts()] == ["S", "T", "Q", "Q", "S", "S", "D"], "the week starts on Monday (default, like the placar)")
         first = today.replace(day=1)

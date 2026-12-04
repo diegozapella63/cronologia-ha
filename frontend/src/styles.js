@@ -3643,11 +3643,8 @@ export const extraStyles = css`
     /* 1.132.0 (o PADROES.md, «Tela grande»; o dono: "no resolvia está sem bordas nas configs, o correria está excelente"):
        no computador também, cada seção é um cartão (antes, as seções ficavam soltas na página) */
     /* Calendário: the top line goes across the page, so the actions sit at the top right, above the arrows */
-    .cal-title {
+    .cal-mes-box {
       flex: 1;
-    }
-    .cal-page .head-row {
-      min-height: 56px;
     }
     /* 1.155.0 (o dono: "rotinas deixa em duas colunas, faz os cards se organizarem, igual fizemos na parte das rondas, no
        correria"): os cartões do Agora numa grade de duas colunas, em mosaico (o _mosaico põe a .mosaico e o --mos de cada

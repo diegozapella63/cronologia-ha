@@ -134,7 +134,7 @@ const icon = (name, cls = "") =>
 // 1.82.0 (padrão da família): an icon on every title (of each screen, each window, each option and each field), every
 // section folds with a tap on its heading and each field of choices of a window with a tap on its title (the device
 // keeps the closed ones)
-const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontos e deméritos": "award", Rotinas: "repeat", Mais: "ellipsis", "Calendários": "layers", Avisos: "bell-ring", "Férias": "plane", "Configurações": "sliders-horizontal", Sobre: "info" };
+const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontos e deméritos": "award", Rotinas: "repeat", Mais: "ellipsis", "Calendários": "layers", "Calendário": "calendar-days", Avisos: "bell-ring", "Férias": "plane", "Configurações": "sliders-horizontal", Sobre: "info" };
 /** The icon of a window, by its title. */
 export const sheetIc = (t = "") =>
   /^Apagar/.test(t) ? "trash" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
@@ -3408,11 +3408,13 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     else if (mode === "lista") body = this._renderList();
     else body = this._renderMonth();
     const isToday = mode === "mes" ? cur.getMonth() === now.getMonth() && cur.getFullYear() === now.getFullYear() && sameDay(cur, now) : sameDay(cur, now);
+    // 1.161.0 (o dono: "não tá mostrando titulo aqui de calendários"): o alto de toda tela (_renderHead) com o título
+    // Calendário e o ícone; o mês (ou a semana, o dia) fica embaixo, menor, com as setas
     return html`<section class="page cal-page">
-      <div class="head-row"><p class="eyebrow">${this._marca("brand")}${this._userName() ? html`<span class="sep"> · </span>Olá, ${this._userName()}` : ""}</p>${this._renderChatBtn()}${this._renderMicBtn()}${this._renderTopActs()}</div>
+      ${this._renderHead("Calendário", null)}
       <div class="cal-top">
-        <div class="cal-title">
-          <h1 class="page-title">${title}</h1>
+        <div class="cal-mes-box">
+          <h2 class="cal-mes">${title}</h2>
         </div>
         <div class="cal-nav">
           <button class="icon-btn" aria-label="Anterior" @click=${() => {
@@ -3477,13 +3479,14 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
           })}
         </div>
       </div>
+      ${'' /* 1.161.0 (o dono: "procurar deve estar acima do hoje, igual o modo lista"): fora do cartão do dia, em cima dele */}
+      ${dayAll.length ? html`<div class="day-busca">${this._buscaCampo("mesdia", "Procurar neste dia", !dayEvents.length, "Nada com isso.")}</div>` : nothing}
       <div class="panel agenda day-panel">
         <div class="day-title ${sameDay(cur, now) ? "today" : ""}">
           <span class="dh-cal" aria-hidden="true"><small>${WEEKDAYS_SHORT[cur.getDay()].slice(0, 3)}</small><b>${cur.getDate()}</b></span>
           <span class="dt-label">${dayLabel(cur, now)}</span>
           <button class="text-btn" @click=${() => this._openForm({ date: cur })}>${icon("plus")}Evento</button>
         </div>
-        ${dayAll.length ? html`<div class="day-busca">${this._buscaCampo("mesdia", "Procurar neste dia", !dayEvents.length, "Nada com isso.")}</div>` : nothing}
         ${dayEvents.length ? html`<div class="mes-linhas">${this._renderDayRows(dayEvents, cur, { grupos: true })}</div>` : dayAll.length ? nothing : html`<p class="empty-line">${this._store.loading(gridStart, gridEnd) ? "Carregando…" : "Nada marcado."}</p>`}
       </div>
     `;
