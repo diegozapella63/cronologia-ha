@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.169.0
+
+- **Equipamento com Ver mais**: na escolha do equipamento, a lista mostra os 10 primeiros e o **Ver mais** traz o resto. Antes vinham todos de uma vez, e a janela ficava comprida.
+
 ## 1.168.0
 
 - O **Trazer de mensagem ou foto** agora aparece no Novo de todos os tipos: Tarefa, Remédio, Conta, Rotina e Manutenção,

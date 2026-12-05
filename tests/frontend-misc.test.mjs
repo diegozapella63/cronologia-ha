@@ -355,12 +355,17 @@ describe("equip-picker: renderEquipPicker (with a tiny fake of lit)", () => {
     assert.match(out, /Split<\/b><small>Quarto<\/small>/);
     assert.match(out, /placeholder=/);
   });
-  it("1.136.0 (PADROES.md: the whole list at once): all of them, no Mostrar mais", () => {
+  it("1.169.0 (the owner: 'deixar uns 10 e o resto com ver mais'): up to 10 all of them; more, the first 10 and Ver mais (N)", () => {
     const out = render({ query: "a" });
     const total = searchEquips(ITEMS, { query: "a" }).others.length;
-    assert.ok(total > 6);
-    assert.doesNotMatch(out, /Mostrar mais/);
+    assert.ok(total > 6 && total <= 10);
+    assert.doesNotMatch(out, /Ver mais/);
     assert.equal((out.match(/class="eq-row"/g) || []).length, total);
+    const many = Array.from({ length: 23 }, (_, i) => ({ id: `e${i}`, nome: `Equip ${i}`, zona: "", roomId: "a", roomName: "Área" }));
+    const big = render({ items: many, query: "equip" });
+    assert.equal((big.match(/class="eq-row"/g) || []).length, 10);
+    assert.match(big, /Ver mais \(13\)/);
+    assert.equal((render({ items: many, query: "equip", more: true }).match(/class="eq-row"/g) || []).length, 23);
   });
   it("hints: choose a room or search; nothing in the room; nothing found", () => {
     assert.match(render({}), /Escolha o cômodo ou busque entre 7 equipamentos\./);

@@ -6,6 +6,9 @@
 //
 // items: [{id, nome, zona, roomId, roomName}]
 
+/** How many show before the "Ver mais". */
+export const EQ_VISIVEIS = 10;
+
 const MARKS = /[̀-ͯ]/g;
 const foldChar = (c) => c.normalize("NFD").replace(MARKS, "").toLowerCase() || c.toLowerCase();
 const fold = (s) => [...String(s || "")].map(foldChar).join("");
@@ -53,7 +56,7 @@ function marked(html, text, query) {
 
 /**
  * The picker. lit: {html, nothing}; icon(name); room/roomName: the room chosen in the form (or null);
- * query, more: the search and "Mostrar mais"; onQuery, onMore.
+ * query, more: the search and "Ver mais" (the first EQ_VISIVEIS, then all); onQuery, onMore (without it, all).
  * One item: value is its id (or null); onPick(id|null).
  * Several: value is a list of ids; onPick(id) adds one, onRemove(id) takes it out; with some chosen,
  * the search opens with "Outro equipamento" (adding: open; onAdd() opens it). bens: the items are bens ("Outro bem").
@@ -80,14 +83,15 @@ export function renderEquipPicker({ lit, icon, items, room = null, roomName = ""
 
   function search(items, autofocus) {
   const { inRoom, others } = searchEquips(items, { room, query });
-  // PADROES.md: a lista inteira de uma vez, nada de Mostrar mais (more e onMore ficam para quem ainda manda)
-  const limit = Infinity;
+  // o dono: "deixar uns 10 e o resto com 'ver mais'" (PADROES.md, a exceção do Equipamento); sem o onMore, todos
+  const limit = more || !onMore ? Infinity : EQ_VISIVEIS;
   const row = (i, showRoom) => html`<button type="button" class="eq-row" data-resultado @click=${() => onPick(i.id)}>
     <span class="eq-ic">${icon("package")}</span>
     <span class="eq-tx"><b>${marked(html, i.nome, query)}</b>${[i.zona, showRoom ? i.roomName : ""].filter(Boolean).length ? html`<small>${[i.zona, showRoom ? i.roomName : ""].filter(Boolean).join(" · ")}</small>` : nothing}</span>
   </button>`;
   const shownIn = inRoom.slice(0, limit);
   const shownOut = others.slice(0, Math.max(0, limit - shownIn.length));
+  const resto = inRoom.length + others.length - shownIn.length - shownOut.length;
   let hint = nothing;
   if (!query && !room) hint = html`<p class="eq-hint">Escolha o cômodo ou busque entre ${items.length} ${items.length === 1 ? "equipamento" : "equipamentos"}.</p>`;
   else if (!query && room && !inRoom.length) hint = html`<p class="eq-hint">${bens ? "Nenhum bem no InventarIA." : `Nenhum equipamento em ${roomName}. Busque nos outros cômodos.`}</p>`;
@@ -98,6 +102,7 @@ export function renderEquipPicker({ lit, icon, items, room = null, roomName = ""
     ${shownIn.length ? html`<div class="eq-list">${shownIn.map((i) => row(i, false))}</div>` : nothing}
     ${shownOut.length ? html`${room ? html`<div class="eq-head">Em outros cômodos</div>` : nothing}<div class="eq-list">${shownOut.map((i) => row(i, true))}</div>` : nothing}
     </div>
+    ${resto > 0 ? html`<button type="button" class="eq-more eq-ver" @click=${() => onMore()}>${icon("chevron-down")}Ver mais (${resto})</button>` : nothing}
     ${hint}
   </div>`;
   }

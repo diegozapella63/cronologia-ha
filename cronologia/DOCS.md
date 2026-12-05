@@ -177,7 +177,7 @@ Para o que se faz de tempos em tempos e conta **a partir da última vez** (troca
 
 A **Rotina da casa** também pode ter um **Cômodo** ("Arrumar a cama" no Quarto), que aparece como etiqueta em Mais › Rotinas e vai para a tarefa no ResolvIA. Sem equipamento, a rotina, a manutenção e o **Adicionar › Tarefa** deixam marcar vários cômodos; **Todos**, logo depois de **Nenhum**, marca a casa inteira ("Passar pano" em todos os cômodos) e, tocado de novo, desmarca. Com todos marcados, a etiqueta é uma só: **Todos os cômodos**; com mais de um (mas não todos), **Vários cômodos**, e com mais de um equipamento, **Vários equipamentos**. Quais são, abrindo o item.
 
-Com os cômodos e equipamentos do InventarIA ligados no ResolvIA, a manutenção pode ter **vários equipamentos** (**Outro equipamento**): o cômodo vem deles e fica bloqueado. No evento ficam `Equipamentos: Ar-condicionado; Geladeira` e `Cômodos: Quarto; Cozinha`, e a tarefa no ResolvIA leva todos.
+Com os cômodos e equipamentos do InventarIA ligados no ResolvIA, a manutenção pode ter **vários equipamentos** (**Outro equipamento**): o cômodo vem deles e fica bloqueado. A lista dos equipamentos mostra os 10 primeiros, e o **Ver mais** traz o resto (1.169.0). No evento ficam `Equipamentos: Ar-condicionado; Geladeira` e `Cômodos: Quarto; Cozinha`, e a tarefa no ResolvIA leva todos.
 
 **Nenhum, Casa ou Bens** (com o ResolvIA 2.62.0 e a área **Bens** do InventarIA: casa, terreno, carro): antes dos cômodos, a tarefa, a manutenção e a rotina perguntam onde. **Nenhum** (onde começa) não mostra cômodo nem equipamento; **Casa** mostra os cômodos da casa e os equipamentos dela; **Bens** mostra os bens (**Bem**), sem cômodo para escolher. O Bens não aparece como um cômodo da lista, nem no **Todos**.
 
