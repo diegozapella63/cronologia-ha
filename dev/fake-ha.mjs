@@ -153,6 +153,9 @@ function fakeAI(msg) {
   if (files.length && d.entity_id === "ai_task.ollama_ai_task") fail("home_assistant_error", "This entity does not support attachments");
   console.log("fake AI call", JSON.stringify({ entity_id: d.entity_id, files }));
   const text = ((d.instructions || "").split('"""')[1] || "").trim();
+  // 1.168.0: «CronologIA: ler conta» (o Trazer de mensagem ou foto do Novo de um tipo): um item só
+  const tipo = (/^CronologIA: ler (tarefa|remedio|conta|rotina|manutencao)$/.exec(d.task_name || "") || [])[1];
+  if (tipo) return { context: { id: "ctx" }, response: { conversation_id: "c1", data: JSON.stringify({ item: model.aiItem({ tipo, text }) }) } };
   const events = model.aiEvents({ photos: files.length > 0, text });
   // No "structure": Home Assistant gives back the text, here with a code fence like real models do.
   return { context: { id: "ctx" }, response: { conversation_id: "c1", data: "```json\n" + JSON.stringify({ events }) + "\n```" } };

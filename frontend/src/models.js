@@ -1661,6 +1661,7 @@ export const ModelsMixin = (Base) =>
       return html`
         ${this._sheetHead(f.mode === "add" ? "Adicionar" : `Editar ${ui.label.toLowerCase()}`)}
         ${f.mode === "add" ? this._renderModelChips(K) : nothing}
+        ${f.mode === "add" && this._aiOn && this._aiOn() ? this._renderImportTiles() : nothing}
         <label class="field">
           <span class="flabel">${titles[0]}</span>
           <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder=${titles[1]} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>

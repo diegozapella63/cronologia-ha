@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.168.0
+
+- O **Trazer de mensagem ou foto** agora aparece no Novo de todos os tipos: Tarefa, Remédio, Conta, Rotina e Manutenção,
+  além do Evento. Cole a mensagem ou escolha a foto (a receita, o boleto, o manual) e a IA preenche os campos da janela:
+  a dose e os horários do remédio, o valor e o vencimento da conta, o A cada da manutenção. Confira e toque em
+  **Adicionar**.
+
 ## 1.167.1
 
 - O botão verde das janelas diz **Adicionar** quando cria (o compromisso, o remédio, a conta, a rotina, a manutenção, a

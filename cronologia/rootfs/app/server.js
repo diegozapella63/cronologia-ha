@@ -929,13 +929,14 @@ function handleExtract(req, res) {
     if (store.data.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
     const started = Date.now();
     try {
-      const out = await ai.extract({ text: body.text, images: body.images });
-      log.info(`Leitura por IA via ${out.provider}: ${out.events.length} eventos em ${((Date.now() - started) / 1000).toFixed(1)}s`);
+      const out = await ai.extract({ text: body.text, images: body.images, tipo: body.tipo || undefined });
+      const achou = out.events ? `${out.events.length} eventos` : `${out.item ? 1 : 0} ${body.tipo}`;
+      log.info(`Leitura por IA via ${out.provider}: ${achou} em ${((Date.now() - started) / 1000).toFixed(1)}s`);
       sendJson(res, 200, out);
     } catch (err) {
       log.warn(`Leitura por IA falhou: ${err.message}`);
       const setup = ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(err.code);
-      sendJson(res, setup ? 409 : 502, { error: err.message, code: err.code || "failed" });
+      sendJson(res, err.code === "bad_kind" ? 400 : setup ? 409 : 502, { error: err.message, code: err.code || "failed" });
     }
   });
 }

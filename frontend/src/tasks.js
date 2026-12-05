@@ -441,6 +441,7 @@ export const TasksMixin = (Base) =>
       return html`
         ${this._sheetHead("Adicionar")}
         ${this._renderModelChips("tarefa")}
+        ${this._aiOn && this._aiOn() ? this._renderImportTiles() : nothing}
         <label class="field">
           <span class="flabel">Tarefa</span>
           <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder="Ex.: Levar o carro na revisão" @input=${(e) => this._setForm({ title: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveTodoForm())}></textarea>

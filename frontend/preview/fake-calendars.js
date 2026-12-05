@@ -334,6 +334,19 @@ export function createCalendars() {
         { title: "Levar documentos", date: day(nextWeekday(4)), start: "", end: "", end_date: "", location: "", notes: "", repeat: "" },
       ];
     },
+    /** 1.168.0: one item of a kind, as the server cleans it (cleanItem): invented, like the rest of the preview. */
+    aiItem({ tipo, text }) {
+      const day = (n) => ymd(new Date(dayAt(n)));
+      const first = ((text || "").split("\n")[0] || "").trim().slice(0, 60);
+      const itens = {
+        tarefa: { title: first || "Levar o carro na revisão", date: day(3), time: "", notes: "" },
+        remedio: { title: first || "Amoxicilina 500 mg", dose: "1 comprimido", times: ["06:00", "14:00", "22:00"], date: "", days: 7, notes: "Depois de comer" },
+        conta: { title: first || "Conta de luz", value: 187.4, date: day(10), repeat: "monthly", notes: "" },
+        rotina: { title: first || "Regar as plantas", time: "", period: "manha", repeat: "weekly", weekdays: [1, 4], date: "", notes: "" },
+        manutencao: { title: first || "Trocar o filtro de água", every_n: 6, every_unit: "meses", last: day(-30), notes: "Refil modelo X" },
+      };
+      return itens[tipo] || null;
+    },
   };
 }
 

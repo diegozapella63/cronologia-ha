@@ -128,6 +128,124 @@ export function cleanEvents(raw) {
   return out;
 }
 
+/**
+ * 1.168.0 (o dono: "o recurso de trazer de mensagem ou foto deve valer para todos os tipos e não só EVENTO"): o Novo ›
+ * Tarefa, Remédio, Conta, Rotina e Manutenção também leem uma mensagem ou uma foto. A IA devolve um item só, com os campos
+ * da janela daquele tipo, e a tela preenche a janela.
+ */
+export const TIPOS = {
+  tarefa: {
+    nome: "uma tarefa (algo a fazer, com ou sem prazo)",
+    campos: [
+      '- "title": o que fazer, curto (ex.: "Levar o carro na revisão").',
+      '- "date": o prazo, AAAA-MM-DD, ou "" se não houver.',
+      '- "time": o horário do prazo HH:MM (24 h), ou "".',
+      '- "notes": detalhes úteis, curto, ou "".',
+    ],
+    modelo: '{"item":{"title":"","date":"","time":"","notes":""}}',
+  },
+  remedio: {
+    nome: "um remédio a tomar (receita, bula, caixa do remédio ou mensagem do médico)",
+    campos: [
+      '- "title": o nome do remédio com a concentração (ex.: "Amoxicilina 500 mg").',
+      '- "dose": quanto tomar de cada vez (ex.: "1 comprimido", "10 gotas"), ou "".',
+      '- "times": os horários HH:MM (24 h); "de 8 em 8 horas" vira ["06:00","14:00","22:00"], "2 vezes ao dia" vira ["08:00","20:00"]; [] se não estiver escrito.',
+      '- "date": quando começa, AAAA-MM-DD, ou "" (hoje).',
+      '- "days": por quantos dias tomar (ex.: 7), ou 0 se for de uso contínuo ou não estiver escrito.',
+      '- "notes": como tomar (em jejum, depois do almoço), curto, ou "".',
+    ],
+    modelo: '{"item":{"title":"","dose":"","times":[],"date":"","days":0,"notes":""}}',
+  },
+  conta: {
+    nome: "uma conta a pagar (boleto, fatura, cobrança ou mensagem de cobrança)",
+    campos: [
+      '- "title": de que é a conta, curto (ex.: "Conta de luz", "Internet").',
+      '- "value": o valor em reais, número com ponto (ex.: 123.45), ou 0 se não estiver escrito.',
+      '- "date": o vencimento, AAAA-MM-DD, ou "".',
+      '- "repeat": "monthly" se for mensal (luz, água, internet, aluguel), "yearly" se for anual, senão "".',
+      '- "notes": detalhes úteis (código, referência), curto, ou "".',
+    ],
+    modelo: '{"item":{"title":"","value":0,"date":"","repeat":"","notes":""}}',
+  },
+  rotina: {
+    nome: "uma rotina da casa (algo que se repete: regar as plantas, tirar o lixo)",
+    campos: [
+      '- "title": o que fazer, curto (ex.: "Regar as plantas").',
+      '- "time": o horário HH:MM (24 h), ou "" se for a qualquer hora.',
+      '- "period": "manha", "tarde" ou "noite" se estiver escrito a parte do dia e não o horário, senão "".',
+      '- "repeat": "daily" (todo dia), "weekly" (em dias da semana), "monthly" (todo mês) ou "" se não estiver escrito.',
+      '- "weekdays": com "weekly", os dias da semana, de 0 (domingo) a 6 (sábado); senão [].',
+      '- "date": quando começa, AAAA-MM-DD, ou "" (hoje).',
+      '- "notes": detalhes úteis, curto, ou "".',
+    ],
+    modelo: '{"item":{"title":"","time":"","period":"","repeat":"","weekdays":[],"date":"","notes":""}}',
+  },
+  manutencao: {
+    nome: "uma manutenção da casa (trocar o filtro, revisar o ar-condicionado, dedetizar)",
+    campos: [
+      '- "title": o que fazer, curto (ex.: "Trocar o filtro de água").',
+      '- "every_n" e "every_unit": de quanto em quanto tempo ("dias", "semanas", "meses" ou "anos"), ex.: 6 e "meses"; 0 e "" se não estiver escrito.',
+      '- "last": quando foi feita pela última vez, AAAA-MM-DD, ou "".',
+      '- "notes": detalhes úteis (modelo da peça, quem faz), curto, ou "".',
+    ],
+    modelo: '{"item":{"title":"","every_n":0,"every_unit":"","last":"","notes":""}}',
+  },
+};
+
+export function itemInstructions({ tipo, text, images, now = new Date(), tz = "" }) {
+  const t = TIPOS[tipo];
+  const source = images ? (images > 1 ? "estas fotos" : "esta foto") : "a mensagem abaixo";
+  const today = `${WEEKDAYS[now.getDay()]}, ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}, ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  return [
+    `Leia ${source} e encontre ${t.nome} para colocar no app.`,
+    `Hoje é ${today}${tz ? ` (fuso ${tz})` : ""}. Use isso para entender "amanhã", "quinta", "dia 5". Se o ano não estiver escrito, use a próxima ocorrência a partir de hoje.`,
+    "Devolva um item só, o principal, em português do Brasil:",
+    ...t.campos,
+    'Regras: não invente nada; o que não estiver escrito fica vazio. Sem nada assim, devolva {"item":null}.',
+    "Responda somente com JSON válido, sem markdown e sem texto antes ou depois, neste formato:",
+    t.modelo,
+    text ? `\nMensagem:\n"""\n${text.slice(0, 20000)}\n"""` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+const PARTES = ["manha", "tarde", "noite"];
+const UNIDADES = ["dias", "semanas", "meses", "anos"];
+const inteiro = (v, max) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
+};
+
+/** The item the AI read, only with the fields of that kind, each one checked; null without a title. */
+export function cleanItem(raw, tipo) {
+  const parsed = extractJson(raw);
+  let e = parsed && typeof parsed === "object" && !Array.isArray(parsed) && "item" in parsed ? parsed.item : parsed;
+  if (Array.isArray(e)) e = e[0];
+  if (!e || typeof e !== "object" || !TIPOS[tipo]) return null;
+  const title = str(e.title || e.name, 200);
+  if (!title) return null;
+  const notes = str(e.notes || e.description, 2000);
+  if (tipo === "tarefa") return { title, date: normDate(e.date), time: normTime(e.time), notes };
+  if (tipo === "remedio") {
+    const times = [...new Set((Array.isArray(e.times) ? e.times : []).map(normTime).filter(Boolean))].sort().slice(0, 8);
+    return { title, dose: str(e.dose, 120), times, date: normDate(e.date), days: inteiro(e.days, 365), notes };
+  }
+  if (tipo === "conta") {
+    const v = Number(String(e.value ?? "").replace(",", "."));
+    return { title, value: Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0, date: normDate(e.date), repeat: ["monthly", "yearly"].includes(e.repeat) ? e.repeat : "", notes };
+  }
+  if (tipo === "rotina") {
+    const repeat = ["daily", "weekly", "monthly"].includes(e.repeat) ? e.repeat : "";
+    const weekdays = repeat === "weekly" ? [...new Set((Array.isArray(e.weekdays) ? e.weekdays : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
+    const time = normTime(e.time);
+    return { title, time, period: !time && PARTES.includes(e.period) ? e.period : "", repeat, weekdays, date: normDate(e.date), notes };
+  }
+  const n = inteiro(e.every_n, 999);
+  const unit = UNIDADES.includes(e.every_unit) ? e.every_unit : "";
+  return { title, every_n: n && unit ? n : 0, every_unit: n && unit ? unit : "", last: normDate(e.last), notes };
+}
+
 export class AI {
   /**
    * `selected()` returns the entity chosen in the app for conversing and reading text ("" = Home Assistant's default);
@@ -242,19 +360,23 @@ export class AI {
     return out;
   }
 
-  async extract({ text, images }) {
+  /** `tipo` (1.168.0): one item of that kind ({item}) instead of the events ({events}). */
+  async extract({ text, images, tipo }) {
     images = Array.isArray(images) ? images.slice(0, 6) : [];
     text = typeof text === "string" ? text.trim() : "";
-    if (!text && !images.length) return { events: [], provider: null };
+    if (tipo != null && !TIPOS[tipo]) throw coded("bad_kind", "Tipo inválido: use tarefa, remedio, conta, rotina ou manutencao.");
+    if (!text && !images.length) return tipo ? { item: null, provider: null } : { events: [], provider: null };
     if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
     const entity = await this.resolve(images.length > 0);
     if (images.length && !this.mediaWritable()) throw coded("no_media", "A pasta media do Home Assistant não está disponível para o app.");
-    const prompt = soMaterial(instructions({ text, images: images.length, now: new Date(), tz: process.env.TZ || "" }));
+    const pede = { text, images: images.length, now: new Date(), tz: process.env.TZ || "" };
+    const prompt = soMaterial(tipo ? itemInstructions({ ...pede, tipo }) : instructions(pede));
     const started = Date.now();
     let raw = null;
     let failure = null;
     try {
-      raw = await this._viaHA(entity.id, prompt, images);
+      raw = await this._viaHA(entity.id, prompt, images, tipo);
+      if (tipo) return { item: cleanItem(raw, tipo), provider: entity.name, entity: entity.id };
       return { events: cleanEvents(raw), provider: entity.name, entity: entity.id };
     } catch (err) {
       failure = err;
@@ -317,7 +439,7 @@ export class AI {
     }
   }
 
-  async _viaHA(entityId, prompt, images) {
+  async _viaHA(entityId, prompt, images, tipo = null) {
     const files = [];
     try {
       const attachments = [];
@@ -330,7 +452,7 @@ export class AI {
         attachments.push({ media_content_id: `media-source://media_source/local/${TMP_REL}/${name}`, media_content_type: img.mime || "image/jpeg" });
       }
       // No "structure": the answer comes as JSON text, like in the other apps.
-      const data = { task_name: "CronologIA: ler eventos", instructions: soMaterial(prompt), entity_id: entityId };
+      const data = { task_name: tipo ? `CronologIA: ler ${tipo}` : "CronologIA: ler eventos", instructions: soMaterial(prompt), entity_id: entityId };
       if (attachments.length) data.attachments = attachments;
       const res = await this.ha.send(
         { type: "call_service", domain: "ai_task", service: "generate_data", service_data: data, return_response: true },

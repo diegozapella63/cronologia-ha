@@ -592,8 +592,9 @@ export class MockApi {
     return { text: "Dentista quinta às 15 horas na Clínica Sorriso", engine: "stt.home_assistant_cloud" };
   }
 
-  async extract({ text, images }) {
+  async extract({ text, images, tipo }) {
     await wait(1100);
+    if (tipo) return { provider: "Google AI Task", item: this.model.aiItem({ tipo, text }) };
     return { provider: "Google AI Task", events: this.model.aiEvents({ photos: !!(images && images.length), text }) };
   }
 }

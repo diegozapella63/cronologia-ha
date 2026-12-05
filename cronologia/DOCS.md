@@ -418,6 +418,12 @@ No botão **Adicionar**:
 
 Você revisa título, data e horário de cada evento e escolhe o calendário antes de adicionar.
 
+No Novo de uma **Tarefa**, um **Remédio**, uma **Conta**, uma **Rotina** ou uma **Manutenção**, o mesmo **Trazer de
+mensagem ou foto** lê um item daquele tipo e preenche a janela: o prazo da tarefa; a dose, os horários e por quantos
+dias do remédio (da receita ou da caixa); o valor, o vencimento e se repete da conta (do boleto); o horário ou a parte do
+dia e os dias da rotina; o A cada e a última vez da manutenção. O que a mensagem não diz fica como estava. Confira e
+toque em **Adicionar**. Sem nada daquele tipo na mensagem, o aviso diz e o texto fica para você mudar.
+
 ### IA
 
 **Usar IA** (em **Mais › Configurações › Integrações › IA**) liga ou desliga tudo o que usa IA. Ligada, dá para escolher uma IA do Home Assistant **Para conversar** (a Conversa, o Falar e as mensagens coladas) e outra **Para ler fotos e PDFs** (Escolher fotos ou PDF, Digitalizar com IA e a Conversa com uma foto ou um PDF; começa **Igual à de conversar**). Assim uma IA mais barata, como o Claude Haiku, responde as perguntas, e uma mais caprichada, como o Claude Sonnet, lê as fotos. No Home Assistant, cada uma é uma tarefa de IA da integração (por exemplo, Anthropic › Adicionar tarefa de IA), com o seu modelo. Desligada, somem do **Adicionar** o **Colar mensagem**, o **Escolher fotos ou PDF** e o **Digitalizar com IA**, e o app não chama a IA. O **arquivo .ics** continua em **Mais › Configurações › Dados**. Começa ligada.

@@ -275,6 +275,17 @@ describe("Ler com IA", () => {
     assert.equal(u.hoje.chamadas, 1);
     assert.equal(u.hoje.tipos.mensagem, 1);
   });
+  it("1.168.0: com o tipo, um item daquele tipo; um tipo de fora é 400", async () => {
+    const res = await post("/api/extract", JSON.stringify({ text: "Internet da casa\nvence dia 10", tipo: "conta" }));
+    assert.equal(res.status, 200);
+    const out = await res.json();
+    assert.equal(out.events, undefined);
+    assert.deepEqual([out.item.title, out.item.value, out.item.repeat], ["Internet da casa", 187.4, "monthly"]);
+    await waitFor(() => stack.app.lines.some((l) => /Leitura por IA via .*: 1 conta em/.test(l)), { what: "the log line" });
+    const bad = await post("/api/extract", JSON.stringify({ text: "x", tipo: "evento" }));
+    assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).code, "bad_kind");
+  });
   it("photos go through the media folder and come back as events", async () => {
     const img = Buffer.from("not really a jpeg").toString("base64");
     const res = await post("/api/extract", JSON.stringify({ images: [{ data: img, mime: "image/jpeg" }] }));

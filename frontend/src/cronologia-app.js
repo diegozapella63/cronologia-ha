@@ -38,6 +38,7 @@ import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório r
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
+import { TIPOS_LIDOS, camposLidos } from "./lidos.js";
 import {
   PALETTE,
   colorById,
@@ -1362,8 +1363,32 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
    *  eventos só abre por cima dele com a foto escolhida (desistiu: fica o evento, sem a tela do meio). */
   _importDaqui(troca = false) {
     const f = this._form;
-    if (this._sheet === "form" && f && f.mode === "add") return this._openImport("pick", {}, true, troca);
+    if (this._sheet === "form" && f && f.mode === "add") return this._openImport("pick", { tipo: this._importTipo() }, true, troca);
     return this._openImport("pick");
+  }
+
+  /** 1.168.0: o tipo do Novo aberto (tarefa, remédio, conta, rotina, manutenção), ou null no evento: a IA lê um item dele. */
+  _importTipo() {
+    const f = this._form;
+    return this._sheet === "form" && f && f.mode === "add" && TIPOS_LIDOS[f.kind] ? f.kind : null;
+  }
+
+  /** 1.168.0: o item que a IA leu preenche o Novo de baixo (só o que veio; o resto fica como estava). */
+  _voltarAoPai(ch = {}) {
+    const pai = this._parentSheet;
+    if (!pai) return;
+    const over = !this._janela && !!(history.state && history.state.rvOver);
+    this._importToken = 0;
+    this._releaseImages();
+    this._stopVoice();
+    this._parentSheet = null;
+    this._sheet = pai.sheet;
+    this._form = { ...pai.form, ...ch };
+    this._guarda = pai.guarda;
+    this._falta = null;
+    if (this._janela) return this.requestUpdate();
+    if (over) this._overPop = true;
+    history.go(over ? -2 : -1);
   }
 
   /** 1.167.0: o Voltar com a janela do ResolvIA pronta devolve a entrada dela e pede o fechar a ela (que pode perguntar). */
@@ -1763,7 +1788,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   /** sub: aberta de dentro do Novo › Evento (o Voltar, o X e a seta voltam para ele; 1.137.2). */
   _openImport(start = "pick", extra = {}, sub = false, troca = false) {
     const target = this._defaultCal();
-    if (!target) {
+    if (!target && !extra.tipo) {
       this._openSheet("nocal", {});
       return Promise.resolve();
     }
@@ -2009,8 +2034,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const live = () => token === this._importToken && this._sheet === "import";
     const keep = appending ? this._form.items || [] : [];
     try {
-      const res = await this.api.extract({ text, images: images ? images.map(({ data, mime }) => ({ data, mime })) : undefined });
+      const tipo = this._form.tipo || null;
+      const res = await this.api.extract({ text, images: images ? images.map(({ data, mime }) => ({ data, mime })) : undefined, ...(tipo ? { tipo } : {}) });
       if (!live()) return;
+      if (tipo) return this._preencheLido(tipo, res.item, !!text);
       const found = res.events || [];
       if (!found.length) {
         const msg = text ? "Não encontrei eventos com data nessa mensagem." : "Não encontrei eventos com data nessa foto. Tente mais de perto e com boa luz.";
@@ -2022,6 +2049,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       this._setForm({ step: "review", items: [...keep, ...found.map((e) => ({ ...e, on: true }))], provider: res.provider || null, note: null, error: null });
     } catch (err) {
       if (!live()) return;
+      if (this._form.tipo && !text) return this._voltarAoPai(), this._showToast(err.message || "Algo deu errado");
       if (appending) this._setForm({ step: "review", note: err.message || "Algo deu errado" });
       else this._setForm({ step: text ? "text" : "pick", error: err.message || "Algo deu errado" });
     }
@@ -2034,7 +2062,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       this._setForm({ error: "Para ler mensagens, configure uma IA no Home Assistant (veja em Mais › Configurações › Integrações)." });
       return;
     }
-    this._setForm({ step: "loading", error: null, note: null, prevStep: "text", loadingText: "Procurando eventos com IA…" });
+    this._setForm({ step: "loading", error: null, note: null, prevStep: "text", loadingText: this._form.tipo ? "Lendo a mensagem com IA…" : "Procurando eventos com IA…" });
     this._runExtract({ text });
   }
 
@@ -3943,11 +3971,24 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   }
 
+  /** 1.168.0: o que a IA leu (cleanItem no lib/ai.js) vira os campos do Novo daquele tipo; sem nada, o aviso diz o que faltou. */
+  _preencheLido(tipo, item, deTexto) {
+    if (!item) {
+      const msg = `Não encontrei ${TIPOS_LIDOS[tipo]} ${deTexto ? "nessa mensagem" : "nessa foto. Tente mais de perto e com boa luz"}.`;
+      if (deTexto) return this._setForm({ step: "text", error: msg });
+      this._voltarAoPai();
+      return this._showToast(msg);
+    }
+    this._haptic("success");
+    this._voltarAoPai(camposLidos(tipo, item, this._parentSheet.form));
+    this._showToast("Preenchido pela IA: confira e toque em Adicionar");
+  }
+
   /** Novo › Evento: Colar mensagem / Escolher fotos / Digitalizar com IA, dashed tiles like the InventarIA and the ResolvIA. */
   _renderImportTiles() {
     const ai = this._ai || {};
     const camOk = this._camOk();
-    const tile = (start, ic, text, off = false, note = "") => html`<button type="button" class="imp-tile ${note ? "no-cam" : ""}" ?disabled=${off} @click=${() => (start === "photos" ? this._pickFiles("photos") : start === "scan" ? this._openCamera() : this._openImport(start, {}, true))}>${icon(ic)}<span>${text}</span>${note ? html`<small>${note}</small>` : nothing}</button>`;
+    const tile = (start, ic, text, off = false, note = "") => html`<button type="button" class="imp-tile ${note ? "no-cam" : ""}" ?disabled=${off} @click=${() => (start === "photos" ? this._pickFiles("photos") : start === "scan" ? this._openCamera() : this._openImport(start, { tipo: this._importTipo() }, true))}>${icon(ic)}<span>${text}</span>${note ? html`<small>${note}</small>` : nothing}</button>`;
     return html`<div class="field imp-field">
         <span class="flabel">Trazer de mensagem ou foto</span>
         <div class="imp-tiles">
@@ -4398,7 +4439,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         ${error} ${!ai.ready ? aiHint : nothing}
         <div class="sheet-actions">
           ${this._clipOk() ? html`<button class="btn outline" @click=${() => this._pasteClipboard()}>${icon("clipboard-paste")}Colar</button>` : nothing}
-          <button class="btn primary" ?disabled=${!(f.text || "").trim() || !ai.ready} @click=${() => this._readText()}>${icon("sparkles")}Encontrar eventos</button>
+          <button class="btn primary" ?disabled=${!(f.text || "").trim() || !ai.ready} @click=${() => this._readText()}>${icon("sparkles")}${f.tipo ? "Ler a mensagem" : "Encontrar eventos"}</button>
         </div>
         
       `;
