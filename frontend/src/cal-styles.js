@@ -4578,6 +4578,28 @@ export const calStyles = css`
   .panel.dobra.fechada > .mais-head {
     padding-bottom: 16px;
   }
+  /* 1.165.2 (o dono: "A borda de baixo o espaçamento dos cards está fora do padrão, menor que a borda de cima"; "coloca como
+     padrão isso e revisa todos os apps"; o PADROES.md, «Seções e ícones»): fechado, o mesmo respiro embaixo do título que em
+     cima (o do cartão mais o do título) */
+  .panel.dobra.fechada > .bills-head,
+  .panel.dobra.fechada > .meds-head {
+    padding-bottom: 10px;
+  }
+  .panel.dobra.fechada > .chores-head {
+    padding-bottom: 12px;
+  }
+  .panel.agenda.dobra.fechada > .fold-head {
+    padding-bottom: 8px;
+  }
+  .panel.cat-sec.dobra.fechada > .fold-head {
+    padding-bottom: 4px;
+  }
+  .panel.chores.dobra.fechada > .mais-head {
+    padding-bottom: 12px;
+  }
+  .panel.alto-lista > .agrupar.fechado:first-child {
+    margin-top: 0;
+  }
   .panel.dobra > .fold-head:focus-visible,
   .sheet .field.dobravel > .flabel:focus-visible,
   .sheet .field.dobravel > .flabel-row:focus-visible {

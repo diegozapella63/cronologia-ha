@@ -982,7 +982,6 @@ export const ModelsMixin = (Base) =>
             </div>`
           : nothing}
         <div class="sheet-actions two">
-          <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
           <button class="btn primary" ?disabled=${!muda || f.saving} @click=${() => this._cselSave()}>${icon("check")}${f.saving ? "Salvando…" : "Salvar"}</button>
         </div>`;
     }
@@ -1659,7 +1658,6 @@ export const ModelsMixin = (Base) =>
         ${body}
         ${f.rid ? html`<div class="field-hint">${icon("repeat")}<span>Este item se repete.</span></div>` : nothing}
         <div class="sheet-actions">
-          <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
           <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveKindForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? (toGerencia ? "Criar no GerencIA" : `Criar ${ui.label.toLowerCase()}`) : "Salvar"}</button>
         </div>`;
     }

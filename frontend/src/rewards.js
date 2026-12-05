@@ -610,7 +610,6 @@ export const RewardsMixin = (Base) =>
               )}
               <span class="field-hint">${icon("info")}<span>Quem vencer ganha o seu prêmio. Empate: ninguém leva.</span></span>`}
         <div class="sheet-actions">
-          <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
           <button class="btn primary" @click=${() => this._savePrize()}>${icon("check")}Salvar</button>
         </div>`;
     }
@@ -879,7 +878,7 @@ export const RewardsMixin = (Base) =>
             : nothing}
         </div>
         <div class="sheet-actions">
-          ${f.mode === "edit" ? html`<button class="btn danger" @click=${() => this._deleteDemerit()} aria-label="Apagar" title="Apagar">${icon("trash")}</button>` : html`<button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>`}
+          ${f.mode === "edit" ? html`<button class="btn danger" @click=${() => this._deleteDemerit()} aria-label="Apagar" title="Apagar">${icon("trash")}</button>` : nothing}
           <button class="btn primary" ?disabled=${!(f.title || "").trim() || !(n > 0)} @click=${() => this._saveDemeritForm()}>${icon(f.mode === "edit" ? "check" : "plus")}${f.mode === "edit" ? "Salvar" : "Criar"}</button>
         </div>`;
     }
@@ -911,7 +910,6 @@ export const RewardsMixin = (Base) =>
           </div>
         </div>
         <div class="sheet-actions">
-          <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
           <button class="btn primary" ?disabled=${!f.who || !(f.title || "").trim() || !Number(f.points)} @click=${() => this._saveExtra()}>${icon("trophy")}Dar ${Number(f.points) || 0} pontos</button>
         </div>`;
     }

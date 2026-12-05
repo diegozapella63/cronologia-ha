@@ -8,7 +8,8 @@ import { foldText, mirrorLists } from "../../cronologia/rootfs/app/lib/kinds.js"
 import { renderEquipPicker } from "./equip-picker.js";
 import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
-import { offFold } from "./offfold.js";
+import { offFold } from "./offfold.js";
+
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 
 const TF = { CREATE: 1, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
@@ -404,7 +405,6 @@ export const TasksMixin = (Base) =>
         ${this._renderRoomEquipFields(f, { multiRoom: true })}
         ${canNotes && this._app("event_details", false) === true ? html`<div class="field fold-txt"><span class="flabel">Notas${(f.notes || "").trim() ? html`<span class="fl-val">· ${clip(f.notes.trim().split("\n")[0], 40)}</span>` : nothing}</span><textarea rows="2" aria-label="Notas" .value=${f.notes} placeholder="Detalhes, links" @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>` : nothing}
         <div class="sheet-actions">
-          <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
           <button class="btn primary" ?disabled=${f.saving || !l} @click=${() => this._saveTodoForm()}>${icon("plus")}${f.saving ? "Salvando…" : "Criar tarefa"}</button>
         </div>`;
     }
