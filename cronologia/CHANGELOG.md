@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.165.0
+
+- Na Tela cheia, dentro do CorrerIA 1.97.0, cada quadro pronto aparece com o desenho dele: os números grandes em quadrinhos (Saldo e mês, Internet, Combustível), as barras (Gastos do mês, Energia), um ponto por aparelho (Luzes, Fechaduras), a hora com a linha do dia (Agenda, Despertadores), a lista com a faixa do prazo (Tarefas, Contas) e as capas (Continuar assistindo, Quero jogar). É o mesmo desenho dos Gráficos do CorrerIA.
+- Nos números, a letra acompanha o número mais comprido: nada fica cortado num bloco estreito.
+
 ## 1.164.0
 
 - Embaixo do título de toda tela, uma linha divisória, como nos outros apps.

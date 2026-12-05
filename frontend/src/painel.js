@@ -12,7 +12,8 @@ import { atSameStart } from "./events.js";
 import { PALETTE, colorById, colorVars, plural, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort, WEEKDAYS_SHORT } from "./util.js";
 import { routineSub, partLeft, placeText } from "./models.js";
 import { TODO_COLOR } from "./tasks.js";
-import { memoKey } from "./memoria-card.js";
+import { memoKey } from "./memoria-card.js";
+
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 
 const icon = (name, cls = "") =>
@@ -310,6 +311,34 @@ export const CARTAO_IC = {
 };
 
 /**
+ * 1.165.0 (o dono, aos desenhos de cada quadro do CorrerIA 1.97.0: "Pode fazer de todos ficou excelente"): the own design of each
+ * ready quadro (estilo proprio, vis): numeros (each value big in a box), barras (how much each one), estado (a dot per device),
+ * agenda (the hour on the left and the line of the day), lista (what to do, with the stripe of the deadline), capas (the films,
+ * the series, the games and the books) and cartoes (the cards of 1.143.0). The same drawing as the Gráficos of the CorrerIA.
+ */
+export const VIS_TIPOS = ["numeros", "barras", "estado", "agenda", "lista", "capas", "cartoes"];
+export const VIS_ALERTA = /destrancad|abert[ao]|desarmad|vazamento|fumaça|monóxido|sem resposta|regar|fraca|atrasad/i;
+export const visSegs = (v) => String(v || "").split(" · ").map((x) => x.trim()).filter(Boolean);
+const VIS_CORES = ["ouro", "turquesa", "coral", "indigo", "verde", "rosa", "azul", "laranja", "lilas", "menta", "vermelho"];
+/** The color of a cover by the name (the same in the CorrerIA): always the same color for the same title. */
+export function visCor(nome) {
+  let h = 0;
+  for (const ch of String(nome)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PALETTE.find((c) => c.id === VIS_CORES[h % VIS_CORES.length]).fill;
+}
+/** The initials of a cover: the first letters of the first two words, without the article. */
+export const visIniciais = (nome) =>
+  String(nome)
+    .replace(/^(o|a|os|as)\s+/i, "")
+    .split(/\s+/)
+    .filter((w) => /^[\p{L}\p{N}]/u.test(w))
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+/** The big text of a line of numeros: the big of the card, the first part, or the first piece of the value. */
+export const visGrande = (l) => String((l.cartao && l.cartao.grande) || (l.partes && l.partes[0] && l.partes[0].texto) || visSegs(l.valor)[0] || "");
+
+/**
  * 1.121.0: what the CorrerIA sends for the Quadro de sensores, cleaned (only text, a few lines): null when there is
  * nothing to show.
  */
@@ -351,6 +380,8 @@ export function cleanQuadro(q) {
   // 1.143.0: how to show (estilo: cartoes; nothing, the lines of always), the columns (1 to 3) and the icon of the quadro
   const forma = {
     ...(q.estilo === "cartoes" ? { estilo: "cartoes", ...(CARTAO_IC[q.ic] ? { ic: q.ic } : {}) } : {}),
+    // 1.165.0: the own design (estilo proprio with a known vis); an unknown vis, the lines of always
+    ...(q.estilo === "proprio" && VIS_TIPOS.includes(q.vis) ? { estilo: "proprio", vis: q.vis, ...(CARTAO_IC[q.ic] ? { ic: q.ic } : {}) } : {}),
     ...(Number.isInteger(q.colunas) && q.colunas >= 1 && q.colunas <= 3 ? { colunas: q.colunas } : {}),
   };
   return { titulo, linhas, n, de, ...(tempo ? { tempo } : {}), ...forma };
@@ -715,13 +746,15 @@ export const PainelMixin = (Base) =>
         return html`<div class="pn-qd-bar"><dt>${l.nome}</dt><span class="pn-qd-t" aria-hidden="true"><span style="width:${Math.max(2, Math.round((l.n / max) * 100))}%;background:${cor}"></span></span><dd>${l.valor}</dd></div>`;
       };
       // 1.143.0: in cards (estilo cartoes), each line a card; the lines of always, in 1 to 3 columns
-      const cols = q.colunas || (q.estilo === "cartoes" ? 2 : 1);
-      const corpo =
-        q.estilo === "cartoes"
-          ? this._pnCartoes(q, cols)
+      const cartoes = q.estilo === "cartoes" || (q.estilo === "proprio" && q.vis === "cartoes");
+      const cols = q.colunas || (cartoes ? 2 : 1);
+      const corpo = cartoes
+        ? this._pnCartoes(q, cols)
+        : q.estilo === "proprio"
+          ? this._pnProprio(q)
           : html`<dl class=${["pn-qd", barras && "barras", cols > 1 && "cols"].filter(Boolean).join(" ")} style=${cols > 1 ? `--c:${cols}` : ""}>${q.linhas.map(linha)}</dl>`;
-      return html`<div class="panel pn-quadro" id=${pnQuadroId(bloco)} role="group" aria-label=${q.titulo}>
-        ${this._panelHead(q.estilo === "cartoes" && q.ic ? CARTAO_IC[q.ic] : "activity", "accent", q.titulo, "", { extra: this._pnNav(bloco, q) })}
+      return html`<div class=${`panel pn-quadro${q.estilo === "proprio" ? " pn-vis" : ""}`} id=${pnQuadroId(bloco)} role="group" aria-label=${q.titulo}>
+        ${this._panelHead((q.estilo === "cartoes" || q.estilo === "proprio") && q.ic ? CARTAO_IC[q.ic] : "activity", "accent", q.titulo, "", { extra: this._pnNav(bloco, q) })}
         ${corpo}
       </div>`;
     }
@@ -750,6 +783,72 @@ export const PainelMixin = (Base) =>
       };
       return html`${resumo.map((l) => html`<p class="pn-card-resumo"><span>${l.nome}</span><b>${l.valor}</b></p>`)}
         <div class="pn-cards" style=${`--c:${cols}`}>${q.linhas.filter((l) => !l.destaque).map(um)}</div>`;
+    }
+
+    /**
+     * 1.165.0: the own design of a ready quadro of the CorrerIA (vis), the same of its Gráficos. The line in evidence is the
+     * summary, on top (in numeros, the first box, the whole width).
+     */
+    _pnProprio(q) {
+      const vis = q.vis;
+      const ls = q.linhas.filter((l) => !l.destaque);
+      const icDe = (l) => CARTAO_IC[(l.cartao && CARTAO_IC[l.cartao.ic] && l.cartao.ic) || q.ic] || "activity";
+      const resumo = q.linhas.filter((l) => l.destaque).map((l) => html`<p class="pn-vh"><span>${l.nome}</span><b>${l.valor}</b></p>`);
+      const resto = (sg) => (sg.length > 1 ? html`<small>${sg.slice(1).join(" · ")}</small>` : nothing);
+      if (vis === "numeros") {
+        // the letter by the longest number: it fits in the box (--k in cqi), all of the same size
+        const k = Math.min(40, Math.floor(190 / Math.max(4, ...ls.map((l) => visGrande(l).length))));
+        const um = (l) => {
+          const c = l.cartao || {};
+          const ps = l.partes || [];
+          const pequeno = c.pequeno || (ps.length ? ps.slice(1).map((x) => x.texto) : visSegs(l.valor).slice(1)).join(" · ");
+          const g = visGrande(l);
+          return html`<div class=${["pn-vn", l.destaque && "pn-vn-hero", l.tom].filter(Boolean).join(" ")} style=${l.destaque ? `--k:${Math.min(40, Math.floor(190 / Math.max(4, g.length)))}` : ""}>
+            <span class="pn-vn-t">${icon(icDe(l))}<span>${l.nome}</span></span><b class="pn-vn-g">${g}</b>${pequeno ? html`<small>${pequeno}</small>` : nothing}
+          </div>`;
+        };
+        return html`<div class="pn-vnum" style=${`--k:${k}`}>${q.linhas.map(um)}</div>`;
+      }
+      if (vis === "barras") {
+        const ns = ls.filter((l) => typeof l.n === "number").map((l) => l.n);
+        const max = ns.length ? Math.max(...ns) : 0;
+        return html`${resumo}<ul class="pn-vbar">${ls.map((l, i) => {
+          const sg = visSegs(l.valor);
+          const cor = l.tom === "atrasado" ? "var(--rv-late)" : PALETTE.find((c) => c.id === VIS_CORES[i % VIS_CORES.length]).fill;
+          return html`<li class=${l.tom || ""}><span class="pn-vb-l"><span>${l.nome}</span><b>${sg[0] || ""}</b></span>${resto(sg)}
+            ${typeof l.n === "number" && max > 0 ? html`<span class="pn-vb-t" aria-hidden="true"><i style=${`background:${cor};width:${Math.max(2, Math.round((l.n / max) * 100))}%`}></i></span>` : nothing}</li>`;
+        })}</ul>`;
+      }
+      if (vis === "estado") {
+        const hero = q.linhas.filter((l) => l.destaque).map((l) => {
+          const alerta = VIS_ALERTA.test(l.valor) && !/tudo|nenhum|em dia/i.test(l.valor);
+          return html`<p class=${["pn-vh", !ls.length && "so", alerta && "alerta"].filter(Boolean).join(" ")}><span>${ls.length ? nothing : icon(alerta ? "triangle-alert" : "check")}${l.nome}</span><b>${l.valor}</b></p>`;
+        });
+        return html`${hero}${ls.length
+          ? html`<ul class="pn-vest">${ls.map((l) => {
+              const alerta = l.tom === "atrasado" || VIS_ALERTA.test(`${l.nome} ${l.valor}`);
+              return html`<li class=${alerta ? "alerta" : l.tom === "hoje" ? "ok" : ""}><i class="pn-vdot" aria-hidden="true"></i><span><b>${l.nome}</b>${l.valor ? html`<small>${l.valor}</small>` : nothing}</span></li>`;
+            })}</ul>`
+          : nothing}`;
+      }
+      if (vis === "agenda") {
+        return html`${resumo}<ol class="pn-vag">${ls.map((l) => {
+          const sg = visSegs(l.valor);
+          return html`<li class=${l.tom || ""}><span class="pn-va-h">${String(sg[0] || "").replace(/^às\s+/i, "")}</span><i class="pn-va-p" aria-hidden="true"></i><span class="pn-va-t"><b>${l.nome}</b>${resto(sg)}</span></li>`;
+        })}</ol>`;
+      }
+      if (vis === "lista") {
+        return html`${resumo}<ul class="pn-vlst">${ls.map((l) => {
+          const sg = visSegs(l.valor);
+          const direita = sg[0] && sg[0].length <= 14 && /R\$|\d/.test(sg[0]) && !/^(há|em|até|às)\b/i.test(sg[0]);
+          const sub = direita ? sg.slice(1) : sg;
+          return html`<li class=${l.tom || ""}><span class="pn-vl-ic" aria-hidden="true">${icon(icDe(l))}</span><span class="pn-vl-t"><b>${l.nome}</b>${sub.length ? html`<small>${sub.join(" · ")}</small>` : nothing}</span>${direita ? html`<b class="pn-vl-v">${sg[0]}</b>` : nothing}</li>`;
+        })}</ul>`;
+      }
+      // capas
+      return html`${resumo}<div class="pn-vcapas">${ls.map(
+        (l) => html`<div class=${`pn-vcapa ${l.tom || ""}`} style=${`--c:${visCor(l.nome)}`}><span class="pn-vc-arte" aria-hidden="true">${icon(icDe(l))}<b>${visIniciais(l.nome)}</b></span><b class="pn-vc-n">${l.nome}</b>${l.valor ? html`<small>${l.valor}</small>` : nothing}</div>`,
+      )}</div>`;
     }
 
     /**
@@ -1467,6 +1566,386 @@ export const painelStyles = css`
       transform: scale(0.86);
       opacity: 0.75;
     }
+  }
+  /* 1.165.0: the own design of each ready quadro (vis), the same as the Gráficos of the CorrerIA */
+  .pn-vh {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--rv-accent-soft);
+    font-weight: 600;
+  }
+  .pn-vh > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .pn-vh b {
+    font-family: var(--rv-display);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--rv-accent-ink);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .pn-vh .i {
+    width: 18px;
+    height: 18px;
+    color: var(--rv-accent-ink);
+  }
+  .pn-vh.so {
+    margin: 0;
+  }
+  .pn-vh.alerta {
+    background: var(--rv-late-soft, color-mix(in srgb, var(--rv-late) 14%, transparent));
+  }
+  .pn-vh.alerta b,
+  .pn-vh.alerta .i {
+    color: var(--rv-late);
+  }
+  .pn-vnum {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .pn-vn {
+    container-type: inline-size;
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--rv-line);
+    background: color-mix(in srgb, var(--rv-text) 4%, transparent);
+  }
+  .pn-vn.pn-vn-hero {
+    grid-column: 1 / -1;
+    border-color: transparent;
+    background: var(--rv-accent-soft);
+  }
+  .pn-vn-t {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--rv-muted);
+    font-size: 14px;
+  }
+  .pn-vn-t .i {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--rv-accent-ink);
+  }
+  .pn-vn-t > span,
+  .pn-vn small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pn-vn-g {
+    font-family: var(--rv-display);
+    font-size: clamp(19px, calc(var(--k, 17) * 1cqi), 32px);
+    font-weight: 700;
+    line-height: 1.08;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+  .pn-vn.pn-vn-hero .pn-vn-g {
+    font-size: clamp(24px, calc(var(--k, 11) * 1cqi), 44px);
+    color: var(--rv-accent-ink);
+  }
+  .pn-vn small {
+    color: var(--rv-muted);
+    font-size: 13.5px;
+  }
+  .pn-vn.atrasado .pn-vn-g {
+    color: var(--rv-late);
+  }
+  .pn-vbar {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  .pn-vbar li {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .pn-vb-l {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+  .pn-vb-l > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pn-vb-l b {
+    flex: none;
+    font-family: var(--rv-display);
+    font-size: 19px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .pn-vbar small,
+  .pn-vest small,
+  .pn-va-t small,
+  .pn-vl-t small,
+  .pn-vcapa small {
+    color: var(--rv-muted);
+    font-size: 13.5px;
+  }
+  .pn-vb-t {
+    display: block;
+    height: 10px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--rv-text) 8%, transparent);
+  }
+  .pn-vb-t i {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+  }
+  .pn-vbar li.atrasado .pn-vb-l b {
+    color: var(--rv-late);
+  }
+  .pn-vest {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+  }
+  .pn-vest li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--rv-line);
+    background: color-mix(in srgb, var(--rv-text) 4%, transparent);
+  }
+  .pn-vest li > span,
+  .pn-va-t,
+  .pn-vl-t {
+    display: grid;
+    min-width: 0;
+  }
+  .pn-vest b,
+  .pn-vest small,
+  .pn-va-t b,
+  .pn-vl-t b,
+  .pn-vl-t small,
+  .pn-vcapa small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pn-vest b,
+  .pn-va-t b,
+  .pn-vl-t b {
+    font-weight: 600;
+  }
+  .pn-vdot {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--rv-accent);
+    box-shadow: 0 0 0 4px var(--rv-accent-soft);
+  }
+  .pn-vest li.ok .pn-vdot {
+    background: var(--rv-ok, #1f9d63);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--rv-ok, #1f9d63) 22%, transparent);
+  }
+  .pn-vest li.alerta .pn-vdot {
+    background: var(--rv-late);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--rv-late) 22%, transparent);
+  }
+  .pn-vest li.alerta small {
+    color: var(--rv-late);
+  }
+  .pn-vag {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .pn-vag li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 76px 14px minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: start;
+    padding: 6px 0;
+  }
+  .pn-vag li::before {
+    content: "";
+    position: absolute;
+    left: 92px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--rv-line);
+  }
+  .pn-vag li:first-child::before {
+    top: 14px;
+  }
+  .pn-vag li:last-child::before {
+    bottom: calc(100% - 14px);
+  }
+  .pn-vag li:only-child::before {
+    display: none;
+  }
+  .pn-va-h {
+    font-family: var(--rv-display);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--rv-accent-ink);
+    text-align: right;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .pn-va-p {
+    position: relative;
+    z-index: 1;
+    width: 12px;
+    height: 12px;
+    margin: 4px 1px 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--rv-surface, var(--rv-bg));
+    border: 3px solid var(--rv-accent);
+  }
+  .pn-vag li.atrasado .pn-va-p {
+    border-color: var(--rv-late);
+    background: var(--rv-late);
+  }
+  .pn-vag li.atrasado .pn-va-h {
+    color: var(--rv-late);
+  }
+  .pn-vag li.hoje .pn-va-p {
+    background: var(--rv-accent);
+  }
+  .pn-vlst {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .pn-vlst li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--rv-line);
+    border-left: 4px solid var(--rv-line-strong, var(--rv-line));
+    background: color-mix(in srgb, var(--rv-text) 4%, transparent);
+  }
+  .pn-vlst li.atrasado {
+    border-left-color: var(--rv-late);
+  }
+  .pn-vlst li.hoje {
+    border-left-color: var(--rv-accent);
+  }
+  .pn-vl-ic {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--rv-accent-soft);
+    color: var(--rv-accent-ink);
+  }
+  .pn-vl-ic .i {
+    width: 20px;
+    height: 20px;
+  }
+  .pn-vlst li.atrasado .pn-vl-ic {
+    background: color-mix(in srgb, var(--rv-late) 16%, transparent);
+    color: var(--rv-late);
+  }
+  .pn-vl-t {
+    flex: 1;
+  }
+  .pn-vlst li.atrasado .pn-vl-t small {
+    color: var(--rv-late);
+  }
+  .pn-vl-v {
+    flex: none;
+    font-family: var(--rv-display);
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .pn-vcapas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 12px;
+  }
+  .pn-vcapa {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    min-width: 0;
+  }
+  .pn-vc-arte {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2 / 3;
+    border-radius: 12px;
+    overflow: hidden;
+    color: #fff;
+    background: linear-gradient(150deg, var(--c), color-mix(in srgb, var(--c) 45%, #000));
+  }
+  .pn-vc-arte .i {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 18px;
+    height: 18px;
+    opacity: 0.85;
+  }
+  .pn-vc-arte b {
+    font-family: var(--rv-display);
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  }
+  .pn-vc-n {
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .pn-vcapa.hoje .pn-vc-arte {
+    box-shadow: 0 0 0 3px var(--rv-accent);
   }
   /* 1.124.0: the bars (option 2 of the owner): the name, the bar and the value in one line */
   .pn-qd > .pn-qd-bar {
