@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.162.0
+
+- **Avisos** e **Férias** viraram uma tela só no Mais: **Pessoas e férias**, com as pessoas e os pets e os dias fora.
+- O aviso de remédio no celular (Avisar no celular, Avisar de novo, Quem cuida, Testar no meu celular) fica em **Configurações › Opções**.
+- Em Rotinas, o **Fechar tudo** (ou **Abrir tudo**) fica à direita do Procurar.
+
 ## 1.161.1
 
 - Nas **Configurações**, as abas (Integrações, Dados, Aparência, Opções) voltam a ser uma barra, como no CorrerIA: o fundo cinza e a aba escolhida um tom acima, sem a cor do app.

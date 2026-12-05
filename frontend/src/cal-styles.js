@@ -2500,6 +2500,11 @@ export const calStyles = css`
   .cat-search {
     margin-bottom: 14px;
   }
+  .busca-linha.cat-busca > .cat-search {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
   .cat-sec .chores-head.sec-head {
     padding: 4px 0 8px;
   }

@@ -10,8 +10,10 @@ export const MENU = [
   ["rotinas", "/mais/rotinas", "Rotinas", "repeat", "Rotinas, remédios, manutenções e contas cadastrados."],
   // 1.159.0 (o dono: "tem dois menus de recompensas, fica estranho, renomear algum deles"): a aba é Recompensas
   ["recompensas", "/mais/recompensas", "Pontos e deméritos", "award", "Deméritos e o que vale pontos."],
-  ["avisos", "/mais/avisos", "Avisos", "bell-ring", "Avisos de remédio no celular, pessoas e pets."],
-  ["ferias", "/mais/ferias", "Férias", "plane", "Rotinas, tarefas e manutenção pausadas; remédios continuam."],
+  // 1.162.0 (o dono: "Juntar férias e avisos, e a opção de avisar no celular deve ficar dentro de opções"): uma tela só,
+  // com as pessoas e os pets e os dias fora; o aviso de remédio no celular foi para Configurações › Opções. O endereço
+  // continua /mais/avisos (e /mais/ferias abre a mesma tela)
+  ["avisos", "/mais/avisos", "Pessoas e férias", "users", "Pessoas, pets e os dias fora."],
   ["config", "/config", "Configurações", "sliders-horizontal", "Integrações, dados, aparência e opções."],
   ["sobre", "/mais/sobre", "Sobre", "info", "CorrerIA Code, os apps e o GitHub."],
 ];
@@ -30,7 +32,7 @@ const TABS = CONFIG_TABS.map(([k]) => k);
 /**
  * The screen of a path: {name: "now" | "calendar" | "rewards" | "routines" | "more", tab?, config?}.
  * routines (/rotinas): the Rotinas of Mais as a tab of the bottom bar, in place of Recompensas when it is off.
- * In Mais, tab is "menu", a screen of the menu (calendarios, rotinas, recompensas, avisos, ferias, sobre) or,
+ * In Mais, tab is "menu", a screen of the menu (calendarios, rotinas, recompensas, avisos, sobre) or,
  * with config: true, a tab of Configurações. Old addresses still work: /mais/integracoes (and the other tabs
  * that moved to Configurações), /config/placar and /mais/placar (Mais › Recompensas) and /agendas (the Agendas
  * page, later Mais › Calendários).
@@ -44,6 +46,7 @@ export function viewOf(path) {
   if (p === "/config") return { name: "more", tab: TABS[0], config: true };
   const m = /^\/(mais|config)\/([a-z]+)$/.exec(p);
   if (m && m[2] === "placar") return { name: "more", tab: "recompensas" };
+  if (m && m[1] === "mais" && m[2] === "ferias") return { name: "more", tab: "avisos" };
   if (m && TABS.includes(m[2])) return { name: "more", tab: m[2], config: true };
   if (m && m[1] === "config") return { name: "more", tab: TABS[0], config: true };
   if (m && SCREENS.includes(m[2])) return { name: "more", tab: m[2] };

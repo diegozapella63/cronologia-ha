@@ -832,16 +832,21 @@ export const ModelsMixin = (Base) =>
             ${this._csel.kind ? html`<button class="text-btn" @click=${() => this._cselAll(todos ? [] : mesmo)}>${icon(todos ? "x" : "list-checks")}${todos ? "Nenhum" : "Todos"}</button>` : nothing}
           </div>`
         : total && found.length
-          ? html`<div class="res-head"><span class="res-n">${plural(nShown, "cadastro", "cadastros")}</span><button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button><button class="text-btn sel-start" @click=${() => this._cselStart()}>${icon("list-checks")}Selecionar</button></div>`
+          ? html`<div class="res-head"><span class="res-n">${plural(nShown, "cadastro", "cadastros")}</span><button class="text-btn sel-start" @click=${() => this._cselStart()}>${icon("list-checks")}Selecionar</button></div>`
           : nothing;
       const kindSel = sel ? this._csel.kind : "";
       // 1.117.0: quantos na lista (um remédio é uma linha só, com os horários dele)
       return html`
+        ${/* 1.162.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
+          o Abrir tudo e o Fechar tudo dos grupos à direita do Procurar (saíram da linha da contagem) */ ""}
+        <div class="busca-linha cat-busca">
         <label class="search-box cat-search">
           ${icon("search")}
           <input type="search" placeholder="Procurar" .value=${q} @input=${(e) => ((this._catQ = e.target.value), this.requestUpdate())} enterkeyhint="search" aria-label="Procurar nas rotinas, remédios e manutenções" />
           ${q ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => ((this._catQ = ""), this.requestUpdate())} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
+        ${sel ? nothing : html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button>`}
+        </div>
         ${needle && !found.length ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("search")}</div><h3>Nada encontrado</h3><p>Nenhum cadastro com “${clip(q, 30)}”.</p></div></div>` : nothing}
         ${total && found.length ? agrupar : nothing}
         ${head}
@@ -1666,7 +1671,7 @@ export const ModelsMixin = (Base) =>
      * tied to them in Home Assistant. One without a phone (a pet, a child) gets them on the phone of the person
      * chosen for it, or of Quem cuida. Quem cuida is people too.
      */
-    _renderAlertsPanel() {
+    _renderAlertsPanel(parte = "pessoas") {
       const ix = this._ix();
       const a = this._app("alerts", null) || {};
       const on = a.meds !== false;
@@ -1738,7 +1743,9 @@ export const ModelsMixin = (Base) =>
       const me = this._me ? this._me() : "";
       const mine = people.find((p) => me && foldText(p.name) === foldText(me));
       const testMine = html`<button class="btn outline aviso-test" ?disabled=${!(mine && mine.phone)} title=${mine && mine.phone ? "" : "Sem celular ligado a você no Home Assistant"} @click=${() => this._testAlert(mine.name, true)}>${icon("send")}Testar no meu celular</button>`;
-      return html`<div class="panel" id="avisos">
+      // 1.162.0: o aviso de remédio no celular fica em Configurações › Opções (parte "aviso"); as pessoas e os pets, com os
+      // dias fora, em Mais › Pessoas e férias (parte "pessoas")
+      if (parte === "aviso") return html`<div class="panel" id="avisos">
         ${this._secHead("bell-ring", "Avisos de remédio no celular", html`Na hora da dose, com <b>Tomei</b> e <b>Adiar 15 min</b>.`)}
         <div class="row switch-row">
           <div class="grow"><div class="label">Avisar no celular</div><div class="hint">Dá para desligar em cada remédio.</div></div>
@@ -1761,8 +1768,10 @@ export const ModelsMixin = (Base) =>
                 : nothing}
               ${testMine}</div></div>`
           : nothing}
+      </div>`;
+      return html`<div class="panel" id="pessoas">
+        ${this._secHead("users", "Pessoas e pets")}
         <div class="field people-field">
-          <span class="flabel">Pessoas e pets</span>
           ${people.length
             ? people.map((p) => {
                 const own = !p.person && !!manual[p.name];

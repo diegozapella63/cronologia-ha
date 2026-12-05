@@ -134,7 +134,7 @@ const icon = (name, cls = "") =>
 // 1.82.0 (padrão da família): an icon on every title (of each screen, each window, each option and each field), every
 // section folds with a tap on its heading and each field of choices of a window with a tap on its title (the device
 // keeps the closed ones)
-const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontos e deméritos": "award", Rotinas: "repeat", Mais: "ellipsis", "Calendários": "layers", "Calendário": "calendar-days", Avisos: "bell-ring", "Férias": "plane", "Configurações": "sliders-horizontal", Sobre: "info" };
+const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontos e deméritos": "award", Rotinas: "repeat", Mais: "ellipsis", "Calendários": "layers", "Calendário": "calendar-days", Avisos: "bell-ring", "Férias": "plane", "Pessoas e férias": "users", "Configurações": "sliders-horizontal", Sobre: "info" };
 /** The icon of a window, by its title. */
 export const sheetIc = (t = "") =>
   /^Apagar/.test(t) ? "trash" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
@@ -3767,8 +3767,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       const n = this._catalogCount();
       status = { text: n ? `${plural(n, "cadastro", "cadastros")}` : "Nada cadastrado ainda" };
     } else if (tab === "recompensas") body = this._renderRewardsMais(html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`);
-    else if (tab === "avisos") body = this._renderAlertsPanel();
-    else if (tab === "ferias") body = this._renderAwayOptions("tela");
+    else if (tab === "avisos") body = html`${this._renderAlertsPanel("pessoas")} ${this._renderAwayOptions("tela")}`;
     else if (tab === "sobre") body = aboutPage({ app: "CronologIA", version: this._version });
     else {
       // 1.155.0 (o dono: "e na aba calendários, criar campo de procurar"): o Procurar no alto, com o Abrir tudo ao lado
@@ -3849,6 +3848,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       </div>
       ${'' /* 1.155.0 (o dono, com o print do Placar: "essa parte do recompensas deve ir para as configurações"): o Placar
          (Usar recompensas e os ajustes) nas Opções; o Mais › Recompensas fica com os deméritos e o que vale pontos */}
+      ${'' /* 1.162.0 (o dono: "a opção de avisar no celular deve ficar dentro de opções"): o aviso de remédio no celular */}
+      ${this._renderAlertsPanel("aviso")}
       ${this._renderScoreSettings()}
       ${this._renderShortcut()}
     `;

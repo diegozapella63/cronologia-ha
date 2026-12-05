@@ -212,7 +212,7 @@ export const FERRAMENTAS = [
     nome: "ferias",
     titulo: "Férias",
     grava: true,
-    descricao: "Liga o Modo férias de um dia a outro (as rotinas, as tarefas e a manutenção pausam; os remédios continuam), como em Mais › Férias, ou cancela as férias marcadas.",
+    descricao: "Liga o Modo férias de um dia a outro (as rotinas, as tarefas e a manutenção pausam; os remédios continuam), como em Mais › Pessoas e férias, ou cancela as férias marcadas.",
     entrada: obj({ de: DATA, ate: DATA, cancelar: { type: "boolean" } }),
   },
   {
@@ -353,7 +353,7 @@ export const FERRAMENTAS = [
     nome: "avisos",
     titulo: "Avisos dos remédios",
     grava: true,
-    descricao: "Mais › Avisos (só o que for mandado): avisar os remédios no celular, depois de quantos minutos de atraso avisar quem cuida (0, 15, 30, 45, 60, 90 ou 120; 0 não avisa) e quem cuida (a lista inteira das pessoas).",
+    descricao: "Configurações › Opções › Avisos de remédio no celular (só o que for mandado): avisar os remédios no celular, depois de quantos minutos de atraso avisar quem cuida (0, 15, 30, 45, 60, 90 ou 120; 0 não avisa) e quem cuida (a lista inteira das pessoas).",
     entrada: obj({ remedios: { type: "boolean" }, atraso_minutos: { type: "integer", enum: [0, 15, 30, 45, 60, 90, 120] }, quem_cuida: { type: "array", items: { type: "string" }, maxItems: 10 } }),
   },
   {
@@ -362,7 +362,7 @@ export const FERRAMENTAS = [
     grava: true,
     apaga: true,
     descricao:
-      "Mais › Avisos › Pessoas e pets: nova (uma pessoa sem login ou um pet, com pet true), mudar (pet, e quem recebe os avisos dela em cuida; vazio tira) ou apagar (só quem foi adicionado aqui; as pessoas do Home Assistant ficam). Um pet só aparece nos remédios. O calendário de cada pessoa é pelo cronologia_mudar_calendario.",
+      "Mais › Pessoas e férias › Pessoas e pets: nova (uma pessoa sem login ou um pet, com pet true), mudar (pet, e quem recebe os avisos dela em cuida; vazio tira) ou apagar (só quem foi adicionado aqui; as pessoas do Home Assistant ficam). Um pet só aparece nos remédios. O calendário de cada pessoa é pelo cronologia_mudar_calendario.",
     entrada: obj({ acao: { type: "string", enum: ["nova", "mudar", "apagar"] }, nome: { type: "string" }, pet: { type: "boolean" }, cuida: { type: "string", description: "Quem recebe os avisos (uma pessoa)." } }, ["acao", "nome"]),
   },
   {
@@ -983,7 +983,7 @@ export class Ferramentas {
   daPessoa(nome) {
     const w = this.calendarios().filter((c) => c.cria && !c.fora);
     const pc = personCalendar(nome, this.store.data.app.people || {}, w.map((c) => ({ id: c.id, name: c.nome })));
-    if (!pc) throw erro(`${nome} não tem calendário (escolha em Mais › Avisos › Pessoas e pets) ou mande calendario. Os que aceitam eventos novos: ${w.map((c) => `${c.nome} (${c.id})`).join(", ") || "nenhum"}.`);
+    if (!pc) throw erro(`${nome} não tem calendário (escolha em Mais › Pessoas e férias › Pessoas e pets) ou mande calendario. Os que aceitam eventos novos: ${w.map((c) => `${c.nome} (${c.id})`).join(", ") || "nenhum"}.`);
     return w.find((c) => c.id === pc.id);
   }
 
