@@ -4334,7 +4334,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
             </div>`
         : nothing}
       <div class="sheet-actions">
-        <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? "Criar evento" : "Salvar"}</button>
+        <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? "Adicionar" : "Salvar"}</button>
       </div>
     `;
   }

@@ -83,7 +83,7 @@ async def main():
         await sheet.locator("textarea.ev-title-input").fill("Vitamina C")
         await sheet.locator(".field", has_text="Dose").locator("input").fill("1 comprimido")
         await sheet.locator(".pick", has_text="2x").click(); await A.wait_for_timeout(200)
-        await sheet.locator(".btn.primary", has_text="Criar").click(); await A.wait_for_timeout(2500)
+        await sheet.locator(".btn.primary", has_text="Adicionar").click(); await A.wait_for_timeout(2500)
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Rotinas"); await A.wait_for_timeout(800)
         vc = a.locator("#cat-remedio .cat-row", has_text="Vitamina C")

@@ -38,11 +38,11 @@ async def main():
         want = (f"{h:02d}:00", f"{h + 1:02d}:00" if h < 23 else "23:59")
         got = (await value(field_of(sheet, "Começa")), await value(field_of(sheet, "Termina")))
         check(await sheet.locator(".chip-row .pick.on", has_text="Hoje").count() == 1 and got == want, f"today, at the next hour, for an hour ({got})")
-        # 1.146.0 (o PADROES.md, «Campo obrigatório»): sem o título, o Criar evento recusa: o aviso, a borda vermelha e, no
+        # 1.146.0 (o PADROES.md, «Campo obrigatório»): sem o título, o Adicionar recusa: o aviso, a borda vermelha e, no
         # computador, o cursor no título; a janela fica
-        await sheet.locator(".btn.primary", has_text="Criar evento").click(); await A.wait_for_timeout(300)
+        await sheet.locator(".btn.primary", has_text="Adicionar").click(); await A.wait_for_timeout(300)
         titulo = sheet.locator(".ev-title-input")
-        check(await titulo.get_attribute("aria-required") == "true" and await titulo.get_attribute("aria-invalid") == "true" and await a.evaluate("(el) => el._sheet") == "form", "no title: Criar evento refuses, the title goes red")
+        check(await titulo.get_attribute("aria-required") == "true" and await titulo.get_attribute("aria-invalid") == "true" and await a.evaluate("(el) => el._sheet") == "form", "no title: Adicionar refuses, the title goes red")
         # duration chips; a new start keeps the duration
         await sheet.locator(".ev-title-input").fill("Reunião de alinhamento")
         await sheet.locator(".chip-row .pick", has_text="Amanhã").click()
@@ -54,7 +54,7 @@ async def main():
         await pick_time(field_of(sheet, "Termina"), "12:00")
         await pick_time(field_of(sheet, "Começa"), "14:00")
         check(await value(field_of(sheet, "Termina")) == "16:00", "a new start keeps the 2 hours")
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: [(e["start"], e["end"]) for e in evs("Reunião de alinhamento")] == [(T(1, 14), T(1, 16))], "created tomorrow 14:00–16:00 in Trabalho")
         check("Evento criado em Trabalho" in await a.locator(".toast").inner_text() and await a.locator(".toast button", has_text="Ver").count() == 1, "toast with Ver")
         # ends after midnight
@@ -64,7 +64,7 @@ async def main():
         await pick_time(field_of(sheet, "Começa"), "23:00")
         await pick_time(field_of(sheet, "Termina"), "01:00")
         check("Termina no dia seguinte." in await sheet.inner_text(), "ends at 01:00: says it ends the next day")
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: [(e["start"], e["end"]) for e in evs("Plantão")] == [(T(1, 23), T(2, 1))], "created ending the next day")
         # another day, Dia todo until a date
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
@@ -79,7 +79,7 @@ async def main():
         check("3 dias" in await sheet.inner_text(), "until 2 days later: 3 dias")
         await sheet.locator(".dp-ate").scroll_into_view_if_needed(); await A.wait_for_timeout(300)
         await A.screenshot(path=f"{SP}/shots/crnf-diatodo.png")
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: [(e["start"], e["end"], e["all_day"]) for e in evs("Congresso")] == [(D(10), D(13), True)], "created all day, 3 days (the end the day after, as Home Assistant keeps it)")
         # Repetir and Enter to save
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
@@ -105,7 +105,7 @@ async def main():
         check(hint == "Toda semana (ter, qui)", f"the rule in words ({hint})")
         await sheet.locator(".wdp-row + .field-hint").scroll_into_view_if_needed(); await A.wait_for_timeout(3500)
         await A.screenshot(path=f"{SP}/shots/cr-repetir-dias.png")
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: evs("Pilates") and evs("Pilates")[0].get("rrule") == "FREQ=WEEKLY;BYDAY=TU,TH", "saved every Tuesday and Thursday")
         first = datetime.date.fromisoformat(str(evs("Pilates")[0]["start"])[:10])
         check(first >= today and (first.weekday() in (1, 3)), f"it starts on a Tuesday or Thursday ({first})")

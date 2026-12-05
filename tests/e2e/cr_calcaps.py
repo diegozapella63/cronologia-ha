@@ -44,7 +44,7 @@ async def main():
         await sheet.locator(".ev-title-input").fill("Feira de trocas")
         await sheet.locator(".chip-row .pick", has_text="Amanhã").click()
         await sheet.locator(".pick.list", has_text="Nextcloud").click()
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: len(evs("calendar.nextcloud", "Feira de trocas")) == 1, "CalDAV: the new event is created there")
 
         # each event's sheet: only the buttons the calendar allows
@@ -75,7 +75,7 @@ async def main():
         on = (await sheet.locator(".pick.list.on").inner_text()).strip()
         check(on in ["Casa", "Pessoal", "Remédios", "Trabalho"], f"in a calendar that creates and can be edited later, not CalDAV or Google ({on})")
         await sheet.locator(".pick.list", has_text="Pessoal").click()
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: len(evs("calendar.pessoal", "Treinamento de vendas")) == 1 and len(evs("calendar.outlook_leitura", "Treinamento de vendas")) == 1, "the copy in Pessoal, the original untouched")
 
         # Mover: Editar › another calendar = a copy there, then the original deleted

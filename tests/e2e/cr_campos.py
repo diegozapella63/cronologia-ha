@@ -145,7 +145,7 @@ async def main():
         await sheet.locator(".ev-title-input").fill("Festa da Ana")
         await field("Local").locator("textarea").fill("Casa da Ana")
         await field("Local").locator(":scope > .flabel").click(); await A.wait_for_timeout(200)
-        await sheet.locator(".btn.primary", has_text="Criar evento").click(); await A.wait_for_timeout(1200)
+        await sheet.locator(".btn.primary", has_text="Adicionar").click(); await A.wait_for_timeout(1200)
         check("Casa da Ana" in fake_log(), "created with the place written while closed")
         # a routine (another type): Tipo there too, and Observações folds
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)

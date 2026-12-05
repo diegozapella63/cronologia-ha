@@ -135,7 +135,7 @@ async def main():
         await a.locator(".sheet .model", has_text="Rotina").click(); await A.wait_for_timeout(300)
         await a.locator(".sheet .ev-title-input").fill("Abrir janelas")
         await sheet.locator(".field:has(.flabel:text-is('Horário')) .pick", has_text="Manhã").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar rotina").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         def created():
             ev = events("Abrir janelas"); return ev and "Período: Manhã" in (ev[0].get("description") or "") and len(ev[0]["start"]) == 10
         await wait_for(created, "Novo › Rotina with Manhã: all day, Período: Manhã")
@@ -145,7 +145,7 @@ async def main():
         await a.locator(".sheet .ev-title-input").fill("Fechar portão")
         await sheet.locator(".field:has(.flabel:text-is('Horário')) .pick", has_text="Noite").click()
         await sheet.locator(".field:has(.flabel:text-is('Horário')) .pick", has_text="Num horário").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar rotina").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         def timed():
             ev = events("Fechar portão"); return ev and "Período" not in (ev[0].get("description") or "") and "T" in ev[0]["start"]
         await wait_for(timed, "Num horário: no Período")

@@ -71,7 +71,7 @@ async def main():
         await a.locator(".sheet .ev-title-input").fill("Limpar o banheiro")
         await a.locator(".sheet .seg-grid button", has_text="Depois de feita").click(); await A.wait_for_timeout(200)
         await a.locator(".sheet .pick.list", has_text="Casa").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar rotina").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: len(events("Limpar o banheiro")) == 1, "created")
         row = a.locator(".panel.chores .chore", has_text="Limpar o banheiro")
         await row.wait_for(timeout=8000)

@@ -68,7 +68,7 @@ async def main():
         check("Lista de Aurora" in hint, "choosing it says whose list it is")
         await pg.screenshot(path=f"{SP}/shots/crx-form.png")
         await sheet.locator(".ev-title-input").fill("Ligar para o contador")
-        await sheet.locator(".btn.primary", has_text="Criar tarefa").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: any(i["summary"] == "Ligar para o contador" for i in items("todo.trabalho")), "the task goes into Aurora's list")
         async def toast(): return "(lista de Aurora)" in await a.locator(".toast").inner_text()
         await wait_for(toast, "the toast says it is Aurora's list")

@@ -74,7 +74,7 @@ async def main():
         check(await a.locator(".sheet input[aria-label='Dias depois de feita']").input_value() == "2", "starts with 2 days")
         await A.screenshot(path=f"{SP}/shots/cra-form.png")
         await a.locator(".sheet .pick.list", has_text="Casa").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar rotina").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: len(events("Limpar o banheiro")) == 1, "one single event in the calendar")
         ev = events("Limpar o banheiro")[0]
         check(not ev.get("rrule") and ev["start"] == D(0) and "Volta: 2 dias depois de feita" in ev["description"] and "Pontos: 10" in ev["description"], f"no repetition rule, today, Volta in the notes ({ev['start']}, {ev.get('rrule')})")
@@ -116,7 +116,7 @@ async def main():
         await a.locator(".sheet input[aria-label='Dias depois de feita']").fill("3")
         await pick_date(a.locator(".sheet #kf-date"), D(-3))
         await a.locator(".sheet .pick.list", has_text="Casa").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar rotina").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: len(events("Trocar a areia")) == 1 and events("Trocar a areia")[0]["start"] == D(-3), "created 3 days ago")
         late = a.locator(".panel.chores .chore", has_text="Trocar a areia")
         await late.wait_for(timeout=8000)

@@ -61,7 +61,7 @@ async def main():
         check("Notas" not in labels, "Notas hidden (Local e notas off)")
         await A.screenshot(path=f"{SP}/shots/crf-off.png")
         await sheet.locator(".ev-title-input").fill("Consertar o portão")
-        await sheet.locator(".btn.primary", has_text="Criar tarefa").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: any(i["summary"] == "Consertar o portão" and not i.get("due") for i in items("todo.casa")), "the task goes in without a date")
         await A.close()
 
@@ -83,7 +83,7 @@ async def main():
         h = await sheet.locator("textarea:not(.ev-title-input)").last.evaluate("(e) => Math.round(parseFloat(e.style.height || '0'))")
         check(h == 210, f"opened again, the size it was left with ({h})")
         await sheet.locator(".ev-title-input").fill("Trocar a resistência")
-        await sheet.locator(".btn.primary", has_text="Criar tarefa").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: any(i["summary"] == "Trocar a resistência" and i.get("due") for i in items("todo.casa")), "with prazos on, the task has the date")
         await A.close()
 
@@ -98,7 +98,7 @@ async def main():
         check(hint == "Guardado no ResolvIA: a lista não aceita data.", f"the hint of the deadline kept by the ResolvIA ({hint})")
         await A.screenshot(path=f"{SP}/shots/crf-app-due.png")
         await sheet.locator(".ev-title-input").fill("Comprar pilhas")
-        await sheet.locator(".btn.primary", has_text="Criar tarefa").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: any(i["summary"] == "Comprar pilhas" and not i.get("due") for i in items("todo.casa")), "no date in the list")
         # the fake Home Assistant writes each event it gets ("fired <type> <json>")
         sent = [l for l in open(f"{data}/fake.log").read().splitlines() if l.startswith("fired resolvia_comodo ") and "Comprar pilhas" in l]

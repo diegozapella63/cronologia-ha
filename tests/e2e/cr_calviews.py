@@ -109,7 +109,7 @@ async def main():
         await A.screenshot(path=f"{SP}/shots/crcv-dia-novo.png")
         await sheet.locator(".ev-title-input").fill("Reunião na escola")
         await sheet.locator(".pick.list", has_text="Pessoal").click()
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: [e["start"] for e in st.events(P, T(1, 0), T(2, 0), "Reunião na escola")] == [T(1, hour)], "created at that hour")
         ev = a.locator(".tgrid.one .tg-ev", has_text="Reunião na escola")
         async def shown(): return await ev.count() == 1

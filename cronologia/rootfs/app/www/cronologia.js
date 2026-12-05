@@ -9543,7 +9543,7 @@ ${o}`:e.join(`
         ${d}
         ${e.rid?l`<div class="field-hint">${q("repeat")}<span>Este item se repete.</span></div>`:u}
         <div class="sheet-actions">
-          <button class="btn primary" ?disabled=${e.saving} @click=${()=>this._saveKindForm()}>${q(e.mode==="add"?"plus":"check")}${e.saving?"Salvando\u2026":e.mode==="add"?r?"Criar no GerencIA":`Criar ${a.label.toLowerCase()}`:"Salvar"}</button>
+          <button class="btn primary" ?disabled=${e.saving} @click=${()=>this._saveKindForm()}>${q(e.mode==="add"?"plus":"check")}${e.saving?"Salvando\u2026":e.mode==="add"?r?"Adicionar no GerencIA":"Adicionar":"Salvar"}</button>
         </div>`}_renderAlertsPanel(e="pessoas"){let t=this._ix(),a=this._app("alerts",null)||{},o=a.meds!==!1,i=a.late==null?30:a.late,r=a.caregivers||[],n=t.people||[],c=n.filter(x=>x.phone),d=this._app("people",null)||{},h=x=>this._saveAppPrefs({alerts:{meds:o,late:i,caregivers:r,...x}}),p=(x,D)=>{let k={...d[x]||{}};return D?k.care=D:delete k.care,this._saveAppPrefs({people:{...d,[x]:k}})},m=(x,D)=>{let k={...d[x]||{}};D?k.pet=!0:delete k.pet;let z=this._score&&this._score();return D&&z&&(z.participants||[]).some(P=>T(P)===T(x))&&this._scorePrefs({participants:z.participants.filter(P=>T(P)!==T(x))}),this._saveAppPrefs({people:{...d,[x]:k}})},f=this._writable?this._writable():[],g=(x,D)=>{let k={...d[x]||{}};return k.cal=D===""?!1:D,this._saveAppPrefs({people:{...d,[x]:k}})},v=x=>{let D=Ia(x.name,d,f.map(z=>({id:z.id,name:z.name}))),k=D?D.id:"";return l`<select class="select sm p-cal" aria-label="Calendário de ${x.name}" @change=${z=>g(x.name,z.target.value)}>
           <option value="" ?selected=${!k}>Sem calendário</option>
           ${f.map(z=>l`<option value=${z.id} ?selected=${k===z.id}>Calendário: ${z.name}</option>`)}
@@ -9964,7 +9964,7 @@ ${o}`:e.join(`
         </div>
         <div class="sheet-actions">
           ${e.mode==="edit"?l`<button class="btn danger" @click=${()=>this._deleteDemerit()} aria-label="Apagar" title="Apagar">${Q("trash")}</button>`:u}
-          <button class="btn primary" ?disabled=${!(e.title||"").trim()||!(t>0)} @click=${()=>this._saveDemeritForm()}>${Q(e.mode==="edit"?"check":"plus")}${e.mode==="edit"?"Salvar":"Criar"}</button>
+          <button class="btn primary" ?disabled=${!(e.title||"").trim()||!(t>0)} @click=${()=>this._saveDemeritForm()}>${Q(e.mode==="edit"?"check":"plus")}${e.mode==="edit"?"Salvar":"Adicionar"}</button>
         </div>`}async _removePoints(e){try{await this.api.scoreRemove(e.key);let t=()=>this.api.scoreRestore(e.key).catch(a=>this._showToast(a.message));this._showToast(e.points<0?`${U(e.title,26)}: dem\xE9rito tirado`:`${U(e.title,26)}: pontos de ${e.who.split(" ")[0]} tirados`,{label:"Desfazer",run:t})}catch(t){this._showToast(t.message)}}_renderExtraSheet(){let e=this._form,t=this._score()||{participants:[]};return l`${this._sheetHead("Pontos avulsos")}
         <p class="sheet-note top">Para o que não está na agenda.</p>
         <label class="field"><span class="flabel">O que foi feito</span><textarea class="grow" rows="1" id="ex-title" aria-required="true" .value=${e.title} placeholder="Ex.: Lavou o carro" maxlength="120" @keydown=${Za} @input=${a=>this._setForm({title:a.target.value})}></textarea></label>
@@ -10140,7 +10140,7 @@ ${o}`:e.join(`
         ${d&&this._app("event_details",!1)===!0?l`<div class="field fold-txt"><span class="flabel">Notas${(e.notes||"").trim()?l`<span class="fl-val">· ${U(e.notes.trim().split(`
 `)[0],40)}</span>`:u}</span><textarea rows="2" aria-label="Notas" .value=${e.notes} placeholder="Detalhes, links" @input=${h=>this._setForm({notes:h.target.value})}></textarea></div>`:u}
         <div class="sheet-actions">
-          <button class="btn primary" ?disabled=${e.saving||!a} @click=${()=>this._saveTodoForm()}>${ae("plus")}${e.saving?"Salvando\u2026":"Criar tarefa"}</button>
+          <button class="btn primary" ?disabled=${e.saving||!a} @click=${()=>this._saveTodoForm()}>${ae("plus")}${e.saving?"Salvando\u2026":"Adicionar"}</button>
         </div>`}async _saveTodoForm(){let e=this._form,t=this._todoLists().find(r=>r.id===e.list);if(!t)return this._showToast("Escolha a lista");if(!(e.title||"").trim())return this._showToast("D\xEA um nome \xE0 tarefa"),this._recusar("title");let a=this._todoDueOk()&&!e.noDue&&t.features&(Ne.DUE_DATE|Ne.DUE_DATETIME),o=a&&e.timed&&t.features&Ne.DUE_DATETIME,i={summary:e.title.trim(),date:a?e.date:"",time:o?e.time:"",description:e.notes||"",...(e.equips||[]).length?{equips:e.equips}:(e.rooms||[]).length>1?{rooms:e.rooms}:e.room?{room:e.room}:{}};a&&!o&&!(t.features&Ne.DUE_DATE)&&(i.time="09:00"),this._setForm({saving:!0});try{await this.api.addTodo(t.id,i);let r=this._otherOwner(t.id);if(!r)try{localStorage.setItem(Gr,JSON.stringify(t.id))}catch{}this._haptic("success"),await this._closeSheet(),this._showToast(`Tarefa criada em ${U(t.name,24)}${r?` (lista de ${r})`:t.hidden?" (lista oculta aqui)":""}`)}catch(r){this._sheet==="form"&&this._setForm({saving:!1}),this._showToast(`N\xE3o consegui criar: ${r.message}`)}}_renderMirrorSettings(e){let t=sr(this._app("mirror",null)),a=this._ix().mirror||{},o=e.filter(d=>d.features&Ne.CREATE&&d.features&Ne.UPDATE&&!d.unavailable),i=d=>this._saveAppPrefs({mirror:{...t,...d}}),r=(d,h)=>l`<label class="field mirror-pick">
           <span class="flabel">${h}</span>
           <select class="select" aria-label=${`Lista: ${h}`} @change=${p=>i({[d]:p.target.value||null})}>
@@ -13172,7 +13172,7 @@ ${o}`:e.join(`
               <textarea rows="3" aria-label="Notas" .value=${e.notes} placeholder="Detalhes, o que levar…" @input=${f=>this._setForm({notes:f.target.value})}></textarea>
             </div>`:u}
       <div class="sheet-actions">
-        <button class="btn primary" ?disabled=${e.saving} @click=${()=>this._saveForm()}>${S(e.mode==="add"?"plus":"check")}${e.saving?"Salvando\u2026":e.mode==="add"?"Criar evento":"Salvar"}</button>
+        <button class="btn primary" ?disabled=${e.saving} @click=${()=>this._saveForm()}>${S(e.mode==="add"?"plus":"check")}${e.saving?"Salvando\u2026":e.mode==="add"?"Adicionar":"Salvar"}</button>
       </div>
     `}_renderScope(){let e=this._form,t=e.action==="edit",a=(o,i,r,n=!1)=>l`<button class="imp-opt ${n?"danger":""}" @click=${()=>this._applyScope(o)}>
       <span class="imp-ic">${S(o==="one"?"calendar-check":o==="future"?"calendar-range":"calendar-x")}</span>

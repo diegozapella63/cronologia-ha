@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.167.1
+
+- O botão verde das janelas diz **Adicionar** quando cria (o compromisso, o remédio, a conta, a rotina, a manutenção, a
+  tarefa e o demérito) e **Salvar** quando muda um que já existe.
+
 ## 1.167.0
 
 - **Para pontuar hoje**: a rotina que ficou de ontem agora é atrasada, em vermelho, e vem em primeiro, junto com o que venceu em outro dia. Depois vêm as do período do dia que já passou.

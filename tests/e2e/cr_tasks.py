@@ -117,7 +117,7 @@ async def main():
         await a.locator(".sheet .pick", has_text="Com horário").click()
         await pick_time(a.locator(".sheet .pickf.inline-time"), "10:30")
         await a.locator(".sheet textarea").nth(1).fill("A do gato castrado")
-        await a.locator(".sheet .btn.primary", has_text="Criar tarefa").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
         await wait_for(lambda: f'"item":"Comprar ração","due_datetime":"{tomorrow} 10:30:00","description":"A do gato castrado"' in fake_log(data), "task created with todo.add_item (due_datetime, description)")
         async def racao(): return "amanhã às 10:30 · Casa" in await bb.locator(".panel.todos").inner_text()
@@ -127,7 +127,7 @@ async def main():
         check(await a.locator(".sheet .pick.list.on", has_text="Casa").count() == 1, "remembers the last list")
         await a.locator(".sheet .ev-title-input").fill("Ligar para o encanador")
         await a.locator(".sheet .pick", has_text="Sem prazo").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar tarefa").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: '"item":"Ligar para o encanador"}' in fake_log(data), "task without a due date")
         # calendar
         await a.locator(".tab", has_text="Calendário").click(); await A.wait_for_timeout(300)

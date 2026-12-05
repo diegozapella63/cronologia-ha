@@ -60,7 +60,7 @@ async def main():
         await seg.filter(has_text="Semanal").click(); await A.wait_for_timeout(200)
         check(await sheet.locator(".seg.rep-seg button[aria-checked='true']").inner_text() == "Semanal", "Semanal chosen")
         await A.screenshot(path=f"{SP}/shots/crd-form.png")
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: "Aula de violão" in fake_log() and "FREQ=WEEKLY" in fake_log().split("Aula de violão")[0].split("event created")[-1] + fake_log().split("Aula de violão")[1].split("\n")[0], "the event is created repeating weekly")
 
         # Mais › Opções › Novo › Local e notas
@@ -76,7 +76,7 @@ async def main():
         check("Local" in labels and "Notas" in labels, "on: Local and Notas in the form")
         await sheet.locator(".ev-title-input").fill("Reunião do condomínio")
         await sheet.locator("textarea[placeholder='Endereço, sala ou link']").fill("Salão de festas")
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: "Salão de festas" in fake_log(), "the place is saved")
 
         # off again: an event with a place still shows its fields when edited

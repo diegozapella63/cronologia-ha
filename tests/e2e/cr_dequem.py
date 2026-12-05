@@ -27,7 +27,7 @@ async def main():
         fl = await field.locator(".flabel .fl-val").text_content()
         check(on.strip() == "Davi" and "Pessoal" in fl, f"Davi chosen, his calendar beside De quem ({on!r}, {fl!r})")
         await sheet.locator("textarea.ev-title-input").fill("Consulta do Davi 1.99")
-        await sheet.locator(".btn.primary", has_text="Criar evento").click(); await A.wait_for_timeout(900)
+        await sheet.locator(".btn.primary", has_text="Adicionar").click(); await A.wait_for_timeout(900)
         made = [e for e in st.events("calendar.pessoal", "2000-01-01T00:00:00-03:00", "2100-01-01T00:00:00-03:00", "Consulta do Davi 1.99")] if hasattr(st, "events") else []
         check(len(made) == 1, f"saved in the calendar of Davi ({len(made)})")
         await A.screenshot(path=f"{SP}/shots/crdequem-form.png")

@@ -189,7 +189,7 @@ async def main():
         await a.locator(".sheet .ev-title-input").fill("Limpar o fogão")
         await a.locator(".sheet .pick", has_text="+20").click()
         await a.locator(".sheet .pick.list", has_text="Casa").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar rotina").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: "Limpar o fog" in fake_log(data) and "Pontos: 20" in fake_log(data), "chore created with \"Pontos: 20\" in the description")
         async def fogao(): return await a.locator(".score-today .chore", has_text="Limpar o fogão").count() == 1
         await wait_for(fogao, "new chore listed to score today")

@@ -134,7 +134,7 @@ async def main():
         await a.locator(".sheet .seg-grid button", has_text="Dia sim, dia não").click()
         await a.locator(".sheet .pick", has_text="Por alguns dias").click()
         await a.locator(".sheet .num-input").fill("10")
-        await a.locator(".sheet .btn.primary", has_text="Criar remédio").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: fake_log(data).count("Amoxicilina") >= 2, "two events created, one per time")
         made = [l for l in fake_log(data).splitlines() if "Amoxicilina" in l and "event created" in l]
         until = (today + datetime.timedelta(days=9)).strftime("%Y%m%d")
@@ -160,7 +160,7 @@ async def main():
         other = (wd + 3) % 7
         for d in [other]:
             await a.locator(".sheet .wdp").nth(d).click()
-        await a.locator(".sheet .btn.primary", has_text="Criar rotina").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: "Varrer a varanda" in fake_log(data) and "FREQ=WEEKLY;BYDAY=" in fake_log(data), "rotina created weekly on the chosen days")
         async def chore(): return await a.locator(".chore", has_text="Varrer a varanda").count() == 1
         await wait_for(chore, "rotina shows in Rotina da casa today")
@@ -178,7 +178,7 @@ async def main():
         nl = await a.locator(".sheet .next-line").inner_text()
         check("Próxima" in nl, f"form shows the next date ({nl.strip()})")
         await a.locator(".sheet .pick.list", has_text="Casa").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar manutenção").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: "Limpar a calha" in fake_log(data) and "A cada: 3 meses" in fake_log(data), "manutenção created with its interval")
         async def calha(): return await a.locator(".maint", has_text="Limpar a calha").count() == 1
         await wait_for(calha, "manutenção near its date shows in the Agora")
@@ -225,14 +225,14 @@ async def main():
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(300)
         await a.locator(".sheet .model", has_text="Conta").click(); await A.wait_for_timeout(300)
         # 1.117.2: com o GerencIA, a conta vai para lá (sem o Onde guardar) e a categoria é um botão na cor dela
-        check(await a.locator(".sheet .flabel", has_text="Onde guardar").count() == 0 and await a.locator(".sheet .btn.primary", has_text="Criar no GerencIA").count() == 1, "Conta goes to the GerencIA, no Onde guardar")
+        check(await a.locator(".sheet .flabel", has_text="Onde guardar").count() == 0 and await a.locator(".sheet .btn.primary", has_text="Adicionar no GerencIA").count() == 1, "Conta goes to the GerencIA, no Onde guardar")
         await a.locator(".sheet .ev-title-input").fill("Condomínio")
         await a.locator(".sheet .money input").fill("650,00")
         check(await a.locator(".sheet select").count() == 0, "the category in buttons, no select")
         await a.locator(".sheet .cat-pick .pick", has_text="Casa").click(); await A.wait_for_timeout(200)
         check(await a.locator(".sheet .cat-pick .pick.on", has_text="Casa").count() == 1, "Casa chosen")
         await A.screenshot(path=f"{SP}/shots/crm-conta-categoria.png")
-        await a.locator(".sheet .btn.primary", has_text="Criar no GerencIA").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar no GerencIA").click()
         await wait_for(lambda: any(r["descricao"] == "Condomínio" and r["valor"] == 650 and r["categoria"] == "c-casa" for r in gdata(data)["recorrencias"]), "Conta created as a monthly fixo in the GerencIA")
         async def condo(): return await a.locator(".bill", has_text="Condomínio").count() == 1
         await wait_for(condo, "new GerencIA bill shows on the card")

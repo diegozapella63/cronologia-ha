@@ -51,7 +51,7 @@ async def main():
         await sheet.locator(".ev-title-input").fill("Arrumar a cama")
         await sheet.locator(".pick", has_text="+10").click()
         await sheet.locator(".pick.list", has_text="Casa").click()
-        await sheet.locator(".btn.primary", has_text="Criar rotina").click(); await A.wait_for_timeout(1500)
+        await sheet.locator(".btn.primary", has_text="Adicionar").click(); await A.wait_for_timeout(1500)
         row = a.locator(".panel.chores .chore", has_text="Arrumar a cama")
         await row.wait_for(timeout=8000)
         await row.locator(".qw-btn[aria-label^='Aurora']").click()

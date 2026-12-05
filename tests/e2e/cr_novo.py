@@ -49,7 +49,7 @@ async def main():
         check(await sheet.evaluate("(el) => getComputedStyle(el).boxShadow") == "none" and await sheet.evaluate("(el) => getComputedStyle(el).borderRadius") == "0px", "no shadow, no round corners (the CorrerIA puts the frame)")
         await A.screenshot(path=f"{SP}/shots/novo_janela.png")
         await sheet.locator(".ev-title-input").fill("Dentista da Ana")
-        await sheet.locator(".btn.primary", has_text="Criar evento").click()
+        await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(js("avisos.some((a) => a.novo === 'salvo')"), "«salvo» after saving")
         check((await avisos())[-1] == {"novo": "salvo", "tipo": "evento", "nome": "Dentista da Ana", "mesma": True}, f"{{novo: salvo, tipo: evento, nome}} ({(await avisos())[-1]})")
         await wait_for(lambda: any(st.events(c, T(-1), T(3), "Dentista da Ana") for c in CALS), "the event in the calendar of the Home Assistant")

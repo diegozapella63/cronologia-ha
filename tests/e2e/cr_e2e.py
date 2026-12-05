@@ -81,7 +81,7 @@ async def main():
         await a.locator(".sheet .ev-title-input").fill("Consulta e2e")
         await a.locator(".sheet .chip-row .pick", has_text="Amanhã").click()
         await a.locator(".sheet .pick.list", has_text="Pessoal").click()
-        await a.locator(".sheet .btn.primary", has_text="Criar evento").click()
+        await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: "event created calendar.pessoal" in fake_log(data) and "Consulta e2e" in fake_log(data), "event created in Home Assistant")
         await wait_for(lambda: True, "noop")
         # tomorrow's event: Agora is today only, so the other screen looks in Calendário › Lista
@@ -231,7 +231,7 @@ async def main():
         check("Gardenal" in await pp.locator(".panel.meds").inner_text(), "older Home Assistant: doses panel works by polling")
         await pp.locator(".tab.fab").click(); await P.wait_for_timeout(300)
         await pp.locator(".sheet .ev-title-input").fill("Sem assinatura")
-        await pp.locator(".sheet .btn.primary", has_text="Criar evento").click(); await P.wait_for_timeout(1500)
+        await pp.locator(".sheet .btn.primary", has_text="Adicionar").click(); await P.wait_for_timeout(1500)
         check("Sem assinatura" in await pp.locator(".ev-row .ev-title").all_inner_texts(), "older Home Assistant: new event shows after saving")
         print("errors:", [e for e in errs if "status of 4" not in e] or "none")
         print(f"{n_ok} checks passed")
