@@ -61,13 +61,15 @@ describe("1.154.0: Abrir tudo e Fechar tudo nas telas do Mais", () => {
       assert.match(h, /<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="\.panel\.dobra > \.fold-head" data-escopo="\.page" data-min="1"/);
     });
   }
-  it("rotinas: in the count line, right before Selecionar, and no thin line", async () => {
+  it("rotinas: (1.162.0) in the line of Procurar, right of the field, and no thin line", async () => {
     const app = await novoApp();
     app._view = () => ({ name: "more", tab: "rotinas" });
     assert.doesNotMatch(render(app._renderMore()).html, /dobrar-linha/);
-    // a linha da contagem só existe com cadastros (o MockApi daqui não tem): o que o _renderCatalog desenha nela
-    assert.match(ler("frontend/src/models.js"), /<span class="res-n">\$\{plural\(nShown, "cadastro", "cadastros"\)\}<\/span><button type="button" class="dobrar-tudo" data-cabecas="\.panel\.cat-sec > \.fold-head" data-escopo="\.page" data-min="1" hidden><\/button><button class="text-btn sel-start"/);
-    assert.match(ler("frontend/src/cal-styles.js"), /\.res-head > \.dobrar-tudo \{\s*margin-left: auto;/);
+    // a linha do Procurar só existe com cadastros (o MockApi daqui não tem): o que o _renderCatalog desenha nela
+    const js = ler("frontend/src/models.js");
+    assert.match(js, /<div class="busca-linha cat-busca">\s*<label class="search-box cat-search">[\s\S]*?<\/label>\s*\$\{sel \? nothing : html`<button type="button" class="dobrar-tudo" data-cabecas="\.panel\.cat-sec > \.fold-head" data-escopo="\.page" data-min="1" hidden><\/button>`\}\s*<\/div>/);
+    assert.doesNotMatch(js, /res-n">\$\{plural\(nShown[^\n]*dobrar-tudo/);
+    assert.match(ler("frontend/src/cal-styles.js"), /\.busca-linha\.cat-busca > \.cat-search \{\s*flex: 1;/);
   });
   it("sobre: no button", async () => {
     const app = await novoApp();

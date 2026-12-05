@@ -423,7 +423,7 @@ describe("models: Mais › Rotinas › Selecionar (1.114.0)", () => {
     a._cselAlter();
     assert.deepEqual([a._sheet, a._form.kind], ["catbulk", "rotina"]);
     let v = a._renderCatBulkSheet();
-    assert.match(text(v), /^Alterar 1 rotina Quem faz Manter Ninguém .*Pontos para quem fizer Manter Sem pontos \+5 .*Cômodos Manter Nenhum Todos Cozinha Sala Área Cancelar Salvar$/);
+    assert.match(text(v), /^Alterar 1 rotina Quem faz Manter Ninguém .*Pontos para quem fizer Manter Sem pontos \+5 .*Cômodos Manter Nenhum Todos Cozinha Sala Área Salvar$/); // 1.165.2: sem o Cancelar
     click(v, "D Davi");
     click(a._renderCatBulkSheet(), "+20");
     click(a._renderCatBulkSheet(), "Cozinha");
@@ -465,7 +465,8 @@ describe("models: Mais › Rotinas › Selecionar (1.114.0)", () => {
     assert.match(controls(a._renderCatBulkSheet()).find((c) => c.text === "Salvar").attrs, /disabled/);
     await a._cselSave();
     assert.equal(api.calls.length, 0, "nothing to change: nothing sent");
-    click(a._renderCatBulkSheet(), "Cancelar");
+    assert.ok(!controls(a._renderCatBulkSheet()).some((c) => c.text === "Cancelar"), "1.165.2: no Cancelar");
+    await a._fechar(); // o X, o toque fora e o Voltar
     assert.equal(a._sheet, null);
     a._cselAlter();
     click(a._renderCatBulkSheet(), "Ninguém");
@@ -920,9 +921,7 @@ describe("models: the fields of the form", () => {
     assert.equal(a._form.until, "2026-12-24");
     click(view(), "Só uma vez");
     assert.doesNotMatch(text(view()), /Por quanto tempo/);
-    a._sheet = "form";
-    click(view(), "Cancelar");
-    assert.equal(a._sheet, null);
+    assert.ok(!controls(view()).some((c) => c.text === "Cancelar"), "1.165.2: no Cancelar at the foot");
     a._saveKindForm = () => (a.asked = "salvar");
     click(view(), "Adicionar");
     assert.equal(a.asked, "salvar");
@@ -976,7 +975,7 @@ describe("models: the fields of the form", () => {
     assert.match(text(open("conta")._renderKindForm()), /Todo ano Calendário Casa Saúde Observações Adicionar$/, "without the GerencIA: the calendar");
     const edit = new App({ home: { gerencia: { ligado: true, contas: [] } } });
     edit._openKindForm({ ev: CONTA({ recurrence_id: "r1" }) });
-    assert.match(text(edit._renderKindForm()), /^Editar conta Conta Valor R\$ Primeiro vencimento Repete Não Todo mês Todo ano Observações Este item se repete\. Cancelar Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar conta Conta Valor R\$ Primeiro vencimento Repete Não Todo mês Todo ano Observações Este item se repete\. Salvar$/);
   });
 
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
@@ -1002,7 +1001,7 @@ describe("models: the fields of the form", () => {
     assert.equal(a._form.date, "2026-11-25");
     const edit = new App();
     edit._openKindForm({ ev: ROT() });
-    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Feita hoje, volta daqui a 3 dias\. Próxima vez Calendário Casa Saúde Observações Cancelar Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Feita hoje, volta daqui a 3 dias\. Próxima vez Calendário Casa Saúde Observações Salvar$/);
     assert.match(text(edit._pointsField()), /O placar está desligado \(aba Recompensas ?\)\./);
     const daily = new App();
     daily._openKindForm({ ev: ROT({ description: "#rotina", rrule: "FREQ=DAILY" }) });
@@ -1028,7 +1027,7 @@ describe("models: the fields of the form", () => {
     assert.match(text(view()), /Próxima: Amanhã Pontos/);
     const edit = new App();
     edit._openKindForm({ ev: MAN() });
-    assert.match(text(edit._renderKindForm()), /^Editar manutenção O que fazer .* Próxima vez Próxima: Domingo, 15 de nov Pontos .* Observações · filtro modelo X Cancelar Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar manutenção O que fazer .* Próxima vez Próxima: Domingo, 15 de nov Pontos .* Observações · filtro modelo X Salvar$/);
     controls(edit._renderKindForm()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "2026-12-01" } });
     assert.equal(edit._form.date, "2026-12-01");
   });
@@ -1051,23 +1050,28 @@ describe("Mais › Avisos", () => {
 
   it("the switch, Avisar de novo, Quem cuida (people with a phone), and each person with whose phone and calendar", () => {
     const a = house();
-    const v = a._renderAlertsPanel();
-    assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Quem cuida Ana Bia Recebe os atrasos de todos. Testar no meu celular Pessoas e pets A Ana Pessoa do Home Assistant Sem calendário Calendário: Casa Calendário: Saúde D Davi Pessoa do Home Assistant, sem celular No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Rex Pet No celular de quem cuida No celular de Ana No celular de Bia B Bia Pessoa do Home Assistant Sem calendário Calendário: Casa Calendário: Saúde T Tio Só no CronologIA No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Adicionar pessoa ou pet Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher.");
+    // 1.162.0: o aviso em Configurações › Opções (parte "aviso"); as pessoas em Mais › Pessoas e férias
+    const v = a._renderAlertsPanel("aviso");
+    assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Quem cuida Ana Bia Recebe os atrasos de todos. Testar no meu celular");
+    assert.equal(text(a._renderAlertsPanel()), "Pessoas e pets A Ana Pessoa do Home Assistant Sem calendário Calendário: Casa Calendário: Saúde D Davi Pessoa do Home Assistant, sem celular No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Rex Pet No celular de quem cuida No celular de Ana No celular de Bia B Bia Pessoa do Home Assistant Sem calendário Calendário: Casa Calendário: Saúde T Tio Só no CronologIA No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Adicionar pessoa ou pet Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher.");
     fire(v, "Avisar no celular", "change", { target: { checked: false } });
     click(v, "15 min depois");
     click(v, "Ana");
     click(v, "Bia");
     assert.deepEqual(a.prefs.map((p) => p.alerts), [{ meds: false, late: 30, caregivers: ["Bia"] }, { meds: true, late: 15, caregivers: ["Bia"] }, { meds: true, late: 30, caregivers: ["Bia", "Ana"] }, { meds: true, late: 30, caregivers: [] }]);
-    assert.match(text(house({ app: { alerts: { late: 0 } } })._renderAlertsPanel()), /Recebe os avisos de quem está sem celular\./);
+    assert.match(text(house({ app: { alerts: { late: 0 } } })._renderAlertsPanel("aviso")), /Recebe os avisos de quem está sem celular\./);
   });
 
   it("off: only the people; nobody with a phone says where to tie one", () => {
-    assert.equal(text(new App({ app: { alerts: { meds: false } }, home: { people: [] } })._renderAlertsPanel()), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Pessoas e pets As pessoas do Home Assistant aparecem aqui. Adicionar pessoa ou pet");
+    const off = new App({ app: { alerts: { meds: false } }, home: { people: [] } });
+    assert.equal(text(off._renderAlertsPanel("aviso")), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio.");
+    assert.equal(text(off._renderAlertsPanel()), "Pessoas e pets As pessoas do Home Assistant aparecem aqui. Adicionar pessoa ou pet");
     const none = new App({ home: { people: [DAVI] }, me: "Davi", cals: [] });
+    assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Testar no meu celular$/);
     const t = text(none._renderAlertsPanel());
-    assert.match(t, /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Testar no meu celular Pessoas e pets D Davi Pessoa do Home Assistant, sem celular Adicionar pessoa ou pet Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\.$/);
-    assert.match(render(none._renderAlertsPanel()).html, /aviso-test" disabled title="Sem celular ligado a você no Home Assistant"/);
-    assert.match(render(Object.assign(new App(), { _me: undefined, _writable: undefined, _score: undefined })._renderAlertsPanel()).html, /aviso-test" disabled /);
+    assert.match(t, /^Pessoas e pets D Davi Pessoa do Home Assistant, sem celular Adicionar pessoa ou pet Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\.$/);
+    assert.match(render(none._renderAlertsPanel("aviso")).html, /aviso-test" disabled title="Sem celular ligado a você no Home Assistant"/);
+    assert.match(render(Object.assign(new App(), { _me: undefined, _writable: undefined, _score: undefined })._renderAlertsPanel("aviso")).html, /aviso-test" disabled /);
     assert.match(text(new App({ home: { people: undefined } })._renderAlertsPanel()), /As pessoas do Home Assistant aparecem aqui\./);
   });
 
@@ -1091,7 +1095,7 @@ describe("Mais › Avisos", () => {
   it("the test of each person and of my phone; a pet leaves the placar; one of the app can be taken off", async () => {
     const a = house({ api: fakeApi({ testAlert: null }) });
     const v = a._renderAlertsPanel();
-    await click(v, "Testar no meu celular");
+    await click(a._renderAlertsPanel("aviso"), "Testar no meu celular");
     await click(v, "Testar aviso para Rex");
     assert.deepEqual([a.api.calls, a.toasts.map((t) => t.split(". ")[0])], [[["testAlert", "Ana"], ["testAlert", "Rex"]], ["Aviso de teste enviado para o seu celular", "Aviso de teste enviado para o celular de Ana"]]);
     click(v, "Tio é um pet");

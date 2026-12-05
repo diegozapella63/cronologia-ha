@@ -109,23 +109,24 @@ describe("Mais › Avisos › Testar no meu celular (1.65.0: at the bottom, the 
   it("with my phone: sends to me and says so", async () => {
     const app = new App();
     app.api = fakeApi({ testAlert: {} });
-    const view = app._renderAlertsPanel();
-    // 1.82.0: in the box under Avisar no celular, at its end, before Pessoas e pets
-    assert.match(text(view), /Avisar no celular Dá para desligar em cada remédio\. Avisar de novo se não tomar .* Testar no meu celular Pessoas e pets/);
+    const view = app._renderAlertsPanel("aviso");
+    // 1.82.0: in the box under Avisar no celular, at its end (1.162.0: the alert in Opções; Pessoas e pets in Mais › Pessoas e férias)
+    assert.match(text(view), /Avisar no celular Dá para desligar em cada remédio\. Avisar de novo se não tomar .* Testar no meu celular$/);
+    assert.doesNotMatch(text(app._renderAlertsPanel()), /Testar no meu celular/);
     assert.match(render(view).html, /class="sub-op"><div class="sub-box"><div class="field">/);
     await click(view, "Testar no meu celular");
     assert.deepEqual(app.api.calls, [["testAlert", "Davi"]]);
     assert.match(app.toasts[0], /^Aviso de teste enviado para o seu celular\./);
   });
   it("without a phone tied to me: off, and says why; the alerts off: no button", () => {
-    const h = render(new App({ home: { people: [ANA, { ...DAVI, phone: false, reach: false }] } })._renderAlertsPanel()).html;
+    const h = render(new App({ home: { people: [ANA, { ...DAVI, phone: false, reach: false }] } })._renderAlertsPanel("aviso")).html;
     assert.match(h, /aviso-test"[^>]*disabled[^>]*title="Sem celular ligado a você no Home Assistant"|disabled[^>]*title="Sem celular ligado a você no Home Assistant"[^>]*>.*Testar no meu celular/s);
-    assert.doesNotMatch(text(new App({ app: { alerts: { meds: false } } })._renderAlertsPanel()), /Testar no meu celular/);
+    assert.doesNotMatch(text(new App({ app: { alerts: { meds: false } } })._renderAlertsPanel("aviso")), /Testar no meu celular/);
   });
 });
 
 describe("Mais › Avisos › Quem cuida", () => {
-  const panel = (late) => text(new App({ app: { alerts: { late, caregivers: ["Ana"] } } })._renderAlertsPanel());
+  const panel = (late) => text(new App({ app: { alerts: { late, caregivers: ["Ana"] } } })._renderAlertsPanel("aviso"));
   it("gets the late alerts of everyone, or, with Avisar de novo Não, the ones of whoever has no phone", () => {
     assert.match(panel(30), /Recebe os atrasos de todos\./);
     const none = panel(0);
@@ -165,7 +166,7 @@ describe("Placar › Lembrete diário: who gets it (the people, never a device)"
 describe("Mais › Avisos: the people, never a device (1.54.0)", () => {
   const MIMI = { name: "Mimi", person: null, pet: true, phone: false, care: "Ana", reach: true };
   const LIA = { name: "Lia", person: "person.lia", pet: false, phone: false, care: null, reach: false };
-  const panel = (home = {}, app = {}) => new App({ home: { people: [ANA, DAVI, LIA, MIMI], ...home }, app })._renderAlertsPanel();
+  const panel = (home = {}, app = {}, parte) => new App({ home: { people: [ANA, DAVI, LIA, MIMI], ...home }, app })._renderAlertsPanel(parte);
   it("each person by name; one without a phone: who gets theirs (Quem cuida or a person with a phone)", () => {
     const view = panel();
     const t = text(view);
@@ -182,13 +183,14 @@ describe("Mais › Avisos: the people, never a device (1.54.0)", () => {
     assert.doesNotMatch(h, /aria-label="Testar aviso para Lia"/, "no phone gets hers yet");
   });
   it("Quem cuida: the people with a phone", () => {
-    const t = text(panel({}, { alerts: { caregivers: ["Ana"] } }));
+    const t = text(panel({}, { alerts: { caregivers: ["Ana"] } }, "aviso"));
     assert.match(t, /Quem cuida\s*Ana\s*Davi/);
   });
   it("nobody with a phone: says so; no choice, no Quem cuida", () => {
     const t = text(panel({ people: [LIA, { ...MIMI, care: null, reach: false }] }));
     assert.match(t, /Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\./);
     assert.doesNotMatch(t, /Quem cuida|No celular de/);
+    assert.doesNotMatch(text(panel({ people: [LIA, { ...MIMI, care: null, reach: false }] }, {}, "aviso")), /Quem cuida/);
   });
   it("Avisar no celular off: no choices nor hints", () => {
     const t = text(panel({}, { alerts: { meds: false } }));
