@@ -8,7 +8,7 @@ import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf, controls, click, fire } from "../_lit.mjs";
-import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, buscaPainel, quandoPainel, BUSCA_MAX, BUSCA_GRUPOS, BUSCA_POR_GRUPO, BUSCA_DIAS, PARTE_IC, CARTAO_IC } from "../../frontend/src/painel.js";
+import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, buscaPainel, quandoPainel, BUSCA_MAX, BUSCA_GRUPOS, BUSCA_POR_GRUPO, BUSCA_DIAS, PARTE_IC, CARTAO_IC, VIS_TIPOS, visSegs, visCor, visIniciais, visGrande } from "../../frontend/src/painel.js";
 import { MemoriaMixin, memoKey, MEMO_BACK_MS } from "../../frontend/src/memoria-card.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
@@ -560,6 +560,79 @@ describe("the panel on the screen", () => {
     h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
     assert.match(h, /class="pn-qd cols" style="--c:2"/);
     assert.equal(cleanQuadro({ titulo: "X", colunas: 5, estilo: "animado", linhas: [{ nome: "a", valor: "1" }] }).estilo, undefined, "a style it doesn't know: the lines");
+  });
+  it("1.165.0: the own design of each ready quadro of the CorrerIA (estilo proprio, vis)", () => {
+    const app = new App();
+    app._embedChat = true;
+    const desenha = (q) => {
+      app._quadro = cleanQuadro(q);
+      return render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    };
+    // cleanQuadro: only a known vis, and the icon of the CARTAO_IC
+    assert.deepEqual(VIS_TIPOS, ["numeros", "barras", "estado", "agenda", "lista", "capas", "cartoes"]);
+    const c = cleanQuadro({ titulo: "Clima da casa", estilo: "proprio", vis: "numeros", ic: "temperatura", linhas: [{ nome: "Sala", valor: "23 °C" }] });
+    assert.deepEqual([c.estilo, c.vis, c.ic], ["proprio", "numeros", "temperatura"]);
+    const x = cleanQuadro({ titulo: "X", estilo: "proprio", vis: "pizza", ic: "nada", linhas: [{ nome: "a", valor: "1" }] });
+    assert.deepEqual([x.estilo, x.vis, x.ic], [undefined, undefined, undefined], "an unknown vis: the lines of always");
+    // the helpers
+    assert.deepEqual(visSegs("23° · agora 25° · "), ["23°", "agora 25°"]);
+    assert.equal(visCor("Série Inventada"), visCor("Série Inventada"), "the same color for the same title");
+    assert.match(visCor("Outra"), /^#[0-9a-f]{6}$/i);
+    assert.equal(visIniciais("O Filme Inventado"), "FI", "without the article");
+    assert.equal(visIniciais("a - Jogo"), "J", "only words");
+    assert.equal(visGrande({ cartao: { grande: "24°" }, valor: "x" }), "24°");
+    assert.equal(visGrande({ partes: [{ ic: "temperatura", texto: "22 °C" }], valor: "x" }), "22 °C");
+    assert.equal(visGrande({ valor: "R$ 10 · hoje" }), "R$ 10");
+    assert.equal(visGrande({}), "");
+    // numeros: each value big in a box, the line in evidence in the whole width
+    let h = desenha({ titulo: "Clima da casa", estilo: "proprio", vis: "numeros", ic: "temperatura", linhas: [
+      { nome: "Média", valor: "23 °C", destaque: true },
+      { nome: "Sala", valor: "23 °C · 60%", partes: [{ ic: "temperatura", texto: "23 °C" }, { ic: "umidade", texto: "60%" }] },
+      { nome: "Quarto", valor: "21 °C", cartao: { grande: "21°", pequeno: "seco" } },
+    ] });
+    assert.match(h, /class="panel pn-quadro pn-vis"/);
+    assert.match(h, /class="pn-vnum" style="--k:\d+"/);
+    assert.match(h, /class="pn-vn pn-vn-hero" style="--k:\d+"[\s\S]*?Média[\s\S]*?class="pn-vn-g">23 °C/);
+    assert.match(h, /Sala<\/span><\/span><b class="pn-vn-g">23 °C<\/b><small>60%<\/small>/);
+    assert.match(h, /Quarto<\/span><\/span><b class="pn-vn-g">21°<\/b><small>seco<\/small>/);
+    // barras: how much each one, the late one in red
+    h = desenha({ titulo: "Gastos do mês", estilo: "proprio", vis: "barras", linhas: [
+      { nome: "Total", valor: "R$ 300", destaque: true },
+      { nome: "Mercado", valor: "R$ 200 · 3 compras", n: 200 },
+      { nome: "Farmácia", valor: "R$ 100", n: 100, tom: "atrasado" },
+      { nome: "Sem número", valor: "R$ 0" },
+    ] });
+    assert.match(h, /class="pn-vh"><span>Total<\/span><b>R\$ 300<\/b>/);
+    assert.match(h, /Mercado<\/span><b>R\$ 200<\/b><\/span><small>3 compras<\/small>[\s\S]*?width:100%/);
+    assert.match(h, /class="atrasado"[\s\S]*?var\(--rv-late\);width:50%/);
+    assert.doesNotMatch(h.split("Sem número")[1].split("</li>")[0], /pn-vb-t/, "without the number, no bar");
+    // estado: a dot per device; the alert and the ok
+    h = desenha({ titulo: "Aberturas", estilo: "proprio", vis: "estado", ic: "porta", linhas: [
+      { nome: "Abertas", valor: "1 aberta", destaque: true },
+      { nome: "Porta da frente", valor: "aberta" },
+      { nome: "Janela", valor: "fechada", tom: "hoje" },
+    ] });
+    assert.match(h, /class="pn-vh alerta"><span>Abertas/);
+    assert.match(h, /class="alerta"><i class="pn-vdot"[\s\S]*?Porta da frente/);
+    assert.match(h, /class="ok"><i class="pn-vdot"[\s\S]*?Janela/);
+    h = desenha({ titulo: "Segurança", estilo: "proprio", vis: "estado", linhas: [{ nome: "Tudo", valor: "tudo fechado", destaque: true }] });
+    assert.match(h, /class="pn-vh so"><span>/, "only the summary: with the icon");
+    assert.doesNotMatch(h, /pn-vest/);
+    // agenda: the hour on the left, without the «às»
+    h = desenha({ titulo: "Amanhã", estilo: "proprio", vis: "agenda", linhas: [{ nome: "Reunião inventada", valor: "às 09:00 · Sala" }, { nome: "Sem hora", valor: "" }] });
+    assert.match(h, /class="pn-va-h">09:00<\/span>[\s\S]*?Reunião inventada<\/b><small>Sala<\/small>/);
+    // lista: the value on the right only when it is short and a number
+    h = desenha({ titulo: "Contas", estilo: "proprio", vis: "lista", ic: "conta", linhas: [
+      { nome: "Luz", valor: "R$ 120 · vence amanhã" }, { nome: "Água", valor: "em 3 dias" },
+    ] });
+    assert.match(h, /Luz<\/b><small>vence amanhã<\/small><\/span><b class="pn-vl-v">R\$ 120<\/b>/);
+    assert.match(h, /Água<\/b><small>em 3 dias<\/small><\/span><\/li>/);
+    // capas: the color and the initials of each title
+    h = desenha({ titulo: "Quero ver", estilo: "proprio", vis: "capas", ic: "serie", linhas: [{ nome: "O Filme Inventado", valor: "Filme" }, { nome: "Série B", valor: "" }] });
+    assert.match(h, new RegExp(`class="pn-vcapa\\s*" style="--c:${visCor("O Filme Inventado")}"[\\s\\S]*?<b>FI</b>`));
+    // cartoes: the cards, in the columns of the page
+    h = desenha({ titulo: "Ar-condicionado", estilo: "proprio", vis: "cartoes", colunas: 1, ic: "ligado", linhas: [{ nome: "Ar do quarto", valor: "23°" }] });
+    assert.match(h, /class="pn-cards" style="--c:1"/);
   });
   it("1.124.0: the two blocks of the CorrerIA: the Placar on the left, a list with bars in the middle, the arrows", () => {
     const app = new App();

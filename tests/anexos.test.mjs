@@ -24,7 +24,9 @@ describe("cleanFiles", () => {
     assert.throws(() => cleanFiles([{ data: "não é base64!", mime: "image/jpeg" }]), { code: "invalid_format" });
     assert.throws(() => cleanFiles([{ mime: "image/jpeg" }]), { code: "invalid_format" });
     assert.throws(() => cleanFiles(Array(MAX_FILES + 1).fill({ data: JPG, mime: "image/jpeg" })), { message: `No máximo ${MAX_FILES} arquivos de cada vez.` });
-    assert.throws(() => cleanFiles([{ data: JPG, mime: "image/jpeg" }, { data: PDF, mime: "application/pdf" }]), { message: "Envie um PDF por vez." });
+    // o dono: "pode enviar vários arquivos de uma vez e não só um por um": a foto e o PDF vão juntos
+    assert.deepEqual(cleanFiles([{ data: JPG, mime: "image/jpeg" }, { data: PDF, mime: "application/pdf" }, { data: PDF, mime: "application/pdf" }]).map((f) => f.mime), ["image/jpeg", "application/pdf", "application/pdf"]);
+    assert.equal(MAX_FILES, 6);
     assert.throws(() => cleanFiles([{ data: "A".repeat(21 * 1024 * 1024), mime: "image/jpeg" }]), { message: /até 15 MB/ });
   });
 });
@@ -56,7 +58,7 @@ describe("the conversation", () => {
     assert.equal(filesNote(0), "");
     assert.match(filesNote(1), /mandou 1 arquivo \(foto ou PDF\)/);
     assert.match(filesNote(3), /mandou 3 arquivos/);
-    assert.deepEqual(fileNames(["  a.jpg ", "", null, "b.pdf", "c", "d", "e"]), ["a.jpg", "b.pdf", "c", "d"]);
+    assert.deepEqual(fileNames(["  a.jpg ", "", null, "b.pdf", "c", "d", "e", "f", "g"]), ["a.jpg", "b.pdf", "c", "d", "e", "f"]);
     assert.deepEqual(fileNames("a.jpg"), []);
     assert.equal(withFiles({ text: "o que é?", anexos: ["nota.jpg", "verso.jpg"] }), "[mandou nota.jpg, verso.jpg] o que é?");
     assert.equal(withFiles({ text: "", anexos: ["manual.pdf"] }), "[mandou manual.pdf]");

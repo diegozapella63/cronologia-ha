@@ -276,6 +276,22 @@ describe("chat: the window", () => {
     assert.deepEqual(c.got.removed, [1]);
     fire(v, /^$/, "submit");
     assert.deepEqual(c.got.sent, [""], "only the files: they go");
+    // Adicionar mais: again the way the last ones came (here, Escolher arquivo); with 6, no more
+    assert.ok(labels(v).includes("Adicionar mais"));
+    click(v, "Adicionar mais");
+    assert.deepEqual(c.got.attach, ["arquivo", "arquivo"]);
+    const seis = Array.from({ length: 6 }, (_, i) => ({ nome: `Foto ${i}.jpg`, pdf: false, url: `blob:${i}` }));
+    assert.ok(!labels(c.draw({ files: seis })).includes("Adicionar mais"));
+    // with a file and the box empty, the microphone beside Enviar (o dono: "se eu coloco uma foto mesmo assim puder mandar um áudio junto?")
+    const voice = { ready: true, on: false, starting: false };
+    v = c.draw({ voice, files: seis.slice(0, 1) });
+    assert.ok(arias(v).includes("Falar: junto com os arquivos"));
+    assert.match(render(v).html, /class="icon-btn chat-send" aria-label="Enviar"/, "and Enviar beside it");
+    assert.ok(!arias(v).includes("Perguntas prontas"), "with files, no sparkles");
+    click(v, "Falar: junto com os arquivos");
+    assert.equal(c.got.mic, 1);
+    assert.ok(!arias(c.draw({ voice, files: seis.slice(0, 1), draft: "Lança" })).includes("Falar: junto com os arquivos"), "writing: Enviar only");
+    assert.ok(!arias(c.draw({ voice: { ...voice, on: true }, files: seis.slice(0, 1) })).includes("Falar: junto com os arquivos"), "listening: the check only");
     assert.ok(!labels(chat({ onAttach: null }).draw()).includes("Anexar"), "without onAttach, no clip");
   });
 });
@@ -303,14 +319,16 @@ describe("chatFiles: what goes to the AI", () => {
     return b;
   };
 
-  it("a photo becomes a JPG of up to 1600 px; a PDF goes alone; the others are explained", async () => {
+  it("a photo becomes a JPG of up to 1600 px; photos and PDFs go together; the others are explained", async () => {
     const a = await chatFiles([file("casa.png", "image/png")]);
     assert.deepEqual(a.files.map((f) => [f.nome, f.pdf, f.mime, f.data, f.url]), [["casa.png", false, "image/jpeg", "QUJD", "blob:foto"]]);
     assert.equal(a.error, "");
-    const b = await chatFiles([file("conta.pdf", "application/pdf")], a.files);
-    assert.deepEqual(b.files.map((f) => [f.nome, f.pdf]), [["conta.pdf", true]], "a PDF goes alone");
+    // o dono: "pode enviar vários arquivos de uma vez e não só um por um"
+    const b = await chatFiles([file("conta.pdf", "application/pdf"), file("nota.pdf", "application/pdf")], a.files);
+    assert.deepEqual(b.files.map((f) => [f.nome, f.pdf]), [["casa.png", false], ["conta.pdf", true], ["nota.pdf", true]], "several at once, with the photo");
     const c = await chatFiles([file("outra.jpg", "image/jpeg")], b.files);
-    assert.deepEqual(c.files.map((f) => f.nome), ["outra.jpg"], "a photo after a PDF: the PDF leaves");
+    assert.deepEqual(c.files.map((f) => f.nome), ["casa.png", "conta.pdf", "nota.pdf", "outra.jpg"]);
+    assert.equal(CHAT_MAX_FILES, 6);
     assert.equal((await chatFiles([file("planilha.xlsx", "application/vnd.ms-excel")])).error, "Escolha uma foto ou um PDF.");
     assert.equal((await chatFiles([file("enorme.pdf", "application/pdf", 16 * 1024 * 1024)])).error, "Arquivo grande demais (até 15 MB).");
     assert.equal((await chatFiles([file("quebrada.jpg", "image/jpeg")])).error, "Não deu para abrir esta foto. Use JPG ou PNG.");
@@ -318,5 +336,7 @@ describe("chatFiles: what goes to the AI", () => {
     const d = await chatFiles([file("mais.jpg", "image/jpeg")], cheio);
     assert.equal(d.error, `Até ${CHAT_MAX_FILES} arquivos por mensagem.`);
     assert.equal(d.files.length, CHAT_MAX_FILES);
+    const e = await chatFiles([file("mais.pdf", "application/pdf")], cheio);
+    assert.equal(e.error, `Até ${CHAT_MAX_FILES} arquivos por mensagem.`, "a PDF counts too");
   });
 });

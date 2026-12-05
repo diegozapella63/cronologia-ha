@@ -7,13 +7,13 @@ import crypto from "node:crypto";
 
 /** What the AI reads: the photos (JPG, PNG, WebP) and the PDF, with the extension of the file in the media folder. */
 export const MIMES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
-export const MAX_FILES = 4;
+export const MAX_FILES = 6;
 const MAX_BYTES = 15 * 1024 * 1024;
 const coded = (code, message) => Object.assign(new Error(message), { code });
 
 /**
  * The files of one message, as the screen sends them: [{data (base64, or a data: address), mime, nome?}] ->
- * [{data, mime, nome}]. Up to `max` photos or one PDF; a wrong one is refused with a message for the person.
+ * [{data, mime, nome}]. Up to `max` photos and PDFs; a wrong one is refused with a message for the person.
  */
 export function cleanFiles(raw, max = MAX_FILES) {
   const list = Array.isArray(raw) ? raw : [];
@@ -27,7 +27,6 @@ export function cleanFiles(raw, max = MAX_FILES) {
     const nome = String((f && f.nome) || "").replace(/\s+/g, " ").trim().slice(0, 80) || (mime === "application/pdf" ? "arquivo.pdf" : "foto.jpg");
     return { data, mime, nome };
   });
-  if (out.length > 1 && out.some((f) => f.mime === "application/pdf")) throw coded("invalid_format", "Envie um PDF por vez.");
   return out;
 }
 

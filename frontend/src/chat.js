@@ -13,8 +13,10 @@
 // url}], from chatFiles) go with the next message (onSend) and their names stay in it (anexos). The round button on
 // the right is the microphone with the box empty and Enviar with text or a file, as in WhatsApp. Listening, it is the
 // check (send what was said) and the clip gives way to Cancelar (onMicCancel: the microphone stops, nothing is sent).
+// With a file and the box empty, the microphone stays beside Enviar: what was said goes with the files. Under the files,
+// Adicionar mais opens again the way the last ones came (the camera, the photos or a file), up to CHAT_MAX_FILES.
 
-const UI = { quick: false, editing: null, menu: false };
+const UI = { quick: false, editing: null, menu: false, fonte: "" };
 // a Conversa abre sempre no chat: as perguntas prontas, o Editar perguntas e o menu do clipe que ficaram abertos fecham
 export const chatFresh = () => Object.assign(UI, { quick: false, editing: null, menu: false });
 /** Algo aberto por cima da Conversa (o menu do clipe, as perguntas prontas, o Editar perguntas): o Voltar do celular fecha
@@ -23,11 +25,12 @@ export const chatAberto = () => !!(UI.quick || UI.editing || UI.menu);
 /** O celular, com o teclado da tela (sem mouse nem teclado de verdade): ali o Enter da Conversa é uma linha nova. */
 export const noCelular = () => typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
 
-export const CHAT_MAX_FILES = 4;
+// o dono: "Não tem como no chat mandar várias fotos de uma vez?"; "pode enviar vários arquivos de uma vez e não só um por um"
+export const CHAT_MAX_FILES = 6;
 
 /**
  * The files chosen (File objects) ready for the AI: [{nome, pdf, mime, data (base64), url}]. The photos become JPG
- * of up to 1600 px; a PDF goes as it is, alone (up to 15 MB). With `current`, up to CHAT_MAX_FILES in all.
+ * of up to 1600 px; a PDF goes as it is (up to 15 MB). With `current`, up to CHAT_MAX_FILES in all.
  */
 export async function chatFiles(list, current = []) {
   let out = current.slice();
@@ -41,24 +44,21 @@ export async function chatFiles(list, current = []) {
   const errors = [];
   for (const f of Array.from(list || [])) {
     const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+    if (!pdf && f.type && !/^image\//.test(f.type)) {
+      errors.push("Escolha uma foto ou um PDF.");
+      continue;
+    }
+    if (out.length >= CHAT_MAX_FILES) {
+      errors.push(`Até ${CHAT_MAX_FILES} arquivos por mensagem.`);
+      break;
+    }
     if (pdf) {
       if (f.size > 15 * 1024 * 1024) {
         errors.push("Arquivo grande demais (até 15 MB).");
         continue;
       }
-      out = [{ nome: f.name || "arquivo.pdf", pdf: true, mime: "application/pdf", data: await b64(f), url: "" }]; // um PDF vai sozinho
+      out.push({ nome: f.name || "arquivo.pdf", pdf: true, mime: "application/pdf", data: await b64(f), url: "" });
       continue;
-    }
-    if (f.type && !/^image\//.test(f.type)) {
-      errors.push("Escolha uma foto ou um PDF.");
-      continue;
-    }
-    if (out.length >= CHAT_MAX_FILES || out.some((x) => x.pdf)) {
-      if (out.some((x) => x.pdf)) out = [];
-      else {
-        errors.push(`Até ${CHAT_MAX_FILES} arquivos por mensagem.`);
-        break;
-      }
     }
     try {
       const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
@@ -200,10 +200,12 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
   const rec = voice && voice.on;
   const clip = !!onAttach && !rec;
   const menu = clip && UI.menu;
-  const attach = (kind) => (redraw({ menu: false }), onAttach(kind));
+  const attach = (kind) => (redraw({ menu: false, fonte: kind }), onAttach(kind));
   // the round button on the right: the microphone with the box empty (listening: the check), Enviar with text or a file;
   // listening, the clip on the left gives way to Cancelar (the microphone stops and nothing is sent)
   const micMode = !!(voice && voice.ready) && (rec || (!(draft || "").trim() && !files.length));
+  // with a file and the box empty: the microphone beside Enviar (what was said goes with the files)
+  const micToo = !!(voice && voice.ready) && !rec && files.length > 0 && !(draft || "").trim();
   return html`<div class="chat">
     <div class="chat-head">
       <span class="chat-title">${icon("message-circle")}Conversa</span>
@@ -230,7 +232,7 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
     ${files.length
       ? html`<div class="chat-files">${files.map(
           (f, i) => html`<div class="chat-file">${f.pdf ? html`<span class="chat-pdf">${icon("file-text")}</span>` : html`<img src=${f.url} alt="" />`}<span class="chat-file-n">${f.nome}</span><button type="button" class="icon-btn" aria-label=${`Tirar ${f.nome}`} @click=${() => onFileRemove(i)}>${icon("x")}</button></div>`,
-        )}</div>`
+        )}${clip && files.length < CHAT_MAX_FILES ? html`<button type="button" class="chat-mais" @click=${() => onAttach(UI.fonte || "fotos")}>${icon("plus")}<span>Adicionar mais</span></button>` : nothing}</div>`
       : nothing}
     <form class="chat-input" @submit=${(e) => (e.preventDefault(), send())}>
       ${clip ? html`<button type="button" class="icon-btn chat-clip ${menu ? "on" : ""}" aria-label="Anexar" title="Anexar" aria-expanded=${menu ? "true" : "false"} ?disabled=${busy} @click=${() => redraw({ menu: !UI.menu, quick: false, editing: null })}>${icon("paperclip")}<span class="cb-n">Anexar</span></button>` : nothing}
@@ -245,8 +247,11 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
             send();
           }
         }}></textarea>
-      ${messages.length && (qs.length || app) && !rec
+      ${messages.length && (qs.length || app) && !rec && !files.length
         ? html`<button type="button" class="icon-btn chat-qbtn ${UI.quick || UI.editing ? "on" : ""}" aria-label="Perguntas prontas" aria-expanded=${UI.quick || UI.editing ? "true" : "false"} title="Perguntas prontas" @click=${() => redraw({ quick: !(UI.quick || UI.editing), editing: null, menu: false })}>${icon("sparkles")}<span class="cb-n">Perguntas prontas</span></button>`
+        : nothing}
+      ${micToo
+        ? html`<button type="button" class="icon-btn chat-mic chat-falar2" aria-label="Falar: junto com os arquivos" title="Falar" ?disabled=${busy || voice.starting} @click=${() => onMic()}>${icon("mic")}<span class="cb-n">Falar</span></button>`
         : nothing}
       ${micMode
         ? html`<button type="button" class="icon-btn chat-mic ${rec ? "on" : ""}" aria-label=${rec ? "Pronto: enviar o que falei" : "Falar"} ?disabled=${busy || voice.starting} @click=${() => onMic()}>${icon(rec ? "check" : "mic")}<span class="cb-n">${rec ? "Pronto" : "Falar"}</span></button>`
@@ -331,6 +336,8 @@ export const chatStyles = `
   .chat-file img, .chat-file .chat-pdf { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex: none; display: grid; place-items: center; color: var(--rv-accent-ink, var(--rv-accent)); }
   .chat-file-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chat-file .icon-btn { width: 36px; height: 36px; flex: none; }
+  .chat-mais { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border-radius: 12px; border: 1.5px dashed var(--rv-line-strong, var(--rv-line)); background: transparent; color: var(--rv-accent-ink, var(--rv-accent)); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .chat-mais svg { width: 18px; height: 18px; }
   .chat-arq { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
   .chat-arq .i { width: 15px; height: 15px; flex: none; }
   .chat-quick { max-height: 42vh; overflow-y: auto; padding: 10px 2px; border-top: 1px solid var(--rv-line); text-align: center; }
