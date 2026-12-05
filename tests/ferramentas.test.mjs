@@ -502,7 +502,7 @@ describe("criar_compromisso", () => {
     let r = await s.call("criar_compromisso", { titulo: "Jantar", data: "2026-11-02", inicio: "21:10", quem: "ana" });
     assert.equal(s.calls[0][1], "calendar.pessoal", "Pessoal da Ana, by the name");
     assert.match(r.texto, /Pessoal da Ana/);
-    await assert.rejects(s.call("criar_compromisso", { titulo: "Jantar", inicio: "21:10", quem: "Beto" }), /Beto não tem calendário \(escolha em Mais › Avisos › Pessoas e pets\) ou mande calendario\. Os que aceitam eventos novos: .*Casa \(calendar\.casa\)/);
+    await assert.rejects(s.call("criar_compromisso", { titulo: "Jantar", inicio: "21:10", quem: "Beto" }), /Beto não tem calendário \(escolha em Mais › Pessoas e férias › Pessoas e pets\) ou mande calendario\. Os que aceitam eventos novos: .*Casa \(calendar\.casa\)/);
     // chosen in Mais › Avisos (it wins over the name); calendario wins over quem; none: not by the name
     s = setup({ app: { people: { Beto: { cal: "calendar.familia" }, Ana: { cal: false } } } });
     await s.call("criar_compromisso", { titulo: "Futebol", data: "2026-11-02", inicio: "19:00", quem: "beto" });
