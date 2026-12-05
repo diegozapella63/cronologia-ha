@@ -327,7 +327,10 @@ export const MemoriaMixin = (Base) =>
             ? html`<span class="memo-ink ${cur.letra === "normal" ? "normal" : ""} ${open ? "open" : ""}">${lines.map((l, i) => {
                 const ck = CHECK.test(l);
                 const body = ck ? l.replace(CHECK, "").trimStart() : l;
-                return html`${ck ? html`<span class="ck ${DONE.test(l) ? "done" : ""}"><span class="box">${icon("check")}</span><span>${inked(body)}</span></span>` : html`<span>${inked(body)}</span>`}${i < lines.length - 1 ? "\n" : ""}`;
+                // 1.167.0 (o dono: "sem quebra de linha"): a quebra vai dentro da linha; solta entre dois elementos, o
+                // -webkit-box do .memo-ink (o Ver mais) a jogava fora e as linhas ficavam emendadas
+                const nl = i < lines.length - 1 ? "\n" : "";
+                return ck ? html`<span class="ck ${DONE.test(l) ? "done" : ""}"><span class="box">${icon("check")}</span><span>${inked(body)}</span>${nl}</span>` : html`<span>${inked(body)}${nl}</span>`;
               })}</span>`
             : html`<span class="memo-ink empty">Folha em branco.</span>`}
         </span>

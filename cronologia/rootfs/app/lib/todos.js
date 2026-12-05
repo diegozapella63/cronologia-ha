@@ -192,6 +192,9 @@ export class Todos {
           // listas: the lists as the ResolvIA shows them (its name and color, 2.103.0+), {list: {nome, cor}}; 1.159.0 (o
           // dono, com o print da Lista do ResolvIA: "no cronologia não parece ser os mesmos nomes")
           listas: cleanListas(j.listas),
+          // tela: o endereço da tela do ResolvIA no navegador (2.139.0+); 1.167.0 (o dono: "quando eu clicar na tarefa do
+          // agora do cronologia abrir o editar padrão do resolvia"): a janela de lá, <tela>/?novo=item&janela=1&editar=…
+          tela: typeof j.tela === "string" && /^\/api\/hassio_ingress\/[A-Za-z0-9_-]{8,128}$/.test(j.tela) ? j.tela : null,
         };
       }
     } catch (e) {
@@ -288,7 +291,7 @@ export class Todos {
       else k++;
     }
     lists.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-    return { lists, items, today: ymd(today), app: app ? { versao: app.versao, prazos: app.prazos, comodos: app.comodos ? app.comodos.lista : [], equipamentos: app.equipamentos ? app.equipamentos.lista : [], donos: app.donos } : null };
+    return { lists, items, today: ymd(today), app: app ? { versao: app.versao, prazos: app.prazos, comodos: app.comodos ? app.comodos.lista : [], equipamentos: app.equipamentos ? app.equipamentos.lista : [], donos: app.donos, tela: app.tela } : null };
   }
 
   /** The rooms of a task in the ResolvIA ([{id, nome}]; several when its items are in several rooms). */

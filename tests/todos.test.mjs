@@ -181,6 +181,13 @@ describe("Todos: the ResolvIA integration file", () => {
     assert.equal(make({ app: appFile({ donos: ["todo.casa"] }) }).t.app(NOW).donos, null);
     assert.deepEqual(make({ app: appFile({ donos: {} }) }).t.app(NOW).donos, {}, "none chosen there: everyone's (it still wins)");
   });
+  it("1.167.0: tela, the address of the ResolvIA screen (only an ingress path), goes to the index", () => {
+    const a = make({ app: appFile({ tela: "/api/hassio_ingress/AbC_123-xyz" }) }).t;
+    assert.equal(a.app(NOW).tela, "/api/hassio_ingress/AbC_123-xyz");
+    assert.equal(a.index(NOW).app.tela, "/api/hassio_ingress/AbC_123-xyz");
+    for (const bad of ["https://outro.site/x", "/api/hassio_ingress/a", "/api/hassio_ingress/abcdefgh/../x", 5]) assert.equal(make({ app: appFile({ tela: bad }) }).t.app(NOW).tela, null, String(bad));
+    assert.equal(make({ app: appFile({}) }).t.app(NOW).tela, null);
+  });
   it("pointsOf: by the folded name, positive, at most 1000", () => {
     const { t } = make({ app: appFile({ pontos: { "todo.casa": { "passar pano na casa": 15, grande: 5000, neg: -3, frac: 2.4 } } }) });
     const app = t.app(NOW);
@@ -258,7 +265,7 @@ describe("Todos: index (Tarefas com prazo)", () => {
     assert.equal(by.t5.overdue, false);
     assert.equal(by.t1.key, "todo|todo.casa|t1");
     assert.equal(by.t1.listName, "Casa");
-    assert.deepEqual(ix.app, { versao: "2.29.0", prazos: true, comodos: [{ id: "sala", nome: "Sala" }, { id: "coz", nome: "Cozinha" }], equipamentos: [{ id: "geladeira", nome: "Geladeira", comodo: "Cozinha" }, { id: "ar", nome: "Ar-condicionado" }], donos: null });
+    assert.deepEqual(ix.app, { versao: "2.29.0", prazos: true, comodos: [{ id: "sala", nome: "Sala" }, { id: "coz", nome: "Cozinha" }], equipamentos: [{ id: "geladeira", nome: "Geladeira", comodo: "Cozinha" }, { id: "ar", nome: "Ar-condicionado" }], donos: null, tela: null });
   });
   it("repetition from the ResolvIA: positive days, at most 3650", () => {
     const { t, ha } = make();

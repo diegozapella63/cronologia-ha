@@ -118,8 +118,13 @@ export function routineSub(r, now) {
 /** The part of the day of a routine: the one chosen, or the one of its time. */
 export const periodOf = (r) => r.period || (r.time ? periodOfHour(Number(String(r.time).slice(0, 2))) : "");
 
-/** Late: from an earlier day, or its part of the day has passed (the morning one, in the afternoon). */
-export const routineLate = (r, now) => !r.done && (r.late > 0 || (!!r.period && periodPassed(r.period, now)));
+/**
+ * Late: from an earlier day (1.167.0, o dono: "se ficou de ontem porque não está como atrasado?": also the one that was
+ * left from yesterday), or its part of the day has passed (the morning one, in the afternoon).
+ */
+export const routineLate = (r, now) => !r.done && (!!r.yesterday || r.late > 0 || (!!r.period && periodPassed(r.period, now)));
+/** 1.167.0: how late, to sort the late ones: 2 from an earlier day (left from yesterday too), 1 only the part of the day. */
+export const routineLateRank = (r, now) => (!routineLate(r, now) ? 0 : r.yesterday || r.late > 0 ? 2 : 1);
 
 /**
  * Today's list in the order of the day: what is for the part of the day we are in first, then what
@@ -1045,6 +1050,11 @@ export const ModelsMixin = (Base) =>
     // ------------------------------------------------------------ event sheet
 
     /** Facts and the Tomei/Paguei/Feito button of a model event. */
+    /** 1.167.0: e é a próxima vez de uma rotina (o next do catálogo), a que as Próximas rotinas deixam marcar antes do dia. */
+    _proximaVez(e, k) {
+      return k.kind === "rotina" && (this._ix().catalog || []).some((c) => c.kind === "rotina" && c.cal === e.cal && c.uid === e.uid && c.next === ymd(e.start));
+    }
+
     _renderKindFacts(e) {
       const k = e.kind;
       const now = new Date(this._now);
@@ -1123,8 +1133,10 @@ export const ModelsMixin = (Base) =>
         // 1.80.0: Pular, como numa rotina: não feita desta vez, vai para a próxima, sem pontos
         const skip = later(html`<button class="btn outline kind-skip" @click=${() => this._maintSkip(m)}>${icon("skip-forward")}Pular</button>`);
         if (m && m.canMove) action = this._pickWho() ? html`${this._renderWhoButtons(this._scoreOn() ? m.points || 0 : 0, (p) => this._maintDone(m, p))}${skip}` : html`<button class="btn primary kind-act" @click=${() => this._maintDone(m)}>${icon("check")}Feito hoje</button>${skip}`;
-      } else if (e.start < addDays(startOfDay(now), 2) || (k.kind === "rotina" && k.after && !e.rrule)) {
+      } else if (e.start < addDays(startOfDay(now), 2) || (k.kind === "rotina" && k.after && !e.rrule) || this._proximaVez(e, k)) {
         // (a routine that comes back N days after done: also earlier, any day; it then counts from today)
+        // 1.167.0 (o dono, com o print de uma rotina «A cada 30 dias» sem o Quem fez: "porque algumas opções não mostram quem
+        // vai pontuar?"): a próxima vez de uma rotina que a agenda repete também, como nas Próximas rotinas (Fez antes do dia?)
         const it = { key: doneKey || e.key, summary: e.summary };
         const skip = later(k.kind === "rotina" || k.kind === "remedio" ? html`<button class="btn outline kind-skip" @click=${() => this._closeSheet().then(() => this._skip(it, k.kind))}>${icon("skip-forward")}Pular</button>` : nothing);
         action = chk && chk.skipped

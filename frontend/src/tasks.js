@@ -114,6 +114,69 @@ export const TasksMixin = (Base) =>
       return this._tEvCache.list.filter((e) => e.start < end && e.end > start && !(this._awayDay && this._awayDay(e.start)));
     }
 
+    /**
+     * 1.167.0 (o dono: "quando eu clicar na tarefa do agora do cronologia abrir o editar padrão do resolvia"): o toque numa
+     * tarefa abre a janela dela no próprio ResolvIA (2.140.0), num quadro da mesma origem, como a ficha do InventarIA:
+     * <tela>/?novo=item&janela=1&editar=<uid>&lista=<todo.x>. Ela avisa pronto, salvo e fechou; o X, o toque fora, o Esc e o
+     * Voltar daqui pedem o fechar a ela (com uma mudança, ela pergunta se salva). Sem a tela (um ResolvIA de antes, ou nunca
+     * aberto), ou sem o pronto em 10 s, a janela Tarefa daqui.
+     */
+    _abrirTarefa(key) {
+      const t = this._todosAll().items.find((x) => x.key === key);
+      const app = this._todosAll().app;
+      const tela = app && app.tela;
+      if (!t || !t.uid || !tela || this._janela) return this._openSheet("todo", { key });
+      const url = `${tela}/?novo=item&janela=1&editar=${encodeURIComponent(t.uid)}&lista=${encodeURIComponent(t.list)}`;
+      const q = { key, url, nome: t.summary, pronto: false, fim: false };
+      this._rvq = q;
+      if (this._rvOuvir) window.removeEventListener("message", this._rvOuvir);
+      this._rvOuvir = (e) => {
+        const quadro = this.renderRoot && this.renderRoot.querySelector(".sheet-rv iframe");
+        if (this._rvq !== q || !quadro || e.source !== quadro.contentWindow || e.origin !== location.origin || !e.data || typeof e.data.novo !== "string") return;
+        if (e.data.novo === "pronto") {
+          q.pronto = true;
+          this.requestUpdate();
+        } else if (e.data.novo === "salvo") this._rvFim(q, typeof e.data.nome === "string" ? e.data.nome.slice(0, 120) || t.summary : t.summary);
+        else if (e.data.novo === "fechou") this._rvFim(q, null);
+      };
+      window.addEventListener("message", this._rvOuvir);
+      q.tempo = setTimeout(() => {
+        if (q.pronto || q.fim) return;
+        // fechada antes (o Voltar), não abre outra
+        if (this._sheet !== "rvtodo" || this._rvq !== q) return void this._rvFim(q, null);
+        this._showToast("O ResolvIA não abriu.");
+        this._rvFim(q, null).then(() => this._openSheet("todo", { key }));
+      }, 10000);
+      return this._openSheet("rvtodo", null);
+    }
+
+    /** O fim da janela do ResolvIA: fecha aqui; salvo (o nome), o aviso. */
+    _rvFim(q, salvo) {
+      if (q.fim) return Promise.resolve();
+      q.fim = true;
+      clearTimeout(q.tempo);
+      if (this._rvOuvir) window.removeEventListener("message", this._rvOuvir);
+      this._rvOuvir = null;
+      if (salvo) this._showToast(`Tarefa salva no ResolvIA: ${clip(salvo, 40)}`);
+      return this._sheet === "rvtodo" ? this._closeSheet() : Promise.resolve();
+    }
+
+    /** O X, o toque fora, o Esc e o Voltar: pede à janela do ResolvIA (ela fecha e avisa); antes do pronto, fecha direto. */
+    _rvFechar() {
+      const q = this._rvq;
+      if (!q || q.fim || !q.pronto) return this._rvFim(q || { fim: false }, null);
+      const quadro = this.renderRoot && this.renderRoot.querySelector(".sheet-rv iframe");
+      if (quadro && quadro.contentWindow) quadro.contentWindow.postMessage({ novo: "fechar" }, location.origin);
+      else return this._rvFim(q, null);
+      return Promise.resolve();
+    }
+
+    _renderRvTarefa() {
+      const q = this._rvq;
+      if (!q) return nothing;
+      return html`<div class="rv-espera" aria-hidden="true">${icon("hourglass")}<span>Abrindo o ResolvIA…</span></div><iframe title="Tarefa no ResolvIA" src=${q.url}></iframe>`;
+    }
+
     /** Concluir/Reabrir; a task with ResolvIA points goes to whoever did it (asks when unknown, or `by` from the quick buttons). */
     async _todoDone(t, done, by = null) {
       const run = async (who) => {
@@ -158,11 +221,10 @@ export const TasksMixin = (Base) =>
           : [t.undated ? "" : dueText(t, now), rest].filter(Boolean).join(" · ");
         return html`<div class="chore todo ${t.done ? "done" : ""} ${t.overdue ? "late" : ""}">
           <button class="chk sq ${t.done ? "on" : ""}" @click=${() => this._todoDone(t, !t.done)} aria-label="${t.done ? "Reabrir" : "Concluir"} ${t.summary}">${t.done ? icon("check") : nothing}</button>
-          <button class="chore-tx" @click=${() => this._openSheet("todo", { key: t.key })}><b>${t.summary}</b><small>${quick ? html`<span class="pts-inline">+${t.points}</span> · ${sub}` : sub}</small>${placeTags(rms.map((r) => r.nome), eqs.map((e) => e.nome), this._roomNamesAll())}</button>
+          <button class="chore-tx" @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small>${quick ? html`<span class="pts-inline">+${t.points}</span> · ${sub}` : sub}</small>${placeTags(rms.map((r) => r.nome), eqs.map((e) => e.nome), this._roomNamesAll())}</button>
           ${quick
-            ? html`<div class="qwho" role="group" aria-label="Quem fez ${t.summary}">
-                ${people.map((p) => html`<button class="qw-btn" style=${colorVars(this._pColor(p), this._dark)} aria-label="${p} fez ${t.summary} (+${t.points})" title="${p} fez (+${t.points})" @click=${() => this._todoDone(t, true, p)}>${initial(p)}</button>`)}
-              </div>`
+            ? // 1.167.0 (o dono: "ali no AD faltou a opção TODOS também"): os botões das rotinas, com o Todos
+              this._renderQuickWho(t.summary, t.points, (p) => this._todoDone(t, true, p))
             : t.points > 0 && this._scoreOn()
               ? html`<span class="pts ${t.done ? "got" : ""}">+${t.points}</span>`
               : nothing}

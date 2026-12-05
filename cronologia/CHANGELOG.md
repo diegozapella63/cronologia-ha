@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.167.0
+
+- **Para pontuar hoje**: a rotina que ficou de ontem agora é atrasada, em vermelho, e vem em primeiro, junto com o que venceu em outro dia. Depois vêm as do período do dia que já passou.
+- **Próximas rotinas**: em ordem do dia em que vencem, com um título por dia (Amanhã, Sexta, 11 de dez…) e, no mesmo dia, pelo horário.
+- O «Fez antes do dia? Marque aqui.» com o recuo da lista, também no computador.
+- **MemorIA** na Agora: a folha volta a mostrar cada linha na sua linha (estava tudo emendado).
+- **Tarefas** do ResolvIA: ao lado das iniciais de quem fez, o **Todos** dá os pontos a cada pessoa do placar.
+- Tocar numa tarefa do ResolvIA (no Agora, no Para pontuar hoje, no calendário) abre a janela de editar do próprio ResolvIA.
+
 ## 1.166.0
 
 - **Pontos avulsos**: em **Quem fez**, o **Todos** dá os pontos a cada pessoa do placar.

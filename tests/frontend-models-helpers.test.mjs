@@ -4,7 +4,7 @@ import "./_lit.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { at } from "./helpers.mjs";
-import { KIND_UI, afterSub, routineSub, periodOf, routineLate, byPeriod, placeText, doseVerb } from "../frontend/src/models.js";
+import { KIND_UI, afterSub, routineSub, periodOf, routineLate, routineLateRank, byPeriod, placeText, doseVerb } from "../frontend/src/models.js";
 
 const MANHA = at(2026, 11, 2, 9), TARDE = at(2026, 11, 2, 15), NOITE = at(2026, 11, 2, 21), MADRUGADA = at(2026, 11, 3, 2);
 
@@ -78,6 +78,10 @@ describe("models: parts of the day", () => {
     assert.equal(routineLate({ period: "manha", done: {} }, TARDE), false, "done is never late");
     assert.equal(routineLate({}, NOITE), false, "any time: never late today");
     assert.equal(routineLate({ period: "manha" }, MADRUGADA), false, "after midnight the morning hasn't come yet");
+    // 1.167.0 (o dono: "se ficou de ontem porque não está como atrasado?")
+    assert.equal(routineLate({ yesterday: true }, MANHA), true, "left from yesterday");
+    assert.equal(routineLate({ yesterday: true, done: {} }, MANHA), false);
+    assert.deepEqual([{ yesterday: true }, { late: 2 }, { period: "manha" }, {}, { yesterday: true, done: {} }].map((r) => routineLateRank(r, TARDE)), [2, 2, 1, 0, 0]);
   });
   it("byPeriod: now, then what passed, then any time, then later (keeping the order inside)", () => {
     const list = [{ n: "noite", period: "noite" }, { n: "livre1" }, { n: "manha", period: "manha" }, { n: "tarde1", period: "tarde" }, { n: "livre2" }, { n: "tarde2", time: "13:00" }];

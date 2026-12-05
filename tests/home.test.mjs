@@ -1146,6 +1146,17 @@ describe("Home: points from the ResolvIA and automations", () => {
     home.todoPoints("todo.casa", "t1", "Passar pano", 15, false, "Aurora");
     assert.equal(store.pointsByKey(key), null);
   });
+  it("1.167.0: todoPoints with Todos gives the whole points to each person of the placar, and reopening takes them all", () => {
+    const { home, store } = setup();
+    const out = home.todoPoints("todo.casa", "t1", "Passar pano", 15, true, "*");
+    assert.deepEqual(out, { key, who: "*", points: 15 });
+    const mine = store.data.score.entries.filter((e) => e.key === key || e.key.startsWith(`${key}|+`));
+    assert.ok(mine.length > 1, "more than one person got them");
+    assert.ok(mine.every((e) => e.points === 15 && e.kind === "tarefa"));
+    assert.equal(new Set(mine.map((e) => e.who)).size, mine.length, "one entry per person");
+    home.todoPoints("todo.casa", "t1", "Passar pano", 15, false, "*");
+    assert.equal(store.data.score.entries.filter((e) => e.key.startsWith(key)).length, 0);
+  });
   it("cronologia_feito: a maintenance by its name is done", async () => {
     const { home, ha } = setup({ events: { [CAL]: [filtro()] } });
     await home.onFeito({ nome: "trocar o FILTRO", quem: "Davi" });

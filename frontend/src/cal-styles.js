@@ -4038,19 +4038,37 @@ export const calStyles = css`
     flex: none;
     color: var(--rv-muted);
   }
-  /* Recompensas › Para pontuar hoje › Próximas rotinas */
+  /* Recompensas › Para pontuar hoje › Próximas rotinas; 1.167.0 (o dono: "nome do fez antes está colado com a borda"):
+     o mesmo recuo do Próximas rotinas (o .add-line.done-fold), também no computador */
   .future-note {
     margin: 0;
-    padding: 2px 16px 6px;
+    padding: 2px 18px 6px;
     font-size: 13px;
     line-height: 1.45;
     color: var(--rv-muted);
   }
-  @media (min-width: 1000px) {
-    .page:not(.cal-page) .future-note {
-      padding-left: 0;
-      padding-right: 0;
-    }
+  /* 1.167.0: o dia em que vencem, por cima das rotinas dele (o ícone na cor do app, como os dias do Extrato) */
+  .future-dia {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 0;
+    padding: 4px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rv-text);
+  }
+  .future-dia .i {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--rv-accent);
+  }
+  .future-dia small {
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--rv-muted);
   }
   /* Mais › Placar › Deméritos: the card has no padding of its own (the rows go edge to edge),
      so the heading and the text get the same 16 px as the rows */

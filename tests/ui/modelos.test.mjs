@@ -561,6 +561,15 @@ describe("models: the sheet of an event of a model", () => {
     // a routine of the calendar that repeats, for another day: no Amanhã, and no button far ahead
     const far = ROT({ start: "2026-11-25", end: "2026-11-26", rrule: "FREQ=WEEKLY", description: "#rotina" });
     assert.equal(text(new App()._renderKindFacts(far)), "");
+    // 1.167.0 (o dono: "porque algumas opções não mostram quem vai pontuar?"): a próxima vez dela (o next do catálogo) tem o
+    // Quem fez, como nas Próximas rotinas; uma vez mais adiante, não
+    const prox = (next) => new App({ home: { score: SCORE, catalog: [{ key: "c|pano", cal: "calendar.casa", uid: "u-pano", kind: "rotina", summary: "Passar pano", next, points: 20 }] }, app: { who_pick: true } });
+    const proxima = prox("2026-11-25");
+    proxima._markDone = (it, kind, by) => got.push([it.key, kind, by]);
+    await click(proxima._renderKindFacts(far), /Beto|Ana/);
+    assert.deepEqual(got.at(-1).slice(0, 2), ["calendar.casa|u-pano|2026-11-25", "rotina"]);
+    assert.equal(text(prox("2026-11-18")._renderKindFacts(far)), "", "não é a próxima vez: nada");
+    assert.equal(text(new App({ home: { catalog: [{ cal: "calendar.casa", uid: "u-pano", kind: "manutencao", next: "2026-11-25" }] } })._renderKindFacts(far)), "");
   });
 
   it("done, skipped or done in part: how it is, with Desfazer", async () => {

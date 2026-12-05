@@ -5,7 +5,7 @@ import { ICONS } from "./icons.js";
 import { foldText, everyLabel, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { PERIODS, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
 import { colorById, colorVars, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, WEEKDAYS } from "./util.js";
-import { routineSub, routineLate, byPeriod, partLeft, KIND_UI } from "./models.js";
+import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI } from "./models.js";
 import { pathOf } from "./routes.js";
 import { timeField } from "./whenpick.js";
 import { dobra } from "./busca.js";
@@ -638,7 +638,7 @@ export const RewardsMixin = (Base) =>
           ? html`${repeat(chores, (r) => r.key, (r) => this._choreRow(r, now))}
             ${repeat(tasks, (t) => t.key, (t) => html`<div class="chore todo done">
                 <button class="chk sq on" @click=${() => this._todoDone(t, false)} aria-label="Reabrir ${t.summary}">${icon("check")}</button>
-                <button class="chore-tx" @click=${() => this._openSheet("todo", { key: t.key })}><b>${t.summary}</b><small>concluída · ${t.listName} · ResolvIA</small></button>
+                <button class="chore-tx" @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small>concluída · ${t.listName} · ResolvIA</small></button>
                 <span class="pts got">+${t.points}</span>
               </div>`)}`
           : nothing}`;
@@ -654,23 +654,33 @@ export const RewardsMixin = (Base) =>
       const todays = new Set(chores.map((r) => `${r.cal}|${r.uid}`));
       const list = (ix.catalog || [])
         .filter((c) => c.kind === "rotina" && c.points > 0 && !c.late && c.next > t && !todays.has(`${c.cal}|${c.uid}`) && !this._checkOf(c))
-        .sort((a, b) => a.next.localeCompare(b.next) || a.summary.localeCompare(b.summary, "pt-BR"));
+        .sort((a, b) => a.next.localeCompare(b.next) || (a.time || "").localeCompare(b.time || "") || a.summary.localeCompare(b.summary, "pt-BR"));
       if (!list.length) return nothing;
       const open = !!this._futureOpen;
+      // 1.167.0 (o dono: "organizar pela data em que vence (exemplo: primeiro as próximas amanhã, etc.)"): um título por
+      // dia (Amanhã, Sexta, 20 de nov…), na ordem em que vencem
+      const dias = [];
+      for (const c of list) {
+        const d = dias[dias.length - 1];
+        if (d && d.ymd === c.next) d.list.push(c);
+        else dias.push({ ymd: c.next, list: [c] });
+      }
       return html`<button class="add-line done-fold future-fold" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._futureOpen = !open), this.requestUpdate())}>
           ${icon(open ? "chevron-down" : "chevron-right")}<span>Próximas rotinas (${list.length})</span>
         </button>
         ${open
           ? html`<p class="future-note">Fez antes do dia? Marque aqui.</p>
-              ${repeat(list, (c) => c.key, (c) => {
+              ${repeat(dias, (d) => d.ymd, (d) => html`<p class="future-dia">${icon("calendar-days")}<span>${dayLabel(fromYmd(d.ymd), now, { long: false })}</span><small>${d.list.length}</small></p>
+              ${repeat(d.list, (c) => c.key, (c) => {
                 const it = { key: c.key, summary: c.summary, points: c.points };
-                const when = dayLabel(fromYmd(c.next), now, { long: false, cap: false });
+                // the day is in the title above; the line says the time, the back after and who
+                const sub = [c.time || "", c.after ? `volta ${everyLabel(c.after)} depois` : "", c.who].filter(Boolean).join(" · ");
                 return html`<div class="chore future">
                   <button class="chk" @click=${() => this._markDone(it, "rotina")} aria-label="Marcar ${c.summary} como feita hoje"></button>
-                  <button class="chore-tx" @click=${() => this._openIndexItem(c)}><b>${c.summary}</b><small>${pick ? html`<span class="pts-inline">+${c.points}</span> · ` : nothing}${[when, c.after ? `volta ${everyLabel(c.after)} depois` : "", c.who].filter(Boolean).join(" · ")}</small></button>
+                  <button class="chore-tx" @click=${() => this._openIndexItem(c)}><b>${c.summary}</b>${pick || sub ? html`<small>${pick ? html`<span class="pts-inline">+${c.points}</span>${sub ? " · " : ""}` : nothing}${sub}</small>` : nothing}</button>
                   ${pick ? this._renderQuickWho(c.summary, c.points, (p) => this._markDone(it, "rotina", p)) : html`<span class="pts">+${c.points}</span>`}
                 </div>`;
-              })}`
+              })}`)}`
           : nothing}`;
     }
 
@@ -694,23 +704,25 @@ export const RewardsMixin = (Base) =>
       // cima (as rotinas atrasadas, as tarefas atrasadas e a manutenção vencida), depois o resto; cada parte na ordem de
       // sempre (as rotinas pelo período, depois as tarefas, depois a manutenção)
       const linhas = [
-        ...openChores.map((r) => ({ key: `r|${r.key}`, late: routineLate(r, now), row: () => html`<div class="chore">
+        ...openChores.map((r) => ({ key: `r|${r.key}`, late: routineLateRank(r, now), row: () => html`<div class="chore">
             ${this._renderChk(r)}
             <button class="chore-tx" @click=${() => this._openIndexItem(r)}><b>${r.summary}</b><small class=${routineLate(r, now) ? "late" : ""}>${pick ? html`<span class="pts-inline">+${partLeft(r)}</span> · ` : nothing}${routineSub(r, now)}</small></button>
             ${pick ? this._renderQuickWho(r.summary, partLeft(r), (p) => this._markDone(r, "rotina", p)) : html`<span class="pts">+${partLeft(r)}</span>`}
           </div>` })),
-        ...openTasks.map((t) => ({ key: `t|${t.key}`, late: !t.undated && !!t.overdue, row: () => html`<div class="chore">
+        ...openTasks.map((t) => ({ key: `t|${t.key}`, late: !t.undated && t.overdue ? 2 : 0, row: () => html`<div class="chore">
             <button class="chk sq" @click=${() => this._todoDone(t, true)} aria-label="Concluir ${t.summary}"></button>
-            <button class="chore-tx" @click=${() => this._openSheet("todo", { key: t.key })}><b>${t.summary}</b><small class=${!t.undated && t.overdue ? "late" : ""}>${pick ? html`<span class="pts-inline">+${t.points}</span> · ` : nothing}${t.undated ? "sem prazo" : t.overdue ? "atrasada" : "hoje"} · ${t.listName} · ResolvIA</small></button>
+            <button class="chore-tx" @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small class=${!t.undated && t.overdue ? "late" : ""}>${pick ? html`<span class="pts-inline">+${t.points}</span> · ` : nothing}${t.undated ? "sem prazo" : t.overdue ? "atrasada" : "hoje"} · ${t.listName} · ResolvIA</small></button>
             ${pick ? this._renderQuickWho(t.summary, t.points, (p) => this._todoDone(t, true, p)) : html`<span class="pts">+${t.points}</span>`}
           </div>` })),
-        ...maint.map((m) => ({ key: `m|${m.key}`, late: m.days < 0, row: () => html`<div class="chore maint-score">
+        ...maint.map((m) => ({ key: `m|${m.key}`, late: m.days < 0 ? 2 : 0, row: () => html`<div class="chore maint-score">
             <span class="chk wrench ${m.state}">${icon("wrench")}</span>
             <button class="chore-tx" @click=${() => this._openIndexItem(m)}><b>${m.summary}</b><small>${pick ? html`<span class="pts-inline">+${m.points}</span> · ` : nothing}${m.days < 0 ? `venceu há ${plural(-m.days, "dia", "dias")}` : m.days === 0 ? "é hoje" : `em ${plural(m.days, "dia", "dias")}`} · manutenção</small></button>
             ${pick ? this._renderQuickWho(m.summary, m.points, (p) => this._maintDone(m, p)) : html`<button class="pts btn-pts" @click=${() => this._maintDone(m)}>+${m.points}</button>`}
           </div>` })),
       ];
-      const emOrdem = [...linhas.filter((l) => l.late), ...linhas.filter((l) => !l.late)];
+      // 1.167.0 (o dono: "tem tarefas de ontem em atraso que não estão por primeiro"): os de um dia antes (o que ficou de
+      // ontem também) em cima, depois os de hoje com o período passado, depois o resto
+      const emOrdem = [2, 1, 0].flatMap((n) => linhas.filter((l) => l.late === n));
       return html`<div class="panel chores score-today">
         ${this._panelHead("star", "ok", "Para pontuar hoje", total ? `${done} de ${total}` : "")}
         ${openChores.length ? this._renderPartPick() : nothing}

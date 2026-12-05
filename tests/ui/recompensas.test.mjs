@@ -416,7 +416,7 @@ describe("Recompensas: the prize", () => {
   it("the sheet: the same for all or one for each, Enter does not break the line", () => {
     const a = new App({ form: { which: "current", key: "2026-11-16", label: "16 a 22/11", mode: "todos", shared: "", per: { Ana: "", Davi: "" } } });
     let v = a._renderPrizeSheet();
-    assert.match(text(v), /^Prêmio desta semana 16 a 22\/11 O mesmo para todos Um para cada pessoa Quem fizer mais pontos ganha Cancelar Salvar$/);
+    assert.match(text(v), /^Prêmio desta semana 16 a 22\/11 O mesmo para todos Um para cada pessoa Quem fizer mais pontos ganha Salvar$/);
     const ta = controls(v).find((c) => c.tag === "textarea");
     ta.on.input({ target: { value: "Jantar fora" } });
     assert.equal(a._form.shared, "Jantar fora");
@@ -433,9 +433,8 @@ describe("Recompensas: the prize", () => {
     assert.deepEqual(a._form.per, { Ana: "", Davi: "Massagem" });
     click(v, "O mesmo para todos");
     assert.equal(a._form.mode, "todos");
-    a._sheet = "prize";
-    click(a._renderPrizeSheet(), "Cancelar");
-    assert.equal(a._sheet, null);
+    // 1.165.2: sem o Cancelar no pé (o X, o toque fora e o Voltar fecham)
+    assert.doesNotMatch(text(a._renderPrizeSheet()), /Cancelar/);
     const next = new App({ form: { which: "next", mode: "cada" } });
     assert.match(text(next._renderPrizeSheet()), /^Prêmio da próxima semana O mesmo/);
   });
@@ -482,6 +481,23 @@ describe("Recompensas: Para pontuar hoje", () => {
     assert.deepEqual([...ordem].sort((x, y) => x - y), ordem, "os vencidos em cima, na ordem de sempre de cada parte");
     assert.match(t, /Atrasada atrasada/);
     assert.match(render(a._renderToScore()).html, /<small class="late">[^<]*atrasada · Casa/, "a tarefa atrasada em vermelho, como a rotina");
+  });
+
+  it("1.167.0: left from yesterday is late (red) and goes first, before the ones of today whose part of the day passed", () => {
+    const a = new App({ home: home({ routines: [pano(), pano({ key: "k-manha", uid: "u-manha", summary: "Arrumar a cama", period: "manha" }), pano({ key: "k-ontem", uid: "u-ontem", summary: "Lavar o quintal", yesterday: true })] }) });
+    const t = text(a._renderToScore());
+    const ordem = ["Lavar o quintal", "Atrasada", "Limpar a calha", "Arrumar a cama", "Passar pano"].map((n) => t.indexOf(`${n} `));
+    assert.ok(ordem.every((x) => x >= 0), "todos à vista");
+    assert.deepEqual([...ordem].sort((x, y) => x - y), ordem, "de um dia antes, depois o período que passou, depois o resto");
+    assert.match(render(a._renderToScore()).html, /<small class="late">[^<]*ficou de ontem/, "o que ficou de ontem em vermelho");
+  });
+
+  it("1.167.0: Próximas rotinas on the same day by the time; the time on the line", () => {
+    const cat = (summary, next, time) => ({ key: `c|${summary}`, cal: "calendar.casa", uid: `u-${summary}`, kind: "rotina", summary, points: 4, next, time, late: 0, who: "", after: null });
+    const a = new App({ home: { routines: [], catalog: [cat("Beta", "2026-11-19", "18:00"), cat("Alfa", "2026-11-19", "07:00"), cat("Gama", "2026-11-21", "")] } });
+    a._futureOpen = true;
+    const t = text(a._renderFutureScore([], new Date(NOW), false));
+    assert.match(t, /Amanhã 2 Alfa 07:00 \+4 Beta 18:00 \+4 Sábado, 21 de nov 1 Gama \+4$/);
   });
 
   it("each line does its thing: the square concludes, the text opens, the points of a maintenance mark it", () => {
@@ -547,13 +563,15 @@ describe("Recompensas: Para pontuar hoje", () => {
     assert.match(text(a._renderToScore()), /Próximas rotinas \(3\) Pontos avulsos/);
     click(a._renderToScore(), "Próximas rotinas (3)");
     const t = text(a._renderToScore());
-    assert.match(t, /Próximas rotinas \(3\) Fez antes do dia\? Marque aqui\. Aspirar amanhã \+6 Banheiro amanhã \+6 Varrer a varanda sexta, 20 de nov · volta 3 dias depois · Davi \+6/);
+    // 1.167.0 (o dono: "organizar pela data em que vence"): um título por dia, na ordem em que vencem
+    assert.match(t, /Próximas rotinas \(3\) Fez antes do dia\? Marque aqui\. Amanhã 2 Aspirar \+6 Banheiro \+6 Sexta, 20 de nov 1 Varrer a varanda volta 3 dias depois · Davi \+6/);
     click(a._renderToScore(), "Marcar Aspirar como feita hoje");
     assert.deepEqual(got, [[{ key: "c|Aspirar", summary: "Aspirar", points: 6 }, "rotina", undefined]]);
     controls(a._renderToScore()).find((c) => /^Banheiro/.test(c.text)).on.click();
     assert.deepEqual(a.opened, [["item", "Banheiro"]]);
     a._app_.who_pick = true;
-    assert.match(text(a._renderToScore()), /Aspirar \+6 · amanhã A D/);
+    assert.match(text(a._renderToScore()), /Aspirar \+6 A D/);
+    assert.match(text(a._renderToScore()), /Varrer a varanda \+6 · volta 3 dias depois · Davi A D/);
     click(a._renderToScore(), "Davi fez Aspirar (+6)");
     assert.equal(got[1][2], "Davi");
     click(a._renderToScore(), "Próximas rotinas (3)");
@@ -611,7 +629,7 @@ describe("Mais › Recompensas: the deméritos to set up", () => {
   it("the sheet: what it was, how many points (the usual ones or another), Criar only with both", () => {
     const a = new App({ form: { id: null, title: "", points: 5, mode: "add" } });
     let v = a._renderDemeritSheet();
-    assert.match(text(v), /^Novo demérito O que foi Quantos pontos tira −2 −3 −5 −10 −20 Outro Cancelar Criar$/);
+    assert.match(text(v), /^Novo demérito O que foi Quantos pontos tira −2 −3 −5 −10 −20 Outro Criar$/);
     assert.match(render(v).html, /<button class="btn primary" disabled /);
     const ta = controls(v).find((c) => c.tag === "textarea");
     ta.on.input({ target: { value: "Sapato na sala" } });
@@ -628,9 +646,8 @@ describe("Mais › Recompensas: the deméritos to set up", () => {
     num.on.input({ target: { value: "abc" } });
     assert.equal(a._form.points, 0);
     assert.match(render(a._renderDemeritSheet()).html, /<button class="btn primary" disabled /, "0 points: Criar waits");
-    a._sheet = "demerit";
-    click(a._renderDemeritSheet(), "Cancelar");
-    assert.equal(a._sheet, null);
+    // 1.165.2: sem o Cancelar no pé (o X, o toque fora e o Voltar fecham)
+    assert.doesNotMatch(text(a._renderDemeritSheet()), /Cancelar/);
     const edit = new App({ form: { id: "d1", title: "Louça", points: 7, mode: "edit" } });
     assert.match(text(edit._renderDemeritSheet()), /^Editar demérito .* Outro pontos Salvar$/, "7 is not one of the usual: Outro, with the number");
     // 1.154.0 (o dono: "o apagar do editar demérito deixa só o botão sem label"): a lixeira sozinha, com o nome no aria-label

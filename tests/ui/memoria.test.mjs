@@ -95,6 +95,16 @@ describe("Agora › MemorIA", () => {
     assert.doesNotMatch(render(new App({ memo: OK([T("15:30", { agora: true })]) })._renderMemoriaPanel()).html, /class="fmt/);
     assert.deepEqual(memoParts("**a {lilas:b}** c"), [{ text: "a ", bold: true, big: false, color: "" }, { text: "b", bold: true, big: false, color: "lilas" }, { text: " c", bold: false, big: false, color: "" }]);
   });
+  it("1.167.0: each line break inside its line (loose between two spans, the -webkit-box of the sheet dropped it)", () => {
+    const h = render(new App({ memo: OK([T("18:00", { agora: true, texto: "Almoço\n* Alface\n☐ Ler\nFim", texto_formatado: "{verde:++Almoço++}\n* Alface\n☐ Ler\nFim" })]) })._renderMemoriaPanel()).html;
+    const ink = h.slice(h.indexOf('class="memo-ink'), h.indexOf('class="memo-spiral'));
+    assert.doesNotMatch(ink, /<\/span>\n<span/, "no loose break between the lines");
+    assert.match(ink, /Almoço<\/span>\n<\/span>/, "the break inside the first line");
+    assert.match(ink, /\* Alface\n<\/span>/);
+    assert.match(ink, /Ler<\/span>\n<\/span>/, "and inside a box line");
+    assert.match(ink, /Fim<\/span>/, "none after the last");
+    assert.doesNotMatch(ink, /Fim\n/);
+  });
   it("1.93.0: in the Tela cheia, only the sheet (no heading MemorIA), the whole text", () => {
     const long = Array.from({ length: 10 }, (_, i) => `☐ Item ${i + 1}`).join("\n");
     const view = new App({ memo: OK([T("18:00", { agora: true, fim: "20:00", texto: long })]) })._renderMemoriaPanel(true);

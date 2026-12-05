@@ -1652,6 +1652,38 @@ export const styles = css`
     box-shadow: var(--rv-shadow);
     animation: rv-up 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   }
+  /* 1.167.0: a janela de uma tarefa no próprio ResolvIA (o quadro da mesma origem); a janela de lá tem o título e o X */
+  .sheet.sheet-rv {
+    height: min(860px, 94dvh);
+    padding: 0;
+    overflow: hidden;
+  }
+  .sheet.sheet-rv > .grab {
+    display: none;
+  }
+  .sheet-rv > iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    opacity: 0;
+  }
+  .sheet-rv.pronto > iframe {
+    opacity: 1;
+  }
+  .sheet-rv > .rv-espera {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--rv-muted);
+  }
+  .sheet-rv.pronto > .rv-espera {
+    display: none;
+  }
   @keyframes rv-up {
     from {
       transform: translateY(100%);

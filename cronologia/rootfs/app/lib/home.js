@@ -682,11 +682,13 @@ export class Home {
       if (this.store.removePoints(key)) this.changed();
       return null;
     }
-    const person = this.participant(who);
-    if (!(points > 0) || !person || this.store.pointsByKey(key)) return null;
-    this.store.addPoints({ key, who: person, points, title: String(summary || "Tarefa").slice(0, 120), kind: "tarefa" });
+    // 1.167.0 (o dono, com o print das Tarefas: "ali no AD faltou a opção TODOS também"): Todos dá os pontos inteiros a
+    // cada pessoa do placar, como numa rotina (o darPontos: a primeira na chave, as outras em "chave|+N")
+    const quem = points > 0 ? this.quemGanha(who) : [];
+    if (!quem.length || this.store.pointsByKey(key)) return null;
+    this.darPontos({ key, points, title: String(summary || "Tarefa").slice(0, 120), kind: "tarefa" }, who);
     this.changed();
-    return { key, who: person, points };
+    return { key, who: ehTodos(who) ? TODOS : quem[0], points };
   }
 
   /** cronologia_feito {nome: "Filtro de água"} from an automation or an NFC tag. */

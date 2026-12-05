@@ -1366,8 +1366,27 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return this._openImport("pick");
   }
 
+  /** 1.167.0: o Voltar com a janela do ResolvIA pronta devolve a entrada dela e pede o fechar a ela (que pode perguntar). */
+  _guardaPop() {
+    const q = this._rvq;
+    if (this._sheet === "rvtodo" && q && q.pronto && !q.fim && !this._guardaPula) {
+      this._guardaPula = true;
+      history.forward();
+      this._rvFechar();
+      setTimeout(() => {
+        if (this._guardaPula) {
+          this._guardaPula = false;
+          this.requestUpdate();
+        }
+      }, 800);
+      return true;
+    }
+    return super._guardaPop();
+  }
+
   /** O X, o Cancelar, o toque fora e o Esc: numa janela aberta de dentro de outra, volta para ela; senão, o de sempre. */
   _fechar() {
+    if (this._sheet === "rvtodo") return this._rvFechar(); // 1.167.0: a janela do ResolvIA fecha por ela
     if (this._parentSheet && (this._janela || (history.state && history.state.rvSub)) && !this._mudou()) {
       const pai = this._parentSheet;
       const over = !this._janela && !!history.state.rvOver;
@@ -1484,7 +1503,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       return;
     }
     if (e.todo) {
-      this._openSheet("todo", { key: e.todo.key });
+      this._abrirTarefa(e.todo.key);
       return;
     }
     this._openSheet("event", { ev: e });
@@ -4115,6 +4134,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       body = this._renderTodoSheet();
       tint = colorById(TODO_COLOR);
     }
+    else if (this._sheet === "rvtodo") body = this._renderRvTarefa();
     else if (this._sheet === "bring") body = this._renderBringSheet();
     else if (this._sheet === "nowcards") body = this._renderNowCardsSheet();
     else if (this._sheet === "chat") body = this._renderChatSheet();
@@ -4128,7 +4148,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
     return html`
       ${this._janela ? nothing : html`<div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>`}
-      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""} ${this._sheet === "rvtodo" ? `sheet-rv ${this._rvq && this._rvq.pronto ? "pronto" : ""}` : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         ${this._janela ? nothing : html`<div class="grab"></div>`}
         ${body}
       </div>

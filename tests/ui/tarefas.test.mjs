@@ -4,7 +4,7 @@
 // the settings in Mais › Configurações › Integrações (the lists, Levar para o ResolvIA) and Trazer uma lista.
 import { at } from "../helpers.mjs";
 import "../_lit.mjs";
-import { describe, it, beforeEach } from "node:test";
+import { describe, it, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, click, fire, labels, controls, fakeApi, hostOf } from "../_lit.mjs";
@@ -80,6 +80,11 @@ class App extends hostOf(TasksMixin) {
   }
   _dateField(label, value, onPick, bid) {
     return html`<button class="date" id=${bid} @click=${() => onPick("2026-12-01")}>${label}: ${value}</button>`;
+  }
+  // 1.167.0: os botões de quem fez são os das rotinas (o _renderQuickWho das Recompensas, com o Todos)
+  _renderQuickWho(title, points, go) {
+    const ps = this.score.participants;
+    return html`<div class="qwho">${ps.map((p) => html`<button class="qw-btn" aria-label="${p} fez ${title} (+${points})" @click=${() => go(p)}>${p[0]}</button>`)}${ps.length > 1 ? html`<button class="qw-btn todos" aria-label="Todos fizeram ${title} (+${points} cada)" @click=${() => go("*")}>T</button>` : nothing}</div>`;
   }
   _withWho(points, summary, run) {
     this.asked.push([points, summary]);
@@ -270,6 +275,66 @@ describe("tasks: the card of the Agora", () => {
     assert.match(text(done._renderTodosPanel()), /^Tarefas com prazo tudo feito /);
   });
 
+  it("1.167.0: with the screen of the ResolvIA, a task opens in its own window there (the frame), which says pronto, salvo and fechou", async () => {
+    const ouvintes = new Set();
+    const antes = { add: globalThis.addEventListener, rem: globalThis.removeEventListener, loc: globalThis.location };
+    globalThis.addEventListener = (n, f) => n === "message" && ouvintes.add(f);
+    globalThis.removeEventListener = (n, f) => ouvintes.delete(f);
+    globalThis.location = { origin: "http://casa" };
+    const manda = (data, source = quadro.contentWindow, origin = "http://casa") => [...ouvintes].forEach((f) => f({ data, source, origin }));
+    const posts = [];
+    const quadro = { contentWindow: { postMessage: (m, o) => posts.push([m, o]) } };
+    try {
+      const tela = "/api/hassio_ingress/AbCdEf12";
+      const a = new App({ todos: { items: [task("Regar"), task("Sem uid", { uid: "" })], app: { tela } } });
+      a.renderRoot = { querySelector: (q) => (q === ".sheet-rv iframe" ? quadro : null) };
+      a._abrirTarefa("todo.casa|Sem uid");
+      assert.equal(a._sheet, "todo", "sem o uid, a janela daqui");
+      a._abrirTarefa("todo.casa|Regar");
+      assert.equal(a._sheet, "rvtodo");
+      assert.equal(a._rvq.url, `${tela}/?novo=item&janela=1&editar=u-Regar&lista=todo.casa`);
+      assert.match(render(a._renderRvTarefa()).html, /<iframe title="Tarefa no ResolvIA" src="\/api\/hassio_ingress\/AbCdEf12\/\?novo=item&janela=1&editar=u-Regar&lista=todo.casa"/);
+      assert.match(text(a._renderRvTarefa()), /Abrindo o ResolvIA/);
+      await a._rvFechar();
+      assert.deepEqual(posts, [], "antes do pronto, o fechar não vai");
+      a._sheet = "rvtodo";
+      a._rvq.fim = false;
+      a._abrirTarefa("todo.casa|Regar");
+      manda({ novo: "pronto" }, {});
+      manda({ novo: "pronto" }, quadro.contentWindow, "http://outro");
+      manda("pronto");
+      assert.equal(a._rvq.pronto, false, "de outro quadro, de outra origem ou sem o formato: nada");
+      manda({ novo: "pronto" });
+      assert.equal(a._rvq.pronto, true);
+      a._rvFechar();
+      assert.deepEqual(posts, [[{ novo: "fechar" }, "http://casa"]], "o X daqui pede o fechar à janela de lá");
+      manda({ novo: "salvo", nome: "Regar as plantas" });
+      assert.equal(a._sheet, null);
+      assert.equal(a.toasts.at(-1), "Tarefa salva no ResolvIA: Regar as plantas");
+      assert.equal(ouvintes.size, 0, "e para de ouvir");
+      a._abrirTarefa("todo.casa|Regar");
+      manda({ novo: "fechou" });
+      assert.equal(a._sheet, null);
+      assert.equal(a.toasts.length, 1, "fechou sem salvar: sem aviso");
+      mock.timers.enable({ apis: ["setTimeout"] });
+      a._abrirTarefa("todo.casa|Regar");
+      mock.timers.tick(10000);
+      await new Promise((r) => setImmediate(r));
+      assert.equal(a.toasts.at(-1), "O ResolvIA não abriu.");
+      assert.deepEqual([a._sheet, a._form], ["todo", { key: "todo.casa|Regar" }], "sem o pronto em 10 s, a janela daqui");
+      const b = new App({ todos: { items: [task("Regar")], app: { tela } } });
+      b._abrirTarefa("todo.casa|Regar");
+      b._sheet = null;
+      mock.timers.tick(10000);
+      await new Promise((r) => setImmediate(r));
+      assert.equal(b._sheet, null, "fechada antes (o Voltar): não abre outra");
+      assert.equal(new App({ todos: { items: [task("Regar")] } })._renderRvTarefa(), nothing);
+    } finally {
+      mock.timers.reset();
+      Object.assign(globalThis, { addEventListener: antes.add, removeEventListener: antes.rem, location: antes.loc });
+    }
+  });
+
   it("worth points, with the scoreboard on: a button for each person (up to 3) concludes and gives them the points", () => {
     const got = [];
     const pts = [task("Lavar o carro", { points: 5 }), task("Feita", { done: true, points: 2 })];
@@ -281,6 +346,9 @@ describe("tasks: the card of the Agora", () => {
     assert.match(text(v), /Lavar o carro \+5 · vence hoje/);
     click(v, "Beto fez Lavar o carro (+5)");
     assert.deepEqual(got, [["Lavar o carro", true, "Beto"]]);
+    // 1.167.0 (o dono: "ali no AD faltou a opção TODOS também"): o Todos, como nas rotinas
+    click(v, "Todos fizeram Lavar o carro (+5 cada)");
+    assert.deepEqual(got.at(-1), ["Lavar o carro", true, "*"]);
     assert.match(render(v).html, /<span class="pts got">\+2<\/span>/, "done: the points it gave, no buttons");
     const many = new App({ todos: { items: pts }, score: { participants: ["Ana", "Beto", "Caio", "Davi"] } });
     assert.deepEqual(quick(many._renderTodosPanel()), [], "more than 3 people: no quick buttons");
@@ -411,8 +479,7 @@ describe("tasks: Adicionar › Tarefa", () => {
     assert.equal(a._form.list, "todo.simples");
     assert.match(text(a._renderTodoForm()), /Essa lista não aceita prazo\./);
     assert.doesNotMatch(text(a._renderTodoForm()), /Notas/, "a list without notes: no field");
-    click(a._renderTodoForm(), "Cancelar");
-    assert.equal(a._sheet, null);
+    assert.doesNotMatch(text(a._renderTodoForm()), /Cancelar/, "1.165.2: sem o Cancelar no pé (o X, o toque fora e o Voltar fecham)");
   });
 
   it("Enter in the name creates; Shift+Enter is a new line", () => {

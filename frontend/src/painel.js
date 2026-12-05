@@ -1045,7 +1045,7 @@ export const PainelMixin = (Base) =>
         const open = () => {
           this._pnBuscaAberta = false;
           if (x.kind === "evento") return this._openEvent(it);
-          if (x.kind === "tarefa") return this._openSheet("todo", { key: it.key });
+          if (x.kind === "tarefa") return this._abrirTarefa(it.key);
           if (x.kind === "anotacao") return this._pnAbreFolha(it.trecho);
           if (x.gerencia) {
             const c = x.gerencia;
@@ -1130,7 +1130,7 @@ export const PainelMixin = (Base) =>
         const people = this._scoreOn() ? (this._score() || {}).participants || [] : [];
         const due = it.allDay ? "" : hm(new Date(it.due));
         meta = [it.overdue ? (it.days < 0 ? (it.days === -1 ? "venceu ontem" : `venceu há ${-it.days} dias`) : `venceu${due ? ` às ${due}` : " hoje"}`) : soon ? "" : due && !time ? `até ${due}` : "", it.listName, "ResolvIA"];
-        open = () => this._openSheet("todo", { key: it.key });
+        open = () => this._abrirTarefa(it.key);
         if (!soon)
           act =
             it.points > 0 && people.length && people.length <= 3
