@@ -690,28 +690,31 @@ export const RewardsMixin = (Base) =>
       // what still gives points; the done ones of today at the end, folded (1.92.0: Concluídas (n), as on Agora)
       const openChores = byPeriod(chores.filter((r) => !r.done), now);
       const openTasks = tasks.filter((t) => !t.done);
-      return html`<div class="panel chores score-today">
-        ${this._panelHead("star", "ok", "Para pontuar hoje", total ? `${done} de ${total}` : "")}
-        ${openChores.length ? this._renderPartPick() : nothing}
-        ${repeat(openChores, (r) => r.key, (r) => html`<div class="chore">
+      // 1.166.0 (o dono: "organiza primeiro os vencidos, está ficando sem organização"): uma lista só, os vencidos em
+      // cima (as rotinas atrasadas, as tarefas atrasadas e a manutenção vencida), depois o resto; cada parte na ordem de
+      // sempre (as rotinas pelo período, depois as tarefas, depois a manutenção)
+      const linhas = [
+        ...openChores.map((r) => ({ key: `r|${r.key}`, late: routineLate(r, now), row: () => html`<div class="chore">
             ${this._renderChk(r)}
             <button class="chore-tx" @click=${() => this._openIndexItem(r)}><b>${r.summary}</b><small class=${routineLate(r, now) ? "late" : ""}>${pick ? html`<span class="pts-inline">+${partLeft(r)}</span> · ` : nothing}${routineSub(r, now)}</small></button>
             ${pick ? this._renderQuickWho(r.summary, partLeft(r), (p) => this._markDone(r, "rotina", p)) : html`<span class="pts">+${partLeft(r)}</span>`}
-          </div>`)}
-        ${repeat(openTasks, (t) => t.key, (t) => html`<div class="chore">
+          </div>` })),
+        ...openTasks.map((t) => ({ key: `t|${t.key}`, late: !t.undated && !!t.overdue, row: () => html`<div class="chore">
             <button class="chk sq" @click=${() => this._todoDone(t, true)} aria-label="Concluir ${t.summary}"></button>
-            <button class="chore-tx" @click=${() => this._openSheet("todo", { key: t.key })}><b>${t.summary}</b><small>${pick ? html`<span class="pts-inline">+${t.points}</span> · ` : nothing}${t.undated ? "sem prazo" : t.overdue ? "atrasada" : "hoje"} · ${t.listName} · ResolvIA</small></button>
+            <button class="chore-tx" @click=${() => this._openSheet("todo", { key: t.key })}><b>${t.summary}</b><small class=${!t.undated && t.overdue ? "late" : ""}>${pick ? html`<span class="pts-inline">+${t.points}</span> · ` : nothing}${t.undated ? "sem prazo" : t.overdue ? "atrasada" : "hoje"} · ${t.listName} · ResolvIA</small></button>
             ${pick ? this._renderQuickWho(t.summary, t.points, (p) => this._todoDone(t, true, p)) : html`<span class="pts">+${t.points}</span>`}
-          </div>`)}
-        ${repeat(
-          maint,
-          (m) => m.key,
-          (m) => html`<div class="chore maint-score">
+          </div>` })),
+        ...maint.map((m) => ({ key: `m|${m.key}`, late: m.days < 0, row: () => html`<div class="chore maint-score">
             <span class="chk wrench ${m.state}">${icon("wrench")}</span>
             <button class="chore-tx" @click=${() => this._openIndexItem(m)}><b>${m.summary}</b><small>${pick ? html`<span class="pts-inline">+${m.points}</span> · ` : nothing}${m.days < 0 ? `venceu há ${plural(-m.days, "dia", "dias")}` : m.days === 0 ? "é hoje" : `em ${plural(m.days, "dia", "dias")}`} · manutenção</small></button>
             ${pick ? this._renderQuickWho(m.summary, m.points, (p) => this._maintDone(m, p)) : html`<button class="pts btn-pts" @click=${() => this._maintDone(m)}>+${m.points}</button>`}
-          </div>`,
-        )}
+          </div>` })),
+      ];
+      const emOrdem = [...linhas.filter((l) => l.late), ...linhas.filter((l) => !l.late)];
+      return html`<div class="panel chores score-today">
+        ${this._panelHead("star", "ok", "Para pontuar hoje", total ? `${done} de ${total}` : "")}
+        ${openChores.length ? this._renderPartPick() : nothing}
+        ${repeat(emOrdem, (l) => l.key, (l) => l.row())}
         ${total && !openChores.length && !openTasks.length && !maint.length ? html`<p class="empty-line all-done">${icon("circle-check")}Tudo pontuado hoje.</p>` : nothing}
         ${this._renderScoreDone(chores.filter((r) => r.done), tasks.filter((t) => t.done), now)}
         ${away
@@ -723,7 +726,6 @@ export const RewardsMixin = (Base) =>
         ${away
           ? nothing
           : html`<div class="score-actions">
-              <button class="btn outline sm" @click=${() => this._openKindForm({ kind: "rotina" })}>${icon("plus")}Tarefa com pontos</button>
               <button class="btn outline sm" @click=${() => this._openSheet("extra", { who: this._participant(this._me()) || "", points: 10, title: "" })}>${icon("award")}Pontos avulsos</button>
             </div>`}
       </div>`;
@@ -901,7 +903,10 @@ export const RewardsMixin = (Base) =>
         <p class="sheet-note top">Para o que não está na agenda.</p>
         <label class="field"><span class="flabel">O que foi feito</span><textarea class="grow" rows="1" id="ex-title" aria-required="true" .value=${f.title} placeholder="Ex.: Lavou o carro" maxlength="120" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea></label>
         <div class="field"><span class="flabel">Quem fez</span>
-          <div class="chip-row">${s.participants.map((p) => html`<button class="pick person ${f.who === p ? "on" : ""}" @click=${() => this._setForm({ who: p })}><span class="avatar sm">${initial(p)}</span><span>${p}</span></button>`)}</div>
+          <div class="chip-row">${s.participants.map((p) => html`<button class="pick person ${f.who === p ? "on" : ""}" @click=${() => this._setForm({ who: p })}><span class="avatar sm">${initial(p)}</span><span>${p}</span></button>`)}${
+            // 1.166.0 (o dono: "opção de Todos aqui para todos ganharem pontos"): cada pessoa do placar ganha os pontos
+            s.participants.length > 1 ? html`<button class="pick person todos ${f.who === TODOS ? "on" : ""}" @click=${() => this._setForm({ who: TODOS })}><span class="avatar sm">${icon("users")}</span><span>Todos</span></button>` : nothing
+          }</div>
         </div>
         <div class="field"><span class="flabel">Pontos</span>
           <div class="chip-row c3">
@@ -910,7 +915,7 @@ export const RewardsMixin = (Base) =>
           </div>
         </div>
         <div class="sheet-actions">
-          <button class="btn primary" ?disabled=${!f.who || !(f.title || "").trim() || !Number(f.points)} @click=${() => this._saveExtra()}>${icon("trophy")}Dar ${Number(f.points) || 0} pontos</button>
+          <button class="btn primary" ?disabled=${!f.who || !(f.title || "").trim() || !Number(f.points)} @click=${() => this._saveExtra()}>${icon("trophy")}Dar ${Number(f.points) || 0} pontos${f.who === TODOS ? " a cada um" : ""}</button>
         </div>`;
     }
 
@@ -920,7 +925,7 @@ export const RewardsMixin = (Base) =>
         await this.api.scoreExtra(f.who, Number(f.points), f.title.trim());
         this._haptic("success");
         await this._closeSheet();
-        this._showToast(`+${f.points} para ${f.who}`);
+        this._showToast(f.who === TODOS ? `+${f.points} para cada um` : `+${f.points} para ${f.who}`);
       } catch (err) {
         this._showToast(err.message);
       }
@@ -995,6 +1000,7 @@ export const RewardsMixin = (Base) =>
      * no _extFechados, pela data). `busca`: a chave do Procurar em volta; com algo escrito, os dias ficam abertos, para o
      * achado aparecer. `filtra`: só as linhas que casam (a janela do Extrato de um período; na aba, o _buscaRecompensas
      * esconde depois do desenho).
+     * 1.165.3 (o dono, com o print dos dias: "colocar icone de dia algo assim aqui"): o calendário antes do nome do dia.
      */
     _extRows(list, s, live = null, { busca = "", filtra = false } = {}) {
       const now = new Date(this._now);
@@ -1021,7 +1027,7 @@ export const RewardsMixin = (Base) =>
         .map((g) => {
           const shut = fechados.has(g.k) && !procura;
           return html`<div class="ext-dia ${shut ? "shut" : ""}" data-dia=${g.k}>
-            <button type="button" class="ext-day" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => this._extDobra(g.k)}><span>${g.label}</span><small class="ext-n">${g.rows.length}</small>${icon(shut ? "chevron-right" : "chevron-down", "ext-seta")}</button>
+            <button type="button" class="ext-day" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => this._extDobra(g.k)}>${icon("calendar-days", "ext-ic")}<span>${g.label}</span><small class="ext-n">${g.rows.length}</small>${icon(shut ? "chevron-right" : "chevron-down", "ext-seta")}</button>
             ${shut ? nothing : g.rows}
           </div>`;
         });

@@ -10,7 +10,7 @@ import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, click, fire, labels, controls, fakeApi, hostOf } from "../_lit.mjs";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
-import { RewardsMixin } from "../../frontend/src/rewards.js";
+import { RewardsMixin, TODOS } from "../../frontend/src/rewards.js";
 import { BuscaMixin } from "../../frontend/src/busca.js";
 
 const NOW = at(2026, 11, 18, 19);
@@ -462,13 +462,26 @@ describe("Recompensas: Para pontuar hoje", () => {
   it("what still gives points (routines, tasks and maintenance), the count, and the done of today folded", () => {
     const a = new App({ home: home() });
     const t = text(a._renderToScore());
-    assert.match(t, /^Para pontuar hoje 2 de 6 25% 50% 75% Tudo Passar pano /);
-    assert.match(t, /Levar o lixo hoje · Casa · ResolvIA \+5 Atrasada atrasada · Casa · ResolvIA \+5 Um dia sem prazo · Casa · ResolvIA \+5/);
-    assert.match(t, /Trocar o filtro é hoje · manutenção \+15 Limpar a calha venceu há 3 dias · manutenção \+8 Revisar o carro em 4 dias · manutenção \+30/);
-    assert.match(t, /Concluídas \(2\) Tarefa com pontos Pontos avulsos$/);
+    // 1.166.0 (o dono: "organiza primeiro os vencidos"): os vencidos em cima, depois o resto
+    assert.match(t, /^Para pontuar hoje 2 de 6 25% 50% 75% Tudo Atrasada atrasada · Casa · ResolvIA \+5 Limpar a calha venceu há 3 dias · manutenção \+8 Passar pano /);
+    assert.match(t, /Passar pano hoje \+20 Levar o lixo hoje · Casa · ResolvIA \+5 Um dia sem prazo · Casa · ResolvIA \+5/);
+    assert.match(t, /Trocar o filtro é hoje · manutenção \+15 Revisar o carro em 4 dias · manutenção \+30/);
+    // 1.166.0 (o dono: "pode tirar o tarefas com pontos, o + lá no top ja faz isto"): só os Pontos avulsos embaixo
+    assert.match(t, /Concluídas \(2\) Pontos avulsos$/);
+    assert.doesNotMatch(t, /Tarefa com pontos/);
     assert.doesNotMatch(t, /Em dia|Sem pontos|Feita ontem|Amanhã|Lavar a louça/);
     click(a._renderToScore(), "Concluídas (2)");
     assert.match(text(a._renderToScore()), /Concluídas \(2\) Lavar a louça .* Feita concluída · Casa · ResolvIA \+5/);
+  });
+
+  it("1.166.0: the late ones first: the late routines (by the part of the day), the late tasks, the late maintenance", () => {
+    const a = new App({ home: home({ routines: [pano(), pano({ key: "k-varrer", uid: "u-varrer", summary: "Varrer", late: 1 })] }) });
+    const t = text(a._renderToScore());
+    const ordem = ["Varrer", "Atrasada", "Limpar a calha", "Passar pano", "Levar o lixo", "Um dia", "Trocar o filtro", "Revisar o carro"].map((n) => t.indexOf(`${n} `));
+    assert.ok(ordem.every((x) => x >= 0), "todos à vista");
+    assert.deepEqual([...ordem].sort((x, y) => x - y), ordem, "os vencidos em cima, na ordem de sempre de cada parte");
+    assert.match(t, /Atrasada atrasada/);
+    assert.match(render(a._renderToScore()).html, /<small class="late">[^<]*atrasada · Casa/, "a tarefa atrasada em vermelho, como a rotina");
   });
 
   it("each line does its thing: the square concludes, the text opens, the points of a maintenance mark it", () => {
@@ -490,9 +503,8 @@ describe("Recompensas: Para pontuar hoje", () => {
     assert.deepEqual(got, [["todo", "Levar o lixo", true, undefined], ["todo", "Feita", false, undefined], ["maint", "Trocar o filtro", undefined]]);
     assert.deepEqual(a.opened, [["item", "Passar pano"], ["item", "Trocar o filtro"]]);
     assert.deepEqual([a._sheet, a._form], ["todo", { key: "todo.casa|Feita" }]);
-    click(v, "Tarefa com pontos");
     click(v, "Pontos avulsos");
-    assert.deepEqual([a.opened.at(-1), a._sheet, a._form], [["form", "rotina"], "extra", { who: "Ana", points: 10, title: "" }]);
+    assert.deepEqual([a._sheet, a._form], ["extra", { who: "Ana", points: 10, title: "" }]);
     const visit = new App({ home: home(), me: "Visita" });
     click(visit._renderToScore(), "Pontos avulsos");
     assert.equal(visit._form.who, "", "who is not on the board starts with nobody chosen");
@@ -517,7 +529,7 @@ describe("Recompensas: Para pontuar hoje", () => {
   it("all scored today; nothing with points (and where to give them); on vacation, paused", () => {
     const done = new App({ home: { routines: [pano({ done: { by: "Ana", at: NOW.toISOString() } })] } });
     assert.match(text(done._renderToScore()), /^Para pontuar hoje 1 de 1 Tudo pontuado hoje\. Concluídas \(1\)/);
-    assert.equal(text(new App()._renderToScore()), "Para pontuar hoje Nenhuma tarefa com pontos hoje. Dê pontos às tarefas em Adicionar › Rotina ou Manutenção. Tarefa com pontos Pontos avulsos");
+    assert.equal(text(new App()._renderToScore()), "Para pontuar hoje Nenhuma tarefa com pontos hoje. Dê pontos às tarefas em Adicionar › Rotina ou Manutenção. Pontos avulsos");
     assert.match(text(new App({ app: { resolvia_on: true } })._renderToScore()), /ou Manutenção, ou a uma tarefa no ResolvIA\./);
     const away = new App({ home: home(), away: { from: "2026-11-17", to: "2026-11-20" } });
     const t = text(away._renderToScore());
@@ -532,7 +544,7 @@ describe("Recompensas: Para pontuar hoje", () => {
     const a = new App({ home: { routines: [pano()], catalog, checks: { "c|Já feita": { done: true } } } });
     const got = [];
     a._markDone = (r, kind, by) => got.push([r, kind, by]);
-    assert.match(text(a._renderToScore()), /Próximas rotinas \(3\) Tarefa com pontos/);
+    assert.match(text(a._renderToScore()), /Próximas rotinas \(3\) Pontos avulsos/);
     click(a._renderToScore(), "Próximas rotinas (3)");
     const t = text(a._renderToScore());
     assert.match(t, /Próximas rotinas \(3\) Fez antes do dia\? Marque aqui\. Aspirar amanhã \+6 Banheiro amanhã \+6 Varrer a varanda sexta, 20 de nov · volta 3 dias depois · Davi \+6/);
@@ -635,7 +647,7 @@ describe("Recompensas: points apart, and a wrong score taken off", () => {
   it("Pontos avulsos: what, who and how many; Dar only with the three", async () => {
     const a = new App({ api: fakeApi({ scoreExtra: null }), form: { who: "", points: 10, title: "" } });
     let v = a._renderExtraSheet();
-    assert.match(text(v), /^Pontos avulsos Para o que não está na agenda\. O que foi feito Quem fez A Ana D Davi Pontos \+5 \+10 \+20 \+30 \+50 Cancelar Dar 10 pontos$/);
+    assert.match(text(v), /^Pontos avulsos Para o que não está na agenda\. O que foi feito Quem fez A Ana D Davi Todos Pontos \+5 \+10 \+20 \+30 \+50 Dar 10 pontos$/);
     assert.match(render(v).html, /<button class="btn primary" disabled /);
     const ta = controls(v).find((c) => c.tag === "textarea");
     ta.on.input({ target: { value: " Lavou o carro " } });
@@ -650,9 +662,17 @@ describe("Recompensas: points apart, and a wrong score taken off", () => {
     click(v, "Dar 45 pontos");
     await tick();
     assert.deepEqual([a.api.calls[0], a.toasts, a._sheet, a.haptics], [["scoreExtra", "Davi", 45, "Lavou o carro"], ["+45 para Davi"], null, ["success"]]);
-    a._sheet = "extra";
-    click(a._renderExtraSheet(), "Cancelar");
-    assert.equal(a._sheet, null);
+    // 1.166.0 (o dono: "opção de Todos aqui para todos ganharem pontos"): cada pessoa do placar ganha os pontos
+    const todos = new App({ api: fakeApi({ scoreExtra: null }), form: { who: "Ana", points: 10, title: "Mutirão" } });
+    click(todos._renderExtraSheet(), /Todos/);
+    assert.equal(todos._form.who, TODOS);
+    assert.match(render(todos._renderExtraSheet()).html, /class="pick person todos on"/);
+    assert.match(text(todos._renderExtraSheet()), /Dar 10 pontos a cada um$/);
+    todos._sheet = "extra";
+    click(todos._renderExtraSheet(), "Dar 10 pontos a cada um");
+    await tick();
+    assert.deepEqual([todos.api.calls[0], todos.toasts], [["scoreExtra", TODOS, 10, "Mutirão"], ["+10 para cada um"]]);
+    assert.doesNotMatch(text(new App({ score: SCORE({ participants: ["Ana"] }), form: { who: "", points: 5, title: "" } })._renderExtraSheet()), /Todos/, "with one person, no Todos");
     const bad = new App({ api: fakeApi({ scoreExtra: new Error("fora do ar") }), form: { who: "Ana", points: "x", title: "y" } });
     assert.match(text(bad._renderExtraSheet()), /Dar 0 pontos$/);
     await bad._saveExtra();
@@ -832,6 +852,9 @@ describe("Recompensas: the Extrato of this period", () => {
     assert.match(h, /<button type="button" class="dobrar-tudo" data-cabecas=".ext-dia > .ext-day" data-escopo="\^.panel" data-min="1" hidden><\/button>/);
     assert.match(h, /<div class="ext-dia " data-dia="2026-11-18">/);
     assert.match(h, /class="ext-day" tabindex="-1" aria-expanded="true"/);
+    // 1.165.3 (o dono: "colocar icone de dia algo assim aqui"): o calendário antes do nome de cada dia
+    assert.match(h, /class="ext-day"[^>]*>\s*<svg[^>]*class="[^"]*ext-ic[^"]*"[\s\S]*?<\/svg>\s*<span>Hoje<\/span>/);
+    assert.equal((h.match(/ext-ic/g) || []).length, 2, "um ícone por dia");
     assert.equal(text(v), "Extrato desta semana 3 mudanças Hoje 1 A Ana ganhou 5 pontos Tarefa 9 · 09:00 +5 Sábado, 14 nov 2 A Ana ganhou 5 pontos Tarefa 8 · 08:00 +5 B Beto ganhou 5 pontos Tarefa 7 · 08:00 +5");
     // fecha o sábado: fica o título, com quantas
     click(v, "Sábado, 14 nov 2");

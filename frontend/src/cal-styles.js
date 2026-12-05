@@ -3466,6 +3466,13 @@ export const calStyles = css`
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
+  /* 1.165.3: o ícone do dia, antes do nome, na cor do app */
+  .extrato .ext-day .ext-ic {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--rv-accent);
+  }
   .extrato .ext-day .ext-n {
     font-weight: 500;
     letter-spacing: 0;

@@ -750,7 +750,6 @@ export const ModelsMixin = (Base) =>
         { kind: "manutencao", ic: "wrench", tone: "gold", title: "Manutenção da casa", add: "Nova manutenção", none: "Nenhuma manutenção cadastrada." },
         { kind: "conta", ic: "receipt", tone: "violet", title: "Contas a pagar", add: "Nova conta", none: "Nenhuma conta cadastrada aqui." },
       ];
-      const g = this._ix().gerencia || {};
       const body = (sec, list) => {
         if (sec.kind === "remedio")
           return meds.filter(({ first }) => list.includes(first)).map(({ id, first: c, times, keys }) => {
@@ -865,7 +864,6 @@ export const ModelsMixin = (Base) =>
             ${this._panelHead(sec.ic, sec.tone, sec.title, n ? String(n) : "")}
             ${rows.length ? rows : off.length ? nothing : html`<p class="empty-line">${sec.none}</p>`}
             ${offFold(this, `cat-${sec.kind}`, "Pausadas", off.length, () => body(sec, off))}
-            ${sec.kind === "conta" && g.ligado ? html`<p class="cat-note">${icon("info")}As contas do GerencIA ficam no GerencIA.</p>` : nothing}
             ${needle || sel ? nothing : html`<div class="cat-nova"><button class="btn nova" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
           </div>`;
         })}

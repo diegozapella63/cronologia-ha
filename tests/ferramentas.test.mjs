@@ -946,7 +946,11 @@ describe("dar_pontos", () => {
     const r = await call("dar_pontos", { quem: "Todos", demerito: "toalha" });
     assert.equal(r.texto, "Demérito para todos (Ana, Beto): Toalha molhada (−5 pontos cada).");
     assert.deepEqual(store.data.score.entries.map((e) => [e.who, e.points, e.kind]), [["Ana", -5, "demerito"], ["Beto", -5, "demerito"]]);
-    await refused("dar_pontos", { quem: "todos", pontos: 5, motivo: "x" }, /todos não está no placar/);
+    // 1.166.0 (o dono: "opção de Todos aqui para todos ganharem pontos"): os pontos avulsos também
+    const p = await call("dar_pontos", { quem: "todos", pontos: 5, motivo: "Mutirão" });
+    assert.equal(p.texto, "+5 pontos para cada um (Ana, Beto): Mutirão.");
+    assert.deepEqual(store.data.score.entries.slice(2).map((e) => [e.who, e.points, e.kind]), [["Ana", 5, "extra"], ["Beto", 5, "extra"]]);
+    void refused;
   });
   it("refused: the placar off, someone out of it, both or neither, zero or too many points, no reason, a demerit not in the list", async () => {
     let s = setup({ app: { score: { enabled: false, participants: [] } } });

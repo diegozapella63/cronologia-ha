@@ -317,7 +317,7 @@ describe("models: Mais › Rotinas", () => {
     assert.equal(a._catalogCount(), 8);
     assert.equal(new App({ home: { catalog: undefined } })._catalogCount(), 0);
     const v = a._renderCatalog();
-    assert.equal(text(v), "Agrupar por Tipo Quem faz Cômodo Frequência 8 cadastros Selecionar Rotina da casa 3 Regar Ana · todo dia · de manhã · +5 Varanda Varrer volta 3 dias depois de feita · 19:00 · atrasada há 2 dias Lavar o carro uma vez · próxima sexta, 20 de nov Nova rotina Remédios 2 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia Vitamina Rex · toda semana (seg) Novo remédio Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador Nova manutenção Contas a pagar 2 Condomínio R$ 450,00 · todo mês · vence amanhã Seguro uma vez · venceu há 8 dias As contas do GerencIA ficam no GerencIA. Nova conta");
+    assert.equal(text(v), "Agrupar por Tipo Quem faz Cômodo Frequência 8 cadastros Selecionar Rotina da casa 3 Regar Ana · todo dia · de manhã · +5 Varanda Varrer volta 3 dias depois de feita · 19:00 · atrasada há 2 dias Lavar o carro uma vez · próxima sexta, 20 de nov Nova rotina Remédios 2 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia Vitamina Rex · toda semana (seg) Novo remédio Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador Nova manutenção Contas a pagar 2 Condomínio R$ 450,00 · todo mês · vence amanhã Seguro uma vez · venceu há 8 dias Nova conta");
     click(v, /^Varrer/);
     assert.equal(a.opened[0].summary, "Varrer");
     click(v, "Nova conta");

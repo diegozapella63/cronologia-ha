@@ -187,7 +187,7 @@ export const FERRAMENTAS = [
     descricao: "No placar: pontos avulsos para alguém (algo fora da agenda, como lavar o carro; negativos tiram) ou um demérito da lista (desconta os pontos dele). Um dos dois. Pausado nas férias.",
     entrada: obj(
       {
-        quem: { type: "string", description: "Quem; num demérito, «todos» desconta de cada pessoa do placar." },
+        quem: { type: "string", description: "Quem; «todos»: cada pessoa do placar ganha os pontos (ou perde, num demérito)." },
         pontos: { type: "integer", minimum: -1000, maximum: 1000 },
         motivo: { type: "string", description: "O que foi feito (com pontos)." },
         demerito: { type: "string", description: "O nome do demérito (de cronologia_cadastros)." },
@@ -1886,7 +1886,8 @@ export class Ferramentas {
     const st = this.placarOn();
     if (!st) throw erro("O placar está desligado no CronologIA (Mais › Configurações › Placar).");
     // 1.159.0: o demérito também para todos («todos»: cada pessoa do placar perde os pontos)
-    const todos = !!linha(a.demerito) && foldText(linha(a.quem, 40)) === "todos";
+    // 1.166.0: e os pontos avulsos (cada pessoa do placar ganha os pontos inteiros)
+    const todos = foldText(linha(a.quem, 40)) === "todos";
     const quem = todos ? "todos" : this.home.participant(linha(a.quem, 40));
     if (!quem) throw erro(`${a.quem || "(vazio)"} não está no placar. No placar: ${st.participants.join(", ")}.`);
     const temPontos = a.pontos != null && a.pontos !== "";
@@ -1905,6 +1906,7 @@ export class Ferramentas {
     const motivo = linha(a.motivo, 120);
     if (!motivo) throw erro("Diga o motivo (o que foi feito).");
     this.home.extraPoints(quem, n, motivo);
+    if (todos) return `${n > 0 ? "+" : "−"}${plural(Math.abs(n), "ponto", "pontos")} para cada um (${st.participants.join(", ")}): ${motivo}.`;
     return `${n > 0 ? "+" : "−"}${plural(Math.abs(n), "ponto", "pontos")} para ${quem}: ${motivo}.`;
   }
 }

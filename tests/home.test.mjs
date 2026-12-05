@@ -1206,6 +1206,19 @@ describe("Home: extra points, demerits, removing and restoring", () => {
     assert.throws(() => home.extraPoints("Davi", 1001, "x"), { code: "invalid_format" });
     assert.throws(() => home.extraPoints("Davi", 5, "  "), { code: "invalid_format" });
   });
+  // 1.166.0 (o dono, nos Pontos avulsos: "opção de Todos aqui para todos ganharem pontos")
+  it("1.166.0: extraPoints for Todos: each one of the placar, the whole points, and the key takes them all off", () => {
+    const { home, store } = setup();
+    const antes = store.data.score.entries.length;
+    home.extraPoints("*", 10, "Mutirão");
+    const novos = store.data.score.entries.slice(antes);
+    assert.deepEqual(novos.map((e) => [e.who, e.points, e.kind]), store.data.app.score.participants.map((p) => [p, 10, "extra"]));
+    assert.ok(novos.length > 1);
+    assert.equal(novos[1].key, `${novos[0].key}|+1`);
+    store.removePoints(novos[0].key);
+    assert.equal(store.data.score.entries.length, antes, "the key takes the whole Todos off");
+    assert.throws(() => setup({ app: { score: { enabled: false, participants: [] } } }).home.extraPoints("todos", 5, "x"), { code: "invalid_format" });
+  });
   it("demerit from the list, by id or by its name (cronologia_demerito)", () => {
     const { home, store, log } = setup({ app: { score: SCORE, demerits: [{ id: "toalha", title: "Toalha molhada na cama", points: 5 }] } });
     const out = home.demerit("toalha", "Aurora");

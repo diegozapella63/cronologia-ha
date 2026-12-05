@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.166.0
+
+- **Pontos avulsos**: em **Quem fez**, o **Todos** dá os pontos a cada pessoa do placar.
+- **Para pontuar hoje**: as vencidas vêm primeiro (rotinas, tarefas e manutenção), depois o resto.
+- **Para pontuar hoje**: saiu o botão **Tarefa com pontos**; o **+** do alto já cria.
+- No Extrato das recompensas, cada dia tem o ícone do calendário antes do nome.
+- Em **Rotinas**, saiu a frase «As contas do GerencIA ficam no GerencIA.».
+
 ## 1.165.2
 
 - Um cartão fechado (Contas a pagar, Rotina da casa, Tarefas com prazo, os grupos das Rotinas, Deméritos) fica com o mesmo respiro em cima e embaixo do título.

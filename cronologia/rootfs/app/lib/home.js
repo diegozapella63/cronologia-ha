@@ -939,13 +939,16 @@ export class Home {
   extraPoints(who, points, title) {
     // Modo férias: no points by hand either (the buttons are off there)
     if (awayOn(this.store.data.app.away, ymdOf(new Date()))) throw coded("away", "De férias: os pontos estão pausados");
-    const person = this.participant(who);
-    if (!person) throw coded("invalid_format", "Escolha quem fez");
+    // 1.166.0 (o dono, nos Pontos avulsos: "opção de Todos aqui para todos ganharem pontos"): Todos dá os pontos
+    // inteiros a cada pessoa do placar (a primeira na chave, as outras em "chave|+N", como o darPontos e o demerit)
+    const quem = this.quemGanha(who);
+    if (!quem.length) throw coded("invalid_format", "Escolha quem fez");
     const n = Math.round(Number(points) || 0);
     if (!n || Math.abs(n) > 1000) throw coded("invalid_format", "Pontos inválidos");
     const t = String(title || "").trim();
     if (!t) throw coded("invalid_format", "Diga o que foi feito");
-    this.store.addPoints({ key: `extra|${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, who: person, points: n, title: t, kind: "extra" });
+    const key = `extra|${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    quem.forEach((p, i) => this.store.addPoints({ key: i ? `${key}|+${i}` : key, who: p, points: n, title: t, kind: "extra" }));
     this.changed();
   }
 
