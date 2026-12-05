@@ -3541,7 +3541,7 @@ export const extraStyles = css`
       min-height: 44px;
     }
     .page > .brand-head {
-      margin-bottom: 22px;
+      margin-bottom: 18px;
     }
     /* 1.158.0 (o dono: "deixar o cabeçalho dos outros apps igual do correria, onde ele se adequa ao tamanho da tela, do
        zoom"): como o alto do CorrerIA, o Olá e o título numa coluna, do tamanho deles, e os botões no resto, à direita, da

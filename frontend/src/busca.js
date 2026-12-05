@@ -18,8 +18,10 @@ export const dobra = (t) =>
     .replace(/\s+/g, " ")
     .trim();
 
+// o PADROES.md, «Espaçamentos» (o dono: "espaçamentos devem ter um padrão"): 18 px entre a busca e o que vem embaixo,
+// o mesmo vão entre os blocos de uma tela
 export const buscaStyles = `
-  .busca-rapida { display: flex; align-items: center; position: relative; margin: 0 0 14px; }
+  .busca-rapida { display: flex; align-items: center; position: relative; margin: 0 0 18px; }
   .busca-rapida > .i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--rv-muted); pointer-events: none; }
   .busca-rapida input { flex: 1; min-width: 0; box-sizing: border-box; height: 50px; padding: 0 46px 0 42px; border-radius: 12px;
     border: 1px solid var(--rv-line-strong); background: var(--rv-surface-2); color: var(--rv-text); font: inherit; font-size: 16px; }
@@ -29,8 +31,8 @@ export const buscaStyles = `
     display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--rv-muted); cursor: pointer;
     -webkit-tap-highlight-color: transparent; }
   .busca-rapida .busca-x .i { width: 18px; height: 18px; }
-  .busca-nada { color: var(--rv-muted); margin: 0 0 14px; }
-  .busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+  .busca-nada { color: var(--rv-muted); margin: 0 0 18px; }
+  .busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; }
   .busca-linha > .busca-rapida { flex: 1; min-width: 0; margin: 0; }
   .busca-linha > .dobrar-tudo { flex: none; }
   .busca-linha input { text-overflow: ellipsis; }

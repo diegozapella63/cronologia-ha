@@ -4616,4 +4616,30 @@ export const calStyles = css`
     height: 16px;
     flex: none;
   }
+  /* 1.163.0 (o PADROES.md, «Espaçamentos»; o dono: "espaçamentos devem ter um padrão"): entre dois blocos de uma tela, 18 px
+     (a busca, o cartão do Filtros e do Agrupar por, as abas, cada cartão); a linha sem cartão (a da contagem com o
+     Selecionar, a do Abrir tudo sozinha, o mês do Calendário com as setas), a 8 px do bloco de cima e do de baixo */
+  .panel.alto-lista {
+    margin-bottom: 18px;
+  }
+  .page > .res-head {
+    margin: -10px 2px 8px;
+  }
+  .page > .dobrar-linha {
+    margin: -10px 0 8px;
+  }
+  .tabs-wrap {
+    margin-bottom: 18px;
+  }
+  .hero-ev {
+    margin-bottom: 18px;
+  }
+  .cal-top {
+    margin: -10px 0 8px 2px;
+  }
+  .cal-tools,
+  .month,
+  .day-busca {
+    margin-bottom: 18px;
+  }
 `;
