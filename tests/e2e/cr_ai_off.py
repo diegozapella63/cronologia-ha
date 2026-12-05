@@ -48,20 +48,20 @@ async def main():
         a = A.locator("cronologia-app")
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(400)
         heads = {}
-        for tab in ["Calendários", "Avisos", "Férias", "Pontos e deméritos", "Integrações", "Dados", "Aparência", "Opções"]:
+        for tab in ["Calendários", "Pessoas e férias", "Pontos e deméritos", "Integrações", "Dados", "Aparência", "Opções"]:
             await open_more(a, tab, 500)
             heads[tab] = [h.strip() for h in await a.locator(".mais-head h2").all_inner_texts()]
             await A.screenshot(path=f"{SP}/shots/crai-{tab}.png")
         print(heads)
-        check(all(heads[t] for t in heads if t != "Férias"), "every Mais tab opens with icon headings")
-        check(heads["Férias"] == [], "Férias: its own screen, no heading repeating the title")
+        check(all(heads[t] for t in heads), "every Mais tab opens with icon headings")
+        check(heads["Pessoas e férias"] == ["Pessoas e pets", "Dias fora"], f"Pessoas e férias: the people and the days away (1.162.0) ({heads['Pessoas e férias']})")
         check(heads["Dados"] == ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"], "Dados in sections")
         # 1.85.0: the settings under Placar (so the card folds), then the deméritos
-        check(heads["Pontos e deméritos"] == ["Placar", "Deméritos"], f"Mais › Pontos e deméritos: Placar (the settings) and Deméritos ({heads['Pontos e deméritos']})")
+        check(heads["Pontos e deméritos"] == ["Deméritos", "Valem pontos"], f"Mais › Pontos e deméritos: the deméritos and what is worth points (1.155.0: the Placar went to Opções) ({heads['Pontos e deméritos']})")
         # 1.60.0: the CorrerIA with the apps of the family, before the AI; 1.61.0: the MemorIA before it
         check(heads["Integrações"] == ["Contas do GerencIA", "Tarefas do ResolvIA", "MemorIA", "CorrerIA", "IA", "Memória da IA", "Falar", "Uso da IA", "Sensores no Home Assistant"], f"Integrações ({heads['Integrações']})")
         check(await a.locator(".mais-head .mais-ic svg").count() == len(heads["Opções"]), "each heading has its icon")
-        check(heads["Aparência"] == ["Tema", "Cor do app"] and heads["Opções"] == ["Adicionar", "Semana"], "Aparência: Tema and Cor do app; Opções: Adicionar and Semana")
+        check(heads["Aparência"] == ["Tema", "Cor do app"] and heads["Opções"] == ["Adicionar", "Semana", "Avisos de remédio no celular", "Placar"], f"Aparência: Tema and Cor do app; Opções: Adicionar, Semana, the medicine alerts and the Placar ({heads['Opções']})")
         # AI on by default: Novo shows the import strip
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(400)
         check(await a.locator(".sheet .imp-tile").count() == 3, "AI on: Novo has Colar mensagem, Escolher fotos, Digitalizar")

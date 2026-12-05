@@ -54,7 +54,7 @@ async def main():
             check("Cinema" in dp and "20:00" in dp, "a tap on another day lists that day")
             await a.locator(".day-panel .text-btn", has_text="Evento").click(); await A.wait_for_timeout(500)
             check(await value(sheet.locator("#cr-date")) == D(3), "+ Evento opens Novo on that day")
-            await sheet.locator(".btn.outline", has_text="Cancelar").click(); await A.wait_for_timeout(300)
+            await sheet.locator('.sheet-head [aria-label="Fechar"]').click(); await A.wait_for_timeout(300)
         nxt = (first + datetime.timedelta(days=32)).replace(day=1)
         prv = (first - datetime.timedelta(days=1)).replace(day=1)
         await nav("Próximo").click(); await A.wait_for_timeout(500)

@@ -22,7 +22,8 @@ time.sleep(0.6)
 env = dict(os.environ, TZ="America/Sao_Paulo", CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
 procs.append(subprocess.Popen(["node", f"{REPO}/cronologia/rootfs/app/server.js"], env=env, stdout=open(f"{data}/app.log", "w"), stderr=subprocess.STDOUT))
 time.sleep(1.2)
-ORDER = """(sel) => [...document.querySelector('cronologia-app').shadowRoot.querySelector(sel).children]
+# 1.159.0/1.160.0: the rows are inside wrappers (.mes-linhas, .dia-grupo, .ag-dia): walk them in document order
+ORDER = """(sel) => [...document.querySelector('cronologia-app').shadowRoot.querySelector(sel).querySelectorAll('.day-sep, .ev-row')]
   .map((el) => el.classList.contains('day-sep') ? '|' : el.classList.contains('ev-row') ? (el.querySelector('.ev-title') || el).textContent.trim() : null).filter(Boolean)"""
 ROUTINES = {"Regar as plantas", "Lavar a louça", "Tirar o lixo", "Limpar a caixa de areia"}
 async def main():

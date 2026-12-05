@@ -30,6 +30,24 @@ export function cleanFiles(raw, max = MAX_FILES) {
   return out;
 }
 
+/**
+ * The photos and PDFs the CorrerIA sends to a tool (the ler_arquivo of each app): `anexos` (all of the message) or just
+ * `anexo` (one), each {tipo, nome, b64}. -> {files: [{data, mime}] (the ones read, up to MAX_FILES), total (with a file)}.
+ * (o dono: "Veja se tem outros apps assim que só vai deixar uma foto tem que ajustar todos")
+ */
+export function correriaFiles(anexo, anexos) {
+  const list = (Array.isArray(anexos) && anexos.length ? anexos : [anexo]).filter((x) => x && typeof x === "object").slice(0, MAX_FILES);
+  const all = list
+    .map((x) => ({ mime: String(x.tipo || "").toLowerCase(), data: typeof x.b64 === "string" ? x.b64.replace(/^data:[^,]*,/, "").replace(/\s+/g, "") : "" }))
+    .filter((x) => x.data);
+  return { files: all.filter((x) => MIMES[x.mime]), total: all.length };
+}
+
+/** "No arquivo", or "Nos 3 arquivos": what the read text starts with. */
+export function noArquivo(n) {
+  return n > 1 ? `Nos ${n} arquivos` : "No arquivo";
+}
+
 const remove = (paths) => {
   for (const p of paths) {
     try {

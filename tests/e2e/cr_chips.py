@@ -37,11 +37,11 @@ async def main():
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1800)
         a = pg.locator("cronologia-app"); sheet = a.locator(".sheet")
-        # Mais › Avisos (the screenshot): Avisar de novo, Quem cuida
+        # Configurações › Opções › Avisos de remédio no celular (the screenshot): Avisar de novo, Quem cuida
         # 1.130.2: in a new house the medicine alerts start off, and their choices only show with them on
         await pg.evaluate("() => document.querySelector('cronologia-app')._saveAppPrefs({ alerts: { meds: true, late: 60 } })"); await pg.wait_for_timeout(600)
         await a.locator(".tab", has_text="Mais").click(); await pg.wait_for_timeout(300)
-        await open_more(a, "Avisos"); await pg.wait_for_timeout(600)
+        await open_more(a, "Opções"); await pg.wait_for_timeout(600)  # 1.162.0: the alert is in Configurações › Opções
         await uniform(a, "#avisos", "Avisos")
         late = a.locator("#avisos .chip-row").first.locator(".pick")
         xs = [round((await late.nth(k).bounding_box())["x"]) for k in range(await late.count())]

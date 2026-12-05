@@ -76,7 +76,7 @@ async def main():
         # Mais is a menu (1.43.0); Calendários is its first row, Configurações the last
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         mt = [t.strip() for t in await a.locator(".menu-row b").all_inner_texts()]
-        check(mt == ["Calendários", "Pontos e deméritos", "Avisos", "Férias", "Configurações", "Sobre"], f"off: Mais rows without Rotinas, with Recompensas to turn it on ({mt})")
+        check(mt == ["Calendários", "Pontos e deméritos", "Pessoas e férias", "Configurações", "Sobre"], f"off: Mais rows without Rotinas, with Recompensas to turn it on ({mt})")
         await open_more(a, "Calendários")
         check(await a.locator(".cal-row").count() >= 5, "Calendários: the calendars")
         await open_more(a, "Dados"); await A.wait_for_timeout(300)
@@ -96,7 +96,7 @@ async def main():
         check([t.strip() for t in tabs] == ["Agora", "Calendário", "", "Recompensas", "Mais"], f"on: Recompensas back in the bar ({tabs})")
         await a.locator(".uplink").click(); await A.wait_for_timeout(400)
         mt = [t.strip() for t in await a.locator(".menu-row b").all_inner_texts()]
-        check(mt == ["Calendários", "Rotinas", "Pontos e deméritos", "Avisos", "Férias", "Configurações", "Sobre"], f"on: Rotinas back in Mais ({mt})")
+        check(mt == ["Calendários", "Rotinas", "Pontos e deméritos", "Pessoas e férias", "Configurações", "Sobre"], f"on: Rotinas back in Mais ({mt})")
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(300)
         await a.locator(".panel.board").wait_for(timeout=5000)
         board = await a.locator(".panel.board").inner_text()
@@ -226,7 +226,7 @@ async def main():
         # (1.64.0: its own screen in Mais, not a tab of Configurações)
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Pontos e deméritos"); await A.wait_for_timeout(400)
-        check((await a.locator(".page-title").first.inner_text()).strip() == "Recompensas" and await a.locator(".more-tabs").count() == 0 and await a.locator(".uplink").count() == 1, "Mais › Recompensas: its own screen, ‹ Mais, no tabs")
+        check((await a.locator(".page-title").first.inner_text()).strip() == "Pontos e deméritos" and await a.locator(".more-tabs").count() == 0 and await a.locator(".uplink").count() == 1, "Mais › Recompensas: its own screen, ‹ Mais, no tabs")
         await open_more(a, "Opções"); await A.wait_for_timeout(400)  # 1.155.0: o Usar recompensas no Placar das Opções
         use = a.locator("#placar .switch input[aria-label='Usar recompensas']")
         first = (await a.locator("#placar .switch-row .label").first.inner_text()).strip()

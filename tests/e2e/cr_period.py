@@ -93,7 +93,9 @@ async def main():
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(700)
         await A.screenshot(path=f"{SP}/shots/crq-rew.png")
         names = [t.strip() for t in await a.locator(".score-today .chore .chore-tx b").all_inner_texts()]
-        check(mine(names) == EXPECT, f"Para pontuar hoje: same order ({mine(names)})")
+        # 1.167.0 (o dono: "organiza primeiro os vencidos"): the late ones (their part has passed) first, the rest as in Agora
+        late_first = [n for n in EXPECT if 1 <= rank(MINE[n], H) < 2] + [n for n in EXPECT if not 1 <= rank(MINE[n], H) < 2]
+        check(mine(names) == late_first, f"Para pontuar hoje: the late ones first, then the order of the day ({mine(names)})")
         # 3) Calendário: today, the same order, and the part of the day in the time column
         await a.locator(".tab", has_text="Calendário").click(); await A.wait_for_timeout(400)
         await a.locator(".seg button", has_text="Mês").click(); await A.wait_for_timeout(1200)

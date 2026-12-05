@@ -84,7 +84,7 @@ async def run(app):
                 if app == "cronologia" and scheme == "dark":
                     await config_tab(root, "Opções"); await pg.wait_for_timeout(500)
                     oh = [h.strip() for h in await root.locator(".mais-head h2").all_inner_texts()]
-                    check(oh == ["Adicionar", "Semana"], f"CronologIA: Opções tab with Adicionar and Semana ({oh})")
+                    check(oh == ["Adicionar", "Semana", "Avisos de remédio no celular", "Placar"], f"CronologIA: Opções tab with Adicionar, Semana, the medicine alerts (1.162.0) and the Placar (1.155.0) ({oh})")
                     await root.locator(".week-seg button", has_text="Segunda").click(); await pg.wait_for_timeout(500)
                     check(stored().get("week_start") == 1, "CronologIA: week start saved from Opções")
                     await pg.screenshot(path=f"{SP}/shots/look-cronologia-opcoes.png")

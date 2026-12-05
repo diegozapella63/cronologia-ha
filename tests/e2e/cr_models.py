@@ -244,17 +244,19 @@ async def main():
         check(await a.locator(".ev-row.done", has_text="Varrer a varanda").count() >= 1, "done chores marked on the calendar")
         # Mais: people and alerts
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(400)
-        await open_more(a, "Avisos"); await A.wait_for_timeout(400)
-        av = await a.locator("#avisos").inner_text()
+        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(400)
+        av = await a.locator("#pessoas").inner_text()
         check("Mimi" in av and not re.search(r"Pixel|Galaxy|mobile_app|Automático", av), "the people, no devices (their phones are the ones tied to them in Home Assistant)")
+        await open_more(a, "Opções"); await A.wait_for_timeout(400)  # 1.162.0: the alert is in Configurações › Opções
         await a.locator("#avisos .pick", has_text="Davi").click(); await A.wait_for_timeout(600)
         await a.locator("#avisos .pick", has_text="1 hora").click(); await A.wait_for_timeout(600)
         prefs = json.load(open(f"{data}/cronologia.json"))["app"]
         check(prefs.get("alerts") == {"meds": True, "late": 60, "caregivers": ["Davi"]}, f"alerts saved, Quem cuida by person ({prefs.get('alerts')})")
-        await a.locator("#avisos .person-row", has_text="Mimi").locator("select:not(.p-cal)").select_option("Davi"); await A.wait_for_timeout(600)
+        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(400)
+        await a.locator("#pessoas .person-row", has_text="Mimi").locator("select:not(.p-cal)").select_option("Davi"); await A.wait_for_timeout(600)
         prefs = json.load(open(f"{data}/cronologia.json"))["app"]
         check(prefs.get("people") == {"Mimi": {"care": "Davi"}}, f"the person who gets Mimi's alerts saved ({prefs.get('people')})")
-        await a.locator("#avisos .person-row", has_text="Mimi").locator(".icon-btn[aria-label^='Testar']").click()
+        await a.locator("#pessoas .person-row", has_text="Mimi").locator(".icon-btn[aria-label^='Testar']").click()
         await wait_for(lambda: any(x.get("data", {}).get("tag") == "cronologia-teste" and x["service"] == "mobile_app_pixel_8" for x in get("http://127.0.0.1:8123/dev/notifications")), "Testar sends a test alert")
         tn = [x for x in get("http://127.0.0.1:8123/dev/notifications") if x.get("data", {}).get("tag") == "cronologia-teste"][-1]
         acts = tn["data"].get("actions") or []

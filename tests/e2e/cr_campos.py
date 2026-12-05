@@ -134,7 +134,7 @@ async def main():
 
         # remembered on this device: closed when the window opens again (o PADROES.md: com o Local e as Notas escritos, o
         # Cancelar pergunta «Salvar as mudanças?»; Descartar fecha)
-        await sheet.locator(".btn.outline", has_text="Cancelar").click()
+        await sheet.locator('.sheet-head [aria-label="Fechar"]').click()
         await a.locator(".sair-descartar").click(); await A.wait_for_timeout(300)
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
         check(await field("Tipo").get_attribute("class") and "shut" in await field("Tipo").get_attribute("class"), "Tipo stays closed")

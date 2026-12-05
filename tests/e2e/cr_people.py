@@ -37,12 +37,13 @@ async def main():
         check(await who.locator(".pick", has_text="Outra pessoa").count() == 0 and await sheet.locator(".who-input").count() == 0, "no Outra pessoa in the form")
         check("Mais › Avisos" not in await who.inner_text(), "Quem toma: no hint of where to add someone (1.154.0)")
         await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
-        # Mais › Avisos: add someone, then who gets their alerts: Aurora
-        await a.evaluate("(el) => el._go('/mais/avisos')"); await pg.wait_for_timeout(600)
-        av = a.locator("#avisos")
+        # Mais › Pessoas e férias: add someone, then who gets their alerts: Aurora
         # o PADROES.md, «De início, o básico»: numa casa nova os avisos começam desligados (server.js, store.nova); quem
-        # recebe os avisos de quem não tem celular só aparece com eles ligados
-        await av.locator("input[aria-label='Avisar no celular']").check(); await pg.wait_for_timeout(600)
+        # recebe os avisos de quem não tem celular só aparece com eles ligados (1.162.0: a chave em Configurações › Opções)
+        await a.evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(600)
+        await a.locator("#avisos input[aria-label='Avisar no celular']").check(); await pg.wait_for_timeout(600)
+        await a.evaluate("(el) => el._go('/mais/avisos')"); await pg.wait_for_timeout(600)
+        av = a.locator("#pessoas")
         addb = av.locator(".btn.nova", has_text="Adicionar pessoa ou pet")
         check(await addb.count() == 1, "Avisos: Adicionar pessoa ou pet")
         await addb.click(); await pg.wait_for_timeout(300)
@@ -80,10 +81,16 @@ async def main():
         check(await sheet.locator(".field", has_text="Quem toma").locator(".pick", has_text="Thor").count() == 1, "Thor in Quem toma")
         await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
         # alerts off: the people stay, without the phones
-        await av.locator(".switch-row input[aria-label='Avisar no celular']").uncheck(); await pg.wait_for_timeout(600)
+        # (1.162.0: a chave em Configurações › Opções)
+        async def avisos(liga):
+            await a.evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(600)
+            sw = a.locator("#avisos input[aria-label='Avisar no celular']")
+            await (sw.check() if liga else sw.uncheck()); await pg.wait_for_timeout(600)
+            await a.evaluate("(el) => el._go('/mais/avisos')"); await pg.wait_for_timeout(600)
+        await avisos(False)
         check(await av.locator(".person-row", has_text="Thor").count() == 1 and await av.locator(".person-row select:not(.p-cal)").count() == 0, "alerts off: the people, no phones")
         check(await av.locator(".btn.nova", has_text="Adicionar pessoa ou pet").count() == 1, "and Adicionar pessoa ou pet")
-        await av.locator(".switch-row input[aria-label='Avisar no celular']").check(); await pg.wait_for_timeout(600)
+        await avisos(True)
         # Tirar
         await av.locator(".person-row", has_text="Thor").locator(".icon-btn[aria-label='Tirar Thor']").click(); await pg.wait_for_timeout(600)
         check("Thor" not in (prefs().get("people") or {}), f"Tirar: gone ({prefs().get('people')})")

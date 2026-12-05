@@ -25,20 +25,20 @@ async def main():
         await field.locator(".pick", has_text="Davi").click(); await A.wait_for_timeout(200)
         on = await field.locator(".pick.on").inner_text()
         fl = await field.locator(".flabel .fl-val").text_content()
-        check(on.strip() == "Davi" and "Pessoal" in fl, f"Davi chosen, his calendar beside De quem ({on!r}, {fl!r})")
+        check(on.strip() == "Davi" and "Davi" in fl and "Pessoal" not in fl, f"Davi chosen, beside De quem the person, not the calendar (1.154.0) ({on!r}, {fl!r})")
         await sheet.locator("textarea.ev-title-input").fill("Consulta do Davi 1.99")
         await sheet.locator(".btn.primary", has_text="Adicionar").click(); await A.wait_for_timeout(900)
         made = [e for e in st.events("calendar.pessoal", "2000-01-01T00:00:00-03:00", "2100-01-01T00:00:00-03:00", "Consulta do Davi 1.99")] if hasattr(st, "events") else []
         check(len(made) == 1, f"saved in the calendar of Davi ({len(made)})")
         await A.screenshot(path=f"{SP}/shots/crdequem-form.png")
-        # Mais › Avisos › Pessoas e pets: the calendar of each person
-        await open_more(a, "Avisos"); await A.wait_for_timeout(600)
+        # Mais › Pessoas e férias › Pessoas e pets: the calendar of each person
+        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(600)
         davi, aurora = a.locator("select[aria-label='Calendário de Davi']"), a.locator("select[aria-label='Calendário de Aurora']")
         check(await davi.count() == 1 and await aurora.count() == 1, "a calendar for each person")
         check((await davi.evaluate("(s) => s.selectedOptions[0].textContent")).strip() == "Calendário: Pessoal" and await aurora.input_value() == "", "Davi: Pessoal; Aurora: none yet")
         await aurora.select_option("calendar.familia"); await A.wait_for_timeout(700)
         check(st.stored()["app"]["people"].get("Aurora", {}).get("cal") == "calendar.familia", f"saved ({st.stored()['app']['people']})")
-        await a.locator("#avisos").screenshot(path=f"{SP}/shots/crdequem-avisos.png")
+        await a.locator("#pessoas").screenshot(path=f"{SP}/shots/crdequem-avisos.png")
         await a.evaluate("(el) => el._openForm()"); await A.wait_for_timeout(600)
         chips = [t.strip() for t in await sheet.locator(".whose-field .pick").all_inner_texts()]
         check(chips[:2] == ["Aurora", "Davi"] and "Família" not in chips and "Casa" in chips, f"Aurora too, with Família ({chips})")

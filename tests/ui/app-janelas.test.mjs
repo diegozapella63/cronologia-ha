@@ -35,7 +35,9 @@ async function abrir() {
   const hoje = new Date();
   const de = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1), ate = new Date(hoje.getFullYear(), hoje.getMonth() + 2, 1);
   app._store.ensure(de, ate);
-  for (let i = 0; i < 50 && !app._store.query(de, ate).length; i++) await espera(20);
+  // cada calendário chega por si: espera os eventos que os testes usam (no GitHub, mais lento, só alguns tinham chegado)
+  const prontos = () => { const evs = app._store.query(de, ate); return evs.length && simples(app, evs, true) && simples(app, evs, false); };
+  for (let i = 0; i < 150 && !prontos(); i++) await espera(20);
   return { app, evs: app._store.query(de, ate) };
 }
 const desenha = (app, onde) => {

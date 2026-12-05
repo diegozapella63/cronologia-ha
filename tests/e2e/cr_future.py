@@ -104,7 +104,9 @@ async def main():
         print("future:", names)
         check(names[:1] == ["Limpar o banheiro"] and "Lavar o carro" in names, "the next ones with points, soonest first")
         sub = await rows.filter(has_text="Limpar o banheiro").locator("small").inner_text()
-        check("amanhã" in sub and "+10" in sub and "volta 2 dias depois" in sub, f"when, points, and when it comes back ({sub})")
+        # 1.167.0: the day is the title of its group (.future-dia), the line keeps the points and when it comes back
+        dia = await panel.locator(".future-dia").first.inner_text()
+        check("amanhã" in dia.lower() and "+10" in sub and "volta 2 dias depois" in sub, f"the day above, points and when it comes back ({dia!r}, {sub!r})")
         check("Fez antes do dia" in await panel.locator(".future-note").inner_text(), "says it can be marked before the day")
         await A.screenshot(path=f"{SP}/shots/crfu-open.png", full_page=True)
         # done today by Davi: moves to today + 2 (not tomorrow + 2), +10 now

@@ -1061,7 +1061,12 @@ async function handleTools(req, res) {
   }
   const nome = String(body.nome || "");
   try {
-    const out = await ferramentas.chamar(nome, body.argumentos, { pessoa: body.pessoa, cliente: body.cliente, anexo: body.anexo && typeof body.anexo === "object" ? body.anexo : null });
+    const out = await ferramentas.chamar(nome, body.argumentos, {
+      pessoa: body.pessoa,
+      cliente: body.cliente,
+      anexo: body.anexo && typeof body.anexo === "object" ? body.anexo : null,
+      anexos: Array.isArray(body.anexos) ? body.anexos : null, // 1.171.0: all the photos of the message
+    });
     if (nome !== "agora") correria.used(body.cliente, nome); // 1.126.0: the Agora of the CorrerIA asks every minute: not a use
     return sendJson(res, 200, { texto: out.texto });
   } catch (err) {

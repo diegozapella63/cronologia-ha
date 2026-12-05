@@ -7,7 +7,7 @@
 import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar } from "./kinds.js";
 import { scoreSettings } from "./score.js";
 import { asActor } from "./actor.js";
-import { MIMES } from "./anexos.js";
+import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { COLORS } from "./store.js";
 
 const DAY = 86400000;
@@ -869,15 +869,14 @@ export class Ferramentas {
 
   /** 1.110.0: what the AI of this app reads in the file the person sent (the same reading of the screen). */
   async _ler_arquivo(a, ctx) {
-    const anexo = ctx.anexo;
-    const mime = anexo && typeof anexo === "object" ? String(anexo.tipo || "").toLowerCase() : "";
-    const data = anexo && typeof anexo.b64 === "string" ? anexo.b64.replace(/^data:[^,]*,/, "").replace(/\s+/g, "") : "";
-    if (!data) throw erro("Falta o arquivo: peça para a pessoa mandar a foto ou o PDF na conversa e tente de novo.");
-    if (!MIMES[mime]) throw erro("O CronologIA lê foto (JPG, PNG ou WebP) ou PDF. Diga isso à pessoa.");
+    // 1.171.0: all the photos and PDFs of the message (anexos), read together
+    const { files, total } = correriaFiles(ctx.anexo, ctx.anexos);
+    if (!total) throw erro("Falta o arquivo: peça para a pessoa mandar a foto ou o PDF na conversa e tente de novo.");
+    if (!files.length) throw erro("O CronologIA lê foto (JPG, PNG ou WebP) ou PDF. Diga isso à pessoa.");
     if (!this.ler) throw erro("A leitura por IA não está disponível no CronologIA.");
     let out;
     try {
-      out = await this.ler({ text: typeof a.dica === "string" ? a.dica.slice(0, 500) : "", images: [{ data, mime }] });
+      out = await this.ler({ text: typeof a.dica === "string" ? a.dica.slice(0, 500) : "", images: files });
     } catch (err) {
       throw erro(`O CronologIA não conseguiu ler o arquivo: ${err.message} Diga isso à pessoa, sem inventar o que há nele.`);
     }
@@ -888,7 +887,7 @@ export class Ferramentas {
       const quando = `${e.date}${e.start ? ` ${e.start}` : ""}${e.end ? `–${e.end}` : ""}${e.end_date ? ` até ${e.end_date}` : ""}`;
       return `- ${e.title} · ${quando}${e.location ? ` · ${e.location}` : ""}${e.repeat ? ` · repete ${REP[e.repeat] || e.repeat}` : ""}${e.notes ? ` · notas: ${e.notes.replace(/\s+/g, " ").slice(0, 200)}` : ""}`;
     });
-    return `No arquivo (lido pela IA do CronologIA${out.provider ? `, ${out.provider}` : ""}) ${evs.length === 1 ? "há 1 compromisso" : `há ${evs.length} compromissos`}:\n${lines.join("\n")}\nNada foi criado. Mostre à pessoa e crie com cronologia_criar_compromisso os que ela quiser.`;
+    return `${noArquivo(files.length)} (lido pela IA do CronologIA${out.provider ? `, ${out.provider}` : ""}) ${evs.length === 1 ? "há 1 compromisso" : `há ${evs.length} compromissos`}:\n${lines.join("\n")}\nNada foi criado. Mostre à pessoa e crie com cronologia_criar_compromisso os que ela quiser.`;
   }
 
   /** Runs a tool: {texto, grava}. A wrong argument throws ErroFerramenta (400); an unknown name, status 404. */
@@ -935,14 +934,14 @@ export class Ferramentas {
     return out;
   }
 
-  async chamar(nome, argumentos, { pessoa, cliente, anexo = null } = {}, now = new Date()) {
+  async chamar(nome, argumentos, { pessoa, cliente, anexo = null, anexos = null } = {}, now = new Date()) {
     const f = POR_NOME.get(String(nome || ""));
     if (!f) throw Object.assign(new Error(`Ferramenta desconhecida: ${nome}.`), { status: 404 });
     const a = argumentos && typeof argumentos === "object" && !Array.isArray(argumentos) ? argumentos : {};
     const p = pessoa && typeof pessoa === "object" ? pessoa : {};
     // who connected (approved in the panel): the person of Home Assistant by the id, else the name sent
     const known = typeof p.id === "string" && this.home.persons ? this.home.persons.get(p.id) : null;
-    const ctx = { nome: linha(known ? known.name : p.nome, 40), cliente: linha(cliente, 20) || "CorrerIA", anexo };
+    const ctx = { nome: linha(known ? known.name : p.nome, 40), cliente: linha(cliente, 20) || "CorrerIA", anexo, anexos };
     // the Extrato of the placar says who did it and where from ("pelo Claude")
     return asActor({ by: this.home.participant(ctx.nome) || ctx.nome, via: ctx.cliente }, async () => {
       try {

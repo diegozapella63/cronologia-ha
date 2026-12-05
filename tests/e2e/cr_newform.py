@@ -113,7 +113,7 @@ async def main():
         await A.wait_for_timeout(600)
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
         await sheet.locator(".ev-title-input").fill("Não salvar isto")
-        await sheet.locator(".btn.outline", has_text="Cancelar").click()
+        await sheet.locator('.sheet-head [aria-label="Fechar"]').click()
         # o PADROES.md, «Mudanças sem salvar»: com o título escrito, o Cancelar pergunta «Salvar as mudanças?»; Descartar fecha
         await a.locator(".sair-descartar").click(); await A.wait_for_timeout(500)
         check(await a.locator(".sheet").count() == 0 and evs("Não salvar isto") == [] and "Não salvar isto" not in st.fake_log(), "Cancelar, Descartar: nothing created")

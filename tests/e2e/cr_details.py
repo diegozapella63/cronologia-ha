@@ -89,7 +89,7 @@ async def main():
         await sheet.locator(".btn", has_text="Editar").click(); await A.wait_for_timeout(400)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
         check("Local" in labels and await sheet.locator("textarea[placeholder='Endereço, sala ou link']").input_value() == "Salão de festas", "off: an event that has a place keeps showing it")
-        await sheet.locator(".btn.outline", has_text="Cancelar").click(); await A.wait_for_timeout(300)
+        await sheet.locator('.sheet-head [aria-label="Fechar"]').click(); await A.wait_for_timeout(300)
         await a.locator(".ev-row", has_text="Aula de violão").first.click(); await A.wait_for_timeout(400)
         await sheet.locator(".btn", has_text="Editar").click(); await A.wait_for_timeout(400)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]

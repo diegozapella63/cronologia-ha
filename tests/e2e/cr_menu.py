@@ -8,11 +8,11 @@ from stack_lib import Stack, URL, SP, check, wait_for, summary
 from mais_lib import open_more
 from playwright.async_api import async_playwright
 
-ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas", "Pontos e deméritos"), ("avisos", "Avisos"), ("ferias", "Férias"), ("config", "Configurações"), ("sobre", "Sobre")]
+ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas", "Pontos e deméritos"), ("avisos", "Pessoas e férias"), ("config", "Configurações"), ("sobre", "Sobre")]
 # 1.64.0: the four tabs of every app of the family (Recompensas became a row of Mais)
 TABS = [("integracoes", "Integrações", "/config"), ("dados", "Dados", "/config/dados"), ("aparencia", "Aparência", "/config/aparencia"), ("opcoes", "Opções", "/config/opcoes")]
 # what each screen has (an element only that screen shows)
-MARK = {"calendarios": ".cal-row", "rotinas": ".cat-sec", "avisos": "#avisos", "ferias": "#ferias", "config": "#leitura-ia", "sobre": ".about-hero",
+MARK = {"calendarios": ".cal-row", "rotinas": ".cat-sec", "avisos": "#pessoas", "ferias": "#ferias", "config": "#leitura-ia", "sobre": ".about-hero",
         "integracoes": "#leitura-ia", "recompensas": "#demeritos-ajustes", "dados": "#dados", "aparencia": ".seg.themes", "opcoes": ".week-seg"}
 
 async def main():
@@ -91,18 +91,18 @@ async def main():
             await mais.click(); await pg.wait_for_timeout(400)
             await a.locator('.menu-row[data-k="avisos"]').click(); await pg.wait_for_timeout(500)
             await mais.click(); await pg.wait_for_timeout(500)
-            check(await view() == {"name": "more", "tab": "menu"} and (await state()).get("rvDepth") == 1, "Mais tapped on Avisos: the menu (Back's place)")
-            await a.locator('.menu-row[data-k="ferias"]').click(); await pg.wait_for_timeout(500)
+            check(await view() == {"name": "more", "tab": "menu"} and (await state()).get("rvDepth") == 1, "Mais tapped on Pessoas e férias: the menu (Back's place)")
+            await a.locator('.menu-row[data-k="avisos"]').click(); await pg.wait_for_timeout(500)
             await a.locator(".tab", has_text="Calendário").click(); await pg.wait_for_timeout(600)
-            check((await view())["name"] == "calendar" and (await state()).get("rvDepth") == 1, "Calendário from Férias")
+            check((await view())["name"] == "calendar" and (await state()).get("rvDepth") == 1, "Calendário from Pessoas e férias")
             await pg.go_back(); await pg.wait_for_timeout(500)
             check((await view())["name"] == "now", "Back from there: Agora, not the menu")
 
             # a screen opened from elsewhere (the medicines card opens Avisos): ‹ Mais puts the menu in its place
             await el("el._go('/mais/avisos')"); await pg.wait_for_timeout(500)
-            check(not (await state()).get("rvUp") and await title() == "Avisos", "Avisos opened from Agora")
+            check(not (await state()).get("rvUp") and await title() == "Pessoas e férias", "Pessoas e férias opened from Agora")
             await a.locator(".uplink").click(); await pg.wait_for_timeout(500)
-            check(await view() == {"name": "more", "tab": "menu"} and (await state()).get("rvDepth") == 1, "‹ Mais: the menu, in Avisos' place")
+            check(await view() == {"name": "more", "tab": "menu"} and (await state()).get("rvDepth") == 1, "‹ Mais: the menu, in Pessoas e férias' place")
             await pg.go_back(); await pg.wait_for_timeout(500)
             check((await view())["name"] == "now", "Back: Agora")
 
@@ -110,7 +110,7 @@ async def main():
             OLD = [("/mais/integracoes", "/config", "integracoes"), ("/mais/dados", "/config/dados", "dados"), ("/mais/aparencia", "/config/aparencia", "aparencia"),
                    ("/mais/opcoes", "/config/opcoes", "opcoes"), ("/agendas", "/mais/calendarios", "calendarios"), ("/mais/rotinas", "/mais/rotinas", "rotinas"),
                    ("/mais/avisos", "/mais/avisos", "avisos"), ("/mais/placar", "/mais/recompensas", "recompensas"), ("/config/placar", "/mais/recompensas", "recompensas"),
-                   ("/mais/ferias", "/mais/ferias", "ferias"), ("/config/integracoes", "/config", "integracoes")]
+                   ("/mais/ferias", "/mais/avisos", "avisos"), ("/config/integracoes", "/config", "integracoes")]
             for old, new, k in OLD:
                 await el(f"el._go({old!r}, true)"); await pg.wait_for_timeout(400)
                 v = await view()
@@ -126,10 +126,10 @@ async def main():
             check(await view() == {"name": "more", "tab": "opcoes", "config": True} and (await state()).get("rvPath") == "/config/opcoes", "Back to /mais/opcoes: Configurações › Opções, address replaced")
 
             # the helper of the other tests: from anywhere to a tab of Configurações or a row
-            await open_more(a, "Férias")
-            check((await view())["tab"] == "ferias", "open_more: Férias from Configurações")
+            await open_more(a, "Pessoas e férias")
+            check((await view())["tab"] == "avisos" and await a.locator("#ferias").count() == 1, "open_more: Pessoas e férias (with the days away) from Configurações")
             await open_more(a, "Pontos e deméritos")
-            check((await view())["tab"] == "recompensas" and not (await view()).get("config"), "open_more: Recompensas (a row of Mais since 1.64.0) from Férias")
+            check((await view())["tab"] == "recompensas" and not (await view()).get("config"), "open_more: Recompensas (a row of Mais since 1.64.0) from Pessoas e férias")
             await open_more(a, "Aparência")
             check((await view())["tab"] == "aparencia", "open_more: Aparência from Recompensas")
             check(not errs, f"phone: no page errors {errs}")
@@ -144,7 +144,8 @@ async def main():
             side = a.locator(".side-link", has_text="Mais")
             check(await side.locator("svg circle").count() == 3, "sidebar: Mais with the three dots")
             await side.click(); await pg.wait_for_timeout(500)
-            check(await side.get_attribute("aria-current") == "page" and await a.locator(".menu-row").count() == len(ROWS), "sidebar: Mais lit, the menu")
+            # 1.159.0: as Rotinas ficam na barra lateral, e o Mais não repete o que está nela
+            check(await side.get_attribute("aria-current") == "page" and await a.locator(".menu-row").count() == len(ROWS) - 1 and await a.locator(".menu-row", has_text="Rotinas").count() == 0, "sidebar: Mais lit, the menu")
             await pg.screenshot(path=f"{SP}/shots/crmenu-desk-menu.png")
             await a.locator('.menu-row[data-k="config"]').click(); await pg.wait_for_timeout(500)
             check(await side.get_attribute("aria-current") == "page" and await a.locator(".uplink").is_visible() and await a.locator(".more-tabs .i").first.is_visible(), "sidebar: Mais lit on Configurações, ‹ Mais and the tab icons shown")

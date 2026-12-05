@@ -66,7 +66,7 @@ async def main():
         a = A.locator("cronologia-app")
         await a.locator(".panel.todos .add-line", has_text="Mais").click(); await A.wait_for_timeout(300)
         row = a.locator(".panel.todos .chore", has_text="Levar o carro na revisão")
-        check(await row.locator(".pts-inline").inner_text() == "+20" and await row.locator(".qw-btn").count() == 2, "Tarefas shows the ResolvIA points and a quick button per person")
+        check(await row.locator(".pts-inline").inner_text() == "+20" and await row.locator(".qw-btn:not(.todos)").count() == 2 and await row.locator(".qw-btn.todos").count() == 1, "Tarefas shows the ResolvIA points, a quick button per person and Todos (1.167.0)")
         order = await a.evaluate("""(el) => { const r = el.shadowRoot; const page = r.querySelector('.page'); const kids = [...page.children]; const i = (sel) => kids.findIndex((k) => k.matches(sel)); return [i('.panel.meds'), i('.panel.todos'), i('.panel.agenda')]; }""")
         check(order[0] < order[1] and (order[2] == -1 or order[2] < order[1]), f"Tarefas sits after the day's agenda, near the end ({order})")
         await A.screenshot(path=f"{SP}/shots/crpt-agora.png", full_page=True)

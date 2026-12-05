@@ -184,6 +184,15 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
       throw new Error("a IA está desligada no CronologIA.");
     };
     await bad(arq(), /não conseguiu ler o arquivo: a IA está desligada.*sem inventar/);
+    // 1.171.0: all the photos of the message go to the AI together
+    f.ler = async (x) => {
+      got = x;
+      return { events: [{ title: "Aula", date: "2026-12-07", start: "", end: "", end_date: "", location: "", notes: "", repeat: "" }] };
+    };
+    const varias = await f.chamar("ler_arquivo", {}, { anexo: arq(), anexos: [arq(), arq("image/heic"), arq("image/png", "data:image/png;base64,iVBO")] });
+    assert.deepEqual(got.images, [{ data: "/9j/AAAA", mime: "image/jpeg" }, { data: "iVBO", mime: "image/png" }]);
+    assert.match(varias.texto, /^Nos 2 arquivos \(lido pela IA do CronologIA\) há 1 compromisso:/);
+    await assert.rejects(f.chamar("ler_arquivo", {}, { anexos: [arq("image/heic")] }), (err) => err.status === 400 && /lê foto/.test(err.message));
   });
   it("an unknown tool is 404; arguments that are not an object count as none", async () => {
     const { f, call } = setup();

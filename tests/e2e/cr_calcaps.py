@@ -105,7 +105,7 @@ async def main():
         await open_ev("Natação")
         await sheet.locator(".btn", has_text="Editar").click(); await A.wait_for_timeout(500)
         check(await sheet.locator(".flabel", has_text="Calendário").count() == 0, "a repeating one stays in its calendar")
-        await sheet.locator(".btn.outline", has_text="Cancelar").click(); await A.wait_for_timeout(300)
+        await sheet.locator('.sheet-head [aria-label="Fechar"]').click(); await A.wait_for_timeout(300)
         # the new CalDAV event: no Editar either
         got = await open_ev("Feira de trocas")
         check(got == NONE, f"the event created in CalDAV can't be edited here ({got})")

@@ -52,11 +52,11 @@ async def main():
         else:
             print("-- doses skipped near midnight")
 
-        # Mais › Avisos
+        # Mais › Pessoas e férias (1.162.0: the people; the alert itself is in Configurações › Opções)
         await wait_for(lambda: st.stored()["app"]["alerts"]["caregivers"] == ["Davi"], "Quem cuida of before (the phone of Davi) became Davi")
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(400)
-        await open_more(a, "Avisos"); await A.wait_for_timeout(500)
-        av = a.locator("#avisos")
+        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(500)
+        av = a.locator("#pessoas")
         row = lambda name: av.locator(".person-row").filter(has=A.locator(f".grow b:text-is('{name}')"))
         txt = await av.inner_text()
         check("Pessoa do Home Assistant" in await row("Aurora").inner_text() and "Pet" in await row("Mimi").inner_text(), "people and the pet")
@@ -90,7 +90,10 @@ async def main():
         await wait_for(lambda: len(notes(lambda n: n.get("title") == "CronologIA · 💊 Teste do aviso")) == n0 + 1 and notes(lambda n: n.get("title") == "CronologIA · 💊 Teste do aviso")[-1]["service"] == "mobile_app_galaxy_s23", "the test of Mimi goes to the phone of Aurora")
         await mimi_sel.select_option("")
         await wait_for(lambda: st.stored()["app"]["people"].get("Mimi") == {"pet": True}, "back to Quem cuida")
-        # Avisar de novo: 15 min, 1 hora, Não
+        # Configurações › Opções › Avisos de remédio no celular: Avisar de novo (15 min, 1 hora, Não) and Quem cuida
+        people = av
+        await open_more(a, "Opções"); await A.wait_for_timeout(500)
+        av = a.locator("#avisos")
         again = av.locator(".field", has_text="Avisar de novo se não tomar")
         check(await again.locator(".pick.on").inner_text() == "30 min", "Avisar de novo: 30 min")
         care = av.locator(".field:has(> .flabel:text-is('Quem cuida'))")
@@ -111,7 +114,10 @@ async def main():
         # off: no phone alerts, the choices leave the screen
         await av.locator("input[aria-label='Avisar no celular']").uncheck()
         await wait_for(lambda: st.stored()["app"]["alerts"]["meds"] is False, "Avisar no celular off: saved")
-        check(await av.locator(".icon-btn[aria-label^='Testar']").count() == 0 and await av.locator(".field", has_text="Quem cuida").count() == 0 and await av.locator(".field", has_text="Avisar de novo").count() == 0 and await av.locator("select:not(.p-cal)").count() == 0, "no sininho, no Avisar de novo, no Quem cuida, no choice (1.99.0: the calendar of each person stays)")
+        check(await av.locator(".aviso-test").count() == 0 and await av.locator(".field", has_text="Quem cuida").count() == 0 and await av.locator(".field", has_text="Avisar de novo").count() == 0, "no Testar, no Avisar de novo, no Quem cuida")
+        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(500)
+        check(await people.locator(".icon-btn[aria-label^='Testar']").count() == 0 and await people.locator("select:not(.p-cal)").count() == 0, "Pessoas e férias: no sininho, no choice (1.99.0: the calendar of each person stays)")
+        await open_more(a, "Opções"); await A.wait_for_timeout(500)
         await av.locator("input[aria-label='Avisar no celular']").check()
         await wait_for(lambda: st.stored()["app"]["alerts"] == {"meds": True, "late": 30, "caregivers": ["Aurora"]}, "on again, the choices kept")
         check(not errs, f"no page errors {errs}")
