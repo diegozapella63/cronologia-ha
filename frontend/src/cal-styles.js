@@ -4279,6 +4279,66 @@ export const calStyles = css`
   .tabs-wrap.tem-esq > .tabs-fim.esq {
     display: flex;
   }
+
+  /* 1.161.1 (o dono, com o print das abas das Configurações: "Pq os botões ali da aba do Resolvia ficaram tão feios?
+     Padronizar em todos os apps da tela de config o padrão ali do correria"): as abas são uma barra, como no CorrerIA, e
+     não escolhas em botões: o fundo cinza com a borda fina e a escolhida um tom acima, sem a cor do app */
+  .tabs-wrap > .seg.compact.more-tabs {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    min-height: 50px;
+    align-items: center;
+    border: 1px solid var(--rv-line);
+    border-radius: 14px;
+    background: var(--rv-surface-2);
+  }
+  .tabs-wrap > .seg.compact.more-tabs > button {
+    flex: 1 0 auto;
+    height: 40px;
+    min-height: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--rv-muted);
+    font-size: 15px;
+    font-weight: 500;
+    gap: 6px;
+  }
+  .tabs-wrap > .seg.compact.more-tabs > button.on {
+    background: var(--rv-surface);
+    color: var(--rv-text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+  :host([dark]) .tabs-wrap > .seg.compact.more-tabs > button.on {
+    background: color-mix(in srgb, var(--rv-surface) 84%, var(--rv-text));
+  }
+  .tabs-wrap > .tabs-fim.dir {
+    border-radius: 0 13px 13px 0;
+    background: linear-gradient(to right, transparent, var(--rv-surface-2) 62%);
+  }
+  .tabs-wrap > .tabs-fim.esq {
+    border-radius: 13px 0 0 13px;
+    background: linear-gradient(to left, transparent, var(--rv-surface-2) 62%);
+  }
+  @media (max-width: 400px) {
+    .tabs-wrap > .seg.compact.more-tabs > button {
+      padding: 0 6px;
+      font-size: 14.5px;
+    }
+  }
+  @media (max-width: 360px) {
+    .tabs-wrap > .seg.compact.more-tabs {
+      gap: 0;
+      padding: 3px;
+    }
+    .tabs-wrap > .seg.compact.more-tabs > button {
+      padding: 0 4px;
+      font-size: 13.5px;
+    }
+  }
   /* every title of an option or a field with its icon; no line between the options of a section (the lists with the
      square of the icon keep it) */
   .label:has(> .lbl-ic),

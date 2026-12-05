@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.161.1
+
+- Nas **Configurações**, as abas (Integrações, Dados, Aparência, Opções) voltam a ser uma barra, como no CorrerIA: o fundo cinza e a aba escolhida um tom acima, sem a cor do app.
+
 ## 1.161.0
 
 - O Calendário tem o título no alto, com o ícone, como as outras telas. O mês (ou a semana, o dia) fica logo abaixo, menor, com as setas.
