@@ -4542,6 +4542,19 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .btn.nova.sm {
     color: #fff;
   }
+
+  /* 1.164.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em
+     cima… coloca esse divisor do título em todos os apps"; o PADROES.md, «O alto das telas»): embaixo do título, a linha de
+     6 px, com os cantos redondos, no cinza dos campos, na largura toda. Na Tela cheia, não. */
+  .page:not(.full-page) > .brand-head::after {
+    content: "";
+    display: block;
+    grid-column: 1 / -1;
+    height: 6px;
+    margin-top: 14px;
+    border-radius: 3px;
+    background: var(--rv-surface-2);
+  }
 `;var Hi=je`
   /* ---------- agenda rows ---------- */
   .panel.agenda {
