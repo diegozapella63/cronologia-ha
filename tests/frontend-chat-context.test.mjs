@@ -347,6 +347,36 @@ describe("chat: the button, the window and what is kept", () => {
     store();
   });
 
+  it("Ctrl+V: a photo or a PDF goes like the clip, only with the Conversa open, free and not listening", () => {
+    // o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"
+    store();
+    const p = ready();
+    const added = [];
+    p._chatAddFiles = (l) => added.push(l.map((f) => f.name));
+    const ouvidos = [];
+    const add = globalThis.document.addEventListener;
+    globalThis.document.addEventListener = (tipo, fn) => ouvidos.push([tipo, fn]);
+    try {
+      p._openChat();
+      p._openChat();
+    } finally {
+      globalThis.document.addEventListener = add;
+    }
+    assert.deepEqual(ouvidos.map((o) => o[0]), ["paste"], "one listener, once");
+    const ev = () => ({ clipboardData: { files: [{ name: "image.png", type: "image/png" }] }, preventDefault() {} });
+    p._colar(ev());
+    assert.deepEqual(added, [["image.png"]]);
+    p._setChat({ busy: true });
+    p._colar(ev());
+    p._setChat({ busy: false, rec: "on" });
+    p._colar(ev());
+    p._setChat({ rec: null });
+    p._colar({ clipboardData: { files: [] }, preventDefault() {} });
+    p._sheet = null;
+    p._colar(ev());
+    assert.equal(added.length, 1, "busy, listening, only a text or the Conversa closed: nothing");
+  });
+
   it("the button beside the microphone only with Usar IA on and an AI ready; it opens the window", async () => {
     store();
     const p = ready();

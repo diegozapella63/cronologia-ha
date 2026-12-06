@@ -5,7 +5,7 @@ import "./_lit.mjs";
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { render, text, click, fire, labels, controls } from "./_lit.mjs";
-import { renderChat, chatFiles, chatQuestions, CHAT_MAX_FILES } from "../frontend/src/chat.js";
+import { renderChat, chatFiles, chatColados, chatQuestions, CHAT_MAX_FILES } from "../frontend/src/chat.js";
 
 const { html, nothing } = await import("../frontend/vendor/lit-all.min.js");
 /** The aria-labels of the controls that answer to a click (labels() gives the visible text first). */
@@ -293,6 +293,23 @@ describe("chat: the window", () => {
     assert.ok(!arias(c.draw({ voice, files: seis.slice(0, 1), draft: "Lança" })).includes("Falar: junto com os arquivos"), "writing: Enviar only");
     assert.ok(!arias(c.draw({ voice: { ...voice, on: true }, files: seis.slice(0, 1) })).includes("Falar: junto com os arquivos"), "listening: the check only");
     assert.ok(!labels(chat({ onAttach: null }).draw()).includes("Anexar"), "without onAttach, no clip");
+  });
+
+  it("Ctrl+V: a photo or a PDF goes like the clip; a text goes to the box", () => {
+    // o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"
+    const ev = (files) => ({ prevented: 0, clipboardData: { files }, preventDefault() { this.prevented++; } });
+    const foto = { name: "image.png", type: "image/png" }, pdf = { name: "nota.pdf", type: "application/pdf" }, xls = { name: "a.xlsx", type: "application/vnd.ms-excel" };
+    const so = ev([]);
+    assert.equal(chatColados(so), null, "only a text: nothing to take");
+    assert.equal(so.prevented, 0, "the text goes to the box");
+    assert.equal(chatColados(ev([xls])), null, "neither a photo nor a PDF: nothing");
+    assert.equal(chatColados(null), null);
+    const dois = ev([foto, xls, pdf]);
+    assert.deepEqual(chatColados(dois), [foto, pdf], "the photo and the PDF");
+    assert.equal(dois.prevented, 1);
+    const c = chat();
+    click(c.draw({ files: [{ nome: "image.jpg", pdf: false, url: "blob:1" }] }), "Adicionar mais");
+    assert.deepEqual(c.got.attach, ["arquivo"], "Adicionar mais opens the files");
   });
 });
 

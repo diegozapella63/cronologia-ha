@@ -29,6 +29,19 @@ export const noCelular = () => typeof matchMedia === "function" && matchMedia("(
 export const CHAT_MAX_FILES = 6;
 
 /**
+ * o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?": as fotos e os PDFs colados (Ctrl+V)
+ * vão como os do clipe (sem fonte antes, o Adicionar mais abre os arquivos). Devolve os arquivos, e o evento não segue
+ * para a caixa; sem arquivo, null, e o texto colado vai para a caixa, como sempre.
+ */
+export function chatColados(ev) {
+  const l = Array.from((ev && ev.clipboardData && ev.clipboardData.files) || []).filter((f) => /^image\//.test(f.type) || f.type === "application/pdf");
+  if (!l.length) return null;
+  ev.preventDefault();
+  if (!UI.fonte) UI.fonte = "arquivo";
+  return l;
+}
+
+/**
  * The files chosen (File objects) ready for the AI: [{nome, pdf, mime, data (base64), url}]. The photos become JPG
  * of up to 1600 px; a PDF goes as it is (up to 15 MB). With `current`, up to CHAT_MAX_FILES in all.
  */

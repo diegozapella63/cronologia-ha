@@ -178,6 +178,26 @@ async def main():
         await cam.locator(".cam-done").click(); await pg.wait_for_timeout(700)
         check(await a.locator(".cam").count() == 0 and await chat.locator(".chat-file img").count() == 1, "Pronto: the photo in the Conversa, ready to send")
         await chat.locator(".chat-file .icon-btn").click(); await pg.wait_for_timeout(150)
+        # Ctrl+V (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): a photo or a PDF in
+        # the clipboard goes like the clip; a text goes to the box
+        COLAR = """async (tipos) => {
+          const c = document.createElement('canvas'); c.width = c.height = 8; c.getContext('2d').fillRect(0, 0, 8, 8);
+          const jpg = await new Promise((r) => c.toBlob(r, 'image/jpeg'));
+          const dt = new DataTransfer();
+          for (const t of tipos) {
+            if (t === 'texto') dt.setData('text/plain', 'oi');
+            else dt.items.add(t === 'pdf' ? new File(['%PDF-1.4 x'], 'nota.pdf', {type: 'application/pdf'}) : new File([jpg], 'image.jpg', {type: 'image/jpeg'}));
+          }
+          const ev = new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true});
+          document.dispatchEvent(ev);
+          return ev.defaultPrevented; }"""
+        check(not await pg.evaluate(COLAR, ["texto"]) and await chat.locator(".chat-file").count() == 0, "Ctrl+V with a text: it goes to the box")
+        check(await pg.evaluate(COLAR, ["foto", "pdf"]), "Ctrl+V with a photo and a PDF: the app takes them")
+        await wait_for(lambda: chat.locator(".chat-file").count(), "the pasted files")
+        await pg.wait_for_timeout(300)
+        check(await chat.locator(".chat-file").count() == 2 and await chat.locator(".chat-file .chat-pdf").count() == 1 and await chat.locator(".chat-mais").count() == 1, "the photo and the PDF, with Adicionar mais")
+        for _ in range(2):
+            await chat.locator(".chat-file .icon-btn").first.click(); await pg.wait_for_timeout(200)
         check((await chat.locator(".chat-head .text-btn").inner_text()).strip() == "Nova conversa", "Nova conversa (the same in all the apps)")
         await chat.locator(".chat-head .text-btn", has_text="Nova conversa").click(); await pg.wait_for_timeout(300)
         check(await chat.locator(".chat-msg").count() == 0, "Nova clears the conversation")
