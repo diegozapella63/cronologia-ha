@@ -159,7 +159,8 @@ describe("inside the CorrerIA, after drawing; a calendar that changes; Agora wit
   });
   it("Agora with an appointment going on: its card says until when, and what comes next", async () => {
     const app = await abrir();
-    const agora = new Date();
+    // meio-dia de hoje: perto da meia-noite, o Dentista (1 h depois) caía amanhã e saía do Depois
+    const agora = new Date(); agora.setHours(12, 0, 0, 0);
     const ev = (summary, a, b) => ({ summary, cal: "calendar.casa", uid: summary, start: new Date(agora.getTime() + a * 60000), end: new Date(agora.getTime() + b * 60000), allDay: false });
     app._now = agora.getTime();
     app._events = () => [ev("Reunião", -30, 30), ev("Dentista", 60, 120)];

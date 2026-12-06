@@ -3387,10 +3387,15 @@ export const calStyles = css`
     padding: 0 12px;
     white-space: nowrap;
   }
+  /* 1.171.1 (o dono: "botão de pontos avulsos deixa lá no lado direito"): no computador, à direita, com 280 px, como os
+     botões dos cartões da família */
   @media (min-width: 1000px) {
+    .score-actions {
+      justify-content: flex-end;
+    }
     .score-actions .btn {
       flex: none;
-      width: 250px;
+      width: 280px;
     }
   }
   .panel.score-today .empty-line {

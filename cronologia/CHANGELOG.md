@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.171.1
+
+- No computador, o **Pontos avulsos** (no Para pontuar hoje) fica à direita do cartão, com a largura dos outros botões. No celular, continua na largura do cartão.
+
 ## 1.171.0
 
 - Pelo CorrerIA, a IA da CronologIA lê todas as fotos e PDFs que você manda numa mensagem, não só um: um convite em duas fotos, ou o convite e o mapa juntos.
