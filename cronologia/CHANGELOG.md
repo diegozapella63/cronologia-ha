@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.172.0
+
+Nas caixas de seleção com 8 opções ou mais, a janela tem o **Procurar** no alto. Ele filtra enquanto você escreve, sem acento nem maiúscula, e diz quando nada casa; o X limpa e a lista volta inteira. A janela não muda de altura. No celular, o teclado só abre quando você toca no campo. No computador, é só começar a escrever com a janela aberta, e o Enter escolhe a primeira opção que sobrou.
+
 ## 1.171.1
 
 - No computador, o **Pontos avulsos** (no Para pontuar hoje) fica à direita do cartão, com a largura dos outros botões. No celular, continua na largura do cartão.

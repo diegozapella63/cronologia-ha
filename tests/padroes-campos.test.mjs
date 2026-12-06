@@ -39,7 +39,7 @@ test("1.146.0: nenhum campo de busca com outro texto dentro, e cada um diz o qu�
     for (const m of s.matchAll(TAG('<input\\b(?=(?:=>|[^>])*type="search")'))) {
       n++;
       assert.match(m[0], /placeholder="Procurar"/, `${f}: ${m[0].slice(0, 140)}`);
-      assert.match(m[0], /aria-label=("Procurar[^"]+"|\$\{)/, `${f}: o nome diz o quê`);
+      assert.match(m[0], /aria-label=("Procurar[^"]+"|"?\$\{)/, `${f}: o nome diz o quê`);
     }
     assert.doesNotMatch(s, /placeholder=[^\s>]*(Buscar|Filtrar)/, f);
   }
@@ -117,4 +117,17 @@ test("1.146.0: o X da janela, a alça de arrastar e a lixeira de uma linha ficam
   assert.match(ler("frontend/src/memoria-ia.js"), /<button class="mem-del" tabindex="-1" aria-label="Apagar"/);
   assert.match(ler("frontend/src/selectsheet.js"), /class="ss-x" tabindex="-1" aria-label="Fechar"/);
   assert.match(ler("frontend/src/whenpick.js"), /class="ss-x" tabindex="-1" aria-label="Fechar"/);
+});
+
+// 1.172.0 (o dono: "criar opção de pesquisar no componente do medidor de energia… esse componente deve ter esse padrão
+// de pesquisar em todos os apps"): a caixa de seleção (o selectsheet.js, igual em todos) com 8 opções ou mais tem o
+// Procurar no alto, como toda busca: «Procurar» dentro, o que procura no nome, a lupa e o X; sem acento nem maiúscula.
+test("1.172.0: o Procurar nas caixas de seleção longas", () => {
+  const s = ler("frontend/src/selectsheet.js");
+  assert.match(s, /const BUSCA_MIN = 8;/);
+  assert.match(s, /<input type="search" placeholder="Procurar" aria-label="\$\{nome\}"/);
+  assert.match(s, /const nome = \(title \? `Procurar em \$\{title\}` : "Procurar"\)/);
+  assert.match(s, /class="ss-limpa" tabindex="-1" aria-label="Limpar a busca" hidden/);
+  assert.match(s, /Nada encontrado\./);
+  assert.match(s, /normalize\("NFD"\)\.replace\(\/\[\\u0300-\\u036f\]\/g, ""\)\.toLowerCase\(\)/);
 });
