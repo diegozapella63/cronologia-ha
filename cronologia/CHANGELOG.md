@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.174.0
+
+- **O texto dos botões nunca é cortado**: com a letra do celular maior ou a tela estreita, os botões da fileira perdem o ícone; se o nome ainda não cabe, ele vai para a linha de baixo e, se preciso, a letra diminui um pouco.
+- **Temas «de vidro»**: com um tema do Home Assistant em que o cartão é meio transparente, as janelas ficam sólidas e não deixam mais ver a tela de trás.
+- **Calendário**: o Mês, a Semana, o Dia e a Lista viraram abas, iguais às das Configurações.
+
 ## 1.173.0
 
 - **Colar na Conversa**: no computador, o **Ctrl+V** com uma foto ou um PDF copiado anexa na Conversa, como o clipe (até 6 arquivos por mensagem). Um texto colado continua indo para a caixa.

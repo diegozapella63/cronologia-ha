@@ -3,6 +3,7 @@ import { LitElement, html, svg, nothing, unsafeSVG, unsafeCSS, repeat, live } fr
 import "./teclas.js"; // 1.133.0: o Tab e as setas no computador (o mesmo arquivo em todos os apps)
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
+import "./semcorte.js"; // 1.174.0: o texto dos botões nunca é cortado (o mesmo arquivo em todos os apps)
 import { usagePanel, usageStyles } from "./usage-panel.js";
 import { equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
@@ -648,6 +649,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       this.requestUpdate();
       e.detail.espera = this.updateComplete;
     });
+    // 1.174.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra menor
+    if (window.semCorte) window.semCorte.observar(this.renderRoot, { botoes: ".seg > button, .btn, .pick, .chip" });
     window.abaNova.ligar(this.renderRoot); // 1.137.0: a tela numa aba nova pelo botão do meio do mouse
     const target = (e) => {
       if (!e.target.closest) return null;
@@ -3475,7 +3478,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         </div>
       </div>
       <div class="cal-tools">
-        <div class="seg compact" role="tablist" aria-label="Modo">
+        <div class="seg compact cal-modo" role="tablist" aria-label="Modo">
           ${modes.map(([k, label, ic]) => html`<button class=${mode === k ? "on" : ""} role="tab" aria-selected=${mode === k ? "true" : "false"} @click=${() => this._setMode(k)}>${icon(ic)}<span>${label}</span></button>`)}
         </div>
         <button class="pick ${isToday ? "on" : ""}" @click=${() => {

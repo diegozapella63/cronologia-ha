@@ -4374,6 +4374,53 @@ export const calStyles = css`
       font-size: 13.5px;
     }
   }
+  /* 1.174.0 (o dono, com o print do Caixa do GerencIA: "são abas, deveria estar no padrão de abas igual das configs. Vale
+     para todos os apps"): o Mês, a Semana, o Dia e a Lista do Calendário são abas, as mesmas das Configurações */
+  .cal-tools > .seg.compact.cal-modo {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    min-height: 50px;
+    align-items: center;
+    border: 1px solid var(--rv-line);
+    border-radius: 14px;
+    background: var(--rv-surface-2);
+    min-width: 0;
+  }
+  .cal-tools > .seg.compact.cal-modo > button {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 40px;
+    min-height: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--rv-muted);
+    font-size: 15px;
+    font-weight: 500;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .cal-tools > .seg.compact.cal-modo > button.on {
+    background: var(--rv-surface);
+    color: var(--rv-text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+  :host([dark]) .cal-tools > .seg.compact.cal-modo > button.on {
+    background: color-mix(in srgb, var(--rv-surface) 84%, var(--rv-text));
+  }
+  @media (max-width: 480px) {
+    .cal-tools > .seg.compact.cal-modo {
+      gap: 0;
+      padding: 3px;
+    }
+    .cal-tools > .seg.compact.cal-modo > button {
+      padding: 0 3px;
+      font-size: 13.5px;
+    }
+  }
   /* every title of an option or a field with its icon; no line between the options of a section (the lists with the
      square of the icon keep it) */
   .label:has(> .lbl-ic),
