@@ -86,3 +86,13 @@ describe("1.152.1: o Procurar do alto não cresce", () => {
     assert.match(painel, /\.painel > \.brand-head \.pn-busca \{\s*order: 4;\s*flex: 0 1 320px;/, "o tamanho de sempre");
   });
 });
+
+describe("1.174.1: o Adicionar do CorrerIA na cor do app", () => {
+  it("como o Conversar, sem o laranja", () => {
+    // o dono: "O mais lá no correria pode deixar na mesma cor do tema"
+    const add = (painel.match(/\.painel > \.brand-head \.full-btn\.add \{([^}]*)\}/) || [])[1] || "";
+    assert.match(add, /background: var\(--rv-accent-soft\);/);
+    assert.match(add, /color: var\(--rv-accent-ink\);/);
+    assert.doesNotMatch(painel, /\.full-btn\.add \{[^}]*d9480f/);
+  });
+});

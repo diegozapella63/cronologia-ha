@@ -152,7 +152,8 @@ export const FERRAMENTAS = [
     titulo: "Apagar compromisso",
     grava: true,
     apaga: true,
-    descricao: "Apaga um evento do calendário (num que se repete: só este dia, este e os próximos ou a série toda).",
+    descricao:
+      "Apaga um evento do calendário (num que se repete: só este dia, este e os próximos ou a série toda). A pessoa parou um remédio, uma rotina ou outro que se repete (não toma mais, não faz mais, acabou): escopo este_e_proximos, que tira de hoje em diante e guarda o que passou; nunca só este dia.",
     entrada: obj({ id: ID, escopo: ESCOPO(true) }, ["id"]),
   },
   {
@@ -489,9 +490,10 @@ export function partesId(id) {
   return { cal: s.slice(0, i), uid: s.slice(i + 1, j), quando: s.slice(j + 1) };
 }
 
-/** When an id points to: a start (ISO or AAAA-MM-DD) or a recurrence id (20261108, 20261108T190000, ...Z). */
+/** When an id points to: a start (ISO or AAAA-MM-DD) or a recurrence id (20261108, 20261108T190000, ...Z). 1.174.1: the
+ *  Google calendar gives the recurrence id of a repeating event as <event id>_<the date> (abc123_20261108T110000Z). */
 export function quandoMs(q) {
-  const r = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(String(q || ""));
+  const r = /^(?:[^|]*_)?(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(String(q || ""));
   if (r) {
     const [y, m, d, h = 0, mi = 0, s = 0] = r.slice(1, 7).map((x) => Number(x || 0));
     return r[7] ? Date.UTC(y, m - 1, d, h, mi, s) : new Date(y, m - 1, d, h, mi, s).getTime();

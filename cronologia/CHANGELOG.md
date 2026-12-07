@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.174.1
+
+- **Parar um remédio pelo CorrerIA**: «não toma mais», com um remédio do Google Agenda que se repete, dava «Id inválido». Agora apaga de hoje em diante e guarda o que já passou.
+- **Tela cheia dentro do CorrerIA**: o botão Adicionar fica na cor do app, como o Conversar.
+
 ## 1.174.0
 
 - **O texto dos botões nunca é cortado**: com a letra do celular maior ou a tela estreita, os botões da fileira perdem o ícone; se o nome ainda não cabe, ele vai para a linha de baixo e, se preciso, a letra diminui um pouco.

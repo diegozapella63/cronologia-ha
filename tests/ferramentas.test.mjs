@@ -252,6 +252,9 @@ describe("dates, times and ids as the AI writes them", () => {
     assert.equal(quandoMs("20261102T110000Z"), at(2026, 11, 2, 8).getTime());
     assert.equal(quandoMs("2026-11-02T08:00:00-03:00"), at(2026, 11, 2, 8).getTime());
     assert.ok(Number.isNaN(quandoMs("ontem")));
+    // 1.174.1: o Google dá a ocorrência de um evento que se repete como <id do evento>_<a data>
+    assert.equal(quandoMs("abc123xyz_20261102T110000Z"), at(2026, 11, 2, 8).getTime());
+    assert.equal(quandoMs("abc123xyz_20261102"), at(2026, 11, 2).getTime());
   });
 });
 
@@ -759,6 +762,19 @@ describe("apagar_compromisso", () => {
     await refused("apagar_compromisso", { id: "calendar.feriados|fin|2026-11-02" }, /não deixa apagar/);
     await refused("apagar_compromisso", { id: "calendar.feriados|Sem uid|2026-11-02T10:00:00-03:00" }, /identificador/);
     await refused("apagar_compromisso", { id: "calendar.pessoal|viagem|2026-11-02", escopo: "tudo" }, /escopo: este, este_e_proximos ou todos/);
+  });
+
+  it("1.174.1: a repeating event of the Google calendar (the uid with @ and the recurrence id <id>_<date>)", async () => {
+    const s = setup();
+    s.evs["calendar.familia"].push({ uid: "vit9xk2@google.com", summary: "Vitamina C", start: "2026-11-02T08:00:00-03:00", end: "2026-11-02T08:15:00-03:00", rrule: "FREQ=DAILY", recurrence_id: "vit9xk2_20261102T110000Z", description: "#remédio\nDose: 1 comprimido\nQuem toma: Beto" });
+    const r = await s.call("apagar_compromisso", { id: "calendar.familia|vit9xk2@google.com|vit9xk2_20261102T110000Z", escopo: "este_e_proximos" });
+    assert.deepEqual(s.calls[0][3], { recurrence_id: "vit9xk2_20261102T110000Z", recurrence_range: "THISANDFUTURE" });
+    assert.match(r.texto, /^Apagado \(este e os próximos\): Vitamina C/);
+  });
+
+  it("1.174.1: stopping a medicine is this and the next ones, said to the AI", () => {
+    const t = FERRAMENTAS.find((x) => x.nome === "apagar_compromisso");
+    assert.match(t.descricao, /não toma mais.*este_e_proximos/);
   });
 });
 
