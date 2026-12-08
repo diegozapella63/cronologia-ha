@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.175.1
+
+- **Anotações na Tela cheia**: ajustado o título em letra cursiva para não cortar a última letra e o botão **Voltar para o horário** para mostrar o nome do bloco e o horário na linha de baixo.
+
 ## 1.175.0
 
 - **Anotações na Tela cheia**: clicar no título do bloco abre a lista para escolher outros blocos do MemorIA (com **Procurar** quando há muitos blocos e atalho para voltar ao horário). Depois dos minutos configurados sem mexer (respeitando o **Fixar**), volta sozinho para a folha do horário.

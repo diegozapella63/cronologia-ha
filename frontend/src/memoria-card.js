@@ -379,7 +379,7 @@ export const MemoriaMixin = (Base) =>
               ? html`<div class="memo-pick-search"><input class="memo-pick-inp" type="search" placeholder="Procurar" aria-label="Procurar bloco" .value=${this._memoPickerQ || ""} @input=${(e) => { this._memoPickerQ = e.target.value; this._memoArmarVolta(); this.requestUpdate(); }}></div>`
               : nothing}
             ${custom && list.length
-              ? html`<button type="button" class="memo-pick-it memo-pick-back" @click=${() => this._memoEscolherBloco(null)}>${icon("clock")}<span><b>Voltar para o horário</b><small>${list[0].bloco} · ${list[0].amanha ? "amanhã " : ""}${list[0].inicio}</small></span></button>`
+              ? html`<button type="button" class="memo-pick-it memo-pick-back" @click=${() => this._memoEscolherBloco(null)}>${icon("clock")}<span class="memo-pick-txt"><b>Voltar para o horário</b><small>${list[0].bloco} · ${list[0].amanha ? "amanhã " : ""}${list[0].inicio}</small></span></button>`
               : nothing}
             ${filtrados.length
               ? filtrados.map((b) => {
@@ -629,6 +629,7 @@ export const memoriaStyles = css`
   }
   .memo-name-btn > span {
     min-width: 0;
+    padding: 2px 6px 2px 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -708,6 +709,10 @@ export const memoriaStyles = css`
   .memo-pick-back {
     border-style: dashed;
     color: var(--ci);
+  }
+  .memo-pick-back .memo-pick-txt small {
+    color: inherit;
+    opacity: 0.82;
   }
   .memo-pick-back .i {
     width: 18px;
