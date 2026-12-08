@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.175.0
+
+- **Anotações na Tela cheia**: clicar no título do bloco abre a lista para escolher outros blocos do MemorIA (com **Procurar** quando há muitos blocos e atalho para voltar ao horário). Depois dos minutos configurados sem mexer (respeitando o **Fixar**), volta sozinho para a folha do horário.
+
 ## 1.174.2
 
 - **Janelas**: linha fina divisora separando os campos fixos (como **Nome** e **Título**) dos campos dobráveis, seguindo o padrão do GerencIA.

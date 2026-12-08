@@ -184,18 +184,64 @@ export const MemoriaMixin = (Base) =>
       else if (this._memoForce && (antes && antes.recolher_ms) !== (agora && agora.recolher_ms)) this._memoArmar();
     }
 
+    /** 1.175.0: blocos disponíveis para escolher no título da folha na Tela cheia (todos do MemorIA, ou os dos trechos). */
+    _memoBlocos() {
+      const m = this._memo;
+      const trechos = (m && m.trechos) || [];
+      const porId = new Map();
+      for (const t of trechos) if (t.bloco_id && !porId.has(t.bloco_id)) porId.set(t.bloco_id, t);
+      const base = (m && Array.isArray(m.blocos) && m.blocos.length) ? m.blocos : [...porId.values()];
+      return base.map((b) => {
+        const t = porId.get(b.bloco_id);
+        return t ? { ...b, inicio: t.inicio, agora: t.agora, amanha: t.amanha } : b;
+      });
+    }
+
+    /** 1.175.0: reinicia o tempo de volta automática para a folha do horário atual/próximo (respeitando _memoBackMs e Fixar). */
+    _memoArmarVolta() {
+      clearTimeout(this._memoBack);
+      if (this._memoForce && this._memoFixa()) return;
+      if (!this._memoPick && !this._memoBloco && !this._memoPicker) return;
+      this._memoBack = setTimeout(() => {
+        this._memoPick = null;
+        this._memoBloco = null;
+        this._memoPicker = false;
+        this._memoPickerQ = "";
+        this._memoTop();
+      }, this._memoBackMs());
+    }
+
+    _memoToggleBlocos() {
+      this._memoPicker = !this._memoPicker;
+      this._memoPickerQ = "";
+      this._memoArmarVolta();
+      this._memoArmar();
+      this.requestUpdate();
+    }
+
+    _memoEscolherBloco(b) {
+      this._memoBloco = b && b.bloco_id ? b.bloco_id : null;
+      this._memoPick = null;
+      this._memoPicker = false;
+      this._memoPickerQ = "";
+      if (b) this._memoGuardar(b);
+      this._memoArmarVolta();
+      this._memoArmar();
+      this._memoTop();
+    }
+
     /** 1.98.0: the Tela cheia, one time ahead (1) or back (-1); after 3 minutes without a step, the one of now again. */
     _memoStep(d) {
       const m = this._memo;
       const list = (m && m.trechos) || [];
       if (!list.length || (!list[0].agora && !this._memoForce)) return false;
+      this._memoBloco = null;
+      this._memoPicker = false;
       const at = this._memoPick ? Math.max(0, list.findIndex((t) => memoKey(t) === this._memoPick)) : 0;
       const to = Math.max(0, Math.min(list.length - 1, at + d));
       if (to === at) return false;
       this._memoPick = to ? memoKey(list[to]) : null;
-      clearTimeout(this._memoBack);
-      // 1.150.0: fixed, it stays where the person left it
-      if (to && !(this._memoForce && this._memoFixa())) this._memoBack = setTimeout(() => ((this._memoPick = null), this._memoTop()), this._memoBackMs());
+      this._memoArmarVolta();
       this._memoGuardar(list[to]);
       this._memoArmar();
       this._memoTop();
@@ -214,6 +260,9 @@ export const MemoriaMixin = (Base) =>
       clearTimeout(this._memoBack);
       this._memoForce = !!on;
       this._memoPick = null;
+      this._memoBloco = null;
+      this._memoPicker = false;
+      this._memoPickerQ = "";
       // 1.150.0: no sheet now: the last one opened here (memoAbrirEm), else the next
       const list = (this._memo && this._memo.trechos) || [];
       if (on && list.length) {
@@ -232,6 +281,9 @@ export const MemoriaMixin = (Base) =>
       this._memoForceT = setTimeout(() => {
         this._memoForce = false;
         this._memoPick = null;
+        this._memoBloco = null;
+        this._memoPicker = false;
+        this._memoPickerQ = "";
         this._memoTop();
       }, this._memoBackMs());
     }
@@ -290,54 +342,93 @@ export const MemoriaMixin = (Base) =>
     /** full: the Tela cheia of Agora (1.88.0): the whole text, no Ver mais. */
     _renderMemoriaPanel(full = false) {
       const m = this._memo;
+      const blocos = full ? this._memoBlocos() : [];
       // 1.150.0: opened by the button inside the CorrerIA, with no block that opens by itself: says so in the place of the sheet
-      if (full && this._memoNaConversa() && this._memoResponde() && !(m.trechos || []).length)
+      if (full && this._memoNaConversa() && this._memoResponde() && !(m.trechos || []).length && !blocos.length)
         return html`<div class="panel memo memo-full memo-vazia" id="memoria"><span class="sec-ic memo-ic">${icon("notebook-pen")}</span><span>Nenhum bloco do MemorIA abre sozinho.</span></div>`;
-      if (!this._memoriaOn() || !m || !m.ligado || m.erro || !(m.trechos || []).length) return nothing;
+      if (!this._memoriaOn() || !m || !m.ligado || m.erro || (!(m.trechos || []).length && !(full && this._memoForce && blocos.length))) return nothing;
       // only the sheet that holds now (the MemorIA 1.14.0 may have none: the time of the one before is over); the next
       // ones only say when to ask again (memoNextChange)
-      const now = m.trechos[0].agora ? m.trechos[0] : null;
+      const now = (m.trechos || [])[0] && m.trechos[0].agora ? m.trechos[0] : null;
       // 1.140.0: in the Tela cheia, the button of the top opens it also outside its time (_memoForce)
       const forced = full && !!this._memoForce;
       if (!now && !forced) return nothing;
       // 1.98.0: in the Tela cheia, ‹ and › (or the arrows of the keyboard) step through the next times without leaving
-      // it; after 3 minutes, back to the one of now
-      const list = full ? m.trechos : [now];
+      // it; 1.175.0: tocar no título do bloco abre a lista para escolher outro bloco (com volta automática após X min sem uso)
+      const list = full ? (m.trechos || []) : [now];
       const at = full && this._memoPick ? Math.max(0, list.findIndex((t) => memoKey(t) === this._memoPick)) : 0;
-      const cur = list[at];
-      const ahead = at > 0 || !cur.agora; // a sheet of another time (a next one, or opened by the button)
+      const custom = full && this._memoBloco ? blocos.find((b) => b.bloco_id === this._memoBloco) || null : null;
+      const cur = custom || list[at] || blocos[0];
+      if (!cur) return nothing;
+      const ahead = !!custom || at > 0 || !cur.agora; // a sheet of another time or manually chosen block
       const text = cur.texto || "";
       // MemorIA 1.32.0: with the bold, the bigger and the colors (the plain text only says how long it is)
       const ink = cur.texto_formatado || text;
       const long = !full && memoLong(text);
       const open = full || (!!this._memoOpen && long);
       const lines = ink.split("\n");
-      const since = `desde ${cur.ontem ? "ontem às " : ""}${cur.inicio}${cur.fim ? ` até ${cur.fim}` : ""}`;
+      const since = cur.inicio ? `desde ${cur.ontem ? "ontem às " : ""}${cur.inicio}${cur.fim ? ` até ${cur.fim}` : ""}` : "";
+      const podeEscolher = full && blocos.length > 1;
+      const pickerOpen = podeEscolher && !!this._memoPicker;
+      const normQ = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      const q = normQ(this._memoPickerQ);
+      const filtrados = pickerOpen ? blocos.filter((b) => !q || normQ(b.bloco).includes(q) || normQ(b.titulo).includes(q)) : [];
+      const picker = pickerOpen
+        ? html`<div class="memo-picker" role="listbox" aria-label="Escolher bloco">
+            ${blocos.length >= 6
+              ? html`<div class="memo-pick-search"><input class="memo-pick-inp" type="search" placeholder="Procurar" aria-label="Procurar bloco" .value=${this._memoPickerQ || ""} @input=${(e) => { this._memoPickerQ = e.target.value; this._memoArmarVolta(); this.requestUpdate(); }}></div>`
+              : nothing}
+            ${custom && list.length
+              ? html`<button type="button" class="memo-pick-it memo-pick-back" @click=${() => this._memoEscolherBloco(null)}>${icon("clock")}<span><b>Voltar para o horário</b><small>${list[0].bloco} · ${list[0].amanha ? "amanhã " : ""}${list[0].inicio}</small></span></button>`
+              : nothing}
+            ${filtrados.length
+              ? filtrados.map((b) => {
+                  const ativo = b.bloco_id === cur.bloco_id;
+                  const c = this._memoColor(b.cor);
+                  return html`<button type="button" class="memo-pick-it ${ativo ? "on" : ""}" role="option" aria-selected=${ativo ? "true" : "false"} @click=${() => this._memoEscolherBloco(b)}>
+                    <span class="memo-pick-dot" style=${`background:${c.fill}`}></span>
+                    <span class="memo-pick-txt"><b>${b.bloco}</b>${b.inicio ? html`<small>${b.agora ? "agora" : `${b.amanha ? "amanhã " : ""}${b.inicio}`}</small>` : b.titulo ? html`<small>${b.titulo}</small>` : nothing}</span>
+                    ${ativo ? icon("check", "memo-pick-ok") : nothing}
+                  </button>`;
+                })
+              : html`<p class="memo-pick-empty">Nenhum bloco com esse nome.</p>`}
+          </div>`
+        : nothing;
       // like the sheet of the Agora of the MemorIA: the cover in the color of the block, the spiral, its paper and letters
+      const titleEl = podeEscolher
+        ? html`<button type="button" class="memo-name memo-name-btn" aria-haspopup="listbox" aria-expanded=${pickerOpen ? "true" : "false"} aria-label="Escolher outro bloco" title="Escolher outro bloco" @click=${() => this._memoToggleBlocos()}><span>${cur.bloco}${!custom && cur.outros ? html` <small>+${cur.outros}</small>` : nothing}</span>${icon("chevron-down", `memo-chev${pickerOpen ? " open" : ""}`)}</button>`
+        : html`<span class="memo-name">${cur.bloco}${!custom && cur.outros ? html` <small>+${cur.outros}</small>` : nothing}</span>`;
       const sheet = html`<span class="memo-cover"></span><span class="memo-stack"></span>
         <span class="memo-leaf ${cur.papel || "pautado"}">
-          <span class="memo-top"><span class="memo-name">${cur.bloco}${cur.outros ? html` <small>+${cur.outros}</small>` : nothing}</span>${full
+          <span class="memo-top">${titleEl}${full
             ? html`<span class="memo-nav">
-                <button class="memo-step" ?hidden=${at === 0} aria-label="Horário anterior" title="Horário anterior" @click=${() => this._memoStep(-1)}>${icon("chevron-left")}</button>
-                <span class="memo-pin ${ahead ? "next" : ""}">${icon("clock")}${cur.amanha ? "amanhã " : ""}${cur.inicio}</span>
-                <button class="memo-step" ?hidden=${at >= list.length - 1} aria-label="Próximo horário" title="Próximo horário" @click=${() => this._memoStep(1)}>${icon("chevron-right")}</button>
+                ${custom && list.length
+                  ? html`<button type="button" class="memo-back-btn" @click=${() => this._memoEscolherBloco(null)} aria-label="Voltar para o horário" title="Voltar para o horário">${icon("clock")}<span>${list[0].inicio}</span></button>`
+                  : list.length
+                    ? html`<button class="memo-step" ?hidden=${at === 0} aria-label="Horário anterior" title="Horário anterior" @click=${() => this._memoStep(-1)}>${icon("chevron-left")}</button>
+                        <span class="memo-pin ${ahead ? "next" : ""}">${icon("clock")}${cur.amanha ? "amanhã " : ""}${cur.inicio}</span>
+                        <button class="memo-step" ?hidden=${at >= list.length - 1} aria-label="Próximo horário" title="Próximo horário" @click=${() => this._memoStep(1)}>${icon("chevron-right")}</button>`
+                    : nothing}
               </span>${forced ? this._renderMemoFixar() : nothing}`
             : html`<span class="memo-pin">${icon("clock")}${cur.inicio}</span>`}</span>
-          ${text.trim()
-            ? html`<span class="memo-ink ${cur.letra === "normal" ? "normal" : ""} ${open ? "open" : ""}">${lines.map((l, i) => {
-                const ck = CHECK.test(l);
-                const body = ck ? l.replace(CHECK, "").trimStart() : l;
-                // 1.167.0 (o dono: "sem quebra de linha"): a quebra vai dentro da linha; solta entre dois elementos, o
-                // -webkit-box do .memo-ink (o Ver mais) a jogava fora e as linhas ficavam emendadas
-                const nl = i < lines.length - 1 ? "\n" : "";
-                return ck ? html`<span class="ck ${DONE.test(l) ? "done" : ""}"><span class="box">${icon("check")}</span><span>${inked(body)}</span>${nl}</span>` : html`<span>${inked(body)}${nl}</span>`;
-              })}</span>`
-            : html`<span class="memo-ink empty">Folha em branco.</span>`}
+          ${picker}
+          ${!pickerOpen
+            ? text.trim()
+              ? html`<span class="memo-ink ${cur.letra === "normal" ? "normal" : ""} ${open ? "open" : ""}">${lines.map((l, i) => {
+                  const ck = CHECK.test(l);
+                  const body = ck ? l.replace(CHECK, "").trimStart() : l;
+                  // 1.167.0 (o dono: "sem quebra de linha"): a quebra vai dentro da linha; solta entre dois elementos, o
+                  // -webkit-box do .memo-ink (o Ver mais) a jogava fora e as linhas ficavam emendadas
+                  const nl = i < lines.length - 1 ? "\n" : "";
+                  return ck ? html`<span class="ck ${DONE.test(l) ? "done" : ""}"><span class="box">${icon("check")}</span><span>${inked(body)}</span>${nl}</span>` : html`<span>${inked(body)}${nl}</span>`;
+                })}</span>`
+              : html`<span class="memo-ink empty">Folha em branco.</span>`
+            : nothing}
         </span>
         <span class="memo-spiral" aria-hidden="true">${RINGS}</span>`;
       // tapping opens the MemorIA (its address in Home Assistant), from the page around this one; not in the Tela cheia
       // (1.98.0: it would leave it), where the sheet stays here
-      const label = ahead ? `${cur.bloco}: a folha de ${cur.amanha ? "amanhã às " : ""}${cur.inicio}` : `${cur.bloco}: a folha de agora, ${since}`;
+      const label = custom ? `${cur.bloco}: bloco escolhido` : ahead ? `${cur.bloco}: a folha de ${cur.amanha ? "amanhã às " : ""}${cur.inicio}` : `${cur.bloco}: a folha de agora, ${since}`;
       const pad =
         m.painel && !full
           ? html`<a class="memo-pad" href=${m.painel} target="_top" aria-label=${label}>${sheet}</a>`
@@ -345,8 +436,8 @@ export const MemoriaMixin = (Base) =>
       const style = colorVars(this._memoColor(cur.cor), this._dark);
       // Tela cheia (1.93.0): only the sheet, no heading (the sheet says the block and the time), the height of the
       // screen; what doesn't fit scrolls inside the sheet (another time starts at the top: _memoTop)
-      // 1.140.0: opened by the button, any use of it counts again the time to leave (_memoArmar)
-      const uso = () => this._memoArmar();
+      // 1.140.0 / 1.175.0: qualquer uso reinicia a contagem de volta automática (_memoArmar e _memoArmarVolta)
+      const uso = () => { this._memoArmar(); this._memoArmarVolta(); };
       if (full) return html`<div class="panel memo memo-full${ahead ? " memo-ahead" : ""}${forced && !now ? " memo-aberta" : ""}" id="memoria" style=${style} @pointerdown=${uso} @wheel=${uso} @touchmove=${uso} @keydown=${uso}>${pad}</div>`;
       return html`<div class="panel memo" id="memoria" style=${style}>
         <div class="chores-head sec-head"><span class="sec-ic memo-ic">${icon("notebook-pen")}</span><span class="overline">MemorIA</span><small>${since}</small></div>
@@ -521,6 +612,143 @@ export const memoriaStyles = css`
   }
   .memo-name small {
     font-size: 15px;
+  }
+  /* 1.175.0: título clicável na Tela cheia para trocar de bloco */
+  .memo-name-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 4px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .memo-name-btn > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .memo-chev {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    opacity: 0.72;
+    transition: transform 0.15s;
+  }
+  .memo-chev.open {
+    transform: rotate(180deg);
+  }
+  .memo-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--ci) 35%, transparent);
+    background: color-mix(in srgb, var(--ci) 14%, transparent);
+    color: var(--ci);
+    font-family: var(--rv-body);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .memo-back-btn .i {
+    width: 15px;
+    height: 15px;
+  }
+  .memo-picker {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 14px 14px 50px;
+    font-family: var(--rv-body);
+  }
+  .memo-pick-search {
+    margin-bottom: 4px;
+  }
+  .memo-pick-inp {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--paper-edge);
+    background: color-mix(in srgb, var(--ink) 5%, var(--paper));
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+  }
+  .memo-pick-it {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--paper-edge);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--paper-back) 55%, var(--paper));
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .memo-pick-it.on {
+    border-color: var(--ci);
+    background: color-mix(in srgb, var(--ci) 14%, var(--paper));
+  }
+  .memo-pick-back {
+    border-style: dashed;
+    color: var(--ci);
+  }
+  .memo-pick-back .i {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .memo-pick-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .memo-pick-txt {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .memo-pick-txt b {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .memo-pick-txt small {
+    font-size: 13px;
+    color: var(--ink-soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .memo-pick-ok {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--ci);
+  }
+  .memo-pick-empty {
+    margin: 12px 4px;
+    color: var(--ink-soft);
+    font-size: 14px;
   }
   .memo-pin {
     display: inline-flex;

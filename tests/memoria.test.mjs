@@ -66,7 +66,7 @@ describe("Memoria", () => {
     const f = mock.method(globalThis, "fetch", async () => reply(200, many));
     const m = new Memoria({ shareDir: share, log: makeLog(), enabled: () => true });
     let out = await m.agora({ proximos: 8 });
-    assert.equal(f.mock.calls[0].arguments[0], "http://a1b2c3d4-memoria:8099/api/integracao/agora?proximos=8");
+    assert.equal(f.mock.calls[0].arguments[0], "http://a1b2c3d4-memoria:8099/api/integracao/agora?proximos=8&blocos=1");
     assert.equal(out.trechos.length, 9);
     out = await m.agora({});
     assert.equal(f.mock.callCount(), 2, "not the same answer");
@@ -75,7 +75,7 @@ describe("Memoria", () => {
     await m.agora({ proximos: 2 });
     assert.equal(f.mock.callCount(), 2, "2: the same as without");
     await m.agora({ proximos: 99 });
-    assert.match(f.mock.calls[2].arguments[0], /proximos=12$/);
+    assert.match(f.mock.calls[2].arguments[0], /proximos=12&blocos=1$/);
   });
   it("without a person: no query", async () => {
     writeInfo(INFO);

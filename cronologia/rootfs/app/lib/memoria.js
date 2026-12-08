@@ -43,6 +43,23 @@ export function cleanTrecho(t) {
   return out;
 }
 
+/** 1.175.0: um bloco do MemorIA para o seletor da Tela cheia (mesmo sem horário marcado). */
+export function cleanBloco(b) {
+  if (!b || typeof b !== "object" || !str(b.bloco_id, 64)) return null;
+  const out = {
+    bloco_id: str(b.bloco_id, 64),
+    bloco: str(b.bloco, 80).trim() || "Bloco",
+    cor: /^[a-z]{2,20}$/.test(b.cor || "") ? b.cor : "",
+    folha_id: typeof b.folha_id === "string" ? b.folha_id.slice(0, 64) : null,
+    titulo: str(b.titulo, 160).trim(),
+    texto: str(b.texto, 1500),
+    papel: PAPEIS.has(b.papel) ? b.papel : "pautado",
+    letra: b.letra === "normal" ? "normal" : "mao",
+  };
+  if (typeof b.texto_formatado === "string" && b.texto_formatado.trim() && b.texto_formatado.length <= 4000) out.texto_formatado = b.texto_formatado;
+  return out;
+}
+
 /** The MemorIA app in Home Assistant (/app/<slug>): anything else is not a link we open. */
 const cleanPainel = (p) => (typeof p === "string" && /^\/app\/[a-z0-9_]{1,64}$/.test(p) ? p : null);
 
@@ -126,13 +143,14 @@ export class Memoria {
       if (usuario) q.set("usuario", usuario);
       if (pessoa) q.set("pessoa", pessoa);
       if (clock) (q.set("hora", hora), q.set("dia", dia));
-      if (more) q.set("proximos", String(more));
+      if (more) (q.set("proximos", String(more)), q.set("blocos", "1"));
       const route = /^\/api\/integracao\/[a-z]+$/.test(info.agora || "") ? info.agora : "/api/integracao/agora";
       let out;
       try {
         const res = await this.request(info, `${route}${q.toString() ? `?${q}` : ""}`);
         const trechos = (Array.isArray(res.trechos) ? res.trechos : []).map(cleanTrecho).filter(Boolean).slice(0, 1 + (more || 2));
-        out = { ligado: true, encontrado: true, erro: null, versao: str(res.versao, 20) || null, painel: cleanPainel(info.painel), pessoa: str(res.pessoa, 80), trechos };
+        const blocos = (Array.isArray(res.blocos) ? res.blocos : []).map(cleanBloco).filter(Boolean).slice(0, 60);
+        out = { ligado: true, encontrado: true, erro: null, versao: str(res.versao, 20) || null, painel: cleanPainel(info.painel), pessoa: str(res.pessoa, 80), trechos, ...(blocos.length ? { blocos } : {}) };
         if (this.lastLog !== "ok") this.log.info(`MemorIA ${out.versao || ""} conectado`);
         this.lastLog = "ok";
       } catch (err) {
