@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.174.2
+
+- **Janelas**: linha fina divisora separando os campos fixos (como **Nome** e **Título**) dos campos dobráveis, seguindo o padrão do GerencIA.
+
 ## 1.174.1
 
 - **Parar um remédio pelo CorrerIA**: «não toma mais», com um remédio do Google Agenda que se repete, dava «Id inválido». Agora apaga de hoje em diante e guarda o que já passou.

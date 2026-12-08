@@ -4642,6 +4642,15 @@ export const calStyles = css`
   .sheet .field.dobravel.shut + .com-prev + .com-prev {
     display: none !important;
   }
+  /* 1.174.2 (padrão do GerencIA): linha fina separando campos fixos (como Nome/Título) dos campos dobráveis */
+  .sheet .field:not(.dobravel):has(+ .field.dobravel) {
+    border-bottom: 1px solid var(--rv-line);
+    padding-bottom: 18px;
+  }
+  .sheet .field.dobravel + .field:not(.dobravel) {
+    border-top: 1px solid var(--rv-line);
+    padding-top: 18px;
+  }
   .cat-pick .pick .cat-dot {
     flex: none;
     width: 10px;
