@@ -7,7 +7,7 @@ import { novaPagina, desenhar, botoesDe } from "./_pagina.mjs";
 
 novaPagina(); // o Lit procura o document quando carrega
 const { html } = await import("../frontend/vendor/lit-all.min.js");
-const { BuscaMixin, dobra, buscaStyles } = await import("../frontend/src/busca.js");
+const { BuscaMixin, dobra, buscaStyles, realcarBusca } = await import("../frontend/src/busca.js");
 const { ICONS } = await import("../frontend/src/icons.js");
 
 const Painel = BuscaMixin(class {});
@@ -140,5 +140,47 @@ describe("busca: os cartões das Configurações", () => {
   it("o estilo esconde o que não casa e tira o X do próprio campo (o app desenha o dele)", () => {
     assert.match(buscaStyles, /\[data-busca-fora\] \{ display: none !important; \}/);
     assert.match(buscaStyles, /::-webkit-search-cancel-button \{ display: none; \}/);
+    assert.match(buscaStyles, /::highlight\(busca-rapida\)/);
+  });
+
+  it("realcarBusca usa CSS Custom Highlight API com acentos e degrada quando não suportada", () => {
+    const pg = novaPagina();
+    const raiz = pg.html(`<div><div class="busca-rapida"><input value="acao"></div><p id="p1">Ação na casa e outra ação</p><p id="p2">   </p><p data-busca-fora>Ação oculta</p></div>`);
+    // sem suporte à API
+    assert.equal(realcarBusca(raiz, "acao"), 0);
+
+    const saved = { CSS: globalThis.CSS, Highlight: globalThis.Highlight, Range: globalThis.Range, NodeFilter: globalThis.NodeFilter };
+    const map = new Map();
+    const origWalker = document.createTreeWalker;
+    try {
+      globalThis.CSS = { highlights: map };
+      globalThis.Highlight = class { constructor(...rs) { this.ranges = rs; } };
+      globalThis.Range = class { setStart(n, s) { this.n = n; this.s = s; } setEnd(n, e) { this.e = e; } };
+      globalThis.NodeFilter = { SHOW_TEXT: 4 };
+      const nodes = [
+        { nodeValue: "acao", parentElement: raiz.querySelector(".busca-rapida") },
+        { nodeValue: "   ", parentElement: raiz.querySelector("#p2") },
+        { nodeValue: "Ação oculta", parentElement: raiz.querySelector("[data-busca-fora]") },
+        { nodeValue: "Ação na casa e outra ação", parentElement: raiz.querySelector("#p1") },
+      ];
+      document.createTreeWalker = () => {
+        let i = 0;
+        return { nextNode: () => nodes[i++] || null };
+      };
+      const p = new Painel();
+      p._busca = { itens: "acao" };
+      assert.equal(p._realcarBusca(raiz, "itens"), 2);
+      assert.equal(map.get("busca-rapida").ranges.length, 2);
+      assert.deepEqual([map.get("busca-rapida").ranges[0].s, map.get("busca-rapida").ranges[0].e], [0, 4]);
+      assert.equal(realcarBusca(raiz, "inexistente"), 0);
+      assert.equal(map.has("busca-rapida"), false);
+      assert.equal(realcarBusca(raiz, ""), 0);
+    } finally {
+      document.createTreeWalker = origWalker;
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete globalThis[k];
+        else globalThis[k] = v;
+      }
+    }
   });
 });

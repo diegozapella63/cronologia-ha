@@ -1203,7 +1203,7 @@ export const RewardsMixin = (Base) =>
       const start = s && s.participants && s.participants.length ? s.participants : (this._ix().people || []).filter((p) => p.person && !p.pet).map((p) => p.name);
       const sw = html`<div class="row switch-row">
         <div class="grow"><div class="label">Usar recompensas</div><div class="hint">${on || start.length ? "Placar da casa, prêmio e deméritos." : "Sem pessoas no Home Assistant."}</div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${on} ?disabled=${!on && !start.length} @change=${(e) => this._scorePrefs(e.target.checked ? { enabled: true, participants: start, anchor: ymd(new Date()) } : { enabled: false })} aria-label="Usar recompensas" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} ?disabled=${!on && !start.length} @change=${(e) => this._scorePrefs(e.target.checked ? { enabled: true, participants: start, anchor: ymd(new Date()) } : { enabled: false })} aria-label="Usar recompensas" /><span class="track"></span></label>
       </div>`;
       // Mais › Recompensas (its own screen since 1.64.0: the title is already Recompensas)
       // 1.85.0: with a heading (Placar), the card closes and opens in a tap like the others
@@ -1286,23 +1286,23 @@ export const RewardsMixin = (Base) =>
         </div>
         <div class="row switch-row">
           <div class="grow"><div class="label">Marcar pontos em Recompensas</div><div class="hint">O card <b>Para pontuar hoje</b>.</div></div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${!!s.manual} @change=${(e) => this._scorePrefs({ manual: e.target.checked })} aria-label="Marcar pontos em Recompensas" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!s.manual} @change=${(e) => this._scorePrefs({ manual: e.target.checked })} aria-label="Marcar pontos em Recompensas" /><span class="track"></span></label>
         </div>
         <div class="row switch-row">
           <div class="grow"><div class="label">Marcar por outras pessoas</div><div class="hint" style="white-space:normal">As iniciais de cada pessoa ao lado das tarefas.</div></div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${this._app("who_pick", false) === true} @change=${(e) => this._saveAppPrefs({ who_pick: e.target.checked ? true : null })} aria-label="Marcar por outras pessoas" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("who_pick", false) === true} @change=${(e) => this._saveAppPrefs({ who_pick: e.target.checked ? true : null })} aria-label="Marcar por outras pessoas" /><span class="track"></span></label>
         </div>
         <div class="row switch-row">
           <div class="grow"><div class="label">Resultado no celular</div><div class="hint">Quem venceu, quando o período fecha.</div></div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${s.notify !== false} @change=${(e) => this._scorePrefs({ notify: e.target.checked })} aria-label="Resultado no celular" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${s.notify !== false} @change=${(e) => this._scorePrefs({ notify: e.target.checked })} aria-label="Resultado no celular" /><span class="track"></span></label>
         </div>
         <div class="row switch-row">
           <div class="grow"><div class="label">Na tela cheia da Agora</div><div class="hint">Os pontos e quem está ganhando.</div></div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${this._placarFullOn()} @change=${(e) => this._saveAppPrefs({ placar_cheia: e.target.checked ? null : false })} aria-label="Placar na tela cheia da Agora" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._placarFullOn()} @change=${(e) => this._saveAppPrefs({ placar_cheia: e.target.checked ? null : false })} aria-label="Placar na tela cheia da Agora" /><span class="track"></span></label>
         </div>
         <div class="row switch-row">
           <div class="grow"><div class="label">Lembrete diário</div><div class="hint">Os pontos e quem está ganhando, no celular.</div></div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${!!s.remind} @change=${(e) => this._scorePrefs({ remind: e.target.checked ? "20:00" : null })} aria-label="Lembrete diário" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!s.remind} @change=${(e) => this._scorePrefs({ remind: e.target.checked ? "20:00" : null })} aria-label="Lembrete diário" /><span class="track"></span></label>
         </div>
         ${s.remind ? html`<div class="sub-op"><div class="sub-box">${this._renderScoreRemind(s)}</div></div>` : nothing}
         </div></div>

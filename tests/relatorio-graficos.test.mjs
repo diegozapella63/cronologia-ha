@@ -112,6 +112,37 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
   });
   const pdfEdge = cronologiaReportPdf(repEdge, { calLabel: "Casa" });
   assert.equal(pdfEdge.subarray(0, 5).toString("ascii"), "%PDF-");
+
+  // filtros desligando eventos/rotinas/remedios, calId específico e periodo custom inválido
+  const rInv = rangeFromKey("outro", new Date(2026, 11, 8), { inicio: "2026-12-10", fim: "2026-12-01" });
+  assert.equal(rInv.dias, 30);
+  const repFilt = cronologiaReportData({
+    calendars: [
+      { entity_id: "calendar.a", name: "A", color: "#123456", events: [
+        { uid: "e1", start: "2026-12-06 10:00", summary: "Sem T" },
+        { uid: "e2", start: "2026-12-06T19:30:00-03:00", summary: "Noite" },
+        { uid: "e3", start: "2026-12-06", all_day: true, summary: "Dia", description: "#rotina\nPeríodo: tarde" },
+        { uid: "e4", start: "2026-12-06T08:00:00-03:00", summary: "Rem", description: "#remédio" },
+      ] },
+      { entity_id: "calendar.b", name: "B", color: "azul" },
+    ],
+    calId: "calendar.a",
+    inclui: { eventos: false, rotinas: false, remedios: false, pontos: false },
+    startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
+  });
+  assert.equal(repFilt.resumo.total, 0);
+  const repPer = cronologiaReportData({
+    calendars: [
+      { entity_id: "calendar.a", name: "A", color: "#123456", events: [
+        { uid: "e1", start: "2026-12-06 10:00", summary: "Sem T" },
+        { uid: "e2", start: "2026-12-06T19:30:00-03:00", summary: "Noite" },
+        { uid: "e3", start: "2026-12-06", all_day: true, summary: "Dia", description: "#rotina\nPeríodo: tarde" },
+      ] },
+      { entity_id: "calendar.b", name: "B", color: "azul" },
+    ],
+    startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
+  });
+  assert.equal(repPer.resumo.total, 3);
 });
 
 test("pdf.js cobre glifos, quebra de palavra longa, paths e alinhamentos", () => {

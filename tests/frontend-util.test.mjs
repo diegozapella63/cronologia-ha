@@ -311,6 +311,27 @@ describe("util: yieldToMain e withViewTransition", () => {
       if (prevMm === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMm;
     }
   });
+  it("withScopedTransition usa startViewTransition no elemento, respeita reduced-motion e degrada sem suporte", () => {
+    const prevMm = globalThis.matchMedia;
+    let ran = 0;
+    try {
+      globalThis.matchMedia = () => ({ matches: false });
+      assert.equal(U.withScopedTransition(null, () => ++ran), 1);
+      const fake = {
+        startViewTransition(fn) {
+          fn();
+          return { ready: Promise.reject(new Error("skipped")) };
+        },
+      };
+      const t = U.withScopedTransition(fake, () => ++ran);
+      assert.ok(t && t.ready);
+      assert.equal(ran, 2);
+      globalThis.matchMedia = () => ({ matches: true });
+      assert.equal(U.withScopedTransition(fake, () => ++ran), 3);
+    } finally {
+      if (prevMm === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMm;
+    }
+  });
   it("isSameOrigin valida via URL/Origin e recusa origens opacas ou inválidas", () => {
     assert.equal(U.isSameOrigin("https://casa.local:443/x", "https://casa.local/y"), true);
     assert.equal(U.isSameOrigin({ origin: "https://casa.local" }, "https://casa.local/"), true);

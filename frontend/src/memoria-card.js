@@ -481,7 +481,7 @@ export const MemoriaMixin = (Base) =>
       const m = this._memo;
       const toggle = html`<div class="row switch-row integ-switch">
         <div class="grow"><div class="label">Trechos no Agora</div><div class="hint" style="white-space:normal">A folha de agora do MemorIA, de cada pessoa.</div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveMemoria(e.target.checked)} aria-label="Trechos do MemorIA no Agora" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveMemoria(e.target.checked)} aria-label="Trechos do MemorIA no Agora" /><span class="track"></span></label>
       </div>`;
       let state = nothing;
       if (on && m && m.ligado) {

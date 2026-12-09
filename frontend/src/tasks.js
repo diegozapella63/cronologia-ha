@@ -541,7 +541,7 @@ export const TasksMixin = (Base) =>
       const on = this._resolviaOn();
       const onSwitch = html`<div class="row switch-row integ-switch">
         <div class="grow"><div class="label">Usar a integração</div><div class="hint" style="white-space:normal">As tarefas das listas do ResolvIA na agenda.</div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ resolvia_on: e.target.checked ? true : null })} aria-label="Usar a integração com o ResolvIA" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ resolvia_on: e.target.checked ? true : null })} aria-label="Usar a integração com o ResolvIA" /><span class="track"></span></label>
       </div>`;
       if (!on) {
         return html`<div class="panel" id="resolvia">
@@ -592,7 +592,7 @@ export const TasksMixin = (Base) =>
                   </div>`
                 : nothing}
             </div>
-            <label class="switch"><input type="checkbox" role="switch" .checked=${live(!l.hidden)} @change=${(e) => toggle(l.id, e.target.checked)} aria-label="Mostrar ${l.name}" /><span class="track"></span></label>
+            <label class="switch"><input type="checkbox" switch role="switch" .checked=${live(!l.hidden)} @change=${(e) => toggle(l.id, e.target.checked)} aria-label="Mostrar ${l.name}" /><span class="track"></span></label>
           </div>`;
       return html`<div class="panel" id="resolvia">
         ${this._secHead("list-checks", "Tarefas do ResolvIA")}
@@ -603,17 +603,17 @@ export const TasksMixin = (Base) =>
           ? html`${dueOk
                 ? html`<div class="row switch-row">
                     <div class="grow"><div class="label">Mostrar no calendário</div><div class="hint">No dia do prazo.</div></div>
-                    <label class="switch"><input type="checkbox" role="switch" .checked=${!this._app("todo_off_calendar", false)} @change=${(e) => this._saveAppPrefs({ todo_off_calendar: e.target.checked ? null : true })} aria-label="Tarefas no calendário" /><span class="track"></span></label>
+                    <label class="switch"><input type="checkbox" switch role="switch" .checked=${!this._app("todo_off_calendar", false)} @change=${(e) => this._saveAppPrefs({ todo_off_calendar: e.target.checked ? null : true })} aria-label="Tarefas no calendário" /><span class="track"></span></label>
                   </div>`
                 : nothing}
               <div class="row switch-row">
                 <div class="grow"><div class="label">${dueOk ? "Tarefas sem prazo na Agora" : "Tarefas na Agora"}</div>${dueOk ? html`<div class="hint">Depois das que têm prazo.</div>` : nothing}</div>
-                <label class="switch"><input type="checkbox" role="switch" .checked=${!!this._app("todo_undated", false)} @change=${(e) => this._saveAppPrefs({ todo_undated: e.target.checked ? true : null })} aria-label=${dueOk ? "Tarefas sem prazo na Agora" : "Tarefas na Agora"} /><span class="track"></span></label>
+                <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!this._app("todo_undated", false)} @change=${(e) => this._saveAppPrefs({ todo_undated: e.target.checked ? true : null })} aria-label=${dueOk ? "Tarefas sem prazo na Agora" : "Tarefas na Agora"} /><span class="track"></span></label>
               </div>
               ${this._todoOwners().length
                 ? html`<div class="row switch-row">
                     <div class="grow"><div class="label">Criar tarefas nas listas dos outros</div><div class="hint" style="white-space:normal">Para pedir algo a outra pessoa da casa.</div></div>
-                    <label class="switch"><input type="checkbox" role="switch" .checked=${this._app("todo_create_any", false) === true} @change=${(e) => this._saveAppPrefs({ todo_create_any: e.target.checked ? true : null })} aria-label="Criar tarefas nas listas dos outros" /><span class="track"></span></label>
+                    <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("todo_create_any", false) === true} @change=${(e) => this._saveAppPrefs({ todo_create_any: e.target.checked ? true : null })} aria-label="Criar tarefas nas listas dos outros" /><span class="track"></span></label>
                   </div>`
                 : nothing}
               <div class="sub-overline">Listas</div>

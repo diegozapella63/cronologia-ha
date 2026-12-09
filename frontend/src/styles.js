@@ -4239,4 +4239,19 @@ export const extraStyles = css`
     .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
     .skeleton[aria-busy="true"] :is(.skel-bar, .skel-kpi) { forced-color-adjust: none; }
   }
+  input[type="checkbox"][switch] { accent-color: var(--rv-accent); }
+  input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--rv-accent); outline-offset: 3px; }
+  .g-svg, .g-bars, .chart-svg { content-visibility: auto; contain-intrinsic-size: auto none auto 220px; }
+  [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
+  .page > .panel, .g-panel { view-transition-scope: all; }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports ((animation-timeline: view()) and (animation-range: entry)) {
+      @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
+      .page > .panel, .g-panel {
+        animation: panel-reveal auto linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 20%;
+      }
+    }
+  }
 `;

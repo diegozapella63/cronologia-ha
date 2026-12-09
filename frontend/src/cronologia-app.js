@@ -11,7 +11,7 @@ import { datePickField } from "./datepick.js";
 import { calendarStyles } from "./calendar.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BuscaMixin, buscaStyles } from "./busca.js";
+import { BuscaMixin, buscaStyles, realcarBusca } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
@@ -684,6 +684,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._mosaicoDepois(); // 1.155.0: o mosaico do Agora (só no computador) e a seta de cada cartão (_setas)
     this._buscaConfig();
     this._buscaRecompensas(); // 1.159.0
+    realcarBusca(this.renderRoot, this._query || Object.values(this._busca || {}).find((v) => String(v || "").trim()) || "");
     this._overSync();
     this.toggleAttribute("full", this._fullOn());
     this.toggleAttribute("janela", !!this._janela);
@@ -3711,7 +3712,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         <div class="label">${c.name}</div>
         <div class="hint">${[this._donosCal().get(c.id) ? `de ${this._donosCal().get(c.id)}` : "", c.device, errors.get(c.id) ? "não carregou" : c.unavailable ? "indisponível" : c.canCreate ? (c.canUpdate ? "cria e edita" : "cria eventos") : "só leitura"].filter(Boolean).join(" · ")}</div>
       </button>
-      <span class="abre-sep" aria-hidden="true"></span><label class="switch"><input type="checkbox" role="switch" .checked=${live(!c.hidden)} @change=${(e) => this._saveCalPrefs(c.id, { hidden: e.target.checked ? null : true })} aria-label="Mostrar ${c.name}" /><span class="track"></span></label>
+      <span class="abre-sep" aria-hidden="true"></span><label class="switch"><input type="checkbox" switch role="switch" .checked=${live(!c.hidden)} @change=${(e) => this._saveCalPrefs(c.id, { hidden: e.target.checked ? null : true })} aria-label="Mostrar ${c.name}" /><span class="track"></span></label>
     </div>`;
     return html`
       ${todos.length ? this._buscaCampo("cals", "Procurar nos calendários", !cals.length, "Nenhum calendário com isso.", lado) : nothing}
@@ -3931,7 +3932,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         ${this._secHead("palette", "Cor do app", "Vale para todos os aparelhos.")}
         <div class="row switch-row daily-row">
           <div class="grow"><div class="label">Cor do dia</div><div class="hint">Muda a cor do app todo dia.</div></div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${daily} @change=${(e) => this._saveAppPrefs({ accent_daily: e.target.checked ? null : false })} aria-label="Cor do dia" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${daily} @change=${(e) => this._saveAppPrefs({ accent_daily: e.target.checked ? null : false })} aria-label="Cor do dia" /><span class="track"></span></label>
         </div>
         ${colorPicker({ palette: PALETTE, value: accent, onPick: (id) => this._saveAppPrefs({ accent: id, accent_daily: false }) })}
       </div>
@@ -3947,7 +3948,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         ${this._secHead("calendar-plus", "Adicionar")}
         <div class="row switch-row">
           <div class="grow"><div class="label">Local e notas</div><div class="hint" style="white-space:normal">Os campos Local e Notas no Adicionar.</div></div>
-          <label class="switch"><input type="checkbox" role="switch" .checked=${details} @change=${(e) => this._saveAppPrefs({ event_details: e.target.checked ? true : null })} aria-label="Local e notas" /><span class="track"></span></label>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${details} @change=${(e) => this._saveAppPrefs({ event_details: e.target.checked ? true : null })} aria-label="Local e notas" /><span class="track"></span></label>
         </div>
       </div>
       <div class="panel">
@@ -4020,7 +4021,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       ${head === "tela" ? this._secHead("plane", "Dias fora") : head ? this._secHead("plane", "Férias", "Rotinas, tarefas e manutenção pausadas.") : nothing}
       <div class="row switch-row">
         <div class="grow"><div class="label">De férias</div><div class="hint">${a ? `${dateShort(fromYmd(a.from), new Date(this._now))} a ${dateShort(fromYmd(a.to), new Date(this._now))}` : "Pausa as rotinas, tarefas e manutenções nos dias fora."}</div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${!!a} @change=${(e) => this._saveAppPrefs({ away: e.target.checked ? { from: today, to: ymd(addDays(fromYmd(today), 4)) } : null })} aria-label="De férias" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!a} @change=${(e) => this._saveAppPrefs({ away: e.target.checked ? { from: today, to: ymd(addDays(fromYmd(today), 4)) } : null })} aria-label="De férias" /><span class="track"></span></label>
       </div>
       ${a
         ? html`<div class="sub-op"><div class="sub-box"><div class="away-dates">
@@ -4126,7 +4127,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       ${this._secHead("activity", "Sensores no Home Assistant", "Para usar em painéis e automações do Home Assistant.")}
       <div class="row switch-row">
         <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">A agenda, os remédios e o placar viram sensores no Home Assistant.</div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on ? html`<div class="sub-op"><div class="sub-box sensor-list">${list.map(([id, t]) => html`<div class="sensor-row"><code>${id}</code><span>${t}</span></div>`)}</div></div>` : nothing}
       <div class="ha-events">
@@ -4144,7 +4145,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const on = this._aiOn();
     const sw = html`<div class="row switch-row">
         <div class="grow"><div class="label">Usar IA</div><div class="hint" style="white-space:normal">Leitura por IA, Conversar e Falar.</div></div>
-        <label class="switch"><input type="checkbox" role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ ai_off: e.target.checked ? null : true })} aria-label="Usar IA" /><span class="track"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ ai_off: e.target.checked ? null : true })} aria-label="Usar IA" /><span class="track"></span></label>
       </div>`;
     if (!on) {
       return html`<div class="panel" id="leitura-ia">
@@ -4402,7 +4403,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       <div class="field ev-hours">
         <!-- 1.86.2: Quando is the day; Horário, the hours: the parts of the day and the lengths first, then from and until -->
         <div class="flabel-row"><span class="flabel">Horário<span class="fl-val">· ${f.allDay ? "Dia todo" : f.endDate ? `${f.start} até ${f.end}, ${dateText(f.endDate)}` : part ? part.label : `${f.start} até ${f.end}`}</span></span>
-          <label class="mini-switch"><span>Dia todo</span><span class="switch"><input type="checkbox" role="switch" .checked=${f.allDay} @change=${(e) => this._setForm({ allDay: e.target.checked })} aria-label="Dia todo" /><span class="track"></span></span></label>
+          <label class="mini-switch"><span>Dia todo</span><span class="switch"><input type="checkbox" switch role="switch" .checked=${f.allDay} @change=${(e) => this._setForm({ allDay: e.target.checked })} aria-label="Dia todo" /><span class="track"></span></span></label>
         </div>
         ${f.allDay
           ? nothing
@@ -4614,7 +4615,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         <div class="opt-rows">
           <div class="row">
             <div class="grow"><div class="label">Mostrar na agenda</div><div class="hint">${c.canCreate ? (c.canUpdate ? "Cria e edita eventos" : "Cria eventos") : "Só leitura"} · <code>${c.id}</code></div></div>
-            <label class="switch"><input type="checkbox" role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar na agenda" /><span class="track"></span></label>
+            <label class="switch"><input type="checkbox" switch role="switch" .checked=${!f.hidden} @change=${(e) => this._setForm({ hidden: !e.target.checked })} aria-label="Mostrar na agenda" /><span class="track"></span></label>
           </div>
           ${this._isAdmin() ? html`<button class="ha-row" @click=${() => this._openInHA(`/calendar?entity_id=${c.id}`)}>${icon("external-link")}Abrir na tela padrão do HA</button>` : nothing}
         </div>

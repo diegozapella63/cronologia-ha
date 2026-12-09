@@ -10,7 +10,7 @@ import { novaPagina } from "./_pagina.mjs";
 
 novaPagina();
 await import("../frontend/src/teclas.js");
-const { tecladoComputador } = window;
+const { tecladoComputador, withScopedTransition, realcarBusca } = window;
 
 const OPCOES = { janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" };
 const VERDE = 'style="background-color: rgb(30, 142, 62)"';
@@ -483,5 +483,131 @@ describe("teclas: o data-foco (o contorno só com o teclado)", () => {
     assert.equal($("#mais").title, "");
     $("#i").focus();
     assert.equal(p.tecla("F4").defaultPrevented, false);
+  });
+});
+
+describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
+  it("sincroniza aria-invalid, aria-describedby e live region com :user-invalid, blur, input, change, invalid e reset", async () => {
+    const { p, raiz, $ } = app(`<form id="f">
+      <input id="nome" data-error="err-nome" aria-describedby="dica">
+      <span id="dica">Ajuda</span>
+      <span id="err-nome">Informe o nome.</span>
+      <input id="sem-erro">
+      <input id="srv" aria-invalid="true">
+      <input id="vazio" data-error="err-vazio">
+      <span id="err-vazio">   </span>
+      <input id="inexistente" data-error="nao-existe">
+    </form>`);
+    const nome = $("#nome");
+    const semErro = $("#sem-erro");
+    const srv = $("#srv");
+    const vazio = $("#vazio");
+    const inexistente = $("#inexistente");
+    assert.equal(nome.getAttribute("aria-invalid"), "false");
+    assert.equal(srv.getAttribute("aria-invalid"), "true", "mantém erro vindo do servidor");
+
+    let inv = false;
+    const origMatches = nome.matches.bind(nome);
+    nome.matches = (s) => (s === ":user-invalid" ? inv : origMatches(s));
+    const mockInv = (el) => {
+      const m = el.matches.bind(el);
+      el.matches = (s) => (s === ":user-invalid" ? true : m(s));
+    };
+
+    // blur inválido anuncia erro e vincula aria-describedby
+    inv = true;
+    p.evento("blur", nome, { bubbles: false });
+    assert.equal(nome.getAttribute("aria-invalid"), "true");
+    assert.equal(nome.getAttribute("aria-describedby"), "dica err-nome");
+    // segundo evento no mesmo campo já anunciado não reprograma
+    p.evento("change", nome);
+    await new Promise((r) => setTimeout(r, 540));
+    const ann = p.doc.querySelector("[data-erro-anuncio]");
+    assert.ok(ann);
+    assert.equal(ann.getAttribute("aria-live"), "polite");
+    assert.equal(ann.textContent, "Informe o nome.");
+
+    // input válido limpa erro, desvincula aria-describedby e limpa o anúncio
+    inv = false;
+    p.evento("input", nome);
+    assert.equal(nome.getAttribute("aria-invalid"), "false");
+    assert.equal(nome.getAttribute("aria-describedby"), "dica");
+    assert.equal(ann.textContent, "");
+
+    // erro sem outros ids remove aria-describedby quando corrige
+    nome.removeAttribute("aria-describedby");
+    inv = true;
+    p.evento("invalid", nome, { bubbles: false });
+    assert.equal(nome.getAttribute("aria-describedby"), "err-nome");
+    inv = false;
+    p.evento("reset", $("#f"));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(nome.getAttribute("aria-invalid"), "false");
+    assert.equal(nome.getAttribute("aria-describedby"), null);
+
+    // casos sem texto de erro ou sem elemento de erro não quebram
+    mockInv(semErro);
+    mockInv(vazio);
+    mockInv(inexistente);
+    p.evento("blur", semErro, { bubbles: false });
+    p.evento("blur", vazio, { bubbles: false });
+    p.evento("blur", inexistente, { bubbles: false });
+    assert.equal(semErro.getAttribute("aria-invalid"), "true");
+
+    // contentvisibilityautostatechange e visibilitychange
+    const card = p.html('<section class="panel" id="c1"></section>', raiz);
+    p.evento("contentvisibilityautostatechange", card, { bubbles: false, skipped: true });
+    assert.equal(card.getAttribute("data-offscreen"), "true");
+    p.evento("contentvisibilityautostatechange", card, { bubbles: false, skipped: false });
+    assert.equal(card.getAttribute("data-offscreen"), "false");
+
+    p.doc.hidden = true;
+    p.evento("visibilitychange", p.doc, { bubbles: false });
+    assert.equal(p.doc.documentElement.getAttribute("data-oculto"), "true");
+    p.doc.hidden = false;
+    p.evento("visibilitychange", p.doc, { bubbles: false });
+    assert.equal(p.doc.documentElement.getAttribute("data-oculto"), "false");
+
+    // withScopedTransition (com suporte, reduced-motion e fallback)
+    const prevMm = globalThis.matchMedia;
+    let ran = 0;
+    try {
+      globalThis.matchMedia = () => ({ matches: false });
+      assert.equal(withScopedTransition(null, () => ++ran), 1);
+      const sc = { startViewTransition(fn) { fn(); return { ready: Promise.reject(new Error("skip")) }; } };
+      assert.ok(withScopedTransition(sc, () => ++ran).ready);
+      globalThis.matchMedia = () => ({ matches: true });
+      assert.equal(withScopedTransition(sc, () => ++ran), 3);
+    } finally {
+      if (prevMm === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMm;
+    }
+
+    // realcarBusca (sem suporte, com suporte, acentos e disparo ao digitar em busca)
+    const box = p.html('<div id="res"><input id="q" type="search"><p id="t">Ação e outra ação</p><p id="v">  </p></div>', raiz);
+    assert.equal(realcarBusca(box, "acao"), 0);
+    const sv = { CSS: globalThis.CSS, Highlight: globalThis.Highlight, Range: globalThis.Range };
+    const map = new Map();
+    const origW = p.doc.createTreeWalker;
+    try {
+      globalThis.CSS = { highlights: map };
+      globalThis.Highlight = class { constructor(...rs) { this.ranges = rs; } };
+      globalThis.Range = class { setStart(n, s) { this.n = n; this.s = s; } setEnd(n, e) { this.e = e; } };
+      const qEl = $("#q");
+      const nodes = [
+        { nodeValue: "acao", parentElement: qEl },
+        { nodeValue: "  ", parentElement: $("#v") },
+        { nodeValue: "Ação e outra ação", parentElement: $("#t") },
+      ];
+      p.doc.createTreeWalker = () => { let i = 0; return { nextNode: () => nodes[i++] || null }; };
+      qEl.value = "acao";
+      p.evento("input", qEl);
+      p.quadros();
+      assert.equal(map.get("busca-rapida").ranges.length, 2);
+      assert.equal(realcarBusca(box, "nada"), 0);
+      assert.equal(realcarBusca(box, ""), 0);
+    } finally {
+      p.doc.createTreeWalker = origW;
+      for (const [k, v] of Object.entries(sv)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
   });
 });

@@ -304,6 +304,17 @@ export function withViewTransition(fn, dir = "") {
   return fn();
 }
 
+/** Transição isolada num componente (Element.prototype.startViewTransition, sem travar o resto da página). */
+export function withScopedTransition(scopeEl, fn) {
+  if (scopeEl && typeof scopeEl.startViewTransition === "function"
+      && !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    const t = scopeEl.startViewTransition(fn);
+    if (t && t.ready && typeof t.ready.catch === "function") t.ready.catch(() => {});
+    return t;
+  }
+  return fn();
+}
+
 /** Compara origens de forma segura usando a API Origin (com fallback em URL que recusa origens opacas "null"). */
 export function isSameOrigin(candidate, ref = typeof location !== "undefined" ? location.href : "") {
   try {

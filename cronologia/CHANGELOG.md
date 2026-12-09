@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.176.6
+
+- Sincroniza aria-invalid, aria-describedby e região aria-live com :user-invalid em formulários.
+- Adota atributo switch nativo em toggles, pausa visual fora da tela e realce de busca sem alterar o DOM.
+- Adiciona transições isoladas por componente, fade suave ao rolar e amplia cobertura do relatório.
+
 ## 1.176.5
 
 - Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.

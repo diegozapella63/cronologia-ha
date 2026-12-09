@@ -523,7 +523,7 @@ export function renderCronologiaRelatorio(host, icon) {
   const nTools = cals.length > 1 ? 3 : 2;
   const swRow = (k, title, hint) => html`<div class="row switch-row">
     <div class="grow"><div class="label">${title}</div><div class="hint">${hint}</div></div>
-    <label class="switch"><input type="checkbox" role="switch" .checked=${!!f[k]} @change=${(e) => upd({ [k]: e.target.checked })} aria-label=${title} /><span class="track"></span></label>
+    <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f[k]} @change=${(e) => upd({ [k]: e.target.checked })} aria-label=${title} /><span class="track"></span></label>
   </div>`;
 
   let body;
