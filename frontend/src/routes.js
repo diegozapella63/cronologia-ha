@@ -74,7 +74,7 @@ export function pathOf(v) {
 export const canonPath = (path) => pathOf(viewOf(path));
 
 /** A screen under Mais other than the menu itself (its top has "‹ Mais"). */
-export const underMore = (v) => v.name === "more" && v.tab !== "menu";
+export const underMore = (v) => (v.name === "more" && v.tab !== "menu") || v.name === "graficos" || v.name === "relatorio";
 
 /** The title of a screen of Mais. */
 export function moreTitle(v) {

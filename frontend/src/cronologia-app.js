@@ -1140,7 +1140,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   async _goTab(path) {
     const v = this._view();
-    if (path === "/mais" && v.name === "more") {
+    if (path === "/mais" && (v.name === "more" || underMore(v))) {
       if (underMore(v)) return this._goMenu();
       const main = this.renderRoot.querySelector("main");
       if (main) main.scrollTo({ top: 0 });

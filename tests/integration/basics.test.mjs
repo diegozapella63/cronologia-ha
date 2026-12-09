@@ -35,6 +35,17 @@ describe("HTTP", () => {
     assert.equal((await fetch(`${stack.url}/fonts/barlow-400.woff2`)).status, 200);
     assert.equal((await fetch(`${stack.url}/fonts/nada.woff2`)).status, 404);
   });
+  it("serves /api/relatorio (JSON) and /api/relatorio.pdf (PDF)", async () => {
+    const rj = await fetch(`${stack.url}/api/relatorio?periodo=30d`);
+    assert.equal(rj.status, 200);
+    const dados = await rj.json();
+    assert.ok(dados.resumo && typeof dados.resumo.total === "number");
+    const rp = await fetch(`${stack.url}/api/relatorio.pdf?periodo=7d&cal=calendar.casa&cor=%2362B5FF`);
+    assert.equal(rp.status, 200);
+    assert.match(rp.headers.get("content-type"), /application\/pdf/);
+    const buf = Buffer.from(await rp.arrayBuffer());
+    assert.equal(buf.subarray(0, 5).toString("ascii"), "%PDF-");
+  });
   it("1.95.0: the address in the browser (X-Ingress-Path) goes to share/cronologia/integracao.json, for the CorrerIA", async () => {
     const file = path.join(stack.dirs.share, "cronologia", "integracao.json");
     await fetch(`${stack.url}/`, { headers: { "x-ingress-path": "/api/hassio_ingress/../../x" } });

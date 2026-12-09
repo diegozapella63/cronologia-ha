@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "../cronologia/rootfs/app/lib/relatorio.js";
+import { Pdf, wrap, textWidth, glyphChar, isGlyph } from "../cronologia/rootfs/app/lib/pdf.js";
 import { occurrenceKey } from "../cronologia/rootfs/app/lib/kinds.js";
-import { viewOf, pathOf } from "../frontend/src/routes.js";
+import { viewOf, pathOf, underMore } from "../frontend/src/routes.js";
 
 test("rangeFromKey calcula períodos padrão e customizados", () => {
   const ref = new Date(2026, 11, 8, 12, 0);
@@ -11,20 +12,32 @@ test("rangeFromKey calcula períodos padrão e customizados", () => {
   assert.equal(r7.endYmd, "2026-12-08");
   assert.equal(r7.dias, 7);
 
-  const rMes = rangeFromKey("mes", ref);
-  assert.equal(rMes.startYmd, "2026-12-01");
-  assert.equal(rMes.endYmd, "2026-12-31");
+  assert.equal(rangeFromKey("semana", ref).dias, 7);
+  assert.equal(rangeFromKey("mes", ref).startYmd, "2026-12-01");
+  assert.equal(rangeFromKey("mes", ref).endYmd, "2026-12-31");
+  assert.equal(rangeFromKey("mes-passado", ref).startYmd, "2026-11-01");
+  assert.equal(rangeFromKey("90d", ref).dias, 90);
+  assert.equal(rangeFromKey("ano", ref).dias, 365);
+  assert.equal(rangeFromKey("30d", ref).dias, 30);
 
   const rOutro = rangeFromKey("outro", ref, { inicio: "2026-11-01", fim: "2026-11-10" });
   assert.equal(rOutro.dias, 10);
   assert.equal(rOutro.label, "01/11/2026 a 10/11/2026");
+  // datas inválidas caem no padrão 30d
+  assert.equal(rangeFromKey("outro", ref, { inicio: "2026-11-10", fim: "2026-11-01" }).dias, 30);
 });
 
 test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e pontos e gera PDF válido", () => {
   const evMed1 = { uid: "m1", start: "2026-12-05T08:00:00-03:00", end: "2026-12-05T08:15:00-03:00", summary: "Vitamina D", description: "#remédio\nDose: 1 gota\nQuem toma: Ana" };
-  const evMed2 = { uid: "m2", start: "2026-12-06T08:00:00-03:00", end: "2026-12-06T08:15:00-03:00", summary: "Vitamina D", description: "#remédio\nDose: 1 gota\nQuem toma: Ana" };
+  const evMed2 = { uid: "m2", start: "2026-12-06T21:00:00-03:00", end: "2026-12-06T21:15:00-03:00", summary: "Vitamina D", description: "#remédio\nDose: 1 gota\nQuem toma: Ana" };
   const evRot = { uid: "r1", start: "2026-12-06", end: "2026-12-07", all_day: true, summary: "Lavar varanda", description: "#rotina\nQuem faz: Beto\nCômodo: Varanda\nPeríodo: manhã" };
+  const evMan = { uid: "mn1", start: "2026-12-06", end: "2026-12-07", all_day: true, summary: "Limpar filtro", description: "#manutenção\nCômodo: Cozinha" };
   const evComp = { uid: "e1", start: "2026-12-07T15:00:00-03:00", end: "2026-12-07T16:00:00-03:00", summary: "Dentista", location: "Centro" };
+  const evDia = { uid: "e2", start: "2026-12-08", end: "2026-12-09", all_day: true, summary: "Feriado" };
+  // muitos compromissos para exercitar quebra de página do PDF
+  const extras = Array.from({ length: 45 }, (_, i) => ({
+    uid: `ex${i}`, start: `2026-12-0${(i % 7) + 1}T10:00:00-03:00`, summary: `Compromisso extra ${i + 1}`, location: i % 2 ? "Local Longo" : "",
+  }));
 
   const checks = {
     [occurrenceKey("calendar.casa", evMed1)]: { at: Date.now() },
@@ -34,11 +47,17 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
     entries: [
       { date: "2026-12-06", by: "Beto", points: 10, title: "Lavar varanda" },
       { date: "2026-12-07", by: "Ana", points: 15, title: "Organizar sala" },
+      { date: "2026-12-07", by: "Beto", points: -5, title: "Esqueceu luz" },
+      { date: "2026-11-01", by: "Ana", points: 99, title: "Fora do período" },
+      { date: "2026-12-30", by: "Ana", points: 99, title: "Depois do período" },
     ],
   };
 
   const rep = cronologiaReportData({
-    calendars: [{ entity_id: "calendar.casa", name: "Casa", color: "azul", events: [evMed1, evMed2, evRot, evComp] }],
+    calendars: [
+      { entity_id: "calendar.casa", name: "Casa", color: "azul", events: [evMed1, evMed2, evRot, evMan, evComp, evDia, ...extras] },
+      { entity_id: "calendar.outro", name: "Outro", color: "#ff5a4f", events: [{ uid: "x", start: "2026-12-07T22:00:00-03:00", summary: "Noite" }] },
+    ],
     checks,
     score,
     scoreOn: true,
@@ -47,20 +66,46 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
     dias: 8,
   });
 
-  assert.equal(rep.resumo.total, 4);
-  assert.equal(rep.resumo.eventos, 1);
   assert.equal(rep.resumo.remediosTotal, 2);
   assert.equal(rep.resumo.remediosTomados, 1);
   assert.equal(rep.resumo.remediosPct, 50);
-  assert.equal(rep.resumo.rotinasTotal, 1);
+  assert.equal(rep.resumo.rotinasTotal, 2);
   assert.equal(rep.resumo.rotinasFeitas, 1);
-  assert.equal(rep.resumo.pontosTotal, 25);
-  assert.equal(rep.porComodo[0].nome, "Varanda");
-  assert.equal(rep.compromissos[0].resumo, "Dentista");
+  assert.equal(rep.resumo.pontosTotal, 20);
+  assert.equal(rep.resumo.demeritosTotal, 1);
+  assert.equal(rep.porComodo[0].nome, "Cozinha");
+
+  // filtro por calendário e exclusão de seções
+  const repCal = cronologiaReportData({
+    calendars: [{ entity_id: "calendar.casa", name: "Casa", color: "azul", events: [evMed1, evRot, evComp] }],
+    checks, score, scoreOn: false, startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
+    calId: "calendar.casa", inclui: { eventos: false, rotinas: false, remedios: false, pontos: false },
+  });
+  assert.equal(repCal.compromissos.length, 0);
 
   const pdf = cronologiaReportPdf(rep, { periodLabel: "Dezembro 2026", accent: "#62B5FF" });
   assert.ok(Buffer.isBuffer(pdf) && pdf.length > 500);
   assert.equal(pdf.subarray(0, 5).toString("ascii"), "%PDF-");
+
+  // PDF vazio e sem cor válida
+  const pdfVazio = cronologiaReportPdf(repCal, { accent: "invalida" });
+  assert.equal(pdfVazio.subarray(0, 5).toString("ascii"), "%PDF-");
+});
+
+test("pdf.js cobre glifos, quebra de palavra longa, paths e alinhamentos", () => {
+  const g = glyphChar(0);
+  assert.equal(isGlyph(g), true);
+  assert.ok(wrap("Supercalifragilisticexpialidocious palavra normal", 40, 10, true).length >= 2);
+  assert.ok(textWidth(`A${g}€—🚀`, 10, false, 1) > 0);
+  const p = new Pdf({ title: "Teste", producer: "CronologIA" });
+  p.setGlyph("A", { w: 1, h: 1, rgba: Buffer.alloc(4) }); // inválido, ignora
+  p.setGlyph(g, { w: 2, h: 2, rgba: Buffer.alloc(16, 200) });
+  p.text(100, 50, `Oi ${g} mundo`, { size: 12, align: "center", spacing: 0.5 });
+  p.text(200, 70, "Direita", { align: "right", bold: true });
+  p.rect(10, 10, 20, 20, { stroke: "#112233" });
+  p.path([[10, 10], [30, 10], [20, 30]], { fill: "#ff0000", stroke: "#000000", close: true, round: true });
+  const buf = p.build();
+  assert.equal(buf.subarray(0, 5).toString("ascii"), "%PDF-");
 });
 
 import { render } from "./_lit.mjs";
