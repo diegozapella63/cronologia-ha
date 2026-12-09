@@ -1460,7 +1460,7 @@ export const calStyles = css`
   :host {
     --rv-ok: #1f9d63;
     --rv-ok-soft: rgba(31, 157, 99, 0.13);
-    --rv-warn: #c77c02;
+    --rv-warn: #9a5d00;
     --rv-warn-soft: rgba(232, 163, 23, 0.16);
   }
   :host([dark]) {
@@ -1732,7 +1732,7 @@ export const calStyles = css`
   }
   .dose.atrasado .dose-time,
   .dose.atrasado .dose-tx small {
-    color: var(--rv-late);
+    color: var(--rv-late-ink, var(--rv-late));
   }
   .dose-tx {
     min-width: 0;

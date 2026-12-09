@@ -14,13 +14,14 @@ export const styles = css`
     --rv-line-strong: color-mix(in srgb, var(--rv-surface) 81%, var(--rv-text));
     --rv-text: #142026;
     --rv-text-2: #374850;
-    --rv-muted: #627780;
+    --rv-muted: #52666f;
     --rv-faint: #9aadb4;
     --rv-nav: var(--rv-surface);
     --rv-scrim: rgba(10, 26, 32, 0.42);
     --rv-shadow: 0 18px 50px rgba(15, 60, 75, 0.18);
     --rv-on-accent: #0c1a1f;
     --rv-late: #d92d20;
+    --rv-late-ink: #b42318;
     --rv-late-soft: rgba(217, 45, 32, 0.1);
     --rv-today: #b45309;
     --rv-today-soft: rgba(245, 158, 11, 0.14);
@@ -49,6 +50,7 @@ export const styles = css`
     --rv-scrim: rgba(0, 0, 0, 0.6);
     --rv-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
     --rv-late: #ff6b5e;
+    --rv-late-ink: #ff6b5e;
     --rv-late-soft: rgba(255, 107, 94, 0.14);
     --rv-today: #ffb547;
     --rv-today-soft: rgba(255, 181, 71, 0.14);
@@ -694,7 +696,7 @@ export const styles = css`
   .tag.late {
     border-color: transparent;
     background: var(--rv-late-soft);
-    color: var(--rv-late);
+    color: var(--rv-late-ink, var(--rv-late));
   }
   .tag.today {
     border-color: transparent;

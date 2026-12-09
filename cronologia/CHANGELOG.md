@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.176.10
+- Ajuste de contraste WCAG AA (≥ 4,5:1) em textos secundários e rótulos de doses/atrasos no tema claro.
+
 ## 1.176.9
 - Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
 
