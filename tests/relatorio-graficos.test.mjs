@@ -253,4 +253,46 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.equal(repExtra.compromissos.length, 120);
   assert.equal(repExtra.compromissosTotal, 126);
   assert.equal(cronologiaReportPdf(repExtra).subarray(0, 5).toString("ascii"), "%PDF-");
+
+  // ramos extras de graficos-relatorio.js e relatorio.js (1 calendário, sem _cals/_relQuery/api, _scoreOn ligado, ids desconhecidos, 1 item em gSplit, sub vazio no PDF)
+  const umItem = {
+    periodoLabel: "",
+    periodo: { startYmd: "2026-12-01", startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
+    resumo: { total: 1, mediaDia: 0.1, eventos: 1, rotinasTotal: 0, rotinasFeitas: 0, rotinasPct: null, remediosTotal: 0, remediosTomados: 0, remediosPct: null, pontosTotal: 0 },
+    porTipo: [{ id: "desconhecido", label: "Outro", total: 1, color: "#62B5FF" }],
+    porCal: [{ nome: "Casa", total: 1, cor: "#62B5FF" }],
+    porDiaSemana: [{ label: "Seg", total: 0 }],
+    porPeriodo: [{ id: "outro", label: "Outro", total: 1 }],
+    remedios: [{ nome: "Vitamina", quem: "", dose: "", horarios: [], tomadas: 0, previstas: 1, pct: 0 }],
+    rotinas: [{ nome: "Regar", tipo: "rotina", quem: "", comodos: [], feitas: 0, previstas: 1, pct: 0 }],
+    compromissos: [{ resumo: "Consulta", calendario: "", local: "", dataBr: "05/12/2026", hora: "10:00" }],
+    compromissosTotal: 1,
+    pontos: [],
+    porComodo: [],
+  };
+  const hMin = {
+    _desk: false,
+    _secHead: (i, t, sub = "") => `<h3>${i}:${t}:${sub}</h3>`,
+    _renderHead: (t) => `<h1>${t}</h1>`,
+    _loadGrafRel: () => {},
+    _scoreOn: () => true,
+    requestUpdate: () => {},
+    _grafData: umItem,
+    _relData: umItem,
+    _grafPeriodo: "7d",
+    _grafCal: "",
+  };
+  const rGMin = render(renderCronologiaGraficos(hMin, ic));
+  assert.match(rGMin.html, /Outro/);
+  const rRMin = render(renderCronologiaRelatorio(hMin, ic));
+  assert.match(rRMin.html, /Pontos e recompensas/);
+  for (const fn of rRMin.fns) fn({ target: { value: "7d", checked: true } });
+
+  // _cals com 1 visível e 1 oculto + inclui nulo + score nulo + PDF com sub vazio e sem calendario
+  const hUmCal = { ...hMin, _cals: () => [{ id: "calendar.casa", name: "Casa" }, { id: "calendar.oc", name: "Oculto", hidden: true }] };
+  assert.match(render(renderCronologiaGraficos(hUmCal, ic)).html, /Filtros/);
+  assert.match(render(renderCronologiaRelatorio(hUmCal, ic)).html, /Relatório/);
+  assert.equal(cronologiaReportPdf(umItem).subarray(0, 5).toString("ascii"), "%PDF-");
+  const repSemInc = cronologiaReportData({ calendars: [], scoreOn: true, score: null, inclui: null, startYmd: "invalido", endYmd: "invalido" });
+  assert.equal(repSemInc.periodo.startBr, "invalido");
 });
