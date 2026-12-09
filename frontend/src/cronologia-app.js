@@ -37,6 +37,7 @@ import { paintFieldVals } from "./campovalor.js";
 import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
+import { renderCronologiaGraficos, renderCronologiaRelatorio, graficosRelatorioStyles } from "./graficos-relatorio.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
 import { TIPOS_LIDOS, camposLidos } from "./lidos.js";
@@ -136,7 +137,7 @@ const icon = (name, cls = "") =>
 // 1.82.0 (padrão da família): an icon on every title (of each screen, each window, each option and each field), every
 // section folds with a tap on its heading and each field of choices of a window with a tap on its title (the device
 // keeps the closed ones)
-const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontos e deméritos": "award", Rotinas: "repeat", Mais: "ellipsis", "Calendários": "layers", "Calendário": "calendar-days", Avisos: "bell-ring", "Férias": "plane", "Pessoas e férias": "users", "Configurações": "sliders-horizontal", Sobre: "info" };
+const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontos e deméritos": "award", Rotinas: "repeat", "Gráficos": "chart-column", "Relatório": "clipboard-list", Mais: "ellipsis", "Calendários": "layers", "Calendário": "calendar-days", Avisos: "bell-ring", "Férias": "plane", "Pessoas e férias": "users", "Configurações": "sliders-horizontal", Sobre: "info" };
 /** The icon of a window, by its title. */
 export const sheetIc = (t = "") =>
   /^Apagar/.test(t) ? "trash" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
@@ -251,7 +252,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     _home: { state: true },
   };
 
-  static styles = [styles, extraStyles, calStyles, aboutStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles)];
+  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles)];
 
   constructor() {
     super();
@@ -1094,6 +1095,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     else history.pushState(state, "");
     this._path = path;
     if (path === "/calendario") this._scrollWeek = true;
+    if (path === "/graficos") this._loadGrafRel("graf");
+    if (path === "/relatorio") this._loadGrafRel("rel");
     const main = this.renderRoot && this.renderRoot.querySelector("main");
     if (main) main.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -2368,7 +2371,13 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     if (this._janela) return html`<div class="root" style=${style}><div class="app"></div>${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderFileInputs()}</div>`;
     let page;
     if (view.name === "calendar") page = this._renderCalendar();
-    else if (view.name === "more") page = this._renderMore();
+    else if (view.name === "graficos") {
+      if (!this._grafData && !this._grafBusy && !this._grafErr) this._loadGrafRel("graf");
+      page = renderCronologiaGraficos(this, icon);
+    } else if (view.name === "relatorio") {
+      if (!this._relData && !this._relBusy && !this._relErr) this._loadGrafRel("rel");
+      page = renderCronologiaRelatorio(this, icon);
+    } else if (view.name === "more") page = this._renderMore();
     else if (view.name === "rewards") page = this._renderRewards();
     else if (view.name === "routines") page = this._renderRoutinesTab();
     else page = this._renderNow();
@@ -2555,7 +2564,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         ${item("now", "", "Agora", "clock-3")}
         ${item("calendar", "/calendario", "Calendário", "calendar-days")}
         ${this._scoreOn() ? item("routines", "/rotinas", "Rotinas", "repeat") : nothing}
-        ${item(...this._fourthTab())} ${item("more", "/mais", "Mais", "ellipsis")}
+        ${item(...this._fourthTab())}
+        ${item("graficos", "/graficos", "Gráficos", "chart-column")}
+        ${item("relatorio", "/relatorio", "Relatório", "clipboard-list")}
+        ${item("more", "/mais", "Mais", "ellipsis")}
       </div>
       ${this._renderSideMonth(view)}
       <div class="side-foot">CronologIA${this._version ? ` ${this._version}` : ""}</div>
@@ -3774,7 +3786,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`<section class="page more-menu">
       ${this._renderHead("Mais", null)}
       <ul class="panel menu-list" aria-label="Mais">
-        ${MENU.filter(([k]) => k !== "rotinas" || (this._scoreOn() && !this._desk)).map(
+        ${MENU.filter(([k]) => (k !== "rotinas" || (this._scoreOn() && !this._desk)) && !((k === "graficos" || k === "relatorio") && this._desk)).map(
           ([k, path, title, ic, lead]) => html`<li>
             <button class="menu-row" data-k=${k} @click=${() => this._go(path)}>
               <span class="mais-ic" aria-hidden="true">${icon(ic)}</span><span class="mb"><b>${title}</b><span>${lead}</span></span>${icon("chevron-right")}
@@ -3784,6 +3796,57 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       </ul>
       ${this._renderFoot()}
     </section>`;
+  }
+
+  _relQuery() {
+    const f = this._relFiltro || { periodo: "mes", inicio: "", fim: "", cal: "", eventos: true, rotinas: true, remedios: true, pontos: true };
+    const q = new URLSearchParams();
+    q.set("periodo", f.periodo || "mes");
+    if (f.periodo === "outro") {
+      if (f.inicio) q.set("inicio", f.inicio);
+      if (f.fim) q.set("fim", f.fim);
+    }
+    if (f.cal) q.set("cal", f.cal);
+    if (!f.eventos) q.set("eventos", "0");
+    if (!f.rotinas) q.set("rotinas", "0");
+    if (!f.remedios) q.set("remedios", "0");
+    if (!f.pontos) q.set("pontos", "0");
+    const acc = this._accent ? this._accent() : null;
+    if (acc && acc.fill) q.set("cor", acc.fill);
+    return q.toString();
+  }
+
+  async _loadGrafRel(kind, force = false) {
+    if (!this.api || !this.api.reportData) return;
+    const isGraf = kind === "graf";
+    const q = new URLSearchParams();
+    if (isGraf) {
+      q.set("periodo", this._grafPeriodo || "30d");
+      if (this._grafCal) q.set("cal", this._grafCal);
+    }
+    const qs = isGraf ? q.toString() : this._relQuery();
+    const keyProp = isGraf ? "_grafKey" : "_relKey";
+    const busyProp = isGraf ? "_grafBusy" : "_relBusy";
+    const dataProp = isGraf ? "_grafData" : "_relData";
+    const errProp = isGraf ? "_grafErr" : "_relErr";
+    if (!force && this[keyProp] === qs && (this[dataProp] || this[busyProp])) return;
+    this[keyProp] = qs;
+    this[busyProp] = true;
+    this[errProp] = "";
+    this.requestUpdate();
+    try {
+      const res = await this.api.reportData(qs);
+      if (this[keyProp] !== qs) return;
+      this[dataProp] = res;
+    } catch (e) {
+      if (this[keyProp] !== qs) return;
+      this[errProp] = `Não consegui carregar: ${e.message}`;
+    } finally {
+      if (this[keyProp] === qs) {
+        this[busyProp] = false;
+        this.requestUpdate();
+      }
+    }
   }
 
   _renderFoot() {

@@ -507,4 +507,16 @@ export class Api {
     }
     return body;
   }
+
+  /** 1.176.0: dados para Gráficos e Relatório (e URL do PDF). */
+  async reportData(qs = "") {
+    const res = await fetch(new URL(`api/relatorio${qs ? `?${qs}` : ""}`, location.href));
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || `Erro ${res.status}`);
+    return body;
+  }
+
+  reportPdfUrl(qs = "") {
+    return new URL(`api/relatorio.pdf${qs ? `?${qs}` : ""}`, location.href).href;
+  }
 }

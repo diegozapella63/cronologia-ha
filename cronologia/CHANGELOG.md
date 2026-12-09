@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.176.0
+
+- **Gráficos** (na barra lateral no computador e em **Mais › Gráficos** no celular): resumo do período, carga por dia da semana, por período do dia, por tipo, por calendário, adesão aos remédios, pontos/recompensas e cômodos, com filtros de período e calendário e cartões dobráveis.
+- **Relatório com PDF** (na barra lateral e em **Mais › Relatório**): prévia completa do período (esta semana, este mês, mês passado, 30 dias, 3 meses ou período customizado), filtro por calendário, chaves para escolher o que entra (**Compromissos**, **Rotinas e manutenções**, **Remédios**, **Pontos**) e botão **Baixar PDF**.
+
 ## 1.175.1
 
 - **Anotações na Tela cheia**: ajustado o título em letra cursiva para não cortar a última letra e o botão **Voltar para o horário** para mostrar o nome do bloco e o horário na linha de baixo.

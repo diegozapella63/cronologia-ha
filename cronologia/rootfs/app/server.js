@@ -20,6 +20,7 @@ import * as memoriaIa from "./lib/memoria-ia.js";
 import { AiUsage } from "./lib/usage.js";
 import { normalizeApiEvent, toICS, toHAEvent } from "./lib/events.js";
 import { parseKind, medsList, novosDaqui } from "./lib/kinds.js";
+import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { AwayCal } from "./lib/awaycal.js";
 import { Gerencia } from "./lib/gerencia.js";
@@ -1013,6 +1014,60 @@ function handleImport(req, res) {
   });
 }
 
+async function handleRelatorio(url, res, pdfMode) {
+  try {
+    const periodo = url.searchParams.get("periodo") || "30d";
+    const inicio = url.searchParams.get("inicio") || "";
+    const fim = url.searchParams.get("fim") || "";
+    const calId = url.searchParams.get("cal") || "";
+    const inclui = {
+      eventos: url.searchParams.get("eventos") !== "0",
+      rotinas: url.searchParams.get("rotinas") !== "0",
+      remedios: url.searchParams.get("remedios") !== "0",
+      pontos: url.searchParams.get("pontos") !== "0",
+    };
+    const r = rangeFromKey(periodo, new Date(), { inicio, fim });
+    const prefs = store.data.calendars || {};
+    const ids = [...calStates.keys()].filter((id) => {
+      if (calId && id !== calId) return false;
+      const p = prefs[id];
+      return !(p && p.hidden);
+    });
+    const calendars = [];
+    for (const id of ids) {
+      const st = calStates.get(id);
+      const p = prefs[id] || {};
+      const name = p.name || (st && st.attributes && st.attributes.friendly_name) || id;
+      let evs = [];
+      try {
+        evs = await fetchEvents(id, r.startIso, r.endIso);
+      } catch (e) {
+        log.warn(`Relatório: não li ${id}: ${e.message}`);
+      }
+      calendars.push({ entity_id: id, name, color: p.color || "", events: evs });
+    }
+    const scoreOn = !!(store.data.app && store.data.app.score && store.data.app.score.enabled);
+    const data = cronologiaReportData({
+      calendars,
+      checks: store.data.checks || {},
+      score: store.data.score || null,
+      scoreOn,
+      startYmd: r.startYmd,
+      endYmd: r.endYmd,
+      dias: r.dias,
+      calId,
+      inclui,
+    });
+    if (!pdfMode) return sendJson(res, 200, { ...data, periodoLabel: r.label });
+    const calLabel = calId ? (calendars[0] && calendars[0].name) || calId : "Todos os calendários";
+    const accent = url.searchParams.get("cor") || "#62B5FF";
+    const body = cronologiaReportPdf(data, { periodLabel: r.label, calLabel, accent });
+    download(res, body, "application/pdf", `cronologia-relatorio-${r.startYmd}.pdf`);
+  } catch (err) {
+    sendJson(res, 500, { error: err.message });
+  }
+}
+
 async function handleExport(url, res) {
   try {
     const ids = (url.searchParams.get("calendars") || "").split(",").filter(isCal);
@@ -1089,6 +1144,8 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/chat" && req.method === "POST") return handleChat(req, res);
   if (url.pathname === "/api/voice" && req.method === "POST") return handleVoice(req, res);
   if (url.pathname === "/api/export/ics" && req.method === "GET") return handleExport(url, res);
+  if (url.pathname === "/api/relatorio" && req.method === "GET") return handleRelatorio(url, res, false);
+  if (url.pathname === "/api/relatorio.pdf" && req.method === "GET") return handleRelatorio(url, res, true);
   const exp = url.pathname.match(/^\/api\/export\/(json|csv|zip)$/);
   if (exp && req.method === "GET") return handleData(exp[1], res);
   if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, res);

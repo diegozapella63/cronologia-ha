@@ -14,6 +14,8 @@ export const MENU = [
   // com as pessoas e os pets e os dias fora; o aviso de remédio no celular foi para Configurações › Opções. O endereço
   // continua /mais/avisos (e /mais/ferias abre a mesma tela)
   ["avisos", "/mais/avisos", "Pessoas e férias", "users", "Pessoas, pets e os dias fora."],
+  ["graficos", "/graficos", "Gráficos", "chart-column", "Resumo da agenda, dias da semana, remédios, rotinas e pontos."],
+  ["relatorio", "/relatorio", "Relatório", "clipboard-list", "Resumo do período com opção de baixar em PDF."],
   ["config", "/config", "Configurações", "sliders-horizontal", "Integrações, dados, aparência e opções."],
   ["sobre", "/mais/sobre", "Sobre", "info", "CorrerIA Code, os apps e o GitHub."],
 ];
@@ -42,6 +44,8 @@ export function viewOf(path) {
   if (p === "/calendario") return { name: "calendar" };
   if (p === "/recompensas") return { name: "rewards" };
   if (p === "/rotinas") return { name: "routines" };
+  if (p === "/graficos") return { name: "graficos" };
+  if (p === "/relatorio") return { name: "relatorio" };
   if (p === "/agendas") return { name: "more", tab: "calendarios" };
   if (p === "/config") return { name: "more", tab: TABS[0], config: true };
   const m = /^\/(mais|config)\/([a-z]+)$/.exec(p);
@@ -59,6 +63,8 @@ export function pathOf(v) {
   if (v.name === "calendar") return "/calendario";
   if (v.name === "rewards") return "/recompensas";
   if (v.name === "routines") return "/rotinas";
+  if (v.name === "graficos") return "/graficos";
+  if (v.name === "relatorio") return "/relatorio";
   if (v.name !== "more") return "";
   if (v.config) return v.tab === TABS[0] ? "/config" : `/config/${v.tab}`;
   return v.tab === "menu" ? "/mais" : `/mais/${v.tab}`;
