@@ -2,7 +2,7 @@
 // tracks in Home Assistant, named after the device (not the tracker), as Home Assistant names the service.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { slug, trackerDevices, trackerPhones } from "../cronologia/rootfs/app/lib/phones.js";
+import { slug, trackerDevices, trackerPhones, appTitle } from "../cronologia/rootfs/app/lib/phones.js";
 
 const NOTIFY = new Set(["mobile_app_pixel_8", "mobile_app_relogio_davi", "mobile_app_note_davi", "mobile_app_galaxy_s23"]);
 const REG = {
@@ -43,5 +43,22 @@ describe("phones of a person", () => {
   });
   it("one phone once, even tracked twice", async () => {
     assert.deepEqual(trackerPhones(["device_tracker.meu_celular", "device_tracker.pixel_8"], NOTIFY, await trackerDevices(ha())), ["mobile_app_pixel_8"]);
+  });
+  it("edge cases: empty slug, invalid registry payloads, missing device name/identifiers, and appTitle", async () => {
+    assert.equal(slug(""), "");
+    assert.equal(slug(null), "");
+    assert.equal(await trackerDevices({ send: async () => null }), null);
+    assert.equal(await trackerDevices({ send: async (m) => (m.type.includes("entity") ? { entities: [] } : null) }), null);
+    const partial = await trackerDevices({
+      send: async (m) => (m.type.includes("entity")
+        ? { entities: [{ ei: "" }, { ei: "device_tracker.sem_nome", di: "d9" }, { ei: "device_tracker.fantasma", di: "missing" }] }
+        : [{ id: "d9" }]),
+    });
+    assert.deepEqual(partial.get("device_tracker.sem_nome"), { name: "", mobile: false });
+    assert.equal(partial.get("device_tracker.fantasma"), null);
+    assert.equal(appTitle("CronologIA", ""), "CronologIA");
+    assert.equal(appTitle("CronologIA", null), "CronologIA");
+    assert.equal(appTitle("CronologIA", "Vence hoje"), "CronologIA · Vence hoje");
+    assert.equal(appTitle("CronologIA", "CronologIA · Vence hoje"), "CronologIA · Vence hoje");
   });
 });

@@ -6,7 +6,7 @@ import { describe, it, mock, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { Memoria, cleanTrecho, nextChange } from "../cronologia/rootfs/app/lib/memoria.js";
+import { Memoria, cleanTrecho, cleanBloco, nextChange } from "../cronologia/rootfs/app/lib/memoria.js";
 
 let share;
 beforeEach(() => {
@@ -221,5 +221,31 @@ describe("Memoria: the defaults and an answer that is not JSON", () => {
     assert.equal(f.mock.callCount(), 0);
     mock.method(globalThis, "fetch", async () => ({ ok: false, status: 502, json: async () => { throw new Error("html"); } }));
     await assert.rejects(m.request(INFO, "/api/integracao/agora"), /O MemorIA respondeu 502/);
+  });
+  it("cleanTrecho e cleanBloco: inválidos, padrões e campos opcionais", () => {
+    assert.equal(cleanTrecho(null), null);
+    assert.equal(cleanTrecho({ inicio: "99:99" }), null);
+    const t = cleanTrecho({ inicio: "08:00", bloco: "   ", cor: "123", folha_id: 42, tipo: "periodo", periodo: "Manhã", papel: "liso", letra: "normal", outros: 150, texto_formatado: "**ok**" });
+    assert.equal(t.bloco, "Bloco");
+    assert.equal(t.cor, "");
+    assert.equal(t.folha_id, null);
+    assert.equal(t.periodo, "Manhã");
+    assert.equal(t.papel, "liso");
+    assert.equal(t.letra, "normal");
+    assert.equal(t.outros, 99);
+    assert.equal(t.texto_formatado, "**ok**");
+    assert.equal(cleanBloco(null), null);
+    assert.equal(cleanBloco({}), null);
+    const b = cleanBloco({ bloco_id: "b1", bloco: "", cor: "azul", folha_id: "f1", papel: "invalido", letra: "normal", texto_formatado: "++x++" });
+    assert.equal(b.bloco, "Bloco");
+    assert.equal(b.cor, "azul");
+    assert.equal(b.papel, "pautado");
+    assert.equal(b.letra, "normal");
+    assert.equal(b.texto_formatado, "++x++");
+    const b2 = cleanBloco({ bloco_id: "b2", cor: "NO!", folha_id: 9, papel: "pontilhado" });
+    assert.equal(b2.cor, "");
+    assert.equal(b2.folha_id, null);
+    assert.equal(b2.papel, "pontilhado");
+    assert.equal(b2.letra, "mao");
   });
 });

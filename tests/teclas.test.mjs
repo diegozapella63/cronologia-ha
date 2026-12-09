@@ -10,7 +10,7 @@ import { novaPagina } from "./_pagina.mjs";
 
 novaPagina();
 await import("../frontend/src/teclas.js");
-const { tecladoComputador, withScopedTransition, realcarBusca, safeSetHTML, agendarTarefa, aoFimDaRolagem } = window;
+const { tecladoComputador, withScopedTransition, realcarBusca, safeSetHTML, agendarTarefa, aoFimDaRolagem, moverSemPerderEstado, dataSemFuso, somarMesesSemFuso, mesAnoComparar } = window;
 
 const OPCOES = { janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" };
 const VERDE = 'style="background-color: rgb(30, 142, 62)"';
@@ -685,5 +685,92 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
     p.evento("scrollend", scEl);
     assert.equal(fired, 2);
     off2();
+
+    // commandfor/command fallback (show-modal, close, popover) + closedby="any" backdrop fallback
+    const dlg = p.html('<dialog id="dm" closedby="any" pos="100 100 200 100"></dialog>', raiz);
+    dlg.open = false;
+    dlg.showModal = () => { dlg.open = true; };
+    dlg.close = () => { dlg.open = false; };
+    const pop = p.html('<div id="pm" popover></div>', raiz);
+    let popState = "";
+    pop.togglePopover = () => { popState = "toggle"; };
+    pop.showPopover = () => { popState = "show"; };
+    pop.hidePopover = () => { popState = "hide"; };
+    const b1 = p.html('<button id="c1" commandfor="dm" command="show-modal">Abrir</button>', raiz);
+    const b2 = p.html('<button id="c2" commandfor="dm" command="close">Fechar</button>', raiz);
+    const b3 = p.html('<button id="c3" commandfor="pm" command="toggle-popover">T</button>', raiz);
+    const b4 = p.html('<button id="c4" commandfor="pm" command="show-popover">S</button>', raiz);
+    const b5 = p.html('<button id="c5" commandfor="pm" command="hide-popover">H</button>', raiz);
+    const b6 = p.html('<button id="c6" commandfor="nao-existe" command="close">X</button>', raiz);
+    const b7 = p.html('<button id="c7" commandfor="dm" command="outro">O</button>', raiz);
+    const b8 = p.html('<button id="c8" commandfor="dm" command="show-modal" disabled>D</button>', raiz);
+    b8.disabled = true;
+    p.evento("click", b8);
+    assert.equal(dlg.open, false);
+    p.evento("click", b1);
+    assert.equal(dlg.open, true);
+    p.evento("click", b7);
+    // clique dentro do dialog não fecha; clique fora (backdrop) fecha
+    p.evento("click", dlg, { clientX: 150, clientY: 150 });
+    assert.equal(dlg.open, true);
+    p.evento("click", dlg, { clientX: 10, clientY: 10 });
+    assert.equal(dlg.open, false);
+    p.evento("click", b1);
+    p.evento("click", b2);
+    assert.equal(dlg.open, false);
+    p.evento("click", b3); assert.equal(popState, "toggle");
+    p.evento("click", b4); assert.equal(popState, "show");
+    p.evento("click", b5); assert.equal(popState, "hide");
+    p.evento("click", b6);
+
+    // caminhos nativos (commandForElement e closedBy presentes) retornam cedo
+    const origBtn = globalThis.HTMLButtonElement, origDlg = globalThis.HTMLDialogElement;
+    try {
+      globalThis.HTMLButtonElement = { prototype: { commandForElement: null } };
+      globalThis.HTMLDialogElement = { prototype: { closedBy: "" } };
+      p.evento("click", b1);
+      assert.equal(dlg.open, false);
+      dlg.open = true;
+      p.evento("click", dlg, { clientX: 10, clientY: 10 });
+      assert.equal(dlg.open, true);
+    } finally {
+      globalThis.HTMLButtonElement = origBtn;
+      globalThis.HTMLDialogElement = origDlg;
+    }
+
+    // moverSemPerderEstado (moveBefore nativo, erro no moveBefore e fallback insertBefore)
+    assert.equal(moverSemPerderEstado(null, null), null);
+    let moved = "";
+    moverSemPerderEstado({ moveBefore() { moved = "mb"; }, insertBefore() { moved = "ib"; } }, { id: 1 });
+    assert.equal(moved, "mb");
+    moverSemPerderEstado({ moveBefore() { throw new Error("fail"); }, insertBefore() { moved = "ib-catch"; } }, { id: 1 });
+    assert.equal(moved, "ib-catch");
+    moverSemPerderEstado({ insertBefore() { moved = "ib-only"; } }, { id: 1 });
+    assert.equal(moved, "ib-only");
+
+    // Temporal helpers (nativo + fallback puro sem desvio de fuso)
+    const origT = globalThis.Temporal;
+    try {
+      globalThis.Temporal = undefined;
+      assert.equal(dataSemFuso("2026-01-31").toString(), "2026-01-31");
+      assert.throws(() => dataSemFuso("2026-02-30"), RangeError);
+      assert.throws(() => dataSemFuso(""), RangeError);
+      assert.equal(somarMesesSemFuso("2024-01-31"), "2024-02-29");
+      assert.equal(somarMesesSemFuso("2026-01-31", 1), "2026-02-28");
+      assert.equal(somarMesesSemFuso("2026-01-31", 0), "2026-01-31");
+      assert.ok(mesAnoComparar("2025-12", "2026-01") < 0);
+      assert.ok(mesAnoComparar("2026-02", "2026-03") < 0);
+      assert.equal(mesAnoComparar("2026-05", "2026-05"), 0);
+      assert.throws(() => mesAnoComparar("", "2026-05"), RangeError);
+      globalThis.Temporal = {
+        PlainDate: { from: (s) => ({ toString: () => s, add: () => ({ toString: () => "2026-02-28" }) }) },
+        PlainYearMonth: { from: (s) => s, compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0) },
+      };
+      assert.equal(dataSemFuso("2026-01-31").toString(), "2026-01-31");
+      assert.equal(somarMesesSemFuso("2026-01-31", 1), "2026-02-28");
+      assert.equal(mesAnoComparar("2026-02", "2026-03"), -1);
+    } finally {
+      if (origT === undefined) delete globalThis.Temporal; else globalThis.Temporal = origT;
+    }
   });
 });

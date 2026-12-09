@@ -57,7 +57,8 @@
       @media (prefers-reduced-motion: reduce) {
         ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
       }
-    </style>
+    @property --fade-start{syntax:"<length>";inherits:false;initial-value:0px}@property --fade-end{syntax:"<length>";inherits:false;initial-value:0px}
+</style>
   </head>
   <body>
     <div id="app"><div id="boot">Abrindo a agenda…</div></div>
