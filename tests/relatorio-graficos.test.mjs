@@ -4,6 +4,7 @@ import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "../cron
 import { Pdf, wrap, textWidth, glyphChar, isGlyph } from "../cronologia/rootfs/app/lib/pdf.js";
 import { occurrenceKey } from "../cronologia/rootfs/app/lib/kinds.js";
 import { viewOf, pathOf, underMore, watchHaPath } from "../frontend/src/routes.js";
+import { CronologiaApi } from "../frontend/src/api.js";
 
 test("rangeFromKey calcula períodos padrão e customizados", () => {
   const ref = new Date(2026, 11, 8, 12, 0);
@@ -312,4 +313,25 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.equal(cronologiaReportPdf(umItem).subarray(0, 5).toString("ascii"), "%PDF-");
   const repSemInc = cronologiaReportData({ calendars: [], scoreOn: true, score: null, inclui: null, startYmd: "invalido", endYmd: "invalido" });
   assert.equal(repSemInc.periodo.startBr, "invalido");
+});
+
+test("CronologiaApi.reportData e reportPdfUrl montam URLs e tratam respostas e erros", async () => {
+  const prevFetch = globalThis.fetch;
+  const prevLoc = globalThis.location;
+  const api = new CronologiaApi();
+  try {
+    globalThis.location = { href: "http://casa.local/app/" };
+    assert.equal(api.reportPdfUrl(), "http://casa.local/app/api/relatorio.pdf");
+    assert.equal(api.reportPdfUrl("periodo=7d"), "http://casa.local/app/api/relatorio.pdf?periodo=7d");
+    globalThis.fetch = async (u) => ({ ok: true, status: 200, json: async () => ({ url: String(u) }) });
+    assert.equal((await api.reportData()).url, "http://casa.local/app/api/relatorio");
+    assert.equal((await api.reportData("periodo=mes")).url, "http://casa.local/app/api/relatorio?periodo=mes");
+    globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ error: "falha interna" }) });
+    await assert.rejects(() => api.reportData(), /falha interna/);
+    globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => { throw new Error("nao json"); } });
+    await assert.rejects(() => api.reportData(), /Erro 502/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevLoc === undefined) delete globalThis.location; else globalThis.location = prevLoc;
+  }
 });
