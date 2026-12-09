@@ -224,8 +224,33 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.ok(calls.length > 0);
   // garante cobertura do caso _relData nulo e eventos/remedios/rotinas desligados
   assert.match(render(renderCronologiaRelatorio(makeHost({ _relData: null }), ic)).html, /Relatório/);
-  // cobre mais ramos de relatorio.js (chamada vazia padrão e período 'outro' sem datas)
+  // cobre mais ramos de relatorio.js (chamada vazia padrão, período 'outro' sem datas, calendário repetido/sem events, remédio dia inteiro, demérito via summary/padrão, PDF com >120 compromissos)
   const repDef = cronologiaReportData({ startYmd: "2026-12-01", endYmd: "2026-12-08" });
   assert.equal(repDef.resumo.total, 0);
   assert.equal(rangeFromKey().dias, 30);
+  const muitos = Array.from({ length: 125 }, (_, i) => ({
+    uid: `m${i}`, start: "2026-12-06T13:30:00-03:00", summary: `Comp ${i}`,
+  }));
+  const repExtra = cronologiaReportData({
+    calendars: [
+      { entity_id: "calendar.x", name: "X", color: "azul" },
+      { entity_id: "calendar.x", name: "X", color: "azul", events: [
+        ...muitos,
+        { uid: "md1", start: "2026-12-06", all_day: true, summary: "Vit C", description: "#remédio" },
+        { uid: "md2", start: "2026-12-06T08:00:00-03:00", summary: "Vit C", description: "#remédio" },
+        { uid: "rt1", start: "2026-12-06T14:00:00-03:00", summary: "Limpar", description: "#rotina\nCômodo: Sala" },
+        { uid: "rt2", start: "2026-12-06T14:00:00-03:00", summary: "Limpar", description: "#rotina\nCômodo: Sala" },
+        { uid: "nt1", start: "2026-12-06X", summary: "Sem hora" },
+      ] },
+    ],
+    checks: {},
+    score: { entries: [{ date: "2026-12-06", by: "Ana", points: -3, summary: "Atraso" }, { date: "2026-12-06", by: "Ana", points: -1 }] },
+    scoreOn: true,
+    startYmd: "2026-12-01",
+    endYmd: "2026-12-08",
+    dias: 8,
+  });
+  assert.equal(repExtra.compromissos.length, 120);
+  assert.equal(repExtra.compromissosTotal, 126);
+  assert.equal(cronologiaReportPdf(repExtra).subarray(0, 5).toString("ascii"), "%PDF-");
 });

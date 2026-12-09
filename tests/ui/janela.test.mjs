@@ -289,7 +289,7 @@ describe("1.151.0: /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the 
   it("the path from the panel of the Home Assistant opens the window of the type once the data came, with its entry", async () => {
     const { app, hist, cr } = await montar(null, { esperar: false });
     assert.ok(cr.avisos.some((a) => a.data && a.data.type === "home-assistant/subscribe-properties"), "it asks the panel for the path");
-    cr.ordem({ type: "home-assistant/properties", route: { path: "/novo/remedio" } }, { origin: "http://ha.local" });
+    cr.ordem({ type: "home-assistant/properties", route: { path: "/novo/remedio" } });
     for (let i = 0; i < 200 && !(app._ready && app._home); i++) await espera(10);
     const raiz = desenhar(app);
     assert.equal(app._sheet, "form");
@@ -302,7 +302,7 @@ describe("1.151.0: /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the 
     assert.equal(hist.filter((h) => h[0] === "pushState").length, 1, "opened once");
     // a path of a type it doesn't have: the app as it is
     app._closeSheet();
-    cr.ordem({ type: "home-assistant/properties", route: { path: "/novo/consumivel" } }, { origin: "http://ha.local" });
+    cr.ordem({ type: "home-assistant/properties", route: { path: "/novo/consumivel" } });
     desenhar(app);
     assert.equal(app._sheet, null);
   });
