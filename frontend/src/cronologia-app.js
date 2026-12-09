@@ -396,6 +396,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   disconnectedCallback() {
     super.disconnectedCallback();
     if (this._stopHaPath) this._stopHaPath();
+    if (this._stopTeclas) this._stopTeclas();
     window.removeEventListener("popstate", this._onPopState);
     window.removeEventListener("keydown", this._onKey);
     window.removeEventListener("message", this._onParentMsg);
@@ -639,7 +640,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   firstUpdated() {
-    window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
+    if (this._stopTeclas) this._stopTeclas();
+    this._stopTeclas = window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
     // o Abrir tudo e o Fechar tudo; 1.138.0, nas janelas também, numa linha logo depois do título (o dono: "faltou o abrir
     // tudo e fechar tudo dentro das telas de cadastro")
     window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field.dobravel > [aria-expanded]" }] });

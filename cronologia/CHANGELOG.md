@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.176.11
+- Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
+
 ## 1.176.10
 - Ajuste de contraste WCAG AA (≥ 4,5:1) em textos secundários e rótulos de doses/atrasos no tema claro.
 

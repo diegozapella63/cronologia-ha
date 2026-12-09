@@ -4273,7 +4273,7 @@ export const extraStyles = css`
   }
   [data-auto-contrast] { --ac-bg: var(--c, var(--rv-accent, #1e8e3e)); background-color: var(--ac-bg); color: #fff; }
   @supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
-    [data-auto-contrast] { --ac-l: calc(sign(0.45 - y)); color: color(from var(--ac-bg) xyz var(--ac-l) var(--ac-l) var(--ac-l)); }
+    [data-auto-contrast] { --ac-l: calc(sign(0.179 - y)); color: color(from var(--ac-bg) xyz var(--ac-l) var(--ac-l) var(--ac-l)); }
   }
   @supports (color: contrast-color(red)) {
     [data-auto-contrast] { color: contrast-color(var(--ac-bg)); }
@@ -4292,14 +4292,5 @@ export const extraStyles = css`
     @container scroll-state(scrollable: top) { .scroll-shadow-y::before { opacity: 1; } }
     @container scroll-state(scrollable: bottom) { .scroll-shadow-y::after { opacity: 1; } }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
-      @keyframes hdr-scroll { from { box-shadow: none; } to { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12); } }
-      :is(header, .topbar, .top) {
-        animation: hdr-scroll auto linear both;
-        animation-timeline: scroll(block root);
-        animation-range: 0px 96px;
-      }
-    }
-  }
+  
 `;

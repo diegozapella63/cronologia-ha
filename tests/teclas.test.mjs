@@ -710,9 +710,14 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
     p.evento("click", b1);
     assert.equal(dlg.open, true);
     p.evento("click", b7);
-    // clique dentro do dialog não fecha; clique fora (backdrop) fecha
+    // clique dentro do dialog não fecha; clique fora (backdrop) dispara cancel cancelável antes de fechar
     p.evento("click", dlg, { clientX: 150, clientY: 150 });
     assert.equal(dlg.open, true);
+    let cancelBlocked = true;
+    dlg.addEventListener("cancel", (ev) => { if (cancelBlocked) ev.preventDefault(); });
+    p.evento("click", dlg, { clientX: 10, clientY: 10 });
+    assert.equal(dlg.open, true, "cancel preventDefault preserva formulário não salvo");
+    cancelBlocked = false;
     p.evento("click", dlg, { clientX: 10, clientY: 10 });
     assert.equal(dlg.open, false);
     p.evento("click", b1);
@@ -748,7 +753,7 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
     moverSemPerderEstado({ insertBefore() { moved = "ib-only"; } }, { id: 1 });
     assert.equal(moved, "ib-only");
 
-    // Temporal helpers (nativo + fallback puro sem desvio de fuso)
+    // Temporal helpers (nativo + fallback puro sem desvio de fuso + validação de mês)
     const origT = globalThis.Temporal;
     try {
       globalThis.Temporal = undefined;
@@ -758,9 +763,10 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
       assert.equal(somarMesesSemFuso("2024-01-31"), "2024-02-29");
       assert.equal(somarMesesSemFuso("2026-01-31", 1), "2026-02-28");
       assert.equal(somarMesesSemFuso("2026-01-31", 0), "2026-01-31");
-      assert.ok(mesAnoComparar("2025-12", "2026-01") < 0);
-      assert.ok(mesAnoComparar("2026-02", "2026-03") < 0);
+      assert.equal(mesAnoComparar("2025-12", "2026-01"), -1);
+      assert.equal(mesAnoComparar("2026-03", "2026-02"), 1);
       assert.equal(mesAnoComparar("2026-05", "2026-05"), 0);
+      assert.throws(() => mesAnoComparar("2026-13", "2026-05"), RangeError);
       assert.throws(() => mesAnoComparar("", "2026-05"), RangeError);
       globalThis.Temporal = {
         PlainDate: { from: (s) => ({ toString: () => s, add: () => ({ toString: () => "2026-02-28" }) }) },
@@ -773,19 +779,15 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
       if (origT === undefined) delete globalThis.Temporal; else globalThis.Temporal = origT;
     }
 
-    // iniciarRolagemUI: barra de progresso + botão voltar ao topo + fallback IntersectionObserver + focusout
+    // iniciarRolagemUI: Light DOM + Shadow DOM (<main>) + teardown sem vazamento + focusout
     const origHead = document.head, origIO = globalThis.IntersectionObserver, origScrollTo = window.scrollTo, origCSS = globalThis.CSS, origMM = globalThis.matchMedia;
     try {
-      const oldCss = document.getElementById("mwg-rolagem-css");
-      if (oldCss && oldCss.parentNode) oldCss.parentNode.removeChild(oldCss);
-      const oldBtn = document.body.querySelector(".mwg-topo");
-      if (oldBtn && oldBtn.parentNode) oldBtn.parentNode.removeChild(oldBtn);
-      let ioCb = null, scrolledTo = null;
+      let ioCb = null, scrolledTo = null, ioDisconn = 0;
       globalThis.CSS = { supports: () => false };
-      globalThis.IntersectionObserver = class { constructor(cb) { ioCb = cb; } observe() {} };
+      globalThis.IntersectionObserver = class { constructor(cb) { ioCb = cb; } observe() {} disconnect() { ioDisconn++; } };
       window.scrollTo = (arg) => { scrolledTo = arg; };
-      iniciarRolagemUI();
-      iniciarRolagemUI(); // idempotente
+      const stopLight = iniciarRolagemUI(document);
+      assert.equal(typeof iniciarRolagemUI(document), "function"); // idempotente
       const btn = document.body.querySelector(".mwg-topo");
       assert.ok(btn);
       assert.ok(document.body.querySelector(".mwg-prog"));
@@ -801,6 +803,57 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
       assert.deepEqual(scrolledTo, { top: 0, behavior: "auto" });
       p.evento("focusout", btn, { relatedTarget: null });
       p.evento("focusout", btn, { relatedTarget: btn });
+      stopLight();
+      assert.equal(document.body.querySelector(".mwg-topo"), null);
+
+      // Shadow DOM (Lit): escopado em <main>, sem vazar no document.body
+      const mainEl = p.html("<main></main>", raiz);
+      let mainScroll = null;
+      mainEl.scrollTo = (arg) => { mainScroll = arg; };
+      const stopShadow = iniciarRolagemUI(raiz);
+      const sBtn = mainEl.querySelector(".mwg-topo");
+      assert.ok(sBtn);
+      ioCb([{ isIntersecting: false }]);
+      assert.equal(mainEl.getAttribute("data-rolado"), "1");
+      globalThis.matchMedia = () => ({ matches: false });
+      p.evento("click", sBtn);
+      assert.deepEqual(mainScroll, { top: 0, behavior: "smooth" });
+      p.evento("focusout", sBtn, { relatedTarget: null });
+      assert.equal(mainEl.getAttribute("tabindex"), "-1");
+      stopShadow();
+      assert.ok(ioDisconn >= 2);
+      assert.equal(mainEl.querySelector(".mwg-topo"), null);
+
+      // teardown completo de tecladoComputador + proteção XSS avançada + prioridade com signal + aoFimDaRolagem sem N²
+      const stopAll = tecladoComputador({ raiz: () => document });
+      assert.equal(typeof stopAll, "function");
+      stopAll();
+      const xssBox = p.html("<div></div>");
+      safeSetHTML(xssBox, '<a href="java\tscript:alert(1)">a</a><button formaction="javascript:x">b</button><template><script>1</script></template><svg><onload></svg>');
+      assert.ok(!/javascript:|<script|<template|<svg/i.test(xssBox.innerHTML));
+      let postOpts = null;
+      const origSched = globalThis.scheduler;
+      try {
+        globalThis.scheduler = { postTask: (fn, opts) => { postOpts = opts; return Promise.resolve(fn()); } };
+        const ac = new AbortController();
+        await agendarTarefa(() => 7, { priority: "background", signal: ac.signal });
+        assert.deepEqual(postOpts, { priority: "background", signal: ac.signal });
+      } finally {
+        if (origSched === undefined) delete globalThis.scheduler; else globalThis.scheduler = origSched;
+      }
+      const sc = p.html("<div></div>");
+      const hadSE = "onscrollend" in window;
+      const origSE = window.onscrollend;
+      delete window.onscrollend;
+      let c1 = 0, c2 = 0;
+      const off1 = aoFimDaRolagem(sc, () => c1++, 5);
+      const off2 = aoFimDaRolagem(sc, () => c2++, 5);
+      p.evento("scroll", sc);
+      await new Promise((r) => setTimeout(r, 25));
+      assert.equal(c1, 1);
+      assert.equal(c2, 1);
+      off1(); off2();
+      if (hadSE) window.onscrollend = origSE;
     } finally {
       document.head = origHead;
       if (origIO === undefined) delete globalThis.IntersectionObserver; else globalThis.IntersectionObserver = origIO;
