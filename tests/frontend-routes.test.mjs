@@ -10,11 +10,11 @@ describe("routes: the menu of Mais", () => {
   it("Calendários, Rotinas, Pontos e deméritos (1.159.0; was Recompensas), Pessoas e férias (1.162.0; was Avisos and Férias), Configurações and, last, Sobre; each with an icon and a short line", () => {
     assert.deepEqual(
       MENU.map(([, , title]) => title),
-      ["Calendários", "Rotinas", "Pontos e deméritos", "Pessoas e férias", "Configurações", "Sobre"],
+      ["Calendários", "Rotinas", "Pontos e deméritos", "Pessoas e férias", "Gráficos", "Relatório", "Configurações", "Sobre"],
     );
     assert.deepEqual(
       MENU.map(([, path]) => path),
-      ["/mais/calendarios", "/mais/rotinas", "/mais/recompensas", "/mais/avisos", "/config", "/mais/sobre"],
+      ["/mais/calendarios", "/mais/rotinas", "/mais/recompensas", "/mais/avisos", "/graficos", "/relatorio", "/config", "/mais/sobre"],
     );
     for (const [, , title, ic, lead] of MENU) {
       assert.ok(ic, `${title}: icon`);
@@ -33,6 +33,11 @@ describe("routes: the menu of Mais", () => {
   it("each row opens its own screen, under Mais", () => {
     for (const [k, path, title] of MENU) {
       const v = viewOf(path);
+      if (k === "graficos" || k === "relatorio") {
+        assert.deepEqual(v, { name: k }, path);
+        assert.equal(pathOf(v), path, path);
+        continue;
+      }
       assert.equal(v.name, "more", path);
       assert.equal(underMore(v), true, path);
       assert.equal(moreTitle(v), title, path);

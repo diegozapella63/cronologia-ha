@@ -14,7 +14,7 @@ export const MENU = [
   // com as pessoas e os pets e os dias fora; o aviso de remédio no celular foi para Configurações › Opções. O endereço
   // continua /mais/avisos (e /mais/ferias abre a mesma tela)
   ["avisos", "/mais/avisos", "Pessoas e férias", "users", "Pessoas, pets e os dias fora."],
-  ["graficos", "/graficos", "Gráficos", "chart-column", "Resumo da agenda, dias da semana, remédios, rotinas e pontos."],
+  ["graficos", "/graficos", "Gráficos", "chart-column", "Agenda, dias da semana, remédios, rotinas e pontos."],
   ["relatorio", "/relatorio", "Relatório", "clipboard-list", "Resumo do período com opção de baixar em PDF."],
   ["config", "/config", "Configurações", "sliders-horizontal", "Integrações, dados, aparência e opções."],
   ["sobre", "/mais/sobre", "Sobre", "info", "CorrerIA Code, os apps e o GitHub."],

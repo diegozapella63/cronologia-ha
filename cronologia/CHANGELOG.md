@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.176.2
+
+- Listas longas ficam mais leves ao rolar e a barra de rolagem não desloca a tela no computador.
+- Caixas de seleção e janelas mais seguras no teclado do celular e sem rolar o fundo.
+
 ## 1.176.1
 
 - **Gráficos e Relatório padronizados**: cabeçalhos dobráveis nativos (`_secHead`), chaves liga/desliga no padrão da família (`.row.switch-row`), seletor de período em barra segmentada (`.seg.agrupar-seg`), barra proporcional `.g-split` + linhas `.g-row` no padrão do ResolvIA e barra superior `.rep-tools` + **Baixar PDF** no padrão do MemorIA.

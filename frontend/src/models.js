@@ -758,7 +758,7 @@ export const ModelsMixin = (Base) =>
       const body = (sec, list) => {
         if (sec.kind === "remedio")
           return meds.filter(({ first }) => list.includes(first)).map(({ id, first: c, times, keys }) => {
-            const t = [...times].sort();
+            const t = times.toSorted();
             return row(c, [c.dose, c.who, t.length ? t.join(", ") : "", freq(c), c.alert === false ? "sem aviso" : ""].filter(Boolean).join(" · "), null, nothing, id, keys);
           });
         if (sec.kind === "rotina") return list.map((c) => line(c, [c.who, freq(c), c.time || (periodInfo(c.period) || {}).when, pts(c)], placeTags(namesOf(c.rooms, c.room), namesOf(c.equips, c.equip), allRooms)));
@@ -1302,7 +1302,7 @@ export const ModelsMixin = (Base) =>
       if (f.freq === "diario") r = "FREQ=DAILY";
       else if (f.freq === "alternado") r = "FREQ=DAILY;INTERVAL=2";
       else if (f.freq === "intervalo") r = `FREQ=DAILY;INTERVAL=${Math.max(2, Math.min(365, Number(f.interval) || 3))}`;
-      else if (f.freq === "semana") r = `FREQ=WEEKLY;BYDAY=${[...f.byday].sort().map((d) => WD_CODES[d]).join(",")}`;
+      else if (f.freq === "semana") r = `FREQ=WEEKLY;BYDAY=${f.byday.toSorted().map((d) => WD_CODES[d]).join(",")}`;
       else if (f.freq === "mensal") r = "FREQ=MONTHLY";
       else return null;
       if (f.dur !== "sempre") {
