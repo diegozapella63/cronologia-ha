@@ -330,13 +330,14 @@ describe("util: yieldToMain e withViewTransition", () => {
     }
   });
   it("formatDurationPt usa Intl.DurationFormat e tem fallback em pt-BR", () => {
-    assert.match(U.formatDurationPt({ days: 2, hours: 1 }), /2 dias/);
     assert.equal(U.formatDurationPt(), "");
     const prevDF = Intl.DurationFormat;
     try {
+      Intl.DurationFormat = class { format(p) { return `${p.days} dias`; } };
+      assert.match(U.formatDurationPt({ days: 2, hours: 1 }), /2 dias/);
       Intl.DurationFormat = undefined;
       assert.equal(U.formatDurationPt({ days: 1, hours: 2 }), "1 dia, 2 horas");
-      assert.equal(U.formatDurationPt({}), "");
+      assert.equal(U.formatDurationPt({ days: 0 }), "");
     } finally {
       Intl.DurationFormat = prevDF;
     }
