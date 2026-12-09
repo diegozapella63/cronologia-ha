@@ -10,7 +10,7 @@ import { novaPagina } from "./_pagina.mjs";
 
 novaPagina();
 await import("../frontend/src/teclas.js");
-const { tecladoComputador, withScopedTransition, realcarBusca, safeSetHTML, agendarTarefa, aoFimDaRolagem, moverSemPerderEstado, dataSemFuso, somarMesesSemFuso, mesAnoComparar } = window;
+const { tecladoComputador, withScopedTransition, realcarBusca, safeSetHTML, agendarTarefa, aoFimDaRolagem, moverSemPerderEstado, dataSemFuso, somarMesesSemFuso, mesAnoComparar, iniciarRolagemUI } = window;
 
 const OPCOES = { janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" };
 const VERDE = 'style="background-color: rgb(30, 142, 62)"';
@@ -771,6 +771,42 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
       assert.equal(mesAnoComparar("2026-02", "2026-03"), -1);
     } finally {
       if (origT === undefined) delete globalThis.Temporal; else globalThis.Temporal = origT;
+    }
+
+    // iniciarRolagemUI: barra de progresso + botão voltar ao topo + fallback IntersectionObserver + focusout
+    const origHead = document.head, origIO = globalThis.IntersectionObserver, origScrollTo = window.scrollTo, origCSS = globalThis.CSS, origMM = globalThis.matchMedia;
+    try {
+      const oldCss = document.getElementById("mwg-rolagem-css");
+      if (oldCss && oldCss.parentNode) oldCss.parentNode.removeChild(oldCss);
+      const oldBtn = document.body.querySelector(".mwg-topo");
+      if (oldBtn && oldBtn.parentNode) oldBtn.parentNode.removeChild(oldBtn);
+      let ioCb = null, scrolledTo = null;
+      globalThis.CSS = { supports: () => false };
+      globalThis.IntersectionObserver = class { constructor(cb) { ioCb = cb; } observe() {} };
+      window.scrollTo = (arg) => { scrolledTo = arg; };
+      iniciarRolagemUI();
+      iniciarRolagemUI(); // idempotente
+      const btn = document.body.querySelector(".mwg-topo");
+      assert.ok(btn);
+      assert.ok(document.body.querySelector(".mwg-prog"));
+      ioCb([{ isIntersecting: false }]);
+      assert.equal(document.documentElement.getAttribute("data-rolado"), "1");
+      ioCb([{ isIntersecting: true }]);
+      assert.equal(document.documentElement.getAttribute("data-rolado"), "0");
+      globalThis.matchMedia = () => ({ matches: false });
+      p.evento("click", btn);
+      assert.deepEqual(scrolledTo, { top: 0, behavior: "smooth" });
+      globalThis.matchMedia = () => ({ matches: true });
+      p.evento("click", btn);
+      assert.deepEqual(scrolledTo, { top: 0, behavior: "auto" });
+      p.evento("focusout", btn, { relatedTarget: null });
+      p.evento("focusout", btn, { relatedTarget: btn });
+    } finally {
+      document.head = origHead;
+      if (origIO === undefined) delete globalThis.IntersectionObserver; else globalThis.IntersectionObserver = origIO;
+      window.scrollTo = origScrollTo;
+      if (origCSS === undefined) delete globalThis.CSS; else globalThis.CSS = origCSS;
+      if (origMM === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = origMM;
     }
   });
 });

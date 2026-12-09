@@ -242,4 +242,28 @@ describe("awaycal: one run at a time, and the next run by itself", () => {
     await ac.sync();
     assert.match(JSON.stringify(log.lines), /Férias nos calendários: o calendário não respondeu/);
   });
+
+  it("falhas ao devolver série/evento movido e descarte de movido sumido há mais de 10 min", async () => {
+    const t = setup({
+      away: { from: "2026-11-08", to: "2026-11-11" },
+      events: [
+        daily("Limpar filtro", "2026-10-01"),
+        { summary: "Revisar gás", start: "2026-11-09", end: "2026-11-10", description: "#manutenção\nA cada: 6 meses" },
+      ],
+    });
+    await t.run();
+    assert.equal(t.store.data.away_cal.splits.length, 1);
+    assert.equal(t.store.data.away_cal.moved.length, 1);
+    // encerra férias com falha na API para exercitar catch de devolução de split e moved
+    t.store.data.app.away = null;
+    const origSend = t.ac.ha.send.bind(t.ac.ha);
+    t.ac.ha.send = async () => { throw new Error("sem rede"); };
+    await t.run(at(2026, 11, 8, 9));
+    // remove o evento movido manualmente e avança >10min para descartar o registro órfão
+    t.ac.ha.send = origSend;
+    t.model.calendars[G].events = t.model.calendars[G].events.filter((e) => e.summary !== "Revisar gás");
+    t.store.data.away_cal.moved[0].at = new Date(at(2026, 11, 8, 9).getTime() - 20 * 60000).toISOString();
+    await t.run(at(2026, 11, 8, 9, 15));
+    assert.equal(t.store.data.away_cal.moved.length, 0);
+  });
 });

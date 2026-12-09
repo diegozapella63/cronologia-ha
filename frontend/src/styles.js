@@ -4290,4 +4290,14 @@ export const extraStyles = css`
     @container scroll-state(scrollable: top) { .scroll-shadow-y::before { opacity: 1; } }
     @container scroll-state(scrollable: bottom) { .scroll-shadow-y::after { opacity: 1; } }
   }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+      @keyframes hdr-scroll { from { box-shadow: none; } to { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12); } }
+      :is(header, .topbar, .top) {
+        animation: hdr-scroll auto linear both;
+        animation-timeline: scroll(block root);
+        animation-range: 0px 96px;
+      }
+    }
+  }
 `;
