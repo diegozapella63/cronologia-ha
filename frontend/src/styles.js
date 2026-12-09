@@ -4177,17 +4177,16 @@ export const extraStyles = css`
   }
   :host {
     accent-color: var(--rv-accent, #62B5FF);
-    scroll-padding-top: 72px;
   }
   @media (prefers-reduced-motion: no-preference) {
     :host { interpolate-size: allow-keywords; }
     .toast { transition: opacity 0.16s ease-out, translate 0.16s ease-out; }
     @starting-style { .toast { opacity: 0; translate: 0 8px; } }
   }
-  :is(section, .panel, [id], input, select, textarea) { scroll-margin-top: 76px; }
+  :is(input, select, textarea):focus-visible { scroll-margin-top: 20px; }
   h1, h2, h3 { text-wrap: balance; }
   p, .lead, .help, .hint, .g-empty { text-wrap: pretty; }
-  :is(.chip, .pill, .badge, .g-n) { text-box: trim-both cap alphabetic; }
+  :is(.badge, .g-n) { text-box: trim-both cap alphabetic; }
   .page > .panel, .g-panel { container-type: inline-size; container-name: card; }
   @container card (max-width: 340px) { .g-kpis { grid-template-columns: 1fr; } }
   @supports (container-type: scroll-state) {
