@@ -4176,14 +4176,68 @@ export const extraStyles = css`
     background: var(--rv-surface-2);
   }
   :host {
-    interpolate-size: allow-keywords;
+    accent-color: var(--rv-accent, #62B5FF);
+    scroll-padding-top: 72px;
   }
-  :is(input, textarea, select):user-invalid {
-    border-color: var(--rv-danger, #e5484d);
+  @media (prefers-reduced-motion: no-preference) {
+    :host { interpolate-size: allow-keywords; }
+    .toast { transition: opacity 0.16s ease-out, translate 0.16s ease-out; }
+    @starting-style { .toast { opacity: 0; translate: 0 8px; } }
+  }
+  :is(section, .panel, [id], input, select, textarea) { scroll-margin-top: 76px; }
+  h1, h2, h3 { text-wrap: balance; }
+  p, .lead, .help, .hint, .g-empty { text-wrap: pretty; }
+  :is(.chip, .pill, .badge, .g-n) { text-box: trim-both cap alphabetic; }
+  .page > .panel, .g-panel { container-type: inline-size; container-name: card; }
+  @container card (max-width: 340px) { .g-kpis { grid-template-columns: 1fr; } }
+  @supports (container-type: scroll-state) {
+    .tabs-wrap { container-type: scroll-state; container-name: sticky-bar; }
+    @container sticky-bar scroll-state(stuck: top) {
+      .more-tabs { box-shadow: 0 6px 18px color-mix(in srgb, #000 20%, transparent); }
+    }
+  }
+  :is(input, textarea, select):user-invalid { border-color: var(--rv-danger, #e5484d); }
+  :is(.field, label):has(:user-invalid) > :is(.flabel, .lbl, span:first-child) { color: var(--rv-danger, #e5484d); }
+  [popover].pop-menu {
+    margin: auto; padding: 6px; border-radius: 14px; border: 1px solid var(--rv-line);
+    background: var(--rv-surface); color: var(--rv-text); box-shadow: 0 12px 32px rgba(0, 0, 0, .3);
+    min-width: 190px; max-width: min(300px, calc(100vw - 24px));
+    opacity: 1; translate: 0 0;
+    transition: display 0.16s, overlay 0.16s, opacity 0.16s ease-out, translate 0.16s ease-out;
+    transition-behavior: allow-discrete;
+  }
+  @starting-style { [popover].pop-menu:popover-open { opacity: 0; translate: 0 -6px; } }
+  [popover].pop-menu:not(:popover-open) { opacity: 0; translate: 0 -6px; }
+  @supports (position-area: block-end) {
+    [popover].pop-menu {
+      inset: auto; margin: 6px 0 0;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { [popover].pop-menu { transition: none; translate: none; } }
+  .sr-only { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; }
+  .skeleton[aria-busy="true"] {
+    --skeleton-tone: color-mix(in oklab, var(--rv-surface) 86%, var(--rv-text));
+    --skeleton-highlight: color-mix(in oklab, var(--rv-surface) 74%, var(--rv-text));
+  }
+  .skeleton[aria-busy="true"] .skel-bar, .skeleton[aria-busy="true"] .skel-kpi {
+    border-radius: 10px;
+    background: linear-gradient(90deg, var(--skeleton-tone) 25%, var(--skeleton-highlight) 50%, var(--skeleton-tone) 75%);
+    background-size: 200% 100%;
+    animation: skel-shimmer 1.4s ease-in-out infinite;
+  }
+  .skeleton[aria-busy="true"] .skel-bar { height: 14px; margin: 10px 0; }
+  .skeleton[aria-busy="true"] .skel-kpi { height: 74px; }
+  @keyframes skel-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton[aria-busy="true"] .skel-bar, .skeleton[aria-busy="true"] .skel-kpi { animation: none; background: var(--skeleton-tone); }
   }
   @media (forced-colors: active) {
     :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
-    .btn, .panel, .chip, .tab { border: 1px solid ButtonBorder; }
+    .btn, .panel, .chip, .tab, [popover].pop-menu { border: 1px solid ButtonBorder; }
     .tab.on, .chip.on, .btn.pri { border: 2px solid Highlight; }
+    .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
+    .skeleton[aria-busy="true"] :is(.skel-bar, .skel-kpi) { forced-color-adjust: none; }
   }
 `;

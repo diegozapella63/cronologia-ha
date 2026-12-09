@@ -295,11 +295,11 @@ export function yieldToMain() {
     : new Promise((r) => setTimeout(r, 0));
 }
 
-/** Transição suave de tela/tema com View Transitions (respeita prefers-reduced-motion). */
-export function withViewTransition(fn) {
+/** Transição suave de tela/tema com View Transitions (com direção opcional, respeitando prefers-reduced-motion). */
+export function withViewTransition(fn, dir = "") {
   if (typeof document !== "undefined" && typeof document.startViewTransition === "function"
       && !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-    return document.startViewTransition(fn);
+    return dir ? document.startViewTransition({ update: fn, types: [dir] }) : document.startViewTransition(fn);
   }
   return fn();
 }

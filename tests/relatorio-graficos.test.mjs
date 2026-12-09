@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "../cronologia/rootfs/app/lib/relatorio.js";
 import { Pdf, wrap, textWidth, glyphChar, isGlyph } from "../cronologia/rootfs/app/lib/pdf.js";
 import { occurrenceKey } from "../cronologia/rootfs/app/lib/kinds.js";
-import { viewOf, pathOf, underMore } from "../frontend/src/routes.js";
+import { viewOf, pathOf, underMore, watchHaPath } from "../frontend/src/routes.js";
 
 test("rangeFromKey calcula períodos padrão e customizados", () => {
   const ref = new Date(2026, 11, 8, 12, 0);
@@ -150,6 +150,23 @@ test("routes.js reconhece /graficos e /relatorio", () => {
   assert.deepEqual(viewOf("/relatorio"), { name: "relatorio" });
   assert.equal(pathOf({ name: "graficos" }), "/graficos");
   assert.equal(pathOf({ name: "relatorio" }), "/relatorio");
+  assert.equal(underMore({ name: "graficos" }), true);
+  assert.equal(underMore({ name: "relatorio" }), true);
+  // watchHaPath com postMessage lançando erro e origem diferente ignorada
+  let listener;
+  const fakeWin = {
+    location: { origin: "http://app.local" },
+    parent: { postMessage() { throw new Error("bloqueado"); } },
+    addEventListener(t, fn) { if (t === "message") listener = fn; },
+    removeEventListener() {},
+  };
+  let seen = null;
+  const stop = watchHaPath((p) => { seen = p; }, fakeWin);
+  listener({ source: fakeWin.parent, origin: "http://outro.local", data: { type: "home-assistant/properties", route: { path: "/mais" } } });
+  assert.equal(seen, null);
+  listener({ source: fakeWin.parent, origin: "http://app.local", data: { type: "home-assistant/properties", route: { path: "/mais/" } } });
+  assert.equal(seen, "/mais");
+  stop();
 });
 
 test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estados e seções", () => {

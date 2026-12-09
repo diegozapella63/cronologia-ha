@@ -263,3 +263,11 @@ it("1.146.0: o Abrir tudo e o Fechar tudo ficam fora do Tab, também o que o app
   const { $ } = app('<button class="dobrar-tudo" tabindex="0"></button><div aria-expanded="true">Um</div><div aria-expanded="true">Dois</div>');
   assert.equal($(".dobrar-tudo").getAttribute("tabindex"), "-1");
 });
+
+it("hidden=until-found: beforematch abre a seção fechada correspondente", () => {
+  const { p, raiz, $, toques } = app(`<div class="panel dobra fechada"><h2 aria-expanded="false">Dados</h2><div hidden="until-found"><p id="alvo">Texto</p></div></div>`);
+  p.evento("beforematch", $("#alvo"));
+  assert.deepEqual(toques, ["Dados"]);
+  raiz.dispatchEvent(new CustomEvent("beforematch"));
+  assert.deepEqual(toques, ["Dados"]);
+});

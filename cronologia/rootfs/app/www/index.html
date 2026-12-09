@@ -41,8 +41,18 @@
           * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent; }
         }
       }
+      @media (min-width: 720px) { html { scrollbar-gutter: stable; } }
       @media (prefers-reduced-motion: no-preference) {
-        ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; }
+        @keyframes vt-slide-to-left { to { transform: translateX(-14%); opacity: 0; } }
+        @keyframes vt-slide-from-right { from { transform: translateX(14%); opacity: 0; } }
+        @keyframes vt-slide-to-right { to { transform: translateX(14%); opacity: 0; } }
+        @keyframes vt-slide-from-left { from { transform: translateX(-14%); opacity: 0; } }
+        ::view-transition-group(root) { animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+        ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
+        html:active-view-transition-type(forward)::view-transition-old(root) { animation-name: vt-slide-to-left; }
+        html:active-view-transition-type(forward)::view-transition-new(root) { animation-name: vt-slide-from-right; }
+        html:active-view-transition-type(backward)::view-transition-old(root) { animation-name: vt-slide-to-right; }
+        html:active-view-transition-type(backward)::view-transition-new(root) { animation-name: vt-slide-from-left; }
       }
       @media (prefers-reduced-motion: reduce) {
         ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
