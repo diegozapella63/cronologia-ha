@@ -143,6 +143,27 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
     startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
   });
   assert.equal(repPer.resumo.total, 3);
+  // multi-página no PDF + score fora do período e múltiplos deméritos
+  const muitos = Array.from({ length: 45 }, (_, i) => ({
+    uid: `m${i}`, start: `2026-12-0${(i % 7) + 1}T${String(8 + (i % 10)).padStart(2, "0")}:00:00-03:00`,
+    summary: `Compromisso ${i}`, location: i % 2 ? "Centro" : "",
+  }));
+  const repBig = cronologiaReportData({
+    calendars: [{ entity_id: "calendar.a", name: "Casa", color: "azul", events: muitos }],
+    score: { entries: [
+      { date: "2026-11-15", by: "Ana", points: 5 },
+      { date: "2026-12-20", by: "Ana", points: 5 },
+      { date: "2026-12-05", by: "Ana", points: -3, title: "Atraso" },
+      { date: "2026-12-06", by: "Ana", points: -1, title: "Atraso" },
+      { date: "2026-12-06", by: "Beto", points: -2, summary: "Esqueceu" },
+      { date: "2026-12-06", by: "Beto", points: 10 },
+    ] },
+    scoreOn: true, startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
+  });
+  assert.equal(repBig.demeritos.length, 2);
+  const pdfBig = cronologiaReportPdf(repBig, { periodLabel: "Semana", calLabel: "Casa", accent: "#4ED3A6" });
+  assert.equal(pdfBig.subarray(0, 5).toString("ascii"), "%PDF-");
+  assert.equal(rangeFromKey().dias, 30);
 });
 
 test("pdf.js cobre glifos, quebra de palavra longa, paths e alinhamentos", () => {

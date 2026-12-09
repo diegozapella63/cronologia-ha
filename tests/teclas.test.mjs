@@ -10,7 +10,7 @@ import { novaPagina } from "./_pagina.mjs";
 
 novaPagina();
 await import("../frontend/src/teclas.js");
-const { tecladoComputador, withScopedTransition, realcarBusca } = window;
+const { tecladoComputador, withScopedTransition, realcarBusca, safeSetHTML, agendarTarefa, aoFimDaRolagem } = window;
 
 const OPCOES = { janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" };
 const VERDE = 'style="background-color: rgb(30, 142, 62)"';
@@ -609,5 +609,81 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
       p.doc.createTreeWalker = origW;
       for (const [k, v] of Object.entries(sv)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
+
+    // safeSetHTML (nativo setHTML, fallback DOMParser + trustedTypes, fallback regex)
+    safeSetHTML(null, "<p>x</p>");
+    let setHtmlArg = "";
+    safeSetHTML({ setHTML(h) { setHtmlArg = h; } }, "<p>ok</p>");
+    assert.equal(setHtmlArg, "<p>ok</p>");
+    const div1 = { innerHTML: "" };
+    safeSetHTML(div1, '<p onclick="evil()">Oi</p><script>x()</script><a href="javascript:alert(1)">link</a>');
+    assert.doesNotMatch(div1.innerHTML, /<script|onclick|javascript:/i);
+    assert.match(div1.innerHTML, /Oi/);
+    p.win.trustedTypes = { createPolicy() { throw new Error("dup"); } };
+    safeSetHTML(div1, null);
+    assert.equal(div1.innerHTML, "");
+    p.win.trustedTypes = { createPolicy: (_n, r) => ({ createHTML: (s) => r.createHTML(s) }) };
+    safeSetHTML(div1, "<b>ok</b>");
+    assert.equal(div1.innerHTML, "<b>ok</b>");
+    safeSetHTML(div1, "<i>cached</i>");
+    assert.equal(div1.innerHTML, "<i>cached</i>");
+    const origDP = globalThis.DOMParser;
+    try {
+      globalThis.DOMParser = class {
+        parseFromString() {
+          const fakeScript = { removed: false, remove() { this.removed = true; } };
+          const fakeLink = {
+            attributes: [{ name: "onclick", value: "x()" }, { name: "href", value: "javascript:void(0)" }, { name: "class", value: "ok" }],
+            removed: [],
+            removeAttribute(n) { this.removed.push(n); },
+          };
+          return {
+            body: {
+              querySelectorAll(sel) { return sel.includes("script") ? [fakeScript] : [fakeLink]; },
+              get innerHTML() { return fakeScript.removed && fakeLink.removed.length === 2 ? "<a class=\"ok\">ok</a>" : "bad"; },
+            },
+          };
+        }
+      };
+      const div2 = { innerHTML: "" };
+      safeSetHTML(div2, "<p>via parser</p>");
+      assert.equal(div2.innerHTML, '<a class="ok">ok</a>');
+    } finally {
+      if (origDP === undefined) delete globalThis.DOMParser; else globalThis.DOMParser = origDP;
+    }
+
+    // agendarTarefa (scheduler.postTask nativo + fallback setTimeout com AbortSignal e erro)
+    const origSched = globalThis.scheduler;
+    try {
+      globalThis.scheduler = { postTask: (fn, opts) => Promise.resolve([fn(), opts]) };
+      const r1 = await agendarTarefa(() => 42, { priority: "user-blocking" });
+      assert.deepEqual(r1, [42, { priority: "user-blocking" }]);
+      const ac0 = new AbortController();
+      const r2 = await agendarTarefa(() => 7, { signal: ac0.signal });
+      assert.equal(r2[0], 7);
+      globalThis.scheduler = undefined;
+      assert.equal(await agendarTarefa(() => 99), 99);
+      const ac = new AbortController();
+      ac.abort(new Error("cancelado"));
+      await assert.rejects(() => agendarTarefa(() => 1, { signal: ac.signal }), /cancelado/);
+      await assert.rejects(() => agendarTarefa(() => { throw new Error("boom"); }), /boom/);
+    } finally {
+      if (origSched === undefined) delete globalThis.scheduler; else globalThis.scheduler = origSched;
+    }
+
+    // aoFimDaRolagem (scrollend nativo + fallback debounced em scroll)
+    assert.equal(typeof aoFimDaRolagem(null, () => {}), "function");
+    let fired = 0;
+    const scEl = p.html('<div id="sc"></div>', raiz);
+    const off1 = aoFimDaRolagem(scEl, () => fired++, 10);
+    p.evento("scroll", scEl);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(fired, 1);
+    off1();
+    p.win.onscrollend = null;
+    const off2 = aoFimDaRolagem(scEl, () => fired++);
+    p.evento("scrollend", scEl);
+    assert.equal(fired, 2);
+    off2();
   });
 });

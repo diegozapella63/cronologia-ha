@@ -861,7 +861,7 @@ const SEC_HEADERS = {
   "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
   "Cross-Origin-Resource-Policy": "same-origin",
 };
-const HTML_CSP = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'";
+const HTML_CSP = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'";
 const acceptsGzip = (req) => /\bgzip\b/i.test(req.headers["accept-encoding"] || "");
 
 function sendJson(res, status, obj) {

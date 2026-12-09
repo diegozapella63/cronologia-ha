@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.176.7
+
+- Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.
+- Adiciona agendamento por prioridade (scheduler.postTask), scrollend, field-sizing: content em textareas, erros inline e cobertura extra no relatório.
+
 ## 1.176.6
 
 - Sincroniza aria-invalid, aria-describedby e região aria-live com :user-invalid em formulários.

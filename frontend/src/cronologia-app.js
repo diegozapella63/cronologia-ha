@@ -684,7 +684,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._mosaicoDepois(); // 1.155.0: o mosaico do Agora (só no computador) e a seta de cada cartão (_setas)
     this._buscaConfig();
     this._buscaRecompensas(); // 1.159.0
-    realcarBusca(this.renderRoot, this._query || Object.values(this._busca || {}).find((v) => String(v || "").trim()) || "");
+    realcarBusca(this.renderRoot, this._query || "");
     this._overSync();
     this.toggleAttribute("full", this._fullOn());
     this.toggleAttribute("janela", !!this._janela);

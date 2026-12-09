@@ -4244,6 +4244,9 @@ export const extraStyles = css`
   .g-svg, .g-bars, .chart-svg { content-visibility: auto; contain-intrinsic-size: auto none auto 220px; }
   [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
   .page > .panel, .g-panel { view-transition-scope: all; }
+  .erro-campo { display: none; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--rv-danger, #e5484d); }
+  .erro-campo::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--rv-danger, #e5484d); color: #fff; font-weight: 700; font-size: 11px; flex: none; }
+  :is(input, select, textarea):user-invalid ~ .erro-campo { display: flex; }
   @media (prefers-reduced-motion: no-preference) {
     @supports ((animation-timeline: view()) and (animation-range: entry)) {
       @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
