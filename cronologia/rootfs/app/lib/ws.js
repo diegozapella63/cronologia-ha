@@ -32,14 +32,23 @@ export class WsConnection extends EventEmitter {
     this.fragments = [];
     this.fragmentSize = 0;
     this.closed = false;
+    this.missed = 0;
     socket.setNoDelay(true);
     socket.setKeepAlive(true, 30000);
     socket.on("data", (chunk) => this._onData(chunk));
     socket.on("close", () => this._finish());
     socket.on("error", () => this._finish());
     if (this.buffer.length) setImmediate(() => this._onData(Buffer.alloc(0)));
-    // Keep idle proxies (ingress) from dropping the connection.
-    this.heartbeat = setInterval(() => this._frame(0x9, Buffer.alloc(0)), 25000);
+    // Keep idle proxies (ingress) from dropping the connection and reap zombie sockets after 3 missed pongs (~75s).
+    this.heartbeat = setInterval(() => {
+      if (++this.missed > 3) {
+        if (this.socket.destroy) this.socket.destroy();
+        else this.socket.end();
+        this._finish();
+        return;
+      }
+      this._frame(0x9, Buffer.alloc(0));
+    }, 25000);
   }
 
   _finish() {
@@ -91,6 +100,7 @@ export class WsConnection extends EventEmitter {
       this._finish();
       return;
     }
+    this.missed = 0;
     if (opcode === 0x9) return this._frame(0xa, payload);
     if (opcode === 0xa) return;
     if (opcode === 0x1 || opcode === 0x2 || opcode === 0x0) {
