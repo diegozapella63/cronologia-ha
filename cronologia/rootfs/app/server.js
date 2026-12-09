@@ -862,7 +862,7 @@ const SEC_HEADERS = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 const HTML_CSP = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'";
-const acceptsGzip = (req) => /\bgzip\b/i.test(String((req && req.headers && req.headers["accept-encoding"]) || ""));
+const acceptsGzip = (req) => /\bgzip\b/i.test(req.headers["accept-encoding"] || "");
 
 function sendJson(res, status, obj) {
   let body = Buffer.from(JSON.stringify(obj));

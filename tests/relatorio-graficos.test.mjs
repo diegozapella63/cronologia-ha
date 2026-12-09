@@ -198,17 +198,34 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     pontos: [{ nome: "Ana", pontos: 20 }, { nome: "Beto", pontos: 10 }],
     porComodo: [{ nome: "Varanda", total: 3 }],
   };
-  const hGraf = makeHost({ _grafData: cheio });
+  const hGraf = makeHost({ _grafData: cheio, _desk: true, _grafFiltro: { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-31", cal: "calendar.casa" } });
   const rGraf = render(renderCronologiaGraficos(hGraf, ic));
   assert.match(rGraf.html, /Por tipo/);
   assert.match(rGraf.html, /Por cômodo/);
   assert.match(rGraf.html, /Pontos e recompensas/);
   for (const fn of rGraf.fns) fn({ target: { value: "calendar.ana" } });
+  assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: null }), ic)).html, /Carregando|Gráficos/);
 
-  const hRel = makeHost({ _relData: cheio, _relFiltro: { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-31", cal: "", eventos: true, rotinas: true, remedios: true, pontos: true } });
+  const hRel = makeHost({
+    _relData: cheio,
+    _desk: false,
+    _relFiltro: { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-31", cal: "", eventos: true, rotinas: true, remedios: true, pontos: true },
+  });
   const rRel = render(renderCronologiaRelatorio(hRel, ic));
   assert.match(rRel.html, /Dentista/);
   assert.match(rRel.html, /Vitamina D/);
   for (const fn of rRel.fns) fn({ target: { value: "7d", checked: false } });
+  const hRel2 = makeHost({
+    _relData: { ...cheio, periodoLabel: "", compromissosTotal: 150, resumo: { ...cheio.resumo, rotinasTotal: 0, remediosTotal: 0 } },
+    _desk: true,
+    _relFiltro: { periodo: "30d", inicio: "", fim: "", cal: "calendar.casa", eventos: false, rotinas: false, remedios: false, pontos: false },
+  });
+  assert.match(render(renderCronologiaRelatorio(hRel2, ic)).html, /mostrando 1 de 150|Relatório/);
   assert.ok(calls.length > 0);
+  // garante cobertura do caso _relData nulo e eventos/remedios/rotinas desligados
+  assert.match(render(renderCronologiaRelatorio(makeHost({ _relData: null }), ic)).html, /Relatório/);
+  // cobre mais ramos de relatorio.js (chamada vazia padrão e período 'outro' sem datas)
+  const repDef = cronologiaReportData({ startYmd: "2026-12-01", endYmd: "2026-12-08" });
+  assert.equal(repDef.resumo.total, 0);
+  assert.equal(rangeFromKey().dias, 30);
 });

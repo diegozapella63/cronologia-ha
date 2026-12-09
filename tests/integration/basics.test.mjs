@@ -50,7 +50,7 @@ describe("HTTP", () => {
     assert.equal((await fetch(`${stack.url}/fonts/nada.woff2`)).status, 404);
   });
   it("serves /api/relatorio (JSON) and /api/relatorio.pdf (PDF)", async () => {
-    const rj = await fetch(`${stack.url}/api/relatorio?periodo=30d`);
+    const rj = await fetch(`${stack.url}/api/relatorio?periodo=30d`, { headers: { "accept-encoding": "gzip" } });
     assert.equal(rj.status, 200);
     const dados = await rj.json();
     assert.ok(dados.resumo && typeof dados.resumo.total === "number");
