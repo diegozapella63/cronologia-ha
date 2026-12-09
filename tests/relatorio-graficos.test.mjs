@@ -4,7 +4,6 @@ import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "../cron
 import { Pdf, wrap, textWidth, glyphChar, isGlyph } from "../cronologia/rootfs/app/lib/pdf.js";
 import { occurrenceKey } from "../cronologia/rootfs/app/lib/kinds.js";
 import { viewOf, pathOf, underMore, watchHaPath } from "../frontend/src/routes.js";
-import { CronologiaApi } from "../frontend/src/api.js";
 
 test("rangeFromKey calcula períodos padrão e customizados", () => {
   const ref = new Date(2026, 11, 8, 12, 0);
@@ -315,12 +314,15 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.equal(repSemInc.periodo.startBr, "invalido");
 });
 
-test("CronologiaApi.reportData e reportPdfUrl montam URLs e tratam respostas e erros", async () => {
+test("Api.reportData e reportPdfUrl montam URLs e tratam respostas e erros", async () => {
+  const prevWin = globalThis.window;
   const prevFetch = globalThis.fetch;
   const prevLoc = globalThis.location;
-  const api = new CronologiaApi();
   try {
     globalThis.location = { href: "http://casa.local/app/" };
+    if (!globalThis.window) globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), location: globalThis.location };
+    const { Api } = await import("../frontend/src/api.js");
+    const api = new Api();
     assert.equal(api.reportPdfUrl(), "http://casa.local/app/api/relatorio.pdf");
     assert.equal(api.reportPdfUrl("periodo=7d"), "http://casa.local/app/api/relatorio.pdf?periodo=7d");
     globalThis.fetch = async (u) => ({ ok: true, status: 200, json: async () => ({ url: String(u) }) });
@@ -333,5 +335,6 @@ test("CronologiaApi.reportData e reportPdfUrl montam URLs e tratam respostas e e
   } finally {
     globalThis.fetch = prevFetch;
     if (prevLoc === undefined) delete globalThis.location; else globalThis.location = prevLoc;
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
   }
 });
