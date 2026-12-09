@@ -64,7 +64,33 @@ describe("1.151.0: the tela and the novos of the correria.json", () => {
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("x-frame-options"), null);
     assert.match(String(res.headers.get("content-security-policy") || ""), /frame-ancestors 'self'/);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("referrer-policy"), "same-origin");
+    assert.equal(res.headers.get("cross-origin-resource-policy"), "same-origin");
+    assert.match(String(res.headers.get("permissions-policy") || ""), /camera=\(self\)/);
     assert.ok((await res.text()).includes('src="./cronologia.js"'), "the page of the app (the window is drawn by it)");
+  });
+
+  it("1.176.3: /api/relatorio, /api/relatorio.pdf e estáticos com gzip/ETag respondem com segurança", async () => {
+    const r1 = await fetch(`${stack.url}/api/relatorio?periodo=30d`, { headers: { "accept-encoding": "gzip" } });
+    assert.equal(r1.status, 200);
+    const j1 = await r1.json();
+    assert.ok(j1 && j1.resumo && typeof j1.resumo.total === "number");
+    const r2 = await fetch(`${stack.url}/api/relatorio?periodo=outro&inicio=2026-12-01&fim=2026-12-08&cal=calendar.nao_ha&eventos=0&rotinas=0&remedios=0&pontos=0`);
+    assert.equal(r2.status, 200);
+    const p1 = await fetch(`${stack.url}/api/relatorio.pdf?periodo=30d&cor=%2362B5FF`);
+    assert.equal(p1.status, 200);
+    const pdf1 = Buffer.from(await p1.arrayBuffer());
+    assert.equal(pdf1.subarray(0, 5).toString("ascii"), "%PDF-");
+    const p2 = await fetch(`${stack.url}/api/relatorio.pdf?cal=calendar.nao_ha`);
+    assert.equal(p2.status, 200);
+    const js = await fetch(`${stack.url}/cronologia.js`, { headers: { "accept-encoding": "gzip" } });
+    assert.equal(js.status, 200);
+    const etag = js.headers.get("etag");
+    if (etag) {
+      const r304 = await fetch(`${stack.url}/cronologia.js`, { headers: { "if-none-match": etag } });
+      assert.equal(r304.status, 304);
+    }
   });
 
   it("the ResolvIA off: no list of tasks, no Tarefa; on again, it comes back", async () => {
