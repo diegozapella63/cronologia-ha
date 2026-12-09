@@ -303,3 +303,29 @@ export function withViewTransition(fn, dir = "") {
   }
   return fn();
 }
+
+/** Compara origens de forma segura usando a API Origin (com fallback em URL que recusa origens opacas "null"). */
+export function isSameOrigin(candidate, ref = typeof location !== "undefined" ? location.href : "") {
+  try {
+    if (typeof Origin !== "undefined" && typeof Origin.from === "function") {
+      const a = candidate && typeof candidate === "object" && "origin" in candidate ? Origin.from(candidate.origin) : Origin.from(candidate);
+      return a.isSameOrigin(Origin.from(ref));
+    }
+    const raw = typeof candidate === "string" ? candidate : (candidate && (candidate.origin || candidate.href)) || "";
+    const u1 = new URL(raw);
+    const u2 = new URL(ref);
+    return u1.origin !== "null" && u1.origin === u2.origin;
+  } catch {
+    return false;
+  }
+}
+
+/** Formata durações em pt-BR via Intl.DurationFormat (com fallback simples). */
+export function formatDurationPt(parts = {}, style = "long") {
+  if (!parts || !Object.values(parts).some((v) => Number(v) > 0)) return "";
+  if (typeof Intl !== "undefined" && typeof Intl.DurationFormat === "function") {
+    return new Intl.DurationFormat("pt-BR", { style }).format(parts);
+  }
+  const nomes = [["years", "ano", "anos"], ["months", "mês", "meses"], ["weeks", "semana", "semanas"], ["days", "dia", "dias"], ["hours", "hora", "horas"], ["minutes", "minuto", "minutos"]];
+  return nomes.filter(([k]) => Number(parts[k]) > 0).map(([k, s, p]) => `${parts[k]} ${Number(parts[k]) === 1 ? s : p}`).join(", ");
+}

@@ -311,4 +311,34 @@ describe("util: yieldToMain e withViewTransition", () => {
       if (prevMm === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMm;
     }
   });
+  it("isSameOrigin valida via URL/Origin e recusa origens opacas ou inválidas", () => {
+    assert.equal(U.isSameOrigin("https://casa.local:443/x", "https://casa.local/y"), true);
+    assert.equal(U.isSameOrigin({ origin: "https://casa.local" }, "https://casa.local/"), true);
+    assert.equal(U.isSameOrigin({ href: "https://casa.local/a" }, "https://casa.local/b"), true);
+    assert.equal(U.isSameOrigin("https://outro.local", "https://casa.local"), false);
+    assert.equal(U.isSameOrigin("null", "https://casa.local"), false);
+    assert.equal(U.isSameOrigin("data:text/html,hi", "data:text/html,hi"), false);
+    assert.equal(U.isSameOrigin(null, "https://casa.local"), false);
+    const prevOrig = globalThis.Origin;
+    try {
+      globalThis.Origin = { from: (v) => ({ v, isSameOrigin: (o) => o.v === v }) };
+      assert.equal(U.isSameOrigin("https://casa.local", "https://casa.local"), true);
+      assert.equal(U.isSameOrigin({ origin: "https://casa.local" }, "https://casa.local"), true);
+      assert.equal(U.isSameOrigin("https://a.local", "https://b.local"), false);
+    } finally {
+      if (prevOrig === undefined) delete globalThis.Origin; else globalThis.Origin = prevOrig;
+    }
+  });
+  it("formatDurationPt usa Intl.DurationFormat e tem fallback em pt-BR", () => {
+    assert.match(U.formatDurationPt({ days: 2, hours: 1 }), /2 dias/);
+    assert.equal(U.formatDurationPt(), "");
+    const prevDF = Intl.DurationFormat;
+    try {
+      Intl.DurationFormat = undefined;
+      assert.equal(U.formatDurationPt({ days: 1, hours: 2 }), "1 dia, 2 horas");
+      assert.equal(U.formatDurationPt({}), "");
+    } finally {
+      Intl.DurationFormat = prevDF;
+    }
+  });
 });
