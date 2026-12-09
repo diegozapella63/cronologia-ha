@@ -38,7 +38,7 @@ async def main():
         await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1500)
         a = pg.locator("cronologia-app"); side = a.locator("aside.side")
         check(await side.is_visible() and not await a.locator("nav .tabs").is_visible(), "1200 px: sidebar, no bottom tabs")
-        check([t.strip().split("\n")[0] for t in await side.locator(".side-link").all_inner_texts()] == ["Agora", "Calendário", "Rotinas", "Recompensas", "Mais"], "the sections (no Buscar; Rotinas beside Recompensas)")
+        check([t.strip().split("\n")[0] for t in await side.locator(".side-link").all_inner_texts()] == ["Agora", "Calendário", "Rotinas", "Recompensas", "Gráficos", "Relatório", "Mais"], "the sections (no Buscar; Rotinas beside Recompensas)")
         check(await side.locator(".side-link[aria-current='page']").inner_text() == "Agora", "Agora is the current one")
         box = await side.bounding_box(); main = await a.locator("main").bounding_box()
         check(box["x"] == 0 and abs(box["width"] - 272) < 2 and main["x"] >= 271, f"sidebar on the left, the page beside it ({box['width']}, {main['x']})")

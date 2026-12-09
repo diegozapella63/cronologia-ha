@@ -8,11 +8,11 @@ from stack_lib import Stack, URL, SP, check, wait_for, summary
 from mais_lib import open_more
 from playwright.async_api import async_playwright
 
-ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas", "Pontos e deméritos"), ("avisos", "Pessoas e férias"), ("config", "Configurações"), ("sobre", "Sobre")]
+ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas", "Pontos e deméritos"), ("avisos", "Pessoas e férias"), ("graficos", "Gráficos"), ("relatorio", "Relatório"), ("config", "Configurações"), ("sobre", "Sobre")]
 # 1.64.0: the four tabs of every app of the family (Recompensas became a row of Mais)
 TABS = [("integracoes", "Integrações", "/config"), ("dados", "Dados", "/config/dados"), ("aparencia", "Aparência", "/config/aparencia"), ("opcoes", "Opções", "/config/opcoes")]
 # what each screen has (an element only that screen shows)
-MARK = {"calendarios": ".cal-row", "rotinas": ".cat-sec", "avisos": "#pessoas", "ferias": "#ferias", "config": "#leitura-ia", "sobre": ".about-hero",
+MARK = {"calendarios": ".cal-row", "rotinas": ".cat-sec", "avisos": "#pessoas", "ferias": "#ferias", "graficos": "#cg-filtros", "relatorio": ".rep-tools", "config": "#leitura-ia", "sobre": ".about-hero",
         "integracoes": "#leitura-ia", "recompensas": "#demeritos-ajustes", "dados": "#dados", "aparencia": ".seg.themes", "opcoes": ".week-seg"}
 
 async def main():
@@ -53,13 +53,14 @@ async def main():
                 await a.locator(f'.menu-row[data-k="{k}"]').click(); await pg.wait_for_timeout(600)
                 v = await view()
                 s = await state()
-                check(v["name"] == "more" and (v["tab"] == k or (k == "config" and v == {"name": "more", "tab": "integracoes", "config": True})) and s.get("rvUp") is True and s.get("rvDepth") == 2, f"{name}: its own screen, opened from the menu ({v}, {s})")
+                check(((v["name"] == "more" and (v["tab"] == k or (k == "config" and v == {"name": "more", "tab": "integracoes", "config": True}))) or (k in ("graficos", "relatorio") and v == {"name": k})) and s.get("rvUp") is True and s.get("rvDepth") == 2, f"{name}: its own screen, opened from the menu ({v}, {s})")
                 check(await title() == name and (await a.locator(".uplink").inner_text()).strip() == "Mais", f"{name}: title and ‹ Mais")
                 check(await a.locator(MARK[k]).count() >= 1, f"{name}: shows {MARK[k]}")
                 if k == "calendarios":  # 1.123.1: the row opens the calendar and has the switch: the standing line between them
                     sep = await a.locator(".cal-row .abre-sep").first.evaluate("(e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }")
                     check(sep == [1, 32], f"{name}: the line before the switch ({sep})")
-                check("on" in (await lit()).split(), f"{name}: Mais stays lit")
+                if k not in ("graficos", "relatorio"):
+                    check("on" in (await lit()).split(), f"{name}: Mais stays lit")
                 check(await a.locator(".menu-list").count() == 0, f"{name}: the menu is gone")
                 await pg.screenshot(path=f"{SP}/shots/crmenu-{k}-dark.png")
                 if i % 2 == 0:

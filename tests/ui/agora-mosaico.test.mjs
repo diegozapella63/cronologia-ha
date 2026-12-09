@@ -421,7 +421,7 @@ describe("1.159.0: a barra lateral", () => {
     const v = app._renderSide({ name: "now" });
     const h = render(v).html;
     assert.doesNotMatch(h, /Buscar|side-h|Remédios|Compromissos|side-busca/);
-    assert.deepEqual([...h.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map((m) => m[1]).filter((x) => !/^\d|^IA$/.test(x)), ["Agora", "Calendário", "Rotinas", "Recompensas", "Mais"]);
+    assert.deepEqual([...h.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map((m) => m[1]).filter((x) => !/^\d|^IA$/.test(x)), ["Agora", "Calendário", "Rotinas", "Recompensas", "Gráficos", "Relatório", "Mais"]);
     assert.match(h, /class="sm-day  [^"]*all-done" aria-label="Terça, 1 de dezembro: 1 evento, tudo feito"/);
     assert.match(h, /class="sm-day  [^"]*left" aria-label="Ontem: 1 evento, algo ficou para trás"/);
     assert.match(h, /class="sm-day[^"]* away [^"]*" aria-label="Quarta, 9 de dezembro \(férias\): 1 evento"/);

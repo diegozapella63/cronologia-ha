@@ -63,9 +63,73 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
   assert.equal(pdf.subarray(0, 5).toString("ascii"), "%PDF-");
 });
 
+import { render } from "./_lit.mjs";
+import { renderCronologiaGraficos, renderCronologiaRelatorio } from "../frontend/src/graficos-relatorio.js";
+
 test("routes.js reconhece /graficos e /relatorio", () => {
   assert.deepEqual(viewOf("/graficos"), { name: "graficos" });
   assert.deepEqual(viewOf("/relatorio"), { name: "relatorio" });
   assert.equal(pathOf({ name: "graficos" }), "/graficos");
   assert.equal(pathOf({ name: "relatorio" }), "/relatorio");
+});
+
+test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estados e seções", () => {
+  const ic = (name) => `<i data-ic="${name}"></i>`;
+  const calls = [];
+  const makeHost = (extra = {}) => ({
+    _desk: false,
+    _cals: () => [{ id: "calendar.casa", name: "Casa" }, { id: "calendar.ana", name: "Ana" }],
+    _secHead: (i, t, sub = "") => `<h3>${i}:${t}:${sub}</h3>`,
+    _renderHead: (t) => `<h1>${t}</h1>`,
+    _loadGrafRel: (k, f) => calls.push([k, f]),
+    _relQuery: () => "periodo=mes",
+    requestUpdate: () => calls.push("upd"),
+    api: { reportPdfUrl: (qs) => `/api/relatorio.pdf?${qs}` },
+    ...extra,
+  });
+
+  // erro e carregando
+  assert.match(render(renderCronologiaGraficos(makeHost({ _grafErr: "Falha" }), ic)).html, /Falha/);
+  assert.match(render(renderCronologiaGraficos(makeHost({ _grafBusy: true }), ic)).html, /Carregando/);
+  assert.match(render(renderCronologiaRelatorio(makeHost({ _relErr: "Erro rel" }), ic)).html, /Erro rel/);
+  assert.match(render(renderCronologiaRelatorio(makeHost({ _relBusy: true }), ic)).html, /Montando/);
+
+  // dados vazios
+  const vazio = {
+    periodo: { startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
+    resumo: { total: 0, mediaDia: 0, eventos: 0, rotinasTotal: 0, rotinasFeitas: 0, rotinasPct: 0, remediosTotal: 0, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
+    porTipo: [], porCal: [], porDiaSemana: [{ label: "Seg", total: 0 }], porPeriodo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
+  };
+  assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: vazio }), ic)).html, /Nada registrado/);
+  assert.match(render(renderCronologiaRelatorio(makeHost({ _relData: vazio }), ic)).html, /CorrerIA Code/);
+
+  // dados completos com 2+ itens por grupo para exercitar gSplit, gRow e listas
+  const cheio = {
+    periodoLabel: "Dezembro 2026",
+    periodo: { startBr: "01/12/2026", endBr: "31/12/2026", dias: 31 },
+    resumo: { total: 12, mediaDia: 0.4, eventos: 4, rotinasTotal: 4, rotinasFeitas: 3, rotinasPct: 75, remediosTotal: 4, remediosTomados: 4, remediosPct: 100, pontosTotal: 30 },
+    porTipo: [{ id: "evento", label: "Compromissos", total: 4, color: "#62B5FF" }, { id: "rotina", label: "Rotinas", total: 8, color: "#4ED3A6" }],
+    porCal: [{ nome: "Casa", total: 7, cor: "#62B5FF" }, { nome: "Ana", total: 5, cor: "#FF5A4F" }],
+    porDiaSemana: [{ label: "Seg", total: 6 }, { label: "Ter", total: 0 }],
+    porPeriodo: [{ id: "manha", label: "Manhã", total: 6 }, { id: "noite", label: "Noite", total: 6 }],
+    remedios: [{ nome: "Vitamina D", quem: "Ana", dose: "1 gota", horarios: ["08:00"], tomadas: 4, previstas: 4, pct: 100 }, { nome: "Ferro", quem: "", dose: "1 comp", horarios: ["20:00"], tomadas: 1, previstas: 4, pct: 25 }],
+    rotinas: [{ nome: "Lavar", tipo: "rotina", quem: "Beto", comodos: ["Varanda"], feitas: 2, previstas: 2, pct: 100 }, { nome: "Filtro", tipo: "manutencao", quem: "", comodos: [], feitas: 1, previstas: 2, pct: 50 }],
+    compromissos: [{ resumo: "Dentista", calendario: "Casa", local: "Centro", dataBr: "07/12/2026", hora: "15:00" }],
+    compromissosTotal: 1,
+    pontos: [{ nome: "Ana", pontos: 20 }, { nome: "Beto", pontos: 10 }],
+    porComodo: [{ nome: "Varanda", total: 3 }],
+  };
+  const hGraf = makeHost({ _grafData: cheio });
+  const rGraf = render(renderCronologiaGraficos(hGraf, ic));
+  assert.match(rGraf.html, /Por tipo/);
+  assert.match(rGraf.html, /Por cômodo/);
+  assert.match(rGraf.html, /Pontos e recompensas/);
+  for (const fn of rGraf.fns) fn({ target: { value: "calendar.ana" } });
+
+  const hRel = makeHost({ _relData: cheio, _relFiltro: { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-31", cal: "", eventos: true, rotinas: true, remedios: true, pontos: true } });
+  const rRel = render(renderCronologiaRelatorio(hRel, ic));
+  assert.match(rRel.html, /Dentista/);
+  assert.match(rRel.html, /Vitamina D/);
+  for (const fn of rRel.fns) fn({ target: { value: "7d", checked: false } });
+  assert.ok(calls.length > 0);
 });
