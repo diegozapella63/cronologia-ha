@@ -140,13 +140,15 @@ describe("1.109.1: the rest of the address the Home Assistant panel passes by me
   };
   it("each new rest once, only from the page around; stops when asked", () => {
     const w = fakeWin(), got = [];
+    w.location = { origin: "http://ha.local" };
     const stop = watchHaPath((p) => got.push(p), w);
     assert.deepEqual(w.parent.posted, [{ type: "home-assistant/subscribe-properties" }]);
-    const msg = (path, source = w.parent) => w.on({ source, data: { type: "home-assistant/properties", route: { path } } });
+    const msg = (path, source = w.parent, origin = "http://ha.local") => w.on({ source, origin, data: { type: "home-assistant/properties", route: { path } } });
     msg("");
     msg("/mais/rotinas");
     msg("/mais/rotinas/");
     msg("/outra", {});
+    msg("/ignorado", w.parent, "https://evil.example");
     w.on({ source: w.parent, data: { type: "other" } });
     assert.deepEqual(got, ["/mais/rotinas"]);
     stop();

@@ -145,8 +145,8 @@ async def main():
             side = a.locator(".side-link", has_text="Mais")
             check(await side.locator("svg circle").count() == 3, "sidebar: Mais with the three dots")
             await side.click(); await pg.wait_for_timeout(500)
-            # 1.159.0: as Rotinas ficam na barra lateral, e o Mais não repete o que está nela
-            check(await side.get_attribute("aria-current") == "page" and await a.locator(".menu-row").count() == len(ROWS) - 1 and await a.locator(".menu-row", has_text="Rotinas").count() == 0, "sidebar: Mais lit, the menu")
+            # 1.159.0 / 1.176.0: Rotinas, Gráficos e Relatório ficam na barra lateral, e o Mais não repete o que está nela
+            check(await side.get_attribute("aria-current") == "page" and await a.locator(".menu-row").count() == len(ROWS) - 3 and await a.locator(".menu-row", has_text="Rotinas").count() == 0, "sidebar: Mais lit, the menu")
             await pg.screenshot(path=f"{SP}/shots/crmenu-desk-menu.png")
             await a.locator('.menu-row[data-k="config"]').click(); await pg.wait_for_timeout(500)
             check(await side.get_attribute("aria-current") == "page" and await a.locator(".uplink").is_visible() and await a.locator(".more-tabs .i").first.is_visible(), "sidebar: Mais lit on Configurações, ‹ Mais and the tab icons shown")

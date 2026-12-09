@@ -11,6 +11,7 @@ import { NextSensor } from "./lib/proximo.js";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { acceptUpgrade } from "./lib/ws.js";
 import { HAClient } from "./lib/ha.js";
@@ -854,9 +855,25 @@ function allowed(req) {
   return INGRESS_IPS.has(ip);
 }
 
+const SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
+  "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
+const HTML_CSP = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'";
+const acceptsGzip = (req) => /\bgzip\b/i.test(String((req && req.headers && req.headers["accept-encoding"]) || ""));
+
 function sendJson(res, status, obj) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-  res.end(JSON.stringify(obj));
+  let body = Buffer.from(JSON.stringify(obj));
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SEC_HEADERS };
+  if (body.length >= 1024 && acceptsGzip(res.req)) {
+    body = zlib.gzipSync(body);
+    headers["Content-Encoding"] = "gzip";
+    headers.Vary = "Accept-Encoding";
+  }
+  res.writeHead(status, { ...headers, "Content-Length": body.length });
+  res.end(body);
 }
 
 /**
@@ -1166,10 +1183,21 @@ const server = http.createServer((req, res) => {
       "Content-Type": file[1],
       "Cache-Control": file[2] ? "public, max-age=604800" : "no-cache",
       ETag: etag,
-      "X-Content-Type-Options": "nosniff",
+      ...SEC_HEADERS,
+      ...(file[1].startsWith("text/html") ? { "Content-Security-Policy": HTML_CSP } : {}),
     };
     if (req.headers["if-none-match"] === etag) {
       res.writeHead(304, headers).end();
+      return;
+    }
+    const zip = st.size >= 1024 && acceptsGzip(req) && /^(text\/|application\/javascript|image\/svg\+xml)/.test(file[1]);
+    if (zip) {
+      fs.readFile(full, (rerr, buf) => {
+        if (rerr) return res.writeHead(404).end("Not found");
+        const gz = zlib.gzipSync(buf);
+        res.writeHead(200, { ...headers, "Content-Encoding": "gzip", Vary: "Accept-Encoding", "Content-Length": gz.length });
+        res.end(req.method === "HEAD" ? undefined : gz);
+      });
       return;
     }
     res.writeHead(200, { ...headers, "Content-Length": st.size });

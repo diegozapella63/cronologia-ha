@@ -90,22 +90,56 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
   // PDF vazio e sem cor válida
   const pdfVazio = cronologiaReportPdf(repCal, { accent: "invalida" });
   assert.equal(pdfVazio.subarray(0, 5).toString("ascii"), "%PDF-");
+
+  // casos de borda: datas fora do período/inválidas, conta, sem título, empates, sem sub-linhas
+  const evBad = { uid: "bad", start: "invalida", summary: "Ignorado" };
+  const evAntes = { uid: "ant", start: "2026-11-01T10:00:00-03:00", summary: "Antes" };
+  const evDepois = { uid: "dep", start: "2026-12-25T10:00:00-03:00", summary: "Depois" };
+  const evConta = { uid: "ct", start: "2026-12-06T12:00:00-03:00", summary: "Luz", description: "#conta" };
+  const evSemTit = { uid: "st", start: "2026-12-06T09:00:00-03:00", summary: "" };
+  const evMedOk = { uid: "mok", start: "2026-12-06T09:00:00-03:00", summary: "", description: "#remédio" };
+  const evMedOk2 = { uid: "mok2", start: "2026-12-06T09:00:00-03:00", summary: "Zinco", description: "#remédio" };
+  const evRot2 = { uid: "r2", start: "2026-12-06", summary: "", description: "#rotina" };
+  const evRot3 = { uid: "r3", start: "2026-12-06", summary: "Arrumar", description: "#rotina\nCômodo: Sala" };
+  const repEdge = cronologiaReportData({
+    calendars: [
+      { entity_id: "calendar.a", name: "", color: "", events: [evBad, evAntes, evDepois, evConta, evSemTit, evMedOk, evMedOk2, evRot2, evRot3] },
+      { entity_id: "calendar.b", name: "B", color: "rosa", events: [{ uid: "b1", start: "2026-12-06T09:00:00-03:00", summary: "B" }] },
+    ],
+    checks: { [occurrenceKey("calendar.a", evMedOk)]: { at: 1 }, [occurrenceKey("calendar.a", evMedOk2)]: { at: 1 } },
+    score: { entries: [{ date: "2026-12-06", points: 0 }, { date: "2026-12-06", by: "Ana", points: -2 }] },
+    scoreOn: true, startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
+  });
+  const pdfEdge = cronologiaReportPdf(repEdge, { calLabel: "Casa" });
+  assert.equal(pdfEdge.subarray(0, 5).toString("ascii"), "%PDF-");
 });
 
 test("pdf.js cobre glifos, quebra de palavra longa, paths e alinhamentos", () => {
   const g = glyphChar(0);
+  const g2 = glyphChar(1);
   assert.equal(isGlyph(g), true);
+  assert.deepEqual(wrap("", 40, 10), [""]);
   assert.ok(wrap("Supercalifragilisticexpialidocious palavra normal", 40, 10, true).length >= 2);
   assert.ok(textWidth(`A${g}€—🚀`, 10, false, 1) > 0);
+  assert.equal(textWidth(null, 10), 0);
   const p = new Pdf({ title: "Teste", producer: "CronologIA" });
   p.setGlyph("A", { w: 1, h: 1, rgba: Buffer.alloc(4) }); // inválido, ignora
   p.setGlyph(g, { w: 2, h: 2, rgba: Buffer.alloc(16, 200) });
-  p.text(100, 50, `Oi ${g} mundo`, { size: 12, align: "center", spacing: 0.5 });
+  p.text(100, 50, `Oi ${g}${g2} mundo (ok)\\x`, { size: 12, align: "center", spacing: 0.5 });
   p.text(200, 70, "Direita", { align: "right", bold: true });
+  p.text(10, 90, null);
+  p.line(0, 0, 10, 10);
   p.rect(10, 10, 20, 20, { stroke: "#112233" });
+  p.rect(10, 40, 20, 20, { fill: "#112233" });
+  p.rect(10, 70, 20, 20, { fill: "#112233", stroke: "#000000", r: 4 });
   p.path([[10, 10], [30, 10], [20, 30]], { fill: "#ff0000", stroke: "#000000", close: true, round: true });
+  p.path([[10, 10], [30, 10]], { fill: "#ff0000" });
+  p.path([[10, 10], [30, 10]], { stroke: "#000000" });
   const buf = p.build();
   assert.equal(buf.subarray(0, 5).toString("ascii"), "%PDF-");
+  const p2 = new Pdf();
+  p2.text(10, 10, "ok", { color: "invalida" });
+  assert.equal(p2.build().subarray(0, 5).toString("ascii"), "%PDF-");
 });
 
 import { render } from "./_lit.mjs";

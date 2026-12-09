@@ -4175,4 +4175,20 @@ export const extraStyles = css`
     border-radius: 3px;
     background: var(--rv-surface-2);
   }
+  :host {
+    interpolate-size: allow-keywords;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    details::details-content { transition: block-size .2s ease, content-visibility .2s allow-discrete; overflow-y: clip; }
+    details:not([open])::details-content { block-size: 0; }
+    details[open]::details-content { block-size: auto; }
+  }
+  :is(input, textarea, select):user-invalid {
+    border-color: var(--rv-danger, #e5484d);
+  }
+  @media (forced-colors: active) {
+    :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+    .btn, .panel, .chip, .tab { border: 1px solid ButtonBorder; }
+    .tab.on, .chip.on, .btn.pri { border: 2px solid Highlight; }
+  }
 `;

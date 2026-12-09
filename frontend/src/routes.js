@@ -136,7 +136,7 @@ export function watchHaPath(onPath, win = typeof window === "undefined" ? null :
   if (!win || !win.parent || win.parent === win) return () => {};
   let seen = null;
   const on = (e) => {
-    if (e.source !== win.parent || !e.data || e.data.type !== "home-assistant/properties") return;
+    if (e.source !== win.parent || (win.location && e.origin && e.origin !== win.location.origin) || !e.data || e.data.type !== "home-assistant/properties") return;
     const p = String((e.data.route && e.data.route.path) || "").replace(/\/+$/, "");
     if (p === seen) return;
     seen = p;

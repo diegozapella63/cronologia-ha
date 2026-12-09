@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.176.3
+
+- Respostas do servidor mais rápidas e seguras (compressão gzip e cabeçalhos de segurança), além de voltar direto ao Mais em Gráficos e Relatório.
+- Imagens com dimensões fixas, conferência de origem nas mensagens, transições suaves, validação de formulários e suporte a alto contraste.
+
 ## 1.176.2
 
 - Listas longas ficam mais leves ao rolar e a barra de rolagem não desloca a tela no computador.

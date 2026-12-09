@@ -287,3 +287,19 @@ export function shortNames(lists) {
   }
   return out;
 }
+
+/** Devolve o controle ao navegador em tarefas longas (INP): scheduler.yield() com fallback em setTimeout(0). */
+export function yieldToMain() {
+  return globalThis.scheduler && typeof globalThis.scheduler.yield === "function"
+    ? globalThis.scheduler.yield()
+    : new Promise((r) => setTimeout(r, 0));
+}
+
+/** Transição suave de tela/tema com View Transitions (respeita prefers-reduced-motion). */
+export function withViewTransition(fn) {
+  if (typeof document !== "undefined" && typeof document.startViewTransition === "function"
+      && !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    return document.startViewTransition(fn);
+  }
+  return fn();
+}

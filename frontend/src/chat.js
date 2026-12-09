@@ -244,7 +244,7 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
       : nothing}
     ${files.length
       ? html`<div class="chat-files">${files.map(
-          (f, i) => html`<div class="chat-file">${f.pdf ? html`<span class="chat-pdf">${icon("file-text")}</span>` : html`<img src=${f.url} alt="" decoding="async" />`}<span class="chat-file-n">${f.nome}</span><button type="button" class="icon-btn" aria-label=${`Tirar ${f.nome}`} @click=${() => onFileRemove(i)}>${icon("x")}</button></div>`,
+          (f, i) => html`<div class="chat-file">${f.pdf ? html`<span class="chat-pdf">${icon("file-text")}</span>` : html`<img src=${f.url} alt="" width="36" height="36" decoding="async" />`}<span class="chat-file-n">${f.nome}</span><button type="button" class="icon-btn" aria-label=${`Tirar ${f.nome}`} @click=${() => onFileRemove(i)}>${icon("x")}</button></div>`,
         )}${clip && files.length < CHAT_MAX_FILES ? html`<button type="button" class="chat-mais" @click=${() => onAttach(UI.fonte || "fotos")}>${icon("plus")}<span>Adicionar mais</span></button>` : nothing}</div>`
       : nothing}
     <form class="chat-input" @submit=${(e) => (e.preventDefault(), send())}>

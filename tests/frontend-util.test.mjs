@@ -278,3 +278,36 @@ describe("util: Repetir › Semanal com os dias da semana (1.103.0)", () => {
     assert.equal(U.firstWeekDay("2026-11-20", []), "2026-11-20");
   });
 });
+
+describe("util: yieldToMain e withViewTransition", () => {
+  it("usa scheduler.yield quando disponível e cai em setTimeout(0)", async () => {
+    await U.yieldToMain();
+    let yielded = false;
+    const prev = globalThis.scheduler;
+    globalThis.scheduler = { yield: () => { yielded = true; return Promise.resolve(); } };
+    try {
+      await U.yieldToMain();
+      assert.equal(yielded, true);
+    } finally {
+      if (prev === undefined) delete globalThis.scheduler;
+      else globalThis.scheduler = prev;
+    }
+  });
+  it("chama document.startViewTransition quando suportado e respeita prefers-reduced-motion", () => {
+    let calls = 0;
+    const prevDoc = globalThis.document;
+    const prevMm = globalThis.matchMedia;
+    try {
+      delete globalThis.document;
+      assert.equal(U.withViewTransition(() => ++calls), 1);
+      globalThis.document = { startViewTransition: (fn) => { calls += 10; return fn(); } };
+      globalThis.matchMedia = () => ({ matches: false });
+      assert.equal(U.withViewTransition(() => ++calls), 12);
+      globalThis.matchMedia = () => ({ matches: true });
+      assert.equal(U.withViewTransition(() => ++calls), 13);
+    } finally {
+      if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+      if (prevMm === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMm;
+    }
+  });
+});

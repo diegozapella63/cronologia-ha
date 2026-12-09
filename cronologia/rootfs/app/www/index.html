@@ -41,6 +41,12 @@
           * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent; }
         }
       }
+      @media (prefers-reduced-motion: no-preference) {
+        ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+      }
     </style>
   </head>
   <body>

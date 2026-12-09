@@ -22,6 +22,10 @@ describe("HTTP", () => {
     const page = await fetch(`${stack.url}/`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get("content-type"), /text\/html/);
+    assert.equal(page.headers.get("referrer-policy"), "same-origin");
+    assert.equal(page.headers.get("cross-origin-resource-policy"), "same-origin");
+    assert.match(String(page.headers.get("permissions-policy") || ""), /geolocation=\(\)/);
+    assert.match(String(page.headers.get("content-security-policy") || ""), /frame-ancestors 'self'/);
     const etag = page.headers.get("etag");
     assert.ok(etag);
     const again = await fetch(`${stack.url}/index.html`, { headers: { "if-none-match": etag } });
@@ -29,6 +33,16 @@ describe("HTTP", () => {
     const js = await fetch(`${stack.url}/cronologia.js`, { method: "HEAD" });
     assert.equal(js.status, 200);
     assert.match(js.headers.get("content-type"), /javascript/);
+    // sem Accept-Encoding: gzip (cobre ramo sem compressão) e com gzip (cobre compressão em estático e JSON)
+    const rawJs = await fetch(`${stack.url}/cronologia.js`, { headers: { "accept-encoding": "identity" } });
+    assert.equal(rawJs.status, 200);
+    assert.equal(rawJs.headers.get("content-encoding"), null);
+    await rawJs.arrayBuffer();
+    const gzJs = await fetch(`${stack.url}/cronologia.js`, { headers: { "accept-encoding": "gzip" } });
+    assert.equal(gzJs.status, 200);
+    assert.equal(gzJs.headers.get("content-encoding"), "gzip");
+    assert.equal(gzJs.headers.get("vary"), "Accept-Encoding");
+    await gzJs.arrayBuffer();
     assert.equal((await fetch(`${stack.url}/server.js`)).status, 404);
     assert.equal((await fetch(`${stack.url}/../server.js`)).status, 404);
     assert.equal((await fetch(`${stack.url}/`, { method: "POST" })).status, 404);

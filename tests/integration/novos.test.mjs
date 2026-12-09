@@ -59,11 +59,11 @@ describe("1.151.0: the tela and the novos of the correria.json", () => {
     assert.equal(ler().tela, TELA);
   });
 
-  it("the page opens inside a frame of the same origin: no X-Frame-Options, no frame-ancestors", async () => {
+  it("the page opens inside a frame of the same origin: no X-Frame-Options, frame-ancestors 'self'", async () => {
     const res = await fetch(`${stack.url}/?novo=evento&janela=1`, { headers: { "x-ingress-path": TELA } });
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("x-frame-options"), null);
-    assert.doesNotMatch(String(res.headers.get("content-security-policy") || ""), /frame-ancestors/);
+    assert.match(String(res.headers.get("content-security-policy") || ""), /frame-ancestors 'self'/);
     assert.ok((await res.text()).includes('src="./cronologia.js"'), "the page of the app (the window is drawn by it)");
   });
 
