@@ -306,4 +306,69 @@ describe("1.151.0: /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the 
     desenhar(app);
     assert.equal(app._sheet, null);
   });
+
+  it("1.176.0: _relQuery e _loadGrafRel montam parâmetros, cacheiam, tratam erro e resposta obsoleta", async () => {
+    const { app } = await montar();
+    // padrão sem _relFiltro
+    app._relFiltro = null;
+    assert.match(app._relQuery(), /periodo=mes/);
+    // filtro customizado completo
+    app._relFiltro = { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-08", cal: "calendar.casa", eventos: false, rotinas: false, remedios: false, pontos: false };
+    const q = app._relQuery();
+    assert.match(q, /inicio=2026-12-01/);
+    assert.match(q, /fim=2026-12-08/);
+    assert.match(q, /cal=calendar\.casa/);
+    assert.match(q, /eventos=0/);
+    assert.match(q, /rotinas=0/);
+    assert.match(q, /remedios=0/);
+    assert.match(q, /pontos=0/);
+    // sem api.reportData: volta sem erro
+    const origApi = app.api;
+    app.api = {};
+    await app._loadGrafRel("graf");
+    // sucesso, cache e force
+    let n = 0;
+    app.api = {
+      reportData: async () => {
+        n += 1;
+        return { resumo: { total: n } };
+      },
+    };
+    app._grafPeriodo = "30d";
+    app._grafCal = "calendar.casa";
+    await app._loadGrafRel("graf");
+    assert.equal(app._grafData.resumo.total, 1);
+    assert.equal(app._grafBusy, false);
+    await app._loadGrafRel("graf");
+    assert.equal(n, 1, "cache evita recarga igual");
+    await app._loadGrafRel("graf", true);
+    assert.equal(n, 2, "force recarrega");
+    // resposta obsoleta ignorada (sucesso e erro)
+    app.api = {
+      reportData: async () => {
+        app._relKey = "outra";
+        return { resumo: { total: 99 } };
+      },
+    };
+    await app._loadGrafRel("rel", true);
+    assert.equal(app._relData, undefined);
+    app.api = {
+      reportData: async () => {
+        app._relKey = "outra2";
+        throw new Error("obsoleto");
+      },
+    };
+    await app._loadGrafRel("rel", true);
+    assert.equal(app._relErr, "");
+    // erro real exibido
+    app.api = {
+      reportData: async () => {
+        throw new Error("sem rede");
+      },
+    };
+    await app._loadGrafRel("rel", true);
+    assert.match(app._relErr, /sem rede/);
+    assert.equal(app._relBusy, false);
+    app.api = origApi;
+  });
 });
