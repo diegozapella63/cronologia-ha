@@ -1,7 +1,7 @@
 #!/usr/bin/with-contenv bashio
 # shellcheck shell=bash
 # ==============================================================================
-# Start CronologIA
+# Inicia o CronologIA
 # ==============================================================================
 bashio::log.info "Iniciando o CronologIA..."
 cd /app || bashio::exit.nok "Pasta /app não encontrada"

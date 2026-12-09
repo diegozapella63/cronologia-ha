@@ -4189,34 +4189,12 @@ export const extraStyles = css`
   h1, h2, h3 { text-wrap: balance; }
   p, .lead, .help, .hint, .g-empty { text-wrap: pretty; }
   :is(.badge, .g-n) { text-box: trim-both cap alphabetic; }
-  .page > .panel, .g-panel { container-type: inline-size; container-name: card; }
-  @container card (max-width: 340px) { .g-kpis { grid-template-columns: 1fr; } }
   @supports (container-type: scroll-state) {
     .tabs-wrap { container-type: scroll-state; container-name: sticky-bar; }
     @container sticky-bar scroll-state(stuck: top) {
       .more-tabs { box-shadow: 0 6px 18px color-mix(in srgb, #000 20%, transparent); }
     }
   }
-  :is(input, textarea, select):user-invalid { border-color: var(--rv-danger, #e5484d); }
-  :is(.field, label):has(:user-invalid) > :is(.flabel, .lbl, span:first-child) { color: var(--rv-danger, #e5484d); }
-  [popover].pop-menu {
-    margin: auto; padding: 6px; border-radius: 14px; border: 1px solid var(--rv-line);
-    background: var(--rv-surface); color: var(--rv-text); box-shadow: 0 12px 32px rgba(0, 0, 0, .3);
-    min-width: 190px; max-width: min(300px, calc(100vw - 24px));
-    opacity: 1; translate: 0 0;
-    transition: display 0.16s, overlay 0.16s, opacity 0.16s ease-out, translate 0.16s ease-out;
-    transition-behavior: allow-discrete;
-  }
-  @starting-style { [popover].pop-menu:popover-open { opacity: 0; translate: 0 -6px; } }
-  [popover].pop-menu:not(:popover-open) { opacity: 0; translate: 0 -6px; }
-  @supports (position-area: block-end) {
-    [popover].pop-menu {
-      inset: auto; margin: 6px 0 0;
-      position-area: block-end span-inline-end;
-      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) { [popover].pop-menu { transition: none; translate: none; } }
   .sr-only { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; }
   .skeleton[aria-busy="true"] {
     --skeleton-tone: color-mix(in oklab, var(--rv-surface) 86%, var(--rv-text));
@@ -4236,7 +4214,7 @@ export const extraStyles = css`
   }
   @media (forced-colors: active) {
     :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
-    .btn, .panel, .chip, .tab, [popover].pop-menu { border: 1px solid ButtonBorder; }
+    .btn, .panel, .chip, .tab { border: 1px solid ButtonBorder; }
     .tab.on, .chip.on, .btn.pri { border: 2px solid Highlight; }
     .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
     .skeleton[aria-busy="true"] :is(.skel-bar, .skel-kpi) { forced-color-adjust: none; }
@@ -4245,52 +4223,8 @@ export const extraStyles = css`
   input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--rv-accent); outline-offset: 3px; }
   .g-svg, .g-bars, .chart-svg { content-visibility: auto; contain-intrinsic-size: auto none auto 220px; }
   [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
-  .page > .panel, .g-panel { view-transition-scope: all; }
-  .erro-campo { display: none; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--rv-danger, #e5484d); }
-  .erro-campo::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--rv-danger, #e5484d); color: #fff; font-weight: 700; font-size: 11px; flex: none; }
-  :is(input, select, textarea):user-invalid ~ .erro-campo { display: flex; }
-  @media (prefers-reduced-motion: no-preference) {
-    @supports ((animation-timeline: view()) and (animation-range: entry)) {
-      @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
-      .page > .panel, .g-panel {
-        animation: panel-reveal auto linear both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 20%;
-      }
-    }
-  }
-  /* Modern Web Guidance: modal scroll-lock, group transitions, contrast-color e scrollability hints */
+  /* A janela aberta não rola a tela de trás */
   dialog:modal { overscroll-behavior: contain; }
   dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
-  .vt-item { view-transition-class: vt-item; }
-  @media (prefers-reduced-motion: no-preference) {
-    ::view-transition { pointer-events: none; }
-    ::view-transition-group(.vt-item) { animation-duration: 0.22s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
-    @keyframes vt-enter { from { opacity: 0; transform: scale(0.96); } }
-    @keyframes vt-exit { to { opacity: 0; transform: scale(0.96); } }
-    ::view-transition-new(.vt-item):only-child { animation: vt-enter 0.2s ease both; }
-    ::view-transition-old(.vt-item):only-child { animation: vt-exit 0.16s ease both; }
-  }
-  [data-auto-contrast] { --ac-bg: var(--c, var(--rv-accent, #1e8e3e)); background-color: var(--ac-bg); color: #fff; }
-  @supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
-    [data-auto-contrast] { --ac-l: calc(sign(0.179 - y)); color: color(from var(--ac-bg) xyz var(--ac-l) var(--ac-l) var(--ac-l)); }
-  }
-  @supports (color: contrast-color(red)) {
-    [data-auto-contrast] { color: contrast-color(var(--ac-bg)); }
-  }
-  .scroll-fade-x { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent); }
-  @supports (animation-timeline: scroll()) {
-    @keyframes sf-x { 0% { --fade-start: 0px; --fade-end: 24px; } 10%, 90% { --fade-start: 24px; --fade-end: 24px; } 100% { --fade-start: 24px; --fade-end: 0px; } }
-    .scroll-fade-x { animation: sf-x linear both; animation-timeline: scroll(self inline); }
-  }
-  .scroll-shadow-y { overflow-y: auto; position: relative; }
-  @supports (container-type: scroll-state) {
-    .scroll-shadow-y { container-type: scroll-state; }
-    .scroll-shadow-y::before, .scroll-shadow-y::after { content: ""; display: block; position: sticky; left: 0; right: 0; height: 14px; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.2s; }
-    .scroll-shadow-y::before { top: 0; margin-bottom: -14px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), transparent); }
-    .scroll-shadow-y::after { bottom: 0; margin-top: -14px; background: linear-gradient(to top, rgba(0, 0, 0, 0.14), transparent); }
-    @container scroll-state(scrollable: top) { .scroll-shadow-y::before { opacity: 1; } }
-    @container scroll-state(scrollable: bottom) { .scroll-shadow-y::after { opacity: 1; } }
-  }
   
 `;

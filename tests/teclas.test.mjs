@@ -10,7 +10,7 @@ import { novaPagina } from "./_pagina.mjs";
 
 novaPagina();
 await import("../frontend/src/teclas.js");
-const { tecladoComputador, withScopedTransition, realcarBusca, safeSetHTML, agendarTarefa, aoFimDaRolagem, moverSemPerderEstado, dataSemFuso, somarMesesSemFuso, mesAnoComparar, iniciarRolagemUI } = window;
+const { tecladoComputador, realcarBusca } = window;
 
 const OPCOES = { janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" };
 const VERDE = 'style="background-color: rgb(30, 142, 62)"';
@@ -486,105 +486,21 @@ describe("teclas: o data-foco (o contorno só com o teclado)", () => {
   });
 });
 
-describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
-  it("sincroniza aria-invalid, aria-describedby e live region com :user-invalid, blur, input, change, invalid e reset", async () => {
-    const { p, raiz, $ } = app(`<form id="f">
-      <input id="nome" data-error="err-nome" aria-describedby="dica">
-      <span id="dica">Ajuda</span>
-      <span id="err-nome">Informe o nome.</span>
-      <input id="sem-erro">
-      <input id="srv" aria-invalid="true">
-      <input id="vazio" data-error="err-vazio">
-      <span id="err-vazio">   </span>
-      <input id="inexistente" data-error="nao-existe">
-    </form>`);
-    const nome = $("#nome");
-    const semErro = $("#sem-erro");
-    const srv = $("#srv");
-    const vazio = $("#vazio");
-    const inexistente = $("#inexistente");
-    assert.equal(nome.getAttribute("aria-invalid"), "false");
-    assert.equal(srv.getAttribute("aria-invalid"), "true", "mantém erro vindo do servidor");
-
-    let inv = false;
-    const origMatches = nome.matches.bind(nome);
-    nome.matches = (s) => (s === ":user-invalid" ? inv : origMatches(s));
-    const mockInv = (el) => {
-      const m = el.matches.bind(el);
-      el.matches = (s) => (s === ":user-invalid" ? true : m(s));
-    };
-
-    // blur inválido anuncia erro e vincula aria-describedby
-    inv = true;
-    p.evento("blur", nome, { bubbles: false });
-    assert.equal(nome.getAttribute("aria-invalid"), "true");
-    assert.equal(nome.getAttribute("aria-describedby"), "dica err-nome");
-    // segundo evento no mesmo campo já anunciado não reprograma
-    p.evento("change", nome);
-    await new Promise((r) => setTimeout(r, 540));
-    const ann = p.doc.querySelector("[data-erro-anuncio]");
-    assert.ok(ann);
-    assert.equal(ann.getAttribute("aria-live"), "polite");
-    assert.equal(ann.textContent, "Informe o nome.");
-
-    // input válido limpa erro, desvincula aria-describedby e limpa o anúncio
-    inv = false;
-    p.evento("input", nome);
-    assert.equal(nome.getAttribute("aria-invalid"), "false");
-    assert.equal(nome.getAttribute("aria-describedby"), "dica");
-    assert.equal(ann.textContent, "");
-
-    // erro sem outros ids remove aria-describedby quando corrige
-    nome.removeAttribute("aria-describedby");
-    inv = true;
-    p.evento("invalid", nome, { bubbles: false });
-    assert.equal(nome.getAttribute("aria-describedby"), "err-nome");
-    inv = false;
-    p.evento("reset", $("#f"));
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(nome.getAttribute("aria-invalid"), "false");
-    assert.equal(nome.getAttribute("aria-describedby"), null);
-
-    // casos sem texto de erro ou sem elemento de erro não quebram
-    mockInv(semErro);
-    mockInv(vazio);
-    mockInv(inexistente);
-    p.evento("blur", semErro, { bubbles: false });
-    p.evento("blur", vazio, { bubbles: false });
-    p.evento("blur", inexistente, { bubbles: false });
-    assert.equal(semErro.getAttribute("aria-invalid"), "true");
-
-    // contentvisibilityautostatechange e visibilitychange
+describe("teclas: fora da tela, o realce da busca e o toque fora da janela", () => {
+  it("o data-offscreen segue o content-visibility", () => {
+    const { p, raiz } = app("<div></div>");
     const card = p.html('<section class="panel" id="c1"></section>', raiz);
     p.evento("contentvisibilityautostatechange", card, { bubbles: false, skipped: true });
     assert.equal(card.getAttribute("data-offscreen"), "true");
     p.evento("contentvisibilityautostatechange", card, { bubbles: false, skipped: false });
     assert.equal(card.getAttribute("data-offscreen"), "false");
+    p.evento("contentvisibilityautostatechange", p.doc, { bubbles: false, skipped: true });
+  });
 
-    p.doc.hidden = true;
-    p.evento("visibilitychange", p.doc, { bubbles: false });
-    assert.equal(p.doc.documentElement.getAttribute("data-oculto"), "true");
-    p.doc.hidden = false;
-    p.evento("visibilitychange", p.doc, { bubbles: false });
-    assert.equal(p.doc.documentElement.getAttribute("data-oculto"), "false");
-
-    // withScopedTransition (com suporte, reduced-motion e fallback)
-    const prevMm = globalThis.matchMedia;
-    let ran = 0;
-    try {
-      globalThis.matchMedia = () => ({ matches: false });
-      assert.equal(withScopedTransition(null, () => ++ran), 1);
-      const sc = { startViewTransition(fn) { fn(); return { ready: Promise.reject(new Error("skip")) }; } };
-      assert.ok(withScopedTransition(sc, () => ++ran).ready);
-      globalThis.matchMedia = () => ({ matches: true });
-      assert.equal(withScopedTransition(sc, () => ++ran), 3);
-    } finally {
-      if (prevMm === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMm;
-    }
-
-    // realcarBusca (sem suporte, com suporte, acentos e disparo ao digitar em busca)
-    const box = p.html('<div id="res"><input id="q" type="search"><p id="t">Ação e outra ação</p><p id="v">  </p></div>', raiz);
-    assert.equal(realcarBusca(box, "acao"), 0);
+  it("realcarBusca marca o termo sem acento nem maiúscula, fora dos campos, da barra lateral e do alto", () => {
+    const { p, raiz, $ } = app('<div id="res"><input id="q" type="search"><p id="t">Ação e outra ação</p><nav id="n">ação</nav><p id="v">  </p></div>');
+    const box = $("#res");
+    assert.equal(realcarBusca(box, "acao"), 0, "sem o CSS Custom Highlight, nada");
     const sv = { CSS: globalThis.CSS, Highlight: globalThis.Highlight, Range: globalThis.Range };
     const map = new Map();
     const origW = p.doc.createTreeWalker;
@@ -592,274 +508,214 @@ describe("teclas: anúncio acessível de erros e pausa fora da tela", () => {
       globalThis.CSS = { highlights: map };
       globalThis.Highlight = class { constructor(...rs) { this.ranges = rs; } };
       globalThis.Range = class { setStart(n, s) { this.n = n; this.s = s; } setEnd(n, e) { this.e = e; } };
-      const qEl = $("#q");
       const nodes = [
-        { nodeValue: "acao", parentElement: qEl },
+        { nodeValue: "acao", parentElement: $("#q") },
+        { nodeValue: "ação", parentElement: $("#n") },
         { nodeValue: "  ", parentElement: $("#v") },
+        { nodeValue: "ac", parentElement: $("#t") },
         { nodeValue: "Ação e outra ação", parentElement: $("#t") },
+        { nodeValue: "ação", parentElement: null },
       ];
       p.doc.createTreeWalker = () => { let i = 0; return { nextNode: () => nodes[i++] || null }; };
-      qEl.value = "acao";
-      p.evento("input", qEl);
-      p.quadros();
+      assert.equal(realcarBusca(box, "  Acao "), 2);
       assert.equal(map.get("busca-rapida").ranges.length, 2);
+      assert.equal(map.get("busca-rapida").ranges[1].s, 13);
       assert.equal(realcarBusca(box, "nada"), 0);
+      assert.equal(map.has("busca-rapida"), false, "sem nada achado, o realce sai");
       assert.equal(realcarBusca(box, ""), 0);
+      assert.equal(realcarBusca(null, "acao"), 0);
+      assert.equal(realcarBusca(box, "acao", "outro"), 2);
+      assert.ok(map.has("outro"));
     } finally {
       p.doc.createTreeWalker = origW;
       for (const [k, v] of Object.entries(sv)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
+  });
 
-    // safeSetHTML (nativo setHTML, fallback DOMParser + trustedTypes, fallback regex)
-    safeSetHTML(null, "<p>x</p>");
-    let setHtmlArg = "";
-    safeSetHTML({ setHTML(h) { setHtmlArg = h; } }, "<p>ok</p>");
-    assert.equal(setHtmlArg, "<p>ok</p>");
-    const div1 = { innerHTML: "" };
-    safeSetHTML(div1, '<p onclick="evil()">Oi</p><script>x()</script><a href="javascript:alert(1)">link</a>');
-    assert.doesNotMatch(div1.innerHTML, /<script|onclick|javascript:/i);
-    assert.match(div1.innerHTML, /Oi/);
-    p.win.trustedTypes = { createPolicy() { throw new Error("dup"); } };
-    safeSetHTML(div1, null);
-    assert.equal(div1.innerHTML, "");
-    p.win.trustedTypes = { createPolicy: (_n, r) => ({ createHTML: (s) => r.createHTML(s) }) };
-    safeSetHTML(div1, "<b>ok</b>");
-    assert.equal(div1.innerHTML, "<b>ok</b>");
-    safeSetHTML(div1, "<i>cached</i>");
-    assert.equal(div1.innerHTML, "<i>cached</i>");
-    const origDP = globalThis.DOMParser;
+  it("ao escrever na busca, espera 150 ms sem tecla e só refaz quando o termo muda; com realce: false, nada", async () => {
+    const sv = { CSS: globalThis.CSS, Highlight: globalThis.Highlight, Range: globalThis.Range };
+    let vezes = 0;
     try {
-      globalThis.DOMParser = class {
-        parseFromString() {
-          const fakeScript = { removed: false, remove() { this.removed = true; } };
-          const fakeLink = {
-            attributes: [{ name: "onclick", value: "x()" }, { name: "href", value: "javascript:void(0)" }, { name: "class", value: "ok" }],
-            removed: [],
-            removeAttribute(n) { this.removed.push(n); },
-          };
-          return {
-            body: {
-              querySelectorAll(sel) { return sel.includes("script") ? [fakeScript] : [fakeLink]; },
-              get innerHTML() { return fakeScript.removed && fakeLink.removed.length === 2 ? "<a class=\"ok\">ok</a>" : "bad"; },
-            },
-          };
-        }
-      };
-      const div2 = { innerHTML: "" };
-      safeSetHTML(div2, "<p>via parser</p>");
-      assert.equal(div2.innerHTML, '<a class="ok">ok</a>');
+      globalThis.CSS = { highlights: { delete() { vezes++; }, set() {} } };
+      globalThis.Highlight = class {};
+      globalThis.Range = class {};
+      const { p, $ } = app('<input id="q" type="search"><input id="outro"><p>Leite</p>');
+      p.doc.createTreeWalker = () => ({ nextNode: () => null });
+      const q = $("#q");
+      q.value = "le";
+      p.evento("input", q);
+      q.value = "lei";
+      p.evento("input", q);
+      p.evento("input", $("#outro"));
+      assert.equal(vezes, 0, "ainda escrevendo");
+      await new Promise((r) => setTimeout(r, 180));
+      assert.equal(vezes, 1, "uma vez só, com o último termo");
+      p.evento("search", q);
+      await new Promise((r) => setTimeout(r, 180));
+      assert.equal(vezes, 1, "o mesmo termo não refaz");
+      q.value = "";
+      p.evento("input", q);
+      await new Promise((r) => setTimeout(r, 180));
+      assert.equal(vezes, 2);
+
+      const sem = app('<input id="q" type="search">', { ...OPCOES, realce: false });
+      sem.p.doc.createTreeWalker = () => ({ nextNode: () => null });
+      const q2 = sem.$("#q");
+      q2.value = "x";
+      sem.p.evento("input", q2);
+      await new Promise((r) => setTimeout(r, 180));
+      assert.equal(vezes, 2, "o app em Lit marca sozinho");
     } finally {
-      if (origDP === undefined) delete globalThis.DOMParser; else globalThis.DOMParser = origDP;
-    }
-
-    // agendarTarefa (scheduler.postTask nativo + fallback setTimeout com AbortSignal e erro)
-    const origSched = globalThis.scheduler;
-    try {
-      globalThis.scheduler = { postTask: (fn, opts) => Promise.resolve([fn(), opts]) };
-      const r1 = await agendarTarefa(() => 42, { priority: "user-blocking" });
-      assert.deepEqual(r1, [42, { priority: "user-blocking" }]);
-      const ac0 = new AbortController();
-      const r2 = await agendarTarefa(() => 7, { signal: ac0.signal });
-      assert.equal(r2[0], 7);
-      globalThis.scheduler = undefined;
-      assert.equal(await agendarTarefa(() => 99), 99);
-      const ac = new AbortController();
-      ac.abort(new Error("cancelado"));
-      await assert.rejects(() => agendarTarefa(() => 1, { signal: ac.signal }), /cancelado/);
-      await assert.rejects(() => agendarTarefa(() => { throw new Error("boom"); }), /boom/);
-    } finally {
-      if (origSched === undefined) delete globalThis.scheduler; else globalThis.scheduler = origSched;
-    }
-
-    // aoFimDaRolagem (scrollend nativo + fallback debounced em scroll)
-    assert.equal(typeof aoFimDaRolagem(null, () => {}), "function");
-    let fired = 0;
-    const scEl = p.html('<div id="sc"></div>', raiz);
-    const off1 = aoFimDaRolagem(scEl, () => fired++, 10);
-    p.evento("scroll", scEl);
-    await new Promise((r) => setTimeout(r, 30));
-    assert.equal(fired, 1);
-    off1();
-    p.win.onscrollend = null;
-    const off2 = aoFimDaRolagem(scEl, () => fired++);
-    p.evento("scrollend", scEl);
-    assert.equal(fired, 2);
-    off2();
-
-    // commandfor/command fallback (show-modal, close, popover) + closedby="any" backdrop fallback
-    const dlg = p.html('<dialog id="dm" closedby="any" pos="100 100 200 100"></dialog>', raiz);
-    dlg.open = false;
-    dlg.showModal = () => { dlg.open = true; };
-    dlg.close = () => { dlg.open = false; };
-    const pop = p.html('<div id="pm" popover></div>', raiz);
-    let popState = "";
-    pop.togglePopover = () => { popState = "toggle"; };
-    pop.showPopover = () => { popState = "show"; };
-    pop.hidePopover = () => { popState = "hide"; };
-    const b1 = p.html('<button id="c1" commandfor="dm" command="show-modal">Abrir</button>', raiz);
-    const b2 = p.html('<button id="c2" commandfor="dm" command="close">Fechar</button>', raiz);
-    const b3 = p.html('<button id="c3" commandfor="pm" command="toggle-popover">T</button>', raiz);
-    const b4 = p.html('<button id="c4" commandfor="pm" command="show-popover">S</button>', raiz);
-    const b5 = p.html('<button id="c5" commandfor="pm" command="hide-popover">H</button>', raiz);
-    const b6 = p.html('<button id="c6" commandfor="nao-existe" command="close">X</button>', raiz);
-    const b7 = p.html('<button id="c7" commandfor="dm" command="outro">O</button>', raiz);
-    const b8 = p.html('<button id="c8" commandfor="dm" command="show-modal" disabled>D</button>', raiz);
-    b8.disabled = true;
-    p.evento("click", b8);
-    assert.equal(dlg.open, false);
-    p.evento("click", b1);
-    assert.equal(dlg.open, true);
-    p.evento("click", b7);
-    // clique dentro do dialog não fecha; clique fora (backdrop) dispara cancel cancelável antes de fechar
-    p.evento("click", dlg, { clientX: 150, clientY: 150 });
-    assert.equal(dlg.open, true);
-    let cancelBlocked = true;
-    dlg.addEventListener("cancel", (ev) => { if (cancelBlocked) ev.preventDefault(); });
-    p.evento("click", dlg, { clientX: 10, clientY: 10 });
-    assert.equal(dlg.open, true, "cancel preventDefault preserva formulário não salvo");
-    cancelBlocked = false;
-    p.evento("click", dlg, { clientX: 10, clientY: 10 });
-    assert.equal(dlg.open, false);
-    p.evento("click", b1);
-    p.evento("click", b2);
-    assert.equal(dlg.open, false);
-    p.evento("click", b3); assert.equal(popState, "toggle");
-    p.evento("click", b4); assert.equal(popState, "show");
-    p.evento("click", b5); assert.equal(popState, "hide");
-    p.evento("click", b6);
-
-    // caminhos nativos (commandForElement e closedBy presentes) retornam cedo
-    const origBtn = globalThis.HTMLButtonElement, origDlg = globalThis.HTMLDialogElement;
-    try {
-      globalThis.HTMLButtonElement = { prototype: { commandForElement: null } };
-      globalThis.HTMLDialogElement = { prototype: { closedBy: "" } };
-      p.evento("click", b1);
-      assert.equal(dlg.open, false);
-      dlg.open = true;
-      p.evento("click", dlg, { clientX: 10, clientY: 10 });
-      assert.equal(dlg.open, true);
-    } finally {
-      globalThis.HTMLButtonElement = origBtn;
-      globalThis.HTMLDialogElement = origDlg;
-    }
-
-    // moverSemPerderEstado (moveBefore nativo, erro no moveBefore e fallback insertBefore)
-    assert.equal(moverSemPerderEstado(null, null), null);
-    let moved = "";
-    moverSemPerderEstado({ moveBefore() { moved = "mb"; }, insertBefore() { moved = "ib"; } }, { id: 1 });
-    assert.equal(moved, "mb");
-    moverSemPerderEstado({ moveBefore() { throw new Error("fail"); }, insertBefore() { moved = "ib-catch"; } }, { id: 1 });
-    assert.equal(moved, "ib-catch");
-    moverSemPerderEstado({ insertBefore() { moved = "ib-only"; } }, { id: 1 });
-    assert.equal(moved, "ib-only");
-
-    // Temporal helpers (nativo + fallback puro sem desvio de fuso + validação de mês)
-    const origT = globalThis.Temporal;
-    try {
-      globalThis.Temporal = undefined;
-      assert.equal(dataSemFuso("2026-01-31").toString(), "2026-01-31");
-      assert.throws(() => dataSemFuso("2026-02-30"), RangeError);
-      assert.throws(() => dataSemFuso(""), RangeError);
-      assert.equal(somarMesesSemFuso("2024-01-31"), "2024-02-29");
-      assert.equal(somarMesesSemFuso("2026-01-31", 1), "2026-02-28");
-      assert.equal(somarMesesSemFuso("2026-01-31", 0), "2026-01-31");
-      assert.equal(mesAnoComparar("2025-12", "2026-01"), -1);
-      assert.equal(mesAnoComparar("2026-03", "2026-02"), 1);
-      assert.equal(mesAnoComparar("2026-05", "2026-05"), 0);
-      assert.throws(() => mesAnoComparar("2026-13", "2026-05"), RangeError);
-      assert.throws(() => mesAnoComparar("", "2026-05"), RangeError);
-      globalThis.Temporal = {
-        PlainDate: { from: (s) => ({ toString: () => s, add: () => ({ toString: () => "2026-02-28" }) }) },
-        PlainYearMonth: { from: (s) => s, compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0) },
-      };
-      assert.equal(dataSemFuso("2026-01-31").toString(), "2026-01-31");
-      assert.equal(somarMesesSemFuso("2026-01-31", 1), "2026-02-28");
-      assert.equal(mesAnoComparar("2026-02", "2026-03"), -1);
-    } finally {
-      if (origT === undefined) delete globalThis.Temporal; else globalThis.Temporal = origT;
-    }
-
-    // iniciarRolagemUI: Light DOM + Shadow DOM (<main>) + teardown sem vazamento + focusout
-    const origHead = document.head, origIO = globalThis.IntersectionObserver, origScrollTo = window.scrollTo, origCSS = globalThis.CSS, origMM = globalThis.matchMedia;
-    try {
-      let ioCb = null, scrolledTo = null, ioDisconn = 0;
-      globalThis.CSS = { supports: () => false };
-      globalThis.IntersectionObserver = class { constructor(cb) { ioCb = cb; } observe() {} disconnect() { ioDisconn++; } };
-      window.scrollTo = (arg) => { scrolledTo = arg; };
-      const stopLight = iniciarRolagemUI(document);
-      assert.equal(typeof iniciarRolagemUI(document), "function"); // idempotente
-      const btn = document.body.querySelector(".mwg-topo");
-      assert.ok(btn);
-      assert.ok(document.body.querySelector(".mwg-prog"));
-      ioCb([{ isIntersecting: false }]);
-      assert.equal(document.documentElement.getAttribute("data-rolado"), "1");
-      ioCb([{ isIntersecting: true }]);
-      assert.equal(document.documentElement.getAttribute("data-rolado"), "0");
-      globalThis.matchMedia = () => ({ matches: false });
-      p.evento("click", btn);
-      assert.deepEqual(scrolledTo, { top: 0, behavior: "smooth" });
-      globalThis.matchMedia = () => ({ matches: true });
-      p.evento("click", btn);
-      assert.deepEqual(scrolledTo, { top: 0, behavior: "auto" });
-      p.evento("focusout", btn, { relatedTarget: null });
-      p.evento("focusout", btn, { relatedTarget: btn });
-      stopLight();
-      assert.equal(document.body.querySelector(".mwg-topo"), null);
-
-      // Shadow DOM (Lit): escopado em <main>, sem vazar no document.body
-      const mainEl = p.html("<main></main>", raiz);
-      let mainScroll = null;
-      mainEl.scrollTo = (arg) => { mainScroll = arg; };
-      const stopShadow = iniciarRolagemUI(raiz);
-      const sBtn = mainEl.querySelector(".mwg-topo");
-      assert.ok(sBtn);
-      ioCb([{ isIntersecting: false }]);
-      assert.equal(mainEl.getAttribute("data-rolado"), "1");
-      globalThis.matchMedia = () => ({ matches: false });
-      p.evento("click", sBtn);
-      assert.deepEqual(mainScroll, { top: 0, behavior: "smooth" });
-      p.evento("focusout", sBtn, { relatedTarget: null });
-      assert.equal(mainEl.getAttribute("tabindex"), "-1");
-      stopShadow();
-      assert.ok(ioDisconn >= 2);
-      assert.equal(mainEl.querySelector(".mwg-topo"), null);
-
-      // teardown completo de tecladoComputador + proteção XSS avançada + prioridade com signal + aoFimDaRolagem sem N²
-      const stopAll = tecladoComputador({ raiz: () => document });
-      assert.equal(typeof stopAll, "function");
-      stopAll();
-      const xssBox = p.html("<div></div>");
-      safeSetHTML(xssBox, '<a href="java\tscript:alert(1)">a</a><button formaction="javascript:x">b</button><template><script>1</script></template><svg><onload></svg>');
-      assert.ok(!/javascript:|<script|<template|<svg/i.test(xssBox.innerHTML));
-      let postOpts = null;
-      const origSched = globalThis.scheduler;
-      try {
-        globalThis.scheduler = { postTask: (fn, opts) => { postOpts = opts; return Promise.resolve(fn()); } };
-        const ac = new AbortController();
-        await agendarTarefa(() => 7, { priority: "background", signal: ac.signal });
-        assert.deepEqual(postOpts, { priority: "background", signal: ac.signal });
-      } finally {
-        if (origSched === undefined) delete globalThis.scheduler; else globalThis.scheduler = origSched;
-      }
-      const sc = p.html("<div></div>");
-      const hadSE = "onscrollend" in window;
-      const origSE = window.onscrollend;
-      delete window.onscrollend;
-      let c1 = 0, c2 = 0;
-      const off1 = aoFimDaRolagem(sc, () => c1++, 5);
-      const off2 = aoFimDaRolagem(sc, () => c2++, 5);
-      p.evento("scroll", sc);
-      await new Promise((r) => setTimeout(r, 25));
-      assert.equal(c1, 1);
-      assert.equal(c2, 1);
-      off1(); off2();
-      if (hadSE) window.onscrollend = origSE;
-    } finally {
-      document.head = origHead;
-      if (origIO === undefined) delete globalThis.IntersectionObserver; else globalThis.IntersectionObserver = origIO;
-      window.scrollTo = origScrollTo;
-      if (origCSS === undefined) delete globalThis.CSS; else globalThis.CSS = origCSS;
-      if (origMM === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = origMM;
+      for (const [k, v] of Object.entries(sv)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
   });
+
+  it("closedby=any onde falta: o toque fora passa pelo cancel (que pode segurar); dentro, nada; com o nativo, nada", () => {
+    const { p, raiz } = app("<div></div>");
+    const dlg = p.html('<dialog id="dm" closedby="any"></dialog>', raiz);
+    dlg.open = true;
+    dlg.close = () => { dlg.open = false; };
+    dlg.getBoundingClientRect = () => ({ top: 100, left: 100, width: 200, height: 100 });
+    p.evento("click", dlg, { clientX: 150, clientY: 150 });
+    assert.equal(dlg.open, true, "dentro da janela");
+    let segura = true;
+    dlg.addEventListener("cancel", (ev) => { if (segura) ev.preventDefault(); });
+    p.evento("click", dlg, { clientX: 10, clientY: 10 });
+    assert.equal(dlg.open, true, "o cancel segurou: a pergunta de salvar vale");
+    segura = false;
+    p.evento("click", dlg, { clientX: 10, clientY: 10 });
+    assert.equal(dlg.open, false);
+    dlg.open = true;
+    const ev = p.evento("click", dlg, { clientX: 10, clientY: 10 });
+    assert.equal(dlg.open, false);
+    void ev;
+    const outro = p.html('<dialog id="d2"></dialog>', raiz);
+    outro.open = true;
+    outro.close = () => { outro.open = false; };
+    p.evento("click", outro, { clientX: 1, clientY: 1 });
+    assert.equal(outro.open, true, "sem o closedby=any");
+    const origDlg = globalThis.HTMLDialogElement;
+    try {
+      globalThis.HTMLDialogElement = { prototype: { closedBy: "" } };
+      dlg.open = true;
+      p.evento("click", dlg, { clientX: 10, clientY: 10 });
+      assert.equal(dlg.open, true, "o navegador cuida");
+    } finally {
+      if (origDlg === undefined) delete globalThis.HTMLDialogElement; else globalThis.HTMLDialogElement = origDlg;
+    }
+  });
+});
+
+describe("teclas: o Ir para o começo", () => {
+  function comRolagem(fn) {
+    const sv = { IO: globalThis.IntersectionObserver, CSS: globalThis.CSS, MM: globalThis.matchMedia, ST: window.scrollTo };
+    const io = { cb: null, desligou: 0 };
+    globalThis.CSS = { supports: () => false };
+    globalThis.IntersectionObserver = class { constructor(cb) { io.cb = cb; } observe() {} disconnect() { io.desligou++; } };
+    try {
+      return fn(io);
+    } finally {
+      if (sv.IO === undefined) delete globalThis.IntersectionObserver; else globalThis.IntersectionObserver = sv.IO;
+      if (sv.CSS === undefined) delete globalThis.CSS; else globalThis.CSS = sv.CSS;
+      globalThis.matchMedia = sv.MM;
+      window.scrollTo = sv.ST;
+    }
+  }
+
+  it("página comum: a barra e o botão de 44 px no body; aparece depois de rolar; o toque sobe e põe o foco no título", () => comRolagem((io) => {
+    const p = novaPagina();
+    p.html('<main id="view"><h1 id="tit">Agora</h1><p>…</p></main>');
+    const parar = tecladoComputador({ raiz: () => document });
+    const btn = document.body.querySelector(".mwg-topo");
+    assert.ok(btn);
+    assert.equal(btn.getAttribute("aria-label"), "Ir para o começo");
+    assert.ok(document.body.querySelector(".mwg-prog"));
+    const css = document.getElementById("mwg-rolagem-css").textContent;
+    assert.match(css, /width:44px;height:44px/);
+    assert.doesNotMatch(css.match(/\.mwg-topo\{[^}]*\}/)[0], /transparent/, "o botão sem transparência");
+    assert.match(css, /body:has\(dialog\[open\]/, "some com uma janela aberta");
+    io.cb([{ isIntersecting: false }]);
+    assert.equal(document.documentElement.getAttribute("data-rolado"), "1");
+    io.cb([{ isIntersecting: true }]);
+    assert.equal(document.documentElement.getAttribute("data-rolado"), "0");
+    let subiu = null;
+    window.scrollTo = (a) => { subiu = a; };
+    globalThis.matchMedia = () => ({ matches: false });
+    p.evento("click", btn);
+    assert.deepEqual(subiu, { top: 0, behavior: "smooth" });
+    assert.equal(p.ativo().id, "tit", "o foco no título da tela");
+    assert.equal(document.getElementById("tit").getAttribute("tabindex"), "-1");
+    globalThis.matchMedia = () => ({ matches: true });
+    p.evento("click", btn);
+    assert.deepEqual(subiu, { top: 0, behavior: "auto" });
+    assert.equal(tecladoComputador({ raiz: () => document })(), undefined, "uma vez só por página");
+    parar();
+    assert.equal(document.body.querySelector(".mwg-topo"), null);
+    assert.equal(document.getElementById("mwg-rolagem-css"), null);
+    assert.ok(io.desligou >= 1);
+  }));
+
+  it("sem título, o foco vai para o <main>; o foco que fica no botão escondido não se perde", () => comRolagem(() => {
+    const p = novaPagina();
+    p.html('<main id="view" tabindex="0"><p>…</p></main><button id="outro">x</button>');
+    const parar = tecladoComputador({ raiz: () => document });
+    const btn = document.body.querySelector(".mwg-topo");
+    window.scrollTo = () => {};
+    p.evento("click", btn);
+    assert.equal(p.ativo().id, "view");
+    assert.equal(document.getElementById("view").getAttribute("tabindex"), "0", "o tabindex do app fica");
+    btn.focus();
+    p.evento("focusout", btn, { relatedTarget: document.getElementById("outro") });
+    assert.equal(p.ativo(), btn, "foi para outro lugar: nada");
+    p.evento("focusout", btn, { relatedTarget: null });
+    assert.equal(p.ativo().id, "view");
+    parar();
+  }));
+
+  it("sem <main> nem título, o foco que sobra vai para o body; sem IntersectionObserver, só o CSS", () => comRolagem(() => {
+    delete globalThis.IntersectionObserver;
+    const p = novaPagina();
+    const parar = tecladoComputador({ raiz: () => document });
+    const btn = document.body.querySelector(".mwg-topo");
+    window.scrollTo = () => {};
+    p.evento("click", btn);
+    p.evento("focusout", btn, { relatedTarget: null });
+    assert.equal(document.documentElement.getAttribute("data-rolado"), null);
+    parar();
+  }));
+
+  it("app em Lit: dentro do <main> do Shadow DOM, some com a janela aberta (.root:has), o foco no h1 de dentro", () => comRolagem((io) => {
+    const p = novaPagina();
+    const host = p.html("<app-teste></app-teste>");
+    const raiz = host.attachShadow({ mode: "open" });
+    p.html('<div class="root"><div class="app"><main><h1 id="t2">Listas</h1></main></div></div>', raiz);
+    const mainEl = raiz.querySelector("main");
+    let subiu = null;
+    mainEl.scrollTo = (a) => { subiu = a; };
+    const parar = tecladoComputador({ raiz: () => raiz });
+    const btn = mainEl.querySelector(".mwg-topo");
+    assert.ok(btn);
+    assert.equal(document.body.querySelector(".mwg-topo"), null, "nada no body da página");
+    const css = raiz.querySelector("#mwg-rolagem-css").textContent;
+    assert.match(css, /\.root:has\(\.sheet,\.sair-caixa,dialog\[open\]\) \.mwg-topo/);
+    assert.doesNotMatch(css, /:host\(:has/);
+    io.cb([{ isIntersecting: false }]);
+    assert.equal(mainEl.getAttribute("data-rolado"), "1");
+    globalThis.matchMedia = () => ({ matches: false });
+    p.evento("click", btn);
+    assert.deepEqual(subiu, { top: 0, behavior: "smooth" });
+    assert.equal(p.ativo().id, "t2");
+    parar();
+    assert.equal(mainEl.querySelector(".mwg-topo"), null);
+    assert.equal(raiz.querySelector("#mwg-rolagem-css"), null);
+  }));
+
+  it("app em Lit sem o <main> ainda: nada, e o desligar não quebra", () => comRolagem(() => {
+    const p = novaPagina();
+    const host = p.html("<app-teste></app-teste>");
+    const raiz = host.attachShadow({ mode: "open" });
+    const parar = tecladoComputador({ raiz: () => raiz });
+    assert.equal(raiz.querySelector(".mwg-topo"), null);
+    parar();
+  }));
 });

@@ -11,7 +11,7 @@ import { datePickField } from "./datepick.js";
 import { calendarStyles } from "./calendar.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BuscaMixin, buscaStyles, realcarBusca } from "./busca.js";
+import { BuscaMixin, buscaStyles } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
@@ -641,7 +641,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   firstUpdated() {
     if (this._stopTeclas) this._stopTeclas();
-    this._stopTeclas = window.tecladoComputador({ raiz: () => this.renderRoot, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
+    this._stopTeclas = window.tecladoComputador({ raiz: () => this.renderRoot, realce: false, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
     // o Abrir tudo e o Fechar tudo; 1.138.0, nas janelas também, numa linha logo depois do título (o dono: "faltou o abrir
     // tudo e fechar tudo dentro das telas de cadastro")
     window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field.dobravel > [aria-expanded]" }] });
@@ -686,7 +686,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._mosaicoDepois(); // 1.155.0: o mosaico do Agora (só no computador) e a seta de cada cartão (_setas)
     this._buscaConfig();
     this._buscaRecompensas(); // 1.159.0
-    realcarBusca(this.renderRoot, this._query || "");
+    this._realcarDepois(this._query); // o termo marcado depois de a tela parar de mudar (busca.js)
     this._overSync();
     this.toggleAttribute("full", this._fullOn());
     this.toggleAttribute("janela", !!this._janela);

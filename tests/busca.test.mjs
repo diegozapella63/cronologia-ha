@@ -7,7 +7,7 @@ import { novaPagina, desenhar, botoesDe } from "./_pagina.mjs";
 
 novaPagina(); // o Lit procura o document quando carrega
 const { html } = await import("../frontend/vendor/lit-all.min.js");
-const { BuscaMixin, dobra, buscaStyles, realcarBusca } = await import("../frontend/src/busca.js");
+const { BuscaMixin, dobra, buscaStyles, realcarBusca, REALCE_MS } = await import("../frontend/src/busca.js");
 const { ICONS } = await import("../frontend/src/icons.js");
 
 const Painel = BuscaMixin(class {});
@@ -143,44 +143,54 @@ describe("busca: os cartões das Configurações", () => {
     assert.match(buscaStyles, /::highlight\(busca-rapida\)/);
   });
 
-  it("realcarBusca usa CSS Custom Highlight API com acentos e degrada quando não suportada", () => {
-    const pg = novaPagina();
-    const raiz = pg.html(`<div><div class="busca-rapida"><input value="acao"></div><p id="p1">Ação na casa e outra ação</p><p id="p2">   </p><p data-busca-fora>Ação oculta</p></div>`);
-    // sem suporte à API
-    assert.equal(realcarBusca(raiz, "acao"), 0);
-
-    const saved = { CSS: globalThis.CSS, Highlight: globalThis.Highlight, Range: globalThis.Range, NodeFilter: globalThis.NodeFilter };
-    const map = new Map();
-    const origWalker = document.createTreeWalker;
+  it("realcarBusca é o do teclas.js; sem ele, nada", () => {
+    novaPagina();
+    const antes = window.realcarBusca;
     try {
-      globalThis.CSS = { highlights: map };
-      globalThis.Highlight = class { constructor(...rs) { this.ranges = rs; } };
-      globalThis.Range = class { setStart(n, s) { this.n = n; this.s = s; } setEnd(n, e) { this.e = e; } };
-      globalThis.NodeFilter = { SHOW_TEXT: 4 };
-      const nodes = [
-        { nodeValue: "acao", parentElement: raiz.querySelector(".busca-rapida") },
-        { nodeValue: "   ", parentElement: raiz.querySelector("#p2") },
-        { nodeValue: "Ação oculta", parentElement: raiz.querySelector("[data-busca-fora]") },
-        { nodeValue: "Ação na casa e outra ação", parentElement: raiz.querySelector("#p1") },
-      ];
-      document.createTreeWalker = () => {
-        let i = 0;
-        return { nextNode: () => nodes[i++] || null };
-      };
-      const p = new Painel();
-      p._busca = { itens: "acao" };
-      assert.equal(p._realcarBusca(raiz, "itens"), 2);
-      assert.equal(map.get("busca-rapida").ranges.length, 2);
-      assert.deepEqual([map.get("busca-rapida").ranges[0].s, map.get("busca-rapida").ranges[0].e], [0, 4]);
-      assert.equal(realcarBusca(raiz, "inexistente"), 0);
-      assert.equal(map.has("busca-rapida"), false);
-      assert.equal(realcarBusca(raiz, ""), 0);
+      delete window.realcarBusca;
+      assert.equal(realcarBusca({}, "acao"), 0);
+      const vistos = [];
+      window.realcarBusca = (...a) => (vistos.push(a), 3);
+      assert.equal(realcarBusca("raiz", "acao", "outro"), 3);
+      assert.deepEqual(vistos, [["raiz", "acao", "outro"]]);
     } finally {
-      document.createTreeWalker = origWalker;
-      for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) delete globalThis[k];
-        else globalThis[k] = v;
-      }
+      if (antes === undefined) delete window.realcarBusca;
+      else window.realcarBusca = antes;
+    }
+  });
+
+  it("_realcarDepois: espera a tela parar de mudar; o termo do Buscar ou o da busca rápida; sem termo, tira uma vez", async () => {
+    novaPagina();
+    const antes = window.realcarBusca;
+    const vistos = [];
+    window.realcarBusca = (raiz, termo) => (vistos.push([raiz, termo]), 1);
+    try {
+      const p = new Painel();
+      p.renderRoot = "raiz";
+      p._realcarDepois("");
+      assert.deepEqual(vistos, [], "sem termo e nada marcado: nada");
+      p._busca = { itens: "  ", listas: "Leite" };
+      p._realcarDepois();
+      p._realcarDepois();
+      assert.deepEqual(vistos, [], "espera");
+      await new Promise((r) => setTimeout(r, REALCE_MS + 30));
+      assert.deepEqual(vistos, [["raiz", "Leite"]], "uma vez, com a busca rápida que tem algo");
+      p._realcarDepois("café");
+      await new Promise((r) => setTimeout(r, REALCE_MS + 30));
+      assert.deepEqual(vistos.at(-1), ["raiz", "café"], "o do Buscar vem primeiro");
+      p._busca = {};
+      p._realcarDepois("");
+      assert.deepEqual(vistos.at(-1), [null, ""], "sem termo: tira a marca na hora");
+      const n = vistos.length;
+      p._realcarDepois("");
+      assert.equal(vistos.length, n, "e só uma vez");
+      p._realcarDepois("x");
+      p._buscaSaiu();
+      await new Promise((r) => setTimeout(r, REALCE_MS + 30));
+      assert.deepEqual(vistos.at(-1), [null, ""], "trocar de tela cancela a que esperava");
+    } finally {
+      if (antes === undefined) delete window.realcarBusca;
+      else window.realcarBusca = antes;
     }
   });
 });

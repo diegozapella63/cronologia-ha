@@ -37,45 +37,15 @@ export const buscaStyles = `
   .busca-linha > .dobrar-tudo { flex: none; }
   .busca-linha input { text-overflow: ellipsis; }
   [data-busca-fora] { display: none !important; }
-  ::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--rv-accent) 26%, transparent); color: inherit; text-decoration: underline 2px var(--rv-accent); text-underline-offset: 2px; }
+  ::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--rv-accent) 26%, var(--rv-surface)); color: inherit; text-decoration: underline 2px var(--rv-accent); text-underline-offset: 2px; }
 `;
 
-/** Destaca trechos que casam com a busca via CSS Custom Highlight API sem mexer no DOM. */
-export function realcarBusca(raiz, termo, nome = "busca-rapida") {
-  if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined" || typeof Range === "undefined") return 0;
-  CSS.highlights.delete(nome);
-  const q = dobra(termo);
-  if (!q || !raiz || typeof document === "undefined" || !document.createTreeWalker) return 0;
-  const walker = document.createTreeWalker(raiz, 4); // NodeFilter.SHOW_TEXT
-  const ranges = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const pai = n.parentElement;
-    if (!pai || pai.closest("script, style, input, textarea, .busca-rapida, [data-busca-fora]")) continue;
-    const raw = n.nodeValue || "";
-    if (!raw.trim()) continue;
-    // Mapeia cada caractere normalizado (sem acento/minúsculo) ao índice original para casar acentos com precisão
-    const norm = [];
-    const idx = [];
-    for (let i = 0; i < raw.length; i++) {
-      const ch = raw[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-      for (let k = 0; k < ch.length; k++) {
-        norm.push(ch[k]);
-        idx.push(i);
-      }
-    }
-    const hay = norm.join("");
-    let pos = hay.indexOf(q);
-    while (pos !== -1) {
-      const r = new Range();
-      r.setStart(n, idx[pos]);
-      r.setEnd(n, idx[pos + q.length - 1] + 1);
-      ranges.push(r);
-      pos = hay.indexOf(q, pos + q.length);
-    }
-  }
-  if (ranges.length) CSS.highlights.set(nome, new Highlight(...ranges));
-  return ranges.length;
-}
+/** Marca o termo na tela, sem mexer no texto: o realce do teclas.js (window.realcarBusca, o mesmo em todos os apps). */
+export const realcarBusca = (raiz, termo, nome) =>
+  typeof window !== "undefined" && typeof window.realcarBusca === "function" ? window.realcarBusca(raiz, termo, nome) : 0;
+
+// espera a tela parar de mudar antes de marcar: cada render com a busca refaz uma vez, não a cada tecla
+export const REALCE_MS = 150;
 
 export const BuscaMixin = (Base) =>
   class extends Base {
@@ -118,12 +88,27 @@ export const BuscaMixin = (Base) =>
     /** Ao trocar de tela: a busca é da tela de onde se saiu. */
     _buscaSaiu() {
       if (this._busca && Object.keys(this._busca).length) this._busca = {};
+      clearTimeout(this._realceT);
+      this._realceQ = "";
       realcarBusca(null, "");
     }
 
-    /** Destaca a busca atual nos resultados visíveis via CSS Custom Highlight API. */
-    _realcarBusca(raiz, k) {
-      return realcarBusca(raiz, this._buscando(k) ? this._busca[k] : "");
+    /** No updated do app: marca o termo da tela (o do Buscar, que o app passa, ou o da busca rápida) depois de
+     *  REALCE_MS sem render novo; sem termo, tira a marca uma vez. */
+    _realcarDepois(extra = "") {
+      const q = dobra(extra) ? extra : Object.values(this._busca || {}).find((v) => dobra(v)) || "";
+      clearTimeout(this._realceT);
+      if (!dobra(q)) {
+        if (this._realceQ) {
+          this._realceQ = "";
+          realcarBusca(null, "");
+        }
+        return;
+      }
+      this._realceT = setTimeout(() => {
+        this._realceQ = q;
+        realcarBusca(this.renderRoot, q);
+      }, REALCE_MS);
     }
 
     /** As Configurações com a busca: esconde os cartões (.panel) cujo texto não casa; true quando algum ficou. */
@@ -138,7 +123,6 @@ export const BuscaMixin = (Base) =>
           algum = true;
         } else c.setAttribute("data-busca-fora", "");
       }
-      realcarBusca(raiz, q);
       return algum;
     }
   };

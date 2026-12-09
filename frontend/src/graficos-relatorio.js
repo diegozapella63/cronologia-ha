@@ -394,7 +394,7 @@ export function renderCronologiaGraficos(host, icon) {
   if (err) {
     body = html`<div class="panel"><p class="g-empty">${err}</p></div>`;
   } else if (!st || busy) {
-    body = html`<p class="sr-only" role="status">Carregando gráficos…</p>
+    body = html`<p class="sr-only">Carregando gráficos…</p>
       <div class="g-grid skeleton" aria-busy="true" aria-hidden="true">
         <div class="panel g-panel g-full"><div class="g-kpis"><div class="skel-kpi"></div><div class="skel-kpi"></div><div class="skel-kpi"></div><div class="skel-kpi"></div></div></div>
         <div class="panel g-panel"><div class="skel-bar" style="width:45%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:74%"></div></div>
@@ -530,7 +530,7 @@ export function renderCronologiaRelatorio(host, icon) {
   if (err) {
     body = html`<div class="panel"><p class="g-empty">${err}</p></div>`;
   } else if (!st || busy) {
-    body = html`<p class="sr-only" role="status">Montando relatório…</p>
+    body = html`<p class="sr-only">Montando relatório…</p>
       <div class="panel skeleton" aria-busy="true" aria-hidden="true">
         <div class="skel-bar" style="width:38%"></div>
         <div class="g-kpis"><div class="skel-kpi"></div><div class="skel-kpi"></div><div class="skel-kpi"></div><div class="skel-kpi"></div></div>

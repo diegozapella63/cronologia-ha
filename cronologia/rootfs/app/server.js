@@ -18,6 +18,7 @@ import { HAClient } from "./lib/ha.js";
 import { Store } from "./lib/store.js";
 import { AI, comLembrancas } from "./lib/ai.js";
 import * as memoriaIa from "./lib/memoria-ia.js";
+import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
 import { normalizeApiEvent, toICS, toHAEvent } from "./lib/events.js";
 import { parseKind, medsList, novosDaqui } from "./lib/kinds.js";
@@ -861,23 +862,29 @@ const SEC_HEADERS = {
   "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
   "Cross-Origin-Resource-Policy": "same-origin",
 };
-const HTML_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob: data: ws: wss:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'";
+const HTML_CSP = csp("", { connect: "ws: wss:" });  // o WebSocket do app: o Safari não aceita o 'self' para ws/wss
 const acceptsGzip = (req) => /\bgzip\b/i.test(String((req && req.headers && req.headers["accept-encoding"]) || ""));
 const parseUrl = (u) => { try { return new URL(u || "/", "http://x"); } catch { return null; } };
 const etagMatch = (req, etag) => String((req && req.headers && req.headers["if-none-match"]) || "").split(",").some((t) => t.trim().replace(/^W\//, "") === etag.replace(/^W\//, ""));
 const gzipCache = new Map();
-process.on("unhandledRejection", (err) => log.warn(`Rejeição não tratada: ${err && err.message ? err.message : err}`));
+// o gzip fora do laço do Node: comprimir um arquivo grande da tela no Raspberry Pi parava todos os pedidos
+const gzipAsync = (buf, opts = {}) => new Promise((ok, falhou) => zlib.gzip(buf, opts, (err, gz) => (err ? falhou(err) : ok(gz))));
+// com a pilha: só a mensagem não diz de onde veio
+process.on("unhandledRejection", (err) => log.warn(`Rejeição não tratada: ${err && err.stack ? err.stack : err}`));
 
 function sendJson(res, status, obj) {
+  // uma resposta só: com o gzip assíncrono, um 500 de um erro depois não passa na frente da resposta que já saiu
+  if (res.headersSent || res.respondendo) return;
+  res.respondendo = true;
   let body = Buffer.from(JSON.stringify(obj));
-  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SEC_HEADERS };
-  if (body.length >= 1024 && acceptsGzip(res.req)) {
-    body = zlib.gzipSync(body);
-    headers["Content-Encoding"] = "gzip";
-    headers.Vary = "Accept-Encoding";
-  }
-  res.writeHead(status, { ...headers, "Content-Length": body.length });
-  res.end(body);
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", Vary: "Accept-Encoding", ...SEC_HEADERS };
+  const enviar = (corpo, extra) => {
+    if (res.writableEnded || res.destroyed) return;
+    res.writeHead(status, { ...headers, ...extra, "Content-Length": corpo.length });
+    res.end(corpo);
+  };
+  if (body.length < 1024 || !acceptsGzip(res.req)) return enviar(body);
+  gzipAsync(body, { level: 1 }).then((gz) => enviar(gz, { "Content-Encoding": "gzip" }), () => enviar(body));
 }
 
 /**
@@ -1162,7 +1169,7 @@ const server = http.createServer((req, res) => {
   }
   noteIngress(req);
   const url = parseUrl(req.url);
-  if (!url) { res.writeHead(400).end("Bad Request"); return; }
+  if (!url) { res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" }).end("Endereço inválido."); return; }
   if (url.pathname === "/api/extract" && req.method === "POST") return handleExtract(req, res);
   if (url.pathname === "/api/chat" && req.method === "POST") return handleChat(req, res);
   if (url.pathname === "/api/voice" && req.method === "POST") return handleVoice(req, res);
@@ -1200,19 +1207,18 @@ const server = http.createServer((req, res) => {
     const zip = st.size >= 1024 && acceptsGzip(req) && /^(text\/|application\/javascript|image\/svg\+xml)/.test(file[1]);
     if (zip) {
       const key = `${st.size}-${st.mtimeMs}`;
-      const hit = gzipCache.get(full);
-      if (hit && hit.key === key) {
-        res.writeHead(200, { ...headers, "Content-Encoding": "gzip", "Content-Length": hit.gz.length });
-        res.end(req.method === "HEAD" ? undefined : hit.gz);
-        return;
+      let hit = gzipCache.get(full);
+      if (!hit || hit.key !== key) {
+        // um pedido comprime; os que chegam junto esperam o mesmo resultado
+        hit = { key, gz: fs.promises.readFile(full).then((buf) => gzipAsync(buf)) };
+        hit.gz.catch(() => { if (gzipCache.get(full) === hit) gzipCache.delete(full); });
+        gzipCache.set(full, hit);
       }
-      fs.readFile(full, (rerr, buf) => {
-        if (rerr) return res.writeHead(404).end("Not found");
-        const gz = zlib.gzipSync(buf);
-        gzipCache.set(full, { key, gz });
+      hit.gz.then((gz) => {
+        if (res.writableEnded || res.destroyed) return;
         res.writeHead(200, { ...headers, "Content-Encoding": "gzip", "Content-Length": gz.length });
         res.end(req.method === "HEAD" ? undefined : gz);
-      });
+      }, () => { if (!res.headersSent) res.writeHead(404); res.end("Not found"); });
       return;
     }
     res.writeHead(200, { ...headers, "Content-Length": st.size });
