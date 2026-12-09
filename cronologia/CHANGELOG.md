@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.176.1
+
+- **Gráficos e Relatório padronizados**: cabeçalhos dobráveis nativos (`_secHead`), chaves liga/desliga no padrão da família (`.row.switch-row`), seletor de período em barra segmentada (`.seg.agrupar-seg`), barra proporcional `.g-split` + linhas `.g-row` no padrão do ResolvIA e barra superior `.rep-tools` + **Baixar PDF** no padrão do MemorIA.
+
 ## 1.176.0
 
 - **Gráficos** (na barra lateral no computador e em **Mais › Gráficos** no celular): resumo do período, carga por dia da semana, por período do dia, por tipo, por calendário, adesão aos remédios, pontos/recompensas e cômodos, com filtros de período e calendário e cartões dobráveis.
