@@ -228,6 +228,33 @@ describe("chat: the window", () => {
     }
   });
 
+  it("revisão: the Enter of who is still composing the word on the keyboard (isComposing, 229) neither sends nor saves", () => {
+    const antes = globalThis.matchMedia;
+    try {
+      globalThis.matchMedia = () => ({ matches: false }); // teclado de verdade: o Enter envia
+      const c = chat();
+      const v = c.draw({ draft: "Quanto falta?" });
+      let parou = 0;
+      fire(v, "Mensagem para a IA", "keydown", { key: "Enter", isComposing: true, preventDefault: () => parou++ });
+      fire(v, "Mensagem para a IA", "keydown", { key: "Enter", keyCode: 229, preventDefault: () => parou++ });
+      assert.deepEqual([c.got.sent, parou], [[], 0], "a palavra ainda sendo escrita não vai");
+      click(c.draw(), "Editar perguntas");
+      let blurred = 0;
+      for (const ime of [{ isComposing: true }, { keyCode: 229 }]) {
+        fire(c.draw(), "Mudar “O que vence esta semana?”", "keydown", { key: "Enter", ...ime, preventDefault: () => parou++, target: { blur: () => blurred++ } });
+        fire(c.draw(), "Nova pergunta", "input", { target: { value: "Uma pergunta nova" } });
+        fire(c.draw(), "Nova pergunta", "keydown", { key: "Enter", ...ime, preventDefault: () => parou++, target: { closest: () => null } });
+      }
+      assert.deepEqual([parou, blurred], [0, 0]);
+      assert.ok(!labels(c.draw(), "input").includes("Mudar “Uma pergunta nova”"), "não entrou na lista");
+      fire(c.draw(), "Nova pergunta", "keydown", { key: "Enter", keyCode: 13, preventDefault: () => parou++, target: { closest: () => null } });
+      assert.ok(labels(c.draw(), "input").includes("Mudar “Uma pergunta nova”"), "o Enter de depois põe");
+      click(c.draw(), "Pronto");
+    } finally {
+      globalThis.matchMedia = antes;
+    }
+  });
+
   it("the round button: the microphone with the box empty, Enviar with text or a file; Enter sends, Shift+Enter does not", () => {
     const voice = { ready: true, on: false, starting: false };
     const c = chat({ voice });

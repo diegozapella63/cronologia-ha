@@ -166,11 +166,11 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
         ${head("prontas", "pencil", `Perguntas prontas (${ed.list.length})`)}
         ${shut.has("prontas") ? nothing : html`${ed.list.map((q, i) => html`<div class="chat-ed-row">
             <textarea class="chat-ed-txt" rows=${Math.min(4, Math.max(1, Math.ceil(q.length / 32)))} maxlength="120" data-size="off" enterkeyhint="done" aria-label=${`Mudar “${q}”`} .value=${q}
-              @input=${(e) => (ed.list[i] = e.target.value)} @keydown=${(e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } }}></textarea>
+              @input=${(e) => (ed.list[i] = e.target.value)} @keydown=${(e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.target.blur(); } }}></textarea>
             <button type="button" class="icon-btn" aria-label=${`Tirar “${q}”`} @click=${() => redraw({ editing: { ...ed, list: ed.list.filter((_, j) => j !== i) } })}>${icon("x")}</button></div>`)}
         <div class="chat-ed-new">
           <input type="text" maxlength="120" .value=${ed.draft || ""} placeholder="Nova pergunta" aria-label="Nova pergunta" enterkeyhint="done"
-            @input=${(e) => (ed.draft = e.target.value)} @keydown=${(e) => { if (e.key === "Enter") { e.preventDefault(); add(e.target); } }} />
+            @input=${(e) => (ed.draft = e.target.value)} @keydown=${(e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); add(e.target); } }} />
           <button type="button" class="btn nova sm" @click=${(e) => add(e.currentTarget)}>${icon("plus")}Adicionar</button>
         </div>`}
         ${((more) => (more.length ? html`${head("mais", "sparkles", `Mais perguntas (${more.length})`, "chat-ed-mais")}
@@ -255,7 +255,8 @@ export function renderChat({ lit, icon, app = "", messages = [], draft = "", bus
         @input=${(e) => onDraft(e.target.value)}
         @keydown=${(e) => {
           // no celular (o teclado da tela), o Enter vai para a próxima linha e quem envia é o botão; com teclado de verdade, envia
-          if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !noCelular()) {
+          // quem ainda compõe a palavra no teclado (isComposing, 229) não envia
+          if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !noCelular()) {
             e.preventDefault();
             send();
           }
