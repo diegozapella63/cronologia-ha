@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.176.14
+
+- Na Conversa, com o teclado ainda compondo a palavra (acentos, sugestões), o Enter não envia.
+- A Memória da IA não grava por cima de um arquivo que não abriu.
+- Um .zip maior do que diz ser é recusado no Importar.
+- Se o arquivo do Uso da IA não abre, ele fica guardado ao lado antes de o app gravar outro.
+
 ## 1.176.13
 
 - O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.

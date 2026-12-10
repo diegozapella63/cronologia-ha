@@ -9767,11 +9767,11 @@ ${o}`:e.join(`
         ${N("prontas","pencil",`Perguntas prontas (${I.list.length})`)}
         ${C.has("prontas")?q:S`${I.list.map((D,j)=>S`<div class="chat-ed-row">
             <textarea class="chat-ed-txt" rows=${Math.min(4,Math.max(1,Math.ceil(D.length/32)))} maxlength="120" data-size="off" enterkeyhint="done" aria-label=${`Mudar \u201C${D}\u201D`} .value=${D}
-              @input=${M=>I.list[j]=M.target.value} @keydown=${M=>{M.key==="Enter"&&(M.preventDefault(),M.target.blur())}}></textarea>
+              @input=${M=>I.list[j]=M.target.value} @keydown=${M=>{M.key==="Enter"&&!M.isComposing&&M.keyCode!==229&&(M.preventDefault(),M.target.blur())}}></textarea>
             <button type="button" class="icon-btn" aria-label=${`Tirar \u201C${D}\u201D`} @click=${()=>k({editing:{...I,list:I.list.filter((M,Q)=>Q!==j)}})}>${e("x")}</button></div>`)}
         <div class="chat-ed-new">
           <input type="text" maxlength="120" .value=${I.draft||""} placeholder="Nova pergunta" aria-label="Nova pergunta" enterkeyhint="done"
-            @input=${D=>I.draft=D.target.value} @keydown=${D=>{D.key==="Enter"&&(D.preventDefault(),W(D.target))}} />
+            @input=${D=>I.draft=D.target.value} @keydown=${D=>{D.key==="Enter"&&!D.isComposing&&D.keyCode!==229&&(D.preventDefault(),W(D.target))}} />
           <button type="button" class="btn nova sm" @click=${D=>W(D.currentTarget)}>${e("plus")}Adicionar</button>
         </div>`}
         ${(D=>D.length?S`${N("mais","sparkles",`Mais perguntas (${D.length})`,"chat-ed-mais")}
@@ -9817,7 +9817,7 @@ ${o}`:e.join(`
       <textarea rows="1" data-size="off" .value=${o} placeholder=${L?"Ouvindo\u2026":"Pergunte o que quiser"} aria-label="Mensagem para a IA" ?disabled=${L}
         enterkeyhint=${Hr()?"enter":"send"}
         @input=${I=>p(I.target.value)}
-        @keydown=${I=>{I.key==="Enter"&&!I.shiftKey&&!I.isComposing&&!Hr()&&(I.preventDefault(),A())}}></textarea>
+        @keydown=${I=>{I.key==="Enter"&&!I.shiftKey&&!I.isComposing&&I.keyCode!==229&&!Hr()&&(I.preventDefault(),A())}}></textarea>
       ${a.length&&(z.length||t)&&!L&&!h.length?S`<button type="button" class="icon-btn chat-qbtn ${Ae.quick||Ae.editing?"on":""}" aria-label="Perguntas prontas" aria-expanded=${Ae.quick||Ae.editing?"true":"false"} title="Perguntas prontas" @click=${()=>k({quick:!(Ae.quick||Ae.editing),editing:null,menu:!1})}>${e("sparkles")}<span class="cb-n">Perguntas prontas</span></button>`:q}
       ${ne?S`<button type="button" class="icon-btn chat-mic chat-falar2" aria-label="Falar: junto com os arquivos" title="Falar" ?disabled=${i||l.starting} @click=${()=>f()}>${e("mic")}<span class="cb-n">Falar</span></button>`:q}
       ${fe?S`<button type="button" class="icon-btn chat-mic ${L?"on":""}" aria-label=${L?"Pronto: enviar o que falei":"Falar"} ?disabled=${i||l.starting} @click=${()=>f()}>${e(L?"check":"mic")}<span class="cb-n">${L?"Pronto":"Falar"}</span></button>`:S`<button type="submit" class="icon-btn chat-send" aria-label="Enviar" ?disabled=${i||L||!((o||"").trim()||h.length)}>${e("send")}<span class="cb-n">Enviar</span></button>`}
