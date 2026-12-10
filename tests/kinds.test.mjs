@@ -16,6 +16,7 @@ import {
   parseEvery,
   everyLabel,
   addEvery,
+  mesmoDiaDepois,
   PERIODS,
   periodInfo,
   periodOfHour,
@@ -136,6 +137,16 @@ describe("parseEvery / everyLabel", () => {
   });
   it("label and parse are inverse for every unit", () => {
     for (const unit of Object.keys(UNITS)) for (const n of [1, 2, 7, 12, 999]) assert.deepEqual(parseEvery(everyLabel({ n, unit })), { n, unit });
+  });
+});
+
+describe("mesmoDiaDepois (a revisão)", () => {
+  it("keeps the day and the time, skipping the months without that day", () => {
+    assert.deepEqual(mesmoDiaDepois(at(2026, 11, 2, 8, 0), 1), at(2026, 12, 2, 8, 0));
+    assert.deepEqual(mesmoDiaDepois(at(2027, 1, 31, 7, 30), 1), at(2027, 3, 31, 7, 30));
+    assert.deepEqual(mesmoDiaDepois(at(2026, 8, 31), 1), at(2026, 10, 31));
+    assert.deepEqual(mesmoDiaDepois(at(2028, 2, 29, 9, 0), 12), at(2032, 2, 29, 9, 0));
+    assert.deepEqual(mesmoDiaDepois(at(2026, 12, 15), 12), at(2027, 12, 15));
   });
 });
 

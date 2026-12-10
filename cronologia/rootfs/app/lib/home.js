@@ -762,7 +762,15 @@ export class Home {
    * tomorrow (its history and its N days only when it is all done); one of fixed days shows again tomorrow ("ficou de
    * ontem"), for a week. What is left or less: the rest, all done (check).
    */
-  async part(key, frac, by, who = "") {
+  part(key, frac, by, who = "") {
+    // a revisão: um de cada vez. A rotina que volta N dias depois espera o calendário (moveRaw) no meio; dois «feito em
+    // parte» juntos liam a mesma lista, e o segundo gravava por cima da parte do primeiro (com os pontos dos dois)
+    const vez = (this._partVez || Promise.resolve()).then(() => this._part(key, frac, by, who));
+    this._partVez = vez.catch(() => {});
+    return vez;
+  }
+
+  async _part(key, frac, by, who) {
     if (!FRACS.includes(frac)) throw coded("invalid_format", "Escolha 25%, 50% ou 75%");
     const o = this.findOccurrence(key);
     if (!o || o.k.kind !== "rotina") throw coded("not_found", "Não achei essa rotina");
@@ -773,7 +781,7 @@ export class Home {
     if (c && !c.part) throw coded("invalid_format", "Essa rotina já está feita");
     const person = this.quemFez(who);
     const points = o.k.points > 0 && this.quemGanha(who).length ? Math.round(o.k.points * frac) : 0;
-    const entry = `${key}|parte|${Date.now()}`;
+    const entry = `${key}|parte|${Date.now()}${cur.list.length ? `-${cur.list.length}` : ""}`; // a revisão: duas no mesmo milissegundo, cada uma a sua
     const pct = Math.round(frac * 100);
     const moving = !!o.k.after && !o.raw.rrule;
     // the event first (a calendar that refuses: nothing changes here)

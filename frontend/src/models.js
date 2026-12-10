@@ -3,7 +3,7 @@
 // app and the "Avisos" settings. Mixed into <cronologia-app>.
 import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, personCalendar } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, personCalendar } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { toEvent } from "./events.js";
 import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
@@ -1372,7 +1372,7 @@ export const ModelsMixin = (Base) =>
       const nextDay = (d) => {
         if (f.freq === "alternado") return addDays(d, 2);
         if (f.freq === "intervalo") return addDays(d, Math.max(2, Number(f.interval) || 3));
-        if (f.freq === "mensal") return new Date(d.getFullYear(), d.getMonth() + 1, d.getDate());
+        if (f.freq === "mensal") return mesmoDiaDepois(d, 1);
         if (f.freq === "semana") {
           let n = addDays(d, 1);
           for (let i = 0; i < 7 && !f.byday.includes(n.getDay()); i++) n = addDays(n, 1);
@@ -1392,6 +1392,8 @@ export const ModelsMixin = (Base) =>
 
     async _saveKindForm() {
       const f = this._form;
+      // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
+      if (f.saving) return;
       if (f.kind === "tarefa") return this._saveTodoForm();
       if (f.kind === "conta" && f.dest === "gerencia" && f.mode === "add") {
         const valor = parseMoney(f.value);
@@ -1427,22 +1429,31 @@ export const ModelsMixin = (Base) =>
       this._setForm({ saving: true });
       const label = KIND_UI[f.kind].label;
       const o = ["rotina", "manutencao", "conta"].includes(f.kind) ? "a" : "o"; // Rotina criada, Remédio criado
+      // a revisão: com vários horários, os já criados ficam anotados no formulário; o Salvar de novo cria só o resto
+      const criados = [...(f.criados || [])];
+      const chave = (e) => `${f.cal}|${e.summary}|${e.start}`;
       try {
         if (f.mode === "add") {
-          for (const e of evs) await this.api.createEvent(f.cal, e);
+          for (const e of evs) {
+            if (criados.includes(chave(e))) continue;
+            await this.api.createEvent(f.cal, e);
+            criados.push(chave(e));
+          }
           this._done(evs.length > 1 ? `${label} criad${o}: ${evs.length} horários ${emCal(this, cal, 20)}` : `${label} criad${o} ${emCal(this, cal)}`, f.cal, ev.start);
         } else if (f.cal !== f.origCal) {
           await this.api.createEvent(f.cal, ev);
-          await this.api.deleteEvent(f.origCal, f.uid);
+          // a revisão: criado no novo e o antigo não saiu: fecha (o Salvar de novo criaria outro) e diz
+          const apagou = await this.api.deleteEvent(f.origCal, f.uid).then(() => true, () => false);
           this._store.refresh(f.origCal);
-          this._done(`${label} movid${o} ${emCal(this, cal, 24, "para")}`, f.cal, ev.start);
+          this._done(apagou ? `${label} movid${o} ${emCal(this, cal, 24, "para")}` : `${label} copiad${o} ${emCal(this, cal, 24, "para")} · não consegui apagar o de antes`, f.cal, ev.start);
         } else {
           await this._saveInPlace(f, ev);
           this._done(`${label} salv${o}${f.rid && !cal.canUpdate ? " · a série recomeça neste dia" : ""}`, f.cal, ev.start);
         }
       } catch (err) {
-        if (this._sheet === "form") this._setForm({ saving: false });
-        this._showToast(`Não consegui salvar: ${err.message}`);
+        if (this._sheet === "form") this._setForm({ saving: false, criados });
+        const feitos = evs.filter((e) => criados.includes(chave(e))).length;
+        this._showToast(feitos && f.mode === "add" ? `Criei ${feitos} de ${evs.length} horários. Não consegui o resto: ${err.message}` : `Não consegui salvar: ${err.message}`);
       }
     }
 

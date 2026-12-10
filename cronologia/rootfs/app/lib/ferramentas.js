@@ -4,7 +4,7 @@
 // funções da tela e do servidor (criar, mudar e apagar eventos pelo Home Assistant; Feito, Pular, Desfazer,
 // manutenção feita e pontos pelo Home), e a tela se atualiza como quando outra pessoa muda algo.
 // Each tool: {nome, titulo, descricao, entrada (JSON Schema), grava, apaga}. chamar() -> {texto, grava}.
-import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar } from "./kinds.js";
+import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, mesmoDiaDepois, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar } from "./kinds.js";
 import { scoreSettings } from "./score.js";
 import { asActor } from "./actor.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
@@ -515,7 +515,15 @@ export class Ferramentas {
   constructor({ store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
     Object.assign(this, { store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler, awaySync, prefsChanged, backup });
     // 1.123.0: as opções pela IA gravam pelo mesmo caminho da tela (o applyApp do server.js); sem ele (testes), só o store
-    this.setApp = setApp || ((p) => this.store.setApp(p));
+    // a revisão: as férias e os deméritos também passam por aqui (o applyApp do server.js: a tela aberta vê na hora);
+    // sem ele (nos testes), o store e, nas férias, o awaySync
+    this.setApp =
+      setApp ||
+      ((p) => {
+        const r = this.store.setApp(p);
+        if (p && "away" in p) this.awaySync();
+        return r;
+      });
   }
 
   // ---------------------------------------------------------------- 1.123.0: as opções, pela IA
@@ -1401,7 +1409,7 @@ export class Ferramentas {
       let s = at(dia, inicio);
       // a dose or chore starting today at a time already gone starts at the next one (no late dose this morning)
       if ((tipo === "remedio" || tipo === "rotina") && repete !== "nao" && s < now && ymd(dia) === ymd(hoje)) {
-        s = repete === "semanal" ? addDays(s, 7) : repete === "mensal" ? new Date(s.getFullYear(), s.getMonth() + 1, s.getDate(), s.getHours(), s.getMinutes()) : repete === "anual" ? new Date(s.getFullYear() + 1, s.getMonth(), s.getDate(), s.getHours(), s.getMinutes()) : new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1, s.getHours(), s.getMinutes());
+        s = repete === "semanal" ? addDays(s, 7) : repete === "mensal" ? mesmoDiaDepois(s, 1) : repete === "anual" ? mesmoDiaDepois(s, 12) : new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1, s.getHours(), s.getMinutes());
         first = startOfDay(s);
       }
       let e = fim ? at(startOfDay(s), fim) : new Date(s.getTime() + (tipo === "remedio" ? 15 : tipo === "rotina" ? 30 : 60) * 60000);
@@ -1542,8 +1550,7 @@ export class Ferramentas {
     const atual = cleanAway(this.store.data.app.away);
     if (a.cancelar === true) {
       if (!atual) throw erro("Não há férias marcadas.");
-      this.store.setApp({ away: null });
-      this.awaySync();
+      this.setApp({ away: null });
       return `Férias canceladas (eram de ${dm(atual.from)} a ${dm(atual.to)}): as rotinas, as tarefas e a manutenção voltam.`;
     }
     if (!a.de || !a.ate) throw erro("Diga de e ate (as datas das férias), ou cancelar.");
@@ -1551,8 +1558,7 @@ export class Ferramentas {
     const v = cleanAway({ from: ymd(parseDia(a.de, hoje, "de")), to: ymd(parseDia(a.ate, hoje, "ate")) });
     if (!v) throw erro("As datas das férias não valem: ate vem depois de de, em até um ano.");
     if (v.to < ymd(hoje)) throw erro("Essas férias já passaram.");
-    this.store.setApp({ away: v });
-    this.awaySync();
+    this.setApp({ away: v });
     this.log.info(`CorrerIA: ${ctx.cliente}${ctx.nome ? ` (${ctx.nome})` : ""} marcou as férias de ${v.from} a ${v.to}`);
     return `Férias de ${dm(v.from)} a ${dm(v.to)}: as rotinas, as tarefas e a manutenção pausam; os remédios continuam.${atual ? ` Antes: de ${dm(atual.from)} a ${dm(atual.to)}.` : ""}`;
   }
@@ -1848,7 +1854,7 @@ export class Ferramentas {
     const pontos = a.pontos == null || a.pontos === "" ? null : Math.round(Number(a.pontos));
     if (pontos !== null && !(pontos >= 1 && pontos <= 1000)) throw erro("pontos: de 1 a 1000 (quantos o demérito tira).");
     const grava = (l) => {
-      this.store.setApp({ demerits: l });
+      this.setApp({ demerits: l });
       this.home.changed();
     };
     if (a.acao === "novo") {

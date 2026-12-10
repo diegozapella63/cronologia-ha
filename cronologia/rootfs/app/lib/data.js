@@ -10,6 +10,7 @@ import { parseKind, KINDS } from "./kinds.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const BACKUP_RE = /^cronologia-[\w-]+\.zip$/;
+export const MAX_BACKUPS = 10; // a revisão (o PADROES.md, «Backup na pasta share»: os últimos 10)
 export const VERSION_RE = /^cronologia-(\d{8})-(\d{6})-?([\w-]*)\.json$/;
 
 /** "2026-10-19-0020", for file names. */
@@ -150,7 +151,11 @@ export class Backups {
     if (!this.available()) throw Object.assign(new Error("A pasta share não está disponível para o app."), { code: "no_share" });
     let name = `cronologia-${fileStamp()}.zip`;
     for (let n = 2; fs.existsSync(path.join(this.dir, name)); n++) name = `cronologia-${fileStamp()}-${n}.zip`;
-    fs.writeFileSync(path.join(this.dir, name), zip);
+    // a revisão: num temporário e depois o nome (um backup pela metade nunca aparece na lista), e ficam os 10 mais novos
+    const tmp = path.join(this.dir, `.${name}.${process.pid}.tmp`);
+    fs.writeFileSync(tmp, zip);
+    fs.renameSync(tmp, path.join(this.dir, name));
+    for (const old of this.list().backups.slice(MAX_BACKUPS)) fs.rmSync(path.join(this.dir, old.name), { force: true });
     return { name, folder: this.folderLabel };
   }
 

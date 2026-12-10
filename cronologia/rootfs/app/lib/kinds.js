@@ -118,6 +118,15 @@ export const periodPassed = (period, now = new Date()) => periodRank(period, now
 
 export const everyLabel = (e) => (e ? `${e.n} ${e.n === 1 ? UNITS[e.unit][1] : UNITS[e.unit][2]}` : "");
 
+/** A revisão: o mesmo dia e a mesma hora `meses` meses depois (12: um ano), pulando os meses sem esse dia, como a regra
+ * de repetição do calendário faz (31/01 → 31/03; 29/02 → o próximo 29/02). Antes, o 31/01 mais um mês caía em 03/03. */
+export function mesmoDiaDepois(d, meses) {
+  for (let k = meses; ; k += meses) {
+    const n = new Date(d.getFullYear(), d.getMonth() + k, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds());
+    if (n.getDate() === d.getDate()) return n;
+  }
+}
+
 /** Date (local midnight) plus an interval. Months keep the day, clamped to the month's end. */
 export function addEvery(date, e, sign = 1) {
   const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());

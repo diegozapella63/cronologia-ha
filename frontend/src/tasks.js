@@ -474,6 +474,8 @@ export const TasksMixin = (Base) =>
 
     async _saveTodoForm() {
       const f = this._form;
+      // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
+      if (f.saving) return;
       const l = this._todoLists().find((x) => x.id === f.list);
       if (!l) return this._showToast("Escolha a lista");
       if (!(f.title || "").trim()) { this._showToast("Dê um nome à tarefa"); return this._recusar("title"); }

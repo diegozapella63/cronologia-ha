@@ -62,7 +62,8 @@ export function rangeFromKey(periodo = "30d", now = new Date(), { inicio = "", f
     const ds = parseYmd(inicio);
     const de = parseYmd(fim);
     if (ds && de && ds <= de) {
-      s = ds;
+      // a revisão: até um ano (como o «Último ano»); mais que isso, o ano que acaba no fim escolhido
+      s = Math.round((de - ds) / DAY_MS) > 365 ? addDays(de, -365) : ds;
       e = de;
       label = `${brOf(ymdOf(s))} a ${brOf(ymdOf(e))}`;
     }

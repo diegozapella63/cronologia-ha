@@ -707,6 +707,7 @@ describe("models: the form as events of the Home Assistant", () => {
     const next = (over) => evs("remedio", { times: ["08:00"], ...over })[0].start.slice(0, 10);
     assert.deepEqual([next({ freq: "alternado" }), next({ freq: "intervalo", interval: 5 }), next({ freq: "intervalo", interval: "x" }), next({ freq: "mensal" }), next({ freq: "semana", byday: [3, 5] }), next({ freq: "semana", byday: [3] }), next({ freq: "uma" })], ["2026-11-20", "2026-11-23", "2026-11-21", "2026-12-18", "2026-11-20", "2026-11-25", "2026-11-18"]);
     assert.equal(evs("remedio", { freq: "semana", byday: [5, 1], date: "2026-11-19", times: ["08:00"] })[0].start.slice(0, 10), "2026-11-20", "the first of the days of the week chosen");
+    assert.equal(evs("remedio", { freq: "mensal", date: "2026-10-31", times: ["08:00"] })[0].start.slice(0, 10), "2026-12-31", "revisão: the 31st skips November (not 01/12)");
     assert.equal(evs("remedio", { alert: false, notes: "em jejum" })[0].description, "#remédio\nAviso no celular: não\nem jejum");
     assert.equal(evs("remedio", {}, {}, { keepRrule: false })[0].rrule, undefined);
     const fails = (kind, over, o) => { try { evs(kind, over, o); } catch (err) { return err.message; } return ""; };
@@ -776,6 +777,26 @@ describe("models: saving the form", () => {
     assert.equal(man.dones[0][0], "Manutenção criada em Casa");
   });
 
+  it("revisão: the Enter again while saving does nothing; a failure halfway keeps what was created", async () => {
+    const busy = ready("remedio", { saving: true });
+    await busy._saveKindForm();
+    assert.equal(busy.api.calls.length, 0);
+    let n = 0;
+    const meio = ready("remedio", { times: ["08:00", "12:00", "20:00"] });
+    meio.api = fakeApi({ createEvent: () => { if (++n === 2) throw new Error("sem conexão"); } });
+    meio._sheet = "form";
+    await meio._saveKindForm();
+    assert.deepEqual([meio.toasts.at(-1), meio._form.saving, meio.dones], ["Criei 1 de 3 horários. Não consegui o resto: sem conexão", false, []]);
+    await meio._saveKindForm();
+    assert.deepEqual(meio.api.calls.map((c) => c[2].start.slice(11, 16)), ["08:00", "12:00", "12:00", "20:00"], "the second try creates only the rest");
+    assert.equal(meio.dones[0][0], "Remédio criado: 3 horários em Saúde");
+    const nada = ready("rotina");
+    nada.api = fakeApi({ createEvent: new Error("sem conexão") });
+    nada._sheet = "form";
+    await nada._saveKindForm();
+    assert.deepEqual(nada.toasts, ["Não consegui salvar: sem conexão"]);
+  });
+
   it("what is missing is said, and nothing is saved", async () => {
     const noName = ready("remedio", { title: "" });
     await noName._saveKindForm();
@@ -835,6 +856,11 @@ describe("models: saving the form", () => {
     const moved = edit(med(), { cal: "calendar.casa" });
     await moved._saveKindForm();
     assert.deepEqual([moved.api.calls.map((c) => c.slice(0, 2)), moved.api.calls[1][2], moved.refreshed, moved.dones[0][0]], [[["createEvent", "calendar.casa"], ["deleteEvent", "calendar.saude"]], "u-los", ["calendar.saude"], "Remédio movido para Casa"]);
+    // a revisão: criado no novo e o antigo não saiu: fecha e diz (o Salvar de novo criaria outro)
+    const stuck = edit(med(), { cal: "calendar.casa" });
+    stuck.api = fakeApi({ createEvent: null, deleteEvent: new Error("fora do ar") });
+    await stuck._saveKindForm();
+    assert.deepEqual([stuck.api.calls.length, stuck.refreshed, stuck.dones[0][0]], [2, ["calendar.saude"], "Remédio copiado para Casa · não consegui apagar o de antes"]);
     const series = edit(med({ rrule: "FREQ=DAILY", recurrence_id: "r1" }));
     await series._saveKindForm();
     assert.deepEqual([series._sheet, series._form.action, series._form.event.summary, series.saved], ["scope", "edit", "Losartana", []]);

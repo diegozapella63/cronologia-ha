@@ -450,6 +450,17 @@ describe("Home: Feito em parte (1.91.0)", () => {
     home.rebuild();
     assert.equal(home.index.routines.find((x) => x.summary === "Lavar a louça").done.frac, 0.25);
   });
+  it("revisão: two parts at the same time (one that moves waits for the calendar): both are kept, one after the other", async () => {
+    const raw = pano();
+    const { home, store } = setup({ events: { [CAL]: [raw] } });
+    const key = keyOf(raw);
+    const [a, b] = await Promise.all([home.part(key, 0.25, "x", "Davi"), home.part(key, 0.5, "x", "Aurora")]);
+    assert.deepEqual([a.done, b.done], [0.25, 0.75]);
+    const [p] = Object.values(store.data.parts);
+    assert.deepEqual(p.list.map((x) => [x.frac, x.by, store.pointsByKey(x.entry).points]), [[0.25, "Davi", 5], [0.5, "Aurora", 10]]);
+    await assert.rejects(() => home.part(key, 0.3, "x", "Davi"), /25%, 50% ou 75%/);
+    await assert.doesNotReject(() => home.part(key, 0.25, "x", "Davi"), "the queue goes on after a refusal");
+  });
   it("Desfazer of a part: back to today, its points go, nothing left in part", async () => {
     const raw = pano();
     const { home, store, ha } = setup({ events: { [CAL]: [raw] } });

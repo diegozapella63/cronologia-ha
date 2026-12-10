@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.176.15
+
+- Se o arquivo dos dados não abre, o app guarda o arquivo ruim ao lado e abre a versão anterior mais recente, em vez de começar vazio.
+- Uma rotina ou conta mensal no dia 31 (ou anual em 29/02) volta no próximo mês que tem esse dia, sem escorregar para o dia 1º.
+- Tocar duas vezes no Salvar ou no Adicionar não grava duas vezes. Se só parte dos horários de um remédio for criada, o aviso diz quantos.
+- Ao mudar um evento de calendário, se o de antes não sair, o aviso diz que ele foi copiado.
+- As férias e os deméritos mudados pela IA aparecem na hora nas telas abertas.
+- Dois «feito em parte» ao mesmo tempo na mesma rotina guardam as duas partes.
+- O Backup na pasta share guarda só os 10 mais recentes, e um backup pela metade não aparece na lista.
+- O relatório de um período escolhido vai até um ano.
+- Um pedido perdido quando a conexão cai não é mandado de novo quando ela volta.
+
 ## 1.176.14
 
 - Na Conversa, com o teclado ainda compondo a palavra (acentos, sugestões), o Enter não envia.

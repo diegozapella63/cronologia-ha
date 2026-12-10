@@ -91,6 +91,25 @@ describe("editing an event", () => {
     assert.equal(app._sheet, null, "the sheet closes");
   });
 
+  it("revisão: created in the new calendar and the old one did not go: it closes and says so; the Enter again while saving does nothing", async () => {
+    const { app, avisos, feito, evs } = await abrir();
+    const e = simples(app, evs, false);
+    app._openForm({ ev: e });
+    const outro = app._writable().find((c) => c.id !== e.cal && c.canUpdate && c.canDelete);
+    app._setForm({ cal: outro.id, title: "Consulta" });
+    app.falha = { deleteEvent: "fora do ar" };
+    await app._saveForm();
+    app.falha = null;
+    assert.deepEqual(feito.map((f) => f[0]), ["createEvent", "deleteEvent"]);
+    assert.match(avisos.at(-1)[0], /^Evento copiado para .* · não consegui apagar o de antes$/);
+    assert.equal(app._sheet, null, "the sheet closes: saving again would create another");
+    feito.length = 0;
+    app._openForm({ ev: e });
+    app._setForm({ title: "Outra", saving: true });
+    await app._saveForm();
+    assert.deepEqual(feito, []);
+  });
+
   it("a calendar that only creates and deletes (the Google one): deleted and created again; if creating fails, the old one comes back", async () => {
     const { app, avisos, feito, evs } = await abrir();
     const l = todos(app, evs, false);

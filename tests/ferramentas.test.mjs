@@ -562,6 +562,15 @@ describe("criar_compromisso", () => {
       assert.equal(s.calls.at(-1)[2].start.slice(0, 10), start, repete);
     }
   });
+  it("revisão: on the 31st (and on 29/02) the next one of the rule skips the months without that day", async () => {
+    mock.timers.setTime(at(2027, 1, 31, 14, 0).getTime());
+    const s = setup();
+    await s.call("criar_compromisso", { titulo: "Conta mensal", tipo: "rotina", inicio: "07:00", repete: "mensal" });
+    assert.equal(s.calls.at(-1)[2].start.slice(0, 10), "2027-03-31", "not 03/03");
+    mock.timers.setTime(at(2028, 2, 29, 14, 0).getTime());
+    await s.call("criar_compromisso", { titulo: "Bissexto", tipo: "rotina", inicio: "07:00", repete: "anual" });
+    assert.equal(s.calls.at(-1)[2].start.slice(0, 10), "2032-02-29", "not 01/03");
+  });
   it("a chore: all day with a part of the day, points; or one that comes back N days after done (no repetition rule)", async () => {
     const { call, calls, refused } = setup();
     await call("criar_compromisso", { titulo: "Regar as plantas", tipo: "rotina", periodo: "manha", pontos: 5, quem: "Ana" });
@@ -1026,6 +1035,19 @@ describe("ferias (1.113.0)", () => {
     await refused("ferias", { de: "2026-12-20" }, /Diga de e ate/);
     await refused("ferias", { de: "2026-12-20", ate: "2026-12-01" }, /não valem/);
     await refused("ferias", { de: "2026-10-01", ate: "2026-10-10" }, /já passaram/);
+  });
+  it("revisão: the days away and the demerits go through setApp (the open screens see them at once); without it, awaySync", async () => {
+    const s = setup();
+    let synced = 0;
+    s.f.awaySync = () => synced++;
+    await s.call("ferias", { de: "2026-12-20", ate: "2027-01-05" });
+    assert.equal(synced, 1, "the default setApp (no screen) still syncs the days away");
+    const applied = [];
+    s.f.setApp = (p) => (applied.push(Object.keys(p)), s.store.setApp(p));
+    await s.call("ferias", { cancelar: true });
+    await s.call("demeritos", { acao: "novo", nome: "Louça na pia", pontos: 3 });
+    assert.deepEqual(applied, [["away"], ["demerits"]]);
+    assert.equal(synced, 1, "applyApp (the screen's) does the rest");
   });
 });
 

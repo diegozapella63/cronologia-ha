@@ -112,6 +112,25 @@ describe("api: connection", () => {
     ws3.reply({ type: "event", id: ws3.last("cronologia/home/subscribe").id, event: { hoje: 1 } });
     assert.deepEqual(got, [{ hoje: 1 }]);
   });
+  it("revisão: what was refused with «Sem conexão» while waiting in the queue never goes when the connection comes back", async () => {
+    const { api, ws } = up();
+    ws.drop();
+    const zerar = api.call("cronologia/data/erase");
+    const apagar = api.call("cronologia/events/delete");
+    assert.equal(api.conn.queue.length, 2, "both wait, the screen does not know yet");
+    mock.timers.tick(1000);
+    const ws2 = FakeWS.all.at(-1);
+    ws2.drop();
+    await assert.rejects(zerar, (e) => e.code === "disconnected");
+    await assert.rejects(apagar, (e) => e.code === "disconnected");
+    assert.equal(api.conn.queue.length, 0);
+    mock.timers.tick(2000);
+    const ws3 = FakeWS.all.at(-1);
+    api.call("depois");
+    ws3.open();
+    assert.deepEqual(ws3.sent.map((m) => m.type), ["depois"], "only what is still waiting for an answer");
+  });
+
   it("the wait between tries stops growing at 15 s", () => {
     up().ws.drop();
     const waits = [];

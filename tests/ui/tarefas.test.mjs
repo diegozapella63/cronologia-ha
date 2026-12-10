@@ -551,6 +551,10 @@ describe("tasks: Adicionar › Tarefa", () => {
     assert.equal(d._form.saving, true);
     const saving = new App({ todos, form: { title: "x", list: "todo.casa", saving: true } });
     assert.match(text(saving._renderTodoForm()), /Salvando…$/);
+    // a revisão: o Enter de novo enquanto grava não cria outra
+    const twice = new App({ todos, api: fakeApi({ addTodo: () => ({}) }), form: { title: "x", list: "todo.casa", saving: true } });
+    await twice._saveTodoForm();
+    assert.equal(twice.api.calls.length, 0);
   });
 });
 

@@ -55,6 +55,29 @@ describe("Store: loading and saving", () => {
     assert.deepEqual(s.data.app, {});
     assert.equal(log.lines[0][0], "warn");
   });
+  it("revisão: a broken file stays saved beside it, and the app opens the newest previous version that opens", () => {
+    fs.writeFileSync(file(), "{not json");
+    const vers = path.join(dir, "versoes");
+    fs.mkdirSync(vers);
+    fs.writeFileSync(path.join(vers, "cronologia-2026-11-01-auto.json"), JSON.stringify({ app: { accent: "verde" } }));
+    fs.writeFileSync(path.join(vers, "cronologia-2026-11-02-auto.json"), "{também ruim");
+    const s = fresh();
+    assert.equal(s.data.app.accent, "verde");
+    assert.equal(s.nova, undefined, "not a new install");
+    const ruins = fs.readdirSync(dir).filter((f) => f.startsWith("cronologia.json.ruim-"));
+    assert.equal(ruins.length, 1);
+    assert.equal(fs.readFileSync(path.join(dir, ruins[0]), "utf8"), "{not json");
+    assert.ok(log.lines.some((l) => /cronologia-2026-11-01-auto\.json/.test(l[1])));
+    s.setApp({ view: "semana" });
+    mock.timers.tick(400);
+    assert.equal(onDisk().app.accent, "verde", "what is written is the house, not an empty one");
+  });
+  it("revisão: a broken file and no copy it can save: a warning, and the app starts empty", () => {
+    fs.mkdirSync(file());
+    const s = fresh();
+    assert.deepEqual(s.data.app, {});
+    assert.ok(log.lines.filter((l) => l[0] === "warn").length >= 2);
+  });
   it("save() writes 400 ms later, once, atomically; a new Store reads it back", () => {
     const s = fresh();
     s.setApp({ accent: "azul" });

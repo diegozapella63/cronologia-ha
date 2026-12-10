@@ -298,10 +298,38 @@ export class Store {
       this.data = normalize(JSON.parse(fs.readFileSync(this.file, "utf8")));
       this.prune();
     } catch (err) {
-      if (err.code !== "ENOENT") this.log.warn(`Não consegui ler ${this.file}: ${err.message}`);
       // 1.130.2 (PADROES.md, «De início, o básico»): sem o arquivo, é uma instalação nova (o server.js desliga o aviso
       // dos remédios nela; uma casa que já usava, com o arquivo, fica como estava)
-      else this.nova = true;
+      if (err.code === "ENOENT") this.nova = true;
+      else this.abrirRuim(err);
+    }
+  }
+
+  /** A revisão: o arquivo existe e não abre. Antes, o app começava vazio e a próxima gravação punha a casa vazia por
+   * cima (e, em meia hora, as 3 versões anteriores também). Agora o arquivo fica guardado ao lado (cronologia.json.ruim-…,
+   * que nada apaga) e o app abre com a versão anterior mais nova que abre. */
+  abrirRuim(err) {
+    this.log.warn(`Não consegui ler ${this.file}: ${err.message}`);
+    try {
+      fs.copyFileSync(this.file, `${this.file}.ruim-${stamp()}`);
+    } catch (e) {
+      this.log.warn(`Não consegui guardar a cópia de ${this.file}: ${e.message}`);
+    }
+    let nomes = [];
+    try {
+      nomes = fs.readdirSync(this.versionsDir).filter((f) => /^cronologia-.*\.json$/.test(f)).sort().reverse();
+    } catch {
+      /* sem versões anteriores */
+    }
+    for (const nome of nomes) {
+      try {
+        this.data = normalize(JSON.parse(fs.readFileSync(path.join(this.versionsDir, nome), "utf8")));
+        this.prune();
+        this.log.warn(`Abri a versão anterior ${nome}`);
+        return;
+      } catch {
+        this.data = empty();
+      }
     }
   }
 

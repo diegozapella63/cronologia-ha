@@ -1673,6 +1673,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
 
   async _saveForm() {
     const f = this._form;
+    // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
+    if (f.saving) return;
     if (f.kind) return this._saveKindForm();
     let ev;
     try {
@@ -1697,9 +1699,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       } else if (f.cal !== f.origCal) {
         // Home Assistant has no "move": create in the new calendar, then remove the old one.
         await this.api.createEvent(f.cal, ev);
-        await this.api.deleteEvent(f.origCal, f.uid);
+        // a revisão: criado no novo e o antigo não saiu: fecha (o Salvar de novo criaria outro) e diz
+        const apagou = await this.api.deleteEvent(f.origCal, f.uid).then(() => true, () => false);
         this._store.refresh(f.origCal);
-        this._done(`Evento movido ${this._emCal(cal, 24, "para")}`, f.cal, ev.start);
+        this._done(apagou ? `Evento movido ${this._emCal(cal, 24, "para")}` : `Evento copiado ${this._emCal(cal, 24, "para")} · não consegui apagar o de antes`, f.cal, ev.start);
       } else {
         await this._saveInPlace(f, ev);
         this._done(f.rid && !cal.canUpdate ? "Evento salvo · a série recomeça neste dia" : "Evento salvo", f.cal, ev.start);

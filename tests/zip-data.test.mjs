@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { crc32, makeZip, readZip } from "../cronologia/rootfs/app/lib/zip.js";
-import { appData, eventsCSV, pointsCSV, backupZip, parseImport, Backups, summarize, listVersions, readVersion, fileStamp, VERSION_RE } from "../cronologia/rootfs/app/lib/data.js";
+import { appData, eventsCSV, pointsCSV, backupZip, parseImport, Backups, MAX_BACKUPS, summarize, listVersions, readVersion, fileStamp, VERSION_RE } from "../cronologia/rootfs/app/lib/data.js";
 import { Store } from "../cronologia/rootfs/app/lib/store.js";
 import { parseICS } from "../frontend/src/ics.js";
 
@@ -288,6 +288,21 @@ describe("data: the share folder (Backups)", () => {
     );
     assert.equal(l.backups[0].size, zip.length);
     assert.deepEqual(b.read(a.name), { app: { accent: "verde" } });
+  });
+  it("revisão: only the 10 newest stay, and nothing half-written is left behind", () => {
+    const dir = newDir();
+    const b = new Backups({ dir });
+    const zip = makeZip([{ name: "cronologia.json", data: "{}" }]);
+    for (let i = 0; i < 12; i++) {
+      const { name } = b.save(zip);
+      fs.utimesSync(path.join(dir, name), new Date(2026, 0, 1 + i), new Date(2026, 0, 1 + i));
+    }
+    fs.writeFileSync(path.join(dir, "outro.zip"), "x");
+    b.save(zip);
+    const l = b.list().backups;
+    assert.equal(l.length, MAX_BACKUPS);
+    assert.equal(fs.readdirSync(dir).filter((f) => f.endsWith(".tmp")).length, 0);
+    assert.ok(fs.existsSync(path.join(dir, "outro.zip")), "what is not a backup stays");
   });
   it("read refuses names outside the pattern and missing files", () => {
     const b = new Backups({ dir: newDir() });
