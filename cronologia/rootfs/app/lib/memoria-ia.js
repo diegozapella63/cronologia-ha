@@ -51,18 +51,34 @@ function limpa(lista) {
   return out.slice(0, MAX_FRASES);
 }
 
+/** O arquivo: {lista} ou, quando ele existe e não abre (cortado, sem permissão, outro formato), {lista: [], erro}. */
+function lerArquivo(arquivo) {
+  let v;
+  try {
+    v = JSON.parse(fs.readFileSync(arquivo, "utf8"));
+  } catch (e) {
+    // sem o arquivo (ENOENT; ENOTDIR: uma pasta do caminho é um arquivo): lista vazia, e gravar pode
+    return e.code === "ENOENT" || e.code === "ENOTDIR" ? { lista: [] } : { lista: [], erro: e.code || "arquivo estragado" };
+  }
+  if (!v || typeof v !== "object" || !Array.isArray(v.lista)) return { lista: [], erro: "arquivo estragado" };
+  return { lista: limpa(v.lista) };
+}
+
 /** A lista de agora: [{id, texto, em, app, quem?}]. Sem o arquivo, ou com ele estragado, []. */
 export function ler(arquivo = ARQUIVO, agora = Date.now(), fresco = false) {
   const g = guardado.get(arquivo);
   if (g && !fresco && agora - g.em >= 0 && agora - g.em < VALE_MS) return g.lista.map((x) => ({ ...x }));
-  let lista = [];
-  try {
-    const v = JSON.parse(fs.readFileSync(arquivo, "utf8"));
-    lista = limpa(v && typeof v === "object" ? v.lista : null);
-  } catch {
-    lista = [];
-  }
+  const { lista } = lerArquivo(arquivo);
   guardado.set(arquivo, { em: agora, lista });
+  return lista.map((x) => ({ ...x }));
+}
+
+/** A lista para mudar e gravar: lida de novo (outro app pode ter escrito). O arquivo existe e não abre: recusa, e as
+ *  frases que estão nele ficam (gravar a lista vazia mais a frase nova apagaria todas). */
+function lerParaGravar(arquivo) {
+  const { lista, erro } = lerArquivo(arquivo);
+  if (erro) throw new ErroMemoria(`Não consegui ler a memória na pasta share (${erro}). Nada mudou.`);
+  guardado.set(arquivo, { em: Date.now(), lista });
   return lista.map((x) => ({ ...x }));
 }
 
@@ -128,7 +144,7 @@ export function lembrar(texto, app, quem = "", arquivo = ARQUIVO) {
   const t = um(texto).slice(0, MAX_LETRAS);
   if (t.length < 3) throw new ErroMemoria("Escreva o que é para lembrar.");
   return naVez(arquivo, () => {
-    const lista = ler(arquivo, Date.now(), true); // lê de novo: outro app pode ter escrito
+    const lista = lerParaGravar(arquivo);
     if (lista.some((x) => x.texto.toLowerCase() === t.toLowerCase())) return lista;
     if (lista.length >= MAX_FRASES) throw new ErroMemoria(`A memória já tem ${MAX_FRASES} frases. Apague alguma.`);
     const f = { id: novoId(), texto: t, em: agoraIso(), app: String(app || "") };
@@ -142,7 +158,7 @@ export function lembrar(texto, app, quem = "", arquivo = ARQUIVO) {
 /** Tira uma frase pelo id. Devolve a lista. */
 export function esquecer(id, arquivo = ARQUIVO) {
   return naVez(arquivo, () => {
-    const lista = ler(arquivo, Date.now(), true);
+    const lista = lerParaGravar(arquivo);
     const fica = lista.filter((x) => x.id !== String(id || ""));
     if (fica.length !== lista.length) gravar(arquivo, fica);
     return fica;

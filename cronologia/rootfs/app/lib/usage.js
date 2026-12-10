@@ -34,19 +34,28 @@ export class AiUsage {
     this.warnedDay = null;
   }
 
-  read() {
+  /**
+   * The file ({} without it). One that doesn't open (cut, no permission): {} too and, with `keep` (before writing), it is
+   * kept next to it (uso_ia.json.ilegivel-<date>) first: nothing is written over it. Can't keep it: throws.
+   */
+  read(keep = false) {
     try {
       const u = JSON.parse(fs.readFileSync(this.file, "utf8"));
-      return u && typeof u === "object" ? u : {};
+      if (u && typeof u === "object" && !Array.isArray(u)) return u;
     } catch (e) {
-      return {};
+      if (e.code === "ENOENT") return {};
     }
+    if (keep) {
+      const d = new Date();
+      fs.renameSync(this.file, `${this.file}.ilegivel-${ymd(d)}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`);
+    }
+    return {};
   }
 
   /** One call: kind (mensagem, fotos…), the AI entity, characters in and out, images, seconds, result. */
   record({ kind, entity, input = 0, output = 0, images = 0, seconds = 0, result = "ok" }) {
     try {
-      const u = this.read();
+      const u = this.read(true);
       const days = (u.dias = u.dias && typeof u.dias === "object" ? u.dias : {});
       const day = ymd(new Date());
       const d = (days[day] = days[day] || {});
