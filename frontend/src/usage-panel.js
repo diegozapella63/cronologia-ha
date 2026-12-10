@@ -30,7 +30,7 @@ const when = (iso, now) => {
 // Claude Console (Usage; the credit balance in Settings > Billing).
 const link = (href, text) => html`<a href=${href} target="_blank" rel="noopener">${text}</a>`;
 const PROVIDERS = [
-  [/google|gemini/, () => html`Gemini: consumo e cota no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage; o saldo dos créditos, em Billing.`],
+  [/google|gemini/, () => html`Gemini: consumo e cota no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.`],
   [/openai|chatgpt|gpt/, () => html`OpenAI: consumo e custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`],
   [/anthropic|claude/, () => html`Claude: consumo e custo no ${link("https://platform.claude.com/usage", "Claude Console")}; o saldo dos créditos, em ${link("https://platform.claude.com/settings/billing", "Billing")}.`],
 ];

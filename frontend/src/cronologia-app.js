@@ -2607,6 +2607,10 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       this._scrollWeek = true;
       this.requestUpdate();
     };
+    // a auditoria UX de 9/12 (WCAG 2.1.1 e o PADROES.md, «Teclado no computador»): o mês é uma parada só do Tab, no dia que
+    // tinha o foco, senão no escolhido, em hoje ou no dia 1; as setas andam entre os dias (o teclas.js, pelo role=group)
+    const noMes = (x) => x && days.some((y) => sameDay(y, x));
+    const roda = [this._smFoco, sel, now].find(noMes) || first;
     return html`<div class="side-month">
       <div class="sm-head">
         <b>${cap(MONTHS[first.getMonth()])}${first.getFullYear() !== now.getFullYear() ? ` ${first.getFullYear()}` : ""}</b>
@@ -2614,7 +2618,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         <button class="icon-btn mini" aria-label="Mês anterior" @click=${() => move(-1)}>${icon("chevron-left")}</button>
         <button class="icon-btn mini" aria-label="Próximo mês" @click=${() => move(1)}>${icon("chevron-right")}</button>
       </div>
-      <div class="sm-grid">
+      <div class="sm-grid" role="group" aria-label="Dias de ${MONTHS[first.getMonth()]}" @focusin=${(e) => this._smFocou(e)}>
         ${[0, 1, 2, 3, 4, 5, 6].map((i) => html`<span class="sm-wd">${WEEKDAYS_SHORT[(i + ws) % 7].slice(0, 1).toUpperCase()}</span>`)}
         ${days.map(
           (d) => {
@@ -2622,7 +2626,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
             const st = this._dayState(list, d, now);
             const away = this._awayDay(d);
             const colors = [...new Set(list.map((e) => this._colorOfEvent(e).fill))].slice(0, 3);
-            return html`<button class="sm-day ${d.getMonth() !== first.getMonth() ? "out" : ""} ${sameDay(d, now) ? "today" : ""} ${sel && sameDay(d, sel) ? "sel" : ""} ${away ? "away" : ""} ${st}" aria-label="${dayLabel(d, now)}${away ? " (férias)" : ""}: ${plural(list.length, "evento", "eventos")}${st === "all-done" ? ", tudo feito" : st === "left" ? ", algo ficou para trás" : ""}" @click=${() => {
+            return html`<button tabindex=${sameDay(d, roda) ? "0" : "-1"} data-dia=${ymd(d)} class="sm-day ${d.getMonth() !== first.getMonth() ? "out" : ""} ${sameDay(d, now) ? "today" : ""} ${sel && sameDay(d, sel) ? "sel" : ""} ${away ? "away" : ""} ${st}" aria-label="${dayLabel(d, now)}${away ? " (férias)" : ""}: ${plural(list.length, "evento", "eventos")}${st === "all-done" ? ", tudo feito" : st === "left" ? ", algo ficou para trás" : ""}" @click=${() => {
               this._sideMonth = null;
               this._openDay(d);
             }}><span class="num">${d.getDate()}</span><span class="dots">${colors.map((c) => html`<i style="background:${c}"></i>`)}</span></button>`;
@@ -2630,6 +2634,16 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
         )}
       </div>
     </div>`;
+  }
+
+  /** O dia do mês da barra que recebeu o foco fica com a parada do Tab (o tabindex 0), a mesma depois de desenhar de novo. */
+  _smFocou(e) {
+    const b = e.target && e.target.closest ? e.target.closest(".sm-day") : null;
+    if (!b || !b.dataset.dia) return;
+    const d = fromYmd(b.dataset.dia);
+    if (this._smFoco && sameDay(this._smFoco, d)) return;
+    this._smFoco = d;
+    this.requestUpdate();
   }
 
   /** The top of every screen; up: the "‹ Mais" link of the screens of Mais, back to the menu. */

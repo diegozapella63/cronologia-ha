@@ -13,7 +13,7 @@ await import("../frontend/src/teclas.js");
 const { tecladoComputador, realcarBusca } = window;
 
 const OPCOES = { janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" };
-const VERDE = 'style="background-color: rgb(30, 142, 62)"';
+const VERDE = 'style="background-color: rgb(26, 127, 55)"';
 
 /** O app: um host com Shadow DOM na página, o HTML dentro e o teclado ligado como nos apps. */
 function app(html, opcoes = OPCOES, pagina = {}) {

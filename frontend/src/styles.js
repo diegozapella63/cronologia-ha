@@ -20,7 +20,7 @@ export const styles = css`
     --rv-scrim: rgba(10, 26, 32, 0.42);
     --rv-shadow: 0 18px 50px rgba(15, 60, 75, 0.18);
     --rv-on-accent: #0c1a1f;
-    --rv-late: #d92d20;
+    --rv-late: #b42318; /* a auditoria UX de 9/12: 4,5:1 também sobre o --rv-late-soft (o #d92d20 dava 4,1) */
     --rv-late-ink: #b42318;
     --rv-late-soft: rgba(217, 45, 32, 0.1);
     --rv-today: #b45309;
@@ -527,6 +527,7 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    min-height: 40px;
     margin: 12px 0 0 -6px;
     padding: 6px 10px 6px 2px;
     border-radius: 10px;
@@ -1532,7 +1533,7 @@ export const styles = css`
   }
   .foot {
     text-align: center;
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     font-size: 13px;
     margin: 26px 0 8px;
     line-height: 1.6;
@@ -1815,7 +1816,7 @@ export const styles = css`
   }
   /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
   .btn.primary {
-    background: var(--acao, #1e8e3e);
+    background: var(--acao, #1a7f37);
     color: #fff;
     font-weight: 600;
   }
@@ -1861,9 +1862,9 @@ export const styles = css`
     margin: -6px 0 8px;
   }
   /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não
-     temos em nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
+     temos em nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #c83c0a, fora da paleta */
   .btn.nova {
-    background: var(--nova, #d9480f);
+    background: var(--nova, #c83c0a);
     border-color: transparent;
     color: #fff;
     font-weight: 600;
@@ -2284,7 +2285,7 @@ export const styles = css`
   }
   .page-title {
     font-family: var(--rv-display);
-    font-size: clamp(34px, 8vw, 46px);
+    font-size: 34px;
     font-weight: 700;
     line-height: 1.02;
     margin: 4px 0 0;
@@ -3357,7 +3358,7 @@ export const extraStyles = css`
     margin-top: auto;
     padding: 18px 10px 0;
     font-size: 13px;
-    color: var(--rv-faint);
+    color: var(--rv-muted);
   }
   @media (min-width: 1000px) {
     .app {

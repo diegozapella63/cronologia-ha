@@ -216,5 +216,5 @@ describe("guarda: o Voltar do celular", () => {
 
 it("guarda: o Descartar em vermelho e o Salvar no verde da ação principal", () => {
   assert.match(guardaStyles, /\.sair-descartar \{[^}]*color: var\(--rv-late\)/);
-  assert.match(guardaStyles, /\.sair-salvar \{[^}]*background: var\(--acao, #1e8e3e\)[^}]*color: #fff/);
+  assert.match(guardaStyles, /\.sair-salvar \{[^}]*background: var\(--acao, #1a7f37\)[^}]*color: #fff/);
 });

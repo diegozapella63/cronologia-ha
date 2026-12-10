@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.176.17
+
+- No Agora, só o primeiro **Tomar**, **Pagar** ou **Feito** que está na hora fica verde; os de baixo ficam com a borda, para o olho ir primeiro ao que vem antes.
+- O vermelho de atrasado ficou mais escuro no claro, e as escolhas da parte do dia têm 50 px.
+- O calendário pequeno do lado anda pelas setas do teclado, com uma parada só do Tab.
+- Os botões verdes (como o **Criar backup**) e os laranja (como o **Adicionar**) ficaram um pouco mais escuros: o texto branco lê melhor.
+- O contorno que mostra onde está o teclado (Tab) aparece bem em qualquer fundo, e os textos pequenos em cinza e a versão no pé das Configurações ficaram mais escuros.
+- No computador, o título de cada tela ficou menor.
+- Integrações: o Google AI Studio avisa que o site é em inglês.
+
 ## 1.176.16
 
 - **Versões anteriores**: ficam as 3 cópias automáticas e, à parte, as 3 de antes de importar, restaurar ou começar do zero. As cópias automáticas não tiram mais a de antes de uma mudança.

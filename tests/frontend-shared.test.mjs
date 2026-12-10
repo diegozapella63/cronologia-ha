@@ -80,7 +80,7 @@ describe("usage panel", () => {
   it("where to see the exact use and the balance: a line for each provider of the AIs in use", () => {
     const panel = (using, ias = {}, names = {}) => usagePanel({ u: U({ semana: { chamadas: 0, ias }, mes: { chamadas: 0 } }), head: "", using, names });
     const note = (...a) => text(panel(...a)).split("Últimas chamadas")[1];
-    assert.match(note("ai_task.google_generative_ai"), /Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage; o saldo dos créditos, em Billing\./);
+    assert.match(note("ai_task.google_generative_ai"), /Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage \(o site é em inglês\); o saldo dos créditos, em Billing\./);
     assert.doesNotMatch(note("ai_task.google_generative_ai"), /Cloud Console/, "the Gemini API is in AI Studio, not in the Cloud Console");
     assert.match(note("", { "ai_task.openai_ai_task": 1 }), /OpenAI: consumo e custo em platform\.openai\.com\/usage\./);
     assert.match(note("ai_task.claude"), /Claude: consumo e custo no Claude Console; o saldo dos créditos, em Billing\./);

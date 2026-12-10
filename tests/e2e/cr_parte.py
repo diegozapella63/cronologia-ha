@@ -36,7 +36,7 @@ async def main():
         check(await strip.count() == 1 and [t.strip() for t in await strip.locator(".part-opt").all_inner_texts()] == ["25%", "50%", "75%", "Tudo"], "a faixa 25% · 50% · 75% · Tudo")
         check(await strip.locator(".part-opt.on").inner_text() == "Tudo", "Tudo de início (como sempre foi)")
         ob, sb = await strip.locator(".part-opt").first.bounding_box(), await strip.bounding_box()
-        check(ob["height"] >= 34 and abs(sum([(await o.bounding_box())["width"] for o in await strip.locator(".part-opt").all()]) + 18 - sb["width"]) < 2, "quatro do mesmo tamanho, na largura do card")
+        check(ob["height"] >= 49.5 and abs(sum([(await o.bounding_box())["width"] for o in await strip.locator(".part-opt").all()]) + 18 - sb["width"]) < 2, "quatro do mesmo tamanho, na largura do card")
         rb = await casa.locator(".chore .chk").first.bounding_box()
         check(abs(sb["x"] - rb["x"]) < 2, f"alinhada com as linhas ({sb['x']:.0f} e {rb['x']:.0f})")
         await casa.screenshot(path=f"{SP}/shots/crparte-faixa.png")

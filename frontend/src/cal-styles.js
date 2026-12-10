@@ -1783,18 +1783,21 @@ export const calStyles = css`
   .dose-btn:active {
     transform: scale(0.95);
   }
-  .dose-btn.agora {
-    background: var(--rv-accent);
-    border-color: var(--rv-accent);
-    color: var(--rv-on-accent);
-  }
+  /* a auditoria UX de 9/12 (o PADROES.md, «A cor só no que importa»): num cartão, um botão só cheio, o verde da ação
+     principal, no primeiro de agora ou atrasado; os seguintes ficam com o contorno. O vermelho é só do Apagar (o atraso
+     já aparece na hora e no texto da linha). */
+  .dose-btn.agora,
   .dose-btn.atrasado {
-    background: var(--rv-late);
-    border-color: var(--rv-late);
+    background: var(--acao, #1a7f37);
+    border-color: var(--acao, #1a7f37);
     color: #fff;
   }
-  :host([dark]) .dose-btn.atrasado {
-    color: #1a0806;
+  :is(.dose, .bill, .maint, .pn-line):has(.dose-btn:is(.agora, .atrasado))
+    ~ :is(.dose, .bill, .maint, .pn-line)
+    .dose-btn:is(.agora, .atrasado) {
+    background: transparent;
+    border-color: var(--rv-line-strong);
+    color: var(--rv-text-2);
   }
   .dose-btn.later {
     min-width: 0;
@@ -1924,6 +1927,10 @@ export const calStyles = css`
   .bill.late .bill-due {
     background: var(--rv-late);
     color: #fff;
+  }
+  /* no escuro, o vermelho é claro (#ff6b5e): o dia e o mês em escuro, como no aviso dos remédios */
+  :host([dark]) .bill.late .bill-due {
+    color: #1a0806;
   }
   .bill.late .bill-due small {
     color: inherit;
@@ -2083,9 +2090,11 @@ export const calStyles = css`
     gap: 6px;
     margin: 2px 16px 8px;
   }
+  /* a auditoria UX de 9/12 (o PADROES.md, «Escolhas em botões» e «Uma altura só»): 50 px, com a borda e os cantos dos
+     botões, e a marcada cheia na cor do app (era a pílula de 36 px) */
   .part-opt {
-    min-height: 36px;
-    border-radius: 999px;
+    min-height: 50px;
+    border-radius: 12px;
     border: 1px solid var(--rv-line-strong);
     background: transparent;
     color: var(--rv-text);
@@ -2098,9 +2107,9 @@ export const calStyles = css`
     white-space: nowrap;
   }
   .part-opt.on {
-    background: var(--rv-accent-soft);
+    background: var(--rv-accent);
     border-color: var(--rv-accent);
-    color: var(--rv-accent-ink);
+    color: var(--rv-on-accent);
   }
   .part-opt .pie {
     width: 14px;

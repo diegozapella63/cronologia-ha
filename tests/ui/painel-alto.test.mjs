@@ -93,6 +93,6 @@ describe("1.174.1: o Adicionar do CorrerIA na cor do app", () => {
     const add = (painel.match(/\.painel > \.brand-head \.full-btn\.add \{([^}]*)\}/) || [])[1] || "";
     assert.match(add, /background: var\(--rv-accent-soft\);/);
     assert.match(add, /color: var\(--rv-accent-ink\);/);
-    assert.doesNotMatch(painel, /\.full-btn\.add \{[^}]*d9480f/);
+    assert.doesNotMatch(painel, /\.full-btn\.add \{[^}]*c83c0a/);
   });
 });
