@@ -10,7 +10,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const pad = (n) => String(n).padStart(2, "0");
@@ -55,8 +55,14 @@ export async function waitFor(fn, { timeout = 8000, every = 40, what = "conditio
   }
 }
 
-function launch(name, file, env) {
-  const child = spawn(process.execPath, [file], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
+// No Windows, o kill do Node encerra o processo na hora: o app não recebe o SIGTERM, não grava o que ficou para depois e
+// não deixa a cobertura dele. Lá o app sobe com um canal de mensagens (sinal-windows.mjs) e o stop() manda o SIGTERM por ele.
+const WIN = process.platform === "win32";
+const SINAL_WIN = pathToFileURL(path.join(ROOT, "tests", "integration", "sinal-windows.mjs")).href;
+
+function launch(name, file, env, sinal = false) {
+  const args = sinal ? ["--import", SINAL_WIN, file] : [file];
+  const child = spawn(process.execPath, args, { cwd: ROOT, env, stdio: sinal ? ["ignore", "pipe", "pipe", "ipc"] : ["ignore", "pipe", "pipe"] });
   child.lines = [];
   const take = (buf) => {
     for (const line of String(buf).split("\n")) if (line.trim()) child.lines.push(line);
@@ -150,7 +156,11 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
   const stack = { dirs, haPort, appPort, fake, app: null, clients: [] };
   stack.stop = async () => {
     for (const c of stack.clients) c.close();
-    for (const p of [stack.app, fake]) if (p && p.exitCode == null) p.kill(p === stack.app ? "SIGTERM" : "SIGKILL");
+    for (const p of [stack.app, fake]) {
+      if (!p || p.exitCode != null) continue;
+      if (p === stack.app && p.connected) p.send("SIGTERM");
+      else p.kill(p === stack.app ? "SIGTERM" : "SIGKILL");
+    }
     await Promise.race([Promise.all([stack.app && stack.app.exited, fake.exited]), new Promise((r) => setTimeout(r, 3000))]);
     for (const p of [stack.app, fake]) if (p && p.exitCode == null) p.kill("SIGKILL");
     fs.rmSync(base, { recursive: true, force: true });
@@ -173,7 +183,7 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
       MEDIA_DIR: dirs.media,
       SHARE_DIR: dirs.share,
       ...env,
-    });
+    }, WIN);
     await waitFor(() => stack.app.lines.some((l) => ready.test(l)) || (stack.app.exitCode != null && Promise.reject(new Error("server exited"))), { what: "the server to load the calendars", timeout: 15000 });
   } catch (err) {
     const logs = stack.logs();

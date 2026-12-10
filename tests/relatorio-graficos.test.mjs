@@ -374,7 +374,10 @@ test("Api.reportData e reportPdfUrl montam URLs e tratam respostas e erros", asy
   const prevWin = globalThis.window;
   const prevFetch = globalThis.fetch;
   const prevLoc = globalThis.location;
+  const prevWs = globalThis.WebSocket;
   try {
+    // sem a conexão de verdade: o reconectar a cada 4 s segurava o processo aberto (no Node 26 do Windows)
+    globalThis.WebSocket = class { close() {} send() {} };
     globalThis.location = { href: "http://casa.local/app/" };
     if (!globalThis.window) globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), location: globalThis.location };
     const { Api } = await import("../frontend/src/api.js");
@@ -390,6 +393,7 @@ test("Api.reportData e reportPdfUrl montam URLs e tratam respostas e erros", asy
     await assert.rejects(() => api.reportData(), /Erro 502/);
   } finally {
     globalThis.fetch = prevFetch;
+    globalThis.WebSocket = prevWs;
     if (prevLoc === undefined) delete globalThis.location; else globalThis.location = prevLoc;
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
   }

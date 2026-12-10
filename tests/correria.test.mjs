@@ -45,8 +45,8 @@ describe("share/cronologia/correria.json", () => {
     assert.equal(j.rota, undefined, "only the GerencIA talks (rota, anexos)");
     assert.ok(j.chave.length >= 43);
     assert.equal(fs.readFileSync(keyFile, "utf8"), j.chave);
-    assert.equal(mode(file), 0o600);
-    assert.equal(mode(keyFile), 0o600);
+    if (process.platform !== "win32") assert.equal(mode(file), 0o600);
+    if (process.platform !== "win32") assert.equal(mode(keyFile), 0o600);
     assert.deepEqual(fs.readdirSync(path.dirname(file)), ["correria.json"]);
   });
   it("off: removed (and nothing written); ensure() writes it again only while on", () => {

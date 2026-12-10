@@ -53,10 +53,10 @@ describe("CorrerIA: the switch, the file and the key", () => {
     assert.equal(j.ferramentas, ROUTE);
     assert.equal(j.versao, VERSION);
     assert.match(j.url, /^http:\/\/.+:\d+$/);
-    assert.equal(fs.statSync(file()).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(fs.statSync(file()).mode & 0o777, 0o600);
     const keyFile = path.join(stack.dirs.data, "correria.key");
     assert.equal(fs.readFileSync(keyFile, "utf8"), j.chave);
-    assert.equal(fs.statSync(keyFile).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(fs.statSync(keyFile).mode & 0o777, 0o600);
     key = j.chave;
   });
 

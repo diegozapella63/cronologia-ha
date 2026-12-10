@@ -20,7 +20,7 @@ describe("Memória da IA: o arquivo da casa", () => {
     assert.equal(lista.length, 1);
     assert.deepEqual([lista[0].texto, lista[0].app, lista[0].quem], ["O café é sempre o da marca azul", "CronologIA", "Ana"]);
     assert.match(lista[0].em, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$/);
-    assert.equal(fs.statSync(arq).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(fs.statSync(arq).mode & 0o777, 0o600);
     const gravado = JSON.parse(fs.readFileSync(arq, "utf8"));
     assert.equal(gravado.versao, 1);
     assert.equal(gravado.lista[0].texto, "O café é sempre o da marca azul");

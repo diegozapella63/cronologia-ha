@@ -309,7 +309,7 @@ describe("Ler com IA", () => {
     const res = await post("/api/extract", JSON.stringify({ images: [{ data: pdf, mime: "application/pdf" }] }));
     assert.equal(res.status, 200);
     const line = await waitFor(() => stack.fake.lines.filter((l) => l.startsWith("fake AI call") && l.includes(".pdf")).at(-1), { what: "the pdf call" });
-    assert.match(line, /ia-temp\/[^"]+\.pdf/);
+    assert.match(line, /ia-temp[\\/]+[^"]+\.pdf/); // no Windows, o caminho vem com a barra invertida
     await waitFor(() => fs.readdirSync(path.join(stack.dirs.media, "cronologia", "ia-temp")).length === 0, { what: "the pdf removed" });
   });
   it("an AI that can't read photos, and the AI turned off, are 409", async () => {

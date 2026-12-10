@@ -36,8 +36,9 @@ describe("1.151.0: the tela and the novos of the correria.json", () => {
     if (stack) await stack.stop();
   });
 
+  // no Windows, com a bateria inteira rodando junto, a leitura das listas do HA simulado passa de 12 s às vezes
   it("before the screen was opened: no tela; the novos in the order of the Tipo, the Tarefa once the lists are read", async () => {
-    await waitFor(() => tipos(ler()) === TODOS.join(","), { what: "the novos with the Tarefa", timeout: 12000 });
+    await waitFor(() => tipos(ler()) === TODOS.join(","), { what: "the novos with the Tarefa", timeout: 30000 });
     const j = ler();
     assert.equal("tela" in j, false, "never opened: no tela");
     assert.deepEqual(j.novos[0], { tipo: "evento", nome: "Compromisso", ic: "calendar-plus" });
@@ -95,10 +96,10 @@ describe("1.151.0: the tela and the novos of the correria.json", () => {
 
   it("the ResolvIA off: no list of tasks, no Tarefa; on again, it comes back", async () => {
     await c.call("cronologia/prefs/set_app", { prefs: { resolvia_on: false } });
-    await waitFor(() => tipos(ler()) === SEM_TAREFA.join(","), { what: "the novos without the Tarefa" });
+    await waitFor(() => tipos(ler()) === SEM_TAREFA.join(","), { what: "the novos without the Tarefa", timeout: 30000 });
     assert.equal(ler().tela, TELA, "the tela stays");
     await c.call("cronologia/prefs/set_app", { prefs: { resolvia_on: true } });
-    await waitFor(() => tipos(ler()) === TODOS.join(","), { what: "the Tarefa back", timeout: 12000 });
+    await waitFor(() => tipos(ler()) === TODOS.join(","), { what: "the Tarefa back", timeout: 30000 });
   });
 
   it("the CorrerIA off: the file goes away (the tela stays kept for the integracao.json)", async () => {
