@@ -228,7 +228,15 @@ async def main():
         qd = a.locator("#quadro")
         check(await qd.count() == 1 and "Rede" in await qd.inner_text() and "2 de 3" in await qd.inner_text(), "o Quadro aparece com o nome da lista e qual é")
         qb, col = await qd.bounding_box(), await a.locator(".pn-col.pn-time").bounding_box()
-        check(abs(qb["x"] - col["x"]) <= 2 and abs((qb["y"] + qb["height"]) - (col["y"] + col["height"])) <= 2, f"embaixo, na coluna da esquerda ({qb['y'] + qb['height']:.0f}/{col['y'] + col['height']:.0f})")
+        # o que a coluna tem antes (o Acontecendo agora, o A seguir) muda com a hora; com ela cheia, o Depois cede o lugar até o
+        # mínimo dele e o Quadro fica depois dele, o último da coluna
+        cheia = await a.locator(".pn-col.pn-time").evaluate("""(c) => {
+            const d = c.querySelector(':scope > .pn-later');
+            return c.scrollHeight > c.clientHeight + 2 && (!d || d.getBoundingClientRect().height <= parseFloat(getComputedStyle(d).minHeight) + 2);
+        }""")
+        no_fim = abs((qb["y"] + qb["height"]) - (col["y"] + col["height"])) <= 2
+        ultimo = await qd.evaluate("(q) => !q.nextElementSibling")
+        check(abs(qb["x"] - col["x"]) <= 2 and ultimo and (no_fim or cheia), f"embaixo, na coluna da esquerda ({qb['y'] + qb['height']:.0f}/{col['y'] + col['height']:.0f}{', a coluna cheia' if cheia else ''})")
         linhas = await A.evaluate("[...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#quadro .pn-qd > div')].map((d) => [d.querySelector('dt').scrollWidth <= d.clientWidth, d.querySelector('dd').textContent, d.getBoundingClientRect().right])")
         check([l[1] for l in linhas] == ["1,35 kW", "20%", "12"] and all(l[2] <= qb["x"] + qb["width"] + 1 for l in linhas), f"uma linha por sensor, com o valor à direita, nada para fora ({linhas})")
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-painel-quadro.png")
