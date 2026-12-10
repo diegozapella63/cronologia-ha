@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Store, COLORS } from "../cronologia/rootfs/app/lib/store.js";
 import { asActor } from "../cronologia/rootfs/app/lib/actor.js";
+import { listVersions } from "../cronologia/rootfs/app/lib/data.js";
 
 const NOW = at(2026, 11, 2, 14, 0).getTime();
 const DAY = 86400000;
@@ -662,7 +663,7 @@ describe("Store: versions and replaceAll (import, restore)", () => {
     mock.timers.tick(400);
     assert.equal(versions().length, 2);
   });
-  it("only the 3 newest versions are kept", () => {
+  it("only the 3 newest versions of before are kept", () => {
     const s = fresh();
     s.setApp({ accent: "azul" });
     s.flush();
@@ -674,6 +675,55 @@ describe("Store: versions and replaceAll (import, restore)", () => {
       versions().map((n) => n.replace(/^cronologia-\d{8}-\d{6}-/, "")),
       ["r2.json", "r3.json", "r4.json"],
     );
+  });
+  // 1.176.16 (a revisão completa de 9/12; o dono: "pode seguir nas decisões, de acordo"; PADROES.md, «Versões anteriores»)
+  const reasons = () => versions().map((n) => n.replace(/^cronologia-\d{8}-\d{6}-?/, "").replace(/\.json$/, ""));
+  it("1.176.16: an automatic copy never pushes out the copy of before Começar do zero", () => {
+    const s = fresh();
+    s.setApp({ accent: "azul" });
+    s.flush();
+    assert.ok(s.version("antes-de-zerar", true));
+    for (let i = 0; i < 6; i++) {
+      mock.timers.tick(1000);
+      assert.ok(s.version("auto", true));
+    }
+    assert.deepEqual(reasons(), ["antes-de-zerar", "auto", "auto", "auto"]);
+  });
+  it("1.176.16: the 3 newest automatic and, apart, the 3 newest of before (importar, restaurar, zerar)", () => {
+    const s = fresh();
+    s.setApp({ accent: "azul" });
+    s.flush();
+    const made = [];
+    for (const r of ["auto", "antes-de-importar", "auto", "antes-de-restaurar", "auto", "antes-de-zerar", "auto", "antes-de-importar", "auto"]) {
+      mock.timers.tick(1000);
+      made.push(s.version(r, true));
+    }
+    assert.deepEqual(versions(), [made[3], made[4], made[5], made[6], made[7], made[8]], "4 of each made: the oldest of each goes");
+    assert.deepEqual(reasons(), ["antes-de-restaurar", "auto", "antes-de-zerar", "auto", "antes-de-importar", "auto"]);
+    // the list (Ver versões) shows them all, newest first
+    assert.deepEqual(
+      listVersions(path.join(dir, "versoes")).map((v) => v.reason),
+      ["auto", "antes-de-importar", "auto", "antes-de-zerar", "auto", "antes-de-restaurar"],
+    );
+  });
+  it("1.176.16: a copy of an older install without the reason (or with another name) counts as automatic", () => {
+    const s = fresh();
+    s.setApp({ accent: "azul" });
+    s.flush();
+    const vdir = path.join(dir, "versoes");
+    fs.mkdirSync(vdir, { recursive: true });
+    for (const n of ["cronologia-20261101-090000.json", "cronologia-20261101-100000.json", "cronologia-velha.json", "cronologia-20261101-110000-antes-de-importar.json"]) fs.writeFileSync(path.join(vdir, n), "{}");
+    s.trimVersions();
+    assert.equal(versions().length, 4, "3 automatic and 1 of before: nothing goes");
+    mock.timers.tick(1000);
+    s.version("auto", true);
+    assert.deepEqual(versions(), ["cronologia-20261101-100000.json", "cronologia-20261101-110000-antes-de-importar.json", versions()[2], "cronologia-velha.json"]);
+    assert.match(versions()[2], /^cronologia-20261102-\d{6}-auto\.json$/);
+  });
+  it("trimVersions without the versoes folder (a new install, at start) does nothing", () => {
+    const s = fresh();
+    s.trimVersions();
+    assert.equal(fs.existsSync(path.join(dir, "versoes")), false);
   });
   it("a version that can't be copied (versoes is not a folder): warned, null, and the save still happens", () => {
     const s = fresh();

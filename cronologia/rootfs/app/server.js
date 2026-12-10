@@ -71,7 +71,7 @@ const store = new Store(DATA_DIR, log);
 // 1.130.2 (PADROES.md, «De início, o básico»; o dono: o aviso dos remédios "desligado"): numa instalação nova, o aviso no
 // celular começa desligado; uma casa que já usava (com o arquivo) fica como estava
 if (store.nova) store.setApp({ alerts: { meds: false, late: 30, caregivers: [] } });
-store.trimVersions(); // Versões anteriores: only the 3 newest (older installs kept up to 60)
+store.trimVersions(); // Versões anteriores: the 3 newest automatic and the 3 newest of before (older installs kept up to 60)
 // Mais › Configurações › Integrações: the ResolvIA and the GerencIA are off until turned on there
 const resolviaOn = () => store.data.app.resolvia_on === true;
 const gerenciaOn = () => store.data.app.gerencia_on === true;
@@ -292,7 +292,9 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
 /**
  * Começar do zero (1.128.0, PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the calendars
  * that are on here (not hidden, available, that let the app delete), with their events from a year back to 400 days ahead,
- * one per series (the uid).
+ * one per series (the uid). Only what the app put there (the revisão completa de 9/12): the events with its mark
+ * (#remédio, #rotina, #conta, #manutenção: `parseKind`); what the person made outside the app stays, and so the copy
+ * of before (and restoring it) has only what was erased.
  */
 async function eraseCalendars() {
   const t = new Date();
@@ -310,7 +312,7 @@ async function eraseCalendars() {
     }
     const series = new Map();
     for (const e of list) {
-      if (!e.uid || (series.has(e.uid) && (series.get(e.uid).rrule || !e.rrule))) continue;
+      if (!e.uid || !parseKind(e.description) || (series.has(e.uid) && (series.get(e.uid).rrule || !e.rrule))) continue;
       const ev = { uid: e.uid, summary: e.summary, start: e.start, end: e.end };
       for (const k of ["description", "location", "rrule"]) if (e[k]) ev[k] = e[k];
       series.set(e.uid, ev);
@@ -337,7 +339,7 @@ async function eraseEvents(cals) {
   return n;
 }
 
-/** Restoring the copy of before Começar do zero: the events come back to their calendars (none twice). Returns how many. */
+/** Restoring the copy of before Começar do zero: the events it took out come back to their calendars (none twice). Returns how many. */
 async function restoreEvents(cals) {
   let n = 0;
   for (const c of Array.isArray(cals) ? cals : []) {
@@ -699,8 +701,8 @@ class Session {
         return this.result(id, { ...counts(), events });
       }
 
-      // Começar do zero (1.128.0): the marks, the placar and the events of the calendars that are on here go; the settings
-      // stay. The copy in Versões anteriores keeps the events, and restoring it brings them back.
+      // Começar do zero (1.128.0): the marks, the placar and the app's events in the calendars that are on here go (only
+      // those with its mark, 1.176.16); the settings stay. The copy in Versões anteriores keeps them, and restoring brings them back.
       case "cronologia/data/reset": {
         const cals = await eraseCalendars();
         replaced(store.resetAll({ events: cals }), "começar do zero");

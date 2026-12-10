@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.176.16
+
+- **Versões anteriores**: ficam as 3 cópias automáticas e, à parte, as 3 de antes de importar, restaurar ou começar do zero. As cópias automáticas não tiram mais a de antes de uma mudança.
+- **Começar do zero** apaga só o que o app pôs nos calendários (rotinas, remédios, contas e manutenções). Os compromissos que você criou fora do app ficam.
+
 ## 1.176.15
 
 - Se o arquivo dos dados não abre, o app guarda o arquivo ruim ao lado e abre a versão anterior mais recente, em vez de começar vazio.

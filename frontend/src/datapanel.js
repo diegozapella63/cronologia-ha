@@ -123,14 +123,14 @@ export const DataMixin = (Base) =>
     }
 
     /**
-     * Começar do zero (1.128.0, PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the events of
-     * the calendars that are on here, the marks and the placar go; a copy stays in Versões anteriores, and restoring it
-     * brings the events back.
+     * Começar do zero (1.128.0, PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the app's
+     * events in the calendars that are on here (1.176.16: only those, the others stay), the marks and the placar go; a copy
+     * stays in Versões anteriores, and restoring it brings the events back.
      */
     _confirmReset() {
       this._openSheet("confirm", {
         title: "Começar do zero?",
-        text: "Apaga tudo, menos as configurações: os compromissos, rotinas, remédios e contas dos calendários ligados aqui, as marcações e o placar. Antes, o app guarda uma cópia em Versões anteriores; restaurar traz os eventos de volta.",
+        text: "Apaga tudo, menos as configurações: os remédios, rotinas, contas e manutenções do app nos calendários ligados aqui, as marcações e o placar. Os outros compromissos ficam. Antes, o app guarda uma cópia em Versões anteriores; restaurar traz os eventos de volta.",
         label: "Apagar tudo",
         danger: true,
         run: async () => {
@@ -225,14 +225,14 @@ export const DataMixin = (Base) =>
           </div>
         </div>
         <div class="panel">
-          ${this._secHead("archive-restore", "Versões anteriores", "Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.")}
+          ${this._secHead("archive-restore", "Versões anteriores", "Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.")}
           <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openVersions()}>${icon("archive-restore")}Ver versões</button></div>
         </div>
         <div class="panel">
           ${this._secHead("database", "Onde ficam os dados", html`Os eventos ficam nos calendários; os ajustes do app, em <code>/data/cronologia.json</code>, no backup do Home Assistant.`)}
         </div>
         <div class="panel" id="zerar">
-          ${this._secHead("trash", "Começar do zero", "Apaga tudo, menos as configurações: os eventos dos calendários ligados aqui, as marcações e o placar. Uma cópia fica em Versões anteriores, e restaurar traz os eventos de volta.")}
+          ${this._secHead("trash", "Começar do zero", "Apaga tudo, menos as configurações: os remédios, rotinas, contas e manutenções do app nos calendários ligados aqui, as marcações e o placar. Uma cópia fica em Versões anteriores, e restaurar traz os eventos de volta.")}
           <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmReset()}>${icon("trash")}Apagar tudo</button></div>
         </div>
         <input id="cr-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />

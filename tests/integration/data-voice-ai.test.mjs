@@ -145,6 +145,16 @@ describe("Mais › Dados: import, versions, backups", () => {
     const rest = async (cal) => (await (await fetch(`${stack.ha}/api/calendars/${cal}?start=${day(-30)}&end=${day(60)}`, { headers: { authorization: "Bearer dev" } })).json());
     assert.deepEqual(await rest("calendar.casa"), [], "the calendar that is on is empty");
     assert.ok((await rest("calendar.feriados")).length, "the one that does not let the app delete stays");
+    // 1.176.16 (a revisão completa de 9/12): only what the app put there (with its mark) goes; what the person made
+    // outside the app stays, in the same calendars, and the copy of before does not have it
+    assert.deepEqual((await rest("calendar.remedios")).filter((e) => /#rem/.test(e.description || "")), [], "the app's doses go");
+    const pessoal = await rest("calendar.pessoal");
+    assert.ok(pessoal.some((e) => e.summary === "Dentista") && pessoal.some((e) => e.summary === "Pilates"), "the person's own events stay");
+    assert.ok((await rest("calendar.trabalho")).some((e) => e.summary === "Entrega do relatório"));
+    const copia = JSON.parse(fs.readFileSync(path.join(stack.dirs.data, "versoes", v.name), "utf8"));
+    const levados = copia.events.flatMap((cal) => cal.events.map((e) => e.summary));
+    assert.equal(levados.length, counts.events);
+    assert.ok(levados.includes("Trocar o filtro de água") && !levados.includes("Dentista") && !levados.includes("Pilates"), levados.join(", "));
     // restoring the copy brings the events back, none twice
     const back = await c.call("cronologia/versions/restore", { name: v.name });
     assert.equal(back.events, counts.events);

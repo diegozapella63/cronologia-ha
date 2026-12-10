@@ -279,8 +279,11 @@ describe("data panel: Mais › Dados", () => {
     await new Promise((r) => setTimeout(r, 0));
     assert.match(text(p._renderBackups()), /Backups 01\/11\/2026 às 09:05 3,0 MB · cronologia-2026-11-01\.zip Restaurar/);
     p._sheet = null;
-    // Versões anteriores says when the copies are made, like the InventarIA (store.js: every 10 min of use, before import/restore/reset, 3 kept)
-    assert.match(text(v), /Versões anteriores Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero\. Ficam as 3 mais recentes\./);
+    // Versões anteriores says when the copies are made, like the InventarIA (store.js: every 10 min of use, before import/restore/reset;
+    // 1.176.16: the 3 automatic and, apart, the 3 of before)
+    assert.match(text(v), /Versões anteriores Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero\. Ficam as 3 automáticas e as 3 de antes mais recentes\./);
+    // 1.176.16: Começar do zero takes out only what the app put in the calendars
+    assert.match(text(v), /Começar do zero Apaga tudo, menos as configurações: os remédios, rotinas, contas e manutenções do app nos calendários ligados aqui, as marcações e o placar\./);
     // 1.107.0: the common sentences like the other apps
     assert.match(text(v), /Backup na pasta share Cópia completa em share\/cronologia\. Os backups do Home Assistant também incluem o CronologIA\./);
     assert.match(text(v), /os ajustes do app, em \/data\/cronologia\.json, no backup do Home Assistant\./);
@@ -364,7 +367,7 @@ describe("data panel: Mais › Dados", () => {
     click(p._renderDataPanel(), "Apagar tudo");
     assert.equal(p._sheet, "confirm");
     assert.deepEqual([p._form.title, p._form.label, p._form.danger], ["Começar do zero?", "Apagar tudo", true]);
-    assert.match(p._form.text, /Apaga tudo, menos as configurações: os compromissos, rotinas, remédios e contas dos calendários ligados aqui, as marcações e o placar\..*Versões anteriores; restaurar traz os eventos de volta\./);
+    assert.match(p._form.text, /Apaga tudo, menos as configurações: os remédios, rotinas, contas e manutenções do app nos calendários ligados aqui, as marcações e o placar\. Os outros compromissos ficam\..*Versões anteriores; restaurar traz os eventos de volta\./);
     await p._form.run();
     assert.deepEqual([p.api.calls.map((c) => c[0]), p.toasts, p.haptics], [["resetData"], ["Pronto: começou do zero"], ["success"]]);
     const q = P({ resetData: new Error("sem disco") });

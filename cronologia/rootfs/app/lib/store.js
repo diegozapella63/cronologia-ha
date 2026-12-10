@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { actor } from "./actor.js";
 import { cleanAway, mirrorLists, NOW_CARDS, nowOrder } from "./kinds.js";
+import { VERSION_RE } from "./data.js";
 
 export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
 const CAL_RE = /^calendar\.[a-z0-9_]+$/;
@@ -14,7 +15,9 @@ const VIEWS = ["mes", "semana", "lista"];
 const NOTIFY_RE = /^mobile_app_[a-z0-9_]+$/;
 const LATE = [0, 15, 30, 45, 60, 90, 120];
 const KEEP_CHECKS_DAYS = 120;
-const MAX_VERSIONS = 3; // Versões anteriores: only the 3 newest copies are kept
+// Versões anteriores (PADROES.md): the 3 newest automatic copies and, apart, the 3 newest of before (importar,
+// restaurar, começar do zero)
+const MAX_VERSIONS = 3;
 const VERSION_EVERY = 10 * 60 * 1000;
 const stamp = (d = new Date()) => {
   const p = (n) => String(n).padStart(2, "0");
@@ -356,11 +359,16 @@ export class Store {
     return this.replaceAll({ ...this.data, checks: {}, parts: {}, score: null }, "antes-de-zerar", extra);
   }
 
-  /** Keeps only the newest MAX_VERSIONS copies in /data/versoes. */
+  /**
+   * Keeps in /data/versoes the newest MAX_VERSIONS automatic copies and, apart, the newest MAX_VERSIONS of before (the
+   * revisão completa de 9/12: the copies made every 10 minutes never push out the one of before Começar do zero).
+   */
   trimVersions() {
     try {
       const all = fs.readdirSync(this.versionsDir).filter((f) => /^cronologia-.*\.json$/.test(f)).sort();
-      for (const old of all.slice(0, Math.max(0, all.length - MAX_VERSIONS))) fs.rmSync(path.join(this.versionsDir, old), { force: true });
+      const auto = all.filter((f) => ((VERSION_RE.exec(f) || [])[3] || "auto") === "auto");
+      const antes = all.filter((f) => !auto.includes(f));
+      for (const group of [auto, antes]) for (const old of group.slice(0, Math.max(0, group.length - MAX_VERSIONS))) fs.rmSync(path.join(this.versionsDir, old), { force: true });
     } catch (e) {
       /* no versions yet */
     }
