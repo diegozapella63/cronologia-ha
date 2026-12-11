@@ -338,6 +338,152 @@ describe("teclas: o F2 e o F4", () => {
     assert.deepEqual(l, ["mais2", "mais"]);
   });
 
+  it("o F1 põe o foco no Procurar: o da janela de cima, senão o da tela (antes que o da barra lateral); sem busca, nada", () => {
+    const { p, raiz } = app(`
+      <aside class="side"><input id="lado" type="search" aria-label="Procurar nas listas"></aside>
+      <main><input id="nome"><input id="tela" type="search" aria-label="Procurar nos itens" hidden><input id="tela2" type="search" aria-label="Procurar nos itens"></main>`);
+    const $ = (s) => raiz.querySelector(s);
+    $("#tela2").value = "lei";
+    let sel = 0;
+    $("#tela2").select = () => sel++;
+    const ev = p.tecla("F1");
+    assert.ok(ev.defaultPrevented, "o F1 do navegador (a ajuda) não abre");
+    assert.equal(p.ativo().id, "tela2", "o da tela à vista, não o escondido nem o da lateral");
+    assert.equal(sel, 1, "o texto já escolhido");
+    assert.equal(document.documentElement.getAttribute("data-foco"), "teclado");
+    $("#nome").focus();
+    for (const mods of [{ shiftKey: true }, { repeat: true }, { ctrlKey: true }]) p.tecla("F1", mods);
+    assert.equal(p.ativo().id, "nome", "com Shift, repetido ou Ctrl, nada");
+    $("#tela2").remove();
+    p.tecla("F1");
+    assert.equal(p.ativo().id, "lado", "a tela sem busca: o da barra lateral");
+    // passando o mouse, o campo diz a tecla
+    p.ponteiro("pointerover", $("#lado"));
+    assert.equal($("#lado").title, "Procurar nas listas (F1)");
+    // com uma janela aberta, a busca dela; a janela sem busca, nada
+    p.html('<div class="sheet"><button id="ok">Ok</button></div>', raiz);
+    $("#ok").focus();
+    assert.equal(p.tecla("F1").defaultPrevented, false);
+    assert.equal(p.ativo().id, "ok");
+    p.html('<div data-busca><input id="jan"></div>', $(".sheet"));
+    p.tecla("F1");
+    assert.equal(p.ativo().id, "jan");
+    p.ponteiro("pointerover", $("#lado"));
+    assert.equal($("#lado").title, "Procurar nas listas (F1)", "o da tela de trás não muda (já dizia)");
+    $("#lado").title = "";
+    p.ponteiro("pointerover", $("#lado"));
+    assert.equal($("#lado").title, "", "com a janela aberta, o F1 é o da janela");
+    $(".sheet").remove();
+    $("#lado").remove();
+    $("#nome").focus();
+    assert.equal(p.tecla("F1").defaultPrevented, false, "sem busca nenhuma");
+    assert.equal(p.ativo().id, "nome");
+  });
+
+  it("o F3 toca no Conversar à vista; com uma janela aberta ou sem ele, nada; a opção pode ser uma função", () => {
+    const { p, raiz } = app(`
+      <main><button aria-label="Conversar com a IA" id="esc" hidden>c</button><button aria-label="Conversar com a IA" id="conv">c</button><input id="nome"></main>`);
+    const l = toques(raiz);
+    raiz.querySelector("#nome").focus();
+    assert.ok(p.tecla("F3").defaultPrevented, "o F3 do navegador (procurar de novo) não age");
+    assert.deepEqual(l, ["conv"], "o que está à vista, também escrevendo num campo");
+    for (const mods of [{ shiftKey: true }, { repeat: true }, { ctrlKey: true }]) p.tecla("F3", mods);
+    assert.deepEqual(l, ["conv"]);
+    p.ponteiro("pointerover", raiz.querySelector("#conv"));
+    assert.equal(raiz.querySelector("#conv").title, "Conversar com a IA (F3)");
+    p.html('<div class="sheet"><button id="ok">Ok</button></div>', raiz);
+    assert.equal(p.tecla("F3").defaultPrevented, false, "com uma janela aberta, nada");
+    raiz.querySelector(".sheet").remove();
+    raiz.querySelector("#conv").remove();
+    assert.equal(p.tecla("F3").defaultPrevented, false, "sem o Conversar à vista (o Usar IA desligado), nada");
+    assert.deepEqual(l, ["conv"]);
+    let n = 0;
+    const f = app("<main></main>", { ...OPCOES, conversar: () => n++ });
+    assert.ok(f.p.tecla("F3").defaultPrevented);
+    assert.equal(n, 1, "o CorrerIA: a Conversa é uma tela");
+    assert.equal(app("<main></main>", { ...OPCOES, conversar: "" }).p.tecla("F3").defaultPrevented, false);
+  });
+
+  it("o Ctrl+> abre tudo, o Ctrl+< fecha tudo e o F6 toca no botão: o da janela, o do cartão do foco ou o primeiro da tela", () => {
+    const { p, raiz, $ } = app(`
+      <aside class="side"><button class="dobrar-tudo" id="lado" data-estado="fechar">Fechar tudo</button></aside>
+      <main>
+        <button class="dobrar-tudo" id="oculto" hidden>Abrir tudo</button>
+        <button class="dobrar-tudo" id="tela" data-estado="fechar">Fechar tudo</button>
+        <section class="panel"><input id="campo"><button class="dobrar-tudo" id="cartao" data-estado="abrir">Abrir tudo</button></section>
+      </main>`);
+    const pedidos = [];
+    window.dobrarTudo = { alternar: (b, quer) => pedidos.push([b.id, quer]) };
+    const l = toques(raiz);
+    const ev = p.tecla(">", { ctrlKey: true, shiftKey: true, code: "Period" });
+    assert.ok(ev.defaultPrevented);
+    assert.deepEqual(pedidos, [["tela", "abrir"]], "sem foco num cartão: o primeiro da tela, não o escondido nem o da lateral");
+    p.tecla("<", { ctrlKey: true, shiftKey: true, code: "Comma" });
+    p.tecla(",", { metaKey: true, code: "Comma" });
+    assert.deepEqual(pedidos.slice(1), [["tela", "fechar"], ["tela", "fechar"]], "com o Shift ou sem ele, e o ⌘ do Mac");
+    $("#campo").focus();
+    p.tecla(".", { ctrlKey: true, code: "Period" });
+    assert.deepEqual(pedidos.at(-1), ["cartao", "abrir"], "o do cartão onde está o foco");
+    p.tecla("F6");
+    assert.deepEqual(l, ["cartao"], "o F6 faz o que o botão diz");
+    for (const mods of [{ shiftKey: true }, { repeat: true }]) p.tecla("F6", mods);
+    p.tecla(">", { ctrlKey: true, repeat: true, code: "Period" });
+    p.tecla("c", { ctrlKey: true, code: "KeyC" });
+    assert.equal(pedidos.length, 4, "repetido ou outra tecla com o Ctrl, nada");
+    p.ponteiro("pointerover", $("#cartao"));
+    assert.equal($("#cartao").title, "Abrir tudo (F6 ou Ctrl+>)");
+    // a janela: só o dela
+    p.html('<div class="sheet"><div class="dobrar-linha"><button class="dobrar-tudo" id="jan" data-estado="fechar">Fechar tudo</button></div><button id="ok">Ok</button></div>', raiz);
+    $("#ok").focus();
+    p.tecla("<", { ctrlKey: true, code: "Comma" });
+    assert.deepEqual(pedidos.at(-1), ["jan", "fechar"]);
+    p.ponteiro("pointerover", $("#jan"));
+    assert.equal($("#jan").title, "Fechar tudo (F6 ou Ctrl+<)");
+    $("#jan").remove();
+    assert.equal(p.tecla("F6").defaultPrevented, false, "a janela sem o botão: nada (o da tela de trás fica)");
+    assert.equal(p.tecla(">", { ctrlKey: true, code: "Period" }).defaultPrevented, false);
+    delete window.dobrarTudo;
+    raiz.querySelector(".sheet").remove();
+    assert.equal(p.tecla(">", { ctrlKey: true, code: "Period" }).defaultPrevented, false, "sem o dobrartudo.js, nada");
+  });
+
+  it("no computador, o clique numa aba põe o foco no Procurar da tela nova (não no da lateral); no celular, nunca", async () => {
+    const espera = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+    const { p, raiz, $ } = app(`
+      <aside class="side"><input id="lado" type="search"><button class="side-link" data-caminho="/buscar" id="aba"><span id="dentro">Buscar</span></button></aside>
+      <main id="tela"><div class="seg more-tabs" role="tablist"><button role="tab" id="t2">Dados</button></div><button class="tab fab" id="mais" data-caminho="/novo">+</button><button id="outro">Ok</button></main>`);
+    p.evento("click", $("#dentro"), { detail: 1 });
+    p.html('<input id="busca" type="search">', $("#tela"));
+    await espera(80);
+    assert.equal(p.ativo().id, "busca", "a tela chega depois: espera por ela");
+    $("#outro").focus();
+    p.evento("click", $("#t2"), { detail: 1 });
+    await espera(10);
+    assert.equal(p.ativo().id, "outro", "a pessoa já está em outro botão: fica");
+    $("#outro").blur();
+    p.evento("click", $("#t2"), { detail: 1 });
+    await espera(10);
+    assert.equal(p.ativo().id, "busca", "as abas das Configurações também");
+    $("#busca").blur();
+    p.evento("click", $("#aba"));
+    p.evento("click", $("#mais"), { detail: 1 });
+    await espera(10);
+    assert.equal(p.ativo().localName, "body", "o Enter numa aba (sem o detail) e o Adicionar não mexem no foco");
+    p.html('<div class="sheet"><button role="tab" id="tj">Aba</button></div>', raiz);
+    p.evento("click", $("#tj"), { detail: 1 });
+    await espera(10);
+    assert.equal(p.ativo().localName, "body", "com uma janela aberta, nada");
+    raiz.querySelector(".sheet").remove();
+    $("#busca").remove();
+    p.evento("click", $("#aba"), { detail: 1 });
+    await espera(700);
+    assert.equal(p.ativo().localName, "body", "a tela sem Procurar: o da barra lateral não conta");
+    const cel = app('<nav class="side"><button data-caminho="/buscar" id="a">Buscar</button></nav><main><input id="b" type="search"></main>', OPCOES, { celular: true });
+    cel.p.evento("click", cel.$("#a"), { detail: 1 });
+    await espera(80);
+    assert.equal(cel.p.ativo().localName, "body", "no celular o teclado abriria");
+  });
+
   it("o F2 com uma função; sem a opção adicionar, nada", () => {
     let n = 0;
     const { p } = app("<main></main>", { ...OPCOES, adicionar: () => n++ });
@@ -709,6 +855,165 @@ describe("teclas: o Ir para o começo", () => {
     assert.equal(mainEl.querySelector(".mwg-topo"), null);
     assert.equal(raiz.querySelector("#mwg-rolagem-css"), null);
   }));
+
+  it("na Conversa (data-rolagem=\"fim\"), o Ir para o fim: a seta para baixo, só longe do fim, acima da caixa de escrever", () => comRolagem(() => {
+    const p = novaPagina();
+    p.html('<main id="view"><h1 id="tit">Conversa</h1></main>');
+    const parar = tecladoComputador({ raiz: () => document });
+    const btn = document.body.querySelector(".mwg-topo");
+    const html = document.documentElement;
+    const css = document.getElementById("mwg-rolagem-css").textContent;
+    assert.match(css, /html\[data-rolagem-modo='fim'\]:not\(\[data-longe='1'\]\) \.mwg-topo\{visibility:hidden/, "perto do fim, escondido");
+    assert.match(css, /html\[data-rolagem-modo='fim'\]\[data-longe='1'\] \.mwg-topo\{visibility:visible/);
+    assert.match(css, /left:calc\(var\(--mwg-fim-x,50%\) - 22px\);right:auto;bottom:var\(--mwg-fim-y,24px\)/);
+    p.quadros();
+    assert.equal(html.getAttribute("data-rolagem-modo"), null, "fora da Conversa, o de sempre");
+    assert.equal(btn.getAttribute("aria-label"), "Ir para o começo");
+    // a Conversa chega (a tela desenhada de novo): a lista e a caixa de escrever
+    const lista = p.html('<div id="ch-lista" data-rolagem="fim" pos="100 80 600 2000"></div>', document.getElementById("view"));
+    p.html('<div class="ch-pe" data-rolagem-pe pos="0 680 1280 120"></div>');
+    html.scrollHeight = 3000;
+    window.scrollY = 2200;
+    window.innerHeight = 800;
+    p.evento("scroll", window);
+    p.quadros();
+    assert.equal(html.getAttribute("data-rolagem-modo"), "fim");
+    assert.equal(btn.getAttribute("aria-label"), "Ir para o fim");
+    assert.equal(btn.getAttribute("title"), "Ir para o fim");
+    assert.equal(btn.querySelector("path").getAttribute("d"), "M12 5v14M19 12l-7 7-7-7", "a seta para baixo");
+    assert.equal(html.getAttribute("data-longe"), "0", "no fim: escondido");
+    assert.equal(btn.style.getPropertyValue("--mwg-fim-x"), "400px", "no meio da lista");
+    assert.equal(btn.style.getPropertyValue("--mwg-fim-y"), "132px", "12 px acima da caixa de escrever");
+    // a pessoa sobe
+    window.scrollY = 1000;
+    p.evento("scroll", window);
+    p.quadros();
+    assert.equal(html.getAttribute("data-longe"), "1");
+    let foi = null;
+    window.scrollTo = (a) => { foi = a; };
+    globalThis.matchMedia = () => ({ matches: false });
+    p.evento("click", btn);
+    assert.deepEqual(foi, { top: 3000, behavior: "smooth" }, "vai até o fim");
+    assert.equal(p.ativo(), lista, "o foco na lista, não no título");
+    // sem a caixa de escrever, 24 px do fundo; a Conversa sai, o de sempre volta
+    document.querySelector(".ch-pe").remove();
+    p.evento("resize", window);
+    p.quadros();
+    assert.equal(btn.style.getPropertyValue("--mwg-fim-y"), "24px");
+    lista.remove();
+    p.evento("resize", window);
+    p.quadros();
+    assert.equal(html.getAttribute("data-rolagem-modo"), null);
+    assert.equal(html.getAttribute("data-longe"), null);
+    assert.equal(btn.getAttribute("aria-label"), "Ir para o começo");
+    assert.equal(btn.querySelector("path").getAttribute("d"), "M12 19V5M5 12l7-7 7 7");
+    p.html('<div data-rolagem="fim" pos="0 0 10 10"></div>');
+    p.evento("resize", window);
+    p.quadros();
+    assert.equal(html.getAttribute("data-rolagem-modo"), "fim");
+    parar();
+    assert.equal(html.getAttribute("data-rolagem-modo"), null, "o desligar limpa");
+  }));
+
+  it("a lista da Conversa que rola dentro dela (o CorrerIA no computador): o longe e o Ir para o fim são dela", () => comRolagem(() => {
+    const p = novaPagina();
+    p.html('<main id="view"><div id="ch-lista" data-rolagem="fim" style="overflow-y: auto" pos="300 0 700 600"></div></main>');
+    const lista = document.getElementById("ch-lista");
+    Object.assign(lista, { scrollHeight: 3000, clientHeight: 600, scrollTop: 2400 });
+    const parar = tecladoComputador({ raiz: () => document });
+    const btn = document.body.querySelector(".mwg-topo");
+    const html = document.documentElement;
+    html.scrollHeight = 800;
+    window.scrollY = 0;
+    p.quadros();
+    assert.equal(html.getAttribute("data-longe"), "0", "no fim da lista (a página não rola)");
+    lista.scrollTop = 900;
+    p.evento("scroll", lista, { bubbles: false }); // não sobe: a captura no documento pega
+    p.quadros();
+    assert.equal(html.getAttribute("data-longe"), "1");
+    let foi = null;
+    lista.scrollTo = (a) => { foi = a; };
+    globalThis.matchMedia = () => ({ matches: false });
+    p.evento("click", btn);
+    assert.deepEqual(foi, { top: 3000, behavior: "smooth" }, "a lista vai até o fim, não a página");
+    // sem a rolagem de dentro (overflow visível), a da página
+    lista.style.overflowY = "visible";
+    p.evento("resize", window);
+    p.quadros();
+    assert.equal(html.getAttribute("data-longe"), "0", "a página está no fim");
+    parar();
+  }));
+
+  it("na Conversa dentro do <main> do Lit, a rolagem é a do <main>; sem requestAnimationFrame, na hora", () => comRolagem(() => {
+    const p = novaPagina();
+    const host = p.html("<app-teste></app-teste>");
+    const raiz = host.attachShadow({ mode: "open" });
+    p.html('<div class="root"><main><div data-rolagem="fim" pos="0 0 390 900"></div></main></div>', raiz);
+    const mainEl = raiz.querySelector("main");
+    mainEl.scrollHeight = 2000;
+    mainEl.clientHeight = 700;
+    mainEl.scrollTop = 1300;
+    const raf = globalThis.requestAnimationFrame;
+    delete globalThis.requestAnimationFrame;
+    try {
+      const parar = tecladoComputador({ raiz: () => raiz });
+      const btn = mainEl.querySelector(".mwg-topo");
+      assert.equal(mainEl.getAttribute("data-rolagem-modo"), "fim");
+      assert.equal(mainEl.getAttribute("data-longe"), "0");
+      mainEl.scrollTop = 200;
+      p.evento("scroll", mainEl);
+      assert.equal(mainEl.getAttribute("data-longe"), "1");
+      assert.match(raiz.querySelector("#mwg-rolagem-css").textContent, /main\[data-rolagem-modo='fim'\]\[data-longe='1'\] \.mwg-topo/);
+      p.evento("click", btn);
+      assert.equal(mainEl.scrollTop, 2000);
+      parar();
+    } finally {
+      globalThis.requestAnimationFrame = raf;
+    }
+  }));
+
+  it("app em Lit: o <main> que chega depois (sem o Home Assistant ainda) ou que é trocado ganha o botão", async () => {
+    const sv = { IO: globalThis.IntersectionObserver, CSS: globalThis.CSS };
+    globalThis.CSS = { supports: () => false };
+    globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+    const vez = () => new Promise((r) => setTimeout(r, 0));
+    try {
+      const p = novaPagina();
+      const host = p.html("<app-teste></app-teste>");
+      const raiz = host.attachShadow({ mode: "open" });
+      const parar = tecladoComputador({ raiz: () => raiz });
+      assert.equal(raiz.querySelector(".mwg-topo"), null, "sem o <main>, nada ainda");
+      p.html('<div class="root"><main id="m1"><p>Abrindo…</p></main></div>', raiz);
+      await vez();
+      assert.ok(raiz.querySelector("#m1 > .mwg-topo"), "o <main> chegou: o botão nele");
+      raiz.querySelector(".root").remove();
+      p.html('<div class="root"><main id="m2"><h1>Agora</h1></main></div>', raiz);
+      await vez();
+      assert.ok(raiz.querySelector("#m2 > .mwg-topo"), "o <main> novo: o botão foi junto");
+      assert.equal(raiz.querySelectorAll(".mwg-topo").length, 1);
+      assert.equal(raiz.querySelectorAll("#mwg-rolagem-css").length, 1, "o estilo uma vez só");
+      p.html("<p>mais</p>", raiz.querySelector("#m2"));
+      await vez();
+      assert.equal(raiz.querySelectorAll(".mwg-topo").length, 1, "o mesmo <main>: nada muda");
+      assert.equal(raiz.querySelector("#m2").children[0].className, "mwg-prog", "no começo do <main>, antes do que o Lit desenha");
+      // o Lit troca a tela e limpa o <main> depois da marca dele (o botão e a barra iam junto)
+      for (const el of raiz.querySelectorAll("#m2 > .mwg-topo, #m2 > .mwg-prog, #m2 > .mwg-sentinela")) el.remove();
+      p.evento("resize", window);
+      p.quadros();
+      assert.deepEqual([...raiz.querySelector("#m2").children].slice(0, 3).map((x) => x.className), ["mwg-prog", "mwg-sentinela", "mwg-topo"], "voltam para o começo do <main>");
+      raiz.querySelector(".root").remove();
+      await vez();
+      assert.equal(raiz.querySelector("#mwg-rolagem-css"), null, "sem <main>, sem o estilo");
+      p.html('<div class="root"><main id="m3"></main></div>', raiz);
+      await vez();
+      parar();
+      assert.equal(raiz.querySelector(".mwg-topo"), null);
+      assert.equal(raiz.querySelector("#mwg-rolagem-css"), null);
+    } finally {
+      if (sv.IO === undefined) delete globalThis.IntersectionObserver; else globalThis.IntersectionObserver = sv.IO;
+      if (sv.CSS === undefined) delete globalThis.CSS; else globalThis.CSS = sv.CSS;
+    }
+  });
 
   it("app em Lit sem o <main> ainda: nada, e o desligar não quebra", () => comRolagem(() => {
     const p = novaPagina();

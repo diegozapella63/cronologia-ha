@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.177.0
+
+- No computador: o **F1** põe o cursor no **Procurar**, o **F3** abre a Conversa, o **Ctrl+>** abre tudo, o **Ctrl+<** fecha tudo e o **F6** faz o que o botão diz. O clique numa aba já põe o cursor no **Procurar** dela.
+
 ## 1.176.17
 
 - No Agora, só o primeiro **Tomar**, **Pagar** ou **Feito** que está na hora fica verde; os de baixo ficam com a borda, para o olho ir primeiro ao que vem antes.

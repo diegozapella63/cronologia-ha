@@ -107,6 +107,19 @@ describe("dobrartudo: o toque", () => {
     assert.equal(rotulo($(".dobrar-tudo")), "Fechar tudo");
   });
 
+  it("alternar(b, quer): o Ctrl+> abre os fechados e o Ctrl+< fecha os abertos, pelo que se quer e não pelo rótulo", async () => {
+    const { $, toques, abertos } = app(CONFIG);
+    assert.equal(rotulo($(".dobrar-tudo")), "Fechar tudo");
+    await dobrarTudo.alternar($(".dobrar-tudo"), "abrir");
+    assert.deepEqual(toques, ["Dados"], "com algum aberto, o «abrir» abre o fechado (o toque fecharia)");
+    assert.deepEqual(abertos(), ["Integrações", "Dados", "Aparência", "Escondido", "Fora da tela"]);
+    await dobrarTudo.alternar($(".dobrar-tudo"), "abrir");
+    assert.deepEqual(toques, ["Dados"], "tudo aberto: nada a fazer");
+    await dobrarTudo.alternar($(".dobrar-tudo"), "fechar");
+    assert.deepEqual(toques.slice(1), ["Integrações", "Dados", "Aparência"]);
+    assert.equal(rotulo($(".dobrar-tudo")), "Abrir tudo");
+  });
+
   it("um toque fora do botão (ou na própria raiz) não faz nada", () => {
     const { p, raiz, toques } = app(CONFIG);
     p.evento("click", raiz.querySelector("p"));

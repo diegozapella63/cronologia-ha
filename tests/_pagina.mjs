@@ -230,6 +230,13 @@ class No extends Alvo {
   get children() {
     return this.childNodes.filter((n) => n.nodeType === 1);
   }
+  get firstChild() {
+    return this.childNodes[0] || null;
+  }
+  get nextSibling() {
+    const irmaos = this.parentNode ? this.parentNode.childNodes : [];
+    return irmaos[irmaos.indexOf(this) + 1] || null;
+  }
   get firstElementChild() {
     return this.children[0] || null;
   }
@@ -705,7 +712,7 @@ function estiloDe(el) {
       visibility = n.style.visibility;
       break;
     }
-  return { visibility, display: el.style.display || "block", backgroundColor: el.style.backgroundColor || "rgba(0, 0, 0, 0)", getPropertyValue: (k) => el.style.getPropertyValue(k) };
+  return { visibility, display: el.style.display || "block", backgroundColor: el.style.backgroundColor || "rgba(0, 0, 0, 0)", overflowY: el.style.overflowY || "visible", getPropertyValue: (k) => el.style.getPropertyValue(k) };
 }
 
 export { Elemento, Evento, No, Raiz };
