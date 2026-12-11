@@ -100,10 +100,9 @@ async def main():
         for label, n in [("15 min depois", 15), ("1 hora", 60), ("Não", 0), ("30 min", 30)]:
             await again.locator(".pick", has_text=label).click()
             await wait_for(lambda n=n: st.stored()["app"]["alerts"]["late"] == n, f"{label}: saved ({n})")
-            # Quem cuida says what it gets: the late alerts, or (Não) only the ones of whoever has no phone
+            # 1.178.0 (o dono: "Recebe os atrasos de todos. comentário inutil"): embaixo do Quem cuida, nada
             await A.wait_for_timeout(300)
-            hint = await care.locator(".field-hint").inner_text()
-            check(("Recebe os avisos de quem está sem celular." in hint) if n == 0 else ("Recebe os atrasos de todos." in hint), f"{label}: Quem cuida ({hint})")
+            check(await care.locator(".field-hint").count() == 0, f"{label}: nothing under Quem cuida")
         # Quem cuida: people (those with a phone), more than one or another one
         check([x.strip() for x in await care.locator(".pick").all_inner_texts()] == ["Aurora", "Davi"] and await care.locator(".pick[aria-pressed='true']").inner_text() == "Davi", "Quem cuida: the people with a phone, Davi on")
         await care.locator(".pick", has_text="Aurora").click()

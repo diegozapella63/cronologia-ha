@@ -127,11 +127,11 @@ describe("Mais › Avisos › Testar no meu celular (1.65.0: at the bottom, the 
 
 describe("Mais › Avisos › Quem cuida", () => {
   const panel = (late) => text(new App({ app: { alerts: { late, caregivers: ["Ana"] } } })._renderAlertsPanel("aviso"));
-  it("gets the late alerts of everyone, or, with Avisar de novo Não, the ones of whoever has no phone", () => {
-    assert.match(panel(30), /Recebe os atrasos de todos\./);
-    const none = panel(0);
-    assert.match(none, /Recebe os avisos de quem está sem celular\./);
-    assert.doesNotMatch(none, /atrasos/);
+  // 1.178.0 (o dono: "Recebe os atrasos de todos. comentário inutil"; o PADROES.md: embaixo de um campo de escolhas,
+  // nada)
+  it("has nothing under the people, with or without Avisar de novo", () => {
+    assert.doesNotMatch(panel(30), /Recebe os/);
+    assert.doesNotMatch(panel(0), /Recebe os/);
   });
 });
 

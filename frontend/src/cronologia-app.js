@@ -2497,10 +2497,17 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     this._fechar();
   }
 
-  /** 1.129.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Rotinas, o + cria uma rotina; no resto, o Adicionar. */
+  /** 1.129.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Rotinas, o + cria uma rotina; em Mais ›
+   *  Pessoas e férias (1.178.0), uma pessoa ou um pet; no resto, o Adicionar. */
   _addHere(view) {
     if (this._naRotinas(view)) return this._openKindForm({ kind: "rotina" });
+    if (this._naPessoas(view)) return this._openPessoa();
     return this._openForm({ date: view.name === "calendar" ? this._cursor : null });
+  }
+
+  /** 1.178.0: Mais › Pessoas e férias (o /mais/ferias também abre ali). */
+  _naPessoas(view) {
+    return view.name === "more" && view.tab === "avisos";
   }
 
   /** Mais › Rotinas, ou a 4ª aba Rotinas (sem as recompensas). */
@@ -2514,7 +2521,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`<nav>
       <div class="tabs">
         ${tab("now", "", "Agora", "clock-3")} ${tab("calendar", "/calendario", "Calendário", "calendar-days")}
-        <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._naRotinas(view) ? "Nova rotina" : "Adicionar"}>
+        <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._naRotinas(view) ? "Nova rotina" : this._naPessoas(view) ? "Nova pessoa ou pet" : "Adicionar"}>
           <span class="pill">${icon("plus")}</span>
         </button>
         ${tab(...this._fourthTab())} ${tab("more", "/mais", "Mais", "ellipsis")}
@@ -4267,6 +4274,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "extra") body = this._renderExtraSheet();
     else if (this._sheet === "demerit") body = this._renderDemeritSheet();
+    else if (this._sheet === "pessoa") body = this._renderPessoaSheet();
     else if (this._sheet === "prize") body = this._renderPrizeSheet();
     else if (this._sheet === "bill") {
       body = this._renderBillSheet();
@@ -4287,7 +4295,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   _guardaSalvar(sheet) {
     const f = this._form || {};
     if (sheet === "form") return f.kind === "tarefa" ? "_saveTodoForm" : f.kind ? "_saveKindForm" : "_saveForm";
-    return { calendar: "_saveCalSheet", prize: "_savePrize", catbulk: "_cselSave", demerit: "_saveDemeritForm", extra: "_saveExtra" }[sheet] || null;
+    return { calendar: "_saveCalSheet", prize: "_savePrize", catbulk: "_cselSave", demerit: "_saveDemeritForm", extra: "_saveExtra", pessoa: "_savePessoa" }[sheet] || null;
   }
 
   _sheetHead(title, back, ic = "") {

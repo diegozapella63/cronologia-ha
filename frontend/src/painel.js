@@ -2813,11 +2813,12 @@ export const painelStyles = css`
     color: var(--rv-on-accent);
     box-shadow: none;
   }
-  /* 1.152.0: o Adicionar do CorrerIA, como o dele; 1.174.1 (o dono: "O mais lá no correria pode deixar na mesma cor do
-     tema"): na cor do app, como o Conversar */
+  /* 1.152.0: o Adicionar do CorrerIA, como o dele; 1.178.0 (o dono, no CorrerIA: "padroniza o adicionar igual nos outros
+     apps, cor em vermelho"): em laranja, o #c83c0a do Nova e do Adicionar (o PADROES.md), com o texto branco (a 1.174.1
+     o pôs na cor do app) */
   .painel > .brand-head .full-btn.add {
-    background: var(--rv-accent-soft);
-    color: var(--rv-accent-ink);
+    background: var(--nova, #c83c0a);
+    color: #fff;
   }
   /* 1.140.0: as Anotações do MemorIA, como o Conversar (aberta: cheio na cor do app) */
   .painel > .brand-head .full-btn.memo-btn {

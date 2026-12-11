@@ -87,12 +87,12 @@ describe("1.152.1: o Procurar do alto não cresce", () => {
   });
 });
 
-describe("1.174.1: o Adicionar do CorrerIA na cor do app", () => {
-  it("como o Conversar, sem o laranja", () => {
-    // o dono: "O mais lá no correria pode deixar na mesma cor do tema"
+describe("1.178.0: o Adicionar do CorrerIA em laranja", () => {
+  it("o #c83c0a do Nova e do Adicionar, com o texto branco", () => {
+    // o dono, no CorrerIA: "padroniza o adicionar igual nos outros apps, cor em vermelho" (a 1.174.1 o pôs na cor do app)
     const add = (painel.match(/\.painel > \.brand-head \.full-btn\.add \{([^}]*)\}/) || [])[1] || "";
-    assert.match(add, /background: var\(--rv-accent-soft\);/);
-    assert.match(add, /color: var\(--rv-accent-ink\);/);
-    assert.doesNotMatch(painel, /\.full-btn\.add \{[^}]*c83c0a/);
+    assert.match(add, /background: var\(--nova, #c83c0a\);/);
+    assert.match(add, /color: #fff;/);
+    assert.doesNotMatch(add, /--rv-accent/);
   });
 });

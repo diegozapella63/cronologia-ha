@@ -1578,10 +1578,11 @@ export const calStyles = css`
     color: var(--rv-accent-ink);
     background: var(--rv-accent-soft);
   }
-  .person-add .seg button {
+  /* 1.178.0: a janela Nova pessoa ou pet (era o .person-add, direto na tela) */
+  .seg.pessoa-tipo button {
     gap: 6px;
   }
-  .person-add .seg .i {
+  .seg.pessoa-tipo .i {
     width: 16px;
     height: 16px;
   }
@@ -2815,27 +2816,6 @@ export const calStyles = css`
   .people-field .add-line {
     padding-left: 0;
     border-top: 1px solid var(--rv-line);
-  }
-  .person-add {
-    display: grid;
-    gap: 10px;
-    padding: 12px 0 4px;
-    border-top: 1px solid var(--rv-line);
-  }
-  .person-add .field-sub {
-    display: grid;
-    gap: 6px;
-    font-size: 13px;
-    color: var(--rv-muted);
-  }
-  .person-add .select.sm {
-    width: 100%;
-    max-width: 100%;
-  }
-  .person-add-acts {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
   .person-row small {
     font-size: 12.5px;
@@ -4263,12 +4243,20 @@ export const calStyles = css`
     color: var(--rv-text);
     font-weight: 600;
   }
+  /* 1.178.0 (o dono, com o print do Caminho e do Copiar: "espaçamento lixo"): embaixo do Copiar, o respiro de todo
+     cartão (16 + os 6 do .panel), e no computador o Copiar à direita com 280 px (o PADROES.md, «Botões de ação») */
   .shortcut .field {
-    margin-bottom: 0;
+    margin-bottom: 16px;
   }
   .copy-row {
     display: grid;
     gap: 8px;
+  }
+  @media (min-width: 1000px) {
+    .copy-row > .btn {
+      justify-self: end;
+      width: 280px;
+    }
   }
   .copy-row input[type="text"] {
     min-width: 0;

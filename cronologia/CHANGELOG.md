@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.178.0
+
+- Em **Mais › Pessoas e férias**, o **+** (e o **Adicionar** do alto, no computador) abre a janela **Nova pessoa ou pet**, com o nome, **Pessoa** ou **Pet** e o **Adicionar**. O **Adicionar pessoa ou pet** do fim da lista só aparece com a lista vazia.
+- Saíram as frases embaixo do **Quem cuida** («Recebe os atrasos de todos.») e do **O placar fecha** («A semana começa na segunda.»).
+- No cartão **Atalho no celular**, o **Copiar** não fica mais colado na borda de baixo; no computador, ele fica à direita.
+- O **Ir para o começo** (o botão redondo com a seta para cima, depois de rolar a tela) aparece em todas as telas desde a 1.177.0; antes, ele sumia depois do «Abrindo a agenda…».
+- Dentro do CorrerIA, na Tela cheia, o **Adicionar** do alto volta ao laranja do **Nova** e do **Adicionar** de todos os apps.
+
 ## 1.177.0
 
 - No computador: o **F1** põe o cursor no **Procurar**, o **F3** abre a Conversa, o **Ctrl+>** abre tudo, o **Ctrl+<** fecha tudo e o **F6** faz o que o botão diz. O clique numa aba já põe o cursor no **Procurar** dela.

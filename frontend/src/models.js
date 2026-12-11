@@ -1738,17 +1738,6 @@ export const ModelsMixin = (Base) =>
         delete next[name];
         this._saveAppPrefs({ people: Object.keys(next).length ? next : null });
       };
-      const add = this._newPerson;
-      const addPerson = () => {
-        const name = (add.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
-        if (!name) return;
-        if (people.some((p) => foldText(p.name) === foldText(name))) {
-          this._showToast(`${name} já está na lista`);
-          return;
-        }
-        this._newPerson = null;
-        this._saveAppPrefs({ people: { ...manual, [name]: add.pet ? { pet: true } : {} } });
-      };
       const careSelect = (p) => {
         const others = phoned.filter((x) => foldText(x.name) !== foldText(p.name));
         const gone = p.care && !others.some((x) => foldText(x.name) === foldText(p.care));
@@ -1783,7 +1772,6 @@ export const ModelsMixin = (Base) =>
                       const sel = care.some((n) => foldText(n) === foldText(p.name));
                       return html`<button class="pick quem-p ${sel ? "on" : ""}" aria-pressed=${sel ? "true" : "false"} @click=${() => setAlerts({ caregivers: sel ? care.filter((n) => foldText(n) !== foldText(p.name)) : [...care, p.name] })}>${icon("user-round")}<b>${p.name}</b></button>`;
                     })}</div>
-                    <span class="field-hint">${icon("info")}<span>${late > 0 ? "Recebe os atrasos de todos." : "Recebe os avisos de quem está sem celular."}</span></span>
                   </div>`
                 : nothing}
               ${testMine}</div></div>`
@@ -1810,28 +1798,9 @@ export const ModelsMixin = (Base) =>
                 </div>`;
               })
             : html`<p class="hint">As pessoas do Home Assistant aparecem aqui.</p>`}
-          ${add
-            ? html`<div class="person-add">
-                <input type="text" class="input" .value=${add.name || ""} placeholder="Nome (pessoa ou pet)" aria-label="Nome da pessoa ou pet" maxlength="40"
-                  @input=${(e) => ((this._newPerson = { ...this._newPerson, name: e.target.value }), this.requestUpdate())}
-                  @keydown=${(e) => e.key === "Enter" && addPerson()} />
-                <div class="seg" role="group" aria-label="Pessoa ou pet">
-                  <button class=${add.pet ? "" : "on"} @click=${() => ((this._newPerson = { ...this._newPerson, pet: false }), this.requestUpdate())}>${icon("user-round")}Pessoa</button>
-                  <button class=${add.pet ? "on" : ""} @click=${() => ((this._newPerson = { ...this._newPerson, pet: true }), this.requestUpdate())}>${icon("paw-print")}Pet</button>
-                </div>
-                <div class="person-add-acts">
-                  <button class="btn outline sm" @click=${() => ((this._newPerson = null), this.requestUpdate())}>${icon("x")}Cancelar</button>
-                  <button class="btn primary sm" ?disabled=${!(add.name || "").trim()} @click=${addPerson}>${icon("plus")}Adicionar</button>
-                </div>
-              </div>`
-            : html`<button class="btn nova" @click=${() => {
-                this._newPerson = { name: "", pet: false };
-                this.requestUpdate();
-                this.updateComplete.then(() => {
-                  const el = this.renderRoot.querySelector(".person-add input");
-                  if (el) el.focus();
-                });
-              }}>${icon("plus")}Adicionar pessoa ou pet</button>`}
+          ${people.length
+            ? nothing
+            : html`<button class="btn nova" @click=${() => this._openPessoa()}>${icon("plus")}Adicionar pessoa ou pet</button>`}
           ${on
             ? html`<span class="field-hint">${icon("info")}<span>${phoned.length
                 ? "Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher."
@@ -1840,6 +1809,52 @@ export const ModelsMixin = (Base) =>
         </div>
 
       </div>`;
+    }
+
+    /** 1.178.0 (o dono: "o adicionar pet ou pessoa deve abrir tela de cadastro e nao direto na tela principal"; "se ja tem
+     *  o adicionar la em cima esse aqui some"): a janela Nova pessoa ou pet. Abre pelo + e pelo Adicionar do alto em
+     *  Mais › Pessoas e férias (o _addHere) e pelo Adicionar pessoa ou pet do fim, que só aparece com a lista vazia. */
+    _openPessoa() {
+      this._openSheet("pessoa", { name: "", pet: false, mode: "add" });
+    }
+
+    _renderPessoaSheet() {
+      const f = this._form || {};
+      return html`${this._sheetHead("Nova pessoa ou pet")}
+        <label class="field">
+          <span class="flabel">Nome</span>
+          <textarea class="ev-title-input grow" rows="1" maxlength="40" data-obrigatorio="name" aria-required="true" aria-invalid=${this._falta === "name" ? "true" : "false"} .value=${f.name || ""} placeholder=${f.pet ? "Ex.: Rex" : "Ex.: Ana"}
+            @input=${(e) => this._setForm({ name: e.target.value })}
+            @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._savePessoa())}></textarea>
+        </label>
+        <div class="field">
+          <span class="flabel">Tipo</span>
+          <div class="seg pessoa-tipo" role="group" aria-label="Pessoa ou pet">
+            <button class=${f.pet ? "" : "on"} aria-pressed=${f.pet ? "false" : "true"} @click=${() => this._setForm({ pet: false })}>${icon("user-round")}Pessoa</button>
+            <button class=${f.pet ? "on" : ""} aria-pressed=${f.pet ? "true" : "false"} @click=${() => this._setForm({ pet: true })}>${icon("paw-print")}Pet</button>
+          </div>
+        </div>
+        <div class="sheet-actions">
+          <button class="btn primary" @click=${() => this._savePessoa()}>${icon("plus")}Adicionar</button>
+        </div>`;
+    }
+
+    /** O Adicionar da janela: o nome (uma vez na lista: as pessoas do Home Assistant e as daqui), pessoa ou pet. */
+    async _savePessoa() {
+      const f = this._form || {};
+      const name = (f.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
+      if (!name) {
+        this._showToast("Escreva o nome");
+        return this._recusar("name");
+      }
+      if ((this._ix().people || []).some((p) => foldText(p.name) === foldText(name))) {
+        this._showToast(`${name} já está na lista`);
+        return this._recusar("name");
+      }
+      const manual = this._app("people", null) || {};
+      await this._closeSheet();
+      await this._saveAppPrefs({ people: { ...manual, [name]: f.pet ? { pet: true } : {} } });
+      this._showToast(f.pet ? `Pet adicionado: ${name}` : `Pessoa adicionada: ${name}`);
     }
 
     /**
