@@ -484,6 +484,62 @@ describe("teclas: o F2 e o F4", () => {
     assert.equal(cel.p.ativo().localName, "body", "no celular o teclado abriria");
   });
 
+  it("sem a raiz do app (antes do primeiro desenho), o F1, o F3, o F6, o Ctrl+> e o clique numa aba não fazem nada", async () => {
+    const espera = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+    const { p, $ } = app(
+      '<main><input id="b" type="search"><button aria-label="Conversar com a IA" id="c">c</button><button class="dobrar-tudo" id="d">Abrir tudo</button><button role="tab" id="t">Aba</button></main>',
+      { ...OPCOES, raiz: () => null },
+    );
+    window.dobrarTudo = { alternar: () => assert.fail("sem a raiz, nada") };
+    for (const [k, m] of [["F1"], ["F3"], ["F6"], [">", { ctrlKey: true, code: "Period" }]]) assert.equal(p.tecla(k, m).defaultPrevented, false, k);
+    delete window.dobrarTudo;
+    p.evento("click", $("#t"), { detail: 1 });
+    await espera(10);
+    assert.equal(p.ativo().localName, "body");
+  });
+
+  it("o F3 como função: passando o mouse, nenhum botão diz o F3", () => {
+    const { p, $ } = app('<main><button aria-label="Conversar com a IA" id="c">c</button></main>', { ...OPCOES, conversar: () => {} });
+    p.ponteiro("pointerover", $("#c"));
+    assert.equal($("#c").title, "", "a Conversa é uma tela (o CorrerIA), não um botão");
+  });
+
+  it("o F6 com o Abrir tudo só na barra lateral, e o foco num cartão sem ele: o da barra lateral", () => {
+    const { p, raiz, $ } = app(`
+      <aside class="side"><button class="dobrar-tudo" id="lado" data-estado="abrir">Abrir tudo</button></aside>
+      <main><section class="panel"><input id="campo"></section></main>`);
+    const l = toques(raiz);
+    $("#campo").focus();
+    assert.ok(p.tecla("F6").defaultPrevented);
+    assert.deepEqual(l, ["lado"]);
+  });
+
+  it("o clique numa aba: a que é o Adicionar (a opção adicionar) não mexe no foco; dois cliques seguidos procuram uma vez só", async () => {
+    const espera = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+    const p = novaPagina();
+    const host = p.html("<app-teste></app-teste>");
+    const raiz = host.attachShadow({ mode: "open" });
+    p.html('<main><input id="busca" type="search"><div role="tablist"><button role="tab" id="a1">Uma</button><button role="tab" id="a2">Outra</button><button role="tab" id="novo">Nova</button></div></main>', raiz);
+    let vezes = 0;
+    tecladoComputador({ ...OPCOES, adicionar: "#novo", raiz: () => (vezes++, raiz) });
+    const $ = (s) => raiz.querySelector(s);
+    p.evento("click", $("#novo"), { detail: 1 });
+    await espera(10);
+    assert.equal(p.ativo().localName, "body", "a aba do Adicionar abre a janela: o foco fica com ela");
+    let v = vezes;
+    p.evento("click", $("#a1"), { detail: 1 });
+    await espera(10);
+    assert.equal(p.ativo().id, "busca");
+    const umClique = vezes - v;
+    $("#busca").blur();
+    v = vezes;
+    p.evento("click", $("#a1"), { detail: 1 });
+    p.evento("click", $("#a2"), { detail: 1 });
+    await espera(10);
+    assert.equal(p.ativo().id, "busca");
+    assert.equal(vezes - v, umClique, "o primeiro clique desiste: só o último procura");
+  });
+
   it("o F2 com uma função; sem a opção adicionar, nada", () => {
     let n = 0;
     const { p } = app("<main></main>", { ...OPCOES, adicionar: () => n++ });
