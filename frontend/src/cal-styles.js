@@ -3064,26 +3064,19 @@ export const calStyles = css`
     color: var(--rv-text-2);
   }
 
+  /* 1.179.0 (o dono: "espaçamento fora do padrão aqui"): o Prêmio como os outros cartões das Recompensas (o .panel.chores):
+     o cabeçalho do _panelHead e, embaixo, a linha do prêmio, as pessoas e o da próxima vez, 16 px dos lados como ele */
   .panel.prize {
-    padding: 14px 16px 6px;
+    padding: 0 0 6px;
   }
   .prize-head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
+    padding: 2px 16px 0;
   }
-  .prize-ic {
-    width: 44px;
-    height: 44px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    border-radius: 14px;
-    background: rgba(242, 193, 78, 0.22);
-    color: #b58200;
-  }
-  :host([dark]) .prize-ic {
-    color: #f2c14e;
+  .prize-head > .text-btn {
+    margin-left: auto;
   }
   /* the other Recompensas sections: the same icon tile as the Prêmios one */
   .chores-head.sec-head {
@@ -3155,7 +3148,7 @@ export const calStyles = css`
     flex: 1;
     min-width: 0;
   }
-  .panel.prize.set .prize-ic {
+  .panel.prize.set > .sec-head .sec-ic {
     background: #f2c14e;
     color: #5b3e00;
   }
@@ -3181,7 +3174,7 @@ export const calStyles = css`
   .prize-people {
     display: grid;
     gap: 8px;
-    margin-top: 12px;
+    margin: 12px 16px 0;
   }
   .prize-person {
     display: flex;
@@ -3228,7 +3221,7 @@ export const calStyles = css`
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: 12px;
+    margin: 12px 16px 0;
     padding: 10px 0 6px;
     border-top: 1px solid var(--rv-line);
     font-size: 14.5px;
@@ -3524,12 +3517,15 @@ export const calStyles = css`
     flex: none;
     color: var(--rv-faint);
   }
+  /* 1.179.0 (o dono, com o print do Extrato de um período: "espaçamento fora do padrão lá em cima no procurar e na
+     linha"): a linha 14 px embaixo do resultado e o Procurar 18 px depois dela, como a linha embaixo do título das telas
+     (o PADROES.md, «O alto das telas» e «Espaçamentos») */
   .plog-result {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 4px 0 12px;
-    margin-bottom: 4px;
+    padding: 4px 0 14px;
+    margin-bottom: 18px;
     border-bottom: 1px solid var(--rv-line);
   }
   .extrato.plog {
@@ -4028,12 +4024,18 @@ export const calStyles = css`
     text-align: left;
     color: inherit;
   }
+  /* 1.179.0 (o dono, com o print de Mais › Pontos e deméritos: "tirar os deméritos ali de negrito, pode deixar normal"):
+     o nome de cada demérito da lista com o peso normal (o Deméritos do Agora continua com o nome em destaque) */
+  .dm-edit .dm-nome {
+    font-weight: 400;
+    line-height: 1.3;
+  }
   .demerit.dm-edit > .i {
     flex: none;
     color: var(--rv-muted);
   }
-  /* Recompensas › Para pontuar hoje › Próximas rotinas; 1.167.0 (o dono: "nome do fez antes está colado com a borda"):
-     o mesmo recuo do Próximas rotinas (o .add-line.done-fold), também no computador */
+  /* Recompensas › Rotinas futuras (1.179.0, um cartão dele; antes, o Próximas rotinas do Para pontuar hoje); 1.167.0 (o
+     dono: "nome do fez antes está colado com a borda"): o mesmo recuo das linhas, também no computador */
   .future-note {
     margin: 0;
     padding: 2px 18px 6px;

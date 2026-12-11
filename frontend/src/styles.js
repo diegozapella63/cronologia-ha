@@ -3724,6 +3724,37 @@ export const extraStyles = css`
       flex-direction: column;
       justify-content: center;
     }
+    /* 1.179.0 (o dono, no Relatório: "em telas grandes poderia quebrar em 2 colunas, igual fizemos nos outros apps"): os
+       cartões do Relatório no mesmo mosaico do Agora (o _mosaicoDe) */
+    .rep-grade {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 18px;
+      align-items: start;
+    }
+    .rep-grade > * {
+      min-width: 0;
+    }
+    .rep-grade.mosaico {
+      grid-auto-rows: 2px;
+      grid-auto-flow: row dense;
+      row-gap: 0;
+      align-items: stretch;
+    }
+    .rep-grade.mosaico > * {
+      margin: 0 0 18px;
+      grid-row-end: span var(--mos, 1);
+    }
+    .rep-grade.mosaico.medindo > *,
+    .rep-grade.mosaico > .fechada {
+      align-self: start;
+    }
+    .rep-grade.mosaico:not(.medindo) > .fechada {
+      min-height: var(--fechada-h, 0);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
     .now-grade > .panel.chores {
       grid-column: 1 / -1;
     }

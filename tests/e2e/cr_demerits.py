@@ -58,6 +58,7 @@ async def main():
         await placar()
         cfg = a.locator("#demeritos-ajustes")
         check(await cfg.count() == 1 and "toalha molhada na cama" in (await cfg.inner_text()).lower(), "Mais › Placar has the deméritos with ideas")
+        check(await cfg.locator(".btn.nova", has_text="Novo demérito").count() == 1, "empty list: the Novo demérito at the end")
         await cfg.locator(".dm-ideas .pick", has_text="Toalha molhada na cama").click()
         await wait_for(lambda: [d["title"] for d in dms()] == ["Toalha molhada na cama"] and dms()[0]["points"] == 5, "an idea becomes a demérito")
         await recompensas()
@@ -87,10 +88,12 @@ async def main():
         await a.locator(".sheet .pick", has_text="−10").click()
         await a.locator(".sheet .btn.primary").click()
         await wait_for(lambda: dms()[0]["points"] == 10, "edit the points")
-        # new one from the form; 1.77.0: Novo demérito at the width of the card on the phone
-        nw = await cfg.locator(".btn", has_text="Novo demérito").evaluate("(b) => { const p = b.parentElement, cs = getComputedStyle(p); return [Math.round(b.getBoundingClientRect().width), Math.round(p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), innerWidth]; }")
-        check(nw[2] >= 1000 or abs(nw[0] - nw[1]) <= 2, f"Novo demérito at the width of the card ({nw})")
-        await cfg.locator(".btn", has_text="Novo demérito").click(); await A.wait_for_timeout(300)
+        # new one from the form; 1.179.0 (o dono: "tirar o novo demérito daqui, ele deve ir lá para o botão do topo de
+        # adicionar que já existe"): with demerits on the list, the + of the bar opens it, and no Novo demérito at the end
+        check(await cfg.locator(".btn", has_text="Novo demérito").count() == 0, "no Novo demérito at the end with demerits on the list")
+        check(await a.locator("nav .tab.fab").get_attribute("aria-label") == "Novo demérito", "the + says Novo demérito")
+        await a.locator("nav .tab.fab").click(); await A.wait_for_timeout(300)
+        check("Novo demérito" in await a.locator(".sheet .sheet-head").inner_text(), "the + opens the window Novo demérito")
         # 1.77.0: O que foi shows all of the text (a box that grows, and the corner makes it bigger)
         await a.locator(".sheet textarea.grow").fill("Toalha molhada na cama, nas bancadas ou na mesa da sala de jantar (na hora)")
         await A.wait_for_timeout(200)

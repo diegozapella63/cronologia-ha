@@ -37,7 +37,7 @@ import { paintFieldVals } from "./campovalor.js";
 import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
-import { renderCronologiaGraficos, renderCronologiaRelatorio, graficosRelatorioStyles } from "./graficos-relatorio.js";
+import { renderCronologiaGraficos, renderCronologiaRelatorio, graficosRelatorioStyles, relFiltroInicial } from "./graficos-relatorio.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
 import { TIPOS_LIDOS, camposLidos } from "./lidos.js";
@@ -562,13 +562,21 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
    * um cartão na largura toda, a Rotina da casa), o último de cada coluna estica até o mais comprido; o fechado não estica.
    */
   _mosaico() {
-    const g = this.renderRoot && this.renderRoot.querySelector(".now-grade");
-    if (!g) return;
+    // 1.179.0 (o dono, no Relatório: "em telas grandes poderia quebrar em 2 colunas, igual fizemos nos outros apps"): o
+    // mesmo mosaico também na .rep-grade dos cartões do Relatório
+    if (!this.renderRoot) return;
+    const agora = this.renderRoot.querySelector(".now-grade");
+    if (agora) this._mosaicoDe(agora, true);
+    const rel = this.renderRoot.querySelector(".rep-grade");
+    if (rel) this._mosaicoDe(rel, false);
+  }
+
+  _mosaicoDe(g, agora) {
     const cards = [...g.children];
     cards.forEach((c) => c.style.removeProperty("--mos"));
     g.style.removeProperty("--fechada-h");
     g.classList.remove("mosaico");
-    this._memoEncher(false); // 1.159.0: a folha do MemorIA medida com as 6 linhas de sempre
+    if (agora) this._memoEncher(false); // 1.159.0: a folha do MemorIA medida com as 6 linhas de sempre
     if (!this._desk || g.classList.contains("solo") || getComputedStyle(g).gridTemplateColumns.split(" ").length < 2) return;
     g.classList.add("mosaico", "medindo"); // as alturas sem esticar
     const alt = cards.map((c) => c.getBoundingClientRect().height);
@@ -607,7 +615,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       trechos.set(t, [...(trechos.get(t) || []), i]);
     });
     trechos.forEach(fim);
-    this._memoEncher(true);
+    if (agora) this._memoEncher(true);
   }
 
   /** O mosaico depois do desenho (uma vez por quadro). */
@@ -2498,11 +2506,24 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   /** 1.129.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Mais › Rotinas, o + cria uma rotina; em Mais ›
-   *  Pessoas e férias (1.178.0), uma pessoa ou um pet; no resto, o Adicionar. */
+   *  Pessoas e férias (1.178.0), uma pessoa ou um pet; em Mais › Pontos e deméritos (1.179.0), um demérito; no resto, o
+   *  Adicionar. */
   _addHere(view) {
     if (this._naRotinas(view)) return this._openKindForm({ kind: "rotina" });
     if (this._naPessoas(view)) return this._openPessoa();
+    if (this._naDemeritos(view)) return this._openDemeritForm();
     return this._openForm({ date: view.name === "calendar" ? this._cursor : null });
+  }
+
+  /** O nome do + da barra de baixo (o aria-label), pelo que o _addHere cria na tela. */
+  _addNome(view) {
+    return this._naRotinas(view) ? "Nova rotina" : this._naPessoas(view) ? "Nova pessoa ou pet" : this._naDemeritos(view) ? "Novo demérito" : "Adicionar";
+  }
+
+  /** 1.179.0 (o dono, com o print do Novo demérito no fim da lista: "tirar o novo demérito daqui, ele deve ir lá para o
+   *  botão do topo de adicionar que já existe. Igual fizmeos nos outros apps"): Mais › Pontos e deméritos. */
+  _naDemeritos(view) {
+    return view.name === "more" && view.tab === "recompensas";
   }
 
   /** 1.178.0: Mais › Pessoas e férias (o /mais/ferias também abre ali). */
@@ -2521,7 +2542,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     return html`<nav>
       <div class="tabs">
         ${tab("now", "", "Agora", "clock-3")} ${tab("calendar", "/calendario", "Calendário", "calendar-days")}
-        <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._naRotinas(view) ? "Nova rotina" : this._naPessoas(view) ? "Nova pessoa ou pet" : "Adicionar"}>
+        <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._addNome(view)}>
           <span class="pill">${icon("plus")}</span>
         </button>
         ${tab(...this._fourthTab())} ${tab("more", "/mais", "Mais", "ellipsis")}
@@ -3826,7 +3847,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   _relQuery() {
-    const f = this._relFiltro || { periodo: "mes", inicio: "", fim: "", cal: "", eventos: true, rotinas: true, remedios: true, pontos: true };
+    const f = this._relFiltro || relFiltroInicial(); // 1.179.0: as chaves guardadas no aparelho
     const q = new URLSearchParams();
     q.set("periodo", f.periodo || "mes");
     if (f.periodo === "outro") {

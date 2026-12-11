@@ -253,7 +253,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     porTipo: [], porCal: [], porDiaSemana: [{ label: "Seg", total: 0 }], porPeriodo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
   };
   assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: vazio }), ic)).html, /Nada registrado/);
-  assert.match(render(renderCronologiaRelatorio(makeHost({ _relData: vazio }), ic)).html, /CorrerIA Code/);
+  assert.match(render(renderCronologiaRelatorio(makeHost({ _relData: vazio }), ic)).html, /Correr<i>IA<\/i> Code/);
 
   // dados completos com 2+ itens por grupo para exercitar gSplit, gRow e listas
   const cheio = {
@@ -266,7 +266,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     porPeriodo: [{ id: "manha", label: "Manhã", total: 6 }, { id: "noite", label: "Noite", total: 6 }],
     remedios: [{ nome: "Vitamina D", quem: "Ana", dose: "1 gota", horarios: ["08:00"], tomadas: 4, previstas: 4, pct: 100 }, { nome: "Ferro", quem: "", dose: "1 comp", horarios: ["20:00"], tomadas: 1, previstas: 4, pct: 25 }],
     rotinas: [{ nome: "Lavar", tipo: "rotina", quem: "Beto", comodos: ["Varanda"], feitas: 2, previstas: 2, pct: 100 }, { nome: "Filtro", tipo: "manutencao", quem: "", comodos: [], feitas: 1, previstas: 2, pct: 50 }],
-    compromissos: [{ resumo: "Dentista", calendario: "Casa", local: "Centro", dataBr: "07/12/2026", hora: "15:00" }],
+    compromissos: [{ nome: "Dentista", calendario: "Casa", local: "Centro", quando: "07/12 · 15:00", realizados: 1, total: 1, pct: 100 }],
     compromissosTotal: 1,
     pontos: [{ nome: "Ana", pontos: 20 }, { nome: "Beto", pontos: 10 }],
     porComodo: [{ nome: "Varanda", total: 3 }],
@@ -287,6 +287,21 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   const rRel = render(renderCronologiaRelatorio(hRel, ic));
   assert.match(rRel.html, /Dentista/);
   assert.match(rRel.html, /Vitamina D/);
+  // 1.179.0 (o dono: "relatório fora do padrão igual os outros apps, faltou a parte do 'cabeçalho' bonitinho"; "as opções
+  // também devem ficar no padrão"; "compromisso deve ser igual o modelo de cima"; "tirar o abrir tudo e fechar tudo")
+  assert.match(rRel.html, /class="rep-cab"/);
+  assert.match(rRel.html, /Cronolog<b>IA<\/b><\/span> · agenda da família/);
+  assert.match(rRel.html, /Relatório da agenda/);
+  assert.match(rRel.html, /id="cr-resumo"/);
+  assert.match(rRel.html, /chart-column:Resumo/);
+  assert.equal((rRel.html.match(/class="btn outline rep-sw"/g) || []).length, 3, "Compromissos, Rotinas e Remédios (sem o placar, sem Pontos)");
+  assert.doesNotMatch(rRel.html, /dobrar-tudo|cr-opcoes|O que entra no relatório/);
+  assert.match(rRel.html, /Dentista<\/b><small>Casa · 07\/12 · 15:00 · Centro<\/small><\/span>\s*<span class="rep-right">1\/1 \(100%\)/);
+  assert.match(rRel.html, /class="rep-grade"/);
+  assert.match(rRel.html, /class="rep-marca"/);
+  assert.match(rRel.html, /btn primary rep-pdf par"/);
+  // o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria que ficou top"
+  assert.match(rRel.html, /<div class="panel rep-tools sw3">/, "num cartão; sem o placar, as 3 chaves");
   for (const fn of rRel.fns) fn({ target: { value: "7d", checked: false } });
   const hRel2 = makeHost({
     _relData: { ...cheio, periodoLabel: "", compromissosTotal: 150, resumo: { ...cheio.resumo, rotinasTotal: 0, remediosTotal: 0 } },
@@ -338,7 +353,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     porPeriodo: [{ id: "outro", label: "Outro", total: 1 }],
     remedios: [{ nome: "Vitamina", quem: "", dose: "", horarios: [], tomadas: 0, previstas: 1, pct: 0 }],
     rotinas: [{ nome: "Regar", tipo: "rotina", quem: "", comodos: [], feitas: 0, previstas: 1, pct: 0 }],
-    compromissos: [{ resumo: "Consulta", calendario: "", local: "", dataBr: "05/12/2026", hora: "10:00" }],
+    compromissos: [{ nome: "Consulta", calendario: "", local: "", quando: "05/12 · 10:00", realizados: 0, total: 1, pct: 0 }],
     compromissosTotal: 1,
     pontos: [],
     porComodo: [],
@@ -358,7 +373,8 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   const rGMin = render(renderCronologiaGraficos(hMin, ic));
   assert.match(rGMin.html, /Outro/);
   const rRMin = render(renderCronologiaRelatorio(hMin, ic));
-  assert.match(rRMin.html, /Pontos e recompensas/);
+  assert.match(rRMin.html, /aria-label="Pontos"/);
+  assert.match(rRMin.html, /<b>0%<\/b><span>Compromissos<\/span><small>0\/1 realizados/);
   for (const fn of rRMin.fns) fn({ target: { value: "7d", checked: true } });
 
   // _cals com 1 visível e 1 oculto + inclui nulo + score nulo + PDF com sub vazio e sem calendario
@@ -397,4 +413,69 @@ test("Api.reportData e reportPdfUrl montam URLs e tratam respostas e erros", asy
     if (prevLoc === undefined) delete globalThis.location; else globalThis.location = prevLoc;
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
   }
+});
+
+test("1.179.0: os compromissos por nome, com os realizados de quantos; as chaves do relatório guardadas no aparelho", async () => {
+  // 1.179.0 (o dono: "compromisso deve ser igual o modelo de cima de percentual de realizados/concluídos")
+  const agora = new Date("2026-12-10T12:00:00-03:00").getTime();
+  const aula = (d) => ({ uid: "aula", recurrence_id: d, start: `2026-12-${d}T19:00:00-03:00`, end: `2026-12-${d}T20:00:00-03:00`, summary: "Aula de inglês", location: "Escola" });
+  const rep = cronologiaReportData({
+    calendars: [
+      { entity_id: "calendar.ana", name: "Ana", color: "azul", events: [
+        aula("01"), aula("08"), aula("15"), aula("22"),
+        { uid: "d", start: "2026-12-03", end: "2026-12-04", summary: "Feriado" },
+        { uid: "s", start: "2026-12-20", summary: "Viagem" },
+        { uid: "t", start: "2026-12-10", summary: "Hoje o dia todo" },
+        { uid: "x", start: "2026-12-12T10:00:00-03:00", end: "sem data", summary: "Fim estranho" },
+      ] },
+      { entity_id: "calendar.beto", name: "Beto", color: "verde", events: [{ uid: "b", start: "2026-12-02T10:00:00-03:00", summary: "Aula de inglês" }] },
+    ],
+    startYmd: "2026-12-01", endYmd: "2026-12-31", dias: 31, agora,
+  });
+  const por = Object.fromEntries(rep.compromissos.map((c) => [`${c.calendario}|${c.nome}`, c]));
+  assert.deepEqual(
+    [por["Ana|Aula de inglês"].realizados, por["Ana|Aula de inglês"].total, por["Ana|Aula de inglês"].pct, por["Ana|Aula de inglês"].quando, por["Ana|Aula de inglês"].local],
+    [2, 4, 50, "de 01/12 a 22/12", "Escola"],
+  );
+  assert.equal(rep.compromissos[0].nome, "Aula de inglês", "o que mais se repete primeiro");
+  assert.deepEqual([por["Beto|Aula de inglês"].total, por["Beto|Aula de inglês"].quando], [1, "02/12 · 10:00"], "o mesmo nome em outro calendário é outra linha");
+  assert.equal(por["Ana|Feriado"].realizados, 1, "o dia todo já passou");
+  assert.equal(por["Ana|Hoje o dia todo"].realizados, 0, "sem o fim, o dia todo vai até a meia-noite");
+  assert.equal(por["Ana|Viagem"].realizados, 0);
+  assert.equal(por["Ana|Fim estranho"].realizados, 0, "um fim que não se lê não conta como feito");
+  assert.deepEqual([rep.resumo.eventos, rep.resumo.eventosRealizados, rep.resumo.eventosPct, rep.compromissosTotal], [9, 4, 44, 9]);
+  const pdf = cronologiaReportPdf(rep, { periodLabel: "Este mês", calLabel: "Ana" });
+  assert.equal(pdf.subarray(0, 5).toString("ascii"), "%PDF-");
+  // o cabeçalho dos apps e, no pé, a marca da CorrerIA Code (o dono: "e o rodapé do relatório tá fora do padrão")
+  const txt = pdf.toString("latin1");
+  for (const t of ["Relat", "agenda da fam", "DESENVOLVIMENTO DE SOFTWARES"]) assert.ok(txt.includes(t), t);
+  assert.ok(!txt.includes("CorrerIA Code · CronologIA"), "o rodapé de antes saiu");
+  assert.equal(cronologiaReportData({ startYmd: "2026-12-01", endYmd: "2026-12-31" }).resumo.eventosPct, null);
+
+  // as chaves Compromissos, Rotinas, Remédios e Pontos ficam no aparelho; o período e o calendário, não
+  const { relFiltroInicial, relGuardar, REL_KEY } = await import("../frontend/src/graficos-relatorio.js");
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.deepEqual(relFiltroInicial(store), { periodo: "mes", inicio: "", fim: "", cal: "", eventos: true, rotinas: true, remedios: true, pontos: true });
+  relGuardar({ periodo: "ano", cal: "calendar.ana", eventos: false, rotinas: true, remedios: false, pontos: true }, store);
+  assert.deepEqual(JSON.parse(mem.get(REL_KEY)), { eventos: false, rotinas: true, remedios: false, pontos: true });
+  const f = relFiltroInicial(store);
+  assert.deepEqual([f.periodo, f.cal, f.eventos, f.remedios], ["mes", "", false, false]);
+  mem.set(REL_KEY, "{estragado");
+  assert.equal(relFiltroInicial(store).eventos, true, "o guardado estragado volta ao de início");
+  assert.equal(relFiltroInicial(null).eventos, true);
+  relGuardar({ eventos: true }, { setItem() { throw new Error("cheio"); } });
+  relGuardar({ eventos: true }, null);
+  relFiltroInicial();
+  relGuardar({ eventos: true });
+
+  // o toque numa chave guarda e lê de novo
+  const ic = (n) => `<i data-ic="${n}"></i>`;
+  let lido = 0;
+  const host = { _secHead: () => "", _renderHead: () => "", _loadGrafRel: () => lido++, requestUpdate() {}, _scoreOn: () => true, _relData: null };
+  const v = render(renderCronologiaRelatorio(host, ic));
+  assert.equal((v.html.match(/class="btn outline rep-sw"/g) || []).length, 4, "com o placar, também Pontos");
+  assert.match(v.html, /btn primary rep-pdf "/, "com 4 chaves, o Baixar PDF na linha dele");
+  for (const fn of v.fns) fn({ target: { value: "ano", checked: false } });
+  assert.ok(lido > 0);
 });

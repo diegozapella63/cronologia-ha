@@ -119,7 +119,7 @@ async def main():
         await a.locator(".tab", has_text="Recompensas").click(); await pg.wait_for_timeout(900)
         today_p = a.locator(".score-today")
         tt = (await today_p.inner_text()) if await today_p.count() else ""
-        check("De férias até" in tt and "rotinas, tarefas e manutenção pausadas" in tt and "Nenhuma tarefa com pontos" not in tt and "Próximas rotinas" not in tt, f"Recompensas › Para pontuar hoje: paused by the vacation ({tt[:120]!r})")
+        check("De férias até" in tt and "rotinas, tarefas e manutenção pausadas" in tt and "Nenhuma tarefa com pontos" not in tt and await a.locator("#rotinas-futuras").count() == 0, f"Recompensas › Para pontuar hoje: paused by the vacation ({tt[:120]!r})")
         dm = a.locator("#demeritos")
         check(await dm.count() == 1 and "Pausados nas férias." in await dm.inner_text() and await dm.locator(".qw-btn").count() == 0, "Recompensas › Deméritos: paused, nothing to tap")
         check(await today_p.locator(".score-actions .btn").count() == 0, "1.57.2: Tarefa com pontos and Pontos avulsos hidden on vacation")

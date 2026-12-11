@@ -145,9 +145,9 @@ describe("Recompensas › Para pontuar hoje › Concluídas (n)", () => {
   it("closed: the count only; open: the same lines as Agora (who got the points, the circle half full)", async () => {
     const app = new App([pano({ key: "k-lixo", summary: "Levar o lixo" }), done, half]);
     let t = text(app._renderToScore());
-    assert.match(t, /Concluídas \(2\)/);
+    assert.match(t, /Concluídas hoje \(2\)/);
     assert.doesNotMatch(t, /Arrumar a cama/, "closed until tapped");
-    await click(app._renderToScore(), "Concluídas (2)");
+    await click(app._renderToScore(), "Concluídas hoje (2)");
     const h = render(app._renderToScore()).html;
     t = text(app._renderToScore());
     assert.match(t, /Arrumar a cama/);

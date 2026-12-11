@@ -252,8 +252,10 @@ describe("1.159.0: a folha do MemorIA enche o cartão", () => {
     assert.match(css, /\.now-grade\.mosaico > \.panel\.memo\[data-cabe\] > \.memo-more \{\s+display: none;/);
     // o _mosaico mede com as 6 linhas e enche depois de esticar
     const app = ler("frontend/src/cronologia-app.js");
-    assert.match(app, /g\.classList\.remove\("mosaico"\);\s+this\._memoEncher\(false\);/);
-    assert.match(app, /trechos\.forEach\(fim\);\s+this\._memoEncher\(true\);/);
+    // 1.179.0: o mesmo mosaico no Relatório (o _mosaicoDe); a folha só no do Agora
+    assert.match(app, /g\.classList\.remove\("mosaico"\);\s+if \(agora\) this\._memoEncher\(false\);/);
+    assert.match(app, /trechos\.forEach\(fim\);\s+if \(agora\) this\._memoEncher\(true\);/);
+    assert.match(app, /querySelector\("\.rep-grade"\);\s+if \(rel\) this\._mosaicoDe\(rel, false\);/);
   });
 });
 
@@ -357,11 +359,19 @@ describe("1.155.0: o Placar nas Opções e Mais › Recompensas", () => {
     assert.match(ler("frontend/src/routes.js"), /Deméritos e o que vale pontos\./);
   });
 
-  it("Mais › Recompensas: the Deméritos with Procurar and Novo demérito across, then Valem pontos", async () => {
+  it("Mais › Recompensas: the Deméritos with Procurar (the + makes the Novo demérito), then Valem pontos", async () => {
     const app = await novoApp();
     const base = app._ix();
-    const item = (summary, kind, points, who = "") => ({ key: `k|${summary}|${who}`, cal: "calendar.casa", summary, kind, points, who, next: "2026-12-03" });
-    const catalog = [item("Tirar o lixo", "rotina", 5, "Beto"), item("Lavar a louça", "rotina", 10), item("Lavar a louça", "rotina", 10), item("Trocar o filtro", "manutencao", 5), item("Sem pontos", "rotina", 0)];
+    const item = (summary, kind, points, who = "", more = {}) => ({ key: `k|${summary}|${who}`, cal: "calendar.casa", summary, kind, points, who, next: "2026-12-03", ...more });
+    const catalog = [
+      item("Tirar o lixo", "rotina", 5, "Beto", { next: "2026-12-02", time: "07:00" }),
+      item("Lavar a louça", "rotina", 10),
+      item("Lavar a louça", "rotina", 10),
+      item("Trocar o filtro", "manutencao", 5, "", { next: "2026-11-28", late: true }),
+      item("Sem pontos", "rotina", 0),
+    ];
+    // terça, 1º de dezembro de 2026
+    app._now = new Date(2026, 11, 1, 10).getTime();
     app._ix = () => ({ ...base, catalog });
     app._score = () => ({ ...(base.score || {}), enabled: true, participants: ["Ana", "Beto"], entries: [] });
     let aberto = null;
@@ -370,10 +380,22 @@ describe("1.155.0: o Placar nas Opções e Mais › Recompensas", () => {
     const h = render(v).html;
     const t = text(v);
     assert.match(t, /^Deméritos/);
-    assert.match(h, /<div class="cat-nova">\s*<button class="btn nova"/);
+    // 1.179.0 (o dono: "tirar o novo demérito daqui, ele deve ir lá para o botão do topo de adicionar que já existe"):
+    // com deméritos na lista, nada de Novo demérito no fim; o + da barra (o _addHere) abre a janela
+    assert.ok(app._demerits().length > 0);
+    assert.doesNotMatch(h, /cat-nova|Novo demérito/);
+    const tela = { name: "more", tab: "recompensas" };
+    assert.equal(app._addNome(tela), "Novo demérito");
+    app._addHere(tela);
+    assert.deepEqual([app._sheet, app._form.mode, app._form.title], ["demerit", "add", ""]);
+    assert.equal(app._naDemeritos({ name: "more", tab: "avisos" }), false);
+    assert.equal(app._addNome({ name: "more", tab: "avisos" }), "Nova pessoa ou pet");
+    assert.equal(app._addNome({ name: "more", tab: "rotinas" }), "Nova rotina");
+    assert.equal(app._addNome({ name: "now" }), "Adicionar");
     assert.match(h, /aria-label="Procurar nos deméritos e no que vale pontos"/);
     // a mais pontos primeiro; o repetido uma vez; o sem pontos fora
-    assert.match(t, /Valem pontos Lavar a louça Rotina \+10 Tirar o lixo Rotina · Beto \+5 Trocar o filtro Manutenção \+5/);
+    // 1.179.0 (o dono: "colocar a data da próxima execução prevista da rotina"): o quando de cada uma depois de quem
+    assert.match(t, /Valem pontos Lavar a louça Rotina · qui, 3 dez \+10 Tirar o lixo Rotina · Beto · amanhã às 07:00 \+5 Trocar o filtro Manutenção · venceu há 3 dias \+5/);
     assert.doesNotMatch(t, /Sem pontos/);
     app._busca = { rec: "filtro" };
     assert.match(text(app._renderValemPontos()), /Trocar o filtro/);

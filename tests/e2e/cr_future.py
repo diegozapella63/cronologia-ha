@@ -1,4 +1,4 @@
-# CronologIA 1.28.0: Recompensas › Próximas rotinas: mark a future routine done earlier; it scores now and comes back counting from today.
+# CronologIA 1.28.0: Recompensas › Rotinas futuras (Próximas rotinas até a 1.178): mark a future routine done earlier; it scores now and comes back counting from today.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -91,14 +91,15 @@ async def main():
         print("routines:", await A.evaluate("() => (document.querySelector('cronologia-app')._ix().routines || []).map(c => [c.summary, c.cal, c.uid])"))
         print("score:", await A.evaluate("() => document.querySelector('cronologia-app')._scoreOn()"))
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(800)
-        panel = a.locator(".panel.score-today")
+        # 1.179.0 (o dono: "as próximas rotinas chamar de Rotinas futuras e criar em um novo card abaixo do 'para pontuar
+        # hoje'"): um cartão dele, logo depois do Para pontuar hoje, aberto
+        panel = a.locator("#rotinas-futuras")
         await A.screenshot(path=f"{SP}/shots/crfu-rew.png", full_page=True)
         print("panels:", await a.locator(".page .panel").evaluate_all("els => els.map(e => e.className)"))
-        print("fold html:", await A.evaluate("() => { const r = document.querySelector('cronologia-app').renderRoot; const p = r.querySelector('.score-today'); return p ? p.innerHTML.length + ' ' + !!p.querySelector('.future-fold') : 'none'; }"))
-        fold = panel.locator(".future-fold")
-        check(await fold.count() == 1 and "Próximas rotinas" in await fold.inner_text(), f"Para pontuar hoje: Próximas rotinas ({(await fold.inner_text()).strip() if await fold.count() else ''})")
-        check(await panel.locator(".chore.future").count() == 0 and await fold.get_attribute("aria-expanded") == "false", "closed until tapped")
-        await fold.click(); await A.wait_for_timeout(400)
+        check(await panel.count() == 1 and (await panel.inner_text()).strip().startswith("Rotinas futuras"), f"Rotinas futuras, um cartão ({(await panel.inner_text())[:60] if await panel.count() else ''!r})")
+        ordem = await a.locator(".panel.score-today, #rotinas-futuras").evaluate_all("els => els.map(e => e.id || 'hoje')")
+        check(ordem == ["hoje", "rotinas-futuras"], f"logo depois do Para pontuar hoje ({ordem})")
+        check(await a.locator(".panel.score-today .future-fold").count() == 0 and "Próximas rotinas" not in await a.locator(".panel.score-today").inner_text(), "fora do Para pontuar hoje")
         rows = panel.locator(".chore.future")
         names = [t.split("\n")[0] for t in await rows.locator(".chore-tx b").all_inner_texts()]
         print("future:", names)
@@ -115,7 +116,7 @@ async def main():
         await wait_for(lambda: any(e["title"] == "Limpar o banheiro" and e["who"] == "Davi" and e["points"] == 10 for e in entries()), "+10 for Davi now")
         await A.wait_for_timeout(600)
         names = [t.split("\n")[0] for t in await panel.locator(".chore.future .chore-tx b").all_inner_texts()]
-        check("Limpar o banheiro" not in names, f"it leaves Próximas rotinas ({names})")
+        check("Limpar o banheiro" not in names, f"it leaves Rotinas futuras ({names})")
         # from the event window: a routine days ahead can be marked earlier too
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Rotinas"); await A.wait_for_timeout(600)

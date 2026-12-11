@@ -466,11 +466,11 @@ describe("Recompensas: Para pontuar hoje", () => {
     assert.match(t, /Passar pano hoje \+20 Levar o lixo hoje · Casa · ResolvIA \+5 Um dia sem prazo · Casa · ResolvIA \+5/);
     assert.match(t, /Trocar o filtro é hoje · manutenção \+15 Revisar o carro em 4 dias · manutenção \+30/);
     // 1.166.0 (o dono: "pode tirar o tarefas com pontos, o + lá no top ja faz isto"): só os Pontos avulsos embaixo
-    assert.match(t, /Concluídas \(2\) Pontos avulsos$/);
+    assert.match(t, /Concluídas hoje \(2\) Pontos avulsos$/);
     assert.doesNotMatch(t, /Tarefa com pontos/);
     assert.doesNotMatch(t, /Em dia|Sem pontos|Feita ontem|Amanhã|Lavar a louça/);
-    click(a._renderToScore(), "Concluídas (2)");
-    assert.match(text(a._renderToScore()), /Concluídas \(2\) Lavar a louça .* Feita concluída · Casa · ResolvIA \+5/);
+    click(a._renderToScore(), "Concluídas hoje (2)");
+    assert.match(text(a._renderToScore()), /Concluídas hoje \(2\) Lavar a louça .* Feita concluída · Casa · ResolvIA \+5/);
   });
 
   it("1.166.0: the late ones first: the late routines (by the part of the day), the late tasks, the late maintenance", () => {
@@ -492,11 +492,10 @@ describe("Recompensas: Para pontuar hoje", () => {
     assert.match(render(a._renderToScore()).html, /<small class="late">[^<]*ficou de ontem/, "o que ficou de ontem em vermelho");
   });
 
-  it("1.167.0: Próximas rotinas on the same day by the time; the time on the line", () => {
+  it("1.167.0: Rotinas futuras on the same day by the time; the time on the line", () => {
     const cat = (summary, next, time) => ({ key: `c|${summary}`, cal: "calendar.casa", uid: `u-${summary}`, kind: "rotina", summary, points: 4, next, time, late: 0, who: "", after: null });
     const a = new App({ home: { routines: [], catalog: [cat("Beta", "2026-11-19", "18:00"), cat("Alfa", "2026-11-19", "07:00"), cat("Gama", "2026-11-21", "")] } });
-    a._futureOpen = true;
-    const t = text(a._renderFutureScore([], new Date(NOW), false));
+    const t = text(a._renderFutureScore());
     assert.match(t, /Amanhã 2 Alfa 07:00 \+4 Beta 18:00 \+4 Sábado, 21 de nov 1 Gama \+4$/);
   });
 
@@ -544,39 +543,40 @@ describe("Recompensas: Para pontuar hoje", () => {
 
   it("all scored today; nothing with points (and where to give them); on vacation, paused", () => {
     const done = new App({ home: { routines: [pano({ done: { by: "Ana", at: NOW.toISOString() } })] } });
-    assert.match(text(done._renderToScore()), /^Para pontuar hoje 1 de 1 Tudo pontuado hoje\. Concluídas \(1\)/);
+    assert.match(text(done._renderToScore()), /^Para pontuar hoje 1 de 1 Tudo pontuado hoje\. Concluídas hoje \(1\)/);
     assert.equal(text(new App()._renderToScore()), "Para pontuar hoje Nenhuma tarefa com pontos hoje. Dê pontos às tarefas em Adicionar › Rotina ou Manutenção. Pontos avulsos");
     assert.match(text(new App({ app: { resolvia_on: true } })._renderToScore()), /ou Manutenção, ou a uma tarefa no ResolvIA\./);
     const away = new App({ home: home(), away: { from: "2026-11-17", to: "2026-11-20" } });
     const t = text(away._renderToScore());
     assert.match(t, /De férias até sexta, 20 de nov: rotinas, tarefas e manutenção pausadas\.$/);
+    assert.equal(away._renderFutureScore(), nothing, "nas férias, sem as Rotinas futuras");
     assert.doesNotMatch(t, /manutenção \+|ResolvIA|Pontos avulsos/);
     assert.match(text(Object.assign(new App({ home: home() }), { _awayNow: undefined })._renderToScore()), /Pontos avulsos$/);
   });
 
-  it("Próximas rotinas (n), folded: the ones with points for another day, to do earlier and score now", () => {
+  // 1.179.0 (o dono: "as próximas rotinas chamar de Rotinas futuras e criar em um novo card abaixo do 'para pontuar hoje'")
+  it("Rotinas futuras, a card of its own: the ones with points for another day, to do earlier and score now", () => {
     const cat = (summary, next, over = {}) => ({ key: `c|${summary}`, cal: "calendar.casa", uid: `u-${summary}`, kind: "rotina", summary, points: 6, next, late: 0, who: "", after: null, ...over });
     const catalog = [cat("Varrer a varanda", "2026-11-20", { after: { n: 3, unit: "dias" }, who: "Davi" }), cat("Aspirar", "2026-11-19"), cat("Banheiro", "2026-11-19"), cat("Hoje", "2026-11-18"), cat("Atrasada", "2026-11-25", { late: 2 }), cat("Sem pontos", "2026-11-25", { points: 0 }), cat("Remédio", "2026-11-25", { kind: "remedio" }), { ...cat("Passar pano", "2026-11-25"), uid: "u-pano" }, cat("Já feita", "2026-11-25")];
     const a = new App({ home: { routines: [pano()], catalog, checks: { "c|Já feita": { done: true } } } });
     const got = [];
     a._markDone = (r, kind, by) => got.push([r, kind, by]);
-    assert.match(text(a._renderToScore()), /Próximas rotinas \(3\) Pontos avulsos/);
-    click(a._renderToScore(), "Próximas rotinas (3)");
-    const t = text(a._renderToScore());
+    assert.doesNotMatch(text(a._renderToScore()), /Próximas rotinas|Rotinas futuras|Aspirar/, "fora do Para pontuar hoje");
+    const card = render(a._renderFutureScore()).html;
+    assert.match(card, /^<div class="panel chores score-future" id="rotinas-futuras">/);
+    const t = text(a._renderFutureScore());
     // 1.167.0 (o dono: "organizar pela data em que vence"): um título por dia, na ordem em que vencem
-    assert.match(t, /Próximas rotinas \(3\) Fez antes do dia\? Marque aqui\. Amanhã 2 Aspirar \+6 Banheiro \+6 Sexta, 20 de nov 1 Varrer a varanda volta 3 dias depois · Davi \+6/);
-    click(a._renderToScore(), "Marcar Aspirar como feita hoje");
+    assert.match(t, /^Rotinas futuras 3 Fez antes do dia\? Marque aqui\. Amanhã 2 Aspirar \+6 Banheiro \+6 Sexta, 20 de nov 1 Varrer a varanda volta 3 dias depois · Davi \+6$/);
+    click(a._renderFutureScore(), "Marcar Aspirar como feita hoje");
     assert.deepEqual(got, [[{ key: "c|Aspirar", summary: "Aspirar", points: 6 }, "rotina", undefined]]);
-    controls(a._renderToScore()).find((c) => /^Banheiro/.test(c.text)).on.click();
+    controls(a._renderFutureScore()).find((c) => /^Banheiro/.test(c.text)).on.click();
     assert.deepEqual(a.opened, [["item", "Banheiro"]]);
     a._app_.who_pick = true;
-    assert.match(text(a._renderToScore()), /Aspirar \+6 A D/);
-    assert.match(text(a._renderToScore()), /Varrer a varanda \+6 · volta 3 dias depois · Davi A D/);
-    click(a._renderToScore(), "Davi fez Aspirar (+6)");
+    assert.match(text(a._renderFutureScore()), /Aspirar \+6 A D/);
+    assert.match(text(a._renderFutureScore()), /Varrer a varanda \+6 · volta 3 dias depois · Davi A D/);
+    click(a._renderFutureScore(), "Davi fez Aspirar (+6)");
     assert.equal(got[1][2], "Davi");
-    click(a._renderToScore(), "Próximas rotinas (3)");
-    assert.equal(a._futureOpen, false);
-    assert.equal(new App()._renderFutureScore([], new Date(NOW), false), nothing);
+    assert.equal(new App()._renderFutureScore(), nothing);
   });
 });
 
@@ -621,7 +621,12 @@ describe("Mais › Recompensas: the deméritos to set up", () => {
     click(v, "Novo demérito");
     assert.deepEqual([a._sheet, a._form], ["demerit", { id: null, title: "", points: 5, mode: "add" }]);
     const w = a._renderDemeritsSettings();
-    assert.match(text(w), /^Deméritos O que tira pontos de quem fizer\. Roupa no chão −3 Novo demérito$/);
+    // 1.179.0 (o dono: "tirar o novo demérito daqui, ele deve ir lá para o botão do topo de adicionar que já existe"):
+    // com algum na lista, o + da barra (o _addHere) cria o demérito, e o Novo demérito do fim some
+    assert.match(text(w), /^Deméritos O que tira pontos de quem fizer\. Roupa no chão −3$/);
+    // 1.179.0 (o dono: "tirar os deméritos ali de negrito, pode deixar normal"): o nome sem o <b>, no peso normal
+    assert.match(render(w).html, /<span class="dm-tx dm-nome">Roupa no chão<\/span>/);
+    assert.doesNotMatch(render(w).html, /<b>Roupa no chão<\/b>/);
     click(w, /Roupa no chão/);
     assert.deepEqual([a._form.mode, a._form.title, a._form.points], ["edit", "Roupa no chão", 3]);
   });

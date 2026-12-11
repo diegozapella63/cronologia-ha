@@ -9,6 +9,7 @@ import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI }
 import { pathOf } from "./routes.js";
 import { timeField } from "./whenpick.js";
 import { dobra } from "./busca.js";
+import { quandoBusca } from "./painel.js";
 
 /** 1.159.0: as linhas que a busca da aba Recompensas olha, cartão por cartão (o resto do cartão é o título dele). */
 export const REC_LINHAS = ".chore, .demerit, .ext-row, .hist-row, .prize-person, .prize-next";
@@ -401,6 +402,7 @@ export const RewardsMixin = (Base) =>
         </div>
         ${this._renderPrize(s)}
         ${s.manual ? this._renderToScore() : nothing}
+        ${s.manual ? this._renderFutureScore() : nothing}
         ${this._renderDemerits(s)}
         ${this._renderExtrato(s)}
         ${this._renderHistory(s)}
@@ -524,13 +526,13 @@ export const RewardsMixin = (Base) =>
       const prizeOf = (p, n) => (p.prizes && p.prizes[n]) || p.reward || "";
       const curSet = per(cur) || !!cur.reward;
       const nextSet = per(nx) || !!nx.reward;
-      return html`<div class="panel prize ${curSet ? "set" : ""}">
+      // 1.179.0 (o dono, com o print do Prêmio desta semana: "espaçamento fora do padrão aqui"): o cabeçalho de todo
+      // cartão (o _panelHead: o troféu num quadrado de 38 px, o título em 23 px, fecha pelo título) e, embaixo, a linha do
+      // prêmio com o Definir; antes, o ícone de 44 px e o título pequeno em maiúsculas, com outro respiro
+      return html`<div class="panel prize ${curSet ? "set" : ""}" id="premio">
+        ${this._panelHead("trophy", "gold", `${per(cur) ? "Prêmios" : "Prêmio"} ${THIS[s.period]}`)}
         <div class="prize-head">
-          <span class="prize-ic">${icon("trophy")}</span>
-          <div class="prize-tx">
-            <span class="overline">${per(cur) ? "Prêmios" : "Prêmio"} ${THIS[s.period]}</span>
-            ${per(cur) ? nothing : cur.reward ? html`<b>${cur.reward}</b>` : html`<span class="prize-empty">Ainda sem prêmio. Pode ser um para todos ou um para cada pessoa.</span>`}
-          </div>
+          ${per(cur) ? nothing : html`<div class="prize-tx">${cur.reward ? html`<b>${cur.reward}</b>` : html`<span class="prize-empty">Ainda sem prêmio. Pode ser um para todos ou um para cada pessoa.</span>`}</div>`}
           <button class="text-btn" @click=${() => this._openPrize("current")}>${icon(curSet ? "pencil" : "plus")}${curSet ? "Mudar" : "Definir"}</button>
         </div>
         ${per(cur)
@@ -624,15 +626,16 @@ export const RewardsMixin = (Base) =>
     }
 
     /**
-     * Para pontuar hoje › Concluídas (n), closed until tapped (1.92.0): the routines and tasks with points done today,
-     * the same lines as Agora's (the circle undoes; who got the points).
+     * Para pontuar hoje › Concluídas hoje (n), closed until tapped (1.92.0): the routines and tasks with points done today,
+     * the same lines as Agora's (the circle undoes; who got the points). 1.179.0 (o dono: "chamar de 'Concluidas hoje'
+     * até porque é só as de hoje"): o «hoje» no nome.
      */
     _renderScoreDone(chores, tasks, now) {
       const n = chores.length + tasks.length;
       if (!n) return nothing;
       const open = !!this._scoreDoneOpen;
       return html`<button class="add-line done-fold score-done-fold" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._scoreDoneOpen = !open), this.requestUpdate())}>
-          ${icon(open ? "chevron-down" : "chevron-right")}<span>Concluídas (${n})</span>
+          ${icon(open ? "chevron-down" : "chevron-right")}<span>Concluídas hoje (${n})</span>
         </button>
         ${open
           ? html`${repeat(chores, (r) => r.key, (r) => this._choreRow(r, now))}
@@ -645,18 +648,24 @@ export const RewardsMixin = (Base) =>
     }
 
     /**
-     * Próximas rotinas (closed until tapped): the routines with points that are not for today, to do
-     * them earlier and score now. One that comes back N days after done counts from the day it is marked.
+     * Rotinas futuras: the routines with points that are not for today, to do them earlier and score now. One that
+     * comes back N days after done counts from the day it is marked. 1.179.0 (o dono: "as próximas rotinas chamar de
+     * Rotinas futuras e criar em um novo card abaixo do 'para pontuar hoje'"): era o «Próximas rotinas (n)» recolhido no
+     * fim do Para pontuar hoje; agora é o cartão #rotinas-futuras, que fecha pelo título (o aparelho lembra), fora das
+     * férias.
      */
-    _renderFutureScore(chores, now, pick) {
+    _renderFutureScore() {
+      if (this._awayNow && this._awayNow() && this._away()) return nothing;
       const ix = this._ix();
+      const now = new Date(this._now);
+      const pick = this._pickWho();
+      const chores = (ix.routines || []).filter((r) => r.points > 0);
       const t = ymd(now);
       const todays = new Set(chores.map((r) => `${r.cal}|${r.uid}`));
       const list = (ix.catalog || [])
         .filter((c) => c.kind === "rotina" && c.points > 0 && !c.late && c.next > t && !todays.has(`${c.cal}|${c.uid}`) && !this._checkOf(c))
         .sort((a, b) => a.next.localeCompare(b.next) || (a.time || "").localeCompare(b.time || "") || a.summary.localeCompare(b.summary, "pt-BR"));
       if (!list.length) return nothing;
-      const open = !!this._futureOpen;
       // 1.167.0 (o dono: "organizar pela data em que vence (exemplo: primeiro as próximas amanhã, etc.)"): um título por
       // dia (Amanhã, Sexta, 20 de nov…), na ordem em que vencem
       const dias = [];
@@ -665,11 +674,9 @@ export const RewardsMixin = (Base) =>
         if (d && d.ymd === c.next) d.list.push(c);
         else dias.push({ ymd: c.next, list: [c] });
       }
-      return html`<button class="add-line done-fold future-fold" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._futureOpen = !open), this.requestUpdate())}>
-          ${icon(open ? "chevron-down" : "chevron-right")}<span>Próximas rotinas (${list.length})</span>
-        </button>
-        ${open
-          ? html`<p class="future-note">Fez antes do dia? Marque aqui.</p>
+      return html`<div class="panel chores score-future" id="rotinas-futuras">
+        ${this._panelHead("calendar-range", "ok", "Rotinas futuras", String(list.length))}
+        <p class="future-note">Fez antes do dia? Marque aqui.</p>
               ${repeat(dias, (d) => d.ymd, (d) => html`<p class="future-dia">${icon("calendar-days")}<span>${dayLabel(fromYmd(d.ymd), now, { long: false })}</span><small>${d.list.length}</small></p>
               ${repeat(d.list, (c) => c.key, (c) => {
                 const it = { key: c.key, summary: c.summary, points: c.points };
@@ -680,8 +687,8 @@ export const RewardsMixin = (Base) =>
                   <button class="chore-tx" @click=${() => this._openIndexItem(c)}><b>${c.summary}</b>${pick || sub ? html`<small>${pick ? html`<span class="pts-inline">+${c.points}</span>${sub ? " · " : ""}` : nothing}${sub}</small>` : nothing}</button>
                   ${pick ? this._renderQuickWho(c.summary, c.points, (p) => this._markDone(it, "rotina", p)) : html`<span class="pts">+${c.points}</span>`}
                 </div>`;
-              })}`)}`
-          : nothing}`;
+              })}`)}
+      </div>`;
     }
 
     _renderToScore() {
@@ -731,8 +738,7 @@ export const RewardsMixin = (Base) =>
         ${this._renderScoreDone(chores.filter((r) => r.done), tasks.filter((t) => t.done), now)}
         ${away
           ? html`<p class="empty-line away-line">${icon("plane")}<span><b>De férias até ${dayLabel(fromYmd(away.to), now, { long: false, cap: false })}</b>: rotinas, tarefas e manutenção pausadas.</span></p>`
-          : html`${this._renderFutureScore(chores, now, pick)}
-            ${!chores.length && !maint.length && !tasks.length
+          : html`${!chores.length && !maint.length && !tasks.length
               ? html`<p class="empty-line">Nenhuma tarefa com pontos hoje. Dê pontos às tarefas em <b>Adicionar › Rotina</b> ou <b>Manutenção</b>${this._resolviaOn() ? ", ou a uma tarefa no ResolvIA" : ""}.</p>`
               : nothing}`}
         ${away
@@ -850,7 +856,9 @@ export const RewardsMixin = (Base) =>
       // no mesmo padrão dos outros apps"): o Novo demérito como o Novo remédio de Mais › Rotinas (.cat-nova: na largura do
       // cartão no celular; no computador, 280 px à direita). 1.159.0 (o dono: "na aba recompensas coloca o procurar lá no
       // topo, igual nos outros, ele deve procurar nas duas sessões"): o Procurar saiu daqui e foi para o alto da tela
-      // (_renderRewardsMais, a chave "rec"); procurando, o cartão sem nada que case some.
+      // (_renderRewardsMais, a chave "rec"); procurando, o cartão sem nada que case some. 1.179.0 (o dono: "tirar o novo
+      // demérito daqui, ele deve ir lá para o botão do topo de adicionar que já existe"): o + da barra (e o Adicionar do
+      // alto no computador, o F2) cria o demérito nesta tela (o _addHere); o Novo demérito do fim, só com a lista vazia.
       const vistas = list.filter((d) => this._casa("rec", d.title));
       if (this._buscando("rec") && !vistas.length) return nothing;
       return html`<div class="panel chores demerits-set" id="demeritos-ajustes">
@@ -860,15 +868,17 @@ export const RewardsMixin = (Base) =>
               vistas,
               (d) => d.id,
               (d) => html`<button class="demerit dm-edit" @click=${() => this._openDemeritForm(d)}>
-                <span class="dm-tx"><b>${d.title}</b></span>
+                <span class="dm-tx dm-nome">${d.title}</span>
                 <span class="pts neg">−${d.points}</span>
                 ${icon("chevron-right")}
               </button>`,
             )
           : html`<div class="chip-row dm-ideas">${DEMERIT_IDEAS.map(([t, n]) => html`<button class="pick" @click=${() => this._addDemerit(t, n)}>${icon("plus")}<span>${t} −${n}</span></button>`)}</div>`}
-        <div class="cat-nova">
-          <button class="btn nova" @click=${() => this._openDemeritForm()}>${icon("plus")}Novo demérito</button>
-        </div>
+        ${list.length
+          ? nothing
+          : html`<div class="cat-nova">
+              <button class="btn nova" @click=${() => this._openDemeritForm()}>${icon("plus")}Novo demérito</button>
+            </div>`}
       </div>`;
     }
 
@@ -1249,6 +1259,11 @@ export const RewardsMixin = (Base) =>
 
     _renderValemPontos() {
       const list = this._valemLista();
+      // 1.179.0 (o dono, com o print do Valem pontos: "colocar a data da próxima execução prevista da rotina"): o quando
+      // de cada uma depois do tipo e de quem («Rotina · Beto · amanhã às 07:00», «venceu há 2 dias»), o quandoBusca da
+      // busca da Tela cheia, pelo next e o time do catálogo (a atrasada, sem a próxima, pelo late)
+      const now = new Date(this._now);
+      const quando = (c) => (c.next ? ` · ${quandoBusca({ when: c.next, time: c.time || "", late: !!c.late }, now)}` : "");
       const vistas = list.filter((c) => this._casa("rec", c.summary, c.who || ""));
       if (this._buscando("rec") && !vistas.length) return nothing;
       return html`<div class="panel valem-pontos" id="valem-pontos">
@@ -1258,7 +1273,7 @@ export const RewardsMixin = (Base) =>
           (c) => c.key,
           (c) => html`<button class="row cat-row vp-row" style=${colorVars(this._colorOfEvent(c), this._dark)} @click=${() => this._openIndexItem(c)}>
             <span class="tile" aria-hidden="true">${icon(KIND_UI[c.kind] ? KIND_UI[c.kind].icon : "repeat")}</span>
-            <span class="grow"><div class="label">${c.summary}</div><div class="hint">${KIND_UI[c.kind] ? KIND_UI[c.kind].label : ""}${c.who ? ` · ${c.who}` : ""}</div></span>
+            <span class="grow"><div class="label">${c.summary}</div><div class="hint">${KIND_UI[c.kind] ? KIND_UI[c.kind].label : ""}${c.who ? ` · ${c.who}` : ""}<span class="vp-quando">${quando(c)}</span></div></span>
             <span class="pts">+${c.points}</span>
             ${icon("chevron-right")}
           </button>`,

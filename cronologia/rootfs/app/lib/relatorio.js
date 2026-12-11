@@ -100,6 +100,35 @@ function timeLabel(ev) {
   return m ? m[1] : "";
 }
 
+/** O raio da CorrerIA Code (o do Sobre), num quadro de 24. */
+const RAIO = [[13, 2], [3, 14], [12, 14], [11, 22], [21, 10], [12, 10]];
+
+/** O quadrado de cantos redondos inclinado (o fundo do raio), em pontos para o pdf.path. */
+function quadradoInclinado(cx, cy, s, r, graus) {
+  const a = (graus * Math.PI) / 180;
+  const h = s / 2 - r;
+  const pts = [];
+  for (const [ox, oy, ini] of [[h, h, 0], [-h, h, 90], [-h, -h, 180], [h, -h, 270]]) {
+    for (let k = 0; k <= 6; k++) {
+      const t = ((ini + k * 15) * Math.PI) / 180;
+      pts.push([ox + r * Math.cos(t), oy + r * Math.sin(t)]);
+    }
+  }
+  return pts.map(([x, y]) => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]);
+}
+
+/** When an event ends, in ms (an all-day one: the midnight of its end day, local time). */
+function fimMs(ev) {
+  const fim = String(ev.end || ev.start || "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fim)) {
+    const d = parseYmd(fim);
+    // sem o fim, o dia todo vai até a meia-noite seguinte
+    return d.getTime() + (ev.end ? 0 : 86400000);
+  }
+  const t = Date.parse(fim);
+  return Number.isFinite(t) ? t : Infinity;
+}
+
 /**
  * Calcula todos os dados para Gráficos e Relatório do CronologIA.
  */
@@ -113,6 +142,7 @@ export function cronologiaReportData({
   dias = 30,
   calId = "",
   inclui = { eventos: true, rotinas: true, remedios: true, pontos: true },
+  agora = Date.now(),
 }) {
   const inc = { eventos: true, rotinas: true, remedios: true, pontos: true, ...(inclui || {}) };
   const scopedCals = calId ? calendars.filter((c) => c.entity_id === calId) : calendars;
@@ -129,7 +159,10 @@ export function cronologiaReportData({
   const comodoMap = new Map();
   const medMap = new Map();
   const rotMap = new Map();
-  const compromissos = [];
+  // 1.179.0 (o dono: "compromisso deve ser igual o modelo de cima de percentual de realizados/concluídos"): um compromisso
+  // por nome e calendário, com quantas vezes ele já aconteceu (o fim antes de agora) de quantas no período
+  const compMap = new Map();
+  let eventosRealizados = 0;
 
   let total = 0;
   let rotinasFeitas = 0;
@@ -195,20 +228,37 @@ export function cronologiaReportData({
           comodoMap.set(rm, (comodoMap.get(rm) || 0) + 1);
         }
       } else if (kind === "evento") {
-        compromissos.push({
-          data: ymd,
-          dataBr: brOf(ymd),
-          hora: timeLabel(ev),
-          resumo: ev.summary || "(Sem título)",
-          calendario: calRow.nome,
-          cor: hex,
-          local: ev.location || "",
-        });
+        const feitoEv = fimMs(ev) <= agora;
+        if (feitoEv) eventosRealizados += 1;
+        const cKey = `${cal.entity_id}|${foldText(ev.summary)}`;
+        if (!compMap.has(cKey)) {
+          compMap.set(cKey, { nome: ev.summary || "(Sem título)", calendario: calRow.nome, cor: hex, local: ev.location || "", realizados: 0, total: 0, primeiro: ymd, ultimo: ymd, hora: timeLabel(ev) });
+        }
+        const cRow = compMap.get(cKey);
+        cRow.total += 1;
+        if (feitoEv) cRow.realizados += 1;
+        if (ymd < cRow.primeiro) [cRow.primeiro, cRow.hora] = [ymd, timeLabel(ev)];
+        if (ymd > cRow.ultimo) cRow.ultimo = ymd;
+        if (!cRow.local && ev.location) cRow.local = ev.location;
       }
     }
   }
 
-  compromissos.sort((a, b) => a.data.localeCompare(b.data) || a.hora.localeCompare(b.hora) || a.resumo.localeCompare(b.resumo, "pt-BR"));
+  const compromissos = [...compMap.values()]
+    .map((c) => ({
+      nome: c.nome,
+      calendario: c.calendario,
+      cor: c.cor,
+      local: c.local,
+      realizados: c.realizados,
+      total: c.total,
+      pct: Math.round((c.realizados / c.total) * 100),
+      // uma vez: o dia e a hora; mais vezes: de quando a quando
+      quando: c.total === 1 ? `${brOf(c.primeiro).slice(0, 5)} · ${c.hora}` : `de ${brOf(c.primeiro).slice(0, 5)} a ${brOf(c.ultimo).slice(0, 5)}`,
+      primeiro: c.primeiro,
+    }))
+    .sort((a, b) => b.total - a.total || a.primeiro.localeCompare(b.primeiro) || a.nome.localeCompare(b.nome, "pt-BR"));
+  const eventosTotal = tipoMap.get("evento").total;
 
   const remedios = [...medMap.values()]
     .map((m) => ({
@@ -268,7 +318,9 @@ export function cronologiaReportData({
     resumo: {
       total,
       mediaDia: Math.round((total / Math.max(1, dias)) * 10) / 10,
-      eventos: tipoMap.get("evento").total,
+      eventos: eventosTotal,
+      eventosRealizados,
+      eventosPct: eventosTotal ? Math.round((eventosRealizados / eventosTotal) * 100) : null,
       rotinasTotal,
       rotinasFeitas,
       rotinasPct: rotinasTotal ? Math.round((rotinasFeitas / rotinasTotal) * 100) : null,
@@ -286,7 +338,7 @@ export function cronologiaReportData({
     remedios,
     rotinas,
     compromissos: compromissos.slice(0, 120),
-    compromissosTotal: compromissos.length,
+    compromissosTotal: eventosTotal,
     pontos,
     demeritos,
   };
@@ -298,7 +350,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
   const pdf = new Pdf({ title: "Relatório CronologIA", producer: "CronologIA" });
   const M = 42;
   const W = 595.28 - 2 * M;
-  const BOTTOM = 795;
+  const BOTTOM = 780; // 1.179.0: o pé de cada página com a marca da CorrerIA Code
   let y = M;
 
   const novaPagina = () => {
@@ -309,20 +361,26 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
     if (y + h > BOTTOM) novaPagina();
   };
 
-  // Cabeçalho estilizado no padrão da família
-  pdf.rect(M, y, W, 68, { fill: "#F7F8FA", stroke: "#E2E6EC", width: 0.8, r: 10 });
-  pdf.rect(M, y, 6, 68, { fill: cor, r: 3 });
-  pdf.text(M + 18, y + 18, "CRONOLOGIA  ·  RELATÓRIO", { size: 9, bold: true, color: cor });
-  pdf.text(M + 18, y + 36, cleanTxt(`Período: ${periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`}`), { size: 15, bold: true, color: "#151922" });
-  const gerado = `Gerado em ${brOf(ymdOf(now))} às ${pad(now.getHours())}:${pad(now.getMinutes())} · ${cleanTxt(calLabel)}`;
-  pdf.text(M + 18, y + 54, gerado, { size: 9.5, color: "#667085" });
-  y += 84;
+  // 1.179.0 (o dono: "relatório fora do padrão igual os outros apps, faltou a parte do 'cabeçalho' bonitinho"): o
+  // cabeçalho dos apps (o do ResolvIA): a faixa na cor do app, Cronolog**IA** · agenda da família, o título e, embaixo,
+  // o período, a contagem e quando
+  pdf.rect(M, y, W, 74, { fill: "#F7F8FA", stroke: "#E2E6EC", width: 0.8, r: 10 });
+  pdf.rect(M, y, 6, 74, { fill: cor, r: 3 });
+  const wm = textWidth("Cronolog", 12, true);
+  pdf.text(M + 18, y + 18, "Cronolog", { size: 12, bold: true, color: "#151922" });
+  pdf.text(M + 18 + wm, y + 18, "IA", { size: 12, bold: true, color: cor });
+  pdf.text(M + 18 + wm + textWidth("IA", 12, true), y + 18, "  ·  agenda da família", { size: 9.5, color: "#667085" });
+  pdf.text(M + 18, y + 42, "Relatório da agenda", { size: 19, bold: true, color: "#151922" });
+  const quando = `${brOf(ymdOf(now))} às ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, `${rep.resumo.total} ${rep.resumo.total === 1 ? "registro" : "registros"}`, quando];
+  pdf.text(M + 18, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });
+  y += 90;
 
   // KPIs
   const r = rep.resumo;
   const kpis = [
     ["Total no período", String(r.total), `${String(r.mediaDia).replace(".", ",")} por dia`],
-    ["Compromissos", String(r.eventos), `${rep.periodo.startBr} a ${rep.periodo.endBr}`],
+    ["Compromissos", r.eventos ? `${r.eventosPct}%` : "-", r.eventos ? `${r.eventosRealizados} de ${r.eventos}` : "Nenhum"],
     ["Rotinas", r.rotinasTotal ? `${r.rotinasPct}%` : "-", r.rotinasTotal ? `${r.rotinasFeitas} de ${r.rotinasTotal}` : "Nenhuma"],
     ["Remédios", r.remediosTotal ? `${r.remediosPct}%` : "-", r.remediosTotal ? `${r.remediosTomados} de ${r.remediosTotal}` : "Nenhum"],
   ];
@@ -395,16 +453,17 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
   }
 
   if (rep.compromissos.length) {
-    secao(`Compromissos (${rep.compromissosTotal})`);
+    // 1.179.0: como as rotinas, quantas vezes já aconteceu de quantas no período
+    secao("Compromissos");
     for (const c of rep.compromissos) {
-      const linha = `${c.dataBr} · ${c.hora} - ${cleanTxt(c.resumo)}${c.calendario ? ` (${cleanTxt(c.calendario)})` : ""}`;
-      const lines = wrap(linha, W, 9.2);
-      cabe(lines.length * 13 + 4);
-      for (const ln of lines) {
-        pdf.text(M, y + 9, ln, { size: 9.2, color: "#1F2937" });
-        y += 13;
-      }
-      y += 2;
+      cabe(26);
+      const sub = [c.calendario, c.quando, c.local].filter(Boolean).join(" · ");
+      const st = `${c.realizados}/${c.total} (${c.pct}%)`;
+      const nome = wrap(cleanTxt(c.nome), W - textWidth(st, 9, true) - 12, 9.5, true)[0];
+      pdf.text(M, y + 9, nome, { size: 9.5, bold: true, color: "#151922" });
+      pdf.text(M + W, y + 9, st, { size: 9, bold: true, color: "#151922", align: "right" });
+      pdf.text(M, y + 19, cleanTxt(sub), { size: 8, color: "#667085" });
+      y += 25;
     }
     y += 6;
   }
@@ -420,13 +479,30 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
     }
   }
 
-  // Rodapé em todas as páginas
+  // 1.179.0 (o dono: "e o rodapé do relatório tá fora do padrão"): no pé de cada página, a marca da CorrerIA Code como no
+  // Sobre (o raio no quadrado inclinado na cor do app, Correr**IA** Code, DESENVOLVIMENTO DE SOFTWARES), no meio, e o número
+  // da página à direita, com mais de uma; o mesmo pé do ResolvIA
   const totalPags = pdf.pages.length;
+  const oque = "DESENVOLVIMENTO DE SOFTWARES";
+  const nomeW = textWidth("CorrerIA Code", 10.5, true);
+  const blocoW = 16 + 8 + Math.max(nomeW, textWidth(oque, 6, true, 0.9));
   pdf.pages.forEach((pg, idx) => {
     pdf.ops = pg;
-    pdf.line(M, 812, M + W, 812, { color: "#E2E6EC", width: 0.6 });
-    pdf.text(M, 825, "CorrerIA Code · CronologIA", { size: 8.5, color: "#667085" });
-    pdf.text(M + W, 825, `Página ${idx + 1} de ${totalPags}`, { size: 8.5, color: "#667085", align: "right" });
+    const fy = pdf.H - 34;
+    pdf.line(M, fy - 16, M + W, fy - 16, { color: "#E2E6EC", width: 0.6 });
+    const bx = pdf.W / 2 - blocoW / 2;
+    pdf.path(quadradoInclinado(bx + 8, fy + 1, 16, 4, -8), { fill: cor, close: true });
+    const ang = (-8 * Math.PI) / 180;
+    pdf.path(
+      RAIO.map(([zx, zy]) => [(zx - 12) * 0.46, (zy - 12) * 0.46]).map(([zx, zy]) => [bx + 8 + zx * Math.cos(ang) - zy * Math.sin(ang), fy + 1 + zx * Math.sin(ang) + zy * Math.cos(ang)]),
+      { fill: "#1a1210", close: true },
+    );
+    const tx = bx + 24;
+    pdf.text(tx, fy, "Correr", { size: 10.5, bold: true, color: "#151922" });
+    pdf.text(tx + textWidth("Correr", 10.5, true), fy, "IA", { size: 10.5, bold: true, color: cor });
+    pdf.text(tx + textWidth("CorrerIA", 10.5, true), fy, " Code", { size: 10.5, bold: true, color: "#151922" });
+    pdf.text(tx, fy + 9, oque, { size: 6, bold: true, color: "#667085", spacing: 0.9 });
+    if (totalPags > 1) pdf.text(M + W, fy + 4, `página ${idx + 1} de ${totalPags}`, { size: 8, color: "#667085", align: "right" });
   });
 
   return pdf.build();

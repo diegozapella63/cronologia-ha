@@ -1,5 +1,21 @@
 # Mudanças
 
+## 1.179.0
+
+- Em **Mais › Pontos e deméritos**, o **+** (e o **Adicionar** do alto, no computador) abre a janela **Novo demérito**. O **Novo demérito** do fim da lista só aparece com a lista vazia.
+- Na lista dos **Deméritos** de **Mais › Pontos e deméritos**, os nomes ficam com a letra normal, sem o negrito.
+- Em **Valem pontos**, cada linha diz quando é a próxima vez («Rotina · Beto · amanhã às 07:00»); a atrasada diz há quanto tempo venceu.
+- O **Relatório** ficou como o dos outros apps: o cabeçalho com o ícone, Cronolog**IA** · agenda da família, o período e quando foi feito; as escolhas do que entra viraram chaves em botões ao lado do **Baixar PDF** (o aparelho guarda); os números foram para o cartão **Resumo**, que fecha; no fim, a marca da CorrerIA Code. No computador, os cartões ficam em duas colunas. Saíram o **Abrir tudo** e o **Fechar tudo**.
+- No PDF do Relatório, o mesmo cabeçalho e, no pé de cada página, a marca da CorrerIA Code (o raio, Correr**IA** Code e DESENVOLVIMENTO DE SOFTWARES), com o número da página.
+- Nos **Gráficos** e no Relatório, os cartões têm o mesmo respiro embaixo e dos lados; no **Filtros**, o **Calendário** fica mais perto da caixa dele.
+- No **Extrato** de um período do **Histórico**, o **Procurar** não fica mais colado na linha embaixo do resultado.
+- Em **Para pontuar hoje**, o fim da lista se chama **Concluídas hoje (n)**: são só as feitas hoje.
+- No Relatório e no PDF, os **Compromissos** viram uma linha por compromisso, com quantas vezes já aconteceu de quantas no período («2/4 (50%)»), como as rotinas e os remédios.
+- As próximas rotinas com pontos saíram de dentro do **Para pontuar hoje** e viraram o cartão **Rotinas futuras**, logo abaixo dele: um dia embaixo do outro, com o horário e quem faz.
+- O cartão **Prêmio desta semana** ficou com os espaços dos outros cartões.
+- Nos **Gráficos**, o **Filtros** é o cartão dos outros apps: fecha num toque no título e, fechado, mostra ao lado o que está escolhido.
+- No **Relatório**, o período, o calendário, as chaves e o **Baixar PDF** ficam num cartão, na largura toda: no computador, as escolhas e o PDF numa linha e as chaves embaixo; num celular estreito, um embaixo do outro.
+
 ## 1.178.0
 
 - Em **Mais › Pessoas e férias**, o **+** (e o **Adicionar** do alto, no computador) abre a janela **Nova pessoa ou pet**, com o nome, **Pessoa** ou **Pet** e o **Adicionar**. O **Adicionar pessoa ou pet** do fim da lista só aparece com a lista vazia.
