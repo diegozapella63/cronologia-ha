@@ -9560,7 +9560,7 @@ ${o}`:e.join(`
             </button>
             ${c.paid?l`<button class="dose-done" @click=${()=>this._unpay(c)} aria-label="Desfazer pagamento de ${c.title}">${j("check")}</button>`:l`<button class="dose-btn ${c.overdue?"atrasado":h?"agora":""}" ?disabled=${c.busy} @click=${()=>this._pay(c)}>${j("check")}Paguei</button>`}
           </div>`})}
-        ${n.ligado?l`<div class="panel-foot plain">${j("wallet")}<span>${n.erro?`GerencIA: ${n.erro}`:"Contas do GerencIA: o Paguei daqui d\xE1 baixa l\xE1"}</span></div>`:u}
+        ${n.ligado&&n.erro?l`<div class="panel-foot plain">${j("wallet")}<span>GerencIA: ${n.erro}</span></div>`:u}
       </div>`}_renderGerenciaAvisos(){let e=this._ix().gerencia||{},t=e.ligado&&!e.erro&&Array.isArray(e.avisos)?e.avisos:[];if(!t.length)return u;let a={email:"mail",whatsapp:"message-circle",senha:"lock",erro:"circle-alert",venceu:"triangle-alert",vence:"calendar",valores:"clock",indices:"trending-up",beneficio:"gift",beneficio_para:"triangle-alert"},o=["erro","venceu","beneficio_para"],i=r=>{let n=r.valor!=null?l`<span class="gav-n">${pt(r.valor,!1)}</span>`:r.dias!=null?l`<span class="gav-n late">${r.dias}<small>${r.dias===1?"dia":"dias"}</small></span>`:r.n?l`<span class="gav-n">${r.n}</span>`:u,c=l`<span class="bill-due gav-ic">${j(a[r.tipo]||"info")}</span><span class="bill-tx"><b>${r.titulo}</b><small>${r.texto}</small></span>${n}${e.painel?j("chevron-right","gav-chev"):u}`,d=`bill gav ${o.includes(r.tipo)?"alerta":""}`;return e.painel?l`<a class=${d} href=${e.painel+(r.caminho||"")} target="_top">${c}</a>`:l`<div class=${d}>${c}</div>`};return l`<div class="panel gavisos" id="gerencia-avisos">
         ${this._panelHead("triangle-alert","gold","Avisos do GerencIA",String(t.length))}
         ${ve(t,r=>r.id,i)}
@@ -11999,8 +11999,17 @@ ${o}`:e.join(`
     height: 17px;
     color: var(--rv-muted);
   }
+  /* 1.183.1 (o dono: "no modo tela cheia colocar uma linha fina ali para separar o manhã tarde noite"): a linha fina entre
+     o nome do período e o horário */
+  .pn-grp::after {
+    content: "";
+    flex: 1;
+    order: 1;
+    height: 1px;
+    background: var(--rv-line);
+  }
   .pn-grp small {
-    margin-left: auto;
+    order: 2;
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
@@ -12342,7 +12351,7 @@ ${o}`:e.join(`
     }
     /* the Quadro always at the bottom of its column, whole (Depois gives the room) */
     .painel .pn-col > .panel.pn-quadro,
-    .painel .pn-col.pn-time > #placar-agora {
+    .painel .pn-col.pn-time > #placar-agora:not(.pn-split-h + *) {
       margin-top: auto;
       flex: none; /* 1.124.0: whole, also in the middle column (the Tarefas do dia give the room) */
     }
@@ -12424,6 +12433,9 @@ ${o}`:e.join(`
     .painel .pn-col > .panel:has(+ .pn-split-h) {
       margin-bottom: 0;
     }
+    /* 1.183.1 (o dono: "o splitter tá lá no meio e não fuinciona e o placar está fixo lá embaixo"): o placar (o
+       #placar-agora) depois da divisória segue estas regras; a dele, com o id, passava por cima e deixava a divisória no
+       meio do vão, sem mudar a altura */
     .painel .pn-col > .pn-split-h + .panel {
       margin-top: 0;
     }

@@ -53,7 +53,7 @@ describe("1.180.0: a tela", () => {
   it("Tela cheia: o placar compacto embaixo do Depois, que cede o lugar com o Acontecendo agora", () => {
     assert.match(ler("cronologia-app.js"), /const placar = this\._renderPlacarNow\(nothing, !this\._embedChat\);/);
     const p = ler("painel.js");
-    assert.match(p, /\.painel \.pn-col > \.panel\.pn-quadro, \.painel \.pn-col\.pn-time > #placar-agora \{ margin-top: auto; flex: none;/);
+    assert.match(p, /\.painel \.pn-col > \.panel\.pn-quadro, \.painel \.pn-col\.pn-time > #placar-agora:not\(\.pn-split-h \+ \*\) \{ margin-top: auto; flex: none;/, 'o placar embaixo (1.183.1: só sem a divisória antes)');
     assert.match(p, /\.painel \.pn-col\.pn-time:has\(> #placar-agora\) > \.panel\.pn-later \{ min-height: 64px; \}/);
     assert.match(p, /\.painel \.pn-col\.pn-time:has\(> #placar-agora\) > \.pn-now \{ flex: 0 1 auto; min-height: 120px; overflow-y: auto;/);
   });

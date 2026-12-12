@@ -71,6 +71,18 @@ describe("o alto do painel na Tela cheia", () => {
     assert.match(painel, /\.painel \.pn-col > \.pn-split-h \+ \.panel\.fechada \{\s*margin-top: auto;/);
     assert.match(painel, /\.painel \.pn-col\.alto > \.pn-split-h \+ \.panel\.fechada \{\s*flex: none;\s*min-height: 0;/);
   });
+  it("1.183.1: o placar depois da divisória segue as regras dela (colado embaixo da divisória, com a altura arrastada)", () => {
+    // o dono: "o splitter tá lá no meio e não fuinciona e o placar está fixo lá embaixo": a regra do placar, com o id, passava
+    // por cima das da divisória (o margin-top: auto dividia o vão e o flex: none não deixava a altura mudar)
+    assert.match(painel, /\.painel \.pn-col\.pn-time > #placar-agora:not\(\.pn-split-h \+ \*\) \{\s*margin-top: auto;/);
+    assert.doesNotMatch(painel, /\.painel \.pn-col\.pn-time > #placar-agora \{/, "sem a regra que vale também depois da divisória");
+    assert.match(painel, /\.painel \.pn-col\.alto > \.pn-split-h \+ \.panel \{\s*flex: 0 0 var\(--pn-alto\);/);
+  });
+  it("1.183.1: a linha fina entre o nome do período (Manhã, Tarde, Noite) e o horário", () => {
+    assert.match(painel, /\n  \.pn-grp::after \{\s*content: "";\s*flex: 1;\s*order: 1;\s*height: 1px;\s*background: var\(--rv-line\);/);
+    assert.match(painel, /\n  \.pn-grp small \{\s*order: 2;/, "o horário depois da linha, na direita");
+    assert.doesNotMatch(painel, /\n  \.pn-grp small \{[^}]*margin-left: auto/, "a linha ocupa o vão");
+  });
   it("1.140.1: a temperatura do tamanho da hora (o dono: \"deixar no mesmo tamanho os dois\"), os ícones também", () => {
     assert.match(painel, /\.full-clock > \.full-temp \{[^}]*font-size: 1em;/);
     const ic = (sel) => (painel.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{\\s*width: ([\\d.]+em);")) || [])[1];

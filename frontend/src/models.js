@@ -635,7 +635,7 @@ export const ModelsMixin = (Base) =>
               : html`<button class="dose-btn ${b.overdue ? "atrasado" : today ? "agora" : ""}" ?disabled=${b.busy} @click=${() => this._pay(b)}>${icon("check")}Paguei</button>`}
           </div>`;
         })}
-        ${g.ligado ? html`<div class="panel-foot plain">${icon("wallet")}<span>${g.erro ? `GerencIA: ${g.erro}` : "Contas do GerencIA: o Paguei daqui dá baixa lá"}</span></div>` : nothing}
+        ${g.ligado && g.erro ? html`<div class="panel-foot plain">${icon("wallet")}<span>GerencIA: ${g.erro}</span></div>` : nothing}
       </div>`;
     }
 

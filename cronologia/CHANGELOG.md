@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.183.1
+
+- **Contas a pagar** (Agora): saiu a frase «Contas do GerencIA: o Paguei daqui dá baixa lá» do pé do cartão. Ele só aparece quando o GerencIA dá erro.
+- **Tela cheia**: a divisória do placar volta a ficar logo em cima dele, e arrastar muda a altura do placar. Antes ela ficava no meio da coluna, sem fazer nada.
+- **Tela cheia**, nas Tarefas do dia: uma linha fina entre o nome de cada parte do dia (Manhã, Tarde, Noite, Atrasadas, Qualquer hora) e o horário.
+
 ## 1.183.0
 
 - **Agora**: no alto, a **folhinha** da CronologIA, um calendário de mesa: a faixa do mês na cor do app, o dia grande com o dia da semana e, ao lado, o olá e o que ainda falta hoje (sem nada, o carimbo **EM DIA**). Antes era o mesmo caderno do ResolvIA.

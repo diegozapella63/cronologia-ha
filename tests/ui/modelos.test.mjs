@@ -122,7 +122,7 @@ describe("models: Contas a pagar on the Agora", () => {
       ["Seguro", "2026-11-18", true, false, "", "cal"],
     ]);
     const v = a._renderBillsPanel();
-    assert.equal(text(v), "Contas a pagar R$ 1.031 2 atrasadas 15 nov Luz R$ 180,50 · venceu há 3 dias · Casa Paguei 17 nov Internet R$ 100,00 · venceu ontem · Casa Paguei 18 nov Cartão Azul R$ 100,00 · vence hoje · 12 compras Paguei 19 nov Água R$ 100,00 · vence amanhã · Casa Paguei 20 nov Condomínio R$ 450,00 · vence em 2 dias · Casa Paguei 25 nov Gás R$ 100,00 · vence em 7 dias · Casa Paguei 18 nov Aluguel R$ 100,00 · paga · Casa 18 nov Seguro paga Contas do GerencIA: o Paguei daqui dá baixa lá", "1.130.0: a lista inteira, sem o Mostrar mais");
+    assert.equal(text(v), "Contas a pagar R$ 1.031 2 atrasadas 15 nov Luz R$ 180,50 · venceu há 3 dias · Casa Paguei 17 nov Internet R$ 100,00 · venceu ontem · Casa Paguei 18 nov Cartão Azul R$ 100,00 · vence hoje · 12 compras Paguei 19 nov Água R$ 100,00 · vence amanhã · Casa Paguei 20 nov Condomínio R$ 450,00 · vence em 2 dias · Casa Paguei 25 nov Gás R$ 100,00 · vence em 7 dias · Casa Paguei 18 nov Aluguel R$ 100,00 · paga · Casa 18 nov Seguro paga", "1.130.0: a lista inteira, sem o Mostrar mais; 1.183.1: sem o rodapé «o Paguei daqui dá baixa lá»");
     assert.match(render(v).html, /class="panel bills alert"[\s\S]*class="bill late"[\s\S]*class="bill today"[\s\S]*class="dose-btn agora"/);
     assert.equal(new App()._renderBillsPanel(), nothing);
   });

@@ -2371,8 +2371,17 @@ export const painelStyles = css`
     height: 17px;
     color: var(--rv-muted);
   }
+  /* 1.183.1 (o dono: "no modo tela cheia colocar uma linha fina ali para separar o manhã tarde noite"): a linha fina entre
+     o nome do período e o horário */
+  .pn-grp::after {
+    content: "";
+    flex: 1;
+    order: 1;
+    height: 1px;
+    background: var(--rv-line);
+  }
   .pn-grp small {
-    margin-left: auto;
+    order: 2;
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
@@ -2714,7 +2723,7 @@ export const painelStyles = css`
     }
     /* the Quadro always at the bottom of its column, whole (Depois gives the room) */
     .painel .pn-col > .panel.pn-quadro,
-    .painel .pn-col.pn-time > #placar-agora {
+    .painel .pn-col.pn-time > #placar-agora:not(.pn-split-h + *) {
       margin-top: auto;
       flex: none; /* 1.124.0: whole, also in the middle column (the Tarefas do dia give the room) */
     }
@@ -2796,6 +2805,9 @@ export const painelStyles = css`
     .painel .pn-col > .panel:has(+ .pn-split-h) {
       margin-bottom: 0;
     }
+    /* 1.183.1 (o dono: "o splitter tá lá no meio e não fuinciona e o placar está fixo lá embaixo"): o placar (o
+       #placar-agora) depois da divisória segue estas regras; a dele, com o id, passava por cima e deixava a divisória no
+       meio do vão, sem mudar a altura */
     .painel .pn-col > .pn-split-h + .panel {
       margin-top: 0;
     }
