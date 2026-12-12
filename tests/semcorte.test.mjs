@@ -23,12 +23,14 @@ function medir(el) {
   if (b.classList.contains("sc-quebra")) return Math.max(0, ...t.split(/\s+/).map((w) => largura(w, fs))) + ic;
   return largura(t, fs) + ic;
 }
+// numa linha só (.sc-linha no pai): a largura wl e a altura ohl, quando vierem
+const naLinha = (el, a) => (el.parentNode && el.parentNode.classList && el.parentNode.classList.contains("sc-linha") ? el.getAttribute(a) : null);
 Object.defineProperties(Elemento.prototype, {
-  clientWidth: { configurable: true, get() { return +(this.getAttribute("w") || (this.localName === "button" ? 100 : 0)); } },
+  clientWidth: { configurable: true, get() { return +(naLinha(this, "wl") || this.getAttribute("w") || (this.localName === "button" ? 100 : 0)); } },
   scrollWidth: { configurable: true, get() { const cw = this.clientWidth; return this.localName === "button" || this.hasAttribute("w") ? Math.max(cw, Math.ceil(medir(this))) : cw; } },
   clientHeight: { configurable: true, get() { return +(this.getAttribute("h") || 40); } },
   scrollHeight: { configurable: true, get() { return +(this.getAttribute("sh") || this.getAttribute("h") || 40); } },
-  offsetHeight: { configurable: true, get() { return +(this.getAttribute("oh") ?? 40); } },
+  offsetHeight: { configurable: true, get() { return +(naLinha(this, "ohl") ?? this.getAttribute("oh") ?? 40); } },
 });
 // o estilo de mentira guarda a prioridade (o !important)
 const estiloDe = Object.getOwnPropertyDescriptor(Elemento.prototype, "style").get;
@@ -162,6 +164,86 @@ describe("semcorte: os passos da fileira", () => {
     assert.equal(b.className, "");
     p.html(`<div class="seg"><button w="10"><svg></svg></button></div>`);
     assert.equal(semCorte.conferir(document), 0);
+  });
+});
+
+// O dono: "será que não valeria a pena, em telas maiores, onde esses botões cabem em uma linha só?… isso vale para todos os
+// botões de todos os apps"
+describe("semcorte: numa linha quando cabe", () => {
+  const grade = (n, { extra = "", attrs = "", d = "grid" } = {}) =>
+    `<div class="chip-row" style="display: ${d}" ${extra}>${Array.from({ length: n }, (_, i) =>
+      `<button class="pick" fs="10" pos="${(i % 4) * 110} ${Math.floor(i / 4) * 50} 100 40" ${attrs}>Opção ${i + 1}</button>`).join("")}</div>`;
+  const grande = () => { pagina(); window.midias.push("(min-width: 1000px)"); };
+
+  it("com 1000 px ou mais, a grade que quebrou vira uma linha só, sem contar como ajudada", () => {
+    grande();
+    const g = p.html(grade(6));
+    assert.equal(semCorte.conferir(document), 0);
+    assert.ok(g.classList.contains("sc-linha"));
+    assert.equal(g.style.getPropertyValue("--sc-n"), "6");
+    assert.equal(g.querySelector("button").className, "pick", "os botões como estão");
+  });
+
+  it("não vai: um nome que corta, um botão mais alto, já numa linha, mais de 8, outra coisa no meio, sem grade, de fora", () => {
+    grande();
+    const corta = p.html(grade(6, { attrs: 'wl="20"' }));
+    const alto = p.html(grade(6, { attrs: 'ohl="80"' }));
+    const umaSo = p.html(grade(3));
+    const muitos = p.html(grade(9));
+    const misto = p.html(`<div class="chip-row" style="display: grid"><button class="pick" pos="0 0 100 40">A</button><input><button class="pick" pos="0 50 100 40">B</button></div>`);
+    const bloco = p.html(grade(6, { d: "block" }));
+    const fora = p.html(grade(6, { extra: "data-sc-grade" }));
+    const flex = p.html(grade(6, { d: "inline-grid" }));
+    semCorte.conferir(document);
+    for (const [g, nome] of [[corta, "corta"], [alto, "alto"], [umaSo, "uma só"], [muitos, "9"], [misto, "misto"], [bloco, "bloco"], [fora, "fora"]])
+      assert.ok(!g.classList.contains("sc-linha"), nome);
+    assert.equal(corta.style.getPropertyValue("--sc-n"), "", "voltou");
+    assert.ok(flex.classList.contains("sc-linha"), "inline-grid também");
+  });
+
+  it("no celular, não; a largura mudou: confere do começo", () => {
+    pagina();
+    const g = p.html(grade(6));
+    semCorte.conferir(document);
+    assert.ok(!g.classList.contains("sc-linha"));
+    window.midias.push("(min-width: 1000px)");
+    semCorte.conferir(document);
+    assert.ok(g.classList.contains("sc-linha"));
+    window.midias.pop();
+    semCorte.conferir(document);
+    assert.ok(!g.classList.contains("sc-linha"), "a tela ficou pequena: sai");
+  });
+
+  it("só subindo: fica enquanto cabe, acompanha um botão novo e sai se um corta ou se não pode mais", () => {
+    grande();
+    const g = p.html(grade(5));
+    semCorte.conferir(document);
+    assert.ok(g.classList.contains("sc-linha"));
+    p.html(`<button class="pick" fs="10" pos="0 0 100 40">Mais</button>`, g);
+    semCorte.conferir(document, false);
+    assert.equal(g.style.getPropertyValue("--sc-n"), "6");
+    g.querySelector("button").setAttribute("wl", "10");
+    semCorte.conferir(document, false);
+    assert.ok(!g.classList.contains("sc-linha"), "um nome cortou");
+    const h = p.html(grade(5));
+    semCorte.conferir(document, false);
+    assert.ok(h.classList.contains("sc-linha"));
+    h.setAttribute("data-sc-grade", "");
+    semCorte.conferir(document, false);
+    assert.ok(!h.classList.contains("sc-linha"), "não pode mais");
+  });
+
+  it("sem o matchMedia e com os botões soltos na raiz, nada", () => {
+    pagina();
+    window.matchMedia = undefined;
+    const g = p.html(grade(6));
+    semCorte.conferir(document);
+    assert.ok(!g.classList.contains("sc-linha"));
+    const host = p.html("<app-teste></app-teste>");
+    const raiz = host.attachShadow({ mode: "open" });
+    p.html(`<button class="pick" pos="0 0 100 40">A</button><button class="pick" pos="0 50 100 40">B</button>`, raiz);
+    window.matchMedia = () => ({ matches: true });
+    assert.equal(semCorte.conferir(raiz), 0);
   });
 });
 

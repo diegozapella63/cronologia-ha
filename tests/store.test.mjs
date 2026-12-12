@@ -151,6 +151,16 @@ describe("Store: app settings", () => {
     assert.equal(set({ now_order: null }).now_order, undefined);
     assert.equal(set({ now_order: "todos" }).now_order, undefined);
   });
+  it("1.180.0: Pagar hoje / Pagar amanhã: the id of the bill and a real day; null or nothing valid clears", () => {
+    assert.deepEqual(set({ pagar_em: { "luz": "2026-11-18", "g:7": "2026-11-19", "ruim id!": "2026-11-18", data: "18/11", outra: 3 } }).pagar_em, { "luz": "2026-11-18", "g:7": "2026-11-19" });
+    assert.equal(set({ pagar_em: { luz: "ontem" } }).pagar_em, undefined);
+    assert.equal(set({ pagar_em: ["luz"] }).pagar_em, undefined);
+    assert.equal(set({ pagar_em: "luz" }).pagar_em, undefined);
+    const s = fresh();
+    s.setApp({ pagar_em: { luz: "2026-11-18" } });
+    s.setApp({ pagar_em: null });
+    assert.equal(s.data.app.pagar_em, undefined);
+  });
   it("Modo férias: two real days, the first not after the last; null clears; anything else is refused", () => {
     assert.deepEqual(set({ away: { from: "2026-11-03", to: "2026-11-07", extra: 1 } }).away, { from: "2026-11-03", to: "2026-11-07" });
     const s = fresh();

@@ -61,34 +61,26 @@ async def main():
             await a.evaluate("(el) => el.shadowRoot.querySelector('#cr-resumo > .mais-head, #cr-resumo .fold-head').click()")
             await pg.wait_for_timeout(400)
             check(fechado, f"{w} px: o Resumo fecha pelo título")
-            check(m["sw"] >= 3 and not m["opcoes"] and m["dobrar"] == 0, f"{w} px: as chaves em botões, sem o cartão de opções e sem o Abrir tudo ({m['sw']}, {m['opcoes']}, {m['dobrar']})")
+            # 1.180.0 (o dono: "pode tirar fora essas opções"): sem as chaves Compromissos, Rotinas, Remédios e Pontos
+            check(m["sw"] == 0 and not m["opcoes"] and m["dobrar"] == 0, f"{w} px: sem as chaves, sem o cartão de opções e sem o Abrir tudo ({m['sw']}, {m['opcoes']}, {m['dobrar']})")
             alt = {t["h"] for t in m["tools"]}
-            check(max(alt) - min(alt) <= 2, f"{w} px: as caixas, as chaves e o Baixar PDF da mesma altura ({alt})")
+            check(max(alt) - min(alt) <= 2, f"{w} px: as caixas e o Baixar PDF da mesma altura ({alt})")
             if w >= 1000:
                 # o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria": num
-                # cartão, na largura toda dele, as caixas e o Baixar PDF numa linha e as chaves na de baixo
+                # cartão, na largura toda dele, as caixas e o Baixar PDF numa linha
                 tops = sorted({round(t["y"]) for t in m["tools"]})
                 linhas = [[t for t in m["tools"] if abs(t["y"] - y) <= 2] for y in tops]
                 cheias = all(abs(sum(t["w"] for t in ln) + 10 * (len(ln) - 1) - m["cartao"]["w"] + 30) <= 3 for ln in linhas)
-                check(len(linhas) == 2 and cheias, f"{w} px: duas linhas, cada uma na largura toda do cartão ({[[t['w'] for t in ln] for ln in linhas]}, {m['cartao']})")
+                check(len(linhas) == 1 and cheias, f"{w} px: uma linha, na largura toda do cartão ({[[t['w'] for t in ln] for ln in linhas]}, {m['cartao']})")
                 check(m["colunas"] == 2 and m["mosaico"], f"{w} px: os cartões em duas colunas, em mosaico ({m['colunas']}, {m['mosaico']})")
             else:
                 check(m["colunas"] <= 1, f"{w} px: uma coluna no celular ({m['colunas']})")
             check(all("/" in c and c.endswith("%)") for c in m["comp"]), f"{w} px: os compromissos com realizados/total (pct%) ({m['comp'][:3]})")
             check(m["marca"], f"{w} px: a marca da CorrerIA Code no fim")
             check(m["largura"] <= 0, f"{w} px: nada passa da largura ({m['largura']})")
-            # a chave guarda no aparelho e o PDF segue
-            await a.evaluate("(el) => el.shadowRoot.querySelector('.rep-tools .rep-sw input').click()")
-            await pg.wait_for_timeout(800)
-            guardado = await pg.evaluate("localStorage.getItem('cronologia-relatorio')")
+            # o PDF leva tudo: só o período, o calendário e a cor
             href = await a.evaluate("(el) => el.shadowRoot.querySelector('.rep-pdf').getAttribute('href')")
-            check('"eventos":false' in (guardado or "") and "eventos=0" in href, f"{w} px: Compromissos desligado, guardado e no PDF ({guardado}, {href})")
-            await a.evaluate("(el) => el.shadowRoot.querySelector('.rep-tools .rep-sw input').click()")
-            await pg.wait_for_timeout(800)
-            # o nome de cada chave numa linha só (em duas colunas no celular, «Compromissos» quebrava no meio)
-            linhas = await pg.evaluate("""() => [...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.rep-sw-l > span')]
-              .map((s) => [s.textContent, Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight || 20))])""")
-            check(all(n <= 1 for _, n in linhas), f"{w} px: o nome de cada chave numa linha só ({linhas})")
+            check("periodo=" in href and not any(f"{k}=" in href for k in ("eventos", "rotinas", "remedios", "pontos")), f"{w} px: o Baixar PDF sem as chaves ({href})")
             await pg.screenshot(path=f"{SP}/shots/crrel-{w}-{tema}.png")
             # os Gráficos (o dono: "espaçamentos nos gráficos do cronologia também fora dos padrões nos cards e campos")
             await a.evaluate("(el) => el._go('/graficos')")

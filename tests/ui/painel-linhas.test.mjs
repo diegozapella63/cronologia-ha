@@ -127,6 +127,8 @@ describe("each line of the Tela cheia", () => {
     assert.match(t(conta("2026-11-25", { value: null, source: "calendario", item: { summary: "Luz" } })), /^25 Luz vence em 8 dias Paguei$/);
     assert.match(render(p._pnBill(conta("2026-11-17"), NOW)).html, /dose-btn agora/);
     assert.match(render(p._pnBill(conta("2026-11-16", { overdue: true }), NOW)).html, /dose-btn atrasado/);
+    // 1.180.0: o dia em que vou pagar, ao lado do vencimento
+    assert.match(t(conta("2026-11-25", { plan: "2026-11-17" })), /vence em 8 dias · pagar hoje · GerencIA/);
   });
 });
 

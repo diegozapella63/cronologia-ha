@@ -313,15 +313,12 @@ describe("1.151.0: /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the 
     app._relFiltro = null;
     assert.match(app._relQuery(), /periodo=mes/);
     // filtro customizado completo
-    app._relFiltro = { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-08", cal: "calendar.casa", eventos: false, rotinas: false, remedios: false, pontos: false };
+    app._relFiltro = { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-08", cal: "calendar.casa" };
     const q = app._relQuery();
     assert.match(q, /inicio=2026-12-01/);
     assert.match(q, /fim=2026-12-08/);
     assert.match(q, /cal=calendar\.casa/);
-    assert.match(q, /eventos=0/);
-    assert.match(q, /rotinas=0/);
-    assert.match(q, /remedios=0/);
-    assert.match(q, /pontos=0/);
+    assert.doesNotMatch(q, /eventos=|rotinas=|remedios=|pontos=/, "1.180.0: sem as chaves do que entra");
     // sem api.reportData: volta sem erro
     const origApi = app.api;
     app.api = {};

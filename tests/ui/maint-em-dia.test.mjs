@@ -34,3 +34,20 @@ describe("Agora › Rotina da casa: a manutenção em dia", () => {
     assert.doesNotMatch(t, /em dia/);
   });
 });
+
+describe("1.180.0: the ring of the Remédios de hoje in the Rotina da casa", () => {
+  const r = (key, summary, extra = {}) => ({ key, cal: "calendar.casa", uid: key, summary, start: "2026-11-11T08:00:00", ...extra });
+  it("«done/total» in the ring, accent while some are open, green with all done, red with a late one", () => {
+    const html = (rs) => {
+      const app = new App([], rs);
+      app._choresHold = true; // the last one just marked: the card stays, all done
+      return render(app._renderHomePanel()).html;
+    };
+    const open = html([r("a", "Varrer a varanda", { done: { by: "Ana" } }), r("b", "Regar as plantas")]);
+    assert.match(open, /class="head-anel" aria-label="1 de 2"><span class="ring2 acc">/);
+    assert.match(open, /<b[^>]*>1\/2<\/b>/);
+    assert.doesNotMatch(open, /<small[^>]*>1 de 2<\/small>/, "no «X de Y» beside the title any more");
+    assert.match(html([r("a", "Varrer a varanda", { done: { by: "Ana" } })]), /<span class="ring2 ok">/);
+    assert.match(html([r("a", "Varrer a varanda", { yesterday: true }), r("b", "Regar as plantas")]), /<span class="ring2 bad">/);
+  });
+});

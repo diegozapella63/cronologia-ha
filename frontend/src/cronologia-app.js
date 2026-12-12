@@ -116,6 +116,10 @@ const JANELA = typeof location !== "undefined" ? janelaDe(location.search) : nul
 if (JANELA && typeof window !== "undefined") historicoNaMemoria(window);
 // the types of the + of this app (the novos of the correria.json)
 const NOVOS_TIPOS = new Set(NOVOS.map((n) => n.tipo));
+/* 1.180.0 (o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro
+   maior, até para ter mais espaço para os botões, isso vale para TODOS os APPS"): as janelas de adicionar e de editar
+   (.sheet.larga, até 1280 px a partir de 1000 px); a ficha, as confirmações, as listas curtas e a Conversa ficam como estão */
+export const JANELAS_LARGAS = new Set(["form", "todo", "pessoa", "demerit", "calendar", "catbulk", "extra", "prize", "import", "rvtodo"]);
 
 const PLATFORMS = {
   local_calendar: { label: "Calendário local", icon: "calendar" },
@@ -661,7 +665,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       e.detail.espera = this.updateComplete;
     });
     // 1.174.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra menor
-    if (window.semCorte) window.semCorte.observar(this.renderRoot, { botoes: ".seg > button, .btn, .pick, .chip" });
+    if (window.semCorte) window.semCorte.observar(this.renderRoot, { botoes: ".seg > button, .btn, .pick, .chip, .model" });
     window.abaNova.ligar(this.renderRoot); // 1.137.0: a tela numa aba nova pelo botão do meio do mouse
     const target = (e) => {
       if (!e.target.closest) return null;
@@ -3215,7 +3219,8 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     // over, the next render broke in _renderMemoBtn and the app stayed in «Abrindo a agenda…")
     this._folhaTem = memoFull !== nothing;
     // Tela cheia (1.90.0): the placar, at the top of the side of the cards (Mais › Recompensas › Na tela cheia da Agora)
-    const placar = this._renderPlacarNow();
+    // (1.180.0: fora do CorrerIA, embaixo do Depois, o compacto, para caber à vista)
+    const placar = this._renderPlacarNow(nothing, !this._embedChat);
     // 1.94.0: the Tela cheia is the panel of the house (painel.js): A seguir and Depois, Tarefas do dia and the placar,
     // the sheet of the MemorIA
     if (this._fullOn()) return this._renderPainel({ head: this._renderHead("Hoje", status), events, memo: memoFull, top: parts.away, placar });
@@ -3847,7 +3852,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
   }
 
   _relQuery() {
-    const f = this._relFiltro || relFiltroInicial(); // 1.179.0: as chaves guardadas no aparelho
+    const f = this._relFiltro || relFiltroInicial();
     const q = new URLSearchParams();
     q.set("periodo", f.periodo || "mes");
     if (f.periodo === "outro") {
@@ -3855,10 +3860,6 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       if (f.fim) q.set("fim", f.fim);
     }
     if (f.cal) q.set("cal", f.cal);
-    if (!f.eventos) q.set("eventos", "0");
-    if (!f.rotinas) q.set("rotinas", "0");
-    if (!f.remedios) q.set("remedios", "0");
-    if (!f.pontos) q.set("pontos", "0");
     const acc = this._accent ? this._accent() : null;
     if (acc && acc.fill) q.set("cor", acc.fill);
     return q.toString();
@@ -4304,7 +4305,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     const style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
     return html`
       ${this._janela ? nothing : html`<div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>`}
-      <div class="sheet ${this._sheet === "chat" ? "sheet-chat" : ""} ${this._sheet === "rvtodo" ? `sheet-rv ${this._rvq && this._rvq.pronto ? "pronto" : ""}` : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) ? "larga" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${this._sheet === "rvtodo" ? `sheet-rv ${this._rvq && this._rvq.pronto ? "pronto" : ""}` : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         ${this._janela ? nothing : html`<div class="grab"></div>`}
         ${body}
       </div>

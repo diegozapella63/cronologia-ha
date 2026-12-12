@@ -62,6 +62,11 @@ export class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
   _cal(id) {
     return this.cals.find((c) => c.id === id) || null;
   }
+  // 1.180.0: o lápis de cada linha de Mais › Rotinas (o mesmo do app)
+  _canEdit(id) {
+    const c = this._cal(id);
+    return !!c && (c.canUpdate || (c.canCreate && c.canDelete));
+  }
   _defaultCal() {
     return this.def;
   }

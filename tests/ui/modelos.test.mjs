@@ -170,7 +170,7 @@ describe("models: Contas a pagar on the Agora", () => {
     const a = new App({ home: { gerencia: GER() }, form: { b: { id: "fat" } }, api });
     a._sheet = "bill";
     const v = a._renderBillSheet();
-    assert.equal(text(v), "Cartão Azul GerencIA · vence hoje R$ 100,00 · 12 compras na fatura Vence hoje Paguei marca todas as compras desta fatura como pagas no GerencIA. Paguei");
+    assert.equal(text(v), "Cartão Azul GerencIA · vence hoje R$ 100,00 · 12 compras na fatura Vence hoje Paguei marca todas as compras desta fatura como pagas no GerencIA. Pagar hoje Pagar amanhã Paguei");
     await click(v, "Paguei");
     assert.deepEqual([api.calls[0], a._sheet], [["payBill", "fat"], null]);
     const paid = new App({ home: { gerencia: GER() }, form: { b: { id: "paga" } }, api });
@@ -181,11 +181,59 @@ describe("models: Contas a pagar on the Agora", () => {
     // gone from the list meanwhile: the one the sheet opened with
     const gone = new App({ home: { gerencia: undefined }, form: { b: { id: "x", c: conta("x", { vencimento: "2026-11-10", categoria: "", tipo: "fatura", itens: 0 }) } } });
     gone._sheet = "bill";
-    assert.equal(text(gone._renderBillSheet()), "Conta x GerencIA · venceu há 8 dias R$ 100,00 · 0 compras na fatura Venceu terça, 10 de novembro Paguei marca todas as compras desta fatura como pagas no GerencIA. Paguei");
+    assert.equal(text(gone._renderBillSheet()), "Conta x GerencIA · venceu há 8 dias R$ 100,00 · 0 compras na fatura Venceu terça, 10 de novembro Paguei marca todas as compras desta fatura como pagas no GerencIA. Pagar hoje Pagar amanhã Paguei");
     const plain = new App({ form: { b: { id: "y", c: conta("y", { vencimento: "2026-11-25" }) } } });
-    assert.match(text(plain._renderBillSheet()), /vence em 7 dias R\$ 100,00 Vence quarta, 25 de novembro Casa Paguei dá baixa no GerencIA, como o Paguei de lá\. Paguei$/);
+    assert.match(text(plain._renderBillSheet()), /vence em 7 dias R\$ 100,00 Vence quarta, 25 de novembro Casa Paguei dá baixa no GerencIA, como o Paguei de lá\. Pagar hoje Pagar amanhã Paguei$/);
     click(gone._renderBillSheet(), "Fechar");
     assert.equal(gone._sheet, null);
+  });
+});
+
+describe("1.180.0: Pagar hoje e Pagar amanhã na conta do GerencIA", () => {
+  it("guarda o dia aqui (o vencimento de lá fica), o mesmo botão tira, com o Desfazer; o dia aparece no cartão", async () => {
+    const a = new App({ home: { gerencia: GER() }, form: { b: { id: "gas" } }, app: { pagar_em: { velha: "2026-11-01", agua: "2026-11-20" } } });
+    a._sheet = "bill";
+    const v = () => a._renderBillSheet();
+    assert.match(render(v()).html, /aria-pressed="false"[^>]*>[\s\S]*Pagar hoje/);
+    await click(v(), "Pagar hoje");
+    assert.deepEqual(a.prefs.at(-1), { pagar_em: { agua: "2026-11-20", gas: "2026-11-18" } }, "o dia que já passou sai junto");
+    assert.equal(a.toasts.at(-1), "Gás: pagar hoje");
+    assert.match(render(v()).html, /pagar-quando on" aria-pressed="true"/);
+    assert.equal(a._billsList().find((b) => b.id === "gas").plan, "2026-11-18");
+    assert.match(text(a._renderBillsPanel()), /Gás R\$\s*100,00 · vence em 7 dias · pagar hoje · Casa/);
+    await click(v(), "Pagar amanhã");
+    assert.equal(a._app_.pagar_em.gas, "2026-11-19");
+    assert.equal(a.toasts.at(-1), "Gás: pagar amanhã");
+    assert.match(text(a._renderBillsPanel()), /vence em 7 dias · pagar amanhã/);
+    // Desfazer: de volta ao Pagar hoje
+    await a.undos.at(-1).run();
+    assert.equal(a._app_.pagar_em.gas, "2026-11-18");
+    // o marcado de novo tira, e o Desfazer põe de volta
+    await click(v(), "Pagar hoje");
+    assert.deepEqual([a._app_.pagar_em.gas, a.toasts.at(-1)], [undefined, "Gás: sem dia para pagar"]);
+    await a.undos.at(-1).run();
+    assert.equal(a._app_.pagar_em.gas, "2026-11-18");
+    // a única que sobrava sai: nenhum dia guardado
+    const so = new App({ home: { gerencia: GER() }, form: { b: { id: "gas" } }, app: { pagar_em: { gas: "2026-11-18" } } });
+    await click(so._renderBillSheet(), "Pagar hoje");
+    assert.deepEqual(so.prefs, [{ pagar_em: null }]);
+    await so.undos[0].run();
+    assert.deepEqual(so.prefs[1], { pagar_em: { gas: "2026-11-18" } });
+    const nada = new App({ home: { gerencia: GER() }, form: { b: { id: "gas" } } });
+    await click(nada._renderBillSheet(), "Pagar amanhã");
+    await nada.undos[0].run();
+    assert.deepEqual(nada.prefs, [{ pagar_em: { gas: "2026-11-19" } }, { pagar_em: null }]);
+  });
+  it("a paga e o dia que já passou não têm o dia; a fatura também tem os dois botões", () => {
+    const a = new App({ home: { gerencia: GER() }, app: { pagar_em: { paga: "2026-11-18", net: "2026-11-10" } } });
+    const lista = a._billsList();
+    assert.equal(lista.find((b) => b.id === "paga").plan, undefined, "paga: sem o dia");
+    assert.equal(lista.find((b) => b.id === "net").plan, undefined, "o dia já passou");
+    assert.equal(a._pagarEm("net"), null);
+  });
+  it("pagarTxt: hoje, amanhã e outro dia", async () => {
+    const { pagarTxt } = await import("../../frontend/src/models.js");
+    assert.deepEqual([pagarTxt(null, NOW), pagarTxt("2026-11-18", NOW), pagarTxt("2026-11-19", NOW), pagarTxt("2026-11-23", NOW)], ["", "pagar hoje", "pagar amanhã", "pagar segunda, 23 de nov"]);
   });
 });
 
@@ -317,13 +365,19 @@ describe("models: Mais › Rotinas", () => {
     assert.equal(a._catalogCount(), 8);
     assert.equal(new App({ home: { catalog: undefined } })._catalogCount(), 0);
     const v = a._renderCatalog();
-    assert.equal(text(v), "Agrupar por Tipo Quem faz Cômodo Frequência 8 cadastros Selecionar Rotina da casa 3 Regar Ana · todo dia · de manhã · +5 Varanda Varrer volta 3 dias depois de feita · 19:00 · atrasada há 2 dias Lavar o carro uma vez · próxima sexta, 20 de nov Nova rotina Remédios 2 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia Vitamina Rex · toda semana (seg) Novo remédio Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador Nova manutenção Contas a pagar 2 Condomínio R$ 450,00 · todo mês · vence amanhã Seguro uma vez · venceu há 8 dias Nova conta");
+    assert.equal(text(v), "Agrupar por Tipo Quem faz Cômodo Frequência 8 cadastros Selecionar Rotina da casa 3 Regar Ana · todo dia · de manhã · +5 Varanda Varrer volta 3 dias depois de feita · 19:00 · atrasada há 2 dias Lavar o carro uma vez · próxima sexta, 20 de nov Remédios 2 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia Vitamina Rex · toda semana (seg) Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador Contas a pagar 2 Condomínio R$ 450,00 · todo mês · vence amanhã Seguro uma vez · venceu há 8 dias", "1.180.0: sem os + Nova no fim de cada cartão");
     click(v, /^Varrer/);
     assert.equal(a.opened[0].summary, "Varrer");
-    click(v, "Nova conta");
+    // 1.180.0: o lápis no fim de cada linha abre o Editar direto (sem ele no Selecionar e num calendário que não muda)
+    const lapis = render(v).html.match(/aria-label="Editar [^"]+"/g) || [];
+    assert.ok(lapis.length >= 1 && lapis.includes('aria-label="Editar Regar"'), lapis.join());
+    click(v, "Editar Regar");
+    assert.equal(a.opened.at(-1)[0], "evento");
+    assert.equal(a.opened.at(-1)[1].ev.summary, "Regar");
+    a._openKindForm({ kind: "conta" });
     assert.deepEqual([a._sheet, a._form.kind, a._form.dest], ["form", "conta", "gerencia"]);
     const late = cat("rotina", "Ontem", { late: 1, next: "2026-11-17" });
-    assert.match(text(new App({ home: { catalog: [late, cat("remedio", "Sem aviso", { alert: false })] } })._renderCatalog()), /Ontem uma vez · atrasada ontem Nova rotina Remédios 1 Sem aviso uma vez · sem aviso Novo remédio Manutenção da casa Nenhuma manutenção cadastrada\. Nova manutenção Contas a pagar Nenhuma conta cadastrada aqui\. Nova conta$/);
+    assert.match(text(new App({ home: { catalog: [late, cat("remedio", "Sem aviso", { alert: false })] } })._renderCatalog()), /Ontem uma vez · atrasada ontem Remédios 1 Sem aviso uma vez · sem aviso Manutenção da casa Nenhuma manutenção cadastrada\. Contas a pagar Nenhuma conta cadastrada aqui\.$/);
   });
 
   it("the search by the name, who, the dose or the place; nothing found says so; the X clears", () => {
@@ -342,8 +396,8 @@ describe("models: Mais › Rotinas", () => {
     globalThis.localStorage = { getItem: () => null, setItem() {} };
     const a = new App({ home: { catalog: [...catalog(), cat("rotina", "Depois das férias", { next: "2026-11-30" })], score: SCORE }, away: { from: "2026-11-17", to: "2026-11-22" } });
     const t = text(a._renderCatalog());
-    assert.match(t, /^Agrupar por Tipo Quem faz Cômodo Frequência 9 cadastros Selecionar Rotina da casa 4 Depois das férias uma vez · próxima segunda, 30 de nov Pausadas \(3\) Nova rotina Remédios 2 Losartana/);
-    assert.match(t, /Manutenção da casa 1 Pausadas \(1\) Nova manutenção Contas a pagar 2 Condomínio/);
+    assert.match(t, /^Agrupar por Tipo Quem faz Cômodo Frequência 9 cadastros Selecionar Rotina da casa 4 Depois das férias uma vez · próxima segunda, 30 de nov Pausadas \(3\) Remédios 2 Losartana/);
+    assert.match(t, /Manutenção da casa 1 Pausadas \(1\) Contas a pagar 2 Condomínio/);
   });
 
   it("1.116.0: Agrupar por Quem faz, Cômodo e Frequência; as pausadas no fim; o título fecha o bloco; o aparelho lembra", () => {
@@ -367,11 +421,12 @@ describe("models: Mais › Rotinas", () => {
     const f = new App({ home: { catalog: catalog(), score: SCORE }, away: { from: "2026-11-17", to: "2026-11-22" } });
     // agrupado por outra coisa: sem os Nova… (1.133.1)
     assert.match(text(f._renderCatalog()), /Pausadas \(\d+\)$/);
-    // 1.160.1 (o dono: "aparece todos os 'novos' mas não o 'Nova Rotina'"): em Tipo, a Nova rotina no fim das rotinas, como as outras
+    // 1.180.0 (o dono: "da aba rotinas, tirar esses + novo, o adicionar lá de cima já tem isso"): em Tipo também, nenhum
+    // + Nova no fim de um cartão (era a 1.160.1); o + daqui abre a Nova rotina, com o Tipo para trocar
     kept["cronologia-rotinas-agrupar"] = '"tipo"';
     const tp = new App({ home: { catalog: catalog(), score: SCORE } });
-    assert.match(text(tp._renderCatalog()), /Rotina da casa \d+ .* Nova rotina Remédios .* Novo remédio Manutenção da casa .* Nova manutenção/);
-    click(tp._renderCatalog(), "Nova rotina");
+    assert.doesNotMatch(text(tp._renderCatalog()), /Nova rotina|Novo remédio|Nova manutenção|Nova conta/);
+    tp._openKindForm({ kind: "rotina" });
     assert.equal(tp._sheet, "form");
     assert.equal(tp._form.kind, "rotina");
     // uma escolha que não vale mais volta ao Tipo
@@ -571,6 +626,34 @@ describe("models: the sheet of an event of a model", () => {
     assert.deepEqual(got.at(-1).slice(0, 2), ["calendar.casa|u-pano|2026-11-25", "rotina"]);
     assert.equal(text(prox("2026-11-18")._renderKindFacts(far)), "", "não é a próxima vez: nada");
     assert.equal(text(new App({ home: { catalog: [{ cal: "calendar.casa", uid: "u-pano", kind: "manutencao", next: "2026-11-25" }] } })._renderKindFacts(far)), "");
+  });
+
+  // 1.180.0 (o dono: "quando é uma atividade futura, ter o botão ao lado do pular: Agendar para hoje, algo assim, para
+  // indicar que eu vou fazer hoje")
+  it("a routine of another day: Fazer hoje beside Pular; in one the calendar repeats, only this time", async () => {
+    const got = [];
+    const a = new App({ home: { score: SCORE } });
+    a._toTomorrow = (e, hoje) => got.push([hoje ? "hoje" : "amanhã", e.summary, e.rid]);
+    const amanha = ROT({ start: "2026-11-19", end: "2026-11-20" });
+    const v = a._renderKindFacts(amanha);
+    assert.match(text(v), /Feito · \+20 Pular Fazer hoje$/);
+    assert.doesNotMatch(text(v), /Amanhã$/, "no Amanhã: it is already tomorrow");
+    click(v, "Fazer hoje");
+    const rep = ROT({ start: "2026-11-19", end: "2026-11-20", rrule: "FREQ=DAILY;INTERVAL=3", recurrence_id: "20261119", description: "#rotina\nPontos: 5" });
+    click(a._renderKindFacts(rep), "Fazer hoje");
+    assert.deepEqual(got, [["hoje", "Passar pano", null], ["hoje", "Passar pano", "20261119"]]);
+    // today, done or a whole series (no rid): no Fazer hoje
+    assert.doesNotMatch(text(a._renderKindFacts(ROT())), /Fazer hoje/);
+    assert.doesNotMatch(text(a._renderKindFacts(ROT({ ...rep, recurrence_id: undefined, rrule: "FREQ=DAILY;INTERVAL=3" }))), /Fazer hoje/);
+    const feita = new App({ home: { score: SCORE, checks: { "calendar.casa|u-pano|2026-11-19": { at: isoLocal(at(2026, 11, 18, 9)), by: "Ana" } } } });
+    assert.doesNotMatch(text(feita._renderKindFacts(amanha)), /Fazer hoje/);
+    // the call: the rid only for this time of one the calendar repeats
+    const api = fakeApi({ toTomorrow: { undo: false } });
+    const b = new App({ api });
+    await b._toTomorrow(rep, true);
+    await b._toTomorrow(amanha, true);
+    assert.deepEqual(api.calls, [["toTomorrow", "calendar.casa", "u-pano", true, "20261119"], ["toTomorrow", "calendar.casa", "u-pano", true]]);
+    assert.deepEqual([b.toasts.at(-1), b.undos.at(-1)], ["Passar pano: fica para hoje", null]);
   });
 
   it("done, skipped or done in part: how it is, with Desfazer", async () => {

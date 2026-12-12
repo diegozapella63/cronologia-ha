@@ -462,7 +462,7 @@ describe("Recompensas: Para pontuar hoje", () => {
     const a = new App({ home: home() });
     const t = text(a._renderToScore());
     // 1.166.0 (o dono: "organiza primeiro os vencidos"): os vencidos em cima, depois o resto
-    assert.match(t, /^Para pontuar hoje 2 de 6 25% 50% 75% Tudo Atrasada atrasada · Casa · ResolvIA \+5 Limpar a calha venceu há 3 dias · manutenção \+8 Passar pano /);
+    assert.match(t, /^Para pontuar hoje 2\/6 25% 50% 75% Tudo Atrasada atrasada · Casa · ResolvIA \+5 Limpar a calha venceu há 3 dias · manutenção \+8 Passar pano /);
     assert.match(t, /Passar pano hoje \+20 Levar o lixo hoje · Casa · ResolvIA \+5 Um dia sem prazo · Casa · ResolvIA \+5/);
     assert.match(t, /Trocar o filtro é hoje · manutenção \+15 Revisar o carro em 4 dias · manutenção \+30/);
     // 1.166.0 (o dono: "pode tirar o tarefas com pontos, o + lá no top ja faz isto"): só os Pontos avulsos embaixo
@@ -543,7 +543,7 @@ describe("Recompensas: Para pontuar hoje", () => {
 
   it("all scored today; nothing with points (and where to give them); on vacation, paused", () => {
     const done = new App({ home: { routines: [pano({ done: { by: "Ana", at: NOW.toISOString() } })] } });
-    assert.match(text(done._renderToScore()), /^Para pontuar hoje 1 de 1 Tudo pontuado hoje\. Concluídas hoje \(1\)/);
+    assert.match(text(done._renderToScore()), /^Para pontuar hoje 1\/1 Tudo pontuado hoje\. Concluídas hoje \(1\)/);
     assert.equal(text(new App()._renderToScore()), "Para pontuar hoje Nenhuma tarefa com pontos hoje. Dê pontos às tarefas em Adicionar › Rotina ou Manutenção. Pontos avulsos");
     assert.match(text(new App({ app: { resolvia_on: true } })._renderToScore()), /ou Manutenção, ou a uma tarefa no ResolvIA\./);
     const away = new App({ home: home(), away: { from: "2026-11-17", to: "2026-11-20" } });

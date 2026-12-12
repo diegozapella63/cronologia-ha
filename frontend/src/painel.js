@@ -10,7 +10,7 @@ import { ICONS } from "./icons.js";
 import { PERIODS, periodInfo, periodOfHour, periodPassed, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { atSameStart } from "./events.js";
 import { PALETTE, colorById, colorVars, plural, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort, WEEKDAYS_SHORT } from "./util.js";
-import { routineSub, partLeft, placeText } from "./models.js";
+import { routineSub, partLeft, placeText, pagarTxt } from "./models.js";
 import { TODO_COLOR } from "./tasks.js";
 import { memoKey } from "./memoria-card.js";
 
@@ -20,7 +20,7 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
 const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
 const LONG = 12 * 3600000;
-const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench", conta: "receipt", anotacao: "notebook-pen" };
+const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench", conta: "receipt", anotacao: "notebook-pen", demerito: "thumbs-down" };
 
 /**
  * 1.135.0: the sizes of the Tela cheia set by the dividers, on this device: {three: [fr, fr, fr], two: [fr, fr], esquerda:
@@ -101,7 +101,10 @@ export function quandoBusca(x, now) {
  * shows and what is to come: the appointments (A seguir, Depois and the next days, the next one of each: a weekly one
  * once), and what buscaTarefas finds (rotinas, remédios, manutenções, contas, the tasks of the ResolvIA), plus the bills
  * of the GerencIA not paid and (the owner: "pode considerar do memoria") the sheets of the MemorIA this app already has
- * (their title, block and text). ix: {catalog, todos, events, gerencia, memo: the trechos}. Grouped by kind, in
+ * (their title, block and text). 1.180.0 (o dono: "na tela cheia do cronologia o procurar não mostra deméritos, deveria
+ * mostrar também os deméritos"): and the deméritos of Pontos e deméritos (ix.demeritos: [{id, title, points}], only with
+ * the scoreboard on and out of the vacation, as their card), by the name. ix: {catalog, todos, events, gerencia, memo:
+ * the trechos, demeritos}. Grouped by kind, in
  * BUSCA_GRUPOS order, the nearest first, up to porGrupo in each: {grupos: [{kind, nome, lista, total}], total}, or null
  * (less than 2 letters).
  */
@@ -113,6 +116,7 @@ export const BUSCA_GRUPOS = [
   ["conta", "Contas"],
   ["tarefa", "Tarefas"],
   ["anotacao", "Anotações"],
+  ["demerito", "Deméritos"],
 ];
 export const BUSCA_POR_GRUPO = 5;
 /** How far ahead the search of the top looks for appointments (days). */
@@ -148,6 +152,10 @@ export function buscaPainel(ix, q, now = new Date(), porGrupo = BUSCA_POR_GRUPO)
     const linha = String(t.texto || "").split("\n").map(semMarcas).find((l) => l && foldText(l).includes(f) && foldText(l) !== foldText(nome)) || "";
     out.push({ kind: "anotacao", ref: { summary: nome, key: `memo|${t.bloco_id}|${t.inicio}|${t.amanha ? 1 : 0}`, bloco: t.bloco || "", linha, cor: t.cor, trecho: t }, when: ymd(t.amanha ? addDays(today, 1) : today), time: String(t.inicio || ""), agora: !!t.agora });
   }
+  for (const d of (ix && ix.demeritos) || []) {
+    if (!d || !d.id || !foldText(d.title).includes(f)) continue;
+    out.push({ kind: "demerito", ref: { summary: String(d.title), key: `demerito|${d.id}`, points: Number(d.points) || 0, d }, when: "", time: "" });
+  }
   const ordem = (a, b) => Number(!!b.agora) - Number(!!a.agora) || (a.when || "9999").localeCompare(b.when || "9999") || a.time.localeCompare(b.time) || String(a.ref.summary).localeCompare(String(b.ref.summary), "pt-BR");
   const grupos = BUSCA_GRUPOS.map(([kind, nome]) => {
     const todos = out.filter((x) => x.kind === kind).sort(ordem);
@@ -166,6 +174,8 @@ const semMarcas = (l) =>
 
 /** When a found one of the top is: an appointment going on now says until when; the rest, as quandoBusca. */
 export function quandoPainel(x, now) {
+  // a demérito has no day: what it takes
+  if (x.kind === "demerito") return `−${x.ref.points}`;
   // a sheet of the MemorIA: the one of now (until when it holds), or the time it starts, today or tomorrow
   if (x.kind === "anotacao") {
     const t = x.ref.trecho || {};
@@ -264,7 +274,9 @@ export function painelPlan({ events = [], meds = [], routines = [], maint = [], 
   // the late ones with a time first, the oldest first; then the others as they came
   late.sort((a, b) => (a.at ? 0 : 1) - (b.at ? 0 : 1) || (a.at && b.at ? a.at - b.at : 0));
   const next = atSameStart(timed, (x) => x.at);
-  const contas = bills.filter((b) => !b.paid && (b.overdue || dayDiff(fromYmd(b.due), today) <= 3));
+  // 1.180.0: a conta com o dia em que vou pagar (o Hoje e o Amanhã da ficha) aparece nesse dia, não antes
+  const hojeYmd = ymd(today);
+  const contas = bills.filter((b) => !b.paid && (b.plan ? b.plan <= hojeYmd : b.overdue || dayDiff(fromYmd(b.due), today) <= 3));
   return { current, next, later: timed.slice(next.length), soon: soon.slice(0, 3), late, groups, contas, allDay };
 }
 
@@ -683,7 +695,10 @@ export const PainelMixin = (Base) =>
      */
     _pnBloco(bloco, placar) {
       const meio = bloco === "meio";
-      if (!this._embedChat || this._blocos === undefined) return meio ? placar : this._embedChat ? this._pnLista(this._quadro, "esquerda") : nothing;
+      // 1.180.0 (o dono: "como o tela cheia do cronologia é fixo (né?) o placar pode ficar na parte de baixo do 'depois'
+      // para ter espaço nas tarefas do dia"): a Tela cheia daqui, o placar embaixo do Depois, à esquerda
+      if (!this._embedChat) return meio ? nothing : placar;
+      if (this._blocos === undefined) return meio ? placar : this._pnLista(this._quadro, "esquerda");
       if (this._blocos === null) return meio ? placar : nothing;
       const q = this._blocos[bloco];
       if (!q) return nothing;
@@ -983,7 +998,7 @@ export const PainelMixin = (Base) =>
             if (!e.currentTarget.contains(e.relatedTarget)) this._pnBuscaAberta = false;
           }}>
           ${icon("search")}
-          <input id="pn-busca-q" type="search" .value=${q} placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar na tela: compromissos, rotinas, remédios, contas, tarefas e anotações"
+          <input id="pn-busca-q" type="search" .value=${q} placeholder="Procurar" autocomplete="off" enterkeyhint="search" aria-label="Procurar na tela: compromissos, rotinas, remédios, contas, tarefas, anotações e deméritos"
             aria-expanded=${aberta ? "true" : "false"} aria-controls="pn-achados"
             @input=${(e) => {
               this._pnBusca = e.target.value;
@@ -1030,7 +1045,9 @@ export const PainelMixin = (Base) =>
       // the appointments: from today to BUSCA_DIAS ahead (the window loads once, like the Lista of the Calendário)
       const events = this._events(today, addDays(today, BUSCA_DIAS));
       const memo = this._memoTem && this._memoTem() ? this._memo.trechos : [];
-      const r = buscaPainel({ catalog: ix.catalog, todos: this._todos(), events, gerencia: ix.gerencia, memo }, this._pnBusca, now);
+      // 1.180.0: the deméritos, as their card in the Agora (the scoreboard on, out of the vacation)
+      const demeritos = this._scoreOn() && !(this._awayNow && this._awayNow()) ? this._demerits() : [];
+      const r = buscaPainel({ catalog: ix.catalog, todos: this._todos(), events, gerencia: ix.gerencia, memo, demeritos }, this._pnBusca, now);
       const keep = (e) => e.preventDefault(); // the field keeps the focus (the list stays) until the tap opens the sheet
       const line = (x) => {
         const it = x.ref;
@@ -1041,19 +1058,31 @@ export const PainelMixin = (Base) =>
           : x.kind === "conta" ? [it.value != null ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(it.value) : "", x.gerencia ? "GerencIA" : cal && calLabel(this, cal)]
           : x.kind === "manutencao" ? [placeText(it)]
           : x.kind === "anotacao" ? [it.bloco !== it.summary ? it.bloco : "", it.linha]
+          : x.kind === "demerito" ? ["Tira pontos"]
           : [it.who, x.kind === "remedio" && it.dose ? `Dose: ${it.dose}` : ""];
         const open = () => {
           this._pnBuscaAberta = false;
           if (x.kind === "evento") return this._openEvent(it);
           if (x.kind === "tarefa") return this._abrirTarefa(it.key);
           if (x.kind === "anotacao") return this._pnAbreFolha(it.trecho);
+          // 1.180.0: a demérito asks who it was (the same as the buttons of its card), and takes the points
+          if (x.kind === "demerito")
+            return this._openSheet("who", {
+              points: it.points,
+              title: it.summary,
+              demerito: true,
+              run: async (p) => {
+                if (this._sheet === "who") await this._closeSheet();
+                return this._markDemerit(it.d, p);
+              },
+            });
           if (x.gerencia) {
             const c = x.gerencia;
             return this._openSheet("bill", { b: { id: c.id, source: "gerencia", title: c.descricao, value: c.valor, due: c.vencimento, paid: !!c.pago, overdue: !!c.atrasada, sub: c.categoria || "", c } });
           }
           return this._openIndexItem(it);
         };
-        const cor = x.gerencia ? colorById("ouro") : x.kind === "anotacao" ? this._memoColor(it.cor) : this._pnColor(x);
+        const cor = x.gerencia ? colorById("ouro") : x.kind === "anotacao" ? this._memoColor(it.cor) : x.kind === "demerito" ? colorById("vermelho") : this._pnColor(x);
         return html`<button type="button" class="pn-ach ${x.late ? "late" : ""} ${x.agora ? "agora" : ""}" role="option" style=${colorVars(cor, this._dark)} @pointerdown=${keep} @click=${open}>
           <span class="pn-ic" aria-hidden="true">${icon(KIND_IC[x.kind] || "calendar")}</span>
           <span class="pn-ach-tx"><b>${it.summary}</b>${onde.filter(Boolean).length ? html`<small>${onde.filter(Boolean).join(" · ")}</small>` : nothing}</span>
@@ -1061,7 +1090,7 @@ export const PainelMixin = (Base) =>
         </button>`;
       };
       const corpo = !r
-        ? html`<p class="pn-ach-dica">Escreva mais uma letra: acha compromissos, rotinas, remédios, contas, tarefas e anotações, também dos próximos dias.</p>`
+        ? html`<p class="pn-ach-dica">Escreva mais uma letra: acha compromissos, rotinas, remédios, contas, tarefas, anotações e deméritos, também dos próximos dias.</p>`
         : !r.grupos.length
           ? html`<p class="pn-ach-dica">Nada com «${this._pnBusca.trim()}» na tela nem nos próximos dias.</p>`
           : r.grupos.map(
@@ -1161,7 +1190,7 @@ export const PainelMixin = (Base) =>
       const money = b.value != null ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(b.value) : "";
       return html`<div class="pn-line conta ${b.overdue ? "late" : ""}" style=${colorVars(colorById("ouro"), this._dark)}>
         <span class="pn-ic pn-due ${days <= 0 ? "today" : ""}" aria-hidden="true"><b>${d.getDate()}</b></span>
-        <button class="pn-tx" @click=${() => (b.source === "gerencia" ? this._openSheet("bill", { b }) : this._openIndexItem(b.item))}><b>${b.title}${money ? ` · ${money}` : ""}</b><small>${[when, b.source === "gerencia" ? "GerencIA" : b.sub].filter(Boolean).join(" · ")}</small></button>
+        <button class="pn-tx" @click=${() => (b.source === "gerencia" ? this._openSheet("bill", { b }) : this._openIndexItem(b.item))}><b>${b.title}${money ? ` · ${money}` : ""}</b><small>${[when, pagarTxt(b.plan, now), b.source === "gerencia" ? "GerencIA" : b.sub].filter(Boolean).join(" · ")}</small></button>
         <button class="dose-btn ${b.overdue ? "atrasado" : days === 0 ? "agora" : ""}" ?disabled=${b.busy} @click=${() => this._pay(b)}>${icon("check")}Paguei</button>
       </div>`;
     }
@@ -2657,8 +2686,10 @@ export const painelStyles = css`
       grid-template-columns: minmax(0, var(--pn-c1, 1.15fr)) 28px minmax(0, var(--pn-c2, 1fr));
       gap: 0;
     }
+    /* 1.180.0 (o dono: "o tela cheia de dentro do cronologia parece que não fica na largura total do monitor"): sem o
+       limite de 1880 px, a largura toda */
     :host([full]) .page.painel {
-      max-width: 1880px;
+      max-width: none;
       padding-top: 12px;
     }
     /* A seguir and the placar always in view: the lists (Depois, Tarefas do dia) go down inside their cards */
@@ -2682,9 +2713,21 @@ export const painelStyles = css`
       padding-right: 6px;
     }
     /* the Quadro always at the bottom of its column, whole (Depois gives the room) */
-    .painel .pn-col > .panel.pn-quadro {
+    .painel .pn-col > .panel.pn-quadro,
+    .painel .pn-col.pn-time > #placar-agora {
       margin-top: auto;
       flex: none; /* 1.124.0: whole, also in the middle column (the Tarefas do dia give the room) */
+    }
+    /* 1.180.0: o placar embaixo do Depois sempre à vista: o Depois cede o lugar (até só o título) */
+    .painel .pn-col.pn-time:has(> #placar-agora) > .panel.pn-later {
+      min-height: 64px;
+    }
+    /* (e, numa tela mais baixa, o Acontecendo agora também rola dentro dele) */
+    .painel .pn-col.pn-time:has(> #placar-agora) > .pn-now {
+      flex: 0 1 auto;
+      min-height: 120px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .painel .pn-col > .panel:last-child,
     .painel .pn-col > .hero-ev:last-child,

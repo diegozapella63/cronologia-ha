@@ -1154,19 +1154,41 @@ export class Home {
    * Not done: no points, nothing in its history. Desfazer: maintUndo. One repeated by the calendar has the next one
    * already there: Pular.
    */
-  async toTomorrow(cal, uid, hoje = false) {
-    const raw = this.findRaw(cal, uid);
+  async toTomorrow(cal, uid, hoje = false, rid = null) {
+    // rid (1.180.0): this time of one the calendar repeats (its recurrence_id), for Fazer hoje
+    const t = this.tracked.get(cal);
+    const raw = rid ? t && t.events.find((e) => e.uid === uid && e.recurrence_id === rid) : this.findRaw(cal, uid);
     if (!raw) throw coded("not_found", "Não achei esse compromisso no calendário");
     const k = parseKind(raw.description);
     if (!k || !["rotina", "manutencao"].includes(k.kind)) throw coded("invalid_format", "Só uma rotina ou uma manutenção fica para amanhã");
-    if (raw.rrule) throw coded("not_supported", "Esse se repete na agenda: use Pular");
-    // Hoje (1.122.0): a late one comes to today, to be done today (not done, no points, as Amanhã)
+    if (raw.rrule && !(hoje && rid)) throw coded("not_supported", "Esse se repete na agenda: use Pular");
+    // Hoje (1.122.0): a late one comes to today, to be done today (not done, no points, as Amanhã); 1.180.0 (o dono:
+    // "quando é uma atividade futura, ter o botão ao lado do pular: Agendar para hoje… para indicar que eu vou fazer hoje"):
+    // a future one too (Fazer hoje); only one of today stays where it is
     const now = new Date();
-    if (hoje && String(raw.start).slice(0, 10) >= ymd(now)) throw coded("not_supported", "Só o que está atrasado vem para hoje");
+    if (hoje && String(raw.start).slice(0, 10) === ymd(now)) throw coded("not_supported", "Já é para hoje");
     const event = toTomorrow(raw, now, hoje ? 0 : 1);
-    const undo = await this.moveEvent(cal, raw, event);
+    const undo = rid ? await this.moveOccurrence(cal, raw, event, rid) : await this.moveEvent(cal, raw, event);
     this.log.info(`Para ${hoje ? "hoje" : "amanhã"}: ${raw.summary}`);
     return { moved: true, next: event.start.slice(0, 10), undo };
+  }
+
+  /**
+   * 1.180.0: this time of one the calendar repeats goes to another day; the series stays as it was (the occurrence keeps
+   * its recurrence_id, so done and the points count for it). A calendar that can't change events (Google): this time is
+   * deleted and a single one is created on the day. No Desfazer (maintUndo puts back a whole event).
+   */
+  async moveOccurrence(cal, raw, event, rid) {
+    this.lastMove = Date.now();
+    const feat = this.features(cal);
+    if (feat & F.UPDATE) await this.ha.send({ type: "calendar/event/update", entity_id: cal, uid: raw.uid, recurrence_id: rid, event: toHAEvent(event) });
+    else if (feat & F.CREATE && feat & F.DELETE) {
+      await this.ha.send({ type: "calendar/event/delete", entity_id: cal, uid: raw.uid, recurrence_id: rid });
+      await this.ha.send({ type: "calendar/event/create", entity_id: cal, event: toHAEvent(event) });
+    } else throw coded("not_supported", "Esse calendário não deixa mudar eventos");
+    this.refreshCalendar(cal);
+    this.changed();
+    return false;
   }
 
   /** The event on its new date (updated, with Desfazer for 30 min; or recreated, without). Returns whether it can be undone. */

@@ -489,6 +489,23 @@ describe("todos: the names of the lists as the ResolvIA shows them (1.159.0)", (
     assert.deepEqual(cleanListas([{ id: "todo.a", nome: " A ", cor: "red" }, { id: "todo.a", nome: "B" }, { id: "x", nome: "C" }, { id: "todo.d", nome: "" }, null, { id: "todo.e", nome: "E", cor: "#00ff00" }]), { "todo.a": { nome: "A" }, "todo.e": { nome: "E", cor: "#00ff00" } });
     assert.deepEqual(cleanListas("x"), {});
   });
+  // 1.180.0 (o dono: "as listas inativas no resolvia continuam aparecendo no cronologia para adicionar, não faz sentido")
+  it("a list unmarked in the ResolvIA (inativas) is left out: not its tasks, nor to add one there", () => {
+    const { t, ha } = make({ app: appFile({ listas: [{ id: "todo.compras", nome: "Compras" }], inativas: ["todo.casa", "x.nao"] }) });
+    t.setState("todo.casa", state("casa"));
+    t.setState("todo.compras", state("compras"));
+    ha.subs[0].onEvent({ items: [{ uid: "t1", summary: "Passar pano na casa", status: "needs_action", due: "2026-11-02" }] });
+    const ix = t.index(NOW, [], { undated: true });
+    assert.deepEqual(ix.lists.map((l) => l.id), ["todo.compras"]);
+    assert.ok(!ix.items.some((i) => i.list === "todo.casa"), "nor its tasks");
+    assert.deepEqual(t.app(NOW).inativas, ["todo.casa"], "only todo ids");
+  });
+  it("an older ResolvIA (no inativas): every list, as before", () => {
+    const { t } = make({ app: appFile({ listas: [{ id: "todo.compras", nome: "Compras" }] }) });
+    t.setState("todo.casa", state("casa"));
+    assert.deepEqual(t.index(NOW).lists.map((l) => l.id), ["todo.casa"]);
+    assert.deepEqual(t.app(NOW).inativas, []);
+  });
 });
 
 describe("todos: Casa ou Bens (1.76.0)", () => {

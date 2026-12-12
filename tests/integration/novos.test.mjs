@@ -77,7 +77,7 @@ describe("1.151.0: the tela and the novos of the correria.json", () => {
     assert.equal(r1.status, 200);
     const j1 = await r1.json();
     assert.ok(j1 && j1.resumo && typeof j1.resumo.total === "number");
-    const r2 = await fetch(`${stack.url}/api/relatorio?periodo=outro&inicio=2026-12-01&fim=2026-12-08&cal=calendar.nao_ha&eventos=0&rotinas=0&remedios=0&pontos=0`);
+    const r2 = await fetch(`${stack.url}/api/relatorio?periodo=outro&inicio=2026-12-01&fim=2026-12-08&cal=calendar.nao_ha`);
     assert.equal(r2.status, 200);
     const p1 = await fetch(`${stack.url}/api/relatorio.pdf?periodo=30d&cor=%2362B5FF`);
     assert.equal(p1.status, 200);

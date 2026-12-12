@@ -157,7 +157,7 @@ describe("1.149.0: buscaPainel and quandoPainel", () => {
     assert.equal(buscaPainel(null, "troca", now).total, 0);
   });
   it("everything of the screen and what is to come, by kind, in the order of BUSCA_GRUPOS", () => {
-    assert.deepEqual(BUSCA_GRUPOS.map(([, n]) => n), ["Compromissos", "Remédios", "Rotinas", "Manutenções", "Contas", "Tarefas", "Anotações"]);
+    assert.deepEqual(BUSCA_GRUPOS.map(([, n]) => n), ["Compromissos", "Remédios", "Rotinas", "Manutenções", "Contas", "Tarefas", "Anotações", "Deméritos"]);
     const r = buscaPainel(ix, "TROCA", now);
     assert.deepEqual(r.grupos.map((g) => g.nome), ["Compromissos", "Rotinas", "Manutenções", "Contas", "Tarefas", "Anotações"]);
     const of = (k) => r.grupos.find((g) => g.kind === k).lista;
@@ -245,6 +245,10 @@ describe("painelPlan", () => {
     assert.deepEqual(names(p.groups.dia), ["Probiótico", "Camas", "Ração da Luna", "Filtro do ar"]);
     assert.deepEqual(p.contas.map((b) => b.title), ["Conta de luz", "Internet"]);
   });
+  it("1.180.0: a bill with the day I will pay shows on that day, not before", () => {
+    const bills = [bill("Conta de luz", "2026-11-17", { plan: "2026-11-19" }), bill("Aluguel", "2026-11-25", { plan: "2026-11-17" }), bill("Gás", "2026-11-30")];
+    assert.deepEqual(painelPlan({ bills, now: NOW }).contas.map((b) => b.title), ["Aluguel"]);
+  });
   it("nothing: nothing anywhere", () => {
     const p = painelPlan({ now: NOW });
     assert.deepEqual([p.next, p.later, p.current, p.late, p.contas], [[], [], [], [], []]);
@@ -323,11 +327,13 @@ describe("the panel on the screen", () => {
     assert.ok(i("Amanhã cedo") < i("Revisão do carro"));
     assert.match(t, /O dia todo[\s\S]*Viagem/);
   });
-  it("Tarefas do dia by when, the bills last, then the placar; the sheet on the right", () => {
+  it("Tarefas do dia by when, the bills last; 1.180.0: the placar under Depois, on the left; the sheet on the right", () => {
     const h = render(view()).html;
     const t = text(view());
     const i = (s) => t.indexOf(s);
-    assert.ok(i("Tarefas do dia") < i("Atrasadas") && i("Atrasadas") < i("Tarde") && i("Tarde") < i("Noite") && i("Noite") < i("Qualquer hora") && i("Qualquer hora") < i("Contas a pagar") && i("Contas a pagar") < i("Placar"));
+    assert.ok(i("Tarefas do dia") < i("Atrasadas") && i("Atrasadas") < i("Tarde") && i("Tarde") < i("Noite") && i("Noite") < i("Qualquer hora") && i("Qualquer hora") < i("Contas a pagar"));
+    assert.ok(i("Depois") < i("Placar") && i("Placar") < i("Tarefas do dia"), "the placar at the bottom of the left column");
+    assert.ok(h.indexOf("placar-agora") < h.indexOf("pn-col pn-day") && h.indexOf("pn-split-h") < h.indexOf("placar-agora"), "after the divider of the left column");
     assert.match(t, /até 18:00 · faltam 40 min/);
     assert.match(t, /Conta de luz · R\$\s*245,90/);
     assert.match(t, /GerencIA/);
@@ -345,7 +351,7 @@ describe("the panel on the screen", () => {
     let campo = render(app._pnBuscaCampo()).html;
     assert.match(campo, /<form class="pn-busca\s+" role="search"/);
     assert.match(campo, /id="pn-busca-q" type="search"[^>]*placeholder="Procurar"/);
-    assert.match(campo, /aria-label="Procurar na tela: compromissos, rotinas, remédios, contas, tarefas e anotações"/);
+    assert.match(campo, /aria-label="Procurar na tela: compromissos, rotinas, remédios, contas, tarefas, anotações e deméritos"/);
     assert.doesNotMatch(campo, /pn-busca-x|class="pn-achados"/);
     app._pnBusca = "h";
     campo = render(app._pnBuscaCampo()).html;
@@ -413,7 +419,7 @@ describe("the panel on the screen", () => {
   });
   it("1.149.0: the field: writing opens the list, the X and the Esc clear it, leaving the field closes it", () => {
     const app = new App();
-    const ROTULO = "Procurar na tela: compromissos, rotinas, remédios, contas, tarefas e anotações";
+    const ROTULO = "Procurar na tela: compromissos, rotinas, remédios, contas, tarefas, anotações e deméritos";
     fire(app._pnBuscaCampo(), ROTULO, "input", { target: { value: "tre" } });
     assert.deepEqual([app._pnBusca, app._pnBuscaAberta], ["tre", true]);
     const form = controls(app._pnBuscaCampo()).find((c) => c.tag === "form");
@@ -877,5 +883,50 @@ describe("the panel: every button of the lines", () => {
     assert.ok(feito("_pay").length >= 2, "Paguei on the bills of today and late");
     assert.ok(["Plantão", "Treino", "Dentista", "Reunião da escola", "Viagem"].every((e) => feito("_openEvent").includes(e)), "the text of each appointment opens it");
     assert.ok(feito("_openSheet").includes("todo") && feito("_openSheet").includes("bill"), "the text of a task and of a bill of the GerencIA open them");
+  });
+});
+
+describe("1.180.0: the deméritos in the Procurar of the Tela cheia", () => {
+  const DM = [{ id: "d1", title: "Deixar a toalha molhada na cama", points: 3 }, { id: "d2", title: "Não guardar o tênis", points: 2 }];
+  it("buscaPainel: by the name, after the Anotações, with what it takes", () => {
+    const now = new Date(2026, 10, 28, 19, 0);
+    const r = buscaPainel({ demeritos: [...DM, null, { title: "Sem id toalha" }] }, "TOALHA", now);
+    assert.deepEqual(r.grupos.map((g) => [g.nome, g.total]), [["Deméritos", 1]]);
+    const x = r.grupos[0].lista[0];
+    assert.deepEqual([x.kind, x.ref.summary, x.ref.key, x.ref.points], ["demerito", "Deixar a toalha molhada na cama", "demerito|d1", 3]);
+    assert.equal(quandoPainel(x, now), "−3");
+    assert.equal(buscaPainel({ demeritos: [{ id: "d3", title: "Tênis no sofá" }] }, "sofá", now).grupos[0].lista[0].ref.points, 0);
+  });
+  it("a tap asks who it was (−N, no «Ninguém»), takes the points and closes the window", async () => {
+    const app = new App();
+    app.api = fakeApi({ scoreDemerit: { key: "demerito|d2|x" } });
+    app._sheetHead = (t) => html`<h2>${t}</h2>`;
+    app._app_.demerits = DM;
+    app._pnBuscaAberta = true;
+    app._pnBusca = "tênis";
+    const v = app._pnBuscaCampo();
+    assert.match(text(v), /Deméritos 1 Não guardar o tênis Tira pontos −2/);
+    click(v, /^Não guardar o tênis/);
+    assert.deepEqual([app._sheet, app._form.demerito, app._form.points], ["who", true, 2]);
+    assert.equal(app._pnBuscaAberta, false);
+    const sheet = text(app._renderWhoSheet());
+    assert.match(sheet, /Quem foi\?[\s\S]*Não guardar o tênis · −2 pontos/);
+    assert.doesNotMatch(sheet, /Ninguém do placar/);
+    assert.match(render(app._renderWhoSheet()).html, /aria-label="Foram todos: −2 para cada um"/);
+    await app._form.run("Davi");
+    assert.equal(app._sheet, null, "the window closes");
+    assert.deepEqual(app.api.calls, [["scoreDemerit", "d2", "Davi"]]);
+    assert.match(app.toasts.at(-1), /−2 para Davi: Não guardar o tênis/);
+  });
+  it("only with the placar on and out of the vacation, as the card of the Agora", () => {
+    const app = new App();
+    app._app_.demerits = DM;
+    app._pnBuscaAberta = true;
+    app._pnBusca = "tênis";
+    app._awayNow = () => true;
+    assert.match(text(app._pnBuscaCampo()), /Nada com «tênis»/);
+    app._awayNow = () => false;
+    app._home = { ...app._home, score: { enabled: false, participants: [], rows: [], entries: [] } };
+    assert.match(text(app._pnBuscaCampo()), /Nada com «tênis»/);
   });
 });

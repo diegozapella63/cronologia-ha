@@ -16,7 +16,7 @@ describe("1.179.0: os vãos", () => {
     assert.match(g, /\.g-panel \{ padding-bottom: 14px; \}/);
     assert.match(g, /\.g-panel > \.g-kpis:last-child \{ margin-bottom: 4px; \}/);
     assert.match(g, /\.g-filtros \.field \{ margin: 14px 0 0; gap: 7px; \}/);
-    assert.match(g, /<div class="panel g-panel" id="cr-resumo">/);
+    assert.match(g, /<div class="panel g-panel\$\{lendo\}" id="cr-resumo">/);
   });
   // o dono, com o print do Filtros dos Gráficos: "deixar os filtros no mesmo padrão de cards dos filtros dos outros
   // lugares dos apps"
@@ -52,8 +52,8 @@ describe("1.179.0: os vãos", () => {
     const g = ler("graficos-relatorio.js");
     assert.match(g, /\.panel\.rep-tools \{ padding: 14px; margin: 0 0 18px; gap: 10px; \}/);
     assert.match(g, /\.rep-tools \{ grid-template-columns: repeat\(12, minmax\(0, 1fr\)\); \}/);
-    assert.match(g, /\.rep-tools > \.rep-pdf, \.rep-tools > \.rep-pdf\.par \{ grid-area: 1 \/ 9 \/ 2 \/ 13; \}/);
-    assert.match(g, /\.rep-tools\.sw3 > \.rep-sw \{ grid-column: span 4; \}/);
+    assert.match(g, /\.rep-tools > \.rep-pdf \{ grid-area: 1 \/ 9 \/ 2 \/ 13; \}/);
+    assert.doesNotMatch(g, /rep-sw|\.sw3|rep-pdf\.par/, "1.180.0: sem as chaves");
     assert.doesNotMatch(g, /minmax\(200px, 280px\)/, "sem o limite de 280 px");
   });
 });

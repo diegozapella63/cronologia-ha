@@ -79,11 +79,11 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
   assert.equal(rep.resumo.demeritosTotal, 1);
   assert.equal(rep.porComodo[0].nome, "Cozinha");
 
-  // filtro por calendário e exclusão de seções
+  // filtro por calendário (um que não há: nada; 1.180.0: sem as chaves do que entra)
   const repCal = cronologiaReportData({
     calendars: [{ entity_id: "calendar.casa", name: "Casa", color: "azul", events: [evMed1, evRot, evComp] }],
     checks, score, scoreOn: false, startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
-    calId: "calendar.casa", inclui: { eventos: false, rotinas: false, remedios: false, pontos: false },
+    calId: "calendar.nao_ha",
   });
   assert.equal(repCal.compromissos.length, 0);
 
@@ -131,10 +131,9 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
       { entity_id: "calendar.b", name: "B", color: "azul" },
     ],
     calId: "calendar.a",
-    inclui: { eventos: false, rotinas: false, remedios: false, pontos: false },
     startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
   });
-  assert.equal(repFilt.resumo.total, 0);
+  assert.equal(repFilt.resumo.total, 4, "1.180.0: o relatório leva sempre tudo (o remédio também)");
   const repPer = cronologiaReportData({
     calendars: [
       { entity_id: "calendar.a", name: "A", color: "#123456", events: [
@@ -294,14 +293,14 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rRel.html, /Relatório da agenda/);
   assert.match(rRel.html, /id="cr-resumo"/);
   assert.match(rRel.html, /chart-column:Resumo/);
-  assert.equal((rRel.html.match(/class="btn outline rep-sw"/g) || []).length, 3, "Compromissos, Rotinas e Remédios (sem o placar, sem Pontos)");
+  assert.doesNotMatch(rRel.html, /rep-sw|type="checkbox"/, "1.180.0 (o dono: «pode tirar fora essas opções»): sem as chaves");
   assert.doesNotMatch(rRel.html, /dobrar-tudo|cr-opcoes|O que entra no relatório/);
   assert.match(rRel.html, /Dentista<\/b><small>Casa · 07\/12 · 15:00 · Centro<\/small><\/span>\s*<span class="rep-right">1\/1 \(100%\)/);
   assert.match(rRel.html, /class="rep-grade"/);
   assert.match(rRel.html, /class="rep-marca"/);
-  assert.match(rRel.html, /btn primary rep-pdf par"/);
+  assert.match(rRel.html, /btn primary rep-pdf"/);
   // o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria que ficou top"
-  assert.match(rRel.html, /<div class="panel rep-tools sw3">/, "num cartão; sem o placar, as 3 chaves");
+  assert.match(rRel.html, /<div class="panel rep-tools">/, "num cartão");
   for (const fn of rRel.fns) fn({ target: { value: "7d", checked: false } });
   const hRel2 = makeHost({
     _relData: { ...cheio, periodoLabel: "", compromissosTotal: 150, resumo: { ...cheio.resumo, rotinasTotal: 0, remediosTotal: 0 } },
@@ -373,16 +372,16 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   const rGMin = render(renderCronologiaGraficos(hMin, ic));
   assert.match(rGMin.html, /Outro/);
   const rRMin = render(renderCronologiaRelatorio(hMin, ic));
-  assert.match(rRMin.html, /aria-label="Pontos"/);
-  assert.match(rRMin.html, /<b>0%<\/b><span>Compromissos<\/span><small>0\/1 realizados/);
+  assert.doesNotMatch(rRMin.html, /aria-label="Pontos"/, "1.180.0: com o placar, também sem a chave Pontos");
+  assert.match(rRMin.html, /<b>0%<\/b><span class="g-kpi-t">Compromissos<\/span><span class="g-kpi-anel" role="img" aria-label="0 de 1">[\s\S]*?<b class="">0\/1<\/b>[\s\S]*?<small>realizados/);
   for (const fn of rRMin.fns) fn({ target: { value: "7d", checked: true } });
 
-  // _cals com 1 visível e 1 oculto + inclui nulo + score nulo + PDF com sub vazio e sem calendario
+  // _cals com 1 visível e 1 oculto + score nulo + PDF com sub vazio e sem calendario
   const hUmCal = { ...hMin, _cals: () => [{ id: "calendar.casa", name: "Casa" }, { id: "calendar.oc", name: "Oculto", hidden: true }] };
   assert.match(render(renderCronologiaGraficos(hUmCal, ic)).html, /Filtros/);
   assert.match(render(renderCronologiaRelatorio(hUmCal, ic)).html, /Relatório/);
   assert.equal(cronologiaReportPdf(umItem).subarray(0, 5).toString("ascii"), "%PDF-");
-  const repSemInc = cronologiaReportData({ calendars: [], scoreOn: true, score: null, inclui: null, startYmd: "invalido", endYmd: "invalido" });
+  const repSemInc = cronologiaReportData({ calendars: [], scoreOn: true, score: null, startYmd: "invalido", endYmd: "invalido" });
   assert.equal(repSemInc.periodo.startBr, "invalido");
 });
 
@@ -452,30 +451,62 @@ test("1.179.0: os compromissos por nome, com os realizados de quantos; as chaves
   assert.ok(!txt.includes("CorrerIA Code · CronologIA"), "o rodapé de antes saiu");
   assert.equal(cronologiaReportData({ startYmd: "2026-12-01", endYmd: "2026-12-31" }).resumo.eventosPct, null);
 
-  // as chaves Compromissos, Rotinas, Remédios e Pontos ficam no aparelho; o período e o calendário, não
-  const { relFiltroInicial, relGuardar, REL_KEY } = await import("../frontend/src/graficos-relatorio.js");
-  const mem = new Map();
-  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  assert.deepEqual(relFiltroInicial(store), { periodo: "mes", inicio: "", fim: "", cal: "", eventos: true, rotinas: true, remedios: true, pontos: true });
-  relGuardar({ periodo: "ano", cal: "calendar.ana", eventos: false, rotinas: true, remedios: false, pontos: true }, store);
-  assert.deepEqual(JSON.parse(mem.get(REL_KEY)), { eventos: false, rotinas: true, remedios: false, pontos: true });
-  const f = relFiltroInicial(store);
-  assert.deepEqual([f.periodo, f.cal, f.eventos, f.remedios], ["mes", "", false, false]);
-  mem.set(REL_KEY, "{estragado");
-  assert.equal(relFiltroInicial(store).eventos, true, "o guardado estragado volta ao de início");
-  assert.equal(relFiltroInicial(null).eventos, true);
-  relGuardar({ eventos: true }, { setItem() { throw new Error("cheio"); } });
-  relGuardar({ eventos: true }, null);
-  relFiltroInicial();
-  relGuardar({ eventos: true });
+  // 1.180.0 (o dono: "pode tirar fora essas opções"): sem as chaves Compromissos, Rotinas, Remédios e Pontos; o período e
+  // o calendário só na hora
+  const { relFiltroInicial } = await import("../frontend/src/graficos-relatorio.js");
+  assert.deepEqual(relFiltroInicial(), { periodo: "mes", inicio: "", fim: "", cal: "" });
 
-  // o toque numa chave guarda e lê de novo
+  // com o placar também: só o período e o Baixar PDF; trocar o período lê de novo
   const ic = (n) => `<i data-ic="${n}"></i>`;
   let lido = 0;
   const host = { _secHead: () => "", _renderHead: () => "", _loadGrafRel: () => lido++, requestUpdate() {}, _scoreOn: () => true, _relData: null };
   const v = render(renderCronologiaRelatorio(host, ic));
-  assert.equal((v.html.match(/class="btn outline rep-sw"/g) || []).length, 4, "com o placar, também Pontos");
-  assert.match(v.html, /btn primary rep-pdf "/, "com 4 chaves, o Baixar PDF na linha dele");
-  for (const fn of v.fns) fn({ target: { value: "ano", checked: false } });
+  assert.doesNotMatch(v.html, /rep-sw|type="checkbox"/, "com o placar, também sem a chave Pontos");
+  assert.match(v.html, /btn primary rep-pdf"/);
+  for (const fn of v.fns) fn({ target: { value: "ano" } });
   assert.ok(lido > 0);
+  assert.equal(host._relFiltro.periodo, "ano");
+});
+
+test("1.180.0: ao filtrar, os Gráficos e o Relatório de antes ficam até os novos chegarem", () => {
+  // o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela… parece que refaz as coisas da tela"
+  const ic = (n) => `<i data-ic="${n}"></i>`;
+  const dados = {
+    periodo: { startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
+    resumo: { total: 3, mediaDia: 0.4, eventos: 1, eventosRealizados: 1, eventosPct: 100, rotinasTotal: 2, rotinasFeitas: 1, rotinasPct: 50, remediosTotal: 0, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
+    porTipo: [{ id: "evento", label: "Compromissos", total: 1, color: "#62B5FF" }], porCal: [], porDiaSemana: [{ label: "Seg", total: 1 }],
+    porPeriodo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
+  };
+  const host = (extra) => ({
+    _cals: () => [], _secHead: (i, t) => `<h3>${t}</h3>`, _renderHead: (t) => `<h1>${t}</h1>`,
+    _loadGrafRel() {}, requestUpdate() {}, ...extra,
+  });
+
+  // sem dados ainda: o esqueleto
+  assert.match(render(renderCronologiaGraficos(host({ _grafBusy: true }), ic)).html, /g-grid skeleton/);
+  assert.match(render(renderCronologiaRelatorio(host({ _relBusy: true }), ic)).html, /panel skeleton/);
+
+  // lendo com os dados de antes: nada de esqueleto, os números à vista, apagados (.lendo) e com o aria-busy
+  const g = render(renderCronologiaGraficos(host({ _grafData: dados, _grafBusy: true }), ic)).html;
+  assert.doesNotMatch(g, /skeleton|Carregando/);
+  assert.match(g, /class="g-grid lendo" aria-busy="true"/);
+  assert.match(g, /id="cg-resumo"/);
+  const r = render(renderCronologiaRelatorio(host({ _relData: dados, _relBusy: true }), ic)).html;
+  assert.doesNotMatch(r, /skeleton|Montando/);
+  assert.match(r, /aria-busy="true"/);
+  for (const c of ["rep-cab lendo", "panel g-panel lendo", "rep-grade lendo", "rep-marca lendo"]) assert.ok(r.includes(`class="${c}"`), c);
+
+  // chegou: sem o .lendo
+  const g2 = render(renderCronologiaGraficos(host({ _grafData: dados }), ic)).html;
+  assert.match(g2, /class="g-grid" aria-busy="false"/);
+  const r2 = render(renderCronologiaRelatorio(host({ _relData: dados }), ic)).html;
+  assert.doesNotMatch(r2, /lendo/);
+  assert.match(r2, /relatorio-tela" aria-busy="false"/);
+});
+
+test("1.180.0: o .lendo só apaga depois de 150 ms, também sem animação", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../frontend/src/styles.js", import.meta.url), "utf8");
+  assert.match(css, /\.lendo \{ opacity: 0\.55; transition: opacity 0\.2s ease 0\.15s; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\)[^@]*\.lendo \{ transition: opacity 0s linear 0\.15s; \}/);
 });

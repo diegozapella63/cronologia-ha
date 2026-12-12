@@ -102,6 +102,10 @@ async def main():
         await avisos(True)
         # Tirar
         await av.locator(".person-row", has_text="Thor").locator(".icon-btn[aria-label='Tirar Thor']").click(); await pg.wait_for_timeout(600)
+        # a gravação chega depois da do Avisar no celular, logo antes: espera por ela (até 5 s)
+        for _ in range(25):
+            if "Thor" not in (prefs().get("people") or {}): break
+            await pg.wait_for_timeout(200)
         check("Thor" not in (prefs().get("people") or {}), f"Tirar: gone ({prefs().get('people')})")
         check(await av.locator(".person-row", has_text="Thor").count() == 0, "gone from the list")
         # a pet: Mel

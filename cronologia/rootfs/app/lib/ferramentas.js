@@ -178,7 +178,7 @@ export const FERRAMENTAS = [
     titulo: "Deixar para hoje ou para amanhã",
     grava: true,
     descricao:
-      "Muda o dia desta vez de uma rotina ou de uma manutenção, sem marcar como feita e sem pontos: para amanha (a de hoje ou a atrasada fica para amanhã) ou para hoje (só a atrasada: vem para hoje, para ser feita hoje). Não vale para a que se repete na agenda (essa já tem a próxima lá: use cronologia_pular).",
+      "Muda o dia desta vez de uma rotina ou de uma manutenção, sem marcar como feita e sem pontos: para amanha (a de hoje ou a atrasada fica para amanhã; não vale para a que se repete na agenda, que já tem a próxima lá: use cronologia_pular) ou para hoje (a atrasada ou a de outro dia vem para hoje, para ser feita hoje; na que se repete na agenda, só esta vez).",
     entrada: obj({ id: ID, para: { type: "string", enum: ["hoje", "amanha"] } }, ["id", "para"]),
   },
   {
@@ -1670,7 +1670,7 @@ export class Ferramentas {
     return `Pulado: ${o.raw.summary}${r && r.next ? `; volta em ${dm(r.next)}` : ""}.`;
   }
 
-  /** 1.122.0: o Hoje (num atrasado) e o Amanhã da ficha, pelo home.toTomorrow da tela. */
+  /** 1.122.0: o Hoje (num atrasado; 1.180.0, o Fazer hoje, numa futura) e o Amanhã da ficha, pelo home.toTomorrow da tela. */
   async _mudar_dia(a) {
     const id = linha(a.id, 600);
     if (!id) throw erro("Falta o id.");
@@ -1681,7 +1681,7 @@ export class Ferramentas {
     if (this.store.data.checks[o.key]) throw erro(`Já está feita ou pulada: ${o.raw.summary}.`);
     let r;
     try {
-      r = await this.home.toTomorrow(o.cal, o.raw.uid, a.para === "hoje");
+      r = await this.home.toTomorrow(o.cal, o.raw.uid, a.para === "hoje", a.para === "hoje" && o.raw.rrule && o.raw.recurrence_id ? o.raw.recurrence_id : null);
     } catch (e) {
       if (e && ["not_supported", "invalid_format", "not_found"].includes(e.code)) throw erro(`${e.message}.`);
       throw e;

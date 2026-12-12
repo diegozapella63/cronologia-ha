@@ -97,10 +97,10 @@ async def main():
         await a.locator(".sheet .part-ask button", has_text="O resto amanhã").click(); await A.wait_for_timeout(1600)
         toast = await a.locator(".toast").first.inner_text()
         check("Passear com o cachorro: 50% por Aurora · +5 · o resto amanhã" in toast, f"a que volta depois de feita: a mensagem ({toast!r})")
-        # Recompensas › Para pontuar hoje › Concluídas (n): fechada; aberta, as linhas da Agora
+        # Recompensas › Para pontuar hoje › Concluídas hoje (n): fechada; aberta, as linhas da Agora
         await a.locator("nav .tab", has_text="Recompensas").click(); await A.wait_for_timeout(1300)
         fold = a.locator(".score-today .score-done-fold")
-        check(await fold.count() == 1 and "Concluídas (" in await fold.inner_text() and await fold.get_attribute("aria-expanded") == "false", "Recompensas: Concluídas (n), fechada")
+        check(await fold.count() == 1 and "Concluídas hoje (" in await fold.inner_text() and await fold.get_attribute("aria-expanded") == "false", "Recompensas: Concluídas hoje (n), fechada")
         await fold.click(); await A.wait_for_timeout(400)
         drow = a.locator(".score-today .chore.done", has=A.locator("b", has_text="Passear com o cachorro")).first
         check(await drow.count() == 1 and "50% feito por Aurora · o resto amanhã" in await drow.inner_text() and "--f:50%" in (await drow.locator(".chk").get_attribute("style") or "") and "+5" in await drow.locator(".won").inner_text(), "Recompensas: a feita em parte, como na Agora (o círculo pela metade, Aurora +5)")

@@ -176,6 +176,15 @@ function cleanApp(raw) {
     }
     out.demerits = list.length ? list : null;
   }
+  // 1.180.0 (o dono, com a conta do GerencIA: "criar opção para Hoje, Amanhã, para eu poder indicar quando vou pagar";
+  // "bem parecido com o que fizemos na parte de rotinas"): {id da conta no GerencIA: o dia em que vou pagar}; o
+  // vencimento de lá não muda
+  if ("pagar_em" in raw) {
+    const quando = {};
+    const src = raw.pagar_em && typeof raw.pagar_em === "object" && !Array.isArray(raw.pagar_em) ? raw.pagar_em : {};
+    for (const [id, dia] of Object.entries(src).slice(0, 200)) if (/^[\w.:-]{1,80}$/.test(id) && YMD_RE.test(dia || "")) quando[id] = dia;
+    out.pagar_em = Object.keys(quando).length ? quando : null;
+  }
   if ("alerts" in raw) {
     const a = raw.alerts && typeof raw.alerts === "object" ? raw.alerts : {};
     out.alerts = {

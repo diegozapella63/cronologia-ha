@@ -58,6 +58,13 @@ function dueLabel(due, now, paid) {
   return `vence em ${d} dias`;
 }
 
+/** 1.180.0: o dia em que vou pagar a conta do GerencIA, ao lado do vencimento («pagar hoje», «pagar amanhã», «pagar sex»). */
+export function pagarTxt(plan, now) {
+  if (!plan) return "";
+  const d = dayDiff(fromYmd(plan), now);
+  return d <= 0 ? "pagar hoje" : d === 1 ? "pagar amanhã" : `pagar ${dayLabel(fromYmd(plan), now, { long: false, cap: false })}`;
+}
+
 /**
  * The button of a dose: "Tomei" only for whoever takes it (me, on their own app); for someone else or a pet,
  * "Tomado", and in the sheet (long) "Aurora tomou".
@@ -122,6 +129,22 @@ export const periodOf = (r) => r.period || (r.time ? periodOfHour(Number(String(
  * Late: from an earlier day (1.167.0, o dono: "se ficou de ontem porque não está como atrasado?": also the one that was
  * left from yesterday), or its part of the day has passed (the morning one, in the afternoon).
  */
+/** Progress ring (0..1): o anel dos Remédios de hoje; 1.180.0 (o dono: "isso vale para todos esses cards que tem
+ * quantidade X de X"), também no `_panelHead` com o `anel`. */
+export const anel = (p, tone, label = null, inner = null) => {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(1, p || 0));
+  return html`<span class="ring2 ${tone}">
+    <svg class="rg" viewBox="0 0 36 36" aria-hidden="true">
+      <circle class="r-bg" cx="18" cy="18" r=${r}></circle>
+      ${v > 0 ? svg`<circle class="r-fg" cx="18" cy="18" r=${r} stroke-dasharray=${`${(v * c).toFixed(2)} ${c.toFixed(2)}`}></circle>` : nothing}
+    </svg>
+    ${label != null ? html`<b class=${String(label).length > 5 ? "longo" : ""}>${label}</b>` : inner || nothing}
+  </span>`;
+};
+/** O anel de um cartão que conta: «3/5», verde com tudo feito, vermelho com algo atrasado. */
+export const anelDe = (feitos, total, atrasado = false) => anel(total ? feitos / total : 1, atrasado ? "bad" : feitos >= total ? "ok" : "acc", `${feitos}/${total}`);
 export const routineLate = (r, now) => !r.done && (!!r.yesterday || r.late > 0 || (!!r.period && periodPassed(r.period, now)));
 /** 1.167.0: how late, to sort the late ones: 2 from an earlier day (left from yesterday too), 1 only the part of the day. */
 export const routineLateRank = (r, now) => (!routineLate(r, now) ? 0 : r.yesterday || r.late > 0 ? 2 : 1);
@@ -317,13 +340,48 @@ export const ModelsMixin = (Base) =>
         const open = !c.pago;
         const paidHere = this._paidNow && this._paidNow.has(c.id);
         if (open ? !(c.atrasada || c.vencimento <= lim) : !paidHere && !(c.vencimento >= back && c.vencimento <= lim)) continue;
-        out.push({ id: c.id, source: "gerencia", title: c.descricao, value: c.valor, due: c.vencimento, paid: !!c.pago, overdue: open && (c.atrasada || c.vencimento < t), sub: c.tipo === "fatura" ? plural(c.itens || 0, "compra", "compras") : c.categoria || "", c });
+        // 1.180.0: o dia em que vou pagar (o Hoje e o Amanhã da ficha), só o de hoje em diante
+        const plan = open ? this._pagarEm(c.id, t) : null;
+        out.push({ id: c.id, source: "gerencia", title: c.descricao, value: c.valor, due: c.vencimento, paid: !!c.pago, overdue: open && (c.atrasada || c.vencimento < t), sub: c.tipo === "fatura" ? plural(c.itens || 0, "compra", "compras") : c.categoria || "", ...(plan ? { plan } : {}), c });
       }
       for (const b of ix.bills || []) {
         const cal = this._cal(b.cal);
         out.push({ id: b.key, source: "cal", title: b.summary, value: b.value, due: b.due, paid: !!b.paid, overdue: b.overdue, sub: cal ? calLabel(this, cal) : "", item: b });
       }
       return out.sort((a, b) => Number(a.paid) - Number(b.paid) || a.due.localeCompare(b.due) || a.title.localeCompare(b.title, "pt-BR"));
+    }
+
+    /** 1.180.0: o dia em que vou pagar a conta do GerencIA (hoje ou depois; o de antes já passou). */
+    _pagarEm(id, hoje = ymd(startOfDay(new Date(this._now)))) {
+      const dia = (this._app("pagar_em", {}) || {})[id];
+      return dia && dia >= hoje ? dia : null;
+    }
+
+    /**
+     * 1.180.0 (o dono, com a conta do GerencIA: "criar opção para Hoje, Amanhã, para eu poder indicar quando vou pagar";
+     * "bem parecido com o que fizemos na parte de rotinas"): guarda o dia aqui (o vencimento no GerencIA fica); o mesmo
+     * botão de novo tira. Os dias que já passaram saem junto.
+     */
+    async _pagarQuando(b, dias) {
+      const hoje = ymd(startOfDay(new Date(this._now)));
+      const antes = this._app("pagar_em", {}) || {};
+      const mapa = Object.fromEntries(Object.entries(antes).filter(([, d]) => d >= hoje));
+      const dia = dias == null ? null : ymd(addDays(startOfDay(new Date(this._now)), dias));
+      const era = mapa[b.id] || null;
+      if (dia && era !== dia) mapa[b.id] = dia;
+      else delete mapa[b.id];
+      await this._saveAppPrefs({ pagar_em: Object.keys(mapa).length ? mapa : null });
+      const agora = mapa[b.id] || null;
+      const quando = agora ? (agora === hoje ? "pagar hoje" : "pagar amanhã") : "sem dia para pagar";
+      this._showToast(`${clip(b.title || "", 26)}: ${quando}`, {
+        label: "Desfazer",
+        run: () => {
+          const de = { ...(this._app("pagar_em", {}) || {}) };
+          if (era) de[b.id] = era;
+          else delete de[b.id];
+          return this._saveAppPrefs({ pagar_em: Object.keys(de).length ? de : null });
+        },
+      });
     }
 
     _eventOfItem(it) {
@@ -364,7 +422,8 @@ export const ModelsMixin = (Base) =>
     async _toTomorrow(e, hoje = false) {
       if (this._sheet) await this._closeSheet();
       try {
-        const r = await (hoje ? this.api.toTomorrow(e.cal, e.uid, true) : this.api.toTomorrow(e.cal, e.uid));
+        // 1.180.0: Fazer hoje numa que a agenda repete leva só esta vez (o rid)
+        const r = await (!hoje ? this.api.toTomorrow(e.cal, e.uid) : e.rrule && e.rid ? this.api.toTomorrow(e.cal, e.uid, true, e.rid) : this.api.toTomorrow(e.cal, e.uid, true));
         this._haptic("light");
         this._showToast(`${clip(e.summary, 24)}: fica para ${hoje ? "hoje" : "amanhã"}`, r && r.undo ? { label: "Desfazer", run: () => this.api.maintUndo(e.cal, e.uid).catch((err) => this._showToast(err.message)) } : null);
       } catch (err) {
@@ -428,16 +487,7 @@ export const ModelsMixin = (Base) =>
 
     /** Progress ring (0..1). */
     _ring(p, tone, label = null, inner = null) {
-      const r = 15;
-      const c = 2 * Math.PI * r;
-      const v = Math.max(0, Math.min(1, p || 0));
-      return html`<span class="ring2 ${tone}">
-        <svg class="rg" viewBox="0 0 36 36" aria-hidden="true">
-          <circle class="r-bg" cx="18" cy="18" r=${r}></circle>
-          ${v > 0 ? svg`<circle class="r-fg" cx="18" cy="18" r=${r} stroke-dasharray=${`${(v * c).toFixed(2)} ${c.toFixed(2)}`}></circle>` : nothing}
-        </svg>
-        ${label != null ? html`<b>${label}</b>` : inner || nothing}
-      </span>`;
+      return anel(p, tone, label, inner);
     }
 
     /** The icon of the kind before the name; a plain event gets the Evento one (the calendar), like in Novo. */
@@ -565,7 +615,7 @@ export const ModelsMixin = (Base) =>
           return html`<div class="bill ${b.paid ? "paid" : b.overdue ? "late" : today ? "today" : ""}">
             <button class="bill-main" @click=${() => (b.source === "gerencia" ? this._openSheet("bill", { b }) : this._openIndexItem(b.item))}>
               <span class="bill-due"><b>${d.getDate()}</b><small>${MONTHS_SHORT[d.getMonth()]}</small></span>
-              <span class="bill-tx"><b>${b.title}</b><small>${b.value != null ? html`<span class="bill-val">${formatMoney(b.value)}</span> · ` : nothing}${[dueLabel(b.due, now, b.paid), b.sub].filter(Boolean).join(" · ")}</small></span>
+              <span class="bill-tx"><b>${b.title}</b><small>${b.value != null ? html`<span class="bill-val">${formatMoney(b.value)}</span> · ` : nothing}${[dueLabel(b.due, now, b.paid), pagarTxt(b.plan, now), b.sub].filter(Boolean).join(" · ")}</small></span>
             </button>
             ${b.paid
               ? html`<button class="dose-done" @click=${() => this._unpay(b)} aria-label="Desfazer pagamento de ${b.title}">${icon("check")}</button>`
@@ -616,7 +666,7 @@ export const ModelsMixin = (Base) =>
       const row = (r) => this._choreRow(r, now);
       return html`<div class="panel chores" id="casa">
         ${routines.length
-          ? html`${this._panelHead("spray-can", "ok", "Rotina da casa", `${done} de ${routines.length}`)}
+          ? html`${this._panelHead("spray-can", "ok", "Rotina da casa", "", { anel: [done, routines.length, routines.some((r) => routineLate(r, now))] })}
               ${open.length ? this._renderPartPick() : nothing}
               ${repeat(open, (r) => r.key, row)}
               ${!open.length ? html`<p class="empty-line all-done">${icon("circle-check")}Tudo feito hoje.</p>` : nothing}
@@ -732,7 +782,12 @@ export const ModelsMixin = (Base) =>
         rowsSel.set(sid, { kind: c.kind, keys, c });
         const on = sel && this._csel.ids.has(sid);
         const fora = sel && !!this._csel.kind && this._csel.kind !== c.kind;
-        return html`<button class="row cat-row ${on ? "sel-on" : ""} ${fora ? "fora" : ""}" style=${colorVars(this._colorOfEvent(c), this._dark)} ?disabled=${fora} aria-pressed=${sel ? (on ? "true" : "false") : nothing}
+        // 1.180.0 (o dono: "adicionar lápis no canto direito um botão para abrir a edição das rotinas, remédios, etc..."):
+        // fora do Selecionar, o lápis no fim da linha abre o Editar direto (o mesmo da ficha); o toque no nome abre a ficha
+        const lapis = !sel && c.uid && this._canEdit(c.cal)
+          ? html`<button type="button" class="icon-btn cat-edit" aria-label="Editar ${c.summary}" title="Editar" @click=${() => this._openForm({ ev: this._eventOfItem(c) })}>${icon("pencil")}</button>`
+          : nothing;
+        return html`<div class="cat-linha"><button class="row cat-row ${on ? "sel-on" : ""} ${fora ? "fora" : ""}" style=${colorVars(this._colorOfEvent(c), this._dark)} ?disabled=${fora} aria-pressed=${sel ? (on ? "true" : "false") : nothing}
           @click=${() => (sel ? this._cselToggle(c.kind, sid) : this._openIndexItem(c))}
           @contextmenu=${(e) => {
             if (sel) return;
@@ -742,8 +797,7 @@ export const ModelsMixin = (Base) =>
         ${sel ? html`<span class="cat-mark" aria-hidden="true">${icon("check")}</span>` : nothing}
         <span class="tile" aria-hidden="true">${icon(KIND_UI[c.kind].icon)}</span>
         <span class="grow"><div class="label">${c.summary}</div><div class="hint">${hint}${w ? html`${hint ? " · " : ""}<span class=${w.late ? "late" : ""}>${w.text}</span>` : nothing}</div>${tags}</span>
-        ${sel ? nothing : icon("chevron-right")}
-      </button>`;
+      </button>${lapis}</div>`;
       };
       const line = (c, parts, tags = nothing) => {
         const ps = parts.filter(Boolean);
@@ -869,7 +923,8 @@ export const ModelsMixin = (Base) =>
             ${this._panelHead(sec.ic, sec.tone, sec.title, n ? String(n) : "")}
             ${rows.length ? rows : off.length ? nothing : html`<p class="empty-line">${sec.none}</p>`}
             ${offFold(this, `cat-${sec.kind}`, "Pausadas", off.length, () => body(sec, off))}
-            ${needle || sel ? nothing : html`<div class="cat-nova"><button class="btn nova" @click=${() => this._openKindForm({ kind: sec.kind })}>${icon("plus")}${sec.add}</button></div>`}
+            ${/* 1.180.0 (o dono, com o print da Nova manutenção e da Nova conta: "da aba rotinas, tirar esses + novo, o adicionar
+              lá de cima já tem isso"): sem o .cat-nova; o + daqui abre a Nova rotina, com o Tipo para trocar */ ""}
           </div>`;
         })}
         ${sel
@@ -1120,9 +1175,15 @@ export const ModelsMixin = (Base) =>
       // 1.122.0 (o dono: "para um atrasado ter a opção do lado do amanhã de marcar como hoje"): Hoje, só no atrasado
       // (a maintenance opened from the Agora brings the start of its cycle in e.start: its lateness is the one of the index)
       const mLate = k.kind === "manutencao" ? (this._ix().maint || []).find((x) => x.cal === e.cal && x.uid === e.uid) : null;
+      // 1.180.0 (o dono: "quando é uma atividade futura, ter o botão ao lado do pular: Agendar para hoje, algo assim, para
+      // indicar que eu vou fazer hoje"): Fazer hoje, numa rotina ou manutenção de outro dia ainda não feita; na que a agenda
+      // repete, só esta vez (o rid)
+      const futura = (k.kind === "rotina" || k.kind === "manutencao") && !chk && (!e.rrule || e.rid) && (mLate ? mLate.days > 0 : e.start >= addDays(startOfDay(now), 1));
       const today = tomorrow !== nothing && (mLate ? mLate.days < 0 : e.start < startOfDay(now))
         ? html`<button class="btn outline kind-today" @click=${() => this._toTomorrow(e, true)}>${icon("calendar-check")}Hoje</button>`
-        : nothing;
+        : futura
+          ? html`<button class="btn outline kind-today" @click=${() => this._toTomorrow(e, true)}>${icon("calendar-check")}Fazer hoje</button>`
+          : nothing;
       const later = (skip) => {
         const bs = [skip, today, tomorrow].filter((b) => b !== nothing);
         return !bs.length ? nothing : bs.length === 1 && bs[0] === skip ? skip : html`<div class="kind-later ${["", "", "two", "three"][bs.length]}">${bs}</div>`;
@@ -1177,11 +1238,23 @@ export const ModelsMixin = (Base) =>
           ${c.conta ? html`<div class="fact">${icon("wallet")}<span>${c.conta}</span></div>` : nothing}
         </div>
         <p class="sheet-note">${icon("info")} ${c.pago ? "Já está paga no GerencIA." : c.tipo === "fatura" ? "Paguei marca todas as compras desta fatura como pagas no GerencIA." : "Paguei dá baixa no GerencIA, como o Paguei de lá."}</p>
+        ${c.pago ? nothing : this._renderPagarQuando({ ...b, id: c.id, title: c.descricao }, now)}
         <div class="sheet-actions">
           ${c.pago
             ? html`<button class="btn outline" @click=${() => this._unpay({ ...b, id: c.id, title: c.descricao, source: "gerencia" }).then(() => this._closeSheet())}>${icon("undo-2")}Desfazer pagamento</button>`
             : html`<button class="btn primary" @click=${() => this._pay({ ...b, id: c.id, title: c.descricao, source: "gerencia" }).then(() => this._closeSheet())}>${icon("check")}Paguei</button>`}
         </div>`;
+    }
+
+    /** 1.180.0: Hoje e Amanhã, o dia em que vou pagar (como o Hoje e o Amanhã das rotinas); o marcado tira. */
+    _renderPagarQuando(b, now) {
+      const hoje = ymd(startOfDay(now));
+      const plan = this._pagarEm(b.id, hoje);
+      const bt = (dias, ic, nome) => {
+        const on = plan === ymd(addDays(startOfDay(now), dias));
+        return html`<button type="button" class="btn outline pagar-quando ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${() => this._pagarQuando(b, dias)}>${icon(ic)}${nome}</button>`;
+      };
+      return html`<div class="kind-later two pagar-em">${bt(0, "calendar-check", "Pagar hoje")}${bt(1, "sunrise", "Pagar amanhã")}</div>`;
     }
 
     // ------------------------------------------------------------ forms

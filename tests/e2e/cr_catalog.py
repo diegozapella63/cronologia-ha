@@ -77,8 +77,12 @@ async def main():
         check(await sheet.locator("button", has_text="Editar").count() >= 1, "with Editar")
         await A.keyboard.press("Escape"); await A.wait_for_timeout(400)
         if await sheet.count(): await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await A.wait_for_timeout(400)
-        # Novo remédio from here, 2x a day: one line with both times
-        await a.locator("#cat-remedio .cat-nova .btn.nova", has_text="Novo remédio").click(); await A.wait_for_timeout(600)
+        # 1.180.0: no + Nova at the end of the cards; the + of this tab opens the Nova rotina, with the Tipo to change
+        check(await a.locator(".cat-nova").count() == 0, "no + Nova at the end of the cards")
+        await a.locator("nav .tab.fab").click(); await A.wait_for_timeout(600)
+        check(await sheet.count() == 1 and await sheet.locator(".model.on", has_text="Rotina").count() == 1, "the + opens the Nova rotina")
+        # Novo remédio from here (the Tipo), 2x a day: one line with both times
+        await sheet.locator(".model", has_text="Remédio").click(); await A.wait_for_timeout(600)
         check(await sheet.count() == 1 and "Remédio" in await sheet.inner_text(), "Novo remédio opens the form")
         await sheet.locator("textarea.ev-title-input").fill("Vitamina C")
         await sheet.locator(".field", has_text="Dose").locator("input").fill("1 comprimido")

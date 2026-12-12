@@ -237,6 +237,15 @@ export const calStyles = css`
     margin-top: 0;
     min-width: 0;
   }
+  /* 1.180.0: o Pagar hoje e o Pagar amanhã da conta do GerencIA; o marcado cheio na cor do app (o mesmo toque tira) */
+  .kind-later.pagar-em {
+    margin: 0 0 14px;
+  }
+  .pagar-quando.on {
+    background: var(--rv-accent);
+    border-color: var(--rv-accent);
+    color: var(--rv-on-accent);
+  }
   .kind-state.skipped .i {
     color: var(--rv-warn);
   }
@@ -1543,6 +1552,10 @@ export const calStyles = css`
     color: var(--rv-text);
     font-variant-numeric: tabular-nums;
   }
+  .ring2 b.longo {
+    font-size: 10px;
+    letter-spacing: -0.2px;
+  }
   .ring2 .i {
     width: 18px;
     height: 18px;
@@ -2534,6 +2547,27 @@ export const calStyles = css`
   .cat-sec .chores-head + .cat-row {
     border-top: 0;
   }
+  /* 1.180.0 (o dono: "adicionar lápis no canto direito um botão para abrir a edição"): a linha do cadastro e o lápis
+     lado a lado; a linha fina entre os cadastros passa para a .cat-linha (sem ela no primeiro, logo depois do título) */
+  .cat-linha {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-top: 1px solid var(--rv-line);
+  }
+  .cat-linha > .cat-row {
+    flex: 1;
+    min-width: 0;
+    border-top: 0;
+  }
+  .cat-sec .chores-head + .cat-linha,
+  .panel > .cat-linha:first-child {
+    border-top: 0;
+  }
+  .cat-linha > .cat-edit {
+    flex: none;
+    color: var(--rv-muted);
+  }
   /* 1.114.0: Selecionar (como no ResolvIA e no GerencIA): a linha da contagem com o Selecionar, a marca em cada linha e a
      barra de baixo com Apagar e Alterar */
   /* 1.117.0 (PADROES.md): a contagem à esquerda, 15 px, cinza; o Selecionar à direita, na cor do app */
@@ -2683,15 +2717,19 @@ export const calStyles = css`
   .time-pill .pickf.t .pf-v {
     font-size: 17px;
   }
+  /* 1.180.0 (o dono: "deixar os dias ali d s t ocuparem a largura inteira da tela"): os 7 dias na largura do campo, do
+     mesmo tamanho, com a altura e os cantos das escolhas em botões (50 px, 12 px) */
   .wdp-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 6px;
     margin-top: 10px;
   }
   .wdp {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
+    width: 100%;
+    min-width: 0;
+    height: 50px;
+    border-radius: 12px;
     border: 1.5px solid var(--rv-line-strong);
     font-weight: 700;
     color: var(--rv-text-2);
@@ -3088,6 +3126,11 @@ export const calStyles = css`
   .sec-head .overline {
     flex: 1;
     min-width: 0;
+  }
+  /* 1.180.0: o anel dos Remédios de hoje no cabeçalho de um cartão que conta X de Y */
+  .head-anel {
+    flex: none;
+    display: inline-flex;
   }
   /* 1.130.3 (PADROES.md: o ícone da seção num quadrado de 38 px; o de um grupo, 36 px) */
   .sec-ic {
@@ -4033,6 +4076,60 @@ export const calStyles = css`
   .demerit.dm-edit > .i {
     flex: none;
     color: var(--rv-muted);
+  }
+  /* 1.180.0 (o dono: "em telas grandes a aba de pontos e deméritos pode deixar em 2 colunas, no padrão que fizemos do
+     resolvia"): no computador, as linhas dos Deméritos e do Valem pontos em duas colunas, na ordem (da esquerda para a
+     direita), cada cartão na largura toda; a linha fina em pé entre as colunas vai no da esquerda, também no último
+     sozinho na linha, e não num item sozinho na lista (o ResolvIA 2.115.0); o título e o resto na largura toda */
+  @media (min-width: 1000px) {
+    .panel.demerits-set,
+    .panel.valem-pontos {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-content: start;
+    }
+    .panel.demerits-set > :not(.dm-edit),
+    .panel.valem-pontos > :not(.vp-row) {
+      grid-column: 1 / -1;
+    }
+    .panel.demerits-set > .dm-edit:nth-child(odd of .dm-edit),
+    .panel.valem-pontos > .vp-row:nth-child(odd of .vp-row) {
+      box-shadow: inset -1px 0 0 var(--rv-line);
+    }
+    .panel.valem-pontos > .vp-row:nth-child(odd of .vp-row) {
+      padding-right: 14px;
+    }
+    .panel.valem-pontos > .vp-row:nth-child(even of .vp-row) {
+      padding-left: 14px;
+    }
+    .panel.demerits-set > .dm-edit:nth-child(1 of .dm-edit):nth-last-child(1 of .dm-edit),
+    .panel.valem-pontos > .vp-row:nth-child(1 of .vp-row):nth-last-child(1 of .vp-row) {
+      box-shadow: none;
+    }
+    /* 1.180.0 (o dono, com o print das Pessoas e pets: "separar em 2 colunas em telas grandes"): as pessoas em duas
+       colunas, na ordem, com a linha em pé entre elas; o aviso e o botão embaixo, na largura toda */
+    #pessoas > .people-field {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 0;
+      align-content: start;
+    }
+    #pessoas > .people-field > :not(.person-row) {
+      grid-column: 1 / -1;
+    }
+    #pessoas > .people-field > .person-row:nth-child(odd of .person-row) {
+      padding-right: 14px;
+      box-shadow: inset -1px 0 0 var(--rv-line);
+    }
+    #pessoas > .people-field > .person-row:nth-child(even of .person-row) {
+      padding-left: 14px;
+    }
+    #pessoas > .people-field > .person-row:nth-child(2 of .person-row) {
+      border-top: 0;
+    }
+    #pessoas > .people-field > .person-row:nth-child(1 of .person-row):nth-last-child(1 of .person-row) {
+      box-shadow: none;
+    }
   }
   /* Recompensas › Rotinas futuras (1.179.0, um cartão dele; antes, o Próximas rotinas do Para pontuar hoje); 1.167.0 (o
      dono: "nome do fez antes está colado com a borda"): o mesmo recuo das linhas, também no computador */

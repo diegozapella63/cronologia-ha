@@ -3408,6 +3408,10 @@ export const extraStyles = css`
     .sheet .grab {
       display: none;
     }
+    /* 1.180.0: as janelas de adicionar e de editar com o dobro da largura (até 1280 px), 24 px de folga de cada lado */
+    .sheet.larga {
+      max-width: min(1280px, calc(100vw - var(--rv-side-w) - 48px));
+    }
     /* a wide sheet: the import tiles stop being squares */
     .imp-tile {
       aspect-ratio: auto;
@@ -3961,7 +3965,7 @@ export const extraStyles = css`
       padding-left: 0;
     }
     :host([full]) .page {
-      max-width: 1400px;
+      max-width: none;
     }
   }
   /* 1.88.0: with a sheet of the MemorIA now, the sheet on one side (whole, big, like a page of the notebook) and the
@@ -4241,8 +4245,13 @@ export const extraStyles = css`
   .skeleton[aria-busy="true"] .skel-bar { height: 14px; margin: 10px 0; }
   .skeleton[aria-busy="true"] .skel-kpi { height: 74px; }
   @keyframes skel-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  /* 1.180.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela"): ao filtrar, os Gráficos e o
+     Relatório de antes ficam à vista, um pouco apagados, até os novos chegarem; a resposta rápida (menos de 150 ms)
+     não apaga nada */
+  .lendo { opacity: 0.55; transition: opacity 0.2s ease 0.15s; }
   @media (prefers-reduced-motion: reduce) {
     .skeleton[aria-busy="true"] .skel-bar, .skeleton[aria-busy="true"] .skel-kpi { animation: none; background: var(--skeleton-tone); }
+    .lendo { transition: opacity 0s linear 0.15s; }
   }
   @media (forced-colors: active) {
     :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }

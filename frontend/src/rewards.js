@@ -5,7 +5,7 @@ import { ICONS } from "./icons.js";
 import { foldText, everyLabel, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { PERIODS, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
 import { colorById, colorVars, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, WEEKDAYS } from "./util.js";
-import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI } from "./models.js";
+import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI, anelDe } from "./models.js";
 import { pathOf } from "./routes.js";
 import { timeField } from "./whenpick.js";
 import { dobra } from "./busca.js";
@@ -174,8 +174,11 @@ export const RewardsMixin = (Base) =>
     }
 
     /** Header of a Recompensas section: an icon tile like the Prêmios one, the name and a count. */
-    _panelHead(ic, tone, title, small = "", { cls = "", smallCls = "", extra = nothing } = {}) {
-      return html`<div class="chores-head sec-head ${cls}"><span class="sec-ic ${tone}">${icon(ic)}</span><span class="overline">${title}</span>${small ? html`<small class=${smallCls}>${small}</small>` : nothing}${extra}</div>`;
+    _panelHead(ic, tone, title, small = "", { cls = "", smallCls = "", extra = nothing, anel = null } = {}) {
+      // 1.180.0 (o dono, com a Rotina da casa: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para todos esses
+      // cards que tem quantidade X de X"): `anel` [feitos, total, atrasado] no lugar do «X de Y»
+      const ring = anel && anel[1] ? html`<span class="head-anel" aria-label="${anel[0]} de ${anel[1]}">${anelDe(...anel)}</span>` : nothing;
+      return html`<div class="chores-head sec-head ${cls}"><span class="sec-ic ${tone}">${icon(ic)}</span><span class="overline">${title}</span>${small ? html`<small class=${smallCls}>${small}</small>` : nothing}${ring}${extra}</div>`;
     }
 
     /**
@@ -364,17 +367,19 @@ export const RewardsMixin = (Base) =>
     _renderWhoSheet() {
       const f = this._form;
       const s = this._score() || { participants: [] };
-      return html`${this._sheetHead("Quem fez?")}
-        <p class="sheet-note top">${clip(f.title || "", 40)}${f.points ? html` · <b>+${f.points} pontos</b>` : nothing}</p>
+      // 1.180.0: a demérito (the search of the Tela cheia) asks who it was, with the points it takes, and no «Ninguém»
+      const dm = !!f.demerito;
+      return html`${this._sheetHead(dm ? "Quem foi?" : "Quem fez?")}
+        <p class="sheet-note top">${clip(f.title || "", 40)}${f.points ? html` · <b>${dm ? "−" : "+"}${f.points} pontos</b>` : nothing}</p>
         <div class="who-grid">
           ${s.participants.map(
             (p) => html`<button class="who-btn" style=${colorVars(this._pColor(p), this._dark)} @click=${() => f.run(p)}>
               <span class="avatar xl">${initial(p)}</span><b>${p}</b>
             </button>`,
           )}
-          ${s.participants.length > 1 ? html`<button class="who-btn todos" @click=${() => f.run(TODOS)} aria-label="Todos fizeram${f.points ? `: +${f.points} para cada um` : ""}"><span class="avatar xl">${icon("users")}</span><b>Todos</b></button>` : nothing}
+          ${s.participants.length > 1 ? html`<button class="who-btn todos" @click=${() => f.run(TODOS)} aria-label="${dm ? `Foram todos: −${f.points} para cada um` : `Todos fizeram${f.points ? `: +${f.points} para cada um` : ""}`}"><span class="avatar xl">${icon("users")}</span><b>Todos</b></button>` : nothing}
         </div>
-        <button class="btn outline" style="width:100%" @click=${() => f.run("")}>${icon("x")}Ninguém do placar (sem pontos)</button>`;
+        ${dm ? nothing : html`<button class="btn outline" style="width:100%" @click=${() => f.run("")}>${icon("x")}Ninguém do placar (sem pontos)</button>`}`;
     }
 
     // ------------------------------------------------------------ the tab
@@ -731,7 +736,7 @@ export const RewardsMixin = (Base) =>
       // ontem também) em cima, depois os de hoje com o período passado, depois o resto
       const emOrdem = [2, 1, 0].flatMap((n) => linhas.filter((l) => l.late === n));
       return html`<div class="panel chores score-today">
-        ${this._panelHead("star", "ok", "Para pontuar hoje", total ? `${done} de ${total}` : "")}
+        ${this._panelHead("star", "ok", "Para pontuar hoje", "", { anel: [done, total, emOrdem.some((l) => l.late)] })}
         ${openChores.length ? this._renderPartPick() : nothing}
         ${repeat(emOrdem, (l) => l.key, (l) => l.row())}
         ${total && !openChores.length && !openTasks.length && !maint.length ? html`<p class="empty-line all-done">${icon("circle-check")}Tudo pontuado hoje.</p>` : nothing}

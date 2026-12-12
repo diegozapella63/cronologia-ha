@@ -771,8 +771,34 @@ describe("Home: maintenance", () => {
     await late.home.maintUndo(CAL, "filtro");
     assert.equal(sentOf(late.ha, "calendar/event/update")[1].event.dtstart, "2026-10-20", "Desfazer: back to its day");
     const s = setup({ events: { [CAL]: [cama()] } });
-    await assert.rejects(s.home.toTomorrow(CAL, "cama", true), { code: "not_supported", message: "Só o que está atrasado vem para hoje" });
+    await assert.rejects(s.home.toTomorrow(CAL, "cama", true), { code: "not_supported", message: "Já é para hoje" });
     assert.equal(sentOf(s.ha, "calendar/event/update").length, 0);
+  });
+  // 1.180.0 (o dono: "quando é uma atividade futura, ter o botão ao lado do pular: Agendar para hoje… para indicar que eu
+  // vou fazer hoje")
+  it("Fazer hoje (1.180.0): a future one comes to today; in one the calendar repeats, only this time", async () => {
+    const fut = setup({ events: { [CAL]: [cama({ start: "2026-11-05", end: "2026-11-06" })] } });
+    assert.deepEqual(await fut.home.toTomorrow(CAL, "cama", true), { moved: true, next: "2026-11-02", undo: true });
+    assert.equal(sentOf(fut.ha, "calendar/event/update")[0].event.dtstart, "2026-11-02");
+    assert.deepEqual(fut.store.data.checks, {}, "not done");
+    // this time of a series: the update of the occurrence (recurrence_id), without the rrule; no Desfazer
+    const occ = cama({ uid: "vaso", start: "2026-11-03", end: "2026-11-04", rrule: "FREQ=DAILY;INTERVAL=3", recurrence_id: "20261103", description: "#rotina\nPontos: 5" });
+    const other = { ...occ, start: "2026-11-06", end: "2026-11-07", recurrence_id: "20261106" };
+    const r = setup({ events: { [CAL]: [other, occ] } });
+    assert.deepEqual(await r.home.toTomorrow(CAL, "vaso", true, "20261103"), { moved: true, next: "2026-11-02", undo: false });
+    const [upd] = sentOf(r.ha, "calendar/event/update");
+    assert.deepEqual([upd.uid, upd.recurrence_id, upd.event.dtstart, upd.event.rrule], ["vaso", "20261103", "2026-11-02", undefined]);
+    // a Google-like calendar: this time deleted, a single one created today
+    const g = setup({ events: { [CAL]: [occ] }, features: 3 });
+    await g.home.toTomorrow(CAL, "vaso", true, "20261103");
+    assert.deepEqual(g.ha.sent.map((m) => [m.type, m.recurrence_id]), [["calendar/event/delete", "20261103"], ["calendar/event/create", undefined]]);
+    // the series without the rid, Amanhã with the rid, a time not found, a read-only calendar
+    await assert.rejects(r.home.toTomorrow(CAL, "vaso", true), { code: "not_supported", message: "Esse se repete na agenda: use Pular" });
+    await assert.rejects(r.home.toTomorrow(CAL, "vaso", false, "20261103"), { code: "not_supported" });
+    await assert.rejects(r.home.toTomorrow(CAL, "vaso", true, "20991231"), { code: "not_found" });
+    await assert.rejects(r.home.toTomorrow("calendar.nada", "vaso", true, "20261103"), { code: "not_found" });
+    const ro = setup({ events: { [CAL]: [occ] }, features: 1 });
+    await assert.rejects(ro.home.toTomorrow(CAL, "vaso", true, "20261103"), { code: "not_supported", message: "Esse calendário não deixa mudar eventos" });
   });
   it("Amanhã: errors (not found, not a routine nor a maintenance, repeated by the calendar, read-only calendar)", async () => {
     const rep = cama({ uid: "lixo", rrule: "FREQ=DAILY", description: "#rotina\nPontos: 5" });

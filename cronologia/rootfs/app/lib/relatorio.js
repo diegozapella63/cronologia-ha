@@ -141,10 +141,8 @@ export function cronologiaReportData({
   endYmd,
   dias = 30,
   calId = "",
-  inclui = { eventos: true, rotinas: true, remedios: true, pontos: true },
   agora = Date.now(),
 }) {
-  const inc = { eventos: true, rotinas: true, remedios: true, pontos: true, ...(inclui || {}) };
   const scopedCals = calId ? calendars.filter((c) => c.entity_id === calId) : calendars;
 
   const tipoMap = new Map(Object.values(KIND_META).map((m) => [m.id, { ...m, total: 0 }]));
@@ -183,9 +181,6 @@ export function cronologiaReportData({
 
       const parsed = parseKind(ev.description);
       const kind = parsed ? parsed.kind : "evento";
-      if (kind === "evento" && !inc.eventos) continue;
-      if ((kind === "rotina" || kind === "manutencao") && !inc.rotinas) continue;
-      if (kind === "remedio" && !inc.remedios) continue;
 
       const key = occurrenceKey(cal.entity_id, ev);
       const chk = checks[key];
@@ -294,7 +289,7 @@ export function cronologiaReportData({
   const demeritosMap = new Map();
   let pontosTotal = 0;
   let demeritosTotal = 0;
-  if (scoreOn && inc.pontos && score && Array.isArray(score.entries)) {
+  if (scoreOn && score && Array.isArray(score.entries)) {
     for (const e of score.entries) {
       const ymd = String(e.date || "").slice(0, 10);
       if (startYmd && ymd < startYmd) continue;

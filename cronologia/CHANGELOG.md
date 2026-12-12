@@ -1,5 +1,24 @@
 # Mudanças
 
+## 1.180.0
+
+- No **Relatório**, saíram as chaves **Compromissos**, **Rotinas**, **Remédios** e **Pontos**: o relatório e o PDF levam sempre tudo. Ficam o período, o calendário e o **Baixar PDF**, numa linha no computador.
+- As listas desmarcadas no ResolvIA (**Mais › Listas**) não aparecem mais aqui: nem as tarefas delas, nem para adicionar uma tarefa. Precisa do ResolvIA 2.151.0.
+- No **Repetir** dos **Dias da semana**, os botões **D S T Q Q S S** ocupam a largura toda do campo, do mesmo tamanho.
+- Numa rotina ou manutenção de outro dia, a ficha tem o **Fazer hoje** ao lado do **Pular**: ela vem para hoje, sem marcar como feita. Numa que se repete na agenda, só esta vez vem para hoje; a série continua igual.
+- Na aba **Rotinas**, saíram os **Nova rotina**, **Novo remédio**, **Nova manutenção** e **Nova conta** do fim de cada cartão: o **+** (e o **Adicionar** do alto, no computador) abre a Nova rotina, com o **Tipo** para trocar.
+- Em **Mais › Pontos e deméritos**, no computador, os **Deméritos** e o **Valem pontos** ficam em duas colunas, com a linha fina entre elas.
+- Em **Mais › Pessoas e férias**, no computador, as **Pessoas e pets** ficam em duas colunas.
+- Na aba **Rotinas**, cada linha tem o lápis à direita: um toque abre o **Editar** direto. O toque no nome continua abrindo a ficha.
+- Na conta do **GerencIA**, os botões **Pagar hoje** e **Pagar amanhã** guardam o dia em que você vai pagar. O cartão **Contas a pagar** diz «pagar hoje» ou «pagar amanhã», e a **Tela cheia** mostra a conta nas **Tarefas do dia** nesse dia. Um toque no marcado tira, com o **Desfazer**. O vencimento no GerencIA não muda.
+- A **Tela cheia** usa a largura toda do monitor, e o **placar** fica embaixo do **Depois**, na primeira coluna, numa lista mais baixa: as **Tarefas do dia** ficam com a coluna do meio inteira. O **Depois** (e o **Acontecendo agora**, numa tela baixa) rola dentro dele para o placar ficar à vista. No **CorrerIA**, os blocos continuam como estão lá.
+- O **Procurar** da **Tela cheia** acha também os **deméritos** (com o placar ligado e fora das férias). Um toque pergunta **Quem foi?** e desconta os pontos, com o **Desfazer**.
+- Os cartões **Rotina da casa** e **Para pontuar hoje** mostram quantas já foram feitas num anel («3/5»), como os **Remédios de hoje**: verde com tudo feito, vermelho com alguma atrasada.
+- No **Resumo** dos **Gráficos** e do **Relatório**, cada cartão tem o ícone ao lado do nome, e as rotinas, os remédios e os compromissos realizados mostram o anel («12/51»).
+- Nos **Gráficos** e no **Relatório**, trocar o período ou o calendário não pisca mais a tela: os números de antes ficam à vista, um pouco apagados, até os novos chegarem. O esqueleto de carregando aparece só na primeira vez.
+
+- No computador, as janelas de adicionar e de editar ficam bem mais largas (até 1280 px): os campos e os botões têm mais espaço. As confirmações e a Conversa ficam como estavam.
+- No computador, os botões de escolha (as pessoas, os tipos, os períodos) ficam numa linha só quando todos cabem inteiros; senão, ficam como antes.
 ## 1.179.0
 
 - Em **Mais › Pontos e deméritos**, o **+** (e o **Adicionar** do alto, no computador) abre a janela **Novo demérito**. O **Novo demérito** do fim da lista só aparece com a lista vazia.

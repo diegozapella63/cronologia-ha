@@ -577,7 +577,9 @@ class Session {
       case "cronologia/event/tomorrow": {
         // Amanhã (1.81.0): this time of a routine or a maintenance goes to tomorrow
         if (!isCal(msg.entity_id) || typeof msg.uid !== "string") return this.error(id, "invalid_format", "Item inválido");
-        return this.result(id, await home.toTomorrow(msg.entity_id, msg.uid, msg.para === "hoje")); // para: "hoje" (1.122.0), a late one
+        // para: "hoje" (1.122.0, a late one; 1.180.0, also a future one, and recurrence_id: this time of one the calendar repeats)
+        const rid = typeof msg.recurrence_id === "string" && msg.recurrence_id ? msg.recurrence_id.slice(0, 200) : null;
+        return this.result(id, await home.toTomorrow(msg.entity_id, msg.uid, msg.para === "hoje", rid));
       }
 
       case "cronologia/maint/undo": {
@@ -1050,12 +1052,6 @@ async function handleRelatorio(url, res, pdfMode) {
     const inicio = url.searchParams.get("inicio") || "";
     const fim = url.searchParams.get("fim") || "";
     const calId = url.searchParams.get("cal") || "";
-    const inclui = {
-      eventos: url.searchParams.get("eventos") !== "0",
-      rotinas: url.searchParams.get("rotinas") !== "0",
-      remedios: url.searchParams.get("remedios") !== "0",
-      pontos: url.searchParams.get("pontos") !== "0",
-    };
     const r = rangeFromKey(periodo, new Date(), { inicio, fim });
     const prefs = store.data.calendars || {};
     const ids = [...calStates.keys()].filter((id) => {
@@ -1086,7 +1082,6 @@ async function handleRelatorio(url, res, pdfMode) {
       endYmd: r.endYmd,
       dias: r.dias,
       calId,
-      inclui,
     });
     if (!pdfMode) return sendJson(res, 200, { ...data, periodoLabel: r.label });
     const calLabel = calId ? (calendars[0] && calendars[0].name) || calId : "Todos os calendários";

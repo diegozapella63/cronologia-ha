@@ -59,6 +59,8 @@ async def main():
             a = A.locator("cronologia-app")
             check(await a.locator(".panel.memo .memo-more").count() == 1, f"{tag}: antes, a folha dobrada com o Ver mais")
             await A.evaluate(AVISOS); await A.wait_for_timeout(300)
+            try: await a.locator("#gerencia-avisos").wait_for(timeout=3000)
+            except Exception: pass
             check(await a.locator("#gerencia-avisos").count() == 1 and (await a.locator("#tarefas").inner_text()).split("\n")[0].lower() == "tarefas", f"{tag}: antes, os Avisos do GerencIA e as tarefas sem prazo (o título é Tarefas)")
             if w < 1100:
                 # 1.92.2: no celular e no tablet em pé, sem a tela cheia (como no MemorIA)
@@ -78,12 +80,14 @@ async def main():
             # 1.89.0: as folhas da casa toda, como a Tela cheia do MemorIA (sem o usuário e sem a pessoa)
             check("usuario=" not in ASKED[-1] and "pessoa=" not in ASKED[-1] and "hora=" in ASKED[-1], f"{tag}: pede as folhas da casa ({ASKED[-1]})")
             check(await a.locator(".home-search").count() == 0 and await a.locator("#remedios-hoje, #casa, #contas, #tarefas").count() == 0, f"{tag}: sem a busca e sem os cards de sempre (tudo junto no painel)")
-            # 1.90.0: o placar, com quem está na frente; 1.94.0: embaixo das Tarefas do dia, como era
-            pl = rest.locator(":scope > #placar-agora")
-            kids = await rest.evaluate("(el) => [...el.children].map((c) => c.id)")
-            check(await pl.count() == 1 and kids[-1] == "placar-agora" and "tarefas-do-dia" in kids, f"{tag}: o placar embaixo das Tarefas do dia ({kids})")
+            # 1.90.0: o placar, com quem está na frente; 1.180.0: embaixo do Depois, na coluna da esquerda (as Tarefas do dia
+            # ficam com a coluna do meio toda)
+            pl = tcol.locator(":scope > #placar-agora")
+            kids = await tcol.evaluate("(el) => [...el.children].map((c) => c.id || c.className)")
+            check(await pl.count() == 1 and kids[-1] == "placar-agora" and await rest.locator(":scope > #placar-agora").count() == 0, f"{tag}: o placar embaixo do Depois ({kids})")
             pt = await pl.inner_text()
-            check("Davi" in pt and "Aurora" in pt and ("na frente" in pt or "Empatados" in pt or "Ninguém pontuou" in pt), f"{tag}: os pontos e quem está ganhando")
+            # (compacto: a lista com os pontos, quem está na frente em cima)
+            check("Davi" in pt and "Aurora" in pt and await pl.locator(".rank-row").count() == 2 and await pl.locator(".rank-pts").count() == 2, f"{tag}: os pontos e quem está ganhando")
             tarefas = await a.locator("#tarefas-do-dia").inner_text()
             check(await a.locator("#gerencia-avisos").count() == 0 and tarefas.lower().startswith("tarefas do dia") and "Sem prazo" not in tarefas and "Café" not in tarefas and "Das listas do ResolvIA" not in tarefas,
                   f"{tag}: sem os Avisos do GerencIA e sem as tarefas sem prazo")
@@ -94,7 +98,8 @@ async def main():
             if True:
                 check(rb["x"] >= tb["x"] + tb["width"] and mb["x"] >= rb["x"] + rb["width"] and abs(rb["y"] - mb["y"]) < 4 and abs(tb["y"] - mb["y"]) < 4, f"{tag}: lado a lado, a folha à direita ({tb}, {rb}, {mb})")
                 pb = await pl.bounding_box()
-                check(pb["y"] + pb["height"] <= h, f"{tag}: o placar à vista, mesmo com muitas tarefas ({pb['y']:.0f} + {pb['height']:.0f} de {h})")
+                altos = await tcol.evaluate("(el) => [...el.children].map((c) => (c.id || c.className.split(' ')[0]) + ' ' + Math.round(c.getBoundingClientRect().height))")
+                check(pb["y"] + pb["height"] <= h, f"{tag}: o placar à vista, mesmo com muitas tarefas ({pb['y']:.0f} + {pb['height']:.0f} de {h}; {altos})")
                 leaf = await a.locator(".full-memo .memo-leaf").bounding_box()
                 check(leaf["height"] >= h - 240 and leaf["y"] + leaf["height"] <= h, f"{tag}: a folha da altura da tela, inteira nela ({leaf['y']:.0f} + {leaf['height']:.0f} de {h})")
                 ink = await a.evaluate("(el) => { const i = el.renderRoot.querySelector('.full-memo .memo-ink'); const m = el.renderRoot.querySelector('main'); return [i.scrollHeight - i.clientHeight, getComputedStyle(i).overflowY, m.scrollHeight - m.clientHeight]; }")
@@ -165,7 +170,7 @@ async def main():
         await a.locator(".full-top").click(); await A.wait_for_timeout(600)
         await A.evaluate("() => document.querySelector('cronologia-app')._loadMemoria(true)"); await A.wait_for_timeout(600)  # the Tela cheia asks apart (proximos)
         check(await A.evaluate(FULL) and await a.locator(".pn-cols.two").count() == 1 and await a.locator(".full-memo").count() == 0, "sem folha agora: as duas colunas do painel")
-        check(await a.locator(".pn-day > #placar-agora").count() == 1, "sem folha agora: o placar embaixo das Tarefas do dia")
+        check(await a.locator(".pn-time > #placar-agora").count() == 1, "sem folha agora: o placar embaixo do Depois")
         await A.screenshot(path=f"{SP}/shots/crcheiamemo-sem-folha.png")
         await ctx.close()
         # 1.95.0: ?painel=1, o painel dentro do CorrerIA: já abre na tela cheia, em qualquer largura, sem o botão de sair

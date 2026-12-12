@@ -2,6 +2,17 @@
 import { html, nothing, css } from "../vendor/lit-all.min.js";
 import { plural } from "./util.js";
 import { appIcon } from "./appicon.js";
+import { anelDe } from "./models.js";
+
+/**
+ * Um cartão do Resumo (os Gráficos e o Relatório): o ícone num quadrado e o nome em cima, o número grande embaixo e,
+ * num que conta quantos de quantos (o dono: "isso vale para todos esses cards que tem quantidade X de X"), o anel dos
+ * Remédios de hoje à direita («3/5»; o PADROES.md, «Quantos de quantos»). A ordem no HTML é a de antes (o número, o nome).
+ */
+export const kpiCartao = (icon, ic, valor, rotulo, sub = "", de = null) => {
+  const anel = de && de[1] > 0;
+  return html`<div class="g-kpi${anel ? " com-anel" : ""}"><span class="g-kpi-ic">${icon(ic)}</span><b>${valor}</b><span class="g-kpi-t">${rotulo}</span>${anel ? html`<span class="g-kpi-anel" role="img" aria-label="${de[0]} de ${de[1]}">${anelDe(de[0], de[1])}</span>` : nothing}${sub ? html`<small>${sub}</small>` : nothing}</div>`;
+};
 
 export const graficosRelatorioStyles = css`
   /* ---------- Gráficos: mesmo padrão do ResolvIA (g-grid, g-panel, g-split, g-row) ---------- */
@@ -56,26 +67,69 @@ export const graficosRelatorioStyles = css`
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
+  /* 1.180.0: o ícone e o nome em cima, o número embaixo; o anel à direita num que conta (o kpiCartao) */
   .g-kpi {
+    min-width: 0;
     padding: 12px 14px;
     border-radius: 14px;
     background: var(--rv-surface-2);
     border: 1px solid var(--rv-line);
     display: grid;
-    gap: 3px;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: center;
+    align-content: start;
+    column-gap: 10px;
+    row-gap: 6px;
   }
-  .g-kpi b {
+  .g-kpi.com-anel {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+  }
+  .g-kpi-ic {
+    grid-column: 1;
+    grid-row: 1;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: var(--rv-accent-soft);
+    color: var(--rv-accent-ink);
+  }
+  .g-kpi-ic .i {
+    width: 18px;
+    height: 18px;
+  }
+  .g-kpi > .g-kpi-t {
+    grid-column: 2 / -1;
+    grid-row: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rv-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .g-kpi > b {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    min-width: 0;
     font-family: var(--rv-display);
     font-size: 26px;
     font-weight: 700;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
   }
-  .g-kpi span {
-    font-size: 13px;
-    color: var(--rv-text-2);
+  /* na linha do número, à direita: o nome fica com a linha de cima inteira (no celular, duas colunas estreitas) */
+  .g-kpi > .g-kpi-anel {
+    grid-column: 3;
+    grid-row: 2;
+    display: inline-flex;
   }
-  .g-kpi small {
+  .g-kpi > small {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: -4px;
     font-size: 12px;
     color: var(--rv-muted);
   }
@@ -260,34 +314,16 @@ export const graficosRelatorioStyles = css`
   .rep-tools .rep-pdf {
     grid-column: 1 / -1;
   }
-  .rep-tools .rep-pdf.par {
-    grid-column: auto;
-  }
-  .rep-tools .btn.rep-sw {
-    justify-content: space-between;
-    gap: 10px;
-    padding: 0 12px 0 14px;
-    cursor: pointer;
-  }
-  .rep-sw-l {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  /* até 420 px, uma coluna, como no ResolvIA: em duas, o «Compromissos» quebrava no meio da palavra */
+  /* até 420 px, uma coluna, como no ResolvIA */
   @media (max-width: 420px) {
     .rep-tools {
       grid-template-columns: minmax(0, 1fr);
     }
-    .rep-tools .rep-pdf.par {
-      grid-column: 1 / -1;
-    }
   }
   /* 1.179.0 (o dono, com os prints do Relatório do ResolvIA e do CorrerIA: "veja o relatório do correria os campos se
      expandem na largura… faz igual do correria que ficou top"): as escolhas num cartão (.panel.rep-tools), na largura toda
-     dele; no computador, as caixas e o Baixar PDF numa linha e as chaves na de baixo, do mesmo tamanho (12 colunas: as
-     caixas e o PDF com 4 cada, ou o Período com 8; as 4 chaves com 3, as 3 com 4) */
+     dele; no computador, as caixas e o Baixar PDF numa linha (12 colunas: as caixas e o PDF com 4 cada, ou o Período com
+     8; 1.180.0: sem as chaves) */
   .panel.rep-tools {
     padding: 14px;
     margin: 0 0 18px;
@@ -303,15 +339,8 @@ export const graficosRelatorioStyles = css`
     .rep-tools > .select.so {
       grid-column: span 8;
     }
-    .rep-tools > .rep-pdf,
-    .rep-tools > .rep-pdf.par {
+    .rep-tools > .rep-pdf {
       grid-area: 1 / 9 / 2 / 13;
-    }
-    .rep-tools > .rep-sw {
-      grid-column: span 3;
-    }
-    .rep-tools.sw3 > .rep-sw {
-      grid-column: span 4;
     }
   }
   /* o cabeçalho dos apps: a faixa na cor do app, o ícone, Cronolog**IA** · o que é, o título, o período, a contagem e quando */
@@ -532,7 +561,9 @@ export function renderCronologiaGraficos(host, icon) {
   let body;
   if (err) {
     body = html`<div class="panel"><p class="g-empty">${err}</p></div>`;
-  } else if (!st || busy) {
+  } else if (!st) {
+    // 1.180.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela… parece que refaz as coisas da
+    // tela"): o esqueleto só na primeira vez; ao filtrar, os gráficos de antes ficam (.lendo) até os novos chegarem
     body = html`<p class="sr-only">Carregando gráficos…</p>
       <div class="g-grid skeleton" aria-busy="true" aria-hidden="true">
         <div class="panel g-panel g-full"><div class="g-kpis"><div class="skel-kpi"></div><div class="skel-kpi"></div><div class="skel-kpi"></div><div class="skel-kpi"></div></div></div>
@@ -551,14 +582,14 @@ export function renderCronologiaGraficos(host, icon) {
     const maxCom = Math.max(1, ...st.porComodo.map((c) => c.total));
     const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
 
-    body = html`<div class="g-grid">
+    body = html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>
       <div class="panel g-panel g-full" id="cg-resumo">
         ${host._secHead("chart-column", "Resumo", `${st.periodo.startBr} a ${st.periodo.endBr}`)}
         <div class="g-kpis">
-          <div class="g-kpi"><b>${r.total}</b><span>No período</span><small>${String(r.mediaDia).replace(".", ",")} por dia</small></div>
-          <div class="g-kpi"><b>${r.eventos}</b><span>Compromissos</span><small>${plural(st.periodo.dias, "dia", "dias")}</small></div>
-          <div class="g-kpi"><b>${r.rotinasTotal ? `${r.rotinasPct}%` : "—"}</b><span>Rotinas feitas</span><small>${r.rotinasTotal ? `${r.rotinasFeitas} de ${r.rotinasTotal}` : "Nenhuma"}</small></div>
-          <div class="g-kpi"><b>${r.remediosTotal ? `${r.remediosPct}%` : "—"}</b><span>Remédios</span><small>${r.remediosTotal ? `${r.remediosTomados} de ${r.remediosTotal}` : "Nenhum"}</small></div>
+          ${kpiCartao(icon, "calendar-range", r.total, "No período", `${String(r.mediaDia).replace(".", ",")} por dia`)}
+          ${kpiCartao(icon, "calendar-days", r.eventos, "Compromissos", plural(st.periodo.dias, "dia", "dias"))}
+          ${kpiCartao(icon, "spray-can", r.rotinasTotal ? `${r.rotinasPct}%` : "—", "Rotinas feitas", r.rotinasTotal ? "" : "Nenhuma", [r.rotinasFeitas, r.rotinasTotal])}
+          ${kpiCartao(icon, "pill", r.remediosTotal ? `${r.remediosPct}%` : "—", "Remédios", r.remediosTotal ? "tomados" : "Nenhum", [r.remediosTomados, r.remediosTotal])}
         </div>
       </div>
 
@@ -652,35 +683,18 @@ export function renderCronologiaGraficos(host, icon) {
 }
 
 /**
- * 1.179.0 (o dono: "relatório fora do padrão igual os outros apps, faltou a parte do 'cabeçalho' bonitinho. No relatório as
- * opções também devem ficar no padrão igual os outros apps"): o que entra no relatório são chaves em botões, ao lado do
- * Baixar PDF (as .rep-sw do Mostrar itens do ResolvIA), guardadas no aparelho (REL_KEY); o período e o calendário só na
- * hora.
+ * 1.180.0 (o dono, com o print das chaves Compromissos, Rotinas, Remédios e Pontos ao lado do Baixar PDF: "pode tirar fora
+ * essas opções"): o relatório leva sempre tudo; ficam o período e o calendário, só na hora.
  */
-export const REL_KEY = "cronologia-relatorio";
-const REL_SW = ["eventos", "rotinas", "remedios", "pontos"];
-const aparelho = () => {
+export function relFiltroInicial() {
+  return { periodo: "mes", inicio: "", fim: "", cal: "" };
+}
+// o aparelho (o Filtros dos Gráficos fechado, grafFiltrosFechado)
+function aparelho() {
   try {
     return globalThis.localStorage || null;
   } catch {
     return null;
-  }
-};
-export function relFiltroInicial(store = aparelho()) {
-  const f = { periodo: "mes", inicio: "", fim: "", cal: "", eventos: true, rotinas: true, remedios: true, pontos: true };
-  try {
-    const g = JSON.parse((store && store.getItem(REL_KEY)) || "{}");
-    for (const k of REL_SW) if (typeof g[k] === "boolean") f[k] = g[k];
-  } catch {
-    // o guardado estragado: tudo ligado, como de início
-  }
-  return f;
-}
-export function relGuardar(f, store = aparelho()) {
-  try {
-    if (store) store.setItem(REL_KEY, JSON.stringify(Object.fromEntries(REL_SW.map((k) => [k, !!f[k]]))));
-  } catch {
-    // sem o aparelho guardar, vale até sair do app
   }
 }
 
@@ -696,21 +710,18 @@ export function renderCronologiaRelatorio(host, icon) {
 
   const upd = (patch) => {
     host._relFiltro = { ...f, ...patch };
-    if (REL_SW.some((k) => k in patch)) relGuardar(host._relFiltro);
     host._loadGrafRel("rel", true);
     host.requestUpdate();
   };
 
   const qs = host._relQuery ? host._relQuery() : "";
   const pdfUrl = host.api && host.api.reportPdfUrl ? host.api.reportPdfUrl(qs) : "#";
-  const placar = !!(host._scoreOn && host._scoreOn());
-  // a chave em botão com contorno: o nome à esquerda, a chave à direita (o .rep-sw do ResolvIA)
-  const sw = (k, ic, nome) => html`<label class="btn outline rep-sw"><span class="rep-sw-l">${icon(ic)}<span>${nome}</span></span><span class="switch"><input type="checkbox" switch role="switch" .checked=${!!f[k]} @change=${(e) => upd({ [k]: e.target.checked })} aria-label=${nome} /><span class="track"></span></span></label>`;
 
   let body;
   if (err) {
     body = html`<div class="panel"><p class="g-empty">${err}</p></div>`;
-  } else if (!st || busy) {
+  } else if (!st) {
+    // 1.180.0: como nos Gráficos, o esqueleto só na primeira vez; ao filtrar, o relatório de antes fica (.lendo)
     body = html`<p class="sr-only">Montando relatório…</p>
       <div class="panel skeleton" aria-busy="true" aria-hidden="true">
         <div class="skel-bar" style="width:38%"></div>
@@ -726,10 +737,11 @@ export function renderCronologiaRelatorio(host, icon) {
     const totCal = st.porCal.reduce((s, c) => s + c.total, 0);
     const calNome = f.cal ? (cals.find((c) => c.id === f.cal) || {}).name || "" : "";
     const meta = [st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`, calNome, plural(r.total, "registro", "registros"), quandoAgora(new Date(host._now || Date.now()))].filter(Boolean);
-    const pctKpi = (pct, de) => html`<b>${de ? `${pct}%` : "—"}</b>`;
+    const pctKpi = (pct, de) => (de ? `${pct}%` : "—");
+    const lendo = busy ? " lendo" : "";
 
     body = html`
-      <header class="rep-cab">
+      <header class="rep-cab${lendo}">
         ${appIcon()}
         <div class="rep-cab-t">
           <p class="rep-app"><span class="rep-wm">Cronolog<b>IA</b></span> · agenda da família</p>
@@ -738,17 +750,17 @@ export function renderCronologiaRelatorio(host, icon) {
         </div>
       </header>
 
-      <div class="panel g-panel" id="cr-resumo">
+      <div class="panel g-panel${lendo}" id="cr-resumo">
         ${host._secHead("chart-column", "Resumo")}
         <div class="g-kpis">
-          <div class="g-kpi"><b>${r.total}</b><span>Total</span><small>${String(r.mediaDia).replace(".", ",")}/dia</small></div>
-          <div class="g-kpi">${pctKpi(r.eventosPct ?? 0, r.eventos)}<span>Compromissos</span><small>${r.eventos ? `${r.eventosRealizados || 0}/${r.eventos} realizados` : "Nenhum"}</small></div>
-          <div class="g-kpi">${pctKpi(r.rotinasPct, r.rotinasTotal)}<span>Rotinas</span><small>${r.rotinasTotal ? `${r.rotinasFeitas}/${r.rotinasTotal}` : "Nenhuma"}</small></div>
-          <div class="g-kpi">${pctKpi(r.remediosPct, r.remediosTotal)}<span>Remédios</span><small>${r.remediosTotal ? `${r.remediosTomados}/${r.remediosTotal}` : "Nenhum"}</small></div>
+          ${kpiCartao(icon, "calendar-range", r.total, "Total", `${String(r.mediaDia).replace(".", ",")}/dia`)}
+          ${kpiCartao(icon, "calendar-days", pctKpi(r.eventosPct ?? 0, r.eventos), "Compromissos", r.eventos ? "realizados" : "Nenhum", [r.eventosRealizados || 0, r.eventos])}
+          ${kpiCartao(icon, "spray-can", pctKpi(r.rotinasPct, r.rotinasTotal), "Rotinas", r.rotinasTotal ? "feitas" : "Nenhuma", [r.rotinasFeitas, r.rotinasTotal])}
+          ${kpiCartao(icon, "pill", pctKpi(r.remediosPct, r.remediosTotal), "Remédios", r.remediosTotal ? "tomados" : "Nenhum", [r.remediosTomados, r.remediosTotal])}
         </div>
       </div>
 
-      <div class="rep-grade">
+      <div class="rep-grade${lendo}">
         ${st.porTipo.length
           ? html`<div class="panel g-panel" id="cr-tipos">
               ${host._secHead("layers", "Por tipo")}
@@ -817,7 +829,7 @@ export function renderCronologiaRelatorio(host, icon) {
           : nothing}
       </div>
 
-      <footer class="rep-marca">
+      <footer class="rep-marca${lendo}">
         <span class="rep-raio" aria-hidden="true">${icon("zap")}</span>
         <span><b class="rep-marca-nome">Correr<i>IA</i> Code</b><small>desenvolvimento de softwares</small></span>
       </footer>
@@ -825,9 +837,9 @@ export function renderCronologiaRelatorio(host, icon) {
   }
 
   // 1.179.0 (o dono: "do relatório do cronologia tirar o abrir tudo e fechar tudo"): sem a .dobrar-linha
-  return html`<section class="page relatorio-tela">
+  return html`<section class="page relatorio-tela" aria-busy=${st && busy ? "true" : "false"}>
     ${host._renderHead("Relatório", null, nothing, !host._desk)}
-    <div class="panel rep-tools ${placar ? "" : "sw3"}">
+    <div class="panel rep-tools">
       <select class="select ${cals.length > 1 ? "" : "so"}" aria-label="Período" @change=${(e) => upd({ periodo: e.target.value })}>
         ${REL_PERIODOS.map(([k, lbl]) => html`<option value=${k} ?selected=${f.periodo === k}>${lbl}</option>`)}
       </select>
@@ -837,11 +849,7 @@ export function renderCronologiaRelatorio(host, icon) {
             ${cals.map((c) => html`<option value=${c.id} ?selected=${f.cal === c.id}>${c.name}</option>`)}
           </select>`
         : nothing}
-      ${sw("eventos", "calendar-days", "Compromissos")}
-      ${sw("rotinas", "repeat", "Rotinas")}
-      ${sw("remedios", "pill", "Remédios")}
-      ${placar ? sw("pontos", "trophy", "Pontos") : nothing}
-      <a class="btn primary rep-pdf ${placar ? "" : "par"}" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>
+      <a class="btn primary rep-pdf" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>
     </div>
     ${body}
   </section>`;

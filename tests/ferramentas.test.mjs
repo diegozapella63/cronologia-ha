@@ -925,7 +925,9 @@ describe("marcar_feito and pular", () => {
     r = await s.call("mudar_dia", { id: "calendar.casa|cama|2026-11-02", para: "amanha" });
     assert.equal(r.texto, "Arrumar a cama: fica para amanhã (03/11/2026).");
     const t = setup();
-    await t.refused("mudar_dia", { id: "calendar.casa|cama|2026-11-02", para: "hoje" }, /Só o que está atrasado vem para hoje\./);
+    await t.refused("mudar_dia", { id: "calendar.casa|cama|2026-11-02", para: "hoje" }, /Já é para hoje\./);
+    // 1.180.0: para hoje numa que a agenda repete vai só esta vez (o recurrence_id); esta já é de hoje
+    await t.refused("mudar_dia", { id: "calendar.casa|lixo|20261102", para: "hoje" }, /Já é para hoje\./);
     await t.refused("mudar_dia", { id: "calendar.casa|lixo|20261102", para: "amanha" }, /Esse se repete na agenda: use Pular\./);
     await t.refused("mudar_dia", { id: "calendar.casa|vitd|20261102T080000", para: "amanha" }, /Só uma rotina ou uma manutenção muda de dia assim; este é remédio/);
     await t.refused("mudar_dia", { para: "hoje" }, /Falta o id/);

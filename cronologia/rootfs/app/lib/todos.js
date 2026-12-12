@@ -192,6 +192,9 @@ export class Todos {
           // listas: the lists as the ResolvIA shows them (its name and color, 2.103.0+), {list: {nome, cor}}; 1.159.0 (o
           // dono, com o print da Lista do ResolvIA: "no cronologia não parece ser os mesmos nomes")
           listas: cleanListas(j.listas),
+          // inativas: the lists unmarked there (Mais › Listas, ResolvIA 2.151.0+); 1.180.0 (o dono: "as listas inativas no
+          // resolvia continuam aparecendo no cronologia para adicionar, não faz sentido"): left out here too
+          inativas: Array.isArray(j.inativas) ? j.inativas.filter(isTodo) : [],
           // tela: o endereço da tela do ResolvIA no navegador (2.139.0+); 1.167.0 (o dono: "quando eu clicar na tarefa do
           // agora do cronologia abrir o editar padrão do resolvia"): a janela de lá, <tela>/?novo=item&janela=1&editar=…
           tela: typeof j.tela === "string" && /^\/api\/hassio_ingress\/[A-Za-z0-9_-]{8,128}$/.test(j.tela) ? j.tela : null,
@@ -216,9 +219,12 @@ export class Todos {
     const turnedOff = new Set((app && app.semPrazo) || []);
     // Controlar prazos off in the ResolvIA (1.68.0): no list has deadlines, the dates there are only information
     const allOff = !!app && app.prazos === false;
+    const inativas = new Set((app && app.inativas) || []);
     const lists = [];
     const items = [];
     for (const [id, st] of this.states) {
+      // a list unmarked in the ResolvIA: not its tasks, nor to add one there (1.180.0)
+      if (inativas.has(id)) continue;
       const look = app && app.listas[id];
       const name = (look && look.nome) || (st.attributes && st.attributes.friendly_name) || id;
       // the tasks kept by Levar para o ResolvIA are the maintenance and routines of this app: left out
