@@ -3794,14 +3794,33 @@ export const extraStyles = css`
       grid-column: 1 / -1;
     }
     /* 1.154.0 (o dono: "avisos do gerencia no agora do cronologia também em duas colunas"): os Avisos do GerencIA também,
-       o título na largura do cartão */
-    .now-grade.solo .panel.gavisos {
+       o título na largura do cartão; 1.181.0 (o dono, com os Avisos do GerencIA: "os avisos devem ficar em 2 colunas
+       também"; com as Tarefas: "no cronologia as tarefas tbm"): sempre no computador, como a Rotina da casa, os Avisos e as
+       Tarefas na largura toda, as linhas em duas colunas e a linha fina em pé entre elas (as sem prazo, .sem, depois do
+       título delas, começam de novo na esquerda) */
+    .now-grade > .panel.gavisos,
+    .now-grade > .panel.todos {
+      grid-column: 1 / -1;
+    }
+    .now-grade .panel.gavisos,
+    .now-grade .panel.todos {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 12px;
+      column-gap: 0;
+      align-content: start;
     }
-    .now-grade.solo .panel.gavisos > :not(.bill) {
+    .now-grade .panel.gavisos > :not(.bill),
+    .now-grade .panel.todos > :not(.chore) {
       grid-column: 1 / -1;
+    }
+    .now-grade .panel.gavisos > .bill:nth-child(odd of .bill) {
+      box-shadow: inset -1px 0 0 var(--rv-line);
+      margin-right: 0;
+      padding-right: 20px;
+    }
+    .now-grade .panel.todos > .chore:not(.sem):nth-child(odd of .chore:not(.sem)),
+    .now-grade .panel.todos > .chore.sem:nth-child(odd of .chore.sem) {
+      box-shadow: inset -1px 0 0 var(--rv-line);
     }
   }
 

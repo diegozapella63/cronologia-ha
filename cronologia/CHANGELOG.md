@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.181.0
+
+- No **Agora**, no computador, os **Avisos do GerencIA** e as **Tarefas** ficam na largura toda, com as linhas em duas colunas, como a **Rotina da casa**.
+- Na ficha de uma rotina ou manutenção que a agenda repete (como «A cada 10 dias»), o **Amanhã** aparece ao lado do **Pular**: só esta vez vai para amanhã, e a série continua igual. Ele não aparece quando a série já tem outra vez amanhã (como uma de todo dia).
+
 ## 1.180.0
 
 - No **Relatório**, saíram as chaves **Compromissos**, **Rotinas**, **Remédios** e **Pontos**: o relatório e o PDF levam sempre tudo. Ficam o período, o calendário e o **Baixar PDF**, numa linha no computador.

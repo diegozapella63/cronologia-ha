@@ -1155,13 +1155,13 @@ export class Home {
    * already there: Pular.
    */
   async toTomorrow(cal, uid, hoje = false, rid = null) {
-    // rid (1.180.0): this time of one the calendar repeats (its recurrence_id), for Fazer hoje
+    // rid (1.180.0): this time of one the calendar repeats (its recurrence_id), for Fazer hoje; 1.181.0: for Amanhã too
     const t = this.tracked.get(cal);
     const raw = rid ? t && t.events.find((e) => e.uid === uid && e.recurrence_id === rid) : this.findRaw(cal, uid);
     if (!raw) throw coded("not_found", "Não achei esse compromisso no calendário");
     const k = parseKind(raw.description);
     if (!k || !["rotina", "manutencao"].includes(k.kind)) throw coded("invalid_format", "Só uma rotina ou uma manutenção fica para amanhã");
-    if (raw.rrule && !(hoje && rid)) throw coded("not_supported", "Esse se repete na agenda: use Pular");
+    if (raw.rrule && !rid) throw coded("not_supported", "Esse se repete na agenda: use Pular");
     // Hoje (1.122.0): a late one comes to today, to be done today (not done, no points, as Amanhã); 1.180.0 (o dono:
     // "quando é uma atividade futura, ter o botão ao lado do pular: Agendar para hoje… para indicar que eu vou fazer hoje"):
     // a future one too (Fazer hoje); only one of today stays where it is

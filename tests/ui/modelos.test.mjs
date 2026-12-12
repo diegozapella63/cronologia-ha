@@ -656,6 +656,41 @@ describe("models: the sheet of an event of a model", () => {
     assert.deepEqual([b.toasts.at(-1), b.undos.at(-1)], ["Passar pano: fica para hoje", null]);
   });
 
+  // 1.181.0 (o dono, com a ficha de uma rotina «A cada 10 dias» que vence hoje: "veja que não aparece a opção 'amanhã'")
+  it("1.181.0: in one the calendar repeats, Amanhã moves only this time, when the series has no other time tomorrow", async () => {
+    const got = [];
+    const a = new App({ home: { score: SCORE } });
+    a._toTomorrow = (e, hoje) => got.push([hoje ? "hoje" : "amanhã", e.rid]);
+    const serie = ROT({ rrule: "FREQ=DAILY;INTERVAL=10", recurrence_id: "20261118", description: "#rotina\nPontos: 5" });
+    a._serieNoDia = () => false;
+    const v = a._renderKindFacts(serie);
+    assert.match(text(v), /Pular Amanhã$/);
+    click(v, "Amanhã");
+    assert.deepEqual(got, [["amanhã", "20261118"]]);
+    // another time of the series tomorrow (todo dia): no Amanhã; a late one with another time today: no Hoje
+    a._serieNoDia = () => true;
+    assert.doesNotMatch(text(a._renderKindFacts(serie)), /Amanhã|Hoje/);
+    // the whole series (no rid) or done: no Amanhã
+    a._serieNoDia = () => false;
+    assert.doesNotMatch(text(a._renderKindFacts(ROT({ rrule: "FREQ=DAILY;INTERVAL=10", description: "#rotina" }))), /Amanhã/);
+    const feita = new App({ home: { score: SCORE, checks: { "calendar.casa|u-pano|20261118": { at: isoLocal(at(2026, 11, 18, 9)), by: "Ana" } } } });
+    feita._serieNoDia = () => false;
+    assert.doesNotMatch(text(feita._renderKindFacts(serie)), /Amanhã/);
+    // _serieNoDia: another time (cal, uid, other rid) on that day
+    const s = new App();
+    const tem = [{ cal: "calendar.casa", uid: "u-pano", rid: "20261119", start: at(2026, 11, 19, 0) }];
+    s._store = { query: () => tem };
+    assert.equal(s._serieNoDia({ cal: "calendar.casa", uid: "u-pano", rid: "20261118" }, at(2026, 11, 19, 0)), true);
+    assert.equal(s._serieNoDia({ cal: "calendar.casa", uid: "u-pano", rid: "20261119" }, at(2026, 11, 19, 0)), false, "the same time");
+    assert.equal(s._serieNoDia({ cal: "calendar.casa", uid: "outro", rid: "20261118" }, at(2026, 11, 19, 0)), false, "another event");
+    // the call: Amanhã with the rid
+    const api = fakeApi({ toTomorrow: { undo: false } });
+    const b = new App({ api });
+    await b._toTomorrow(serie);
+    assert.deepEqual(api.calls, [["toTomorrow", "calendar.casa", "u-pano", false, "20261118"]]);
+    assert.deepEqual([b.toasts.at(-1), b.undos.at(-1)], ["Passar pano: fica para amanhã", null]);
+  });
+
   it("done, skipped or done in part: how it is, with Desfazer", async () => {
     const api = fakeApi({ setCheck: null });
     const key = "calendar.casa|u-pano|2026-11-18";

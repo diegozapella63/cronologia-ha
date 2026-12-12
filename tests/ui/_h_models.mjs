@@ -35,7 +35,7 @@ export class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
     this.saved = [];
     this.refreshed = [];
     this.dones = [];
-    this._store = { refresh: (c) => this.refreshed.push(c) };
+    this._store = { refresh: (c) => this.refreshed.push(c), query: () => [] }; // 1.181.0: o _serieNoDia
     this.found = null;
     this.renderRoot = { querySelector: (q) => (this.asked = q, this.found) };
     this.updateComplete = Promise.resolve();

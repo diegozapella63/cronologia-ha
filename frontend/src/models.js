@@ -422,13 +422,20 @@ export const ModelsMixin = (Base) =>
     async _toTomorrow(e, hoje = false) {
       if (this._sheet) await this._closeSheet();
       try {
-        // 1.180.0: Fazer hoje numa que a agenda repete leva só esta vez (o rid)
-        const r = await (!hoje ? this.api.toTomorrow(e.cal, e.uid) : e.rrule && e.rid ? this.api.toTomorrow(e.cal, e.uid, true, e.rid) : this.api.toTomorrow(e.cal, e.uid, true));
+        // 1.180.0: Fazer hoje numa que a agenda repete leva só esta vez (o rid); 1.181.0: o Amanhã também
+        const rid = e.rrule && e.rid ? e.rid : null;
+        const r = await (rid ? this.api.toTomorrow(e.cal, e.uid, hoje, rid) : hoje ? this.api.toTomorrow(e.cal, e.uid, true) : this.api.toTomorrow(e.cal, e.uid));
         this._haptic("light");
         this._showToast(`${clip(e.summary, 24)}: fica para ${hoje ? "hoje" : "amanhã"}`, r && r.undo ? { label: "Desfazer", run: () => this.api.maintUndo(e.cal, e.uid).catch((err) => this._showToast(err.message)) } : null);
       } catch (err) {
         this._showToast(`Não consegui: ${err.message}`);
       }
+    }
+
+    /** 1.181.0: outra vez da mesma série (o cal, o uid, outro rid) cai no dia d: levar esta vez para lá daria duas. */
+    _serieNoDia(e, d) {
+      const dia = ymd(d);
+      return this._store.query(startOfDay(d), addDays(startOfDay(d), 1)).some((x) => x.cal === e.cal && x.uid === e.uid && x.rid !== e.rid && ymd(x.start) === dia);
     }
 
     async _undoCheck(it, kind) {
@@ -1168,8 +1175,12 @@ export const ModelsMixin = (Base) =>
       const pts = pf && k.points ? partLeft({ points: k.points, part: part || { done: pf, points: Math.round(k.points * pf) } }) : k.points || 0;
       if (pf && !chk) facts.push(["", html`${pct}% feito${part.by && part.by.length ? ` por ${part.by.join(" e ")}` : ""} · falta ${100 - pct}%`, pie]);
       // 1.81.0: Amanhã, ao lado do Pular: esta vez fica para amanhã (não para a próxima), sem pontos. Numa rotina ou
-      // manutenção de hoje ou atrasada que a agenda não repete (a que se repete já tem a próxima na agenda)
-      const tomorrow = (k.kind === "rotina" || k.kind === "manutencao") && !e.rrule && e.start < addDays(startOfDay(now), 1)
+      // manutenção de hoje ou atrasada que a agenda não repete (a que se repete já tem a próxima na agenda). 1.181.0 (o
+      // dono, com a ficha de uma rotina «A cada 10 dias» que vence hoje: "veja que não aparece a opção 'amanhã'"): também
+      // numa que a agenda repete, só esta vez (o rid, ainda não feita), quando a série não tem outra vez no dia de destino
+      const hoje0 = startOfDay(now);
+      const livre = (d) => !e.rrule || (!!e.rid && !chk && !this._serieNoDia(e, d));
+      const tomorrow = (k.kind === "rotina" || k.kind === "manutencao") && livre(addDays(hoje0, 1)) && e.start < addDays(hoje0, 1)
         ? html`<button class="btn outline kind-tomorrow" @click=${() => this._toTomorrow(e)}>${icon("sunrise")}Amanhã</button>`
         : nothing;
       // 1.122.0 (o dono: "para um atrasado ter a opção do lado do amanhã de marcar como hoje"): Hoje, só no atrasado
@@ -1178,8 +1189,8 @@ export const ModelsMixin = (Base) =>
       // 1.180.0 (o dono: "quando é uma atividade futura, ter o botão ao lado do pular: Agendar para hoje, algo assim, para
       // indicar que eu vou fazer hoje"): Fazer hoje, numa rotina ou manutenção de outro dia ainda não feita; na que a agenda
       // repete, só esta vez (o rid)
-      const futura = (k.kind === "rotina" || k.kind === "manutencao") && !chk && (!e.rrule || e.rid) && (mLate ? mLate.days > 0 : e.start >= addDays(startOfDay(now), 1));
-      const today = tomorrow !== nothing && (mLate ? mLate.days < 0 : e.start < startOfDay(now))
+      const futura = (k.kind === "rotina" || k.kind === "manutencao") && !chk && livre(hoje0) && (mLate ? mLate.days > 0 : e.start >= addDays(startOfDay(now), 1));
+      const today = tomorrow !== nothing && livre(hoje0) && (mLate ? mLate.days < 0 : e.start < startOfDay(now))
         ? html`<button class="btn outline kind-today" @click=${() => this._toTomorrow(e, true)}>${icon("calendar-check")}Hoje</button>`
         : futura
           ? html`<button class="btn outline kind-today" @click=${() => this._toTomorrow(e, true)}>${icon("calendar-check")}Fazer hoje</button>`

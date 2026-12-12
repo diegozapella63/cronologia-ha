@@ -181,9 +181,10 @@ describe("1.154.0: a barra lateral e o ícone do app", () => {
 });
 
 describe("1.154.0: os Avisos do GerencIA em duas colunas", () => {
-  it("with one card in the Agora (.now-grade.solo), the Avisos of the GerencIA in two columns, the title across", () => {
+  // 1.181.0: sempre no computador, não só com um cartão (o teste no tests/agora-1181.test.mjs)
+  it("the Avisos of the GerencIA in two columns, the title across", () => {
     const css = ler("frontend/src/styles.js");
-    assert.match(css, /\.now-grade\.solo \.panel\.gavisos \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    assert.match(css, /\.now-grade\.solo \.panel\.gavisos > :not\(\.bill\) \{\s*grid-column: 1 \/ -1;/);
+    assert.match(css, /\.now-grade \.panel\.gavisos,\s*\.now-grade \.panel\.todos \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    assert.match(css, /\.now-grade \.panel\.gavisos > :not\(\.bill\),\s*\.now-grade \.panel\.todos > :not\(\.chore\) \{\s*grid-column: 1 \/ -1;/);
   });
 });

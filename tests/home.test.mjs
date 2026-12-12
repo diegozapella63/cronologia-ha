@@ -792,9 +792,13 @@ describe("Home: maintenance", () => {
     const g = setup({ events: { [CAL]: [occ] }, features: 3 });
     await g.home.toTomorrow(CAL, "vaso", true, "20261103");
     assert.deepEqual(g.ha.sent.map((m) => [m.type, m.recurrence_id]), [["calendar/event/delete", "20261103"], ["calendar/event/create", undefined]]);
-    // the series without the rid, Amanhã with the rid, a time not found, a read-only calendar
+    // the series without the rid, a time not found, a read-only calendar
     await assert.rejects(r.home.toTomorrow(CAL, "vaso", true), { code: "not_supported", message: "Esse se repete na agenda: use Pular" });
-    await assert.rejects(r.home.toTomorrow(CAL, "vaso", false, "20261103"), { code: "not_supported" });
+    // 1.181.0 (o dono: "veja que não aparece a opção 'amanhã'"): Amanhã with the rid moves this time too, the series stays
+    const hojeOcc = { ...occ, start: "2026-11-02", end: "2026-11-03", recurrence_id: "20261102" };
+    const a = setup({ events: { [CAL]: [other, hojeOcc] } });
+    assert.deepEqual(await a.home.toTomorrow(CAL, "vaso", false, "20261102"), { moved: true, next: "2026-11-03", undo: false });
+    assert.deepEqual(sentOf(a.ha, "calendar/event/update").map((m) => [m.uid, m.recurrence_id, m.event.dtstart, m.event.rrule]), [["vaso", "20261102", "2026-11-03", undefined]]);
     await assert.rejects(r.home.toTomorrow(CAL, "vaso", true, "20991231"), { code: "not_found" });
     await assert.rejects(r.home.toTomorrow("calendar.nada", "vaso", true, "20261103"), { code: "not_found" });
     const ro = setup({ events: { [CAL]: [occ] }, features: 1 });
