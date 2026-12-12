@@ -160,6 +160,33 @@ describe("1.150.0: Anotações dentro do CorrerIA", () => {
     assert.equal(app._memoForce, false);
   });
 
+  it("1.184.0: com a Conversa fixada, o Anotações abre a folha embaixo dela, sem fechá-la", () => {
+    const app = new App({ conv: { aberta: true, fixa: true, recolher_ms: 60000 } });
+    let fechou = 0;
+    const bt = app._renderMemoBtn(true, () => fechou++);
+    assert.match(render(bt).html, /aria-pressed="false"/);
+    click(bt, "Anotações");
+    assert.equal(fechou, 0, "a Conversa fixada fica");
+    assert.equal(app._memoForce, true);
+    // as duas abertas: o botão marcado, e outro toque fecha só a folha
+    const bt2 = app._renderMemoBtn(true, () => fechou++);
+    assert.match(render(bt2).html, /aria-pressed="true"/);
+    click(bt2, "Anotações");
+    assert.equal(app._memoForce, false);
+    assert.equal(fechou, 0);
+  });
+
+  it("1.184.0: com a folha fixada, a Conversa abrindo não a fecha (as duas, uma embaixo da outra); solta, fecha como antes", () => {
+    const app = new App();
+    app._memoAbrir(true);
+    app._memoFixar(true);
+    app._memoConversa({ aberta: false, recolher_ms: 60000 }, { aberta: true, recolher_ms: 60000 });
+    assert.equal(app._memoForce, true, "fixada: fica");
+    app._memoFixar(false);
+    app._memoConversa({ aberta: false, recolher_ms: 60000 }, { aberta: true, recolher_ms: 60000 });
+    assert.equal(app._memoForce, false, "solta: sai");
+  });
+
   it("o aparelho que não guarda (modo privado, ou sem o armazenamento): abre e fixa só por agora; o guardado quebrado vale nada", () => {
     const antes = globalThis.localStorage;
     const falha = () => {
@@ -272,14 +299,27 @@ describe("1.150.0: a folha aberta pelo Anotações no lugar da Conversa", () => 
     assert.equal((h.match(/full-memo/g) || []).length, 1, "uma vez só");
     assert.doesNotMatch(h, /quadro-dir_cima/, "no lugar do de cima da direita");
     assert.ok(h.indexOf("full-memo") > h.indexOf("pn-dir"));
-    // a Conversa aberta vence (o CorrerIA logo conta, e a folha fecha)
+    // 1.184.0: a Conversa aberta com a folha (uma das duas fixada): a Conversa em cima e a folha embaixo, na coluna da direita
     app._conv = { aberta: true };
     h = painel();
-    assert.match(h, /lugar-conversa/);
-    assert.equal((h.match(/full-memo/g) || []).length, 0);
-    // sem os nove blocos (o Quadro desligado no CorrerIA): na coluna da direita, como sempre
-    app._conv = null;
+    assert.equal((h.match(/full-memo/g) || []).length, 1);
+    assert.ok(h.indexOf("pn-dir") < h.indexOf("lugar-conversa") && h.indexOf("lugar-conversa") < h.indexOf("full-memo"), "a Conversa em cima, a folha embaixo");
+    // a folha fechada: a Conversa no de cima, e a de agora no bloco Folha, embaixo
+    app._memoForce = false;
+    h = painel();
+    assert.doesNotMatch(h, /quadro-dir_cima/);
+    assert.ok(h.indexOf("lugar-conversa") > 0 && h.indexOf("full-memo") > h.indexOf("lugar-conversa"));
+    app._memoForce = true;
+    // sem os nove blocos (o Quadro desligado no CorrerIA): as duas juntas na coluna da direita (.pn-junto)
     app._blocos = null;
+    assert.match(painel(), /pn-col pn-junto[\s\S]*lugar-conversa[\s\S]*full-memo/);
+    app._memoForce = false;
+    h = painel();
+    assert.doesNotMatch(h, /pn-junto|full-memo/, "só a Conversa");
+    assert.match(h, /lugar-conversa/);
+    app._memoForce = true;
+    // e sem a Conversa: na coluna da direita, como sempre
+    app._conv = null;
     assert.match(painel(), /pn-cols three[\s\S]*full-memo/);
   });
 });

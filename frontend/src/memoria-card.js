@@ -178,9 +178,13 @@ export const MemoriaMixin = (Base) =>
       }
     }
 
-    /** 1.150.0: the CorrerIA told whether its Conversa is open: it opening takes the sheet away (they share the place). */
+    /**
+     * 1.150.0: the CorrerIA told whether its Conversa is open: it opening takes the sheet away (they share the place).
+     * 1.184.0 (o dono: "se eu fixar o conversar e o anotacoes, deve ficar um embaixo do outro"): the sheet fixed stays,
+     * under the Conversa (the .pn-junto of the painel.js).
+     */
     _memoConversa(antes, agora) {
-      if (agora && agora.aberta && !(antes && antes.aberta) && this._memoForce) this._memoAbrir(false);
+      if (agora && agora.aberta && !(antes && antes.aberta) && this._memoForce && !this._memoFixa()) this._memoAbrir(false);
       else if (this._memoForce && (antes && antes.recolher_ms) !== (agora && agora.recolher_ms)) this._memoArmar();
     }
 
@@ -300,10 +304,11 @@ export const MemoriaMixin = (Base) =>
       // always with the integration answering; it opens the sheet in the place of the Conversa (one or the other)
       if (this._embedChat) {
         if (!this._memoResponde()) return nothing;
-        const aberta = !!this._memoForce && !chatAberta;
+        // 1.184.0: with the Conversa fixed (the pin of the CorrerIA), the sheet opens under it, and the Conversa stays
+        const aberta = !!this._memoForce;
         const toque = () => {
           if (aberta) return this._memoAbrir(false);
-          if (chatAberta && fecharChat) fecharChat();
+          if (chatAberta && fecharChat && !(this._conv && this._conv.fixa)) fecharChat();
           this._memoAbrir(true);
         };
         return html`<button class="full-btn memo-btn ${aberta ? "on" : ""}" aria-pressed=${aberta ? "true" : "false"} @click=${toque} aria-label="Anotações do MemorIA" title="Anotações do MemorIA">${icon("notebook-pen")}<span class="top-lbl">Anotações</span></button>`;

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.184.0
+
+- O **Abrir tudo** e o **Fechar tudo** aparecem sempre que a tela ou a janela tem algo que fecha, também com um cartão, grupo ou campo só. Antes, com um só, o botão ficava escondido.
+- **Tela cheia** dentro do CorrerIA: com a Conversa ou as Anotações fixadas, as duas ficam abertas juntas, a Conversa em cima e a folha embaixo. Antes, abrir uma fechava a outra. Sem nada fixado, continua uma ou a outra.
+
 ## 1.183.3
 
 - **Tela cheia**: o placar embaixo do Depois é o completo, com quem está na frente e os pontos de cada um lado a lado, como no Agora. Numa tela mais baixa, o mesmo placar fica mais compacto, com a foto ao lado do nome, para caber inteiro. Nos blocos do CorrerIA, continua o compacto.

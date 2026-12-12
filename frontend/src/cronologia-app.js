@@ -339,9 +339,10 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       // 1.150.0: recolher_ms, the Recolher of its Conversa (the CorrerIA 1.85.0), also the time of the Anotações opened here
       const rec = Number(c.recolher_ms);
       // 1.152.0: adicionar, o Adicionar daqui do alto (o CorrerIA 1.87.0 diz quando há um app da família para criar algo)
-      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0, adicionar: !!c.adicionar };
+      // 1.184.0: fixa, a Conversa fixada lá (o alfinete; o CorrerIA 1.114.0): o Anotações não a fecha, e as duas ficam uma embaixo da outra
+      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0, adicionar: !!c.adicionar, fixa: !!c.fixa };
       const antes = this._conv;
-      if (!antes || antes.aberta !== now.aberta || antes.novidade !== now.novidade || antes.pedir !== now.pedir || antes.recolher_ms !== now.recolher_ms || antes.adicionar !== now.adicionar) this._conv = now;
+      if (!antes || ["aberta", "novidade", "pedir", "recolher_ms", "adicionar", "fixa"].some((k) => antes[k] !== now[k])) this._conv = now;
       this._memoConversa(antes, now);
     };
     this._full = EMBED;

@@ -20,6 +20,8 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
 const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
 const LONG = 12 * 3600000;
+// 1.97.0: the place of the Conversa of the CorrerIA (it draws it over this, in its own page; _tellChatSlot)
+const CHAT_SLOT = html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>`;
 const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench", conta: "receipt", anotacao: "notebook-pen", demerito: "thumbs-down" };
 
 /**
@@ -538,7 +540,13 @@ export const PainelMixin = (Base) =>
           ${this._pnSplitV(0, modo)}
           <div class="pn-col pn-day ${tam.meio > 0 ? "alto" : ""}" data-col="meio" style=${alto("meio")}>${this._pnTasks(p, now)}${tem(blocoM) ? this._pnSplitH("meio") : nothing}${blocoM}</div>
           ${has ? this._pnSplitV(1, modo) : nothing}
-          ${chat ? html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>` : has ? html`<div class="full-memo">${memo}</div>` : nothing}
+          ${chat && this._memoForce && memo !== nothing
+            ? html`<div class="pn-col pn-junto">${CHAT_SLOT}<div class="full-memo">${memo}</div></div>`
+            : chat
+              ? CHAT_SLOT
+              : has
+                ? html`<div class="full-memo">${memo}</div>`
+                : nothing}
         </div>
       </section>`;
     }
@@ -558,9 +566,11 @@ export const PainelMixin = (Base) =>
       const E = col("esq");
       const M = col("meio");
       const D = col("dir");
-      if (chat) D[0] = html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>`;
-      // 1.150.0: the sheet opened by the Anotações goes to the same place (opening one closes the other)
-      else if (this._embedChat && this._memoForce && memo !== nothing) D[0] = html`<div class="full-memo">${memo}</div>`;
+      // 1.150.0: the sheet opened by the Anotações goes to the same place (opening one closes the other); 1.184.0: with one of
+      // the two fixed, both stay, the Conversa on top and the sheet under it
+      const folha = this._embedChat && this._memoForce && memo !== nothing ? html`<div class="full-memo">${memo}</div>` : nothing;
+      if (chat) D[0] = folha !== nothing ? html`${CHAT_SLOT}${folha}` : CHAT_SLOT;
+      else if (folha !== nothing) D[0] = folha;
       const hasD = chat || D.some(tem);
       const modo = hasD ? "three" : "two";
       const cols = Array.isArray(tam[modo]) && tam[modo].length === (hasD ? 3 : 2) ? tam[modo] : null;
@@ -1437,6 +1447,16 @@ export const painelStyles = css`
   .pn-chat-slot {
     min-height: 300px;
     border-radius: 20px;
+  }
+  /* 1.184.0 (o dono: "se eu fixar o conversar e o anotacoes, deve ficar um embaixo do outro"): the Conversa on top and the
+     sheet of the MemorIA under it, half each (in the three columns, the .pn-junto; in the nine blocks, the .pn-col.nove) */
+  .pn-junto > .pn-chat-slot,
+  .pn-junto > .full-memo {
+    flex: 1 1 0;
+    min-height: 220px;
+  }
+  .pn-junto > .pn-chat-slot {
+    margin-bottom: 20px;
   }
   .pn-col > .panel {
     margin-bottom: 16px;

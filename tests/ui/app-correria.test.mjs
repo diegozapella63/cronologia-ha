@@ -64,6 +64,11 @@ describe("inside the CorrerIA: what the page around says and what the app tells 
     assert.equal(ditos.at(-1)[1], location.origin, "only to this origin");
     controls(app.render()).find((c) => c.aria === "Sair da tela cheia").on.click();
     assert.deepEqual(ultimo(), { painel: "sair" });
+    // 1.184.0: a Conversa fixada lá (o alfinete) chega como fixa; mudar só ela também desenha de novo
+    assert.equal(app._conv.fixa, false);
+    manda(app, { conversa: { aberta: true, novidade: true, pedir: true, fixa: true } });
+    assert.notEqual(app._conv, antes);
+    assert.equal(app._conv.fixa, true);
   });
 
   it("1.152.0: o Adicionar do CorrerIA no alto, depois do Sair, só quando ele diz que há o que criar; o toque manda o lugar dele", async () => {

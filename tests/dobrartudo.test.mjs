@@ -55,16 +55,17 @@ describe("dobrartudo: o rótulo", () => {
     assert.equal(b.tabIndex, -1);
   });
 
-  it("com todos fechados, «Abrir tudo»; com menos de dois títulos à vista, escondido; data-min=1, já com um", () => {
+  // o dono: "se tem expandir, o abrir tudo e fechar DEVE APARECER SEMPRE"
+  it("com todos fechados, «Abrir tudo»; com um título à vista, já aparece; data-min=2 pede dois", () => {
     const fechados = app(CONFIG.replace(/aria-expanded="true"/g, 'aria-expanded="false"'));
     assert.equal(rotulo(fechados.$(".dobrar-tudo")), "Abrir tudo");
     assert.equal(fechados.$(".dobrar-tudo").getAttribute("data-estado"), "abrir");
-    const um = `<button class="dobrar-tudo" data-cabecas=".grp-h"></button><button class="dobrar-tudo" id="min" data-cabecas=".grp-h" data-min="1"></button>
+    const um = `<button class="dobrar-tudo" data-cabecas=".grp-h"></button><button class="dobrar-tudo" id="min" data-cabecas=".grp-h" data-min="2"></button>
       <div class="grp-h" aria-expanded="true">Cozinha</div><div class="grp-h" aria-expanded="true" hidden>Sala</div>`;
     const { p, $, abertos } = app(um);
-    assert.equal($(".dobrar-tudo").hidden, true, "um título só");
-    assert.equal($("#min").hidden, false, "nos grupos de uma lista, já com um");
-    p.evento("click", $("#min"));
+    assert.equal($(".dobrar-tudo").hidden, false, "um título só: já aparece");
+    assert.equal($("#min").hidden, true, "data-min=2: com um, escondido");
+    p.evento("click", $(".dobrar-tudo"));
     assert.deepEqual(abertos(), ["Sala"], "o escondido fica como está");
   });
 
@@ -171,7 +172,7 @@ describe("dobrartudo: as janelas", () => {
   const X = '<button class="x" aria-label="Fechar">x</button>';
 
   // o dono, com as duas linhas no alto de uma janela (a do cabeçalho e a fina do botão): "gostei da ideia 1, pode seguir"
-  it("o botão no cabeçalho de cada janela, antes do X, só com dois campos ou mais; sem a linha fina", () => {
+  it("o botão no cabeçalho de cada janela, antes do X, já com um campo que fecha; sem a linha fina", () => {
     const { $, raiz } = app(`
       <div class="sheet" id="nova"><div class="sheet-head"><h2>Nova tarefa</h2>${X}</div>${campos("Onde", "Prazo")}</div>
       <div class="sheet" id="um"><div class="sheet-head"><h2>Um campo</h2>${X}</div>${campos("Onde")}</div>`, REGRA);
@@ -185,7 +186,7 @@ describe("dobrartudo: as janelas", () => {
     assert.equal(b.tabIndex, -1);
     assert.equal(rotulo(b), "Fechar tudo");
     assert.equal(b.getAttribute("aria-label"), "Fechar tudo", "só o ícone numa tela estreita: o nome no aria-label");
-    assert.equal($("#um .dobrar-tudo").hidden, true, "um campo só: o botão fica escondido");
+    assert.equal($("#um .dobrar-tudo").hidden, false, "um campo só: o botão aparece");
     assert.equal(raiz.querySelectorAll(".dt-janela").length, 0, "nenhuma linha fina");
   });
 
