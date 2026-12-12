@@ -50,8 +50,10 @@ describe("1.180.0: a tela", () => {
     assert.doesNotMatch(ler("painel.js"), /max-width: 1880px/);
   });
   // o dono: "o placar pode ficar na parte de baixo do 'depois'"; à vista também numa tela de 800 px de altura
-  it("Tela cheia: o placar compacto embaixo do Depois, que cede o lugar com o Acontecendo agora", () => {
-    assert.match(ler("cronologia-app.js"), /const placar = this\._renderPlacarNow\(nothing, !this\._embedChat\);/);
+  it("Tela cheia: o placar completo (1.183.3, com o duelo) embaixo do Depois, que cede o lugar com o Acontecendo agora", () => {
+    // o dono: "deve ser aquele próprio bonito e não esse simplificado (do correria deve ficar como está)"
+    assert.match(ler("cronologia-app.js"), /const placar = this\._renderPlacarNow\(\);/);
+    assert.match(ler("painel.js"), /if \(q\.placar\) return this\._renderPlacarNow\(this\._pnNav\(k, q\), !!q\.compacto\);/, "o do CorrerIA continua o compacto");
     const p = ler("painel.js");
     assert.match(p, /\.painel \.pn-col > \.panel\.pn-quadro, \.painel \.pn-col\.pn-time > #placar-agora:not\(\.pn-split-h \+ \*\) \{ margin-top: auto; flex: none;/, 'o placar embaixo (1.183.1: só sem a divisória antes)');
     assert.match(p, /\.painel \.pn-col\.pn-time:has\(> #placar-agora\) > \.panel\.pn-later \{ min-height: 64px; \}/);

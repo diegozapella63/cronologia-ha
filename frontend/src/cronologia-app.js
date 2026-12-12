@@ -631,6 +631,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       this._mosPede = false;
       this._mosaico();
       this._setas();
+      this._placarCabe(); // 1.183.3: o placar completo da Tela cheia, grande ou mais baixo
     });
   }
 
@@ -3235,8 +3236,9 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     // over, the next render broke in _renderMemoBtn and the app stayed in «Abrindo a agenda…")
     this._folhaTem = memoFull !== nothing;
     // Tela cheia (1.90.0): the placar, at the top of the side of the cards (Mais › Recompensas › Na tela cheia da Agora)
-    // (1.180.0: fora do CorrerIA, embaixo do Depois, o compacto, para caber à vista)
-    const placar = this._renderPlacarNow(nothing, !this._embedChat);
+    // (1.180.0: fora do CorrerIA, embaixo do Depois; 1.183.3: o completo, com o duelo, como na Agora;
+    // os nove blocos do CorrerIA ficam com o compacto deles, no painel.js)
+    const placar = this._renderPlacarNow();
     // 1.94.0: the Tela cheia is the panel of the house (painel.js): A seguir and Depois, Tarefas do dia and the placar,
     // the sheet of the MemorIA
     if (this._fullOn()) return this._renderPainel({ head: this._renderHead("Hoje", status), events, memo: memoFull, top: parts.away, placar });

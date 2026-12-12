@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.183.3
+
+- **Tela cheia**: o placar embaixo do Depois é o completo, com quem está na frente e os pontos de cada um lado a lado, como no Agora. Numa tela mais baixa, o mesmo placar fica mais compacto, com a foto ao lado do nome, para caber inteiro. Nos blocos do CorrerIA, continua o compacto.
+
 ## 1.183.2
 
 - **Janelas**: o **Abrir tudo** e o **Fechar tudo** ficam no cabeçalho, ao lado do X, e saiu a linha fina que vinha logo embaixo dele (eram duas linhas seguidas no alto). No celular, só o ícone.

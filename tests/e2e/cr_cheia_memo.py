@@ -86,8 +86,8 @@ async def main():
             kids = await tcol.evaluate("(el) => [...el.children].map((c) => c.id || c.className)")
             check(await pl.count() == 1 and kids[-1] == "placar-agora" and await rest.locator(":scope > #placar-agora").count() == 0, f"{tag}: o placar embaixo do Depois ({kids})")
             pt = await pl.inner_text()
-            # (compacto: a lista com os pontos, quem está na frente em cima)
-            check("Davi" in pt and "Aurora" in pt and await pl.locator(".rank-row").count() == 2 and await pl.locator(".rank-pts").count() == 2, f"{tag}: os pontos e quem está ganhando")
+            # 1.183.3: o completo, com o duelo (o compacto fica só no CorrerIA)
+            check("Davi" in pt and "Aurora" in pt and await pl.locator(".duel .duel-side").count() == 2 and await a.locator("#placar-agora.compacto").count() == 0, f"{tag}: o placar completo, com o duelo")
             tarefas = await a.locator("#tarefas-do-dia").inner_text()
             check(await a.locator("#gerencia-avisos").count() == 0 and tarefas.lower().startswith("tarefas do dia") and "Sem prazo" not in tarefas and "Café" not in tarefas and "Das listas do ResolvIA" not in tarefas,
                   f"{tag}: sem os Avisos do GerencIA e sem as tarefas sem prazo")

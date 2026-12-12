@@ -58,6 +58,26 @@ export function pnGuardar(chave, valor) {
  * tasks of the ResolvIA (not done). By the name, without accents. {lista: [{kind, ref, when, time, late}], total} or null
  * (less than 2 letters).
  */
+/**
+ * 1.183.3: o placar completo (pl, embaixo do Depois) cabe grande na coluna? As listas que encolhem (flex-shrink e
+ * min-height: o Acontecendo agora e o Depois) contam com a altura mínima, o resto com a de agora, e o placar com a altura
+ * do grande (a de agora, sem o data-apertado; senão a guardada). Devolve {cabe, grande}; estilo é o getComputedStyle.
+ */
+export function placarCabe(pl, guardado, estilo) {
+  const grande = pl.hasAttribute("data-apertado") ? guardado || pl.offsetHeight : pl.offsetHeight;
+  const col = pl.parentElement;
+  let soma = grande;
+  for (const c of col.children) {
+    if (c === pl) continue;
+    const cs = estilo(c);
+    if (cs.display === "none") continue;
+    const minimo = parseFloat(cs.minHeight) || 0;
+    const encolhe = parseFloat(cs.flexShrink) > 0 && minimo > 0;
+    soma += (encolhe ? minimo : c.offsetHeight) + (parseFloat(cs.marginBottom) || 0);
+  }
+  return { cabe: soma <= col.clientHeight, grande };
+}
+
 export const BUSCA_MAX = 12;
 export function buscaTarefas(ix, q, max = BUSCA_MAX) {
   const f = foldText(String(q || "")).trim();
@@ -867,6 +887,19 @@ export const PainelMixin = (Base) =>
     }
 
     /**
+     * 1.183.3: o placar completo da Tela cheia, embaixo do Depois, fica grande quando cabe na coluna e fica com o duelo
+     * mais baixo (data-apertado) quando não cabe: as listas que encolhem (o Acontecendo agora e o Depois) contam com a
+     * altura mínima delas, o resto com a de agora. A altura do grande é a da última vez que ele foi desenhado.
+     */
+    _placarCabe() {
+      const pl = this.renderRoot && this.renderRoot.querySelector && this.renderRoot.querySelector(".painel .pn-col.pn-time > #placar-agora:not(.compacto)");
+      if (!pl || typeof getComputedStyle !== "function") return;
+      const r = placarCabe(pl, this._placarGrande, getComputedStyle);
+      this._placarGrande = r.grande;
+      if (r.cabe === pl.hasAttribute("data-apertado")) pl.toggleAttribute("data-apertado", !r.cabe);
+    }
+
+    /**
      * 1.97.0: where the Conversa of the CorrerIA goes (the place of the sheet), told to the page around when it changes
      * ({painel: "lugar", x, y, w, h}, in the pixels of this page, which fills the frame).
      */
@@ -1410,6 +1443,72 @@ export const painelStyles = css`
   }
   .pn-col > .hero-ev {
     margin-bottom: 16px;
+  }
+  /* 1.183.3 (o dono: "o placar do cronologia modo tela cheia ali deve ser aquele próprio bonito e não esse simplificado"):
+     o placar completo, com o duelo; quando o grande não cabe na coluna (_placarCabe põe o data-apertado), o mesmo duelo
+     mais baixo: o avatar ao lado do nome e dos pontos, o × no meio, a barra e a linha de baixo */
+  .painel #placar-agora[data-apertado] {
+    padding-top: 6px;
+  }
+  .painel #placar-agora[data-apertado] > .chores-head {
+    padding-bottom: 4px;
+  }
+  .painel #placar-agora[data-apertado] .duel-side {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    column-gap: 10px;
+    row-gap: 0;
+  }
+  .painel #placar-agora[data-apertado] .duel-side.right {
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: end;
+    text-align: right;
+  }
+  .painel #placar-agora[data-apertado] .duel-side > * {
+    grid-column: 2;
+  }
+  .painel #placar-agora[data-apertado] .duel-side.right > * {
+    grid-column: 1;
+  }
+  .painel #placar-agora[data-apertado] .duel-side > .avatar {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    width: 44px;
+    height: 44px;
+    font-size: 19px;
+  }
+  .painel #placar-agora[data-apertado] .duel-side.right > .avatar {
+    grid-column: 2;
+  }
+  .painel #placar-agora[data-apertado] .crown {
+    top: -13px;
+  }
+  .painel #placar-agora[data-apertado] .crown .i {
+    width: 18px;
+    height: 18px;
+  }
+  .painel #placar-agora[data-apertado] .duel-name {
+    grid-row: 1;
+    margin-top: 0;
+    font-size: 15px;
+  }
+  .painel #placar-agora[data-apertado] .duel-pts {
+    grid-row: 2;
+    font-size: 36px;
+  }
+  .painel #placar-agora[data-apertado] .duel-side small {
+    grid-row: 3;
+    font-size: 12.5px;
+  }
+  .painel #placar-agora[data-apertado] .tug {
+    height: 8px;
+    margin-top: 12px;
+  }
+  .painel #placar-agora[data-apertado] .board-foot {
+    padding: 7px 16px 9px;
+    font-size: 14px;
   }
   /* 1.121.0: the Quadro de sensores of the CorrerIA: the name on the left, the value on the right, in one line each */
   .pn-qd {
