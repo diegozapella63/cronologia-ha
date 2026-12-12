@@ -10,7 +10,8 @@ describe("1.181.0: os Avisos do GerencIA e as Tarefas em duas colunas", () => {
   it("na largura toda da grade do Agora, as linhas em duas colunas e a linha fina em pé entre elas", () => {
     const css = ler("frontend/src/styles.js");
     assert.match(css, /\.now-grade > \.panel\.gavisos,\s*\.now-grade > \.panel\.todos \{\s*grid-column: 1 \/ -1;/);
-    assert.match(css, /\.now-grade \.panel\.gavisos > \.bill:nth-child\(odd of \.bill\) \{\s*box-shadow: inset -1px 0 0 var\(--rv-line\);/);
+    // 1.182.0: a linha em pé dos avisos é um traço reto (o ::after), não o box-shadow do aviso de cantos redondos
+    assert.match(css, /\.now-grade \.panel\.gavisos > \.bill:nth-child\(odd of \.bill\)::after \{[^}]*background: var\(--rv-line\);/);
     assert.match(css, /\.now-grade \.panel\.todos > \.chore:not\(\.sem\):nth-child\(odd of \.chore:not\(\.sem\)\),\s*\.now-grade \.panel\.todos > \.chore\.sem:nth-child\(odd of \.chore\.sem\) \{\s*box-shadow: inset -1px 0 0 var\(--rv-line\);/);
     assert.doesNotMatch(css, /\.now-grade\.solo \.panel\.gavisos/, "a regra de um cartão só saiu: vale sempre");
     // só no computador: as regras ficam dentro do bloco de 1000 px

@@ -683,7 +683,7 @@ export const RewardsMixin = (Base) =>
         ${this._panelHead("calendar-range", "ok", "Rotinas futuras", String(list.length))}
         <p class="future-note">Fez antes do dia? Marque aqui.</p>
               ${repeat(dias, (d) => d.ymd, (d) => html`<p class="future-dia">${icon("calendar-days")}<span>${dayLabel(fromYmd(d.ymd), now, { long: false })}</span><small>${d.list.length}</small></p>
-              ${repeat(d.list, (c) => c.key, (c) => {
+              <div class="future-lista">${repeat(d.list, (c) => c.key, (c) => {
                 const it = { key: c.key, summary: c.summary, points: c.points };
                 // the day is in the title above; the line says the time, the back after and who
                 const sub = [c.time || "", c.after ? `volta ${everyLabel(c.after)} depois` : "", c.who].filter(Boolean).join(" · ");
@@ -692,7 +692,7 @@ export const RewardsMixin = (Base) =>
                   <button class="chore-tx" @click=${() => this._openIndexItem(c)}><b>${c.summary}</b>${pick || sub ? html`<small>${pick ? html`<span class="pts-inline">+${c.points}</span>${sub ? " · " : ""}` : nothing}${sub}</small>` : nothing}</button>
                   ${pick ? this._renderQuickWho(c.summary, c.points, (p) => this._markDone(it, "rotina", p)) : html`<span class="pts">+${c.points}</span>`}
                 </div>`;
-              })}`)}
+              })}</div>`)}
       </div>`;
     }
 

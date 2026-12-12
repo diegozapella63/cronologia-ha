@@ -29,6 +29,7 @@ import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, per
 import { RewardsMixin } from "./rewards.js";
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
+import { AgoraResumoMixin, agoraResumoStyles } from "./agora-resumo.js"; // 1.182.0: o caderno e o Resumo do Agora
 import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles, TEMPO_IC } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
 import { aboutPage, aboutStyles } from "./about.js";
@@ -221,7 +222,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))) {
+class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))) {
   static properties = {
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
     _sair: { state: true }, // 1.131.0: «Salvar as mudanças?»
@@ -256,7 +257,7 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
     _home: { state: true },
   };
 
-  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles)];
+  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), agoraResumoStyles];
 
   constructor() {
     super();
@@ -3238,15 +3239,19 @@ class CronologiaApp extends GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(Ch
       const cards = order.filter((id) => id !== "away" && id !== "search").flatMap((id) => (id === "meds" ? [parts[id], placar] : [parts[id]])).filter(tem);
       if (!order.includes("meds")) cards.unshift(...[placar].filter(tem));
       const solo = cards.length < 2;
+      // 1.182.0 (o dono: "no agora do cronologia faltou a parte de resumos e um card bonitinho algo para ficar
+      // aparecendo, igual o resolvia, inventaria"): o caderno à esquerda e, à direita, a busca e o Resumo
       return html`<section class="page now-page">
         ${this._renderHead("Agora", status)}
-        ${pick(["away", "search"])}
+        ${pick(["away"])}
+        <div class="home-top">${this._renderNowHero(now)}<div class="home-side">${parts.search}${this._renderNowResumo(now, { current: current[0] || null, next: next || null })}</div></div>
         <div class="now-grade ${solo ? "solo" : ""}">${cards}</div>
         ${orderBtn}
       </section>`;
     }
     return html`<section class="page">
       ${this._renderHead("Agora", status)}
+      ${this._renderNowHero(now)}
       ${placar}
       ${order.map((id) => parts[id])}
       ${orderBtn}

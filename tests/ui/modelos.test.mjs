@@ -61,6 +61,18 @@ describe("models: what the calendar shows that is not an event of it", () => {
     assert.deepEqual(Object.assign(new App(), { _home: null })._gerenciaEvents(at(2026, 11, 1), at(2026, 12, 31)), []);
   });
 
+  it("1.182.0: a bill not paid yet, with the day I will pay it, is on that day (the paid one and a day gone by stay on the due day)", () => {
+    // o dono, com o Pagar amanhã: "não deveria sumir do calendário de hoje e aparecer só no de amanhã?"
+    const a = new App({ home: { gerencia: GER() }, app: { pagar_em: { luz: "2026-11-19", paga: "2026-11-19", net: "2026-11-10" } } });
+    const dia = (d) => a._gerenciaEvents(at(2026, 11, d), at(2026, 11, d + 1)).map((e) => e.key);
+    assert.deepEqual(dia(15), [], "a Luz saiu do vencimento");
+    assert.deepEqual(dia(19), ["gerencia|luz", "gerencia|agua"], "e foi para o dia em que vou pagar");
+    assert.ok(dia(18).includes("gerencia|paga"), "a paga fica no vencimento");
+    assert.deepEqual(dia(17), ["gerencia|net"], "o dia que já passou não vale");
+    a._app_.pagar_em = { luz: "2026-11-20" };
+    assert.deepEqual(dia(20), ["gerencia|luz"], "mudou o dia: a lista é feita de novo");
+  });
+
   it("a routine that moved to its next date stays, done, on the day it was done; a skipped one, on the day it was due", () => {
     const checks = {
       "k-pano": { by: "Ana", moved: { day: "2026-11-18", cal: "calendar.casa", summary: "Passar pano", start: "2026-11-18" } },
@@ -989,6 +1001,44 @@ describe("models: saving the form", () => {
     assert.equal(again.dones[0][0], "Remédio salvo · a série recomeça neste dia");
   });
 
+  it("1.182.0: a routine that repeats becomes one that comes back after done: one event here, the series out from this day on", async () => {
+    // o dono: "o 'depois de feita' não consigo alterar para depois de feita em uma tarefa já cadastrada, deve deixar"
+    const edit = (ev, over = {}, api = fakeApi({ createEvent: null, deleteEvent: null })) => {
+      const a = new App({ api });
+      a._openKindForm({ ev });
+      Object.assign(a._form, { freq: "depois", afterN: 4, ...over });
+      return a;
+    };
+    const daily = () => ROT({ description: "#rotina\nQuem faz: Davi", rrule: "FREQ=DAILY", recurrence_id: "20261118" });
+    const a = edit(daily());
+    assert.deepEqual([a._form.serie, a._form.wasAfter], [true, false]);
+    await a._saveKindForm();
+    const [cria, tira] = a.api.calls;
+    assert.deepEqual([cria[0], cria[1], cria[2].rrule, /Volta: 4 dias depois de feita/.test(cria[2].description), cria[2].start], ["createEvent", "calendar.casa", undefined, true, "2026-11-18"]);
+    assert.deepEqual(tira, ["deleteEvent", "calendar.casa", "u-pano", { recurrenceId: "20261118", range: "THISANDFUTURE" }]);
+    assert.deepEqual([a.refreshed, a.dones[0][0], a._sheet === "scope"], [["calendar.casa"], "Rotina salva · volta 4 dias depois de feita", false]);
+    // the series itself (no occurrence): all of it goes; one day back says «1 dia»
+    const b = edit(ROT({ description: "#rotina", rrule: "FREQ=DAILY" }), { afterN: 1 });
+    await b._saveKindForm();
+    assert.deepEqual([b.api.calls[1][3], b.dones[0][0]], [{}, "Rotina salva · volta 1 dia depois de feita"]);
+    // the old series did not go out: it says so; the new one failed: nothing closes
+    const c = edit(daily(), {}, fakeApi({ createEvent: null, deleteEvent: new Error("fora do ar") }));
+    await c._saveKindForm();
+    assert.equal(c.dones[0][0], "Rotina salva · não consegui tirar a série de antes");
+    const d = edit(daily(), {}, fakeApi({ createEvent: new Error("fora do ar") }));
+    d._sheet = "form";
+    await d._saveKindForm();
+    assert.deepEqual([d.dones.length, d._form.saving, d.toasts.at(-1)], [0, false, "Não consegui salvar: fora do ar"]);
+    const e = edit(daily(), {}, fakeApi({ createEvent: new Error("fora do ar") }));
+    e._sheet = null;
+    await e._saveKindForm();
+    assert.equal(e._form.saving, true, "the form already closed: nothing to put back");
+    // one that already comes back after done is saved in place, as always
+    const f = edit(ROT());
+    await f._saveKindForm();
+    assert.deepEqual([f._form.serie, f.saved.length, f.api.calls.length], [false, 1, 0]);
+  });
+
   it("a task of the ResolvIA is saved by its own form", () => {
     const a = new App({ form: { kind: "tarefa" } });
     a._saveTodoForm = () => "tarefa";
@@ -1092,11 +1142,11 @@ describe("models: the fields of the form", () => {
     a._form.afterN = "x";
     assert.match(text(view()), /volta daqui a 2 dias\.$/);
     assert.deepEqual([a._form.interval, a._form.freq], ["5", "depois"]);
-    // editing a routine: one that comes back after done stays one; a series can't become one
+    // editing a routine: one that comes back after done stays one; 1.182.0: a series can become one
     const opts = (over) => labels(Object.assign(new App({ form: { kind: "rotina", mode: "edit", freq: "uma", byday: [], ...over } }))._freqField("Repete"));
     assert.deepEqual(opts({ wasAfter: true, freq: "depois" }), ["Depois de feita"]);
-    assert.deepEqual(opts({ rid: "r1" }), ["Todo dia", "Dia sim, dia não", "Dias da semana", "A cada…", "Todo mês", "Só uma vez"]);
-    assert.deepEqual(opts({ freq: "diario" }).includes("Depois de feita"), false);
+    assert.deepEqual(opts({ rid: "r1" }), ["Todo dia", "Dia sim, dia não", "Dias da semana", "A cada…", "Todo mês", "Depois de feita", "Só uma vez"]);
+    assert.deepEqual(opts({ freq: "diario" }).includes("Depois de feita"), true);
     assert.deepEqual(opts({}).length, 7);
     assert.match(render(Object.assign(new App({ form: { kind: "remedio", mode: "add", freq: "uma", byday: [] } }))._freqField("x")).html, /grid-template-columns:repeat\(3,1fr\)[\s\S]*grid-column:span 2/, "5 options: 3 + 2, the last one fills the line");
   });

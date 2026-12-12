@@ -263,11 +263,17 @@ export const ModelsMixin = (Base) =>
     _gerenciaEvents(start, end) {
       const g = this._home && this._home.gerencia;
       if (!g || !g.ligado || this._app("gerencia_hidden", false)) return [];
-      if (!this._gEvCache || this._gEvCache.g !== g) {
+      // 1.182.0 (o dono, com o Pagar amanhã: "não deveria sumir do calendário de hoje e aparecer só no de amanhã?"): a conta
+      // ainda não paga, com o dia em que vou pagar (o _pagarEm: hoje ou depois), fica nesse dia, não no vencimento
+      const hoje = ymd(startOfDay(new Date(this._now)));
+      const plano = JSON.stringify(this._app("pagar_em", {}) || {});
+      if (!this._gEvCache || this._gEvCache.g !== g || this._gEvCache.plano !== plano || this._gEvCache.hoje !== hoje) {
         this._gEvCache = {
           g,
+          plano,
+          hoje,
           list: (g.contas || []).map((c) => {
-            const s = fromYmd(c.vencimento);
+            const s = fromYmd((!c.pago && this._pagarEm(c.id, hoje)) || c.vencimento);
             return { key: `gerencia|${c.id}`, cal: "gerencia", uid: null, rid: null, rrule: null, summary: c.descricao, description: "", location: "", allDay: true, start: s, end: addDays(s, 1), raw: {}, kind: { kind: "conta", value: c.valor }, gerencia: c };
           }),
         };
@@ -1363,6 +1369,7 @@ export const ModelsMixin = (Base) =>
         // a routine that comes back N days after done (one event, no repetition rule)
         if (k.kind === "rotina" && k.after && !ev.rrule) Object.assign(f, { freq: "depois", afterN: Math.max(1, Math.round(k.after.n * UNITS[k.after.unit][0])) });
         f.wasAfter = f.freq === "depois";
+        f.serie = f.mode === "edit" && !!(ev.rrule || ev.rid); // 1.182.0: uma que se repete, que pode virar a Depois de feita
         // editing on a calendar that can't change events: how it was, to put back if saving fails
         if (f.mode === "edit") {
           try {
@@ -1506,6 +1513,23 @@ export const ModelsMixin = (Base) =>
       const cal = this._cal(f.cal);
       if (!cal) return this._showToast("Escolha o calendário");
       const ev = evs[0];
+      // 1.182.0 (o dono: "o 'depois de feita' não consigo alterar para depois de feita em uma tarefa já cadastrada, deve
+      // deixar"): uma rotina que se repete vira a que volta N dias depois de feita: um evento só, no dia desta vez (o ev,
+      // sem a regra), e a série sai daqui em diante (com o rid; sem ele, a série toda); cria antes, para nada se perder
+      if (f.mode === "edit" && f.kind === "rotina" && f.freq === "depois" && !f.wasAfter && f.serie) {
+        this._setForm({ saving: true });
+        try {
+          await this.api.createEvent(f.cal, ev);
+          const saiu = await this.api.deleteEvent(f.origCal, f.uid, f.rid ? { recurrenceId: f.rid, range: "THISANDFUTURE" } : {}).then(() => true, () => false);
+          this._store.refresh(f.origCal);
+          const n = Math.max(1, Math.min(365, Math.round(Number(f.afterN) || 2)));
+          this._done(saiu ? `Rotina salva · volta ${n === 1 ? "1 dia" : `${n} dias`} depois de feita` : "Rotina salva · não consegui tirar a série de antes", f.cal, ev.start);
+        } catch (err) {
+          if (this._sheet === "form") this._setForm({ saving: false });
+          this._showToast(`Não consegui salvar: ${err.message}`);
+        }
+        return;
+      }
       if (f.mode === "edit" && f.rid && cal.canUpdate) {
         this._openSheet("scope", { action: "edit", ...f, event: ev });
         return;
@@ -1590,8 +1614,9 @@ export const ModelsMixin = (Base) =>
         ...(f.kind === "rotina" ? [["mensal", "Todo mês"], ["depois", "Depois de feita"]] : []),
         ["uma", "Só uma vez"],
       ];
-      // editing: a routine that comes back after done stays one; a repeating one can't become one (it is a series)
-      const allowed = f.mode !== "edit" || f.kind !== "rotina" ? opts : f.wasAfter ? opts.filter(([k]) => k === "depois") : f.rid || f.freq !== "uma" ? opts.filter(([k]) => k !== "depois") : opts;
+      // editing: a routine that comes back after done stays one; 1.182.0 (o dono: "o 'depois de feita' não consigo alterar
+      // para depois de feita em uma tarefa já cadastrada, deve deixar"): uma que se repete pode virar uma (o _saveKindForm)
+      const allowed = f.mode === "edit" && f.kind === "rotina" && f.wasAfter ? opts.filter(([k]) => k === "depois") : opts;
       return html`<div class="field">
         <span class="flabel">${label}</span>
         ${(() => {

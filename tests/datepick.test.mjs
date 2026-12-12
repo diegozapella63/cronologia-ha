@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { text, render, click, labels, controls } from "./_lit.mjs";
 import { DatePick, datePickField, otherLabel } from "../frontend/src/datepick.js";
 import { ymd } from "../frontend/src/util.js";
-import { quickPicks, longDate, monthTitle } from "../frontend/src/calendar.js";
+import { quickPicks, longDate, monthTitle, monthOf } from "../frontend/src/calendar.js";
 const dateText = (v) => otherLabel(v);
 
 // dates of this year (the label of a date of another year has the year: the tests do not depend on the clock)
@@ -128,5 +128,20 @@ describe("<date-pick>: the shortcuts and Outra data", () => {
     gone._toggle(); // the month is not on the page yet (or a browser without scrollIntoView): no error
     await gone.updateComplete;
     assert.equal(gone._month, `${Y}-12`);
+  });
+});
+
+describe("calendar.js: the shortcuts and the month (1.181.1, the paths)", () => {
+  it("quickPicks: passado, livre, and futuro on a Friday (Sábado is tomorrow) and on a Sunday (Próx. semana is tomorrow)", () => {
+    assert.deepEqual(quickPicks("passado", new Date(2026, 10, 11)).map((q) => q.label), ["Hoje", "Ontem"]);
+    assert.deepEqual(quickPicks("livre", new Date(2026, 10, 11)).map((q) => q.date), ["2026-11-11", "2026-11-10", "2026-11-12"]);
+    assert.deepEqual(quickPicks("futuro", new Date(2026, 10, 13)).map((q) => q.label), ["Hoje", "Amanhã", "Próx. semana"]);
+    assert.deepEqual(quickPicks("futuro", new Date(2026, 10, 15)).map((q) => q.label), ["Hoje", "Amanhã", "Sábado"]);
+    assert.deepEqual(quickPicks(undefined, new Date(2026, 10, 11)).map((q) => q.label), ["Hoje", "Amanhã", "Sábado", "Próx. semana"]);
+  });
+  it("monthOf: the month of the date, or of today without one", () => {
+    assert.equal(monthOf("2026-03-09"), "2026-03");
+    assert.equal(monthOf("", new Date(2026, 0, 5)), "2026-01");
+    assert.equal(monthOf(undefined, new Date(2026, 11, 31)), "2026-12");
   });
 });

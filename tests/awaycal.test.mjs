@@ -266,4 +266,38 @@ describe("awaycal: one run at a time, and the next run by itself", () => {
     await t.run(at(2026, 11, 8, 9, 15));
     assert.equal(t.store.data.away_cal.moved.length, 0);
   });
+
+  // 1.181.1: the Node 22 of the GitHub never passed by these (the Node 26 here did): what the calendar refuses only goes
+  // to the log, and the next run tries again
+  it("refused by the calendar: the days don't go out (pausar), the series doesn't come back (pôr de volta), the Feito doesn't move (mudar)", async () => {
+    const recusa = (t, tipo) => {
+      const orig = t.ac.ha.send.bind(t.ac.ha);
+      t.ac.ha.send = async (m) => {
+        if (m.type === tipo) throw new Error("recusado");
+        return orig(m);
+      };
+    };
+    const avisos = (t) => t.ac.log.lines.filter(([n]) => n === "warn").map(([, m]) => m);
+    // the delete refused: nothing changes, nothing is noted
+    const a = setup({ away: { from: "2026-11-08", to: "2026-11-11" }, events: [daily("Lavar a louça", "2026-10-01")] });
+    recusa(a, "calendar/event/delete");
+    assert.equal(await a.run(), false);
+    assert.deepEqual(a.store.data.away_cal.splits, []);
+    assert.match(avisos(a).join("\n"), /não consegui pausar Lavar a louça: recusado/);
+    // the create refused: the days are out, and the day back is noted with them for the next run
+    const b = setup({ away: { from: "2026-11-08", to: "2026-11-11" }, events: [daily("Regar a horta", "2026-10-01")] });
+    recusa(b, "calendar/event/create");
+    assert.equal(await b.run(), true);
+    const s = b.store.data.away_cal.splits[0];
+    assert.equal(s.next, null, "no series after the vacation yet");
+    assert.ok(s.starts.map(dayOf).includes("2026-11-12"), "the day back among the days taken out");
+    assert.match(avisos(b).join("\n"), /não consegui pôr Regar a horta de volta em 2026-11-12: recusado/);
+    // Google can't update: the move creates on the day back and takes the old one out; the create refused, it stays
+    const c = setup({ away: { from: "2026-11-08", to: "2026-11-11" }, events: [{ summary: "Trocar o filtro", start: "2026-11-09", end: "2026-11-10", description: ROT("\nVolta: 1 dia depois de feita") }] });
+    recusa(c, "calendar/event/create");
+    await c.run();
+    assert.deepEqual(c.days("Trocar o filtro"), ["2026-11-09"]);
+    assert.deepEqual(c.store.data.away_cal.moved, []);
+    assert.match(avisos(c).join("\n"), /não consegui mudar Trocar o filtro: recusado/);
+  });
 });

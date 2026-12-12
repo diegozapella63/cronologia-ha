@@ -159,6 +159,50 @@ describe("Agora › MemorIA", () => {
       mock.timers.reset();
     }
   });
+  it("1.175.0: the title of the block chooses another block, with Procurar from 6 on, and goes back to the time", () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const B = (id, bloco, extra = {}) => ({ bloco_id: id, bloco, cor: "menta", ...extra });
+      const blocos = [B("b1", "Diário"), B("b2", "Compras", { titulo: "Lista da semana", texto: "Pão\nLeite" }), B("b3", "Ideias"), B("b4", "Viagem"), B("b5", "Leituras"), B("b6", "Casa")];
+      const app = new App({ memo: OK(THREE, { blocos }) });
+      let view = app._renderMemoriaPanel(true);
+      assert.match(render(view).html, /aria-haspopup="listbox" aria-expanded="false"/, "the title is a button");
+      click(view, "Escolher outro bloco");
+      view = app._renderMemoriaPanel(true);
+      let h = render(view).html;
+      assert.match(h, /role="listbox"/);
+      assert.match(h, /aria-label="Procurar bloco"/, "6 blocks: Procurar");
+      assert.match(text(view), /Diário\s*agora/, "the block of now says agora");
+      assert.match(text(view), /Compras\s*Lista da semana/, "another one, its title");
+      assert.doesNotMatch(text(view), /Voltar para o horário/, "on the time: no way back");
+      fire(view, "Procurar bloco", "input", { target: { value: "zzz" } });
+      assert.match(text(app._renderMemoriaPanel(true)), /Nenhum bloco com esse nome/);
+      fire(app._renderMemoriaPanel(true), "Procurar bloco", "input", { target: { value: "compr" } });
+      view = app._renderMemoriaPanel(true);
+      assert.doesNotMatch(text(view), /Ideias/);
+      click(view, /^Compras/);
+      assert.equal(app._memoBloco, "b2");
+      assert.equal(app._memoPicker, false, "chosen: the list closes");
+      view = app._renderMemoriaPanel(true);
+      assert.match(text(view), /Compras[\s\S]*Pão/, "the chosen block on the sheet");
+      assert.match(render(view).html, /memo-ahead/);
+      click(view, "Escolher outro bloco");
+      view = app._renderMemoriaPanel(true);
+      assert.match(text(view), /Voltar para o horário\s*Diário · 18:00/, "back: the block and the time of now");
+      mock.timers.tick(MEMO_BACK_MS);
+      assert.equal(app._memoBloco, null, "minutes without use: back to the time");
+      assert.equal(app._memoPicker, false);
+      app._memoEscolherBloco(blocos[1]);
+      view = app._renderMemoriaPanel(true);
+      click(view, "Voltar para o horário");
+      assert.equal(app._memoBloco, null);
+      // only one block: the title is not a button; a block list without the MemorIA list: the blocks of the sheets
+      assert.doesNotMatch(render(new App({ memo: OK([T("18:00", { agora: true })]) })._renderMemoriaPanel(true)).html, /memo-name-btn/);
+      assert.deepEqual(new App({ memo: OK(THREE) })._memoBlocos().map((b) => b.bloco_id), ["b1"]);
+    } finally {
+      mock.timers.reset();
+    }
+  });
   it("1.140.0: the Anotações of the top of the Tela cheia open the sheet outside its time, and it leaves by itself", () => {
     mock.timers.enable({ apis: ["setTimeout"] });
     try {

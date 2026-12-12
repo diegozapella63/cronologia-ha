@@ -423,6 +423,12 @@ class Elemento extends No {
   get readOnly() {
     return this.hasAttribute("readonly");
   }
+  get name() {
+    return this.getAttribute("name") || "";
+  }
+  get form() {
+    return this.localName === "form" ? null : this.closest("form");
+  }
   get title() {
     return this.getAttribute("title") || "";
   }

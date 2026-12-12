@@ -1,5 +1,20 @@
 # Mudanças
 
+## 1.182.0
+
+- No **Agora**, no alto, o caderno com o olá e quanto falta hoje (os atrasados, os remédios, as rotinas, as tarefas e as contas); sem nada pendente, o carimbo **EM DIA**. No computador, ao lado dele, a busca e o cartão **Resumo**: uma linha por assunto (Atrasados, Agora ou A seguir, Remédios, Rotinas, Tarefas e Contas), e cada linha leva ao cartão dela.
+- No computador, o **Para pontuar hoje**, as **Rotinas futuras** e as seções de **Mais › Rotinas** ficam em duas colunas, com a linha fina entre elas.
+- Nas **Tarefas** do Agora, a linha deitada entre uma tarefa e outra; nos **Avisos do GerencIA**, a linha em pé é uma só, reta, de cima até o fim.
+- Em **Mais › Pessoas e férias**, a linha em pé entre as duas colunas vai até o fim.
+- No **Repetir**, quando os botões cabem numa linha, o último não desce mais para a linha de baixo.
+- Uma conta do GerencIA com o **Pagar amanhã** (ou outro dia) sai do calendário de hoje e aparece no dia em que vai ser paga.
+- No **Editar** de uma rotina que se repete, dá para escolher **Depois de feita**: ela passa a voltar N dias depois de feita, a partir desta vez.
+- O **Tab** pula as cores, as opções de uma escolha (as setas andam entre elas), o **Voltar** e os **Ver mais**.
+
+## 1.181.1
+
+- Em **Mais › Rotinas**, no celular, as etiquetas do cômodo e do equipamento voltam a ficar lado a lado, ao lado do lápis.
+
 ## 1.181.0
 
 - No **Agora**, no computador, os **Avisos do GerencIA** e as **Tarefas** ficam na largura toda, com as linhas em duas colunas, como a **Rotina da casa**.

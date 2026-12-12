@@ -4112,6 +4112,9 @@ export const calStyles = css`
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 0;
+      /* 1.182.0 (o dono, com o print: "a linha nao chga até o final no pessoas e férias"): o vão de 8 px do .field entre as
+         linhas da grade cortava a linha em pé */
+      row-gap: 0;
       align-content: start;
     }
     #pessoas > .people-field > :not(.person-row) {
@@ -4129,6 +4132,41 @@ export const calStyles = css`
     }
     #pessoas > .people-field > .person-row:nth-child(1 of .person-row):nth-last-child(1 of .person-row) {
       box-shadow: none;
+    }
+  }
+  /* 1.182.0 (o dono, com o print do Para pontuar hoje e das Rotinas futuras: "em telas maiores no ponmtuar hoje e futuras,
+     colocar 2 colunas"; com o da aba Rotinas: "aqui também deixar nessa aba tudo com 2 colunas em telas grandes"): no
+     computador, as linhas em duas colunas, na ordem (da esquerda para a direita), com a linha fina em pé no da esquerda; o
+     resto (o título, as partes, o Concluídas, os botões, a seção dos pausados) na largura toda. Nas Rotinas futuras, cada
+     dia é uma .future-lista (o dia em cima, na largura toda) */
+  @media (min-width: 1000px) {
+    .panel.chores.score-today,
+    .panel.chores.score-future .future-lista,
+    .panel.cat-sec {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 0;
+      align-content: start;
+    }
+    .panel.chores.score-today > :not(.chore),
+    .panel.cat-sec > :not(.cat-linha) {
+      grid-column: 1 / -1;
+    }
+    .panel.chores.score-today > .chore:not(.done):nth-child(odd of .chore:not(.done)),
+    .panel.chores.score-today > .chore.done:nth-child(odd of .chore.done),
+    .panel.chores.score-future .future-lista > .chore:nth-child(odd of .chore),
+    .panel.cat-sec > .cat-linha:nth-child(odd of .cat-linha) {
+      box-shadow: inset -1px 0 0 var(--rv-line);
+    }
+    .panel.cat-sec > .cat-linha:nth-child(odd of .cat-linha) {
+      padding-right: 12px;
+    }
+    .panel.cat-sec > .cat-linha:nth-child(even of .cat-linha) {
+      padding-left: 12px;
+    }
+    /* a primeira linha das duas colunas sem a linha deitada em cima (a do título já separa) */
+    .panel.cat-sec > .cat-linha:nth-child(2 of .cat-linha) {
+      border-top: 0;
     }
   }
   /* Recompensas › Rotinas futuras (1.179.0, um cartão dele; antes, o Próximas rotinas do Para pontuar hoje); 1.167.0 (o

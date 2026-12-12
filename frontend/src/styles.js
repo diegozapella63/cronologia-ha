@@ -557,6 +557,11 @@ export const styles = css`
     background: var(--rv-accent);
     color: var(--rv-on-accent);
   }
+  /* 1.182.0 (o dono, com o print do Repete: "tenho a impressão que cabia mais um botão lá na direita ainda"): numa linha só
+     (o .sc-linha do semcorte.js), a última opção sem o span de duas colunas da grade de duas linhas, que a jogava para baixo */
+  .seg.seg-grid.sc-linha > button {
+    grid-column: auto !important;
+  }
   /* Novo › Evento › Repetir: one line, the choice filled like the chips */
   .seg.rep-seg button {
     padding: 9px 2px;
@@ -957,10 +962,11 @@ export const styles = css`
     background: color-mix(in srgb, var(--rv-muted) 14%, transparent);
     color: var(--rv-text-2);
   }
-  /* a grid of tags of the same width (1.60.3): side by side and aligned; a long name ends in "…" */
+  /* a grid of tags of the same width (1.60.3): side by side and aligned; a long name ends in "…" (1.181.1: 7em, so two
+     still fit beside the pencil of Mais › Rotinas on a phone) */
   .place-tags {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5em), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 7em), 1fr));
     gap: 6px;
     margin: 6px 0 2px;
     font-size: 12px;
@@ -3813,14 +3819,39 @@ export const extraStyles = css`
     .now-grade .panel.todos > :not(.chore) {
       grid-column: 1 / -1;
     }
+    /* 1.182.0 (o dono, com o print dos Avisos do GerencIA: "tirar essa linha perdida ali"): a linha em pé dos avisos era o
+       box-shadow do aviso, que tem os cantos redondos e a margem: saía em pedaços curvos. Agora é um traço reto, do lado
+       de fora do aviso da esquerda, que cobre também a margem de cima e de baixo: uma linha só, de cima até o fim */
+    .now-grade .panel.gavisos > .bill {
+      position: relative;
+    }
     .now-grade .panel.gavisos > .bill:nth-child(odd of .bill) {
-      box-shadow: inset -1px 0 0 var(--rv-line);
       margin-right: 0;
       padding-right: 20px;
+    }
+    .now-grade .panel.gavisos > .bill:nth-child(odd of .bill)::after {
+      content: "";
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      right: 0;
+      width: 1px;
+      background: var(--rv-line);
     }
     .now-grade .panel.todos > .chore:not(.sem):nth-child(odd of .chore:not(.sem)),
     .now-grade .panel.todos > .chore.sem:nth-child(odd of .chore.sem) {
       box-shadow: inset -1px 0 0 var(--rv-line);
+    }
+    /* 1.182.0 (o dono, com o print das Tarefas: "aqui deve ter linhas na vertical e horizontal"): a linha deitada entre uma
+       linha e outra (a de cima de cada tarefa, menos as duas primeiras de cada parte) */
+    .now-grade .panel.todos > .chore {
+      border-top: 1px solid var(--rv-line);
+      padding-top: 6px;
+      padding-bottom: 6px;
+    }
+    .now-grade .panel.todos > .chore:not(.sem):nth-child(-n + 2 of .chore:not(.sem)),
+    .now-grade .panel.todos > .chore.sem:nth-child(-n + 2 of .chore.sem) {
+      border-top: 0;
     }
   }
 

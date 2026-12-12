@@ -30,7 +30,9 @@ async def main():
         panel = a.locator("#casa")
         rows = panel.locator(".chore")
         n = await rows.count()
-        head = await panel.locator(".chores-head small").first.inner_text()
+        # 1.180.0 (o PADROES.md, «Quantos de quantos»): o «X de Y» do cabeçalho virou o anel, que diz «X de Y» ao leitor de tela
+        anel = panel.locator(".head-anel").first
+        head = await anel.get_attribute("aria-label")
         check(n >= 2 and head.startswith("0 de"), f"routines of today, none done ({n}, {head})")
         check(await panel.locator(".done-fold").count() == 0, "nothing done: no fold")
         today_row = rows.filter(has_not_text="ontem").first
@@ -42,7 +44,7 @@ async def main():
         check(await panel.locator(".chore").count() == n - 1, "the others stay")
         fold = panel.locator(".done-fold")
         check(await fold.count() == 1 and (await fold.inner_text()).strip() == "Concluídas (1)" and await fold.get_attribute("aria-expanded") == "false", "Concluídas (1), closed")
-        check((await panel.locator(".chores-head small").first.inner_text()).startswith("1 de"), "the header still counts it")
+        check((await anel.get_attribute("aria-label")).startswith("1 de"), "the header still counts it (the ring)")
         await A.screenshot(path=f"{SP}/shots/crf-folded.png")
         await fold.click(); await A.wait_for_timeout(300)
         check(await panel.locator(".chore.done").count() == 1 and first in await panel.locator(".chore.done").inner_text(), "a tap shows it")
