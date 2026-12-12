@@ -86,6 +86,42 @@ function desenhar(app, primeira = false) {
   return raiz;
 }
 
+describe("1.183.0: ?editar=<calendário>|<uid>&janela=1, the Editar of a routine, for the ResolvIA and the InventarIA", () => {
+  it("the Editar of the item of the index (the pencil of Mais › Rotinas), «pronto»; not in the index: «fechou» with erro «evento»", async () => {
+    const { app, cr, hist } = await montar({ tipo: "editar", cal: "calendar.nada", uid: "nada" });
+    assert.deepEqual(cr.novos(), [{ novo: "fechou", tipo: "editar", erro: "evento" }]);
+    assert.equal(app._sheet, null);
+    const c = (app._ix().catalog || []).find((x) => x.kind === "rotina" && x.uid && app._canEdit(x.cal));
+    assert.ok(c, "a routine in the house of the preview");
+    app._janelaFase = null;
+    app._janela = { tipo: "editar", cal: c.cal, uid: c.uid };
+    app._novoPasso();
+    await espera(0);
+    assert.equal(app._sheet, "form");
+    assert.equal(app._form.title, c.summary);
+    assert.deepEqual(cr.novos().at(-1), { novo: "pronto", tipo: "editar" });
+    assert.deepEqual(hist, [], "no entry in the history");
+    // the data still coming: waits
+    app._janelaFase = null;
+    const antes = app._home;
+    app._home = null;
+    app._novoPasso();
+    assert.equal(app._janelaFase, null, "waits for the index");
+    app._home = antes;
+  });
+
+  it("1.183.0: the window of a task of the ResolvIA with the height of inside it (no empty space under it)", async () => {
+    const { app } = await montar({ tipo: "editar", cal: "", uid: "" });
+    app._sheet = "rvtodo";
+    app._rvq = { url: "/api/hassio_ingress/AbCd/?novo=item&janela=1", pronto: true, alt: 321 };
+    assert.match(render(app._renderSheet()).html, /height:321px;/);
+    app._rvq.alt = 0;
+    assert.doesNotMatch(render(app._renderSheet()).html, /height:\d/);
+    app._sheet = null;
+    app._rvq = null;
+  });
+});
+
 describe("1.151.0: ?novo=<tipo>&janela=1, only the window of the type, inside the CorrerIA", () => {
   it("only the window (no bar, no sidebar, no top, no dark background), the type's own; «pronto» to the page around", async () => {
     const { app, hist, cr } = await montar();

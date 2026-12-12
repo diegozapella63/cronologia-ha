@@ -3,7 +3,7 @@
 // the settings in Mais. Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, repeat, live } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { colorById, colorVars, plural, clip, cap, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, dayLabel, dateShort, splitLinks, shortNames } from "./util.js";
+import { colorById, colorVars, plural, clip, cap, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, dayLabel, dateShort, splitLinks, shortNames, alturaDentro } from "./util.js";
 import { foldText, mirrorLists } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { renderEquipPicker } from "./equip-picker.js";
 import { placeTags, roomsShown } from "./place-tags.js";
@@ -136,6 +136,9 @@ export const TasksMixin = (Base) =>
         if (e.data.novo === "pronto") {
           q.pronto = true;
           this.requestUpdate();
+          clearInterval(q.mede);
+          q.mede = setInterval(() => this._rvMedir(q), 250);
+          this._rvMedir(q);
         } else if (e.data.novo === "salvo") this._rvFim(q, typeof e.data.nome === "string" ? e.data.nome.slice(0, 120) || t.summary : t.summary);
         else if (e.data.novo === "fechou") this._rvFim(q, null);
       };
@@ -155,10 +158,21 @@ export const TasksMixin = (Base) =>
       if (q.fim) return Promise.resolve();
       q.fim = true;
       clearTimeout(q.tempo);
+      clearInterval(q.mede);
       if (this._rvOuvir) window.removeEventListener("message", this._rvOuvir);
       this._rvOuvir = null;
       if (salvo) this._showToast(`Tarefa salva no ResolvIA: ${clip(salvo, 40)}`);
       return this._sheet === "rvtodo" ? this._closeSheet() : Promise.resolve();
+    }
+
+    /** 1.183.0: a altura de dentro da janela do ResolvIA (o alturaDentro), a cada 250 ms depois do pronto. */
+    _rvMedir(q) {
+      const quadro = this.renderRoot && this.renderRoot.querySelector(".sheet-rv iframe");
+      const h = alturaDentro(quadro);
+      if (h && h !== q.alt) {
+        q.alt = h;
+        this.requestUpdate();
+      }
     }
 
     /** O X, o toque fora, o Esc e o Voltar: pede à janela do ResolvIA (ela fecha e avisa); antes do pronto, fecha direto. */

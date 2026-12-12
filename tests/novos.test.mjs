@@ -54,6 +54,14 @@ describe("1.151.0: o endereço da janela e o caminho /novo/<tipo> (frontend/src/
     for (const fora of ["", "?novo=rotina", "?janela=1", "?painel=1&conversa=1", null, undefined]) assert.equal(janelaDe(fora), null, String(fora));
   });
 
+  it("1.183.0: ?editar=<calendário>|<uid>&janela=1, o Editar de um cadastro daqui (o uid pode ter outra barra)", () => {
+    assert.deepEqual(janelaDe("?editar=calendar.casa%7Crot-1&janela=1"), { tipo: "editar", cal: "calendar.casa", uid: "rot-1" });
+    assert.deepEqual(janelaDe("?janela=1&editar=calendar.casa|a|b"), { tipo: "editar", cal: "calendar.casa", uid: "a|b" });
+    assert.deepEqual(janelaDe("?janela=1&editar=sem-barra"), { tipo: "editar", cal: "", uid: "" });
+    assert.deepEqual(janelaDe("?janela=1&editar="), { tipo: "editar", cal: "", uid: "" });
+    assert.equal(janelaDe("?editar=calendar.casa|x"), null, "sem o janela, o app de sempre");
+  });
+
   it("/novo/<tipo> (a barra do fim não conta); outro caminho, nada", () => {
     assert.equal(novoDoCaminho("/novo/remedio"), "remedio");
     assert.equal(novoDoCaminho("/novo/manutencao/"), "manutencao");

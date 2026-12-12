@@ -2436,6 +2436,15 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     return true;
   }
 
+  /** 1.183.0: ?editar=<calendário>|<uid>&janela=1 (do ResolvIA e do InventarIA, numa tarefa que veio daqui): a janela
+   *  Editar do cadastro (o mesmo lápis de Mais › Rotinas). false: não está mais no índice, ou o calendário não deixa. */
+  _editarAbre({ cal, uid }) {
+    const c = cal && uid ? (this._ix().catalog || []).find((x) => x.cal === cal && x.uid === uid) : null;
+    if (!c || !this._canEdit(c.cal)) return false;
+    this._openForm({ ev: this._eventOfItem(c) });
+    return true;
+  }
+
   /** /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the app of always, with the window of the type open (and
    *  its entry in the history) as soon as the data came. */
   _novoPede(tipo) {
@@ -2457,6 +2466,12 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     }
     const j = this._janela;
     if (!j || this._janelaFase) return;
+    if (j.tipo === "editar") {
+      if (!this._novoDados()) return;
+      this._janelaFase = "aberta";
+      if (!this._editarAbre(j)) return this._janelaFim("fechou", { erro: "evento" });
+      return void this.updateComplete.then(() => this._janelaFase === "aberta" && this._tellJanela("pronto"));
+    }
     if (!NOVOS_TIPOS.has(j.tipo)) return this._janelaFim("fechou", { erro: "tipo" });
     if (!this._novoDados()) return;
     this._janelaFase = "aberta";
@@ -4306,7 +4321,10 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       body = this._renderBillSheet();
       tint = colorById("ouro");
     }
-    const style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
+    let style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
+    // 1.183.0 (o dono, com a janela de uma tarefa: "pq esse espaço gigante aqui?"): a janela do ResolvIA com a altura de
+    // dentro dela (o _rvMedir)
+    if (this._sheet === "rvtodo" && this._rvq && this._rvq.alt) style += `height:${this._rvq.alt}px;`;
     return html`
       ${this._janela ? nothing : html`<div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>`}
       <div class="sheet ${JANELAS_LARGAS.has(this._sheet) ? "larga" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${this._sheet === "rvtodo" ? `sheet-rv ${this._rvq && this._rvq.pronto ? "pronto" : ""}` : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>

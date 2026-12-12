@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.183.0
+
+- **Agora**: no alto, a **folhinha** da CronologIA, um calendário de mesa: a faixa do mês na cor do app, o dia grande com o dia da semana e, ao lado, o olá e o que ainda falta hoje (sem nada, o carimbo **EM DIA**). Antes era o mesmo caderno do ResolvIA.
+- Uma rotina, manutenção, remédio ou conta levada para o ResolvIA abre o **Editar daqui** quando você toca nela no ResolvIA (2.153.0) ou na ficha de um item do InventarIA (1.174.0), numa janela por cima de lá.
+- A janela de uma tarefa do ResolvIA aberta daqui fica com a altura do que tem dentro, sem o espaço vazio embaixo.
+- **Rotinas futuras** e **Extrato** (o desta semana e o de um período): uma linha fina no título de cada dia, do nome até a contagem ou a seta, para separar um dia do outro.
+
 ## 1.182.1
 
 - **Levar para o ResolvIA** não repete mais as tarefas. Numa lista sem notas, quando a CronologIA perdia de vista a tarefa por um instante, ela criava outra na data seguinte, e as cópias iam se juntando. Agora ela acha a tarefa de novo pelo nome (ou pela marca, nas listas com notas) e tira as cópias abertas iguais que sobraram, deixando uma.

@@ -1,11 +1,14 @@
-// Agora › o caderno e o Resumo (1.182.0; o dono: "no agora do cronologia faltou a parte de resumos e um card bonitinho
-// algo para ficar aparecendo, igual o resolvia, inventaria, etc..."). O caderno do ResolvIA (o _renderHero dele): o olá, o
-// que ainda falta hoje e, sem nada, o carimbo EM DIA. No computador, ao lado dele, a busca e o cartão Resumo (o
-// _renderHomeFacts do ResolvIA): uma linha por assunto, que leva ao cartão dele. Na Tela cheia, nada disso.
+// Agora › a folhinha e o Resumo (1.182.0; o dono: "no agora do cronologia faltou a parte de resumos e um card bonitinho
+// algo para ficar aparecendo, igual o resolvia, inventaria, etc..."). 1.183.0 (o dono, com o caderno igual ao do ResolvIA:
+// "deixa diferente para que cada app tenha a sua 'assinatura' na entrada"): a folhinha, o calendário de mesa da casa: a
+// faixa do mês e do ano na cor do app, com as duas argolas; a folha do dia (o número grande e o dia da semana) e, ao lado,
+// o olá e o que ainda falta hoje; sem nada, o carimbo EM DIA; embaixo, as folhas dos próximos dias. No computador, ao lado
+// dela, a busca e o cartão Resumo (o _renderHomeFacts do ResolvIA): uma linha por assunto, que leva ao cartão dele. Na Tela
+// cheia, nada disso.
 // Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, css } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { greeting, plural, ymd, hm, startOfDay, fromYmd, dayLabel } from "./util.js";
+import { greeting, plural, ymd, hm, startOfDay, fromYmd, dayLabel, MONTHS, WEEKDAYS } from "./util.js";
 import { formatMoney } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { routineLate } from "./models.js";
 
@@ -41,7 +44,7 @@ export function hojeFalta(c, now) {
 
 export const AgoraResumoMixin = (Base) =>
   class extends Base {
-    /** O cartão de caderno do alto do Agora; antes de o índice chegar, nada (senão diria «em dia» à toa). */
+    /** A folhinha do alto do Agora; antes de o índice chegar, nada (senão diria «em dia» à toa). */
     _renderNowHero(now) {
       if (!this._home) return nothing;
       const f = hojeFalta(this, now);
@@ -52,18 +55,22 @@ export const AgoraResumoMixin = (Base) =>
         f.todos.length ? plural(f.todos.length, "tarefa", "tarefas") : "",
         f.contas.length ? plural(f.contas.length, "conta", "contas") : "",
       ].filter(Boolean);
-      return html`<div class="hero now-hero">
-        <div class="rings">${Array.from({ length: 9 }, () => html`<span class="ring"></span>`)}</div>
-        <div class="hero-card">
-          <div class="hero-kicker">${greeting(this._userName(), now)}</div>
-          ${f.total
-            ? html`<div class="hero-big">${f.total}<small>para hoje</small></div>
-                <div class="hero-sub">${bits.join(" · ")}</div>`
-            : html`<div class="hero-big">Tudo<small>em dia</small></div>
-                <div class="hero-sub">Nada pendente hoje. Aproveita.</div>
-                <div class="stamp">EM DIA</div>`}
-          <div class="hero-fold"></div>
+      return html`<div class="folhinha now-hero">
+        <div class="fl-topo"><span class="fl-argola" aria-hidden="true"></span><span class="fl-argola" aria-hidden="true"></span><span class="fl-mes">${MONTHS[now.getMonth()]}</span><span class="fl-ano">${now.getFullYear()}</span></div>
+        <div class="fl-folha">
+          <div class="fl-dia"><b class="fl-num">${now.getDate()}</b><span class="fl-sem">${WEEKDAYS[now.getDay()]}</span></div>
+          <div class="fl-info">
+            <div class="fl-ola">${greeting(this._userName(), now)}</div>
+            ${f.total
+              ? html`<div class="fl-big">${f.total}<small>para hoje</small></div>
+                  <div class="fl-sub">${bits.join(" · ")}</div>`
+              : html`<div class="fl-big">Tudo<small>em dia</small></div>
+                  <div class="fl-sub">Nada pendente hoje. Aproveita.</div>
+                  <div class="fl-carimbo">EM DIA</div>`}
+          </div>
         </div>
+        <div class="fl-baixo" aria-hidden="true"></div>
+        <div class="fl-baixo dois" aria-hidden="true"></div>
       </div>`;
     }
 
@@ -122,8 +129,174 @@ export const AgoraResumoMixin = (Base) =>
     }
   };
 
-// O CSS do caderno (.hero, .hero-card, .rings…) já está no styles.js; aqui o lado dele e o Resumo (o do ResolvIA).
+// A folhinha (a assinatura da CronologIA no Agora), o lado dela e o Resumo (o do ResolvIA).
 export const agoraResumoStyles = css`
+  .folhinha {
+    position: relative;
+    margin: 24px 4px 18px;
+    filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.1));
+  }
+  .fl-topo {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 16px 20px 12px;
+    border-radius: 16px 16px 0 0;
+    background: var(--rv-accent);
+    color: var(--rv-on-accent);
+    font-family: var(--rv-display);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+  /* as duas argolas do calendário de mesa, passando pela faixa */
+  .fl-argola {
+    position: absolute;
+    top: -13px;
+    left: 24%;
+    width: 13px;
+    height: 27px;
+    border: 3px solid var(--rv-text-2);
+    border-radius: 7px;
+    opacity: 0.85;
+  }
+  .fl-argola + .fl-argola {
+    left: auto;
+    right: 24%;
+  }
+  .fl-argola::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    width: 9px;
+    height: 9px;
+    margin-left: -4.5px;
+    border-radius: 50%;
+    background: var(--rv-bg);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+  .fl-mes {
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .fl-ano {
+    margin-left: auto;
+    font-size: 15px;
+    font-weight: 600;
+    opacity: 0.8;
+  }
+  /* a folha do dia, com o picotado em cima (onde se arranca a de ontem) */
+  .fl-folha {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 18px;
+    align-items: center;
+    padding: 20px 20px 20px 18px;
+    background-color: var(--rv-surface);
+    background-image: radial-gradient(circle at 6px 0, var(--rv-bg) 2.5px, transparent 3px);
+    background-size: 12px 8px;
+    background-repeat: repeat-x;
+    color: var(--rv-text);
+    border: 1px solid var(--rv-line);
+    border-top: 0;
+    border-radius: 0 0 16px 16px;
+  }
+  .fl-dia {
+    display: grid;
+    justify-items: center;
+    min-width: 76px;
+    padding-right: 18px;
+    border-right: 2px dashed var(--rv-line);
+  }
+  .fl-num {
+    font-family: var(--rv-display);
+    font-size: clamp(56px, 16vw, 84px);
+    font-weight: 800;
+    line-height: 0.9;
+    color: var(--rv-accent-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .fl-sem {
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--rv-muted);
+  }
+  .fl-ola {
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--rv-muted);
+  }
+  .fl-big {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--rv-display);
+    font-size: clamp(36px, 10vw, 52px);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .fl-big small {
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .fl-sub {
+    margin-top: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--rv-text-2);
+  }
+  .fl-carimbo {
+    position: absolute;
+    right: 18px;
+    bottom: 18px;
+    padding: 4px 10px 3px;
+    border: 3px solid var(--rv-accent-ink);
+    border-radius: 10px;
+    color: var(--rv-accent-ink);
+    font-family: var(--rv-display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    opacity: 0.4;
+    transform: rotate(-8deg);
+    animation: fl-carimbo 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  }
+  @keyframes fl-carimbo {
+    from {
+      transform: rotate(-8deg) scale(1.6);
+      opacity: 0;
+    }
+  }
+  /* as folhas dos próximos dias, embaixo */
+  .fl-baixo {
+    height: 6px;
+    margin: 0 9px;
+    background: var(--rv-surface);
+    border: 1px solid var(--rv-line);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+  }
+  .fl-baixo.dois {
+    margin: 0 18px;
+  }
+  @media (max-width: 360px) {
+    .fl-folha {
+      gap: 14px;
+      padding: 18px 14px;
+    }
+    .fl-dia {
+      min-width: 62px;
+      padding-right: 14px;
+    }
+  }
   .facts,
   .home-side > .panel.home-resumo {
     display: none;
@@ -136,7 +309,7 @@ export const agoraResumoStyles = css`
       align-items: center;
       margin: 0 0 18px;
     }
-    .home-top .hero {
+    .home-top .folhinha {
       margin: 18px 4px 0;
     }
     .home-side {

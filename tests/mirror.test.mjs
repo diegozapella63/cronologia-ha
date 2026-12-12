@@ -198,7 +198,7 @@ describe("Mirror: sync", () => {
     assert.equal(r.uid, "t1");
     assert.equal("adding" in r, false);
     assert.deepEqual(s.m.uids(), new Set([`${LIST}|t1`]));
-    assert.deepEqual(s.m.published(), { [LIST]: { t1: { pontos: 30, tipo: "manutencao" } } });
+    assert.deepEqual(s.m.published(), { [LIST]: { t1: { pontos: 30, tipo: "manutencao", cal: "calendar.casa", ev: "filtro" } } }, "1.183.0: with the event, for the Editar of here");
     assert.deepEqual(s.m.status(), { maint_list: LIST, routine_list: LIST, count: 1, problem: null });
   });
   it("adds again after 15 s if the list never showed it", async () => {

@@ -21,6 +21,17 @@ const REX = { name: "Rex", pet: true };
 const list = (id, name, over = {}) => ({ id, name, features: ALL, hidden: false, unavailable: false, due: 0, overdue: 0, open: 0, ...over });
 const task = (summary, over = {}) => ({ key: `todo.casa|${summary}`, list: "todo.casa", uid: `u-${summary}`, summary, description: "", listName: "Casa", allDay: true, due: "2026-11-06", days: 0, undated: false, done: false, overdue: false, points: 0, every: 0, ...over });
 
+/** 1.183.0: uma .sheet de mentira para o alturaDentro: o topo em 10, os filhos terminam em `fundos` (0: sem altura). */
+const folhaDe = (scrollHeight, clientHeight, fundos, padB) => ({
+  scrollHeight,
+  clientHeight,
+  getClientRects: () => [1],
+  getBoundingClientRect: () => ({ top: 10 }),
+  children: fundos.map((b) => ({ getBoundingClientRect: () => ({ height: b ? 5 : 0, bottom: b }) })),
+  _padB: padB,
+});
+if (typeof globalThis.getComputedStyle !== "function") globalThis.getComputedStyle = (el) => ({ paddingBottom: `${el._padB || 0}px`, borderBottomWidth: "0px" });
+
 class App extends hostOf(TasksMixin) {
   constructor({ todos = {}, people = [ANA, BETO], me = "Ana", app = {}, form = {}, score = null, mirror = null, api = fakeApi(), away = false, full = false, writable = [] } = {}) {
     super(api);
@@ -300,12 +311,17 @@ describe("tasks: the card of the Agora", () => {
       a._sheet = "rvtodo";
       a._rvq.fim = false;
       a._abrirTarefa("todo.casa|Regar");
+      // 1.183.0: a altura de dentro da janela de lá (a .sheet do ResolvIA, numa página toda)
+      quadro.contentDocument = { body: { children: [{ shadowRoot: { querySelectorAll: () => [folhaDe(240, 240, [70, 228], 22)] } }] } };
       manda({ novo: "pronto" }, {});
       manda({ novo: "pronto" }, quadro.contentWindow, "http://outro");
       manda("pronto");
       assert.equal(a._rvq.pronto, false, "de outro quadro, de outra origem ou sem o formato: nada");
       manda({ novo: "pronto" });
       assert.equal(a._rvq.pronto, true);
+      assert.equal(a._rvq.alt, 240, "1.183.0: a janela daqui com a altura de dentro da de lá");
+      a._rvMedir(a._rvq);
+      assert.equal(a._rvq.alt, 240, "a mesma: nada muda");
       a._rvFechar();
       assert.deepEqual(posts, [[{ novo: "fechar" }, "http://casa"]], "o X daqui pede o fechar à janela de lá");
       manda({ novo: "salvo", nome: "Regar as plantas" });

@@ -169,7 +169,10 @@ describe("Levar para o ResolvIA", () => {
       const j = JSON.parse(fs.readFileSync(path.join(stack.dirs.share, "cronologia", "integracao.json"), "utf8"));
       return j.espelho[LIST] && Object.keys(j.espelho[LIST]).length === 4 && j;
     }, { what: "the espelho in the integration file" });
-    assert.deepEqual(share.espelho[LIST][filtro.uid], { pontos: 30, tipo: "manutencao" });
+    const esp = share.espelho[LIST][filtro.uid];
+    assert.deepEqual({ pontos: esp.pontos, tipo: esp.tipo }, { pontos: 30, tipo: "manutencao" });
+    assert.match(esp.cal, /^calendar\./, "1.183.0: the calendar and the event of the maintenance, for the Editar of here");
+    assert.ok(esp.ev && typeof esp.ev === "string");
     const links = await waitFor(() => fired("resolvia_comodo").find((e) => e.tarefa === "Trocar o filtro de água"), { what: "the maintenance's room sent" });
     assert.deepEqual(links, { entity_id: LIST, tarefa: "Trocar o filtro de água", origem: "CronologIA", comodo: null, equipamento: null });
   });

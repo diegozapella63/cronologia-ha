@@ -176,7 +176,15 @@ export function haLink(p) {
  */
 export function janelaDe(search) {
   const q = new URLSearchParams(search || "");
-  return q.has("janela") && q.has("novo") ? { tipo: String(q.get("novo") || "").slice(0, 20) } : null;
+  if (!q.has("janela")) return null;
+  // 1.183.0 (o dono: "ele poderia abrir o editar lá do cronologia quando é isso aqui, tanto no resolvia quanto no
+  // inventaria"): ?editar=<calendário>|<uid>&janela=1, a janela Editar de uma rotina, manutenção, remédio ou conta
+  if (q.has("editar")) {
+    const v = String(q.get("editar") || "").slice(0, 400);
+    const i = v.indexOf("|");
+    return { tipo: "editar", cal: i > 0 ? v.slice(0, i) : "", uid: i > 0 ? v.slice(i + 1) : "" };
+  }
+  return q.has("novo") ? { tipo: String(q.get("novo") || "").slice(0, 20) } : null;
 }
 
 /** 1.151.0: o caminho /novo/<tipo> que o painel do Home Assistant passa (/app/<slug>/novo/<tipo>, sem o tela): o tipo, ou "". */

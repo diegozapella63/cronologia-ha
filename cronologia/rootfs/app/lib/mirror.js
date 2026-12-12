@@ -82,13 +82,14 @@ export class Mirror {
     return out;
   }
 
-  /** For the ResolvIA: {list: {uid: {pontos, tipo}}}. */
+  /** For the ResolvIA: {list: {uid: {pontos, tipo, cal, ev}}}; 1.183.0: the calendar and the event, so the ResolvIA and
+   *  the InventarIA open the Editar of here (?editar=<cal>|<ev>&janela=1). */
   published() {
     const out = {};
     if (!this.enabled()) return out;
     for (const r of Object.values(this.recs)) {
       if (!r.uid || !r.written) continue;
-      (out[r.list] || (out[r.list] = {}))[r.uid] = { pontos: r.written.points || 0, tipo: r.type };
+      (out[r.list] || (out[r.list] = {}))[r.uid] = { pontos: r.written.points || 0, tipo: r.type, ...(r.cal && r.evUid ? { cal: r.cal, ev: r.evUid } : {}) };
     }
     return out;
   }

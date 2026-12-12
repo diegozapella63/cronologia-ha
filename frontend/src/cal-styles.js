@@ -3511,7 +3511,18 @@ export const calStyles = css`
     flex: none;
     width: 18px;
     height: 18px;
-    margin-left: auto;
+    order: 2;
+  }
+  /* 1.183.0 (o dono, com o print do Extrato desta semana: "linha divisora vale aqui também"; e no Extrato de um período,
+     "também vale aqui"): a linha fina do nome do dia até a seta, como nas Rotinas futuras */
+  .extrato .ext-day::after,
+  .future-dia::after {
+    content: "";
+    flex: 1 1 24px;
+    min-width: 16px;
+    height: 1px;
+    background: var(--rv-line);
+    order: 1;
   }
   .extrato.plog > .ext-dia:first-child > .ext-day {
     padding-top: 0;
@@ -4195,8 +4206,10 @@ export const calStyles = css`
     height: 18px;
     color: var(--rv-accent);
   }
+  /* 1.183.0 (o dono, com o print das Rotinas futuras: "colocar uma linha divisora tipo meu exemplo aqui"): a linha fina
+     (o ::after, junto do Extrato) entre o dia e quantas */
   .future-dia small {
-    margin-left: auto;
+    order: 2;
     font-size: 13px;
     font-weight: 400;
     color: var(--rv-muted);

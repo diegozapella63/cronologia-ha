@@ -229,138 +229,6 @@ export const styles = css`
     color: var(--rv-muted);
   }
 
-  /* ---------- hero (spiral notebook page) ---------- */
-  .hero {
-    position: relative;
-    margin: 28px 4px 30px;
-    transform: rotate(-1.4deg);
-  }
-  .hero-card {
-    position: relative;
-    background-color: var(--rv-accent);
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0 33px,
-      rgba(0, 0, 0, 0.075) 33px 34.5px
-    );
-    background-position: 0 30px;
-    color: var(--rv-on-accent);
-    border-radius: 8px 8px 8px 8px;
-    padding: 36px 22px 20px 28px;
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 30px), calc(100% - 30px) 100%, 0 100%);
-    min-height: 160px;
-  }
-  .hero-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 18px;
-    width: 2px;
-    background: rgba(0, 0, 0, 0.12);
-  }
-  .hero-fold {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 30px;
-    height: 30px;
-    background: linear-gradient(135deg, rgba(0, 0, 0, 0.28) 0 50%, transparent 50%);
-    border-radius: 0 0 0 6px;
-    filter: drop-shadow(-2px -2px 3px rgba(0, 0, 0, 0.12));
-  }
-  .rings {
-    position: absolute;
-    left: 26px;
-    right: 26px;
-    top: -14px;
-    display: flex;
-    justify-content: space-between;
-    z-index: 2;
-    pointer-events: none;
-  }
-  .ring {
-    position: relative;
-    width: 12px;
-    height: 34px;
-  }
-  .ring::before {
-    /* the hole punched in the page */
-    content: "";
-    position: absolute;
-    left: 1px;
-    top: 21px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--rv-bg);
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-  }
-  .ring::after {
-    /* the wire loop */
-    content: "";
-    position: absolute;
-    left: 2px;
-    top: 0;
-    width: 8px;
-    height: 27px;
-    border-radius: 6px;
-    border: 2.5px solid var(--rv-text-2);
-    border-bottom-color: transparent;
-    opacity: 0.85;
-  }
-  .hero-kicker {
-    font-weight: 500;
-    font-size: 15px;
-    opacity: 0.75;
-    margin-bottom: 8px;
-  }
-  .hero-big {
-    font-family: var(--rv-display);
-    font-weight: 700;
-    font-size: clamp(48px, 14vw, 76px);
-    line-height: 0.95;
-    letter-spacing: 0;
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    flex-wrap: wrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .hero-big small {
-    font-size: 25px;
-    letter-spacing: 0;
-    font-weight: 600;
-  }
-  .hero-sub {
-    margin-top: 12px;
-    font-size: 14px;
-    font-weight: 500;
-    opacity: 0.78;
-  }
-  .stamp {
-    position: absolute;
-    right: 20px;
-    top: 40px;
-    transform: rotate(9deg);
-    border: 3.5px solid currentColor;
-    border-radius: 10px;
-    padding: 4px 10px 3px;
-    font-family: var(--rv-display);
-    font-weight: 700;
-    font-size: 22px;
-    letter-spacing: 1.5px;
-    opacity: 0.32;
-    color: var(--rv-on-accent);
-    animation: rv-stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-  }
-  @keyframes rv-stamp {
-    from {
-      transform: rotate(9deg) scale(1.6);
-      opacity: 0;
-    }
-  }
-
   /* ---------- cards / panels ---------- */
   .sec-head {
     display: flex;
@@ -1670,6 +1538,7 @@ export const styles = css`
   /* 1.167.0: a janela de uma tarefa no próprio ResolvIA (o quadro da mesma origem); a janela de lá tem o título e o X */
   .sheet.sheet-rv {
     height: min(860px, 94dvh);
+    max-height: 94dvh;
     padding: 0;
     overflow: hidden;
   }
@@ -2577,10 +2446,6 @@ export const styles = css`
   @media (min-width: 700px) {
     .page {
       padding-top: 30px;
-    }
-    .hero {
-      margin-left: 10px;
-      margin-right: 10px;
     }
   }
   @media (prefers-reduced-motion: reduce) {

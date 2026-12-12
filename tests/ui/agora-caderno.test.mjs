@@ -23,6 +23,7 @@ const { nothing } = await import("../../frontend/vendor/lit-all.min.js");
 await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
 const { nomes, hojeFalta } = await import("../../frontend/src/agora-resumo.js");
+const { MONTHS, WEEKDAYS } = await import("../../frontend/src/util.js");
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const ler = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
@@ -88,23 +89,25 @@ describe("1.182.0: o caderno e o Resumo do Agora", () => {
     assert.equal(fe.total, 2);
   });
 
-  it("the notebook: the hello, how many for today and what they are; nothing left: EM DIA", async () => {
+  it("1.183.0, the tear-off calendar (the signature of the CronologIA): the month, the day, the hello, how many for today and what they are; nothing left: EM DIA", async () => {
     const app = await novoApp();
     app._now = AGORA.getTime();
     app._home = casa();
     const v = app._renderNowHero(AGORA);
     const h = render(v).html;
-    assert.match(h, /<div class="hero now-hero">/);
-    assert.equal((h.match(/class="ring"/g) || []).length, 9);
-    assert.match(text(v), /^Bom dia/);
+    assert.match(h, /<div class="folhinha now-hero">/);
+    assert.equal((h.match(/class="fl-argola"/g) || []).length, 2, "the two rings of a desk calendar");
+    assert.equal((h.match(/class="fl-baixo/g) || []).length, 2, "the pages of the next days underneath");
+    assert.doesNotMatch(h, /class="ring"|hero-card/, "not the notebook of the ResolvIA");
+    assert.match(text(v), new RegExp(`^${MONTHS[AGORA.getMonth()]}\\s*${AGORA.getFullYear()}\\s*${AGORA.getDate()}\\s*${WEEKDAYS[AGORA.getDay()]}\\s*Bom dia`));
     assert.match(text(v), /5\s*para hoje/);
     assert.match(text(v), /3 atrasados · 1 remédio · 1 rotina · 2 tarefas · 1 conta/);
-    assert.doesNotMatch(h, /class="stamp"/);
+    assert.doesNotMatch(h, /class="fl-carimbo"/);
     app._home = casa({ meds: [], routines: [], bills: [], todos: { lists: [], items: [] } });
     const t = text(app._renderNowHero(AGORA));
     assert.match(t, /Tudo\s*em dia/);
     assert.match(t, /Nada pendente hoje\. Aproveita\./);
-    assert.match(render(app._renderNowHero(AGORA)).html, /<div class="stamp">EM DIA<\/div>/);
+    assert.match(render(app._renderNowHero(AGORA)).html, /<div class="fl-carimbo">EM DIA<\/div>/);
     // before the index arrives: nothing (it would say «em dia» for nothing)
     app._home = null;
     assert.equal(app._renderNowHero(AGORA), nothing);
@@ -212,11 +215,11 @@ describe("1.182.0: o caderno e o Resumo do Agora", () => {
     app._home = casa();
     app._desk = true;
     const h = render(app._renderNow()).html;
-    assert.match(h, /<div class="home-top"><div class="hero now-hero">[\s\S]*?<div class="home-side"><div class="busca-linha now-busca">[\s\S]*?<section class="panel home-resumo" id="agora-resumo">/);
+    assert.match(h, /<div class="home-top"><div class="folhinha now-hero">[\s\S]*?<div class="home-side"><div class="busca-linha now-busca">[\s\S]*?<section class="panel home-resumo" id="agora-resumo">/);
     assert.ok(h.indexOf("home-top") < h.indexOf("now-grade"), "the notebook above the cards");
     app._desk = false;
     const c = render(app._renderNow()).html;
-    assert.match(c, /<div class="hero now-hero">/);
+    assert.match(c, /<div class="folhinha now-hero">/);
     assert.doesNotMatch(c, /agora-resumo|home-top/);
     app._fullOn = () => true;
     const t = render(app._renderNow()).html;
@@ -230,8 +233,12 @@ describe("1.182.0: o caderno e o Resumo do Agora", () => {
     assert.match(css, /\.fact-row \{\s+display: grid;\s+grid-template-columns: 150px minmax\(0, 1fr\) auto;/);
     assert.match(css, /\.fact-row:last-child \{\s+border-bottom: 0;/);
     assert.doesNotMatch(css, /:hover/, "passing the mouse paints nothing");
-    // the notebook drawing is the one of styles.js
-    assert.match(ler("frontend/src/styles.js"), /\.hero-card \{[\s\S]*?background-color: var\(--rv-accent\);/);
+    // 1.183.0: the tear-off calendar, its own drawing (the band in the color of the app, the day in it, the perforation);
+    // the notebook of the ResolvIA is gone from here
+    assert.match(css, /\.fl-topo \{[\s\S]*?background: var\(--rv-accent\);/);
+    assert.match(css, /\.fl-num \{[\s\S]*?color: var\(--rv-accent-ink\);/);
+    assert.match(css, /\.fl-folha \{[\s\S]*?background-image: radial-gradient\(/);
+    assert.doesNotMatch(ler("frontend/src/styles.js"), /\.hero-card|\.rings \{/);
     assert.match(ler("frontend/src/cronologia-app.js"), /agoraResumoStyles\];/);
   });
 });

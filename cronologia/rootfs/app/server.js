@@ -1268,7 +1268,7 @@ function publishPresence() {
     const dir = path.join(SHARE_DIR, "cronologia");
     fs.mkdirSync(dir, { recursive: true });
     const tmp = path.join(dir, ".integracao.json.tmp");
-    // espelho: the maintenance and routines taken to a ResolvIA list ({list: {uid: {pontos, tipo}}})
+    // espelho: the maintenance and routines taken to a ResolvIA list ({list: {uid: {pontos, tipo, cal, ev}}}; 1.183.0: cal and ev)
     // the start is the same in every app of the family (app, nome, versao, gravado_em); app is still the name here, for the
     // ResolvIA of before 2.55 (it checks it): the id ("cronologia") comes in a next version, the readers already take both
     fs.writeFileSync(tmp, JSON.stringify({ app: "CronologIA", nome: "CronologIA", versao: VERSION, gravado_em: new Date().toISOString(), resolvia, placar, espelho, donos_listas, tela, remedios }, null, 1));

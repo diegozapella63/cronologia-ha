@@ -73,6 +73,34 @@ export const foldKeepLength = (s) =>
   }).join("");
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/**
+ * 1.183.0 (o dono, com a janela de uma tarefa do ResolvIA: "pq esse espaço gigante aqui?"): a altura do que a janela de
+ * outro app tem dentro, num quadro da mesma origem: a .sheet (ou a .janela-vazia) dos apps em Lit, que ocupa a página toda;
+ * rolando, a altura toda; senão, até o fim do último filho. 0 quando não dá para medir (outra origem, outra página).
+ */
+export function alturaDentro(quadro) {
+  let doc = null;
+  try {
+    doc = quadro && quadro.contentDocument;
+  } catch (e) {
+    /* outra origem */
+  }
+  if (!doc || !doc.body) return 0;
+  const host = [...doc.body.children].find((x) => x.shadowRoot);
+  const folhas = [...(host ? host.shadowRoot : doc).querySelectorAll(".sheet, .janela-vazia")].filter((x) => x.getClientRects().length);
+  const s = folhas[folhas.length - 1];
+  if (!s) return 0;
+  if (s.scrollHeight > s.clientHeight + 1) return s.scrollHeight;
+  const r = s.getBoundingClientRect();
+  const cs = getComputedStyle(s);
+  let fundo = r.top;
+  for (const k of s.children) {
+    const b = k.getBoundingClientRect();
+    if (b.height) fundo = Math.max(fundo, b.bottom);
+  }
+  return Math.ceil(fundo - r.top + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0));
+}
+
 export const clip = (s, n = 38) => (s && s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s || "");
 export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
