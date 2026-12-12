@@ -2034,12 +2034,6 @@ export const styles = css`
   .imp-tile[disabled] {
     opacity: 0.45;
   }
-  .imp-help {
-    margin: 10px 0 0;
-    font-size: 13.5px;
-    line-height: 1.5;
-    color: var(--rv-muted);
-  }
   .ai-box {
     display: flex;
     gap: 10px;

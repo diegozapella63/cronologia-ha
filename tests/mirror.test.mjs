@@ -623,3 +623,76 @@ describe("Mirror: the other cases", () => {
     assert.equal(s.store.data.mirror.m.lastDone.who, null);
   });
 });
+
+describe("Mirror 1.182.1: no copies of the same task", () => {
+  const src = "maint|calendar.casa|filtro";
+  const tag = tagOf(src);
+  const NO_NOTES = 1 | 2 | 4 | 16; // create, delete, update, due date: no description (no marker)
+  const plain = (uid, extra = {}) => ({ uid, summary: "Trocar o filtro", status: "needs_action", due: "2026-11-07", ...extra });
+  const marked = (uid, extra = {}) => plain(uid, { description: `Refil X\n\nManutenção do CronologIA · +30 pontos [cr:${tag}]`, ...extra });
+  const link = (s, uid = "t1") => (s.store.data.mirror[src] = { list: LIST, uid, tag, type: "manutencao", cal: "calendar.casa", evUid: "filtro" });
+
+  it("a list without notes that read empty for a moment: the task is found again by its name, not added again at the next date", async () => {
+    const s = setup({ maint: [maintItem()], features: NO_NOTES, items: [] });
+    link(s);
+    await s.m.sync();
+    assert.equal(s.store.data.mirror[src].uid, null, "not in the list: taken as deleted");
+    s.todos.items.set(LIST, [plain("t1")]);
+    s.home.index.maint = [maintItem({ due: "2027-05-07" })];
+    await s.m.sync();
+    assert.equal(s.store.data.mirror[src].uid, "t1");
+    assert.equal("gone" in s.store.data.mirror[src], false);
+    assert.deepEqual(services(s.ha), [["update_item", { item: "t1", status: "needs_action", due_date: "2027-05-07" }]], "the same task, with the new date");
+  });
+
+  it("the list gave the task another id: found again by its marker in the same sync", async () => {
+    const s = setup({ maint: [maintItem()], items: [marked("t2")] });
+    link(s);
+    await s.m.sync();
+    assert.equal(s.store.data.mirror[src].uid, "t2");
+    assert.equal("gone" in s.store.data.mirror[src], false);
+    assert.deepEqual(services(s.ha), []);
+  });
+
+  it("the open copies with its marker leave the list; the linked one, a done one and one without the marker stay", async () => {
+    const s = setup({ maint: [maintItem()], items: [marked("t1"), marked("t2"), marked("t3", { status: "completed" }), plain("t4"), marked("t5")] });
+    link(s);
+    await s.m.sync();
+    assert.deepEqual(services(s.ha), [["remove_item", { item: ["t2", "t5"] }]]);
+    assert.ok(s.m.log.lines.some(([lv, m]) => lv === "info" && /saíram 2 cópias de "Trocar o filtro"/.test(m)));
+    assert.equal(s.todos.refreshed, 1);
+  });
+
+  it("a list without notes: the open copies with its name leave; one of another link stays", async () => {
+    const s = setup({ maint: [maintItem()], features: NO_NOTES, items: [plain("t1"), plain("t2"), plain("t3", { status: "completed" }), plain("t9", { summary: "Outra" }), plain("t7")] });
+    link(s);
+    // a routine taken to another list (not there now), linked to t7
+    s.store.data.app.mirror = { maint_list: LIST, routine_list: "todo.outra" };
+    s.home.occurrences = () => [occ("Regar as plantas", "2026-11-05", { after: 3 }, { uid: "r9" })];
+    s.store.data.mirror["rotina|calendar.casa|r9"] = { list: "todo.outra", uid: "t7", tag: "x", type: "rotina" };
+    await s.m.sync();
+    assert.deepEqual(services(s.ha).filter(([sv]) => sv === "remove_item"), [["remove_item", { item: ["t2"] }]]);
+    assert.ok(s.m.log.lines.some(([, m]) => /saiu 1 cópia/.test(m)));
+  });
+
+  it("a list without notes and two tasks with the same name there: nothing leaves (each one is a task)", async () => {
+    mock.timers.enable({ apis: ["Date"], now: NOW });
+    const s = setup({ maint: [maintItem()], features: NO_NOTES, items: [plain("t1"), plain("t2")], occurrences: [occ("Trocar o filtro", "2026-11-05", {}, { uid: "r1" })] });
+    link(s);
+    await s.m.sync();
+    assert.equal(services(s.ha).filter(([sv]) => sv === "remove_item").length, 0);
+    assert.equal(s.store.data.mirror["rotina|calendar.casa|r1"].uid, "t2", "the other one found by its name");
+  });
+
+  it("a list that cannot delete keeps the copies; a failure to take them out only warns", async () => {
+    const keep = setup({ maint: [maintItem()], features: 1 | 4 | 16 | 64, items: [marked("t1"), marked("t2")] });
+    link(keep);
+    await keep.m.sync();
+    assert.deepEqual(services(keep.ha), []);
+    const fail = setup({ maint: [maintItem()], items: [marked("t1"), marked("t2")] });
+    link(fail);
+    fail.m.call = () => Promise.reject(new Error("fora do ar"));
+    await fail.m.sync();
+    assert.ok(fail.m.log.lines.some(([lv, m]) => lv === "warn" && /cópias de "Trocar o filtro": fora do ar/.test(m)));
+  });
+});

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.182.1
+
+- **Levar para o ResolvIA** não repete mais as tarefas. Numa lista sem notas, quando a CronologIA perdia de vista a tarefa por um instante, ela criava outra na data seguinte, e as cópias iam se juntando. Agora ela acha a tarefa de novo pelo nome (ou pela marca, nas listas com notas) e tira as cópias abertas iguais que sobraram, deixando uma.
+- **Digitalizar com IA** em http: saiu a frase embaixo dos botões; o próprio botão já diz **Precisa de https**.
+
 ## 1.182.0
 
 - No **Agora**, no alto, o caderno com o olá e quanto falta hoje (os atrasados, os remédios, as rotinas, as tarefas e as contas); sem nada pendente, o carimbo **EM DIA**. No computador, ao lado dele, a busca e o cartão **Resumo**: uma linha por assunto (Atrasados, Agora ou A seguir, Remédios, Rotinas, Tarefas e Contas), e cada linha leva ao cartão dela.

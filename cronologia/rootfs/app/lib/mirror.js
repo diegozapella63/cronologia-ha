@@ -28,6 +28,10 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const hmOf = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const tagOf = (src) => crypto.createHash("sha1").update(src).digest("hex").slice(0, 8);
 const MARK_RE = /\[cr:([0-9a-f]{8})\]/;
+/** The tag of the "[cr:<tag>]" marker in the notes of an item, or null. */
+const markOf = (i) => (i.description && (MARK_RE.exec(i.description) || [])[1]) || null;
+/** Whether a record of the mirror is linked to that item of a list. */
+const linkedTo = (recs, uid) => Object.values(recs).some((x) => x.uid === uid);
 const msOf = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00`).getTime() : Date.parse(s));
 
 /** The due of a to-do item as "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" (local time). */
@@ -256,15 +260,18 @@ export class Mirror {
         r.evUid = d.evUid;
         const target = this.written(d, features, r.tag);
         let item = r.uid ? items.find((i) => i.uid === r.uid) : null;
-        if (r.uid && !item) {
+        const lost = !!r.uid && !item;
+        // 1.182.1: without the link (a new task, or the list read empty for a moment or gave it another id), first its
+        // marker or, in a list without notes, its name (a task of no other one); before, a list without notes kept the
+        // link lost and added the task again at the next date, and the copies piled up
+        if (!item) item = items.find((i) => markOf(i) === r.tag) || (features & TF.DESCRIPTION ? null : items.find((i) => i.summary === d.summary && i.status !== "completed" && !linkedTo(recs, i.uid))) || null;
+        if (lost && !item) {
           // deleted in the list: respected until the next date
           r.gone = target.dueKey || target.occKey;
           r.uid = null;
           changed = true;
           continue;
         }
-        if (!item) item = items.find((i) => i.description && MARK_RE.exec(i.description) && MARK_RE.exec(i.description)[1] === r.tag);
-        if (!item && !(features & TF.DESCRIPTION) && r.adding) item = items.find((i) => i.summary === d.summary && i.status !== "completed" && ![...Object.values(recs)].some((x) => x.uid === i.uid));
         if (!item) {
           if (r.gone && r.gone === (target.dueKey || target.occKey)) continue;
           if (r.adding && Date.now() - r.adding < 15000) continue;
@@ -283,6 +290,7 @@ export class Mirror {
         }
         delete r.adding;
         delete r.gone;
+        await this.dropCopies(list, features, items, item, d, r, want);
         if (item.status === "completed") {
           // concluded in the list: counts as done here (unless we already did it and only need to bring it back)
           const done = r.lastDone && r.lastDone.occKey === (r.written && r.written.occKey);
@@ -319,6 +327,21 @@ export class Mirror {
         this.schedule(300);
       }
     }
+  }
+
+  /**
+   * 1.182.1: the other open copies of a task in its list leave it, the linked one stays: the ones with its marker or, in a
+   * list without notes, the ones with its name when no other task taken there has that name (none of another link).
+   */
+  async dropCopies(list, features, items, item, d, r, want) {
+    if (!(features & TF.DELETE)) return;
+    const byName = !(features & TF.DESCRIPTION) && [...want.values()].filter((x) => x.list === list && x.summary === d.summary).length === 1;
+    const extra = items.filter((i) => i.uid !== item.uid && i.status !== "completed" && !linkedTo(this.recs, i.uid) && (markOf(i) === r.tag || (byName && i.summary === d.summary)));
+    if (!extra.length) return;
+    await this.call(list, "remove_item", { item: extra.map((i) => i.uid) })
+      .then(() => this.log.info(`Levar para o ResolvIA: ${extra.length === 1 ? "saiu 1 cópia" : `saíram ${extra.length} cópias`} de "${d.summary}"`))
+      .catch((err) => this.log.warn(`Não consegui tirar as cópias de "${d.summary}": ${err.message}`));
+    this.todos.refresh(list);
   }
 
   async remove(r) {
