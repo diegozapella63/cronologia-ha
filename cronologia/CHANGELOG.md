@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.183.2
+
+- **Janelas**: o **Abrir tudo** e o **Fechar tudo** ficam no cabeçalho, ao lado do X, e saiu a linha fina que vinha logo embaixo dele (eram duas linhas seguidas no alto). No celular, só o ícone.
+
 ## 1.183.1
 
 - **Contas a pagar** (Agora): saiu a frase «Contas do GerencIA: o Paguei daqui dá baixa lá» do pé do cartão. Ele só aparece quando o GerencIA dá erro.

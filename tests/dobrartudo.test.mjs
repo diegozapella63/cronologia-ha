@@ -168,64 +168,106 @@ describe("dobrartudo: o toque", () => {
 describe("dobrartudo: as janelas", () => {
   const REGRA = { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field.dobravel > [aria-expanded]" }] };
   const campos = (...nomes) => nomes.map((n) => `<div class="field dobravel"><span class="flabel" aria-expanded="true">${n}</span><div class="chip-row"><button>A</button></div></div>`).join("");
+  const X = '<button class="x" aria-label="Fechar">x</button>';
 
-  it("a linha com o botão logo depois do título de cada janela, só com dois campos ou mais", () => {
+  // o dono, com as duas linhas no alto de uma janela (a do cabeçalho e a fina do botão): "gostei da ideia 1, pode seguir"
+  it("o botão no cabeçalho de cada janela, antes do X, só com dois campos ou mais; sem a linha fina", () => {
     const { $, raiz } = app(`
-      <div class="sheet" id="nova"><div class="sheet-head"><h2>Nova tarefa</h2></div>${campos("Onde", "Prazo")}</div>
-      <div class="sheet" id="um"><div class="sheet-head"><h2>Um campo</h2></div>${campos("Onde")}</div>`, REGRA);
+      <div class="sheet" id="nova"><div class="sheet-head"><h2>Nova tarefa</h2>${X}</div>${campos("Onde", "Prazo")}</div>
+      <div class="sheet" id="um"><div class="sheet-head"><h2>Um campo</h2>${X}</div>${campos("Onde")}</div>`, REGRA);
     const cab = $("#nova .sheet-head");
-    const linha = cab.nextElementSibling;
-    assert.ok(linha.classList.contains("dobrar-linha") && linha.classList.contains("dt-janela"));
-    const b = linha.querySelector(".dobrar-tudo");
+    const b = cab.querySelector(".dobrar-tudo");
+    assert.ok(b.classList.contains("dt-cab"));
+    assert.equal(b.nextElementSibling, cab.querySelector(".x"), "logo antes do X");
     assert.equal(b.getAttribute("data-escopo"), "^.sheet");
     assert.equal(b.getAttribute("data-cabecas"), ".field.dobravel > [aria-expanded]");
     assert.equal(b.type, "button");
     assert.equal(b.tabIndex, -1);
     assert.equal(rotulo(b), "Fechar tudo");
+    assert.equal(b.getAttribute("aria-label"), "Fechar tudo", "só o ícone numa tela estreita: o nome no aria-label");
     assert.equal($("#um .dobrar-tudo").hidden, true, "um campo só: o botão fica escondido");
-    assert.equal(raiz.querySelectorAll(".dt-janela").length, 2);
+    assert.equal(raiz.querySelectorAll(".dt-janela").length, 0, "nenhuma linha fina");
+  });
+
+  it("um cabeçalho sem o X: o botão no fim dele", () => {
+    const { $ } = app(`<div class="sheet"><div class="sheet-head"><h2>Nova</h2><span>3</span></div>${campos("Onde", "Prazo")}</div>`, REGRA);
+    const cab = $(".sheet-head");
+    assert.equal(cab.children[cab.children.length - 1].className, "dobrar-tudo dt-cab");
   });
 
   it("o toque fecha só os campos da janela do botão", () => {
     const { p, $, abertos } = app(`
-      <div class="sheet" id="a"><div class="sheet-head">A</div>${campos("Onde", "Prazo")}</div>
-      <div class="sheet" id="b"><div class="sheet-head">B</div>${campos("Quem", "Cor")}</div>`, REGRA);
+      <div class="sheet" id="a"><div class="sheet-head">A${X}</div>${campos("Onde", "Prazo")}</div>
+      <div class="sheet" id="b"><div class="sheet-head">B${X}</div>${campos("Quem", "Cor")}</div>`, REGRA);
     p.evento("click", $("#b .dobrar-tudo"));
     assert.deepEqual(abertos(), ["Onde", "Prazo"]);
     assert.equal(rotulo($("#b .dobrar-tudo")), "Abrir tudo");
     assert.equal(rotulo($("#a .dobrar-tudo")), "Fechar tudo");
   });
 
-  it("a janela com data-sem-dobrar ou com a linha dela fica como está; sem o título, a linha vai no começo", () => {
+  it("o cabeçalho ao lado da janela (topo): o botão nele, e o toque acha a janela no mesmo pai", () => {
+    const { p, $, abertos } = app(`
+      <div class="dlg" id="d1"><div class="dlg-h"><h2>Item</h2>${X}</div><form class="dlg-b">${campos("Onde", "Prazo")}</form></div>
+      <div class="dlg" id="d2"><div class="dlg-h"><h2>Outro</h2>${X}</div><form class="dlg-b">${campos("Quem", "Cor")}</form></div>`,
+      { janelas: [{ janela: ".dlg-b", topo: ".dlg-h", cabecas: ".field.dobravel > [aria-expanded]" }] });
+    const b = $("#d2 .dlg-h .dobrar-tudo");
+    assert.equal(b.getAttribute("data-escopo"), "^.dlg-b");
+    assert.equal($("#d2 .dlg-b .dobrar-tudo"), null, "nada dentro do corpo");
+    p.evento("click", b);
+    assert.deepEqual(abertos(), ["Onde", "Prazo"], "só a janela do botão");
+    assert.equal(rotulo(b), "Abrir tudo");
+  });
+
+  it("a janela com data-sem-dobrar ou com o botão dela fica como está; sem o título, a linha vai no começo", () => {
     const { $ } = app(`
-      <div class="sheet" id="sem" data-sem-dobrar><div class="sheet-head">Sem</div>${campos("Um", "Dois")}</div>
-      <div class="sheet" id="dela"><div class="sheet-head">Dela</div><div class="dobrar-linha"><button class="dobrar-tudo" data-escopo="^.sheet" data-cabecas=".flabel"></button></div>${campos("Um", "Dois")}</div>
+      <div class="sheet" id="sem" data-sem-dobrar><div class="sheet-head">Sem${X}</div>${campos("Um", "Dois")}</div>
+      <div class="sheet" id="dela"><div class="sheet-head">Dela${X}</div><div class="dobrar-linha"><button class="dobrar-tudo" data-escopo="^.sheet" data-cabecas=".flabel"></button></div>${campos("Um", "Dois")}</div>
+      <div class="sheet" id="nocab"><div class="sheet-head">No cabeçalho<button class="dobrar-tudo" data-escopo="^.sheet" data-cabecas=".flabel"></button>${X}</div>${campos("Um", "Dois")}</div>
       <div class="sheet" id="solta">${campos("Um", "Dois")}</div>`, REGRA);
     assert.equal($("#sem .dobrar-tudo"), null);
     assert.equal($("#dela").querySelectorAll(".dobrar-tudo").length, 1);
-    assert.equal($("#dela .dt-janela"), null);
+    assert.equal($("#dela .dt-cab"), null);
+    assert.equal($("#nocab").querySelectorAll(".dobrar-tudo").length, 1, "o botão que o app pôs no cabeçalho: nenhum outro");
     assert.ok($("#solta").firstElementChild.classList.contains("dt-janela"));
   });
 
-  it("o app desenha a janela de novo: a linha volta para logo depois do título, uma só", async () => {
-    const { p, $ } = app(`<div class="sheet" id="j"><div class="sheet-head">Nova</div>${campos("Onde", "Prazo")}</div>
+  it("o app desenha a janela de novo: o botão volta para o cabeçalho, um só; a linha de antes sai", async () => {
+    const { p, $ } = app(`<div class="sheet" id="j"><div class="sheet-head">Nova${X}</div><div class="dobrar-linha dt-janela"><button class="dobrar-tudo"></button></div>${campos("Onde", "Prazo")}</div>
       <div class="sheet" id="solta">${campos("Um", "Dois")}</div>`, REGRA);
-    $("#j .sheet-head").after(p.doc.createElement("p"));
+    assert.equal($("#j .dt-janela"), null, "a linha fina de antes saiu");
+    $("#j .sheet-head").innerHTML = `Nova de novo${X}`;
     const linha = $("#solta .dt-janela");
     $("#solta").appendChild(linha); // a linha da janela sem título, fora do lugar, continua dela
     await tique();
     p.quadros();
-    assert.ok($("#j .sheet-head").nextElementSibling.classList.contains("dt-janela"));
-    assert.equal($("#j").querySelectorAll(".dt-janela").length, 1);
+    assert.equal($("#j").querySelectorAll(".dobrar-tudo").length, 1);
+    assert.ok($("#j .sheet-head .dobrar-tudo.dt-cab"));
+    // o botão que foi parar fora do cabeçalho sai, e o cabeçalho ganha um
+    $("#j").appendChild($("#j .dt-cab"));
+    await tique();
+    p.quadros();
+    assert.equal($("#j").querySelectorAll(".dobrar-tudo").length, 1);
+    assert.equal($("#j .dt-cab").parentElement, $("#j .sheet-head"));
     assert.equal($("#solta").querySelectorAll(".dt-janela").length, 1);
     assert.equal($("#solta .dt-janela"), linha);
   });
 
+  it("a linha de uma janela sem título que foi parar dentro de outra coisa: sai, e a janela ganha uma no começo", async () => {
+    const { p, $ } = app(`<div class="sheet" id="solta">${campos("Um", "Dois")}<div class="fundo"></div></div>`, REGRA);
+    const linha = $("#solta .dt-janela");
+    $("#solta .fundo").appendChild(linha);
+    await tique();
+    p.quadros();
+    assert.equal(linha.isConnected, false);
+    assert.ok($("#solta").firstElementChild.classList.contains("dt-janela"));
+    assert.equal($("#solta").querySelectorAll(".dt-janela").length, 1);
+  });
+
   it("uma janela que o app desenha de novo a cada toque: a janela é achada de novo pela posição", async () => {
-    const { p, raiz, $, abertos } = app(`<div class="sheet" id="fixa"><div class="sheet-head">Fixa</div>${campos("Fixo 1", "Fixo 2")}</div><div id="lugar"></div>`, REGRA);
+    const { p, raiz, $, abertos } = app(`<div class="sheet" id="fixa"><div class="sheet-head">Fixa${X}</div>${campos("Fixo 1", "Fixo 2")}</div><div id="lugar"></div>`, REGRA);
     const estado = { Onde: true, Prazo: true, Quando: false, Quem: true };
     const desenhar = () => {
-      $("#lugar").innerHTML = `<div class="sheet"><div class="sheet-head">Nova</div>${Object.entries(estado)
+      $("#lugar").innerHTML = `<div class="sheet"><div class="sheet-head">Nova${X}</div>${Object.entries(estado)
         .map(([n, on]) => `<div class="field dobravel"><span class="flabel" data-n="${n}" aria-expanded="${on}">${n}</span></div>`)
         .join("")}</div>`;
     };
@@ -244,11 +286,11 @@ describe("dobrartudo: as janelas", () => {
     assert.equal(b.isConnected, false, "o botão saiu com a janela de antes");
     assert.deepEqual(estado, { Onde: false, Prazo: false, Quando: false, Quem: false });
     assert.deepEqual(abertos(), ["Fixo 1", "Fixo 2"], "a outra janela fica");
-    assert.equal(rotulo($("#lugar .dobrar-tudo")), "Abrir tudo", "a janela nova ganha a linha");
+    assert.equal(rotulo($("#lugar .dobrar-tudo")), "Abrir tudo", "a janela nova ganha o botão");
   });
 
   it("a janela de cima some no meio do toque: para", () => {
-    const { p, raiz, $, abertos } = app(`<div class="sheet"><div class="sheet-head">Nova</div>${campos("Onde", "Prazo")}</div>`, REGRA);
+    const { p, raiz, $, abertos } = app(`<div class="sheet"><div class="sheet-head">Nova${X}</div>${campos("Onde", "Prazo")}</div>`, REGRA);
     raiz.addEventListener("click", (e) => {
       if (e.target.classList && e.target.classList.contains("flabel")) raiz.querySelector(".sheet").remove();
     });
@@ -257,13 +299,13 @@ describe("dobrartudo: as janelas", () => {
     assert.equal($(".sheet"), null);
   });
 
-  it("observar de novo com outras janelas soma as regras", () => {
-    const { p, raiz, $ } = app(`<div class="sheet"><div class="sheet-head">A</div>${campos("Um", "Dois")}</div>
+  it("observar de novo com outras janelas soma as regras; uma regra sem o cabeçalho ao lado: a linha no começo", () => {
+    const { p, raiz, $ } = app(`<div class="sheet"><div class="sheet-head">A${X}</div>${campos("Um", "Dois")}</div>
       <div class="caixa"><h3>B</h3>${campos("Três", "Quatro")}</div>`, REGRA);
     assert.equal($(".caixa .dobrar-tudo"), null);
-    dobrarTudo.observar(raiz, { janelas: [{ janela: ".caixa", cabeca: "h3", cabecas: ".flabel" }, { janela: ".painel", cabecas: ".flabel" }] });
+    dobrarTudo.observar(raiz, { janelas: [{ janela: ".caixa", cabeca: "h3", cabecas: ".flabel" }, { janela: ".painel", topo: ".nao-ha", cabecas: ".flabel" }] });
     p.quadros();
-    assert.equal(rotulo($(".caixa .dobrar-tudo")), "Fechar tudo");
+    assert.equal(rotulo($(".caixa h3 .dobrar-tudo")), "Fechar tudo");
     assert.ok($(".sheet .dobrar-tudo"));
     p.html(`<div class="painel">${campos("Cinco", "Seis")}</div>`, raiz);
     dobrarTudo.rotular(raiz);
