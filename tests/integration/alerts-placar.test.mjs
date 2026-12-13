@@ -141,12 +141,12 @@ describe("phone alerts of the doses (the server's own timer)", () => {
     assert.deepEqual(s.app.people, { Mimi: { pet: true, care: "Davi" } });
   });
   it("the pet's dose goes to the person chosen for it (it has no phone)", { skip: lateNight && "near midnight the fake doses move" }, async () => {
-    const g = med("Gardenal");
+    const g = med("Magnésio");
     assert.equal(g.phone, true, "on the phone of Davi");
     const sent = await waitFor(async () => {
-      const n = await notes((x) => /Gardenal/.test(x.title || ""));
+      const n = await notes((x) => /Magnésio/.test(x.title || ""));
       return n.length && n;
-    }, { what: "the alert of Gardenal", timeout: 15000 });
+    }, { what: "the alert of Magnésio", timeout: 15000 });
     assert.deepEqual([...new Set(sent.map((n) => n.service))], ["mobile_app_pixel_8"]);
     assert.deepEqual(
       sent[0].data.actions.map((a) => a.action),
@@ -154,9 +154,9 @@ describe("phone alerts of the doses (the server's own timer)", () => {
     );
   });
   it("a dose past the late minutes: to the person and to the caregiver", { skip: lateNight && "near midnight the fake doses move" }, async () => {
-    const m = med("Mounjaro 2,5 mg");
+    const m = med("Colágeno 10 g");
     const late = await waitFor(async () => {
-      const n = await notes((x) => x.title === "CronologIA · ⚠️ Mounjaro 2,5 mg atrasado");
+      const n = await notes((x) => x.title === "CronologIA · ⚠️ Colágeno 10 g atrasado");
       return n.length === 2 && n;
     }, { what: "the late alert", timeout: 15000 });
     assert.deepEqual(late.map((n) => n.service).sort(), ["mobile_app_galaxy_s23", "mobile_app_pixel_8"]);
@@ -165,17 +165,17 @@ describe("phone alerts of the doses (the server's own timer)", () => {
     assert.deepEqual(s.sent[m.key].targets.sort(), ["mobile_app_galaxy_s23", "mobile_app_pixel_8"]);
   });
   it("Adiar on the phone: the alert comes again 15 minutes later (saved)", { skip: lateNight && "near midnight the fake doses move" }, async () => {
-    const g = med("Gardenal");
+    const g = med("Magnésio");
     const before = Date.now();
     await stack.fire("mobile_app_notification_action", { action: `CRONOLOGIA_ADIAR_${hashOf(g.key)}` });
     const s = await waitFor(() => (stored().sent[g.key] || {}).snooze_until && stored().sent[g.key], { what: "the snooze saved" });
     const until = Date.parse(s.snooze_until);
     assert.ok(until >= before + 15 * 60000 - 1000 && until <= Date.now() + 15 * 60000 + 1000, `15 min from now (${s.snooze_until})`);
-    assert.equal(med("Gardenal").taken, null, "not taken");
-    assert.ok(stack.app.lines.some((l) => /Adiado 15 min: Gardenal/.test(l)));
+    assert.equal(med("Magnésio").taken, null, "not taken");
+    assert.ok(stack.app.lines.some((l) => /Adiado 15 min: Magnésio/.test(l)));
   });
   it("Tomei on the phone marks the dose for the pet and clears the alert from the phones", { skip: lateNight && "near midnight the fake doses move" }, async () => {
-    const g = med("Gardenal");
+    const g = med("Magnésio");
     await stack.fire("mobile_app_notification_action", { action: `CRONOLOGIA_TOMEI_${hashOf(g.key)}` });
     const ix = await h.wait((x) => x.meds.find((y) => y.key === g.key).state === "tomado", "taken");
     assert.equal(ix.meds.find((y) => y.key === g.key).taken.by, "Mimi (celular)");

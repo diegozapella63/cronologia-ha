@@ -26,7 +26,7 @@ export class MockApi {
     const d0 = new Date();
     d0.setHours(0, 0, 0, 0);
     for (const raw of this.model.occurrences("calendar.remedios", d0.getTime(), d0.getTime() + 86400000)) {
-      if (/DPrev|Sertralina/.test(raw.summary)) this.checks[occurrenceKey("calendar.remedios", raw)] = { at: new Date(Date.parse(raw.start) + 7 * 60000).toISOString(), by: "Aurora", kind: "remedio" };
+      if (/DPrev|Cálcio/.test(raw.summary)) this.checks[occurrenceKey("calendar.remedios", raw)] = { at: new Date(Date.parse(raw.start) + 7 * 60000).toISOString(), by: "Aurora", kind: "remedio" };
     }
     // Recompensas: this week so far, and the weeks before
     const at = (dOff, h, m = 0) => {

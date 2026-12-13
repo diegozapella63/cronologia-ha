@@ -21,8 +21,8 @@ const ctx = () =>
         { id: "calendar.casa|r4|2026-11-02", nome: "Regar as plantas", atrasada: true },
       ],
       remedios: [
-        { id: "calendar.rem|m1|2026-11-03T08:00", nome: "Sertralina", hora: "08:00", quem: "Aurora", dose: "50 mg", estado: "agora" },
-        { id: "calendar.rem|m2|2026-11-03T20:00", nome: "Sertralina", hora: "20:00", quem: "Aurora", estado: "depois" },
+        { id: "calendar.rem|m1|2026-11-03T08:00", nome: "Cálcio", hora: "08:00", quem: "Aurora", dose: "50 mg", estado: "agora" },
+        { id: "calendar.rem|m2|2026-11-03T20:00", nome: "Cálcio", hora: "20:00", quem: "Aurora", estado: "depois" },
         { id: "calendar.rem|m3|2026-11-03T08:00", nome: "DPrev", hora: "08:00", estado: "tomado" },
         { id: "calendar.rem|m4|2026-11-03T09:00", nome: "Ômega 3", hora: "09:00", estado: "pulado" },
       ],
@@ -94,7 +94,7 @@ describe("chatInstructions", () => {
     assert.match(ins, /Arrumar a cama \(Manhã\), 5 pontos: a fazer/);
     assert.match(ins, /Passar aspirador: feita/);
     assert.match(ins, /Regar as plantas: atrasada/);
-    assert.match(ins, /Sertralina \(50 mg\) às 08:00, Aurora: agora/);
+    assert.match(ins, /Cálcio \(50 mg\) às 08:00, Aurora: agora/);
     assert.match(ins, /Luz, R\$ 230,50, vence 2026-11-02 \(atrasada\)/);
     assert.match(ins, /Trocar filtro, próxima 2026-11-01 \(vencida\)/);
     assert.match(ins, /Aurora: 55 pontos/);
@@ -174,8 +174,8 @@ describe("parseChatActions", () => {
     ]);
   });
   it("tomei: the dose at that time; without a time, the first not taken; a taken one is left out", () => {
-    assert.deepEqual(parseChatActions(["tomei | sertralina | 20:00"], ctx()), [{ tipo: "tomei", id: "calendar.rem|m2|2026-11-03T20:00", nome: "Sertralina", hora: "20:00" }]);
-    assert.deepEqual(parseChatActions(["tomei | Sertralina"], ctx())[0].id, "calendar.rem|m1|2026-11-03T08:00");
+    assert.deepEqual(parseChatActions(["tomei | cálcio | 20:00"], ctx()), [{ tipo: "tomei", id: "calendar.rem|m2|2026-11-03T20:00", nome: "Cálcio", hora: "20:00" }]);
+    assert.deepEqual(parseChatActions(["tomei | Cálcio"], ctx())[0].id, "calendar.rem|m1|2026-11-03T08:00");
     assert.deepEqual(parseChatActions(["tomei | DPrev | 08:00"], ctx()), []);
     assert.deepEqual(parseChatActions(["tomei | Ômega 3"], ctx()), [], "1.58.0: nor a skipped one");
   });
@@ -183,7 +183,7 @@ describe("parseChatActions", () => {
     assert.equal(parseChatActions(["feito | Arrumar a cama", "feito | arrumar a cama", "apagar | tudo", "x"], ctx()).length, 1);
     const many = Array.from({ length: 15 }, (_, i) => `evento | E${i} | 2026-11-06`);
     assert.equal(parseChatActions(many, ctx()).length, MAX_ACTIONS);
-    assert.equal(parseChatActions("feito | Arrumar a cama\ntomei | Sertralina | 08:00", ctx()).length, 2);
+    assert.equal(parseChatActions("feito | Arrumar a cama\ntomei | Cálcio | 08:00", ctx()).length, 2);
     assert.deepEqual(parseChatActions(null, ctx()), []);
   });
 });

@@ -87,11 +87,11 @@ async def main():
         await card.locator("button", has_text="Fazer").click()
         await wait_for(marked, "the event is created")
         # a dose
-        await box.fill("tomei Sertralina"); await box.press("Enter")
+        await box.fill("tomei Cálcio"); await box.press("Enter")
         await wait_for(lambda: answered(4), "the AI proposes the dose")
         card = chat.locator(".chat-act").last
         txt = await card.inner_text() if await card.count() else ""
-        check('Tomei "Sertralina' in txt, f"a card for the dose ({txt[:60]!r})")
+        check('Tomei "Cálcio' in txt, f"a card for the dose ({txt[:60]!r})")
         if 'Tomei "' in txt:
             await card.locator("button", has_text="Fazer").click()
             await wait_for(marked, "the dose is marked")

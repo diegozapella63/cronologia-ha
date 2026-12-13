@@ -35,7 +35,7 @@ const EVENTS = [
 ];
 const MEDS = [
   dose("Losartana", 8, 0, { state: "atrasado", late_min: 560 }),
-  dose("Gardenal", 17, 15, { state: "agora", who: "Luna" }),
+  dose("Magnésio", 17, 15, { state: "agora", who: "Luna" }),
   dose("Vitamina D", 20, 0),
   dose("Ômega 3", 12, 0, { state: "tomado", taken: { at: iso(12, 5) } }),
   dose("Probiótico", 0, 0, { allDay: true, time: "" }),
@@ -233,7 +233,7 @@ describe("painelPlan", () => {
   });
   it("Agora: what goes on and the dose whose time came; not what is over or done", () => {
     const p = plan();
-    assert.deepEqual(names(p.current), ["Plantão", "Gardenal"]);
+    assert.deepEqual(names(p.current), ["Plantão", "Magnésio"]);
     for (const x of [...p.next, ...p.later, ...p.current]) assert.ok(!["Café da manhã", "Feito já", "Ômega 3", "Varrer"].includes(x.ref.summary));
     assert.deepEqual(p.allDay.map((e) => e.summary), ["Viagem"]);
   });
@@ -764,7 +764,7 @@ describe("the panel on the screen", () => {
       const fim = h.indexOf("data-col=", i + 10);
       return h.slice(i, fim < 0 ? h.length : fim);
     };
-    // 17:20: the Plantão (16:00–18:30) and the Gardenal (17:15) go on now; the A seguir is the Treino and the Dentista at 18:00
+    // 17:20: the Plantão (16:00–18:30) and the Magnésio (17:15) go on now; the A seguir is the Treino and the Dentista at 18:00
     const base = { esq_cima: { fixo: "aseguir", titulo: "A seguir" }, esq_meio: { fixo: "depois", titulo: "Depois" }, meio_cima: { fixo: "tarefasdia", titulo: "Tarefas do dia" } };
     app._blocos = cleanBlocos({ ...base, meio_meio: { fixo: "agora", titulo: "Acontecendo agora" } });
     let h = painel();
@@ -775,7 +775,7 @@ describe("the panel on the screen", () => {
     assert.match(esq, /class="hero-ev ticket many pn-hero"/);
     assert.match(text(app._pnSlot("esq_cima", app._blocos.esq_cima, app._painelPlan(EVENTS), new Date(NOW), nothing, true)), /^A seguir/, "the A seguir first in its block");
     assert.ok(meio.indexOf('id="acontecendo-agora"') > meio.indexOf("pn-tasks"), "in the block of the CorrerIA: under the Tarefas do dia");
-    assert.match(text(app._pnNow(app._painelPlan(EVENTS), new Date(NOW))), /Acontecendo agora\s*Plantão[\s\S]*Gardenal/);
+    assert.match(text(app._pnNow(app._painelPlan(EVENTS), new Date(NOW))), /Acontecendo agora\s*Plantão[\s\S]*Magnésio/);
     assert.equal(app._fixosTem().agora, true, "the CorrerIA is told it has something to show");
     // the CorrerIA of before (no agora), or the Acontecendo agora off there: the A seguir with it on top, as it was
     app._blocos = cleanBlocos(base);
@@ -857,7 +857,7 @@ describe("the panel on the screen", () => {
     app._app_ = { who_pick: true };
     const h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
     assert.match(h, /class="full-cols pn-cols two"/, "no sheet now: two columns");
-    assert.match(h, /aria-label="Luna tomou: Gardenal"/);
+    assert.match(h, /aria-label="Luna tomou: Magnésio"/);
     assert.match(h, /aria-label="Tomei: Vitamina D"/);
     assert.match(h, /Paguei/);
     assert.match(h, /aria-label="Davi fez Camas \(\+10\)"/);
@@ -875,7 +875,7 @@ describe("the panel: every button of the lines", () => {
     assert.ok(bts.length > 20, `the buttons of the panel (${bts.length})`);
     for (const b of bts) await b.on.click({ preventDefault() {}, stopPropagation() {}, currentTarget: {}, target: {} });
     const feito = (m) => pedidos.filter(([x]) => x === m).map(([, s]) => s);
-    assert.deepEqual([...new Set(feito("_check"))], ["Gardenal", "Vitamina D", "Losartana", "Probiótico"], "Tomei on each dose not taken");
+    assert.deepEqual([...new Set(feito("_check"))], ["Magnésio", "Vitamina D", "Losartana", "Probiótico"], "Tomei on each dose not taken");
     assert.ok(["Lixo", "Banheiro da manhã", "Plantas", "Louça", "Camas"].every((r) => feito("_markDone").includes(r)), "the initials of who did each chore");
     assert.equal(feito("_markDone").filter((r) => r === "Lixo").length, 3, "one for each person (Ana, Davi) and for Todos");
     assert.deepEqual([...new Set(feito("_todoDone"))], ["Ligar para o banco", "Pagar o IPVA", "Ração da Luna"], "Concluir each task of the day");

@@ -41,7 +41,7 @@ const t = (app) => text(app._renderMedsPanel()).replace(/\s+/g, " ").trim();
 
 describe("Remédios de hoje: on top, only what is left", () => {
   it("1.159.0: whoever has nothing left has no line (no «tomou todos»); the title and the count stay", () => {
-    const tudo = new App([tomou("Losartana", 8), tomou("Vitamina D", 10), pulou("Gardenal", 9, { who: "Rex" }), dose("Melatonina", 21, { who: "Beto" })]);
+    const tudo = new App([tomou("Losartana", 8), tomou("Vitamina D", 10), pulou("Magnésio", 9, { who: "Rex" }), dose("Melatonina", 21, { who: "Beto" })]);
     const h = render(tudo._renderMedsPanel()).html;
     assert.doesNotMatch(t(tudo), /tomou todos|Rex pulou|em dia/);
     assert.doesNotMatch(h, /ready-who|meds-ready/);

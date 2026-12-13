@@ -61,7 +61,7 @@ async def main():
         await a.locator(".panel.meds .dose").first.wait_for(timeout=8000)
         titles = await a.locator(".ev-row .ev-title").all_inner_texts()
         doses = await a.locator(".panel.meds .dose-tx b").all_inner_texts()
-        check("Água micelar" in titles and "Sertralina" in doses and "Sertralina" not in titles, f"Agora lists today's events through the relay, doses in their own panel ({len(titles)} / {len(doses)})")
+        check("Água micelar" in titles and "Cálcio" in doses and "Cálcio" not in titles, f"Agora lists today's events through the relay, doses in their own panel ({len(titles)} / {len(doses)})")
         check(await a.locator(".ad-chip").count() >= 2, "all-day events as chips")
         # security: the relay refuses anything that is not a calendar
         res = await A.evaluate("""async () => {
@@ -228,7 +228,7 @@ async def main():
         t = await pp.locator(".ev-row .ev-title").all_inner_texts()
         check("Água micelar" in t, "older Home Assistant: events still load (REST)")
         await pp.locator(".panel.meds").wait_for(timeout=8000)
-        check("Gardenal" in await pp.locator(".panel.meds").inner_text(), "older Home Assistant: doses panel works by polling")
+        check("Magnésio" in await pp.locator(".panel.meds").inner_text(), "older Home Assistant: doses panel works by polling")
         await pp.locator(".tab.fab").click(); await P.wait_for_timeout(300)
         await pp.locator(".sheet .ev-title-input").fill("Sem assinatura")
         await pp.locator(".sheet .btn.primary", has_text="Adicionar").click(); await P.wait_for_timeout(1500)

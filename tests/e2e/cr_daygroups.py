@@ -44,7 +44,7 @@ async def main():
         before, after = rows[:cut], rows[cut + 1:]
         check(any("Daily do time" in t for t in before), "events before it (Daily do time)")
         check(not any(any(r in t for r in ROUTINES) for t in before), "no routine before it")
-        check(any("Sertralina" in t for t in before) and not any("Sertralina" in t for t in after), "medicine doses go up with the events (they have a time)")
+        check(any("Cálcio" in t for t in before) and not any("Cálcio" in t for t in after), "medicine doses go up with the events (they have a time)")
         times = [t for t in before]
         check(any("Pilates" in t for t in before), "Pilates (09:00) with the events")
         check(any(any(r in t for r in ROUTINES) for t in after), "routines after it")

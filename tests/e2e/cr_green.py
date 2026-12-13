@@ -33,8 +33,8 @@ async def main():
                 await a.locator(".sheet .btn.outline", has_text="Ninguém").click(); await A.wait_for_timeout(600)
         # a dose taken
         await a.evaluate("(e) => { e._medsDoneOpen = true; e.requestUpdate(); }")  # 1.59.0: the taken doses are folded
-        await a.locator(".dose", has_text="Gardenal").locator(".dose-btn").click(); await A.wait_for_timeout(1200); await who()
-        check(await a.locator(".dose.tomado", has_text="Gardenal").count() == 1, "Gardenal taken")
+        await a.locator(".dose", has_text="Magnésio").locator(".dose-btn").click(); await A.wait_for_timeout(1200); await who()
+        check(await a.locator(".dose.tomado", has_text="Magnésio").count() == 1, "Magnésio taken")
         await a.locator(".tab", has_text="Calendário").click(); await A.wait_for_timeout(400)
         await a.locator(".seg button", has_text="Semana").click(); await A.wait_for_timeout(1200)
         today = a.locator(".tgrid-any .tg-any[aria-label*='Hoje'], .tgrid-any .tg-any[aria-label*='hoje']").first
@@ -55,7 +55,7 @@ async def main():
         check(d == t and "all" in await today.get_attribute("class"), f"all done ({after})")
         check(await today.evaluate("e => getComputedStyle(e).color") == GREEN, "the counter is green")
         # the dose: green, solid, no stripes; one not taken keeps its color
-        taken = a.locator(".tg-col.today .tg-ev.med.done", has_text="Gardenal")
+        taken = a.locator(".tg-col.today .tg-ev.med.done", has_text="Magnésio")
         check(await taken.count() == 1, "the taken dose in the grid is done")
         bc = await taken.evaluate("e => getComputedStyle(e).borderTopColor")
         check(bc == GREEN, f"and green ({bc})")

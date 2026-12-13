@@ -24,7 +24,7 @@ const context = {
     { id: "calendar.casa|r1|2026-11-03", nome: "Arrumar a cama", periodo: "Manhã" },
     { id: "calendar.casa|r2|2026-11-03", nome: "Lavar a louça", feito: true },
   ],
-  remedios: [{ id: "calendar.rem|m1|2026-11-03T08:00", nome: "Sertralina", hora: "08:00", estado: "agora" }],
+  remedios: [{ id: "calendar.rem|m1|2026-11-03T08:00", nome: "Cálcio", hora: "08:00", estado: "agora" }],
 };
 const say = (text, ctx = context, before = []) => c.call("cronologia/ai/chat", { messages: [...before, { role: "user", text }], context: ctx });
 
@@ -40,7 +40,7 @@ describe("Conversa (cronologia/ai/chat)", () => {
   it("actions come checked: an event, a routine to mark, a dose", async () => {
     assert.deepEqual((await say("marca Reunião da escola dia 2026-11-06 às 19:00")).actions, [{ tipo: "evento", titulo: "Reunião da escola", data: "2026-11-06", inicio: "19:00", fim: null }]);
     assert.deepEqual((await say("fiz arrumar a cama")).actions, [{ tipo: "feito", id: "calendar.casa|r1|2026-11-03", nome: "Arrumar a cama" }]);
-    assert.deepEqual((await say("tomei sertralina")).actions, [{ tipo: "tomei", id: "calendar.rem|m1|2026-11-03T08:00", nome: "Sertralina", hora: "08:00" }]);
+    assert.deepEqual((await say("tomei cálcio")).actions, [{ tipo: "tomei", id: "calendar.rem|m1|2026-11-03T08:00", nome: "Cálcio", hora: "08:00" }]);
   });
   it("what is not there, already done, or no calendar to create: no card", async () => {
     assert.deepEqual((await say("fiz lavar a louça")).actions, [], "already done");

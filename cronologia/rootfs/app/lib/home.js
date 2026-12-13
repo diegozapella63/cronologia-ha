@@ -15,7 +15,7 @@ import { asActor } from "./actor.js";
 import { appTitle, trackerDevices, trackerPhones } from "./phones.js";
 
 // Every alert says which app sent it (on the phone they all arrive as Home Assistant), as in every app of the family:
-// the name of the app in front of the title ("CronologIA · 💊 Sertralina") and the icon of the app (the small one, on
+// the name of the app in front of the title ("CronologIA · 💊 Cálcio") and the icon of the app (the small one, on
 // Android). Clearing an alert (clear_notification) has no title.
 const APP_ICON = "mdi:calendar-clock";
 export const ofApp = (sd) => (sd.message === "clear_notification" ? sd : { ...sd, title: appTitle("CronologIA", sd.title), data: { notification_icon: APP_ICON, ...(sd.data || {}) } });

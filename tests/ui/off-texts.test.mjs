@@ -200,7 +200,7 @@ describe("Mais › Avisos: the people, never a device (1.54.0)", () => {
 
 describe("Agora › Remédios de hoje: a pet goes by the person chosen for it", () => {
   it("the line names the person whose phone gets it; nothing reaches a phone: choose Quem cuida", () => {
-    const mimi = dose({ who: "Mimi", summary: "Gardenal", phone: true });
+    const mimi = dose({ who: "Mimi", summary: "Magnésio", phone: true });
     const people = [ANA, DAVI, { name: "Mimi", person: null, pet: true, phone: false, care: "Ana", reach: true }];
     assert.doesNotMatch(text(new App({ home: { meds: [mimi], people } })._renderMedsPanel()), /Avisa no celular/, "it reaches Ana's phone: no line");
     const lone = dose({ who: "Lia", phone: false });

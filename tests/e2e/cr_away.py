@@ -92,7 +92,7 @@ async def main():
         check(await day.locator(".away-day").count() == 1, "the day says Férias")
         titles = [t.strip() for t in await day.locator(".ev-row .ev-title").all_inner_texts()]
         check(not any(r in t for t in titles for r in ("Regar as plantas", "Lavar a louça", "Tirar o lixo")), f"no routines that day ({titles[:6]})")
-        check(any(m in t for t in titles for m in ("Sertralina", "DPrev", "Gardenal")), "the doses are there")
+        check(any(m in t for t in titles for m in ("Cálcio", "DPrev", "Magnésio")), "the doses are there")
         await day.screenshot(path=f"{SP}/shots/cra-day.png")
         await a.locator(".month, .cells").first.screenshot(path=f"{SP}/shots/cra-month.png")
         # 1.57.3: a routine that comes back N days after done (one event, waiting for its Feito) and a maintenance

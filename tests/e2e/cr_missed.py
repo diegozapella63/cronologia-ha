@@ -40,9 +40,9 @@ async def main():
         meds = a.locator(".day-panel .ev-row:has(.ev-title .kind-ic)")
         info = await pg.evaluate("""() => [...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.day-panel .ev-row')].map((r) => [r.querySelector('.ev-title').textContent.trim(), !!r.querySelector('.ev-done.missed'), !!r.querySelector('.ev-done:not(.missed)')])""")
         print("ontem:", info)
-        doses = [r for r in info if any(m in r[0] for m in ("Sertralina", "DPrev", "Gardenal"))]
+        doses = [r for r in info if any(m in r[0] for m in ("Cálcio", "DPrev", "Magnésio"))]
         check(doses and all(r[1] for r in doses), f"yesterday's doses, not taken: X ({doses})")
-        others = [r for r in info if not any(m in r[0] for m in ("Sertralina", "DPrev", "Gardenal", "Mounjaro", "Ômega", "Água micelar"))]
+        others = [r for r in info if not any(m in r[0] for m in ("Cálcio", "DPrev", "Magnésio", "Colágeno", "Ômega", "Água micelar"))]
         check(not any(r[1] for r in others), "no X on the events/routines")
         x = a.locator(".day-panel .ev-done.missed").first
         col = await x.evaluate("(el) => getComputedStyle(el).color")

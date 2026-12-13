@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.185.1
+
+- O exemplo do campo do remédio agora é um suplemento qualquer.
+
 ## 1.185.0
 
 - **Ícones no PDF do relatório**, como na tela: cada número do resumo e cada parte (por tipo, por calendário, remédios, rotinas, compromissos e pontos) têm o ícone num quadrado na cor do app.

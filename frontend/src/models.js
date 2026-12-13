@@ -1693,7 +1693,7 @@ export const ModelsMixin = (Base) =>
       const g = this._ix().gerencia || {};
       const toGerencia = K === "conta" && f.dest === "gerencia" && f.mode === "add";
       const titles = {
-        remedio: ["Remédio", "Ex.: Sertralina 50 mg"],
+        remedio: ["Remédio", "Ex.: Cálcio 50 mg"],
         conta: ["Conta", "Ex.: Conta de luz, Internet"],
         rotina: ["Tarefa", "Ex.: Regar as plantas, Tirar o lixo"],
         manutencao: ["O que fazer", "Ex.: Trocar o filtro de água"],

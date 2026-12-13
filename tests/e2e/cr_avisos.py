@@ -23,32 +23,32 @@ async def main():
         a = A.locator("cronologia-app")
         async def toast(): return (await a.locator(".toast").inner_text()) if await a.locator(".toast").count() else ""
         dose = lambda name: a.locator(".panel.meds .dose", has_text=name)
-        await dose("Gardenal").wait_for(timeout=10000)
+        await dose("Magnésio").wait_for(timeout=10000)
 
         if DOSES:
             # the pet has no phone: its dose goes to quem cuida; the late one to the person and quem cuida
-            await wait_for(lambda: notes(lambda n: "Gardenal" in n.get("title", "")), "the pet's dose: an alert", tries=80)
-            g = notes(lambda n: "Gardenal" in n.get("title", ""))
+            await wait_for(lambda: notes(lambda n: "Magnésio" in n.get("title", "")), "the pet's dose: an alert", tries=80)
+            g = notes(lambda n: "Magnésio" in n.get("title", ""))
             check({n["service"] for n in g} == {"mobile_app_pixel_8"}, f"to quem cuida ({[n['service'] for n in g]})")
             check([x["title"] for x in g[0]["data"]["actions"]] == ["Tomei", "Adiar 15 min"] and g[0]["data"]["channel"] == "Remédios", "with Tomei and Adiar 15 min, on the Remédios channel")
-            await wait_for(lambda: len(notes(lambda n: n.get("title") == "CronologIA · ⚠️ Mounjaro 2,5 mg atrasado")) == 2, "a dose past 30 minutes: the late alert")
-            late = notes(lambda n: n.get("title") == "CronologIA · ⚠️ Mounjaro 2,5 mg atrasado")
+            await wait_for(lambda: len(notes(lambda n: n.get("title") == "CronologIA · ⚠️ Colágeno 10 g atrasado")) == 2, "a dose past 30 minutes: the late alert")
+            late = notes(lambda n: n.get("title") == "CronologIA · ⚠️ Colágeno 10 g atrasado")
             check(sorted(n["service"] for n in late) == ["mobile_app_galaxy_s23", "mobile_app_pixel_8"] and re.match(r"Aurora ainda não tomou o das \d\d:\d\d \(\d+ min\)\. Dose: 1 caneta\.", late[0]["message"]), f"to Aurora's phone and to quem cuida ({late[0]['message']})")
             # Adiar on the phone: not taken, comes back in 15 minutes
             tomei, adiar = [x["action"] for x in g[0]["data"]["actions"]]
             st.fire("mobile_app_notification_action", {"action": adiar})
-            await wait_for(lambda: "Adiado 15 min: Gardenal" in st.app_log(), "Adiar reaches the app")
+            await wait_for(lambda: "Adiado 15 min: Magnésio" in st.app_log(), "Adiar reaches the app")
             await wait_for(lambda: any(v.get("snooze_until") for v in st.stored().get("sent", {}).values()), "the next alert is set for 15 minutes later")
-            check("tomou" not in await dose("Gardenal").inner_text(), "Adiar does not mark the dose")
+            check("tomou" not in await dose("Magnésio").inner_text(), "Adiar does not mark the dose")
             # Tomei on the phone: the dose is marked on the screen, the alert leaves the phone
             await a.evaluate("(e) => { e._medsDoneOpen = true; e.requestUpdate(); }")  # 1.59.0: the taken doses are folded
             st.fire("mobile_app_notification_action", {"action": tomei})
-            async def taken(): return "tomou às" in await dose("Gardenal").inner_text()
+            async def taken(): return "tomou às" in await dose("Magnésio").inner_text()
             await wait_for(taken, "Tomei on the phone: marked on the screen")
-            check("Mimi (celular)" in await dose("Gardenal").inner_text(), f"by the phone ({await dose('Gardenal').inner_text()!r})")
+            check("Mimi (celular)" in await dose("Magnésio").inner_text(), f"by the phone ({await dose('Magnésio').inner_text()!r})")
             tag = g[0]["data"]["tag"]
             await wait_for(lambda: [n["service"] for n in notes(lambda n: n.get("message") == "clear_notification" and n["data"]["tag"] == tag)] == ["mobile_app_pixel_8"], "and the alert leaves the phone that got it")
-            await dose("Gardenal").screenshot(path=f"{SP}/shots/crav-dose.png")
+            await dose("Magnésio").screenshot(path=f"{SP}/shots/crav-dose.png")
         else:
             print("-- doses skipped near midnight")
 

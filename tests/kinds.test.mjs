@@ -326,7 +326,7 @@ describe("parseKind", () => {
     assert.equal(k.notes, "Quem faz: Davi");
   });
   it("conta: value", () => {
-    assert.deepEqual(parseKind("#conta\nValor: R$ 231,40\nCelesc"), { kind: "conta", notes: "Celesc", value: 231.4 });
+    assert.deepEqual(parseKind("#conta\nValor: R$ 231,40\nLuz Exemplo"), { kind: "conta", notes: "Luz Exemplo", value: 231.4 });
     assert.equal(parseKind("#conta").value, null);
     assert.equal(parseKind("#conta\nValor: a combinar").value, null);
   });
@@ -455,7 +455,7 @@ describe("buildDescription (inverse of parseKind)", () => {
     { kind: "remedio", dose: "50 mg · 1 comprimido", who: "Aurora", alert: true, notes: "Depois do café da manhã" },
     { kind: "remedio", dose: "1/4 de comprimido", who: "Mimi", alert: false, notes: "" },
     { kind: "remedio", dose: "", who: "", alert: true, notes: "Só se tiver dor\nMáximo 3 por dia" },
-    { kind: "conta", value: 1234.56, notes: "Celesc · débito automático desligado" },
+    { kind: "conta", value: 1234.56, notes: "Luz Exemplo · débito automático desligado" },
     { kind: "conta", value: null, notes: "" },
     { kind: "rotina", who: "Davi", points: 15, period: "", after: null, notes: "" },
     { kind: "rotina", who: "Aurora", points: 10, period: "noite", after: null, notes: "O caminhão passa às 20h" },

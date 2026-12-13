@@ -39,12 +39,12 @@ describe("the Agora index from the fake calendars", () => {
   it("today's doses with who takes them and whether a phone gets the alert (a pet has none; no device names)", () => {
     const ix = h.latest;
     const by = Object.fromEntries(ix.meds.map((m) => [m.summary, m]));
-    assert.deepEqual(Object.keys(by).sort(), ["DPrev 10.000 UI", "Gardenal", "Mounjaro 2,5 mg", "Sertralina", "Ômega 3"].sort());
-    assert.equal(by.Sertralina.who, "Aurora");
-    assert.equal(by.Sertralina.phone, true);
+    assert.deepEqual(Object.keys(by).sort(), ["DPrev 10.000 UI", "Magnésio", "Colágeno 10 g", "Cálcio", "Ômega 3"].sort());
+    assert.equal(by.Cálcio.who, "Aurora");
+    assert.equal(by.Cálcio.phone, true);
     assert.equal(by["Ômega 3"].phone, true);
-    assert.equal(by.Gardenal.who, "Mimi");
-    assert.equal(by.Gardenal.phone, false);
+    assert.equal(by.Magnésio.who, "Mimi");
+    assert.equal(by.Magnésio.phone, false);
     assert.doesNotMatch(JSON.stringify(ix.meds), /mobile_app/);
     for (const m of ix.meds) assert.ok(["depois", "agora", "atrasado"].includes(m.state), m.state);
   });
@@ -88,7 +88,7 @@ describe("the Agora index from the fake calendars", () => {
   });
   it("the catalog (Mais › Rotinas) has one line per registered item", () => {
     const names = h.latest.catalog.map((x) => x.summary);
-    for (const n of ["Sertralina", "Regar as plantas", "Conta de luz", "Internet", "Trocar o filtro de água"]) assert.equal(names.filter((x) => x === n).length, 1, n);
+    for (const n of ["Cálcio", "Regar as plantas", "Conta de luz", "Internet", "Trocar o filtro de água"]) assert.equal(names.filter((x) => x === n).length, 1, n);
   });
 });
 
@@ -293,7 +293,7 @@ describe("maintenance", () => {
 
 describe("doses and bills", () => {
   it("Tomei in the app, and Desfazer", async () => {
-    const m = h.latest.meds.find((x) => x.summary === "Sertralina");
+    const m = h.latest.meds.find((x) => x.summary === "Cálcio");
     await c.call("cronologia/check/set", { key: m.key, done: true, kind: "remedio" });
     let ix = await h.wait((x) => x.meds.find((y) => y.key === m.key).state === "tomado", "taken");
     assert.equal(ix.meds.find((y) => y.key === m.key).taken.kind, "remedio");

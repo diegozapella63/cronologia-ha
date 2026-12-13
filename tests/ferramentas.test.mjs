@@ -1437,9 +1437,9 @@ describe("1.126.0: agora, each kind of line", () => {
       meds: [
         { summary: "Tomado", state: "tomado" },
         { summary: "Pulado", state: "pulado" },
-        { summary: "Sertralina", state: "atrasado", late_min: 30, who: "" },
+        { summary: "Cálcio", state: "atrasado", late_min: 30, who: "" },
         { summary: "Insulina", state: "atrasado", late_min: 0, who: "Ana" },
-        { summary: "Gardenal", state: "agora", who: "" },
+        { summary: "Magnésio", state: "agora", who: "" },
         { summary: "Probiótico", state: "depois", time: "", who: "" },
       ],
       routines: [
@@ -1465,9 +1465,9 @@ describe("1.126.0: agora, each kind of line", () => {
     const r = await s.read("agora");
     const de = (t) => r.linhas.find((l) => l.texto === t);
     assert.equal(r.total, 11);
-    assert.deepEqual(de("Sertralina"), { texto: "Sertralina", detalhe: "atrasado 30 min", tom: "atrasado", tipo: "remedio" });
+    assert.deepEqual(de("Cálcio"), { texto: "Cálcio", detalhe: "atrasado 30 min", tom: "atrasado", tipo: "remedio" });
     assert.equal(de("Insulina").detalhe, "atrasado 1 min · Ana", "late since this minute: 1 min");
-    assert.deepEqual(de("Gardenal"), { texto: "Gardenal", detalhe: "agora", tom: "hoje", tipo: "remedio" });
+    assert.deepEqual(de("Magnésio"), { texto: "Magnésio", detalhe: "agora", tom: "hoje", tipo: "remedio" });
     assert.equal(de("Lavar a louça").detalhe, "de ontem · Beto");
     assert.equal(de("Regar").detalhe, "atrasada 2 dias");
     assert.deepEqual(de("Água"), { texto: "Água", detalhe: "atrasada", tom: "atrasado", tipo: "conta" });
@@ -1499,8 +1499,8 @@ describe("resumo, each situation", () => {
       meds: [
         { key: "m1", summary: "Insulina", time: "", state: "tomado", taken: { by: "Ana" } },
         { key: "m2", summary: "Vitamina D", time: "08:00", dose: "1 gota", who: "Beto", state: "pulado" },
-        { key: "m3", summary: "Sertralina", time: "09:00", state: "atrasado", late_min: 45 },
-        { key: "m4", summary: "Gardenal", time: "14:00", state: "agora" },
+        { key: "m3", summary: "Cálcio", time: "09:00", state: "atrasado", late_min: 45 },
+        { key: "m4", summary: "Magnésio", time: "14:00", state: "agora" },
       ],
       routines: [
         { key: "r1", summary: "Regar", done: { skipped: true, by: "Ana" } },

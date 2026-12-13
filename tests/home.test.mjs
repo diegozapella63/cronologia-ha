@@ -76,7 +76,7 @@ const filtro = (extra = {}) => ({ uid: "filtro", summary: "Trocar o filtro", sta
 const dose = (h, m, extra = {}) => {
   const s = at(2026, 11, 2, h, m);
   const iso = (d) => `2026-11-02T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:00-03:00`;
-  return { uid: `dose-${h}${m}`, summary: "Sertralina", start: iso(s), end: iso(new Date(s.getTime() + 15 * 60000)), description: "#remédio\nDose: 1 comprimido\nQuem toma: Aurora", ...extra };
+  return { uid: `dose-${h}${m}`, summary: "Cálcio", start: iso(s), end: iso(new Date(s.getTime() + 15 * 60000)), description: "#remédio\nDose: 1 comprimido\nQuem toma: Aurora", ...extra };
 };
 const keyOf = (raw, cal = CAL) => occurrenceKey(cal, raw);
 
@@ -920,7 +920,7 @@ describe("Home: index and phone alerts of doses", () => {
     let n = notifications(ha);
     assert.equal(n.length, 1);
     assert.equal(n[0].service, "mobile_app_galaxy_s23");
-    assert.equal(n[0].service_data.title, "CronologIA · 💊 Sertralina", "the name of the app first, as in every app of the family");
+    assert.equal(n[0].service_data.title, "CronologIA · 💊 Cálcio", "the name of the app first, as in every app of the family");
     assert.equal(n[0].service_data.data.notification_icon, "mdi:calendar-clock", "the icon of the app");
     assert.equal(n[0].service_data.message, "Aurora · 1 comprimido · 14:00");
     assert.deepEqual(n[0].service_data.data.actions, [
@@ -943,7 +943,7 @@ describe("Home: index and phone alerts of doses", () => {
       n.slice(1).map((x) => x.service),
       ["mobile_app_galaxy_s23", "mobile_app_pixel_8"],
     );
-    assert.equal(n[1].service_data.title, "CronologIA · ⚠️ Sertralina atrasado");
+    assert.equal(n[1].service_data.title, "CronologIA · ⚠️ Cálcio atrasado");
     assert.equal(n[1].service_data.message, "Aurora ainda não tomou o das 14:00 (30 min). Dose: 1 comprimido.");
     assert.deepEqual(store.data.sent[key].targets.sort(), ["mobile_app_galaxy_s23", "mobile_app_pixel_8"]);
     // and never again
@@ -1009,7 +1009,7 @@ describe("Home: index and phone alerts of doses", () => {
     home.rebuild();
     await home.sendAlerts();
     assert.equal(notifications(ha).length, 2);
-    assert.equal(notifications(ha)[1].service_data.title, "CronologIA · 💊 Sertralina");
+    assert.equal(notifications(ha)[1].service_data.title, "CronologIA · 💊 Cálcio");
     assert.ok(store.data.sent[key].snoozed);
     assert.equal("snooze_until" in store.data.sent[key], false);
     home.onAction({ action: `CRONOLOGIA_TOMEI_${hashOf(key)}` });
@@ -1064,8 +1064,8 @@ describe("Home: index and phone alerts of doses", () => {
         .slice(2)
         .map((n) => [n.service, n.service_data.title]),
       [
-        ["mobile_app_pixel_8", "CronologIA · 💊 Sertralina"],
-        ["mobile_app_galaxy_s23", "CronologIA · 💊 Sertralina"],
+        ["mobile_app_pixel_8", "CronologIA · 💊 Cálcio"],
+        ["mobile_app_galaxy_s23", "CronologIA · 💊 Cálcio"],
       ],
     );
   });

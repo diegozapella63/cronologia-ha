@@ -20,7 +20,7 @@ const index = (occurrences, opts = {}) => buildIndex({ occurrences, now: NOW, ..
 const MED = (who = "Aurora", extra = "") => `#remédio\nDose: 1 comprimido\nQuem toma: ${who}${extra}`;
 
 describe("buildIndex: today's doses", () => {
-  const d9 = timed("Sertralina", at(2026, 11, 2, 9), 15, MED());
+  const d9 = timed("Cálcio", at(2026, 11, 2, 9), 15, MED());
   const d1345 = timed("Losartana", at(2026, 11, 2, 13, 45), 15, MED("Davi"));
   const d1330 = timed("Vitamina D", at(2026, 11, 2, 13, 30), 15, MED("Davi"));
   const d20 = timed("Ômega 3", at(2026, 11, 2, 20), 15, MED("Davi"));
@@ -32,9 +32,9 @@ describe("buildIndex: today's doses", () => {
     const taken = check(at(2026, 11, 2, 8, 5), { kind: "remedio" });
     const ix = index([d9, d1345, d1330, d20, d8, yesterday, tomorrow], { checks: { [keyOf(d8)]: taken } });
     const by = Object.fromEntries(ix.meds.map((m) => [m.summary, m]));
-    assert.deepEqual(Object.keys(by).sort(), ["DPrev", "Losartana", "Sertralina", "Vitamina D", "Ômega 3"].sort(), "only today's doses");
-    assert.equal(by.Sertralina.state, "atrasado");
-    assert.equal(by.Sertralina.late_min, 300);
+    assert.deepEqual(Object.keys(by).sort(), ["DPrev", "Losartana", "Cálcio", "Vitamina D", "Ômega 3"].sort(), "only today's doses");
+    assert.equal(by.Cálcio.state, "atrasado");
+    assert.equal(by.Cálcio.late_min, 300);
     assert.equal(by.Losartana.state, "agora");
     assert.equal(by.Losartana.late_min, 15);
     // exactly at the end of the 30 min window it is late
@@ -45,7 +45,7 @@ describe("buildIndex: today's doses", () => {
     assert.equal(by.DPrev.state, "tomado");
     assert.deepEqual(by.DPrev.taken, taken);
     assert.equal(by.DPrev.late_min, 0);
-    assert.equal(by.Sertralina.taken, null);
+    assert.equal(by.Cálcio.taken, null);
   });
   it("1.58.0: a dose skipped (Pular) is pulado, not late", () => {
     const skipped = check(at(2026, 11, 2, 9, 5), { kind: "remedio", skipped: true });
@@ -59,7 +59,7 @@ describe("buildIndex: today's doses", () => {
     const ix = index([d20, d9, twin, d8]);
     assert.deepEqual(
       ix.meds.map((m) => m.summary),
-      ["DPrev", "Atenolol", "Sertralina", "Ômega 3"],
+      ["DPrev", "Atenolol", "Cálcio", "Ômega 3"],
     );
   });
   it("the late window comes from the settings (60 min: 13:30 is still agora)", () => {
@@ -76,7 +76,7 @@ describe("buildIndex: today's doses", () => {
     );
   });
   it("fields: dose, who, time, alert (model and settings), whether a phone gets it (no device), key", () => {
-    const off = timed("Gardenal", at(2026, 11, 2, 19), 15, MED("Mimi", "\nAviso no celular: não\nMeio comprimido"));
+    const off = timed("Magnésio", at(2026, 11, 2, 19), 15, MED("Mimi", "\nAviso no celular: não\nMeio comprimido"));
     const ix = index([d9, off], { reach: (who) => who === "Aurora" });
     const [a, b] = ix.meds;
     assert.equal(a.dose, "1 comprimido");
@@ -458,7 +458,7 @@ describe("buildIndex: catalog (Mais › Rotinas)", () => {
   it("one line per series at its next time, sorted by name (pt-BR)", () => {
     const occs = [];
     for (const day of ["2026-11-01", "2026-11-02", "2026-11-03"]) {
-      const o = timed("Sertralina", at(...day.split("-").map(Number), 8), 15, MED());
+      const o = timed("Cálcio", at(...day.split("-").map(Number), 8), 15, MED());
       o.raw.uid = "sert";
       o.raw.recurrence_id = day.replace(/-/g, "");
       o.raw.rrule = "FREQ=DAILY";
@@ -470,9 +470,9 @@ describe("buildIndex: catalog (Mais › Rotinas)", () => {
     const ix = index(occs);
     assert.deepEqual(
       ix.catalog.map((c) => c.summary),
-      ["Água das plantas", "Conta de luz", "Filtro", "Sertralina"],
+      ["Água das plantas", "Cálcio", "Conta de luz", "Filtro"],
     );
-    const sert = ix.catalog.find((c) => c.summary === "Sertralina");
+    const sert = ix.catalog.find((c) => c.summary === "Cálcio");
     assert.equal(sert.next, "2026-11-02", "the first occurrence that has not ended before today");
     assert.equal(sert.time, "08:00");
     assert.equal(sert.alert, true);
@@ -527,9 +527,9 @@ describe("buildIndex: checks and metadata", () => {
     assert.deepEqual(ix.names, []);
   });
   it("base fields of an item carry the event (uid, recurrence, rrule, location, description)", () => {
-    const o = timed("Sertralina", at(2026, 11, 2, 9), 15, MED(), { raw: { recurrence_id: "20261102T090000", rrule: "FREQ=DAILY", location: "Casa" } });
+    const o = timed("Cálcio", at(2026, 11, 2, 9), 15, MED(), { raw: { recurrence_id: "20261102T090000", rrule: "FREQ=DAILY", location: "Casa" } });
     const m = index([o]).meds[0];
-    assert.equal(m.uid, "u-Sertralina");
+    assert.equal(m.uid, "u-Cálcio");
     assert.equal(m.rid, "20261102T090000");
     assert.equal(m.rrule, "FREQ=DAILY");
     assert.equal(m.location, "Casa");
@@ -551,7 +551,7 @@ describe("buildIndex: checks and metadata", () => {
 describe("buildIndex: Modo férias", () => {
   const DAILY = (summary, day) => allDay(summary, day, "#rotina\nPontos: 5", { raw: { rrule: "FREQ=DAILY" } });
   const AFTER = (summary, day) => allDay(summary, day, "#rotina\nVolta: 2 dias depois de feita");
-  const dose = timed("Sertralina", at(2026, 11, 2, 20, 0), 15, MED());
+  const dose = timed("Cálcio", at(2026, 11, 2, 20, 0), 15, MED());
   const maint = allDay("Trocar o filtro", "2026-10-20", "#manutenção\nA cada: 6 meses");
   it("today inside it: no routines; the doses, the bills and the maintenance stay in the index; it says so", () => {
     const ix = index([DAILY("Regar as plantas", TODAY), AFTER("Trocar a areia", "2026-10-30"), dose, maint], { away: { from: "2026-11-01", to: "2026-11-06" } });

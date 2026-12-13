@@ -20,8 +20,8 @@ NOW = datetime.datetime(2026, 11, 4, 16, 40, tzinfo=ZoneInfo("America/Sao_Paulo"
 # the order matters: the long names first
 NAMES = [
     ("Davi Souza", "Beto Lima"), ("Aurora", "Ana"), ("Davi", "Beto"), ("Mimi", "Mel"),
-    ("Mounjaro 2,5 mg", "Insulina"), ("DPrev 10.000 UI", "Vitamina D 2.000 UI"), ("DPrev", "Vitamina D"),
-    ("Sertralina", "Vitamina C"), ("Gardenal", "Probiótico"), ("Nubank", "Banco Lua"), ("Ita\\xFA", "Banco Sol"),
+    ("Colágeno 10 g", "Insulina"), ("DPrev 10.000 UI", "Vitamina D 2.000 UI"), ("DPrev", "Vitamina D"),
+    ("Cálcio", "Vitamina C"), ("Magnésio", "Probiótico"), ("Nubank", "Banco Lua"), ("Ita\\xFA", "Banco Sol"),
     ("Daily do time", "Reunião do time"),
 ]
 

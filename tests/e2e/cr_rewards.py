@@ -111,7 +111,7 @@ async def main():
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(500)
         await a.locator(".score-today").wait_for(timeout=5000)
         today_items = await a.locator(".score-today .chore-tx b").all_inner_texts()
-        check("Tirar o lixo" in today_items and "Lavar a louça" in today_items and "Gardenal" not in today_items, f"today's chores with points listed ({today_items})")
+        check("Tirar o lixo" in today_items and "Lavar a louça" in today_items and "Magnésio" not in today_items, f"today's chores with points listed ({today_items})")
         check(await a.locator(".score-today .chore", has_text="ficou de ontem").count() >= 1, "yesterday's open chores can still be marked")
         # mark a chore: dev session has no HA user -> asks who did it
         await a.locator(".score-today .chore", has_text="Tirar o lixo").filter(has_not_text="ontem").locator(".chk").click(); await A.wait_for_timeout(300)

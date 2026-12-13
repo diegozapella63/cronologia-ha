@@ -73,10 +73,10 @@ async def main():
         await a.locator(".panel.meds .dose").first.wait_for(timeout=10000)
         await B.wait_for_timeout(300); await B.evaluate("() => { const e = document.querySelector('cronologia-app'); e._choresDoneOpen = true; e.requestUpdate(); }")  # Rotina da casa: the done ones unfolded
         doses = await a.locator(".panel.meds .dose-tx b").all_inner_texts()
-        check(len(doses) == 5 and "Mounjaro 2,5 mg" in doses, f"Remédios de hoje lists today's doses ({doses})")
-        # the sample Mounjaro dose is an hour before now: right after midnight it falls on yesterday
+        check(len(doses) == 5 and "Colágeno 10 g" in doses, f"Remédios de hoje lists today's doses ({doses})")
+        # the sample Colágeno dose is an hour before now: right after midnight it falls on yesterday
         if datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).hour >= 1:
-            check(await a.locator(".panel.meds.alert .meds-alert", has_text="Mounjaro").count() == 1, "late dose turns the card red with a warning")
+            check(await a.locator(".panel.meds.alert .meds-alert", has_text="Colágeno").count() == 1, "late dose turns the card red with a warning")
             # 1.133.0: the late dose is in the red card above; the line under the title only shows offline
             check(await a.locator(".brand-head .status").count() == 0, "1.133.0: no line under the title while online (only when the connection drops)")
         check(await a.locator(".meds-who", has_text="Aurora").count() == 1 and await a.locator(".meds-who", has_text="Mimi").count() == 1, "doses grouped by who takes them (people and pets)")
@@ -86,32 +86,32 @@ async def main():
         for el in (a, bb): await el.evaluate("(e) => { e._medsDoneOpen = true; e.requestUpdate(); }")  # 1.59.0: the taken doses are folded
         late = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).hour >= 1
         if late:
-            await wait_for(lambda: any("Mounjaro" in n.get("title", "") for n in get("http://127.0.0.1:8123/dev/notifications")), "late alert sent to Aurora's phone (auto-detected)", tries=120)
-            n = next(n for n in get("http://127.0.0.1:8123/dev/notifications") if "Mounjaro" in n.get("title", ""))
+            await wait_for(lambda: any("Colágeno" in n.get("title", "") for n in get("http://127.0.0.1:8123/dev/notifications")), "late alert sent to Aurora's phone (auto-detected)", tries=120)
+            n = next(n for n in get("http://127.0.0.1:8123/dev/notifications") if "Colágeno" in n.get("title", ""))
             check(n["service"] == "mobile_app_galaxy_s23" and [x["title"] for x in n["data"]["actions"]] == ["Tomei", "Adiar 15 min"], f"alert has Tomei / Adiar buttons ({n['service']})")
             fire("mobile_app_notification_action", {"action": n["data"]["actions"][0]["action"]})
             async def taken_mj():
-                return "tomou" in await bb.locator(".dose", has_text="Mounjaro").inner_text()
+                return "tomou" in await bb.locator(".dose", has_text="Colágeno").inner_text()
             await wait_for(taken_mj, "Tomei on the phone marks the dose on every screen")
             await wait_for(lambda: any(x.get("message") == "clear_notification" for x in get("http://127.0.0.1:8123/dev/notifications")), "alert removed from the phone after taking")
-            check(await a.locator(".meds-alert", has_text="Mounjaro").count() == 0, "no more warning for Mounjaro")
+            check(await a.locator(".meds-alert", has_text="Colágeno").count() == 0, "no more warning for Colágeno")
         # Tomei in the app + Desfazer (the cat's: "Tomado", not "Tomei")
-        gb = a.locator(".dose", has_text="Gardenal").locator(".dose-btn")
-        check((await gb.inner_text()).strip() == "Tomado" and await gb.get_attribute("aria-label") == "Mimi tomou: Gardenal", f"someone else's dose: Tomado ({(await gb.inner_text()).strip()})")
-        gs = (await a.locator(".dose", has_text="Gardenal").locator(".dose-tx small").inner_text()).strip()
+        gb = a.locator(".dose", has_text="Magnésio").locator(".dose-btn")
+        check((await gb.inner_text()).strip() == "Tomado" and await gb.get_attribute("aria-label") == "Mimi tomou: Magnésio", f"someone else's dose: Tomado ({(await gb.inner_text()).strip()})")
+        gs = (await a.locator(".dose", has_text="Magnésio").locator(".dose-tx small").inner_text()).strip()
         check(gs.startswith("Dose: 1/4 de comprimido"), f"the dose says Dose: ({gs})")
-        await a.locator(".dose", has_text="Gardenal").locator(".dose-btn").click()
-        async def g_taken(): return await a.locator(".dose.tomado", has_text="Gardenal").count() == 1
+        await a.locator(".dose", has_text="Magnésio").locator(".dose-btn").click()
+        async def g_taken(): return await a.locator(".dose.tomado", has_text="Magnésio").count() == 1
         await wait_for(g_taken, "Tomei in the app")
         await wait_for(lambda: len(json.load(open(f"{data}/cronologia.json"))["checks"]) == (2 if late else 1), "checks saved on the server")
         await a.locator(".toast button", has_text="Desfazer").click()
-        async def g_open(): return await a.locator(".dose.tomado", has_text="Gardenal").count() == 0
+        async def g_open(): return await a.locator(".dose.tomado", has_text="Magnésio").count() == 0
         await wait_for(g_open, "Desfazer unmarks the dose")
         # sensors in Home Assistant
         await wait_for(lambda: state("sensor.cronologia_remedios_hoje")["attributes"]["tomados"] == (1 if late else 0), "sensor.cronologia_remedios_hoje published")
         check(state("binary_sensor.cronologia_remedio_atrasado")["state"] in ("on", "off") and state("sensor.cronologia_manutencoes_vencidas")["state"] == "1", "remedio_atrasado and manutencoes_vencidas sensors")
         # event sheet of a dose
-        await a.locator(".dose", has_text="Sertralina").locator(".dose-main").click(); await A.wait_for_timeout(300)
+        await a.locator(".dose", has_text="Cálcio").locator(".dose-main").click(); await A.wait_for_timeout(300)
         sheet = await a.locator(".sheet").inner_text()
         check("Dose: 50 mg" in sheet and "Quem toma: Aurora" in sheet and "Aviso no celular de Aurora" in sheet and "Galaxy" not in sheet and "#remédio" not in sheet, "dose sheet shows dose, who and whose phone (no device, no raw tags)")
         # edit the series through the template form
@@ -121,7 +121,7 @@ async def main():
         await a.locator(".sheet .btn.primary", has_text="Salvar").click(); await A.wait_for_timeout(300)
         await a.locator(".sheet .imp-opt", has_text="Este e os próximos").click()
         await wait_for(lambda: re.search(r"event updated calendar.remedios fake-\d+ \d{8}T\d{6} THISANDFUTURE", fake_log(data)), "series changed from this one on")
-        async def newdose(): return "100 mg" in await a.locator(".dose", has_text="Sertralina").inner_text()
+        async def newdose(): return "100 mg" in await a.locator(".dose", has_text="Cálcio").inner_text()
         await wait_for(newdose, "new dose shows on the card")
         # new remédio from the template: 2x a day, every other day, for 10 days
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(300)

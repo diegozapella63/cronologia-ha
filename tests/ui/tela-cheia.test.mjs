@@ -50,14 +50,14 @@ const MEDS = [
   dose("Sinvastatina", 13, 1),
   dose("Melatonina", 21, 0),
   dose("Probiótico", 0, 0, { allDay: true, time: "", start: "2026-11-16" }),
-  dose("Gardenal", 21, 0, { who: "Davi", alert: true, phone: false }),
+  dose("Magnésio", 21, 0, { who: "Davi", alert: true, phone: false }),
 ];
 
 describe("Tela cheia › Remédios de hoje: from 1 h before", () => {
   it("the late one, the one of now, the next hour and the whole day; not the ones after 13:00", () => {
     const t = text(new App({ meds: MEDS })._renderMedsPanel());
     for (const n of ["Losartana", "Vitamina D", "Ômega 3", "Probiótico"]) assert.match(t, new RegExp(n), n);
-    for (const n of ["Sinvastatina", "Melatonina", "Gardenal"]) assert.doesNotMatch(t, new RegExp(n), n);
+    for (const n of ["Sinvastatina", "Melatonina", "Magnésio"]) assert.doesNotMatch(t, new RegExp(n), n);
     assert.match(t, /0 de 7 tomados/, "the count of the day stays");
     assert.doesNotMatch(t, /Davi/, "Davi has nothing in the next hour: no line of him");
   });
@@ -71,9 +71,9 @@ describe("Tela cheia › Remédios de hoje: from 1 h before", () => {
     assert.match(out, /Sem celular para Davi/);
   });
   it("1.93.0: only the doses to take (no line of whoever took all); nothing to take near: no card", () => {
-    const tookAll = [dose("Losartana", 8, 0, { state: "tomado", taken: { at: iso(8, 5), by: "Ana" } }), dose("Gardenal", 12, 30, { who: "Davi" })];
+    const tookAll = [dose("Losartana", 8, 0, { state: "tomado", taken: { at: iso(8, 5), by: "Ana" } }), dose("Magnésio", 12, 30, { who: "Davi" })];
     const t = text(new App({ meds: tookAll })._renderMedsPanel());
-    assert.match(t, /Gardenal/);
+    assert.match(t, /Magnésio/);
     assert.match(t, /1 de 2 tomados/, "the count of the day stays");
     assert.doesNotMatch(t, /tomou todos|Losartana/);
     const later = [dose("Losartana", 8, 0, { state: "tomado", taken: { at: iso(8, 5), by: "Ana" } }), dose("Melatonina", 21, 0, { who: "Davi" })];
@@ -84,7 +84,7 @@ describe("Tela cheia › Remédios de hoje: from 1 h before", () => {
   });
   it("out of the Tela cheia: the whole day, as always", () => {
     const t = text(new App({ meds: MEDS, full: false })._renderMedsPanel());
-    for (const n of ["Sinvastatina", "Melatonina", "Gardenal"]) assert.match(t, new RegExp(n), n);
+    for (const n of ["Sinvastatina", "Melatonina", "Magnésio"]) assert.match(t, new RegExp(n), n);
   });
 });
 

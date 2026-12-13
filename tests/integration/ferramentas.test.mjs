@@ -99,7 +99,7 @@ describe("CorrerIA: the switch, the file and the key", () => {
     const r = await tool("resumo");
     assert.equal(r.status, 200);
     const j = JSON.parse(r.body.texto);
-    assert.ok(j.remedios_hoje.some((m) => m.nome === "Sertralina" && m.id.startsWith("calendar.remedios|")));
+    assert.ok(j.remedios_hoje.some((m) => m.nome === "Cálcio" && m.id.startsWith("calendar.remedios|")));
     assert.ok(j.rotinas_hoje.some((x) => x.nome === "Tirar o lixo" && x.pontos === 10));
     assert.ok(j.contas.some((x) => x.nome === "Conta de luz" && x.vence === day(3)));
     assert.ok(j.manutencao.some((x) => x.nome === "Limpar o ar-condicionado" && x.situacao === "vencida há 4 dias"));
