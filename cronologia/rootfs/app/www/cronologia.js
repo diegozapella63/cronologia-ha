@@ -8861,6 +8861,26 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     .panel.cat-sec > .cat-linha:nth-child(2 of .cat-linha) {
       border-top: 0;
     }
+    /* 1.189.0 (o dono, com o print dos Deméritos do Placar: "em telas grandes deixar em 2 colunas"): os deméritos em duas
+       colunas, na ordem, com a linha em pé entre elas; o título e a frase de cima na largura toda */
+    .panel.chores.demerits {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 0;
+      align-content: start;
+    }
+    .panel.chores.demerits > :not(.demerit) {
+      grid-column: 1 / -1;
+    }
+    .panel.chores.demerits > .demerit:nth-child(odd of .demerit) {
+      box-shadow: inset -1px 0 0 var(--rv-line);
+    }
+    .panel.chores.demerits > .demerit:nth-child(1 of .demerit):nth-last-child(1 of .demerit) {
+      box-shadow: none;
+    }
+    .panel.chores.demerits > .demerit:nth-child(2 of .demerit) {
+      border-top: 0;
+    }
   }
   /* Recompensas › Rotinas futuras (1.179.0, um cartão dele; antes, o Próximas rotinas do Para pontuar hoje); 1.167.0 (o
      dono: "nome do fez antes está colado com a borda"): o mesmo recuo das linhas, também no computador */

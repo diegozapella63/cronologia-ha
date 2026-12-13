@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.189.0
+
+- Recompensas › **Deméritos** em duas colunas no computador, com a linha fina entre elas; no celular, uma embaixo da outra, como antes.
+
 ## 1.188.3
 
 - O **Adicionar e abrir outro** também nos eventos que a IA leu (da mensagem, da foto ou do que você falou): adiciona os marcados e volta para o começo da leitura, no mesmo calendário, sem fechar a janela.
