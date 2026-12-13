@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.185.0
+
+- **Ícones no PDF do relatório**, como na tela: cada número do resumo e cada parte (por tipo, por calendário, remédios, rotinas, compromissos e pontos) têm o ícone num quadrado na cor do app.
+- **Configurações em duas colunas** no computador: os cartões de cada aba ficam lado a lado, dois por linha, na ordem de sempre. Os dois de uma linha terminam juntos, com a altura do maior. Procurando, um cartão sozinho usa a largura toda. No celular, nada muda.
+
 ## 1.184.0
 
 - O **Abrir tudo** e o **Fechar tudo** aparecem sempre que a tela ou a janela tem algo que fecha, também com um cartão, grupo ou campo só. Antes, com um só, o botão ficava escondido.

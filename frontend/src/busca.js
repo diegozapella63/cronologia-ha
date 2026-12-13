@@ -37,6 +37,18 @@ export const buscaStyles = `
   .busca-linha > .dobrar-tudo { flex: none; }
   .busca-linha input { text-overflow: ellipsis; }
   [data-busca-fora] { display: none !important; }
+  /* As Configurações em linhas de dois (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config.";
+     "deixar os cards sempre alinhados igual fizemos no ronda… eles sempre 'encerram' junto seus cards"): no computador, os
+     cartões de cada aba dois a dois, na ordem de sempre, e os dois de uma linha com a altura do maior; um fechado fica só
+     com o título; um cartão sozinho usa a largura toda. No celular, um embaixo do outro, como sempre. */
+  @media (min-width: 1000px) {
+    .cfg-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; align-content: start; }
+    .cfg-pares > .cfg-junto { display: contents !important; }
+    .cfg-pares > *, .cfg-pares > .cfg-junto > * { min-width: 0; }
+    .cfg-pares > :not(.cfg-junto), .cfg-pares > .cfg-junto > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+    .cfg-pares > .fechada, .cfg-pares > .cfg-junto > .fechada { align-self: start; }
+    .cfg-pares.mos-um > *, .cfg-pares.mos-um > .cfg-junto > * { grid-column: 1 / -1; }
+  }
   ::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--rv-accent) 26%, var(--rv-surface)); color: inherit; text-decoration: underline 2px var(--rv-accent); text-underline-offset: 2px; }
 `;
 
@@ -46,6 +58,15 @@ export const realcarBusca = (raiz, termo, nome) =>
 
 // espera a tela parar de mudar antes de marcar: cada render com a busca refaz uma vez, não a cada tecla
 export const REALCE_MS = 150;
+
+/* As Configurações em linhas de dois (o CSS do buscaStyles, a partir de 1000 px): a grade põe os cartões dois a dois e
+   estica os dois de uma linha até o maior; aqui, só o mos-um, quando sobra um cartão à vista (a busca que deixou um), que
+   então usa a largura toda. O que está escondido (a busca, uma opção desligada) não conta. Uma caixa .cfg-junto (a do
+   #dados) some no computador (display: contents) e os cartões dela entram na grade como os outros. */
+export const cartoesDosPares = (g) => [...g.children].flatMap((c) => (c.classList.contains("cfg-junto") ? [...c.children] : [c]));
+export function cfgParesGrade(g) {
+  g.classList.toggle("mos-um", cartoesDosPares(g).filter((c) => c.getClientRects().length > 0).length < 2);
+}
 
 export const BuscaMixin = (Base) =>
   class extends Base {
@@ -109,6 +130,16 @@ export const BuscaMixin = (Base) =>
         this._realceQ = q;
         realcarBusca(this.renderRoot, q);
       }, REALCE_MS);
+    }
+
+    /** As Configurações em linhas de dois no computador (o cfgParesGrade): quem usa põe a classe cfg-pares na caixa dos
+     *  cartões e chama isto no updated(); depois do desenho (a busca esconde os cartões no updated), conta os que ficaram. */
+    _cfgPares() {
+      if (this._cfgParesRaf || !this.renderRoot?.querySelector(".cfg-pares")) return;
+      this._cfgParesRaf = requestAnimationFrame(() => {
+        this._cfgParesRaf = 0;
+        if (this.renderRoot) for (const g of this.renderRoot.querySelectorAll(".cfg-pares")) cfgParesGrade(g);
+      });
     }
 
     /** As Configurações com a busca: esconde os cartões (.panel) cujo texto não casa; true quando algum ficou. */

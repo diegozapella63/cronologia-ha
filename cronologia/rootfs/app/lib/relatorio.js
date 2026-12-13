@@ -28,6 +28,22 @@ const parseYmd = (s) => {
 };
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const okHex = (c, fb = "#62B5FF") => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : fb);
+// Os ícones da tela no PDF (Lucide, o desenho por dentro do <svg>).
+export const IC = {
+  "calendar-days": '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+  "calendar-range": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+  pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+  "spray-can": '<path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2"/><path d="m13 19 8-2"/>',
+  trophy: '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>',
+};
+// A cor do app clarinha, o fundo do quadrado do ícone (como na tela).
+export const mixWhite = (hex, k) => {
+  const c = okHex(hex);
+  return "#" + [1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * k).toString(16).padStart(2, "0")).join("");
+};
 const cleanTxt = (s) => String(s || "").replace(/(?![©®™])\p{Extended_Pictographic}|[\u{FE0F}\u{200D}\u{20E3}\u{1F3FB}-\u{1F3FF}]/gu, "").replace(/\s+/g, " ").trim();
 
 /** Resolve o período pedido em datas [startYmd, endYmd] inclusivas e rótulo legível. */
@@ -374,32 +390,35 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
   // KPIs
   const r = rep.resumo;
   const kpis = [
-    ["Total no período", String(r.total), `${String(r.mediaDia).replace(".", ",")} por dia`],
-    ["Compromissos", r.eventos ? `${r.eventosPct}%` : "-", r.eventos ? `${r.eventosRealizados} de ${r.eventos}` : "Nenhum"],
-    ["Rotinas", r.rotinasTotal ? `${r.rotinasPct}%` : "-", r.rotinasTotal ? `${r.rotinasFeitas} de ${r.rotinasTotal}` : "Nenhuma"],
-    ["Remédios", r.remediosTotal ? `${r.remediosPct}%` : "-", r.remediosTotal ? `${r.remediosTomados} de ${r.remediosTotal}` : "Nenhum"],
+    ["calendar-range", "Total no período", String(r.total), `${String(r.mediaDia).replace(".", ",")} por dia`],
+    ["calendar-days", "Compromissos", r.eventos ? `${r.eventosPct}%` : "-", r.eventos ? `${r.eventosRealizados} de ${r.eventos}` : "Nenhum"],
+    ["spray-can", "Rotinas", r.rotinasTotal ? `${r.rotinasPct}%` : "-", r.rotinasTotal ? `${r.rotinasFeitas} de ${r.rotinasTotal}` : "Nenhuma"],
+    ["pill", "Remédios", r.remediosTotal ? `${r.remediosPct}%` : "-", r.remediosTotal ? `${r.remediosTomados} de ${r.remediosTotal}` : "Nenhum"],
   ];
   const kw = (W - 24) / 4;
-  kpis.forEach(([lbl, val, sub], i) => {
+  const claro = mixWhite(cor, 0.16);
+  kpis.forEach(([ic, lbl, val, sub], i) => {
     const x = M + i * (kw + 8);
-    pdf.rect(x, y, kw, 54, { fill: "#FFFFFF", stroke: "#E2E6EC", width: 0.7, r: 8 });
-    pdf.text(x + 10, y + 15, lbl, { size: 8.5, color: "#667085" });
-    pdf.text(x + 10, y + 34, val, { size: 16, bold: true, color: "#151922" });
-    pdf.text(x + 10, y + 46, cleanTxt(sub), { size: 8, color: "#667085" });
+    pdf.rect(x, y, kw, 66, { fill: "#FFFFFF", stroke: "#E2E6EC", width: 0.7, r: 8 });
+    pdf.iconBox(x + 10, y + 9, 17, IC[ic], { color: cor, fill: claro });
+    pdf.text(x + 33, y + 21, lbl, { size: 8.5, color: "#667085" });
+    pdf.text(x + 10, y + 46, val, { size: 16, bold: true, color: "#151922" });
+    pdf.text(x + 10, y + 58, cleanTxt(sub), { size: 8, color: "#667085" });
   });
-  y += 70;
+  y += 82;
 
-  const secao = (titulo) => {
-    cabe(36);
+  const secao = (titulo, ic) => {
+    cabe(40);
     y += 4;
-    pdf.text(M, y + 12, cleanTxt(titulo), { size: 12.5, bold: true, color: "#151922" });
-    pdf.line(M, y + 18, M + W, y + 18, { color: "#E2E6EC", width: 0.7 });
-    y += 28;
+    pdf.iconBox(M, y, 18, IC[ic], { color: cor, fill: claro });
+    pdf.text(M + 25, y + 13, cleanTxt(titulo), { size: 12.5, bold: true, color: "#151922" });
+    pdf.line(M, y + 23, M + W, y + 23, { color: "#E2E6EC", width: 0.7 });
+    y += 33;
   };
 
-  const barras = (titulo, lista, valFn, corFn) => {
+  const barras = (titulo, ic, lista, valFn, corFn) => {
     if (!lista.length) return;
-    secao(titulo);
+    secao(titulo, ic);
     const mx = Math.max(1, ...lista.map(valFn));
     for (const item of lista) {
       cabe(24);
@@ -415,11 +434,11 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
     y += 6;
   };
 
-  barras("Por tipo", rep.porTipo, (x) => x.total, (x) => x.color);
-  barras("Por calendário", rep.porCal, (x) => x.total, (x) => x.cor);
+  barras("Por tipo", "layers", rep.porTipo, (x) => x.total, (x) => x.color);
+  barras("Por calendário", "users", rep.porCal, (x) => x.total, (x) => x.cor);
 
   if (rep.remedios.length) {
-    secao("Remédios e adesão");
+    secao("Remédios e adesão", "pill");
     for (const m of rep.remedios) {
       cabe(28);
       const sub = [m.quem, m.dose, m.horarios.join(", ")].filter(Boolean).join(" · ");
@@ -433,7 +452,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
   }
 
   if (rep.rotinas.length) {
-    secao("Rotinas e manutenções");
+    secao("Rotinas e manutenções", "repeat");
     for (const rt of rep.rotinas.slice(0, 30)) {
       cabe(22);
       const tag = rt.tipo === "manutencao" ? "Manutenção" : "Rotina";
@@ -449,7 +468,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
 
   if (rep.compromissos.length) {
     // 1.179.0: como as rotinas, quantas vezes já aconteceu de quantas no período
-    secao("Compromissos");
+    secao("Compromissos", "calendar-days");
     for (const c of rep.compromissos) {
       cabe(26);
       const sub = [c.calendario, c.quando, c.local].filter(Boolean).join(" · ");
@@ -464,7 +483,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
   }
 
   if (rep.pontos.length) {
-    secao("Pontos e recompensas");
+    secao("Pontos e recompensas", "trophy");
     for (const p of rep.pontos) {
       cabe(18);
       const v = `${p.pontos} pts`;

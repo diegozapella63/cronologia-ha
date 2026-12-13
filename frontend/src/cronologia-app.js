@@ -700,6 +700,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     this.toggleAttribute("dark", this._dark);
     this._mosaicoDepois(); // 1.155.0: o mosaico do Agora (só no computador) e a seta de cada cartão (_setas)
     this._buscaConfig();
+    this._cfgPares(); // 1.185.0: as Configurações em linhas de dois no computador (busca.js)
     this._buscaRecompensas(); // 1.159.0
     this._realcarDepois(this._query); // o termo marcado depois de a tela parar de mudar (busca.js)
     this._overSync();
@@ -3974,11 +3975,11 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       ${this._renderHead("Configurações", status, nothing, true)}
       ${this._buscaCampo("config", "Procurar", false, "", html`<button type="button" class="dobrar-tudo" data-cabecas=".panel > .fold-head" data-escopo=".page" data-todas hidden></button>`)}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
       ${busca
-        ? html`<div class="config-tudo">${body}</div>`
+        ? html`<div class="config-tudo cfg-pares">${body}</div>`
         : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
         ${CONFIG_TABS.map(([k, label, ic]) => html`<button class=${tab === k ? "on" : ""} role="tab" aria-selected=${tab === k ? "true" : "false"} @click=${() => go(k)}>${icon(ic)}<span>${label}</span></button>`)}
       </div><span class="tabs-fim esq" aria-hidden="true">${icon("chevron-left")}</span><span class="tabs-fim dir" aria-hidden="true">${icon("chevron-right")}</span></div>
-      <div role="tabpanel" aria-label=${CONFIG_TABS.find((t) => t[0] === tab)[1]}>${body}</div>`}
+      <div class="cfg-pares" role="tabpanel" aria-label=${CONFIG_TABS.find((t) => t[0] === tab)[1]}>${body}</div>`}
     </section>`;
   }
 

@@ -199,7 +199,7 @@ export const DataMixin = (Base) =>
       // 1.123.1 (o PADROES.md, A aba Dados): cada formato com o ícone pequeno antes do nome
       const line = (title, text, btn, ic) => html`<li><div class="ot"><b>${icon(ic, "lbl-ic")}${title}</b><span>${text}</span></div>${btn}</li>`;
       const exp = (fmt, label) => html`<a class="btn outline sm" href=${(this.api.dataUrl && this.api.dataUrl(fmt)) || "#"} download @click=${(e) => this._exportData(fmt, e)}>${icon("download")}${label}</a>`;
-      return html`<div id="dados">
+      return html`<div id="dados" class="cfg-junto">
         <div class="panel">
           ${this._secHead("download", "Exportar")}
           <ul class="opts">

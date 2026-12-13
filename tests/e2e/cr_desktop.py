@@ -93,6 +93,27 @@ async def main():
         acts = [t.strip() for t in await a.locator(".top-acts .btn").all_inner_texts()]
         check(acts[-1] == "Adicionar" and await a.locator(".top-acts .mic-top:not(.chat-top):not(.full-top)").count() == 1, f"top right: Falar and the actions ({acts})")
         await pg.screenshot(path=f"{SP}/shots/crdk-agora.png")
+        # 1.185.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."; "deixar os cards sempre
+        # alinhados igual fizemos no ronda… eles sempre 'encerram' junto seus cards"): os cartões de cada aba das Configurações
+        # em linhas de dois, os dois de uma linha terminando juntos
+        mede = """() => { const g = document.querySelector('cronologia-app').renderRoot.querySelector('.config-page .cfg-pares'); if (!g) return null;
+          const kids = [...g.children].flatMap(c => c.classList.contains('cfg-junto') ? [...c.children] : [c]).filter(c => c.getClientRects().length && !c.classList.contains('sr'));
+          const cs = kids.map(c => ({r: c.getBoundingClientRect(), f: c.classList.contains('fechada')})), linhas = {};
+          cs.forEach(c => (linhas[Math.round(c.r.top)] ||= []).push(c));
+          const ls = Object.values(linhas), xs = new Set(cs.map(c => Math.round(c.r.left))).size;
+          // no cartão de meia largura, nenhum botão passa da borda dele (o Criar backup, os Baixar)
+          const fora = kids.flatMap(p => { const c = p.getBoundingClientRect();
+            return [...p.querySelectorAll('.btn')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect())
+              .filter(r => r.left < c.left - 1 || r.right > c.right + 1).map(() => p.id || p.className); });
+          // duas colunas, no máximo dois por linha, os dois abertos de uma linha terminando juntos e alguma linha com dois
+          return [xs, ls.every(l => l.length <= 2), ls.every(l => l.length < 2 || l.some(c => c.f) || Math.abs(l[0].r.bottom - l[1].r.bottom) <= 1),
+            ls.some(l => l.length === 2), fora]; }"""
+        for aba in ("Dados", "Integrações"):
+            await open_more(a, aba, 1200)
+            r = await pg.evaluate(mede)
+            check(r == [2, True, True, True, []], f"Configurações › {aba}: duas colunas, os dois de cada linha terminando juntos e os botões dentro do cartão ({r})")
+            await pg.screenshot(path=f"{SP}/shots/crdk-config-{aba[:5].lower()}.png", full_page=True)
+        await side.locator(".side-link", has_text="Agora").click(); await pg.wait_for_timeout(700)
         # the phone stays the same
         await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(700)
         check(await a.locator(".now-grade").count() == 0, "390 px: Agora in one column")
