@@ -1640,8 +1640,7 @@ export const ModelsMixin = (Base) =>
           ? html`<div class="time-row"><span class="tl">A cada</span><input type="number" class="num-input" min="2" max="365" .value=${String(f.interval)} @input=${(e) => this._setForm({ interval: e.target.value })} /><span class="tl">dias</span></div>`
           : nothing}
         ${f.freq === "depois"
-          ? html`<div class="time-row"><span class="tl">Volta</span><input type="number" class="num-input" min="1" max="365" aria-label="Dias depois de feita" .value=${String(f.afterN)} @input=${(e) => this._setForm({ afterN: e.target.value })} /><span class="tl">${Number(f.afterN) === 1 ? "dia" : "dias"} depois de feita</span></div>
-              <span class="field-hint">${icon("rotate-ccw")}<span>Feita hoje, volta ${Number(f.afterN) === 1 ? "amanhã" : `daqui a ${Math.max(1, Number(f.afterN) || 2)} dias`}.</span></span>`
+          ? html`<div class="time-row"><span class="tl">Volta</span><input type="number" class="num-input" min="1" max="365" aria-label="Dias depois de feita" .value=${String(f.afterN)} @input=${(e) => this._setForm({ afterN: e.target.value })} /><span class="tl">${Number(f.afterN) === 1 ? "dia" : "dias"} depois de feita</span></div>`
           : nothing}
       </div>`;
     }
@@ -1767,7 +1766,6 @@ export const ModelsMixin = (Base) =>
               <input type="number" class="num-input" min="1" max="999" .value=${String(f.every.n)} @input=${(e) => this._setForm({ every: { ...f.every, n: Math.max(1, Number(e.target.value) || 1) } })} aria-label="Quantidade" />
               <div class="seg compact">${Object.keys(UNITS).map((u) => html`<button class=${f.every.unit === u ? "on" : ""} @click=${() => this._setForm({ every: { ...f.every, unit: u } })}>${u}</button>`)}</div>
             </div>
-            <span class="field-hint">${icon("repeat")}<span>Feito hoje, volta em ${everyLabel(f.every)}.</span></span>
           </div>
           ${f.mode === "add"
             ? this._dateField("Feito pela última vez", f.last, (v) => this._setForm({ last: v }), "kf-last", { kind: "passado" })
@@ -1787,7 +1785,6 @@ export const ModelsMixin = (Base) =>
           <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder=${titles[1]} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
         </label>
         ${body}
-        ${f.rid ? html`<div class="field-hint">${icon("repeat")}<span>Este item se repete.</span></div>` : nothing}
         <div class="sheet-actions">
           <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveKindForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? (toGerencia ? "Adicionar no GerencIA" : "Adicionar") : "Salvar"}</button>
         </div>`;

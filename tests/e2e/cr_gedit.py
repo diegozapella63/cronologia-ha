@@ -48,7 +48,7 @@ async def main():
         await rows("Corrida no parque").first.click(); await A.wait_for_timeout(400)
         check(D(5)[8:].lstrip("0") in await sheet.inner_text(), "the next run (in 5 days)")
         await sheet.locator(".btn", has_text="Editar").click(); await A.wait_for_timeout(400)
-        check("Este evento se repete." in await sheet.inner_text(), "the form says it repeats")
+        check("Este evento se repete." not in await sheet.inner_text(), "1.185.3: no obvious line saying it repeats")
         await sheet.locator(".ev-title-input").fill("Corrida no parque (5 km)")
         await sheet.locator(".btn.primary", has_text="Salvar").click(); await A.wait_for_timeout(600)
         check(await a.locator(".sheet .imp-opt").count() == 0, "no Só este / Este e os próximos: the calendar can't do it")

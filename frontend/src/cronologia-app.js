@@ -4504,7 +4504,6 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
         )}</div>
         ${f.repeat === "WEEKLY" ? this._renderWeekDays(f) : nothing}
         ${f.rrule && freqOf(f.rrule) === f.repeat && f.repeat !== "WEEKLY" && rruleLabel(f.rrule) !== (REPEATS.find((r) => r.id === f.repeat) || {}).label ? html`<div class="field-hint">${icon("repeat")}<span>${rruleLabel(f.rrule)}</span></div>` : nothing}
-        ${f.rid ? html`<div class="field-hint">${icon("repeat")}<span>Este evento se repete.</span></div>` : nothing}
       </div>
       ${this._app("event_details", false) === true || f.details
         ? html`<div class="field fold-txt">

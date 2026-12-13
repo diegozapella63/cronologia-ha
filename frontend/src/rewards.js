@@ -615,7 +615,7 @@ export const RewardsMixin = (Base) =>
                   <textarea class="grow" rows="1" .value=${(f.per && f.per[n]) || ""} placeholder=${examples[i % examples.length]} maxlength="200" @keydown=${oneLine} @input=${(e) => this._setForm({ per: { ...this._form.per, [n]: e.target.value } })}></textarea>
                 </label>`,
               )}
-              <span class="field-hint">${icon("info")}<span>Quem vencer ganha o seu prêmio. Empate: ninguém leva.</span></span>`}
+              <span class="field-hint">${icon("info")}<span>Empate: ninguém leva.</span></span>`}
         <div class="sheet-actions">
           <button class="btn primary" @click=${() => this._savePrize()}>${icon("check")}Salvar</button>
         </div>`;
@@ -1358,9 +1358,7 @@ export const RewardsMixin = (Base) =>
           const on = to.includes(n);
           return html`<button class="pick quem-p ${on ? "on" : ""} ${reach(n) ? "" : "sem"}" aria-pressed=${on ? "true" : "false"} @click=${() => toggle(n)}>${icon("user-round")}<b>${n}</b>${reach(n) ? nothing : html`<small>sem celular</small>`}</button>`;
         })}</div>
-        ${!to.length
-          ? html`<span class="field-hint">${icon("info")}<span>Escolha quem recebe.</span></span>`
-          : without.length
+        ${to.length && without.length
             ? html`<span class="field-hint">${icon("info")}<span>Sem celular para ${list(without)}: ligue o celular à pessoa no Home Assistant.</span></span>`
             : nothing}
         <button class="btn outline remind-test" ?disabled=${!mine} title=${mine ? "" : "Sem celular ligado a você no Home Assistant"} @click=${() => this._testScoreReminder()}>${icon("send")}Testar no meu celular</button>

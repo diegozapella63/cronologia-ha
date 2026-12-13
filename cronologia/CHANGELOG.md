@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.185.3
+
+- Saíram as frases que só repetiam o campo: «Feita hoje, volta amanhã» no **Depois de feita**, «Feito hoje, volta em…» no **A cada** da manutenção, «Este item se repete» e «Este evento se repete» no Editar, e «Escolha quem recebe» no lembrete do placar.
+- No prêmio de cada pessoa, fica só «Empate: ninguém leva».
+
 ## 1.185.2
 
 - O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.

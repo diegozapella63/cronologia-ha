@@ -1136,11 +1136,12 @@ describe("models: the fields of the form", () => {
     controls(view()).find((c) => c.tag === "input").on.input({ target: { value: "5" } });
     assert.match(text(view()), /A cada dias$/);
     click(view(), "Depois de feita");
-    assert.match(text(view()), /Volta dias depois de feita Feita hoje, volta daqui a 2 dias\.$/);
+    assert.match(text(view()), /Volta dias depois de feita$/);
+    assert.doesNotMatch(text(view()), /Feita hoje/, "1.185.3: sem a frase do Depois de feita");
     fire(view(), "Dias depois de feita", "input", { target: { value: "1" } });
-    assert.match(text(view()), /Volta dia depois de feita Feita hoje, volta amanhã\.$/);
+    assert.match(text(view()), /Volta dia depois de feita$/);
     a._form.afterN = "x";
-    assert.match(text(view()), /volta daqui a 2 dias\.$/);
+    assert.match(text(view()), /Volta dias depois de feita$/);
     assert.deepEqual([a._form.interval, a._form.freq], ["5", "depois"]);
     // editing a routine: one that comes back after done stays one; 1.182.0: a series can become one
     const opts = (over) => labels(Object.assign(new App({ form: { kind: "rotina", mode: "edit", freq: "uma", byday: [], ...over } }))._freqField("Repete"));
@@ -1169,7 +1170,7 @@ describe("models: the fields of the form", () => {
     assert.match(text(open("conta")._renderKindForm()), /Todo ano Calendário Casa Saúde Observações Adicionar$/, "without the GerencIA: the calendar");
     const edit = new App({ home: { gerencia: { ligado: true, contas: [] } } });
     edit._openKindForm({ ev: CONTA({ recurrence_id: "r1" }) });
-    assert.match(text(edit._renderKindForm()), /^Editar conta Conta Valor R\$ Primeiro vencimento Repete Não Todo mês Todo ano Observações Este item se repete\. Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar conta Conta Valor R\$ Primeiro vencimento Repete Não Todo mês Todo ano Observações Salvar$/);
   });
 
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
@@ -1190,12 +1191,12 @@ describe("models: the fields of the form", () => {
     click(view(), "Sem pontos");
     assert.equal(a._form.points, 0);
     click(view(), "Depois de feita");
-    assert.match(text(view()), /volta daqui a 2 dias\. Primeira vez Calendário/, "no Até quando for one that comes back");
+    assert.match(text(view()), /depois de feita Primeira vez Calendário/, "no Até quando for one that comes back");
     controls(view()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "2026-11-25" } });
     assert.equal(a._form.date, "2026-11-25");
     const edit = new App();
     edit._openKindForm({ ev: ROT() });
-    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Feita hoje, volta daqui a 3 dias\. Próxima vez Calendário Casa Saúde Observações Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Próxima vez Calendário Casa Saúde Observações Salvar$/);
     assert.match(text(edit._pointsField()), /O placar está desligado \(aba Recompensas ?\)\./);
     const daily = new App();
     daily._openKindForm({ ev: ROT({ description: "#rotina", rrule: "FREQ=DAILY" }) });
@@ -1205,7 +1206,7 @@ describe("models: the fields of the form", () => {
   it("a maintenance: how often, the last time (or the next), the points and how long before it shows", () => {
     const a = open("manutencao");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Manutenção Evento Remédio Conta Rotina Manutenção O que fazer Quem faz A Ana D Davi A cada · 6 meses 1 mês 3 meses 6 meses 1 ano dias semanas meses anos Feito hoje, volta em 6 meses. Feito pela última vez Próxima: Terça, 18 de mai de 2027 · em 181 dias Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Mostrar na tela inicial, antes da data 1 dia 3 dias 7 dias 15 dias 30 dias Calendário Casa Saúde Observações Adicionar");
+    assert.equal(text(view()), "Adicionar Tipo · Manutenção Evento Remédio Conta Rotina Manutenção O que fazer Quem faz A Ana D Davi A cada · 6 meses 1 mês 3 meses 6 meses 1 ano dias semanas meses anos Feito pela última vez Próxima: Terça, 18 de mai de 2027 · em 181 dias Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Mostrar na tela inicial, antes da data 1 dia 3 dias 7 dias 15 dias 30 dias Calendário Casa Saúde Observações Adicionar");
     click(view(), "1 ano");
     fire(view(), "Quantidade", "input", { target: { value: "2" } });
     click(view(), "semanas");
@@ -1215,7 +1216,7 @@ describe("models: the fields of the form", () => {
     click(view(), "15 dias");
     controls(view()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "2026-11-17" } });
     assert.deepEqual([a._form.warn, a._form.last], [15, "2026-11-17"]);
-    assert.match(text(view()), /Feito hoje, volta em 1 semana\. Feito pela última vez Próxima: Terça, 24 de nov · em 6 dias Pontos/);
+    assert.match(text(view()), /A cada · 1 semana .* Feito pela última vez Próxima: Terça, 24 de nov · em 6 dias Pontos/);
     a._form.last = "";
     a._form.every = { n: 1, unit: "dias" };
     assert.match(text(view()), /Próxima: Amanhã Pontos/);

@@ -152,7 +152,7 @@ describe("Placar › Lembrete diário: who gets it (the people, never a device)"
     assert.deepEqual(app._app_.score.remind_to, ["Beto"]);
     click(view(), /^Beto/);
     assert.deepEqual(app._app_.score.remind_to, []);
-    assert.match(text(view()), /Escolha quem recebe\./);
+    assert.doesNotMatch(text(view()), /Escolha quem recebe/);
     click(view(), /^Davi$/);
     click(view(), /^Beto/);
     assert.equal(app._app_.score.remind_to, null, "everyone again: saved as everyone (a new player gets it too)");

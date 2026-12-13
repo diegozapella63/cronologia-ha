@@ -39,7 +39,7 @@ async def main():
         facts = await sheet.inner_text()
         check("Todo dia" in facts or "Diário" in facts or "dia" in facts.lower(), f"the sheet says it repeats ({facts[:80]!r})")
         await sheet.locator(".btn", has_text="Editar").click(); await A.wait_for_timeout(400)
-        check("Este evento se repete." in await sheet.inner_text(), "the form says it repeats")
+        check("Este evento se repete." not in await sheet.inner_text(), "1.185.3: no obvious line saying it repeats")
         check(await sheet.locator(".flabel", has_text="Calendário").count() == 0, "a repeating event is not moved to another calendar (no Calendário choice)")
         await sheet.locator(".ev-title-input").fill("Aula de piano (turma nova)")
         await pick_time(field_of(sheet, "Começa"), "19:00")

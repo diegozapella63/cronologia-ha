@@ -427,7 +427,7 @@ describe("Recompensas: the prize", () => {
     assert.equal(enter.n, 1);
     click(v, "Um para cada pessoa");
     v = a._renderPrizeSheet();
-    assert.match(text(v), /Se Ana vencer Se Davi vencer Quem vencer ganha o seu prêmio\. Empate: ninguém leva\./);
+    assert.match(text(v), /Se Ana vencer Se Davi vencer Empate: ninguém leva\./);
     const boxes = controls(v).filter((c) => c.tag === "textarea");
     boxes[1].on.input({ target: { value: "Massagem" } });
     assert.deepEqual(a._form.per, { Ana: "", Davi: "Massagem" });
@@ -1065,7 +1065,7 @@ describe("Mais › Recompensas: the settings", () => {
     quem(w)[0].on.click();
     assert.deepEqual(only.prefs[1].score.remind_to, []);
     const nobody = new App({ score: SCORE({ remind: "13:00", remind_to: [] }) });
-    assert.match(text(nobody._renderScoreRemind(nobody._score())), /Escolha quem recebe\./);
+    assert.doesNotMatch(text(nobody._renderScoreRemind(nobody._score())), /Escolha quem recebe/, "1.185.3: sem a frase óbvia");
     // several without a phone, and the person of this device without one: Testar waits, with the reason
     const many = new App({ score: SCORE({ remind: "20:00", participants: ["Ana", "Davi", "Caio", "Duda"] }), me: "Davi", home: { people: [ANA, DAVI] } });
     const m = many._renderScoreRemind(many._score());
