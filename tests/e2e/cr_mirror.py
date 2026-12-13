@@ -82,7 +82,9 @@ async def main():
         check("Trocar o filtro de água" not in card and "Regar as plantas" not in card.split("TAREFAS")[-1], "mirrored tasks are not repeated in the Tarefas card")
         # the ResolvIA learns which tasks they are
         def esp(): return json.load(open(f"{data}/share/cronologia/integracao.json")).get("espelho", {}).get("todo.casa", {})
-        await wait_for(lambda: esp().get(regar["uid"]) == {"pontos": 5, "tipo": "rotina"} and esp().get(f["uid"], {}).get("tipo") == "manutencao", "presence file lists them for the ResolvIA (points, type)", tries=200)
+        # 1.183.0: cada uma leva também o calendário e o evento daqui (o cal e o ev, para o InventarIA abrir a janela)
+        def de(uid): e = esp().get(uid) or {}; return {"pontos": e.get("pontos"), "tipo": e.get("tipo"), "ev": bool(e.get("ev")), "cal": bool(e.get("cal"))}
+        await wait_for(lambda: de(regar["uid"]) == {"pontos": 5, "tipo": "rotina", "ev": True, "cal": True} and esp().get(f["uid"], {}).get("tipo") == "manutencao", "presence file lists them for the ResolvIA (points, type)", tries=200)
 
         # 1) concluded in the ResolvIA by Davi
         todo("todo.casa", "update_item", {"item": regar["uid"], "status": "completed"})

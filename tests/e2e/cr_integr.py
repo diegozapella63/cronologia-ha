@@ -99,7 +99,8 @@ async def main():
         await A.screenshot(path=f"{SP}/shots/cri-on.png", full_page=True)
         await a.locator(".tab", has_text="Agora").click(); await A.wait_for_timeout(600)
         check(await a.locator(".panel.todos").count() == 1, "Agora: ResolvIA tasks back")
-        check("Contas do GerencIA" in await a.locator("main").inner_text(), "Agora: GerencIA bills back")
+        # 1.183.1: sem a frase «Contas do GerencIA» embaixo; as contas dele voltam no Contas a pagar, com o Paguei
+        check(await a.locator("#contas .bill").count() > 0 and "Paguei" in await a.locator("#contas").inner_text(), "Agora: GerencIA bills back")
         # 1.79.0: the alerts of the Início of the GerencIA (here, an investment that ends in 3 days), opening it there
         gav = a.locator("#gerencia-avisos")
         check(await gav.count() == 1 and "Vence amanhã" in await gav.inner_text() and "CDB Lilás" in await gav.inner_text(), "Agora: Avisos do GerencIA")
