@@ -4,6 +4,7 @@
 import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, personCalendar } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { toEvent } from "./events.js";
 import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
@@ -940,6 +941,7 @@ export const ModelsMixin = (Base) =>
               lá de cima já tem isso"): sem o .cat-nova; o + daqui abre a Nova rotina, com o Tipo para trocar */ ""}
           </div>`;
         })}
+        ${sel ? nothing : this._renderEsquecidas(needle)}
         ${sel
           ? html`<div class="sel-bar ${kindSel && kindSel !== "conta" ? "two" : ""}">
               <button class="btn outline danger sel-apagar" ?disabled=${!n} @click=${() => this._cselDelete()}>${icon("trash")}Apagar</button>
@@ -949,6 +951,62 @@ export const ModelsMixin = (Base) =>
             </div>`
           : nothing}
       `;
+    }
+
+    /**
+     * 1.191.0 (o dono, olhando Mais › Rotinas: «Criar cards no final de Rotinas mais puladas, e outro card no final das
+     * rotinas menos realizadas, exemplo, eu posso ter uma rotina a cada 30 dias, mas se estou pulando ela faz 4 meses, eu
+     * não fiz nada nela. Pensa em algo»): no fim de Mais › Rotinas, as Mais puladas e as Esquecidas (a conta é a do
+     * lib/esquecidas.js, no índice da casa), cada uma só quando tem alguma; no computador, lado a lado. Cada linha abre a
+     * ficha, e embaixo dela, Fazer hoje (o da ficha) e Mudar a frequência (o Editar). Pausar uma rotina só, não há (só as
+     * Férias, para todas). O Procurar também vale aqui.
+     */
+    _renderEsquecidas(needle) {
+      const e = this._ix().esquecidas || { puladas: [], esquecidas: [] };
+      const now = new Date(this._now);
+      const hoje = ymd(now);
+      const cat = this._ix().catalog || [];
+      const away = this._awayNow();
+      // cada uma com a linha dela em Mais › Rotinas (a próxima vez: o Fazer hoje e o Editar vão nela)
+      const de = (lista) => lista.filter((x) => !needle || foldText(x.nome).includes(needle)).map((x) => [x, cat.find((c) => c.kind === "rotina" && c.cal === x.cal && foldText(c.summary) === foldText(x.nome))]).filter(([, c]) => c);
+      const linha = ([x, c], hint, anelX = nothing) => {
+        const ev = this._eventOfItem(c);
+        const pode = !!c.uid && this._canEdit(c.cal);
+        // Fazer hoje: a que não é de hoje; na que a agenda repete, só esta vez (sem outra vez da série hoje); nas férias, não
+        const fazer = pode && !away && c.next !== hoje && (!c.rrule || (!!c.rid && !this._serieNoDia(ev, startOfDay(now))));
+        return html`<div class="esq-linha">
+          <button class="row esq-row" style=${colorVars(this._colorOfEvent(c), this._dark)} @click=${() => this._openIndexItem(c)}>
+            <span class="tile" aria-hidden="true">${icon("spray-can")}</span>
+            <span class="grow"><div class="label">${x.nome}</div><div class="hint">${hint}</div></span>
+            ${anelX}
+          </button>
+          ${pode
+            ? html`<div class="esq-acoes ${fazer ? "two" : ""}">
+                ${fazer ? html`<button type="button" class="btn outline esq-hoje" @click=${() => this._toTomorrow(ev, true)}>${icon("calendar-check")}Fazer hoje</button>` : nothing}
+                <button type="button" class="btn outline esq-freq" @click=${() => this._openForm({ ev })}>${icon("repeat")}Mudar a frequência</button>
+              </div>`
+            : nothing}
+        </div>`;
+      };
+      const pul = de(e.puladas);
+      const esq = de(e.esquecidas);
+      if (!pul.length && !esq.length) return nothing;
+      // as feitas das que eram para ser nos últimos 90 dias, no anel da família (vermelho: está atrasada)
+      const roda = (x) => html`<span class="esq-anel" role="img" aria-label="Feita ${x.feitas} de ${x.esperadas} vezes em ${JANELA} dias">${anelDe(x.feitas, x.esperadas, true)}</span>`;
+      return html`<div class="esq-grade ${pul.length && esq.length ? "" : "solo"}">
+        ${pul.length
+          ? html`<div class="panel cat-sec esq-card" id="cat-puladas">
+              ${this._panelHead("skip-forward", "late", "Mais puladas", String(pul.length))}
+              ${pul.map((p) => linha(p, `${puladaTexto(p[0])} · ${feitaTexto(p[0])}`))}
+            </div>`
+          : nothing}
+        ${esq.length
+          ? html`<div class="panel cat-sec esq-card" id="cat-esquecidas">
+              ${this._panelHead("hourglass", "late", "Esquecidas", String(esq.length))}
+              ${esq.map((p) => linha(p, html`${p[0].freq} · <span class="late">${feitaTexto(p[0])}</span>`, roda(p[0])))}
+            </div>`
+          : nothing}
+      </div>`;
     }
 
     // ------------------------------------------------------------ Mais › Rotinas › Selecionar (1.114.0)

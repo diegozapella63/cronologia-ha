@@ -1673,6 +1673,20 @@ export const styles = css`
     gap: 10px;
     margin-top: 8px;
   }
+  /* 1.191.0 (a ficha no painel do CorrerIA, ao lado da Conversa): os botões com nome do pé do mesmo tamanho (o Duplicar e
+     o Editar), também numa janela estreita (o nome que não cabe, o semcorte.js quebra); a lixeira sozinha, quadrada, à
+     esquerda */
+  .sheet-actions > .btn:not(.danger) {
+    min-width: 0;
+  }
+  /* a borda do Duplicar (contorno) também no Editar, transparente: sem ela, o Editar ficava 3 px mais estreito */
+  .sheet-actions > .btn.primary {
+    border: 1.5px solid transparent;
+  }
+  .sheet-actions > .btn.lixeira {
+    width: 50px;
+    padding: 0;
+  }
   /* o Adicionar e abrir outro (PADROES.md): o nome em duas linhas justas cabe nos 50 px da família, com o ícone (o dono:
      "Botões devem ter ícone"; onde nem assim cabe, o semcorte.js diminui a letra antes de tirar o ícone) */
   .sheet-actions > .btn.outro,
@@ -3340,6 +3354,17 @@ export const extraStyles = css`
       opacity: 0;
       transform: translateY(14px) scale(0.98);
     }
+  }
+  /* 1.191.0 (o dono, com a foto do painel do CorrerIA numa TV: «Fixei o correria e quando abri a tarefa ficou feio
+     assim»): dentro do CorrerIA, com a Conversa aberta ao lado (fixada ou não), a janela no meio do lugar livre à esquerda
+     dela e da folha das Anotações embaixo dela, nunca embaixo (o _chatLado do painel.js põe o chat-lado e o --chat-livre);
+     a janela larga com a largura desse lugar. Sem a Conversa, como sempre. */
+  :host([chat-lado]) .sheet {
+    left: 0;
+    right: var(--chat-livre, 0px);
+  }
+  :host([chat-lado]) .sheet.larga {
+    max-width: min(1280px, calc(100vw - var(--chat-livre, 0px) - 48px));
   }
 
   /* CronologIA on the computer: the small month and the calendars of the sidebar */

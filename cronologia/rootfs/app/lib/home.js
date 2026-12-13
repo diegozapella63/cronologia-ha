@@ -8,6 +8,7 @@
 //   (from automations and NFC tags).
 import crypto from "node:crypto";
 import os from "node:os";
+import { rotinasEsquecidas } from "./esquecidas.js";
 import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery } from "./kinds.js";
 import { toHAEvent } from "./events.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
@@ -322,6 +323,8 @@ export class Home {
     for (const o of occs) if (o.k.kind === "remedio" && o.start >= t0 - DAY && o.start < t0 + 2 * DAY) this.byHash.set(hashOf(o.key), { key: o.key, summary: o.raw.summary, start: o.raw.start, k: o.k });
     const people = this.peopleInfo(out.names);
     delete out.names;
+    // 1.191.0: as Mais puladas e as Esquecidas do fim de Mais › Rotinas (das marcas de 120 dias, que o índice não leva)
+    out.esquecidas = rotinasEsquecidas({ occurrences: occs, checks: this.store.data.checks, away: this.store.data.app.away || null, now });
     this.index = { ...out, people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
     const json = JSON.stringify({ ...this.index, at: null, meds: this.index.meds.map((m) => ({ ...m, late_min: Math.floor(m.late_min / 5) })) });
     if (json !== this.indexJson) {

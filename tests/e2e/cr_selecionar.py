@@ -88,7 +88,8 @@ async def main():
         check(await a.locator(".sel-bar .sel-alterar").count() == 1, "remédio: Alterar (quem toma)")
         await A.go_back(); await A.wait_for_timeout(500)
         check(await a.locator(".sel-head").count() == 0, "o Voltar do celular sai da seleção")
-        check(await a.locator(".cat-sec").count() == 4, "e fica em Rotinas")
+        # 1.191.0: mais as Mais puladas e as Esquecidas no fim (.esq-card), que somem enquanto seleciona
+        check(await a.locator(".cat-sec:not(.esq-card)").count() == 4, "e fica em Rotinas")
         # uma conta: só Apagar
         await a.locator("#cat-conta .cat-row").first.dispatch_event("contextmenu"); await A.wait_for_timeout(300)
         check(await a.locator(".sel-bar .sel-alterar").count() == 0 and await a.locator(".sel-bar .sel-apagar").count() == 1, "conta: só Apagar")

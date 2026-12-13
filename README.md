@@ -51,7 +51,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Arquivos .ics**: importar convites e exportar os calendários.
 - **Sensores** de remédios, rotinas, manutenção, férias e do próximo compromisso (para avisar antes), e o evento `cronologia_feito` para automações e etiquetas NFC.
 - **Dados**: exportar em ZIP, CSV ou JSON, backup em `share/cronologia`, importar, versões anteriores automáticas e começar do zero (apaga também os eventos dos calendários ligados aqui, com uma cópia para voltar).
-- **Mais, um menu**: Calendários (nome, cor e mostrar/ocultar de cada um, sincronizados entre aparelhos), Rotinas (com o **Agrupar por** tipo, quem faz, cômodo ou frequência e o **Selecionar** para mudar ou apagar várias de uma vez), Recompensas, Avisos, Férias, Configurações (Integrações, Dados, Aparência e Opções) e **Sobre**.
+- **Mais, um menu**: Calendários (nome, cor e mostrar/ocultar de cada um, sincronizados entre aparelhos), Rotinas (com o **Agrupar por** tipo, quem faz, cômodo ou frequência, o **Selecionar** para mudar ou apagar várias de uma vez e, no fim, as **Mais puladas** e as **Esquecidas**), Recompensas, Avisos, Férias, Configurações (Integrações, Dados, Aparência e Opções) e **Sobre**.
 - **Outlook, Google e Alexa**: o Outlook entra pelo MS365 Calendar (HACS) ou por um link .ics; o Google, pela integração oficial; e o que você pede para a Alexa aparece quando ela usa uma dessas agendas.
 - **Celular e computador**: feito para o celular; com a tela larga, barra lateral com um mês pequeno e os calendários.
 - **Tema claro e escuro** seguindo o Home Assistant, e a **Cor do dia**: a cor do app muda todo dia, a mesma em todos os apps da família (ou fica fixa na que você escolher).

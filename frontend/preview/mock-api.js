@@ -2,6 +2,7 @@
 import { createCalendars, createTodos } from "./fake-calendars.js";
 import { Todos } from "../../cronologia/rootfs/app/lib/todos.js";
 import { buildIndex, occurrenceKey, parseKind, maintDone } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { rotinasEsquecidas } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "../../cronologia/rootfs/app/lib/score.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -131,6 +132,8 @@ export class MockApi {
       }),
       caregivers: (this.prefs.app.alerts || {}).caregivers || [],
       tracked: ["calendar.remedios", "calendar.casa"],
+      // 1.191.0: as Mais puladas e as Esquecidas de Mais › Rotinas, como o servidor
+      esquecidas: rotinasEsquecidas({ occurrences, checks: this.checks, away: this.prefs.app.away || null, now }),
       gerencia: this.prefs.app.gerencia_on ? clone(this.gerencia) : { ligado: false, desligado: true, contas: [], categorias: [] },
       score: this._scoreIndex(now),
       todos: !this.prefs.app.resolvia_on ? { lists: [], items: [] } : this.todos.index(now, this.prefs.app.todo_hidden || [], { undated: !!this.prefs.app.todo_undated }),

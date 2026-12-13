@@ -2,7 +2,7 @@
 // readings (resumo, agenda, cadastros, placar) and the writings (criar, editar, apagar, marcar feito, pular, pontos)
 // with the same functions as the screen (a real Home and Store; Home Assistant and the calendars faked in memory).
 // The errors say what is valid (400); an unknown tool is 404. People and places are made up (Ana, Beto).
-import { at, makeLog, tmpDir } from "./helpers.mjs";
+import { at, makeLog, tmpDir, addDaysYmd } from "./helpers.mjs";
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -154,7 +154,7 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
       assert.equal(typeof t.apaga, "boolean");
     }
     assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "mudar_extrato", "demeritos", "pessoas"]);
-    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "feriados", "agora"]);
+    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "feriados", "agora", "rotinas_esquecidas"]);
     assert.equal(FERRAMENTAS[0].nome, "resumo");
     assert.match(INSTRUCOES, /cronologia_resumo/);
     assert.match(INSTRUCOES, /AAAA-MM-DD/);
@@ -1832,5 +1832,67 @@ describe("1.190.0: feriados e pular_feriados (o dono: «a rotina pode pular o fe
     await call("editar_compromisso", { id: "calendar.casa|cama|2026-11-02", pular_feriados: false });
     assert.equal(parseKind(calls[3][3].description).skipHolidays, undefined);
     await refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", pular_feriados: true }, /pular_feriados só vale para rotina/);
+  });
+});
+
+// 1.191.0 (o dono: «eu posso ter uma rotina a cada 30 dias, mas se estou pulando ela faz 4 meses, eu não fiz nada nela»)
+describe("1.191.0: rotinas_esquecidas, and the worst one in resumo and agora", () => {
+  /** Regar plantas: todo domingo, pulada 3 vezes e feita em 25/10; Limpar filtro: a cada 30 dias, feita em 10/07. */
+  const casa = (s, { carro = true } = {}) => {
+    const ev = s.evs["calendar.casa"];
+    for (let d = "2026-09-06"; d <= "2026-11-29"; d = addDaysYmd(d, 7)) ev.push({ uid: "regar", summary: "Regar plantas", start: d, end: addDaysYmd(d, 1), rrule: "FREQ=WEEKLY", recurrence_id: d.replaceAll("-", ""), description: ROTINA });
+    ev.push({ uid: "filtro2", summary: "Limpar filtro", start: "2026-08-09", end: "2026-08-10", description: "#rotina\nQuem faz: Beto\nVolta: 30 dias depois de feita\nFeito em: 10/07/2026" });
+    // Lavar o carro: toda quarta, desde 02/09, nunca feita (a de quarta passada não é de ontem)
+    if (carro) for (let d = "2026-09-02"; d <= "2026-11-25"; d = addDaysYmd(d, 7)) ev.push({ uid: "carro", summary: "Lavar o carro", start: d, end: addDaysYmd(d, 1), rrule: "FREQ=WEEKLY;BYDAY=WE", recurrence_id: d.replaceAll("-", ""), description: "#rotina\nPontos: 5" });
+    const marca = (d, extra = {}) => s.store.setCheck(`calendar.casa|regar|${d.replaceAll("-", "")}`, { at: new Date(`${d}T12:00:00-03:00`).toISOString(), by: "Ana", kind: "rotina", ...extra });
+    for (const d of ["2026-10-04", "2026-10-11", "2026-10-18"]) marca(d, { skipped: true });
+    marca("2026-10-25");
+  };
+
+  it("nothing behind: says so", async () => {
+    const s = setup();
+    assert.equal((await s.call("rotinas_esquecidas")).texto, "Nenhuma rotina esquecida, nem pulada 2 vezes ou mais nos últimos 90 dias.");
+    assert.equal((await s.read("resumo")).rotina_mais_esquecida, undefined);
+  });
+
+  it("the most skipped and the forgotten, with the id of the next time (for mudar_dia and editar_compromisso)", async () => {
+    const s = setup();
+    casa(s);
+    const r = await s.read("rotinas_esquecidas");
+    assert.deepEqual(r, {
+      janela_dias: 90,
+      mais_puladas: [{ id: "calendar.casa|regar|20261108", nome: "Regar plantas", quem: "Ana", frequencia: "Toda semana", ultima_vez: "feita há 8 dias", feita_em: "2026-10-25", puladas: 3 }],
+      esquecidas: [
+        { id: "calendar.casa|carro|20261104", nome: "Lavar o carro", frequencia: "Toda semana (qua)", ultima_vez: "nunca feita", atraso: "8,7 vezes a frequência", feitas_nos_ultimos_90_dias: "0 de 9" },
+        { id: "calendar.casa|filtro2|2026-08-09", nome: "Limpar filtro", quem: "Beto", frequencia: "A cada 30 dias", ultima_vez: "feita há 3 meses", feita_em: "2026-07-10", atraso: "3,8 vezes a frequência", feitas_nos_ultimos_90_dias: "0 de 3" },
+      ],
+    });
+    // the resumo: the worst one; the agora: a line at the end
+    const res = await s.read("resumo");
+    const { feitas_nos_ultimos_90_dias: _, ...pior } = r.esquecidas[0];
+    assert.deepEqual(res.rotina_mais_esquecida, { ...pior, outras_esquecidas: 1 });
+    // the agora: a line at the end, when there is room (the 8 lines go to what is due first)
+    assert.ok(!(await s.read("agora")).linhas.some((l) => l.texto === "Lavar o carro"));
+    const ix = s.f.index(new Date());
+    s.f.index = () => ({ ...ix, meds: [], routines: [], bills: [], maint: [] });
+    const ag = await s.read("agora");
+    assert.deepEqual(ag.linhas.at(-1), { texto: "Lavar o carro", detalhe: "esquecida · toda semana (qua) · nunca feita", tom: "atrasado", tipo: "rotina" });
+  });
+
+  it("agora: the worst one already late today is not repeated; on vacation, none", async () => {
+    const s = setup();
+    casa(s, { carro: false });
+    const ag = await s.read("agora");
+    assert.equal(ag.linhas.filter((l) => l.texto === "Limpar filtro").length, 1);
+    assert.match(ag.linhas.find((l) => l.texto === "Limpar filtro").detalhe, /^atrasada/);
+    const v = setup({ app: { away: { from: "2026-11-01", to: "2026-11-10" } } });
+    casa(v);
+    assert.ok(!(await v.read("agora")).linhas.some((l) => /esquecida/.test(l.detalhe || "")));
+  });
+
+  it("one not found in Mais › Rotinas goes without an id; never done, without who", async () => {
+    const s = setup();
+    s.f.index = () => ({ catalog: [], esquecidas: { puladas: [{ cal: "calendar.casa", nome: "Podar", quem: "", freq: "Todo mês", feita: null, nunca: true, dias: 40, razao: 1.3, feitas: 0, esperadas: 1, puladas: 2 }], esquecidas: [] } });
+    assert.deepEqual(await s.read("rotinas_esquecidas"), { janela_dias: 90, mais_puladas: [{ nome: "Podar", frequencia: "Todo mês", ultima_vez: "nunca feita", puladas: 2 }], esquecidas: [] });
   });
 });

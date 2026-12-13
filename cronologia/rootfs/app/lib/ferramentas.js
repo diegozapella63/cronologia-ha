@@ -10,6 +10,7 @@ import { asActor } from "./actor.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { COLORS } from "./store.js";
 import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados.js";
+import { feitaTexto, JANELA, MIN_PULOS, RAZAO } from "./esquecidas.js";
 
 const DAY = 86400000;
 const MAX_DIAS = 400; // a busca da agenda: até 400 dias
@@ -50,7 +51,7 @@ export const FERRAMENTAS = [
     titulo: "Hoje na agenda",
     grava: false,
     descricao:
-      "Visão geral de agora: os compromissos de hoje e de amanhã, os remédios de hoje (tomados ou não), as rotinas da casa de hoje (feitas, puladas, atrasadas), as contas perto do vencimento, a manutenção da casa, o placar e as férias. Comece por aqui: os ids servem nas outras ferramentas.",
+      "Visão geral de agora: os compromissos de hoje e de amanhã, os remédios de hoje (tomados ou não), as rotinas da casa de hoje (feitas, puladas, atrasadas), as contas perto do vencimento, a manutenção da casa, o placar, as férias e a rotina mais esquecida (as outras em cronologia_rotinas_esquecidas). Comece por aqui: os ids servem nas outras ferramentas.",
     entrada: obj({}),
   },
   {
@@ -413,7 +414,16 @@ export const FERRAMENTAS = [
     titulo: "O que vale agora",
     grava: false,
     descricao:
-      "Em poucas linhas, o que precisa de atenção agora: os remédios atrasados e os da hora, as rotinas de hoje que faltam, as contas atrasadas ou que vencem hoje, a manutenção vencida e os compromissos que ainda vêm hoje, as atrasadas primeiro; e o placar. Para os detalhes e os ids, use cronologia_resumo.",
+      "Em poucas linhas, o que precisa de atenção agora: os remédios atrasados e os da hora, as rotinas de hoje que faltam, as contas atrasadas ou que vencem hoje, a manutenção vencida e os compromissos que ainda vêm hoje, as atrasadas primeiro; no fim, a rotina mais esquecida; e o placar. Para os detalhes e os ids, use cronologia_resumo.",
+    entrada: obj({}),
+  },
+  // 1.191.0 (o dono: «eu posso ter uma rotina a cada 30 dias, mas se estou pulando ela faz 4 meses, eu não fiz nada nela»)
+  {
+    nome: "rotinas_esquecidas",
+    titulo: "Rotinas esquecidas",
+    grava: false,
+    descricao:
+      `As rotinas da casa que estão ficando para trás, como no fim de Mais › Rotinas: as mais puladas (${MIN_PULOS} vezes ou mais nos últimos ${JANELA} dias, a mais pulada primeiro) e as esquecidas (o tempo desde a última vez feita é ${RAZAO} vezes a frequência ou mais, a pior primeiro; a que nunca foi feita conta da criação), com quando foi feita pela última vez e quantas vezes foi feita das que eram para ser nos últimos ${JANELA} dias. O feriado (na rotina que pula feriados) e os dias de férias não contam. Para fazer hoje, cronologia_mudar_dia; para mudar a frequência, cronologia_editar_compromisso, com o id.`,
     entrada: obj({}),
   },
 ];
@@ -438,6 +448,9 @@ const msOf = (s) => (isDay(s) ? fromYmd(s).getTime() : Date.parse(s));
 const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const dm = (s) => (isDay(String(s).slice(0, 10)) ? `${String(s).slice(8, 10)}/${String(s).slice(5, 7)}/${String(s).slice(0, 4)}` : String(s || ""));
 const json = (v) => JSON.stringify(v);
+// 1.191.0: o atraso de uma esquecida, «4,2 vezes a frequência»
+const vezesTexto = (x) => `${String(x.razao).replace(".", ",")} vezes a frequência`;
+const esqDe = (ix) => ix.esquecidas || { puladas: [], esquecidas: [] };
 const linha = (v, n = 200) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
 const texto = (v, n = 2000) => String(v == null ? "" : v).replace(/\r/g, "").trim().slice(0, n);
 const money = (v) => (v == null ? "" : `R$ ${Number(v).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`);
@@ -852,6 +865,9 @@ export class Ferramentas {
       else if (x.late > 0) por(0, x.summary, `atrasada ${plural(x.late, "dia", "dias")}${de(x.who)}`, "atrasado");
       else por(3, x.summary, `${quando ? `rotina · ${quando}` : "rotina"}${de(x.who)}`, "", x.time || "99");
     }
+    // 1.191.0: a rotina mais esquecida, no fim (a que já está aí como atrasada, não de novo); nas férias, nada
+    const pior = ix.away ? null : esqDe(ix).esquecidas[0];
+    if (pior && !itens.some((i) => i.l.tipo === "rotina" && i.l.texto === linha(pior.nome, 90))) por(4, pior.nome, `esquecida · ${pior.freq.charAt(0).toLowerCase()}${pior.freq.slice(1)} · ${feitaTexto(pior)}`, "atrasado");
     tipo = "conta";
     for (const b of ix.bills || []) {
       if (b.paid) continue;
@@ -881,6 +897,18 @@ export class Ferramentas {
       if (premio) out.placar.premio = premio;
     }
     return json(out);
+  }
+
+  /** 1.191.0: as Mais puladas e as Esquecidas do fim de Mais › Rotinas (o mesmo cálculo, o lib/esquecidas.js). */
+  async _rotinas_esquecidas(a, ctx, now) {
+    const ix = this.index(now);
+    const { puladas, esquecidas } = esqDe(ix);
+    if (!puladas.length && !esquecidas.length) return `Nenhuma rotina esquecida, nem pulada ${MIN_PULOS} vezes ou mais nos últimos ${JANELA} dias.`;
+    return json({
+      janela_dias: JANELA,
+      mais_puladas: puladas.map((x) => ({ ...this.esquecidaItem(ix, x), puladas: x.puladas })),
+      esquecidas: esquecidas.map((x) => ({ ...this.esquecidaItem(ix, x), atraso: vezesTexto(x), [`feitas_nos_ultimos_${JANELA}_dias`]: `${x.feitas} de ${x.esperadas}` })),
+    });
   }
 
   async _fazer_backup() {
@@ -1153,7 +1181,21 @@ export class Ferramentas {
 
   index(now) {
     this.home.rebuild();
-    return this.home.index || { meds: [], routines: [], bills: [], maint: [], catalog: [], people: [], checks: {} };
+    return this.home.index || { meds: [], routines: [], bills: [], maint: [], catalog: [], people: [], checks: {}, esquecidas: { puladas: [], esquecidas: [] } };
+  }
+
+  /**
+   * 1.191.0: uma rotina das Mais puladas ou das Esquecidas (lib/esquecidas.js), com o id da próxima vez dela (o de Mais ›
+   * Rotinas, para mudar_dia e editar_compromisso) e quando foi feita pela última vez.
+   */
+  esquecidaItem(ix, x) {
+    const c = ix.catalog.find((r) => r.kind === "rotina" && r.cal === x.cal && foldText(r.summary) === foldText(x.nome));
+    const r = { ...(c ? { id: c.key } : {}), nome: x.nome };
+    if (x.quem) r.quem = x.quem;
+    r.frequencia = x.freq;
+    r.ultima_vez = feitaTexto(x);
+    if (x.feita) r.feita_em = x.feita;
+    return r;
   }
 
   placarOn() {
@@ -1206,6 +1248,9 @@ export class Ferramentas {
       contas.sort((x, y) => String(x.vence).localeCompare(String(y.vence)));
     }
     out.contas = contas;
+    // 1.191.0: a rotina mais esquecida (as outras em rotinas_esquecidas)
+    const { esquecidas } = esqDe(ix);
+    if (esquecidas.length) out.rotina_mais_esquecida = { ...this.esquecidaItem(ix, esquecidas[0]), atraso: vezesTexto(esquecidas[0]), outras_esquecidas: esquecidas.length - 1 };
     out.manutencao = ix.maint.map((m) => {
       const r = { id: m.key, nome: m.summary, proxima: m.due, situacao: ix.away ? "pausada nas férias" : situacaoManut(m), a_cada: everyLabel(m.every) };
       if (m.who) r.quem = m.who;

@@ -22,6 +22,8 @@ const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
 const LONG = 12 * 3600000;
 // 1.97.0: the place of the Conversa of the CorrerIA (it draws it over this, in its own page; _tellChatSlot)
 const CHAT_SLOT = html`<div class="pn-chat-slot" id="lugar-conversa" aria-hidden="true"></div>`;
+// 1.191.0: o respiro entre uma janela e a Conversa ao lado dela (_chatLado)
+export const CHAT_FOLGA = 16;
 const KIND_IC = { evento: "calendar", remedio: "pill", rotina: "spray-can", tarefa: "list-checks", manutencao: "wrench", conta: "receipt", anotacao: "notebook-pen", demerito: "thumbs-down" };
 
 /**
@@ -918,6 +920,7 @@ export const PainelMixin = (Base) =>
       if (!this._embedChat) return;
       const el = this.renderRoot && this.renderRoot.querySelector("#lugar-conversa");
       const r = el ? el.getBoundingClientRect() : null;
+      this._chatLado(r);
       const box = r ? { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } : null;
       const key = JSON.stringify(box);
       if (key === this._slotSent) return;
@@ -927,6 +930,22 @@ export const PainelMixin = (Base) =>
       } catch {
         /* nothing around */
       }
+    }
+
+    /**
+     * 1.191.0 (o dono, com a foto do painel do CorrerIA numa TV: «Fixei o correria e quando abri a tarefa ficou feio
+     * assim»; a ficha da rotina abria no meio da tela, embaixo da Conversa fixada): com a Conversa aberta no lugar dela
+     * (fixada ou não), toda janela fica no meio do lugar livre à esquerda dela e da folha das Anotações embaixo dela. Aqui,
+     * o atributo chat-lado e o --chat-livre do app (da borda esquerda da Conversa até a borda direita da página, mais o
+     * CHAT_FOLGA), que o CSS da .sheet usa; sem a Conversa, nada (as janelas como sempre). r: o lugar da Conversa, ou null.
+     */
+    _chatLado(r, largura = (document.documentElement || {}).clientWidth || window.innerWidth) {
+      const aberta = !!r && r.width > 0;
+      const memos = aberta ? [...this.renderRoot.querySelectorAll("#lugar-conversa ~ .full-memo")].map((m) => m.getBoundingClientRect().left) : [];
+      const livre = aberta ? Math.max(0, Math.round(largura - Math.min(r.left, ...memos) + CHAT_FOLGA)) : 0;
+      this.toggleAttribute("chat-lado", livre > 0);
+      if (livre > 0) this.style.setProperty("--chat-livre", `${livre}px`);
+      else this.style.removeProperty("--chat-livre");
     }
 
     /** The appointments of the whole day (a birthday, a trip), at the end of Depois: a few, then +N. */

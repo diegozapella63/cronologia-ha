@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.191.0
+
+- No fim de **Mais › Rotinas**, dois cartões novos. **Mais puladas**: as rotinas que você pulou 2 vezes ou mais nos últimos 90 dias, a mais pulada primeiro, com quantas vezes e quando foi feita pela última vez. **Esquecidas**: as que estão paradas há pelo menos o dobro da frequência delas (uma de 30 dias sem ser feita há 4 meses, por exemplo), a pior primeiro, com «A cada 30 dias · feita há 4 meses» e o anel de quantas vezes foi feita das que deveria nos 90 dias.
+- Em cada linha, **Fazer hoje** (traz a próxima para hoje) e **Mudar a frequência** (abre o Editar). Os cartões só aparecem quando têm alguma rotina, fecham pelo título (o **Abrir tudo** também), não contam os feriados da rotina que pula feriados nem os dias de **Férias**, e no computador ficam lado a lado.
+- No CorrerIA, a ferramenta **rotinas_esquecidas** (as mais puladas e as esquecidas); o **resumo** e o **agora** falam da mais esquecida.
+- Dentro do CorrerIA, com a **Conversa** aberta (fixada ou não), as janelas (a ficha de uma rotina, o Editar…) abrem no meio do espaço livre à esquerda dela, não mais embaixo dela.
+- Na ficha da rotina, os botões do mesmo tamanho: o **Quem fez?** com as pessoas lado a lado e o **Todos** embaixo, todos da mesma altura; **Pular** e **Amanhã** iguais; **Duplicar** e **Editar** iguais, com a lixeira quadrada à esquerda.
+
 ## 1.190.0
 
 - **Feriados nacionais** no Agora e no Calendário: no **Mês**, o número do feriado em vermelho e, no dia, a linha **Feriado · Natal**; na **Semana**, em **3 dias** e no **Dia**, a linha dos feriados embaixo dos dias; na **Lista**, o nome ao lado do dia. Na folhinha do **Agora**, **Hoje é feriado** ou o próximo, nos 7 dias seguintes. Eles não vão para os calendários do Home Assistant.

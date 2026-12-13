@@ -223,7 +223,7 @@ export const calStyles = css`
     margin-top: 8px;
   }
   .kind-later.two {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   /* 1.122.0: Pular, Hoje e Amanhã (num atrasado) */
   .kind-later.three {
@@ -2600,6 +2600,37 @@ export const calStyles = css`
     flex: none;
     color: var(--rv-muted);
   }
+  /* 1.191.0: as Mais puladas e as Esquecidas, no fim de Mais › Rotinas: a linha (o anel à direita, nas Esquecidas) e
+     embaixo dela o Fazer hoje e o Mudar a frequência, do mesmo tamanho; a linha fina entre uma rotina e outra */
+  .esq-linha {
+    border-top: 1px solid var(--rv-line);
+    padding-bottom: 12px;
+  }
+  .cat-sec .chores-head + .esq-linha {
+    border-top: 0;
+  }
+  .esq-linha > .esq-row {
+    border-top: 0;
+  }
+  .esq-row .hint {
+    white-space: normal;
+    line-height: 1.35;
+  }
+  .esq-row .hint .late {
+    color: var(--rv-late);
+  }
+  .esq-row > .esq-anel {
+    flex: none;
+    display: inline-flex;
+  }
+  .esq-acoes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .esq-acoes.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   /* 1.114.0: Selecionar (como no ResolvIA e no GerencIA): a linha da contagem com o Selecionar, a marca em cada linha e a
      barra de baixo com Apagar e Alterar */
   /* 1.117.0 (PADROES.md): a contagem à esquerda, 15 px, cinza; o Selecionar à direita, na cor do app */
@@ -3704,6 +3735,12 @@ export const calStyles = css`
   .who-grid.inline {
     margin-bottom: 0;
   }
+  /* 1.191.0 (o dono, com a foto da ficha no painel do CorrerIA: «ficou feio assim»): o Quem fez da ficha em duas colunas
+     iguais, cada botão com os 50 px da família (o Todos também, sozinho na linha de baixo); antes, numa ficha larga, a
+     grade fazia 3 ou 4 colunas, as pessoas ficavam na metade da linha e o Todos numa faixa embaixo */
+  .who-grid.inline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   /* 1.187.1 (o dono, com o print do Quem fez?: "O todos deixa ocupar a largura inteira"): o Todos, o último, sozinho na linha
      (duas pessoas: A e D em cima, o Todos embaixo), na largura toda; o mesmo no Quem fez dos Pontos avulsos. Numa linha só
      (o .sc-linha do semcorte.js, no computador), fica como os outros. */
@@ -3714,7 +3751,9 @@ export const calStyles = css`
   .who-grid.inline .who-btn {
     flex-direction: row;
     justify-content: center;
-    padding: 12px 10px;
+    min-width: 0;
+    min-height: 50px;
+    padding: 0 10px;
     font-size: 15.5px;
   }
   .who-btn {
@@ -4190,6 +4229,18 @@ export const calStyles = css`
      resto (o título, as partes, o Concluídas, os botões, a seção dos pausados) na largura toda. Nas Rotinas futuras, cada
      dia é uma .future-lista (o dia em cima, na largura toda) */
   @media (min-width: 1000px) {
+    /* 1.191.0: as Mais puladas e as Esquecidas lado a lado, da mesma altura (a fechada, só o título); uma só, a largura toda */
+    .esq-grade {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 18px;
+    }
+    .esq-grade.solo {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .esq-grade > .fechada {
+      align-self: start;
+    }
     .panel.chores.score-today,
     .panel.chores.score-future .future-lista,
     .panel.cat-sec {
