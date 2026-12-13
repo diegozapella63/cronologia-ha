@@ -1738,12 +1738,14 @@ export const styles = css`
   }
   /* o Abrir tudo e o Fechar tudo da janela no cabeçalho, antes do X (o dono, com as duas linhas no alto: "gostei da ideia 1,
      pode seguir"); numa tela estreita, só o ícone */
-  .sheet-head > .dobrar-tudo.dt-cab {
+  .sheet-head > .dobrar-tudo.dt-cab,
+  .ev-head > .dobrar-tudo.dt-cab {
     flex: none;
     margin-left: auto;
   }
   @media (max-width: 420px) {
-    .sheet-head > .dobrar-tudo.dt-cab .dt-l {
+    .sheet-head > .dobrar-tudo.dt-cab .dt-l,
+    .ev-head > .dobrar-tudo.dt-cab .dt-l {
       display: none;
     }
   }

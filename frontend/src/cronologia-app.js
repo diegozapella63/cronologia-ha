@@ -659,7 +659,8 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     this._stopTeclas = window.tecladoComputador({ raiz: () => this.renderRoot, realce: false, janelas: ".sheet, .sair-caixa", adicionar: ".tab.fab" }); // 1.133.0: o Tab e as setas no computador
     // o Abrir tudo e o Fechar tudo; 1.138.0, nas janelas também, numa linha logo depois do título (o dono: "faltou o abrir
     // tudo e fechar tudo dentro das telas de cadastro")
-    window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field.dobravel > [aria-expanded]" }] });
+    // 1.187.1: a ficha do evento tem o .ev-head no lugar do .sheet-head (sem ele, o botão ia para uma linha acima da alça)
+    window.dobrarTudo.observar(this.renderRoot, { janelas: [{ janela: ".sheet", cabeca: ".sheet-head, .ev-head", cabecas: ".field.dobravel > [aria-expanded]" }] });
     // 1.138.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
     // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
     this.renderRoot.addEventListener("dobrartudo-todas", (e) => {

@@ -3672,6 +3672,13 @@ export const calStyles = css`
   .who-grid.inline {
     margin-bottom: 0;
   }
+  /* 1.187.1 (o dono, com o print do Quem fez?: "O todos deixa ocupar a largura inteira"): o Todos, o último, sozinho na linha
+     (duas pessoas: A e D em cima, o Todos embaixo), na largura toda; o mesmo no Quem fez dos Pontos avulsos. Numa linha só
+     (o .sc-linha do semcorte.js, no computador), fica como os outros. */
+  .who-grid > .who-btn.todos:last-child:nth-child(odd),
+  .chip-row:not(.sc-linha) > .pick.person.todos:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .who-grid.inline .who-btn {
     flex-direction: row;
     justify-content: center;

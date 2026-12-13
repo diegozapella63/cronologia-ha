@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.187.1
+
+- No **Quem fez?**, o **Todos** sozinho na linha ocupa a largura toda (também nos Pontos avulsos).
+- Na ficha de um evento, o **Fechar tudo** fica no alto, ao lado do X, e não numa linha acima da janela.
+
 ## 1.187.0
 
 - No **Adicionar** (o evento, o remédio, a conta, a rotina, a manutenção e a tarefa), o **Adicionar e abrir outro**, com contorno, ao lado do **Adicionar**: adiciona e deixa a janela aberta, limpa, para o próximo: o mesmo calendário e o mesmo dia, o mesmo tipo, a mesma lista.
