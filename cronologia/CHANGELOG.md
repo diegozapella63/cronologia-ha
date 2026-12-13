@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.188.2
+
+- No celular estreito, o **Adicionar e abrir outro** e o **Adicionar** ficam com o ícone e na altura de sempre (em 320 px, iam para três linhas).
+
 ## 1.188.1
 
 - Numa fileira em que um botão quebra a linha, os outros não perdem mais o ícone e a palavra à toa.
