@@ -1079,4 +1079,24 @@ describe("teclas: o Ir para o começo", () => {
     assert.equal(raiz.querySelector(".mwg-topo"), null);
     parar();
   }));
+  it("o lugar embaixo (o dono: \"bem no finalzinho\"): no Lit, 12 px acima da barra de baixo; sem barra, o de sempre", () => comRolagem(() => {
+    const p = novaPagina();
+    const host = p.html("<app-teste></app-teste>");
+    const raiz = host.attachShadow({ mode: "open" });
+    p.html('<div class="root"><div class="app"><main pos="0 0 390 740"><h1>Listas</h1></main></div></div>', raiz);
+    p.win.innerHeight = 800;
+    const parar = tecladoComputador({ raiz: () => raiz });
+    p.quadros();
+    const mainEl = raiz.querySelector("main");
+    const btn = mainEl.querySelector(".mwg-topo");
+    assert.equal(btn.style.getPropertyValue("--mwg-baixo"), "72px", "a barra de 60 px e mais 12");
+    const css = raiz.querySelector("#mwg-rolagem-css").textContent;
+    assert.match(css, /bottom:var\(--mwg-baixo,calc\(16px \+ env\(safe-area-inset-bottom,0px\)\)\)/, "sem barra, 16 px do fim");
+    assert.doesNotMatch(css, /78px/, "nada do lugar fixo de antes");
+    mainEl.setAttribute("pos", "0 0 390 800");
+    p.evento("resize", p.win);
+    p.quadros();
+    assert.equal(btn.style.getPropertyValue("--mwg-baixo"), "", "o <main> até o fim da tela: sem barra");
+    parar();
+  }));
 });

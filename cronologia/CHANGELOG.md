@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.185.2
+
+- O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.
+
 ## 1.185.1
 
 - O exemplo do campo do remédio agora é um suplemento qualquer.
