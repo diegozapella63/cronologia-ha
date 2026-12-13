@@ -1093,6 +1093,13 @@ describe("teclas: o Ir para o começo", () => {
     const css = raiz.querySelector("#mwg-rolagem-css").textContent;
     assert.match(css, /bottom:var\(--mwg-baixo,calc\(16px \+ env\(safe-area-inset-bottom,0px\)\)\)/, "sem barra, 16 px do fim");
     assert.doesNotMatch(css, /78px/, "nada do lugar fixo de antes");
+    mainEl.getBoundingClientRect = () => {
+      throw new Error("não");
+    };
+    p.evento("resize", p.win);
+    p.quadros();
+    assert.equal(btn.style.getPropertyValue("--mwg-baixo"), "72px", "a conta que dá erro: o botão fica onde estava");
+    delete mainEl.getBoundingClientRect;
     mainEl.setAttribute("pos", "0 0 390 800");
     p.evento("resize", p.win);
     p.quadros();
