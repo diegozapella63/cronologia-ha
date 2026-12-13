@@ -1577,6 +1577,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       const sameEnd = ev.allDay ? addDays(ev.end, -1) : ev.end;
       f = {
         mode: copy ? "add" : "edit",
+        dup: copy, // 1.188.0: o Duplicar cria, mas sem o Adicionar e abrir outro (o PADROES.md)
         cal: copy ? (this._cal(ev.cal) && this._cal(ev.cal).canCreate ? ev.cal : this._defaultCal()) : ev.cal,
         origCal: ev.cal,
         uid: ev.uid,
@@ -1760,9 +1761,13 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
   /** 1.187.0 (o dono, com o Adicionar e abrir outro do GerencIA: "Esse adicionar e abrir outro é muito legal, faz para todos os
    *  apps"): depois de adicionar, a mesma janela aberta de novo, limpa (abrir: o _openForm, o _openKindForm ou o
    *  _openTodoForm, com o que se repete de um para o outro). A janela não fecha: o _openSheet com ela aberta não põe outra
-   *  entrada no histórico, e o Voltar continua certo. Na janela aberta por outro app (o Adicionar do CorrerIA), o botão
-   *  não aparece: ela fecha ao salvar. */
+   *  entrada no histórico, e o Voltar continua certo. Na janela aberta por outro app (o Adicionar do CorrerIA), desde a 1.188.0
+   *  também: ela fica aberta e avisa o adicionado. No Duplicar, não (o dup do formulário). */
   _abrirOutro(abrir, calId) {
+    // 1.188.0 (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"): também na janela do CorrerIA,
+    // que fica aberta e recebe o adicionado com o nome do que foi criado
+    const f = this._form || {};
+    this._janelaAdicionou(f.title || f.summary || f.name || "");
     this._haptic("success");
     if (calId) this._store.refresh(calId);
     abrir();
@@ -2509,6 +2514,13 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     } catch (e) {
       /* nothing around */
     }
+  }
+
+  /** 1.188.0: o Adicionar e abrir outro na janela do CorrerIA: {novo: "adicionado", nome}, sem fechar. */
+  _janelaAdicionou(nome) {
+    if (!this._janela) return;
+    const n = String(nome || "").trim().slice(0, 80);
+    this._tellJanela("adicionado", n ? { nome: n } : {});
   }
 
   /** The window is over: «salvo» (with the name of what was made) or «fechou», told once. */
@@ -4535,7 +4547,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
             </div>`
         : nothing}
       <div class="sheet-actions">
-        ${f.mode === "add" && !this._janela ? html`<button class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveForm(true)}>${icon("plus")}Adicionar e abrir outro</button>` : nothing}
+        ${f.mode === "add" && !f.dup ? html`<button class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveForm(true)}>${icon("plus")}Adicionar e abrir outro</button>` : nothing}
         <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? "Adicionar" : "Salvar"}</button>
       </div>
     `;

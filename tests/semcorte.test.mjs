@@ -1,7 +1,8 @@
 // O texto dos botões que nunca corta (frontend/src/semcorte.js, igual em todos os apps; o PADROES.md, «O texto de um botão
 // nunca é cortado»), numa página de mentira (tests/_pagina.mjs) com uma medida de mentira: a largura do texto é o número de
 // letras vezes a letra, o ícone soma 20 px e, com a linha de baixo, conta a palavra mais comprida. O dono, com os prints do
-// Lançamentos e do Recebimento: "os textos nunca devem cortar nos botões, em todos os apps, coloca no padrão".
+// Lançamentos e do Recebimento: "os textos nunca devem cortar nos botões, em todos os apps, coloca no padrão"; e, com o
+// print do Adicionar e abrir outro sem o ícone: "Botões devem ter ícone" (o ícone sai só depois da letra até 80%).
 // Igual nos três apps em Lit.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -30,7 +31,11 @@ Object.defineProperties(Elemento.prototype, {
   scrollWidth: { configurable: true, get() { const cw = this.clientWidth; return this.localName === "button" || this.hasAttribute("w") ? Math.max(cw, Math.ceil(medir(this))) : cw; } },
   clientHeight: { configurable: true, get() { return +(this.getAttribute("h") || 40); } },
   scrollHeight: { configurable: true, get() { return +(this.getAttribute("sh") || this.getAttribute("h") || 40); } },
-  offsetHeight: { configurable: true, get() { return +(naLinha(this, "ohl") ?? this.getAttribute("oh") ?? 40); } },
+  // ohq: a altura na linha de baixo com a letra de sempre (o nome pede mais linhas do que cabem)
+  offsetHeight: { configurable: true, get() {
+    const q = this.classList && this.classList.contains("sc-quebra") && !this.style.getPropertyValue("font-size") ? this.getAttribute("ohq") : null;
+    return +(naLinha(this, "ohl") ?? q ?? this.getAttribute("oh") ?? 40);
+  } },
 });
 // o estilo de mentira guarda a prioridade (o !important)
 const estiloDe = Object.getOwnPropertyDescriptor(Elemento.prototype, "style").get;
@@ -83,47 +88,64 @@ describe("semcorte: o corte", () => {
 });
 
 describe("semcorte: os passos da fileira", () => {
-  it("1: sem o ícone, a fileira toda", () => {
+  it("1: a linha de baixo, com o ícone e a altura de antes como mínima", () => {
     pagina();
-    // «Fluxo» cabe com o ícone; «Recebimento» (11 × 16 × 0,6 = 105,6) não cabe em 120 com o ícone (125,6), cabe sem ele
-    p.html(fileira(["Fluxo", "Recebimento"], { w: 120 }));
-    assert.deepEqual(cortados(document), ["Recebimento"]);
+    // «Pagar e receber» (15 × 9,6 + 20 = 164) não cabe em 100; na linha de baixo, a palavra maior com o ícone (87,2) cabe
+    p.html(fileira(["Pagar e receber", "Tudo"], { w: 100 }));
+    assert.deepEqual(cortados(document), ["Pagar e receber"]);
     assert.equal(semCorte.conferir(document), 1);
-    assert.deepEqual(cortados(document), []);
-    assert.ok(botoes(document).every((b) => b.classList.contains("sc-sem-ic")), "a fileira toda sem o ícone");
-    assert.ok(!botoes(document).some((b) => b.classList.contains("sc-quebra")));
-    assert.ok(document.head.querySelector("style[data-semcorte]"), "o estilo no head");
-  });
-
-  it("2: a linha de baixo, com a altura de antes como mínima", () => {
-    pagina();
-    p.html(fileira(["A pagar e receber", "Tudo"], { w: 80 }));
-    semCorte.conferir(document);
     const [b] = botoes(document);
     assert.ok(b.classList.contains("sc-quebra"));
+    assert.ok(!botoes(document).some((x) => x.classList.contains("sc-sem-ic")), "o ícone fica");
     assert.equal(b.style.getPropertyValue("min-height"), "40px");
     assert.equal(b.style.getPropertyPriority("min-height"), "important");
     assert.equal(b.style.getPropertyValue("font-size"), "", "a letra fica");
     assert.deepEqual(cortados(document), []);
+    assert.ok(document.head.querySelector("style[data-semcorte]"), "o estilo no head");
   });
 
-  it("3: a letra diminui de 5% em 5% até caber", () => {
+  it("2: a letra diminui de 5% em 5% até caber, com o ícone", () => {
     pagina();
-    // «Lançamentos» com 16 px: 105,6; em 96 cabe com 90% (95,04)
-    p.html(fileira(["Lançamentos", "Fluxo"], { w: 96 }));
+    // «Lançamentos» com 16 px e o ícone: 125,6; em 120 cabe com 95% (100,32 + 20)
+    p.html(fileira(["Lançamentos", "Fluxo"], { w: 120 }));
     semCorte.conferir(document);
     const [b, f] = botoes(document);
-    assert.equal(b.style.getPropertyValue("font-size"), "14.40px");
-    assert.equal(f.style.getPropertyValue("font-size"), "14.40px", "a fileira toda com a mesma letra");
+    assert.equal(b.style.getPropertyValue("font-size"), "15.20px");
+    assert.equal(f.style.getPropertyValue("font-size"), "15.20px", "a fileira toda com a mesma letra");
+    assert.ok(!botoes(document).some((x) => x.classList.contains("sc-sem-ic")), "o ícone fica");
     assert.deepEqual(cortados(document), []);
   });
 
-  it("4: até 80%; se ainda não cabe, a palavra quebra", () => {
+  it("2: na linha de baixo, mais linhas do que a altura de antes também é cortar", () => {
+    pagina();
+    // na linha de baixo com a letra de sempre, o botão iria a 60 px: a letra diminui até voltar aos 40
+    p.html(fileira(["Pagar e receber"], { w: 100, attrs: 'ohq="60"' }));
+    semCorte.conferir(document);
+    const [b] = botoes(document);
+    assert.equal(b.style.getPropertyValue("font-size"), "15.20px");
+    assert.ok(!b.classList.contains("sc-sem-ic"));
+    assert.equal(semCorte.corta(b), false);
+  });
+
+  it("3: sem o ícone, a fileira toda, só depois da letra em 80%", () => {
+    pagina();
+    // «Lançamentos» em 96: com o ícone, nem com 80% (84,48 + 20); sem ele, cabe
+    p.html(fileira(["Lançamentos", "Fluxo"], { w: 96 }));
+    semCorte.conferir(document);
+    const [b] = botoes(document);
+    assert.equal(b.style.getPropertyValue("font-size"), "12.80px");
+    assert.ok(botoes(document).every((x) => x.classList.contains("sc-sem-ic")), "a fileira toda sem o ícone");
+    assert.ok(!b.classList.contains("sc-parte"));
+    assert.deepEqual(cortados(document), []);
+  });
+
+  it("4: até 80% e sem o ícone; se ainda não cabe, a palavra quebra", () => {
     pagina();
     p.html(fileira(["Lançamentos"], { w: 40 }));
     semCorte.conferir(document);
     const [b] = botoes(document);
     assert.equal(b.style.getPropertyValue("font-size"), "12.80px");
+    assert.ok(b.classList.contains("sc-sem-ic"));
     assert.ok(b.classList.contains("sc-parte"));
     assert.deepEqual(cortados(document), []);
   });
@@ -263,7 +285,7 @@ describe("semcorte: observar", () => {
     semCorte.observar(raiz); // de novo: nada
     p.quadros();
     assert.ok(raiz.querySelector("style[data-semcorte]"), "o estilo dentro da raiz");
-    assert.ok(botoes(raiz).every((b) => b.classList.contains("sc-sem-ic")));
+    assert.ok(botoes(raiz).every((b) => b.style.getPropertyValue("font-size") === "15.20px" && !b.classList.contains("sc-sem-ic")));
     // a tela mudou (um botão novo, que corta): sobe, sem voltar
     p.html(fileira(["A pagar e receber"], { w: 80 }), raiz);
     await Promise.resolve();
@@ -286,11 +308,11 @@ describe("semcorte: observar", () => {
     document.fonts = { ready: new Promise((r) => (pronto = r)) };
     const vezes = [];
     globalThis.MutationObserver = undefined;
-    p.html(fileira(["Lançamentos"], { w: 96 }));
+    p.html(fileira(["Lançamentos"], { w: 120 }));
     const conferir = semCorte.conferir;
     semCorte.observar(document);
     await new Promise((r) => setTimeout(r, 30));
-    assert.equal(botoes(document)[0].style.getPropertyValue("font-size"), "14.40px", "pelo setTimeout");
+    assert.equal(botoes(document)[0].style.getPropertyValue("font-size"), "15.20px", "pelo setTimeout");
     botoes(document)[0].setAttribute("w", "400");
     pronto();
     await new Promise((r) => setTimeout(r, 30));

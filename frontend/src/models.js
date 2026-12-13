@@ -1326,6 +1326,7 @@ export const ModelsMixin = (Base) =>
           ...f,
           ...r,
           mode: copy ? "add" : "edit",
+          dup: copy, // 1.188.0: o Duplicar, sem o Adicionar e abrir outro
           kind: k.kind,
           cal: copy ? (this._cal(ev.cal) && this._cal(ev.cal).canCreate ? ev.cal : this._kindCal(k.kind)) : ev.cal,
           origCal: ev.cal,
@@ -1796,7 +1797,7 @@ export const ModelsMixin = (Base) =>
         </label>
         ${body}
         <div class="sheet-actions">
-          ${f.mode === "add" && !this._janela ? html`<button class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveKindForm(true)}>${icon("plus")}Adicionar e abrir outro</button>` : nothing}
+          ${f.mode === "add" && !f.dup ? html`<button class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveKindForm(true)}>${icon("plus")}Adicionar e abrir outro</button>` : nothing}
           <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveKindForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? (toGerencia ? "Adicionar no GerencIA" : "Adicionar") : "Salvar"}</button>
         </div>`;
     }
@@ -1952,12 +1953,13 @@ export const ModelsMixin = (Base) =>
           </div>
         </div>
         <div class="sheet-actions">
+          <button class="btn outline outro" @click=${() => this._savePessoa(true)}>${icon("plus")}Adicionar e abrir outro</button>
           <button class="btn primary" @click=${() => this._savePessoa()}>${icon("plus")}Adicionar</button>
         </div>`;
     }
 
     /** O Adicionar da janela: o nome (uma vez na lista: as pessoas do Home Assistant e as daqui), pessoa ou pet. */
-    async _savePessoa() {
+    async _savePessoa(outro = false) {
       const f = this._form || {};
       const name = (f.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
       if (!name) {
@@ -1969,6 +1971,11 @@ export const ModelsMixin = (Base) =>
         return this._recusar("name");
       }
       const manual = this._app("people", null) || {};
+      if (outro) {
+        // 1.188.0: a janela fica, limpa, com o mesmo tipo (pessoa ou pet)
+        await this._saveAppPrefs({ people: { ...manual, [name]: f.pet ? { pet: true } : {} } });
+        return this._abrirOutro(() => this._openSheet("pessoa", { name: "", pet: !!f.pet, mode: "add" }));
+      }
       await this._closeSheet();
       await this._saveAppPrefs({ people: { ...manual, [name]: f.pet ? { pet: true } : {} } });
       this._showToast(f.pet ? `Pet adicionado: ${name}` : `Pessoa adicionada: ${name}`);

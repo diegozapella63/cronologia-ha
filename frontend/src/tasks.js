@@ -482,7 +482,7 @@ export const TasksMixin = (Base) =>
         ${this._renderRoomEquipFields(f, { multiRoom: true })}
         ${canNotes && this._app("event_details", false) === true ? html`<div class="field fold-txt"><span class="flabel">Notas${(f.notes || "").trim() ? html`<span class="fl-val">· ${clip(f.notes.trim().split("\n")[0], 40)}</span>` : nothing}</span><textarea rows="2" aria-label="Notas" .value=${f.notes} placeholder="Detalhes, links" @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>` : nothing}
         <div class="sheet-actions">
-          ${this._janela ? nothing : html`<button class="btn outline outro" ?disabled=${f.saving || !l} @click=${() => this._saveTodoForm(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
+          ${html`<button class="btn outline outro" ?disabled=${f.saving || !l} @click=${() => this._saveTodoForm(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
           <button class="btn primary" ?disabled=${f.saving || !l} @click=${() => this._saveTodoForm()}>${icon("plus")}${f.saving ? "Salvando…" : "Adicionar"}</button>
         </div>`;
     }

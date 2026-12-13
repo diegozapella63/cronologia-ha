@@ -788,13 +788,18 @@ export const RewardsMixin = (Base) =>
       this._openSheet("demerit", d ? { id: d.id, title: d.title, points: d.points, mode: "edit" } : { id: null, title: "", points: 5, mode: "add" });
     }
 
-    async _saveDemeritForm() {
+    async _saveDemeritForm(outro = false) {
       const f = this._form;
       const title = (f.title || "").trim();
       const points = Math.round(Math.abs(Number(f.points) || 0));
       if (!title || points < 1) return;
       const list = this._demerits();
       const next = f.id ? list.map((x) => (x.id === f.id ? { ...x, title, points } : x)) : [...list, { id: newId(), title, points }];
+      if (outro && !f.id) {
+        // 1.188.0: a janela fica, limpa, com os mesmos pontos
+        await this._saveDemerits(next);
+        return this._abrirOutro(() => this._openSheet("demerit", { id: null, title: "", points, mode: "add" }));
+      }
       await this._closeSheet();
       await this._saveDemerits(next);
       this._showToast(f.id ? "Demérito salvo" : `Demérito criado: ${clip(title, 28)} · −${points}`);
@@ -908,6 +913,7 @@ export const RewardsMixin = (Base) =>
         </div>
         <div class="sheet-actions">
           ${f.mode === "edit" ? html`<button class="btn danger" @click=${() => this._deleteDemerit()} aria-label="Apagar" title="Apagar">${icon("trash")}</button>` : nothing}
+          ${f.mode === "edit" ? nothing : html`<button class="btn outline outro" ?disabled=${!(f.title || "").trim() || !(n > 0)} @click=${() => this._saveDemeritForm(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
           <button class="btn primary" ?disabled=${!(f.title || "").trim() || !(n > 0)} @click=${() => this._saveDemeritForm()}>${icon(f.mode === "edit" ? "check" : "plus")}${f.mode === "edit" ? "Salvar" : "Adicionar"}</button>
         </div>`;
     }

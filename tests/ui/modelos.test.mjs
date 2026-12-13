@@ -1332,7 +1332,7 @@ describe("Mais › Avisos", () => {
     assert.deepEqual([vazia._sheet, vazia._form], ["pessoa", { name: "", pet: false, mode: "add" }]);
     a._openPessoa();
     const view = () => a._renderPessoaSheet();
-    assert.equal(text(view()), "Nova pessoa ou pet Nome Tipo Pessoa Pet Adicionar");
+    assert.equal(text(view()), "Nova pessoa ou pet Nome Tipo Pessoa Pet Adicionar e abrir outro Adicionar");
     assert.match(render(view()).html, /class="ev-title-input grow"[^>]*data-obrigatorio="name" aria-required="true" aria-invalid="false"[^>]*placeholder="Ex\.: Ana"/);
     assert.match(render(view()).html, /<button class="on" aria-pressed="true"[^>]*>.*Pessoa/);
     click(view(), "Adicionar");

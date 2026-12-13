@@ -1673,8 +1673,8 @@ export const styles = css`
     gap: 10px;
     margin-top: 8px;
   }
-  /* o Adicionar e abrir outro (PADROES.md): o nome em duas linhas justas cabe nos 50 px da família; no celular estreito, sem o
-     ícone (em 320 px, com ele, ia para três linhas) */
+  /* o Adicionar e abrir outro (PADROES.md): o nome em duas linhas justas cabe nos 50 px da família, com o ícone (o dono:
+     "Botões devem ter ícone"; onde nem assim cabe, o semcorte.js diminui a letra antes de tirar o ícone) */
   .sheet-actions > .btn.outro,
   .sheet-actions > .btn.outro ~ .btn.primary {
     white-space: normal;
@@ -1682,12 +1682,6 @@ export const styles = css`
     padding-top: 3px;
     padding-bottom: 3px;
     text-wrap: balance;
-  }
-  @media (max-width: 430px) {
-    .sheet-actions > .btn.outro > .i,
-    .sheet-actions > .btn.outro ~ .btn.primary > .i {
-      display: none;
-    }
   }
   .btn {
     flex: 1;

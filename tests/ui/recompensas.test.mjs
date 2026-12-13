@@ -634,7 +634,7 @@ describe("Mais › Recompensas: the deméritos to set up", () => {
   it("the sheet: what it was, how many points (the usual ones or another), Criar only with both", () => {
     const a = new App({ form: { id: null, title: "", points: 5, mode: "add" } });
     let v = a._renderDemeritSheet();
-    assert.match(text(v), /^Novo demérito O que foi Quantos pontos tira −2 −3 −5 −10 −20 Outro Adicionar$/);
+    assert.match(text(v), /^Novo demérito O que foi Quantos pontos tira −2 −3 −5 −10 −20 Outro Adicionar e abrir outro Adicionar$/);
     assert.match(render(v).html, /<button class="btn primary" disabled /);
     const ta = controls(v).find((c) => c.tag === "textarea");
     ta.on.input({ target: { value: "Sapato na sala" } });
