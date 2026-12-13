@@ -867,6 +867,38 @@ export const calStyles = css`
     color: var(--rv-faint);
     font-weight: 500;
   }
+  /* 1.190.0: o feriado nacional, o número em vermelho como nas folhinhas */
+  .cell.fer:not(.sel):not(.today) .num,
+  .ws-day.fer:not(.sel) b {
+    color: var(--rv-late);
+  }
+  .fer-linha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 4px 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rv-late);
+  }
+  .fer-linha svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  .dh-fer {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rv-late);
+  }
+  .dh-fer svg {
+    width: 14px;
+    height: 14px;
+  }
   .cell.today .num {
     color: var(--rv-accent-ink);
     box-shadow: inset 0 0 0 2px var(--rv-accent);

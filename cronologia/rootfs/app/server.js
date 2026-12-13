@@ -24,6 +24,7 @@ import { normalizeApiEvent, toICS, toHAEvent } from "./lib/events.js";
 import { parseKind, medsList, novosDaqui } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
 import { Home, ingressUrl } from "./lib/home.js";
+import { FeriadosApi } from "./lib/feriados-api.js";
 import { AwayCal } from "./lib/awaycal.js";
 import { Gerencia } from "./lib/gerencia.js";
 import { Memoria } from "./lib/memoria.js";
@@ -111,6 +112,15 @@ const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: (
 // Levar para o ResolvIA: maintenance and routines as tasks in a to-do list
 const mirror = new Mirror({ ha, store, todos, home, log, onChange: () => home.changed(), enabled: resolviaOn, scored: () => home.placarInfo().ativo });
 home.mirror = mirror;
+// 1.190.0: os feriados nacionais da BrasilAPI (/data/feriados.json, um pedido por ano); sem ela, a conta do lib/feriados.js
+const feriadosApi = new FeriadosApi({ dir: DATA_DIR, log });
+feriadosApi.carregar();
+home.feriados = () => feriadosApi.paraTela();
+const buscarFeriados = () =>
+  feriadosApi
+    .atualizar()
+    .then((novos) => novos.length && home.changed())
+    .catch((err) => log.warn(`Feriados: ${err.message}`));
 // CorrerIA: share/cronologia/correria.json and the key of /api/integracao/ferramentas; the screen shows the last use
 const correria = new Correria({
   about: { app: "cronologia", nome: "CronologIA", assunto: "agenda da família: compromissos, rotinas da casa, remédios, contas, manutenção e placar" },
@@ -1291,6 +1301,8 @@ setInterval(() => correria.ensure(), 60 * 1000);
 // the events have been read)
 setTimeout(() => awayCal.sync(), 90 * 1000);
 setInterval(() => awayCal.sync(), 30 * 60 * 1000);
+setTimeout(buscarFeriados, 20 * 1000);
+setInterval(buscarFeriados, 6 * 3600 * 1000);
 
 server.listen(PORT, () => log.info(`CronologIA ${VERSION} ouvindo na porta ${PORT}${DEV ? " (modo dev)" : ""}`));
 home.start();

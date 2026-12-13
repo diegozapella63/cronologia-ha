@@ -27,6 +27,7 @@ import { ChatMixin } from "./chat-panel.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { RewardsMixin } from "./rewards.js";
+import { definir as definirFeriados, feriado } from "../../cronologia/rootfs/app/lib/feriados.js"; // 1.190.0
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
 import { AgoraResumoMixin, agoraResumoStyles } from "./agora-resumo.js"; // 1.182.0: o caderno e o Resumo do Agora
@@ -814,6 +815,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
             this._showToast(`${t.person ? `${t.person}: o` : "O"} botão ${t.action === "tomei" ? "Tomei" : "Adiar"} chegou ao app`);
           }
           this._testSeen = t && t.at;
+          definirFeriados(ix && ix.feriados); // 1.190.0: os da BrasilAPI (o ano que falta, a conta)
           this._home = ix;
         })
         .catch(() => {});
@@ -2931,6 +2933,8 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
    */
   _dayState(list, d, now) {
     const today = startOfDay(now);
+    // 1.190.0: num feriado, a rotina que pula os feriados não conta
+    if (feriado(d)) list = list.filter((e) => !(e.kind && e.kind.kind === "rotina" && e.kind.skipHolidays && !this._checkOf(e)));
     if (startOfDay(d) > today || !list.length) return "";
     if (list.every((e) => this._rowDone(e))) return "all-done";
     return startOfDay(d) < today ? "left" : "";
@@ -3043,11 +3047,23 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
   }
 
   /** The header of a day in a list: a little calendar leaf (weekday and day), the date and how many. */
+  /** 1.190.0 (o dono: «os feriados aparecem no calendário»): o feriado nacional do dia, com o nome; sem feriado, nada. */
+  _feriadoLinha(d) {
+    const fer = feriado(d);
+    return fer ? html`<div class="fer-linha">${icon("party-popper")}<span>Feriado · ${fer}</span></div>` : nothing;
+  }
+
+  /** Os feriados de uma semana (ou dos 3 dias), numa linha: «Feriado · ter 21 Tiradentes». */
+  _feriadosLinha(days) {
+    const l = days.map((d) => [d, feriado(d)]).filter(([, f]) => f);
+    return l.length ? html`<div class="fer-linha">${icon("party-popper")}<span>Feriado · ${l.map(([d, f]) => `${WEEKDAYS_SHORT[d.getDay()].slice(0, 3)} ${d.getDate()} ${f}`).join(" · ")}</span></div>` : nothing;
+  }
+
   _dayHead(d, count, open) {
     const now = new Date(this._now);
     return html`<button class="day-head ${sameDay(d, now) ? "today" : ""}" @click=${open}>
       <span class="dh-cal" aria-hidden="true"><small>${WEEKDAYS_SHORT[d.getDay()].slice(0, 3)}</small><b>${d.getDate()}</b></span>
-      <span class="dh-label">${dayLabel(d, now)}</span>
+      <span class="dh-label">${dayLabel(d, now)}${feriado(d) ? html`<small class="dh-fer">${icon("party-popper")}${feriado(d)}</small>` : nothing}</span>
       <span class="dh-count">${count}</span>
     </button>`;
   }
@@ -3653,7 +3669,8 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
             const out = d.getMonth() !== cur.getMonth();
             const colors = [...new Set(list.map((e) => this._colorOfEvent(e).fill))].slice(0, 4);
             const st = this._dayState(list, d, now);
-            return html`<button class="cell ${out ? "out" : ""} ${sameDay(d, now) ? "today" : ""} ${sameDay(d, cur) ? "sel" : ""} ${this._awayDay(d) ? "away" : ""} ${st}" @click=${() => (this._cursor = d)} aria-label="${dayLabel(d, now)}${this._awayDay(d) ? " (férias)" : ""}: ${plural(list.length, "evento", "eventos")}${st === "all-done" ? ", tudo feito" : st === "left" ? ", algo ficou para trás" : ""}">
+            const fer = feriado(d);
+            return html`<button class="cell ${out ? "out" : ""} ${sameDay(d, now) ? "today" : ""} ${sameDay(d, cur) ? "sel" : ""} ${this._awayDay(d) ? "away" : ""} ${fer ? "fer" : ""} ${st}" title=${fer || nothing} @click=${() => (this._cursor = d)} aria-label="${dayLabel(d, now)}${fer ? `, feriado: ${fer}` : ""}${this._awayDay(d) ? " (férias)" : ""}: ${plural(list.length, "evento", "eventos")}${st === "all-done" ? ", tudo feito" : st === "left" ? ", algo ficou para trás" : ""}">
               <span class="num">${d.getDate()}</span>
               <span class="dots">${colors.map((c) => html`<i style="background:${c}"></i>`)}${list.length > 4 ? html`<b>+</b>` : nothing}</span>
             </button>`;
@@ -3668,6 +3685,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
           <span class="dt-label">${dayLabel(cur, now)}</span>
           <button class="text-btn" @click=${() => this._openForm({ date: cur })}>${icon("plus")}Evento</button>
         </div>
+        ${this._feriadoLinha(cur)}
         ${dayEvents.length ? html`<div class="mes-linhas">${this._renderDayRows(dayEvents, cur, { grupos: true })}</div>` : dayAll.length ? nothing : html`<p class="empty-line">${this._store.loading(gridStart, gridEnd) ? "Carregando…" : "Nada marcado."}</p>`}
       </div>
     `;
@@ -3699,12 +3717,14 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     const stripEvents = n > 1 ? events : this._events(stripDays[0], addDays(stripDays[6], 1));
     const wsDay = (d) => {
       const st = this._dayState(eventsOfDay(stripEvents, d), d, now);
-      return html`<button class="ws-day ${sameDay(d, now) ? "today" : ""} ${sameDay(d, this._cursor) ? "sel" : ""} ${st}" @click=${() => (this._cursor = d)} aria-label="${dayLabel(d, now)}${st === "all-done" ? ", tudo feito" : st === "left" ? ", algo ficou para trás" : ""}">
+      const fer = feriado(d);
+      return html`<button class="ws-day ${sameDay(d, now) ? "today" : ""} ${sameDay(d, this._cursor) ? "sel" : ""} ${fer ? "fer" : ""} ${st}" title=${fer || nothing} @click=${() => (this._cursor = d)} aria-label="${dayLabel(d, now)}${fer ? `, feriado: ${fer}` : ""}${st === "all-done" ? ", tudo feito" : st === "left" ? ", algo ficou para trás" : ""}">
         <span>${WEEKDAYS_SHORT[d.getDay()]}</span><b>${d.getDate()}</b>
       </button>`;
     };
     return html`
       ${n > 1 ? html`<div class="week-strip" style="--n:${n}">${stripDays.map(wsDay)}</div>` : html`<div class="week-strip day-strip">${stripDays.map(wsDay)}</div>`}
+      ${n > 1 ? this._feriadosLinha(days) : this._feriadoLinha(days[0])}
       ${anyRows.some((l) => l.length)
         ? n === 1
           ? (() => {

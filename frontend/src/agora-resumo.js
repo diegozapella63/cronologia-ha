@@ -11,6 +11,7 @@ import { ICONS } from "./icons.js";
 import { greeting, plural, ymd, hm, startOfDay, fromYmd, dayLabel, MONTHS, WEEKDAYS } from "./util.js";
 import { formatMoney } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { routineLate } from "./models.js";
+import { proximos } from "../../cronologia/rootfs/app/lib/feriados.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
@@ -44,6 +45,18 @@ export function hojeFalta(c, now) {
 
 export const AgoraResumoMixin = (Base) =>
   class extends Base {
+    /**
+     * 1.190.0 (o dono: «os feriados aparecem no calendário»): na folhinha, o feriado de hoje ou o próximo, em até 7 dias,
+     * com o nome; sem nenhum, nada.
+     */
+    _feriadoFolhinha(now) {
+      const hoje = ymd(startOfDay(now));
+      const f = proximos(hoje, 1)[0];
+      if (!f || (fromYmd(f.data) - startOfDay(now)) / 86400000 > 7) return nothing;
+      const quando = f.data === hoje ? "Hoje é feriado" : `Feriado ${dayLabel(fromYmd(f.data), now, { long: false, cap: false })}`;
+      return html`<div class="fl-feriado">${icon("party-popper")}<span>${quando}: ${f.nome}</span></div>`;
+    }
+
     /** A folhinha do alto do Agora; antes de o índice chegar, nada (senão diria «em dia» à toa). */
     _renderNowHero(now) {
       if (!this._home) return nothing;
@@ -67,6 +80,7 @@ export const AgoraResumoMixin = (Base) =>
               : html`<div class="fl-big">Tudo<small>em dia</small></div>
                   <div class="fl-sub">Nada pendente hoje. Aproveita.</div>
                   <div class="fl-carimbo">EM DIA</div>`}
+            ${this._feriadoFolhinha(now)}
           </div>
         </div>
         <div class="fl-baixo" aria-hidden="true"></div>
@@ -252,6 +266,20 @@ export const agoraResumoStyles = css`
     font-size: 14px;
     font-weight: 500;
     color: var(--rv-text-2);
+  }
+  .fl-feriado {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rv-late);
+  }
+  .fl-feriado svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
   }
   .fl-carimbo {
     position: absolute;

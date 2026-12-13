@@ -3,7 +3,7 @@
 import { at, isoLocal, addDaysYmd } from "./helpers.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildIndex, occurrenceKey, buildDescription, afterStuck, medsList } from "../cronologia/rootfs/app/lib/kinds.js";
+import { buildIndex, occurrenceKey, buildDescription, afterStuck, medsList, parseKind } from "../cronologia/rootfs/app/lib/kinds.js";
 
 const NOW = at(2026, 11, 2, 14, 0).getTime(); // Monday, 14:00 (afternoon)
 const TODAY = "2026-11-02";
@@ -601,5 +601,57 @@ describe("medsList (1.106.0): the medicines for the Reposição of the EconomIA"
     ]);
     assert.deepEqual(medsList(undefined), []);
     assert.equal(medsList(Array.from({ length: 300 }, (_, i) => ({ kind: "remedio", summary: `Remédio ${i}` }))).length, 200);
+  });
+});
+
+describe("buildIndex: Pular feriados (1.190.0, o dono: «a rotina pode pular o feriado»)", () => {
+  // NOW is Monday 2026-11-02, Finados
+  const PULA = "#rotina\nQuem faz: Ana\nPontos: 5\nFeriados: pular";
+  it("the field: read and written at the end; an older version keeps it in the notes", () => {
+    const k = parseKind("#rotina\nQuem faz: Ana\nFeriados: pular");
+    assert.equal(k.skipHolidays, true);
+    assert.equal(parseKind("#rotina\nFeriados: não").skipHolidays, undefined);
+    assert.match(buildDescription({ kind: "rotina", who: "Ana", skipHolidays: true }), /\nFeriados: pular$/);
+    assert.doesNotMatch(buildDescription({ kind: "rotina", who: "Ana" }), /Feriados/);
+  });
+  it("a repeating one on a holiday: not to do today, not late tomorrow; done anyway, it shows", () => {
+    const hoje = allDay("Regar", TODAY, PULA, { uid: "regar", raw: { rrule: "FREQ=DAILY", recurrence_id: "20261102" } });
+    const outra = allDay("Varrer", TODAY, "#rotina\nPontos: 5", { uid: "varrer" });
+    let ix = index([hoje, outra]);
+    assert.deepEqual(ix.routines.map((r) => r.summary), ["Varrer"]);
+    ix = index([hoje], { checks: { [keyOf(hoje)]: check(at(2026, 11, 2, 9)) } });
+    assert.equal(ix.routines.length, 1);
+    assert.ok(ix.routines[0].done);
+    // the next day: yesterday's (the holiday) is not late
+    const dia3 = at(2026, 11, 3, 10).getTime();
+    const amanha = allDay("Regar", "2026-11-03", PULA, { uid: "regar", raw: { rrule: "FREQ=DAILY", recurrence_id: "20261103" } });
+    ix = buildIndex({ occurrences: [hoje, amanha], now: dia3 });
+    assert.deepEqual(ix.routines.map((r) => [r.summary, r.yesterday]), [["Regar", false]]);
+    // a timed one too
+    const t = timed("Café", at(2026, 11, 2, 7), 15, PULA);
+    assert.equal(index([t]).routines.length, 0);
+  });
+  it("one that comes back N days after done: not today's on a holiday; due on one, late from the next day", () => {
+    const AFTER = (d) => allDay("Dobrar as toalhas", d, `${PULA}\nVolta: 2 dias depois de feita`, { uid: "cama" });
+    assert.equal(index([AFTER(TODAY)]).routines.length, 0, "due today, a holiday");
+    assert.equal(index([AFTER("2026-10-30")]).routines.length, 0, "late, but today is a holiday");
+    // on 2026-11-03, due on Finados: late 0; on 11-04: 1
+    let ix = buildIndex({ occurrences: [AFTER(TODAY)], now: at(2026, 11, 3, 10).getTime() });
+    assert.equal(ix.routines[0].late, 0);
+    assert.equal(ix.routines[0].skipHolidays, true);
+    ix = buildIndex({ occurrences: [AFTER(TODAY)], now: at(2026, 11, 4, 10).getTime() });
+    assert.equal(ix.routines[0].late, 1);
+    // without the option, Finados counts
+    ix = buildIndex({ occurrences: [allDay("Cama", TODAY, "#rotina\nVolta: 2 dias depois de feita")], now: at(2026, 11, 4, 10).getTime() });
+    assert.equal(ix.routines[0].late, 2);
+    // done today (a holiday): it shows as done
+    const c = check(at(2026, 11, 2, 9), { kind: "rotina", moved: { cal: CAL, uid: "cama", start: TODAY, end: "2026-11-03", day: TODAY } });
+    ix = index([AFTER("2026-11-04")], { checks: { [keyOf(AFTER(TODAY))]: c } });
+    assert.equal(ix.routines.length, 1);
+    assert.ok(ix.routines[0].done);
+  });
+  it("the catalog of Mais › Rotinas says it", () => {
+    const ix = index([allDay("Regar", TODAY, PULA, { uid: "regar" })]);
+    assert.equal(ix.catalog.find((r) => r.summary === "Regar").skipHolidays, true);
   });
 });

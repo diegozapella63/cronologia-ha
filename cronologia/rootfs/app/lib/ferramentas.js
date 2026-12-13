@@ -9,6 +9,7 @@ import { scoreSettings } from "./score.js";
 import { asActor } from "./actor.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { COLORS } from "./store.js";
+import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados.js";
 
 const DAY = 86400000;
 const MAX_DIAS = 400; // a busca da agenda: até 400 dias
@@ -113,6 +114,7 @@ export const FERRAMENTAS = [
         pontos: { type: "integer", minimum: 0, maximum: 1000, description: "rotina e manutencao: pontos no placar." },
         periodo: { type: "string", enum: PERIODS.map((p) => p.id), description: "rotina sem horário: a parte do dia." },
         volta_dias: { type: "integer", minimum: 1, maximum: 365, description: "rotina que volta N dias depois de feita (em vez de repete)." },
+        pular_feriados: { type: "boolean", description: "rotina: no feriado nacional não fica pendente nem atrasada (o Pular feriados da tela)." },
         valor: { type: "number", exclusiveMinimum: 0, description: "conta: o valor em reais." },
         a_cada: { type: "string", description: "manutencao: de quanto em quanto tempo (ex.: 15 dias, 6 meses, 1 ano). Padrão: 6 meses." },
         ultima_vez: { type: "string", description: "manutencao: quando foi feita pela última vez (AAAA-MM-DD); padrão: hoje." },
@@ -124,7 +126,7 @@ export const FERRAMENTAS = [
     nome: "editar_compromisso",
     titulo: "Editar compromisso",
     grava: true,
-    descricao: "Muda um evento (só o que vier). Num modelo, muda também quem, dose, pontos, comodos ou valor. Mudar a data ou o início mantém a duração. repete muda a repetição deste dia em diante (uma rotina, um remédio, uma conta que se repete; nao: este é o último).",
+    descricao: "Muda um evento (só o que vier). Num modelo, muda também quem, dose, pontos, comodos, pular_feriados (rotina) ou valor. Mudar a data ou o início mantém a duração. repete muda a repetição deste dia em diante (uma rotina, um remédio, uma conta que se repete; nao: este é o último).",
     entrada: obj(
       {
         id: ID,
@@ -139,6 +141,7 @@ export const FERRAMENTAS = [
         dose: { type: "string" },
         pontos: { type: "integer", minimum: 0, maximum: 1000 },
         comodos: { type: "array", items: { type: "string" }, description: "Os cômodos de uma rotina ou manutenção, pelo nome (os de cronologia_cadastros); vazio tira." },
+        pular_feriados: { type: "boolean", description: "rotina: no feriado nacional não fica pendente nem atrasada (o Pular feriados da tela)." },
         valor: { type: "number", exclusiveMinimum: 0 },
         repete: { type: "string", enum: Object.keys(REPETE), description: "A repetição nova, deste dia em diante (nao: para de repetir depois deste)." },
         repete_ate: { type: "string", description: "Último dia da repetição (AAAA-MM-DD); vazio: para sempre." },
@@ -395,6 +398,15 @@ export const FERRAMENTAS = [
     grava: true,
     descricao: "Salva um backup do CronologIA na pasta share do Home Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.",
     entrada: obj({}),
+  },
+  // 1.190.0 (o dono: «os feriados aparecem no calendário, e a rotina pode pular o feriado»)
+  {
+    nome: "feriados",
+    titulo: "Feriados nacionais",
+    grava: false,
+    descricao:
+      "Os próximos feriados nacionais (a lista da BrasilAPI; sem internet, pela conta: as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi), ou os de um período. Aparecem no Agora e no Calendário, sem ir para os calendários do Home Assistant. Uma rotina com pular_feriados não fica pendente no feriado.",
+    entrada: obj({ de: DATA, ate: DATA, quantos: { type: "integer", minimum: 1, maximum: 50, description: "Sem período: quantos dos próximos (padrão 5)." } }),
   },
   {
     nome: "agora",
@@ -1229,6 +1241,21 @@ export class Ferramentas {
     return json(out);
   }
 
+  /** 1.190.0: os feriados nacionais, os próximos ou os de um período (até 400 dias). */
+  async _feriados(a, ctx, now) {
+    const hoje = startOfDay(now);
+    let lista;
+    if (a.de || a.ate) {
+      const de = a.de ? parseDia(a.de, hoje, "de") : hoje;
+      const ate = a.ate ? parseDia(a.ate, hoje, "ate") : addDays(de, 365);
+      if (ate < de) throw erro("ate antes de de.");
+      if ((ate - de) / DAY > MAX_DIAS) throw erro(`Período grande demais: até ${MAX_DIAS} dias.`);
+      lista = feriadosEntre(ymd(de), ymd(ate));
+    } else lista = proximosFeriados(hoje, Math.max(1, Math.min(50, Math.round(Number(a.quantos) || 5))));
+    if (!lista.length) return "Nenhum feriado nacional nesse período.";
+    return lista.map((f) => `${f.data} (${WEEKDAY[fromYmd(f.data).getDay()]}): ${f.nome}`).join("\n");
+  }
+
   async _cadastros(a, ctx, now) {
     const ix = this.index(now);
     const p = this.padrao();
@@ -1336,7 +1363,7 @@ export class Ferramentas {
     const titulo = linha(a.titulo, 200);
     if (!titulo) throw erro("Falta o titulo.");
     // fields of other models: a wrong call says so instead of losing them
-    const so = { dose: ["remedio"], quem: ["compromisso", "remedio", "rotina", "manutencao"], pontos: ["rotina", "manutencao"], periodo: ["rotina"], volta_dias: ["rotina"], valor: ["conta"], a_cada: ["manutencao"], ultima_vez: ["manutencao"] };
+    const so = { dose: ["remedio"], quem: ["compromisso", "remedio", "rotina", "manutencao"], pontos: ["rotina", "manutencao"], periodo: ["rotina"], volta_dias: ["rotina"], pular_feriados: ["rotina"], valor: ["conta"], a_cada: ["manutencao"], ultima_vez: ["manutencao"] };
     for (const [campo, tipos] of Object.entries(so)) if (a[campo] != null && a[campo] !== "" && !tipos.includes(tipo)) throw erro(`${campo} só vale para tipo ${tipos.join(" ou ")}.`);
     const hoje = startOfDay(now);
     const dia = parseDia(a.data, hoje, "data");
@@ -1367,6 +1394,7 @@ export class Ferramentas {
           if (!(n >= 1 && n <= 365)) throw erro("volta_dias: de 1 a 365.");
           Object.assign(k, { after: { n, unit: "dias" }, history: [] });
         }
+        if (a.pular_feriados === true) k.skipHolidays = true;
       } else if (tipo === "conta") {
         if (inicio) throw erro("Conta fica no dia todo do vencimento (sem inicio).");
         k.value = typeof a.valor === "number" ? Math.round(a.valor * 100) / 100 : parseMoney(a.valor);
@@ -1433,7 +1461,7 @@ export class Ferramentas {
   }
 
   async _editar_compromisso(a, ctx, now) {
-    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "dose", "pontos", "comodos", "valor", "repete", "repete_ate"];
+    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "dose", "pontos", "comodos", "pular_feriados", "valor", "repete", "repete_ate"];
     if (!campos.some((c) => c in a)) throw erro(`Diga o que muda: ${campos.join(", ")}.`);
     const escopo = a.escopo || "este";
     if (!["este", "este_e_proximos"].includes(escopo)) throw erro("escopo: este ou este_e_proximos.");
@@ -1475,6 +1503,10 @@ export class Ferramentas {
       if ("quem" in a) nk.who = linha(a.quem, 40);
       if ("dose" in a) nk.dose = linha(a.dose, 80);
       if ("pontos" in a) nk.points = Math.max(0, Math.min(1000, Math.round(Number(a.pontos) || 0)));
+      if ("pular_feriados" in a) {
+        if (nk.kind !== "rotina") throw erro("pular_feriados só vale para rotina.");
+        nk.skipHolidays = a.pular_feriados === true;
+      }
       // 1.114.0: os cômodos (o Selecionar de Mais › Rotinas e a IA), pelo nome; uma lista ou "A; B"
       if ("comodos" in a) {
         const lista = (Array.isArray(a.comodos) ? a.comodos : String(a.comodos || "").split(";")).map((s) => linha(String(s || "").replace(/;/g, ","), 60)).filter(Boolean);

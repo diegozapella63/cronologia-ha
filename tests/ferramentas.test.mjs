@@ -154,7 +154,7 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
       assert.equal(typeof t.apaga, "boolean");
     }
     assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "mudar_extrato", "demeritos", "pessoas"]);
-    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "agora"]);
+    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "feriados", "agora"]);
     assert.equal(FERRAMENTAS[0].nome, "resumo");
     assert.match(INSTRUCOES, /cronologia_resumo/);
     assert.match(INSTRUCOES, /AAAA-MM-DD/);
@@ -1800,5 +1800,37 @@ describe("editar_compromisso: the other inputs", () => {
     await s.refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", repete_ate: "2026-12-01" }, /Diga a repetição: repete/);
     await s.refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", valor: "nada" }, /valor inválido/);
     await s.refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", dia_todo: false }, /Para tirar do dia todo, mande o inicio/);
+  });
+});
+
+describe("1.190.0: feriados e pular_feriados (o dono: «a rotina pode pular o feriado»)", () => {
+  it("feriados: os próximos (hoje é Finados) ou os de um período", async () => {
+    const { call, refused } = setup();
+    let r = await call("feriados", {});
+    assert.equal(r.grava, false);
+    assert.equal(r.texto.split("\n")[0], "2026-11-02 (segunda): Finados");
+    assert.equal(r.texto.split("\n").length, 5);
+    r = await call("feriados", { quantos: 2 });
+    assert.equal(r.texto, "2026-11-02 (segunda): Finados\n2026-11-15 (domingo): Proclamação da República");
+    r = await call("feriados", { de: "2026-12-01", ate: "2026-12-31" });
+    assert.equal(r.texto, "2026-12-25 (sexta): Natal");
+    assert.match((await call("feriados", { de: "2027-01-01" })).texto, /^2027-01-01 \(sexta\): Confraternização mundial/);
+    assert.match((await call("feriados", { ate: "2026-11-10" })).texto, /^2026-11-02 \(segunda\): Finados$/);
+    assert.equal((await call("feriados", { de: "2026-12-26", ate: "2026-12-31" })).texto, "Nenhum feriado nacional nesse período.");
+    await refused("feriados", { de: "2026-12-31", ate: "2026-12-01" }, /ate antes de de/);
+    await refused("feriados", { de: "2026-01-01", ate: "2028-01-01" }, /grande demais/);
+  });
+  it("criar_compromisso e editar_compromisso: pular_feriados só na rotina", async () => {
+    const { call, calls, refused } = setup();
+    await call("criar_compromisso", { titulo: "Regar", tipo: "rotina", pular_feriados: true });
+    assert.match(calls[0][2].description, /\nFeriados: pular$/);
+    await call("criar_compromisso", { titulo: "Varrer", tipo: "rotina", pular_feriados: false });
+    assert.doesNotMatch(calls[1][2].description, /Feriados/);
+    await refused("criar_compromisso", { titulo: "Conta", tipo: "conta", valor: 10, pular_feriados: true }, /pular_feriados só vale para tipo rotina/);
+    await call("editar_compromisso", { id: "calendar.casa|cama|2026-11-02", pular_feriados: true });
+    assert.equal(parseKind(calls[2][3].description).skipHolidays, true);
+    await call("editar_compromisso", { id: "calendar.casa|cama|2026-11-02", pular_feriados: false });
+    assert.equal(parseKind(calls[3][3].description).skipHolidays, undefined);
+    await refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", pular_feriados: true }, /pular_feriados só vale para rotina/);
   });
 });

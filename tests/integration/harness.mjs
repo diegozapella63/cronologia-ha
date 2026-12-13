@@ -180,6 +180,7 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
       HA_REST_URL: `http://127.0.0.1:${haPort}/api`,
       HA_TOKEN: "dev",
       DATA_DIR: dirs.data,
+      BRASILAPI_URL: "http://127.0.0.1:9/api", // os feriados: nunca a BrasilAPI de verdade nos testes
       MEDIA_DIR: dirs.media,
       SHARE_DIR: dirs.share,
       ...env,

@@ -1192,7 +1192,7 @@ describe("models: the fields of the form", () => {
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
     const a = open("rotina");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Tarefa Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Tarefa Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Pular feriados No feriado nacional, não fica pendente nem atrasada. Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
     click(view(), "Tarde");
     assert.deepEqual([a._form.allDay, a._form.period], [true, "tarde"]);
     click(view(), "Num horário");
@@ -1207,12 +1207,12 @@ describe("models: the fields of the form", () => {
     click(view(), "Sem pontos");
     assert.equal(a._form.points, 0);
     click(view(), "Depois de feita");
-    assert.match(text(view()), /depois de feita Primeira vez Calendário/, "no Até quando for one that comes back");
+    assert.match(text(view()), /depois de feita Pular feriados No feriado nacional, não fica pendente nem atrasada\. Primeira vez Calendário/, "no Até quando for one that comes back");
     controls(view()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "2026-11-25" } });
     assert.equal(a._form.date, "2026-11-25");
     const edit = new App();
     edit._openKindForm({ ev: ROT() });
-    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Próxima vez Calendário Casa Saúde Observações Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Pular feriados No feriado nacional, não fica pendente nem atrasada\. Próxima vez Calendário Casa Saúde Observações Salvar$/);
     assert.match(text(edit._pointsField()), /O placar está desligado \(aba Recompensas ?\)\./);
     const daily = new App();
     daily._openKindForm({ ev: ROT({ description: "#rotina", rrule: "FREQ=DAILY" }) });

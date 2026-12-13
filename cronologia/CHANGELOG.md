@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.190.0
+
+- **Feriados nacionais** no Agora e no Calendário: no **Mês**, o número do feriado em vermelho e, no dia, a linha **Feriado · Natal**; na **Semana**, em **3 dias** e no **Dia**, a linha dos feriados embaixo dos dias; na **Lista**, o nome ao lado do dia. Na folhinha do **Agora**, **Hoje é feriado** ou o próximo, nos 7 dias seguintes. Eles não vão para os calendários do Home Assistant.
+- A lista vem da BrasilAPI uma vez por ano (em dezembro, também a do ano que vem) e fica guardada; sem internet, o app calcula as datas fixas, o Carnaval, a Sexta-feira Santa e o Corpus Christi pela Páscoa.
+- Rotina com **Pular feriados**: no feriado ela não fica pendente nem atrasada (a que volta depois de feita conta o atraso só a partir do dia seguinte). Feita mesmo assim, ganha os pontos como sempre.
+- No CorrerIA, a ferramenta **feriados** (os próximos ou os de um período) e o **pular_feriados** ao criar ou mudar uma rotina.
+
 ## 1.189.0
 
 - Recompensas › **Deméritos** em duas colunas no computador, com a linha fina entre elas; no celular, uma embaixo da outra, como antes.

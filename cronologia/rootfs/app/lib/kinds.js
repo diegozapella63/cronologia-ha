@@ -9,11 +9,12 @@
 //   Tomar em jejum            <- anything after the fields is a note
 //
 // Shared by the server (lib/) and the UI (bundled from frontend/src).
+import { feriado } from "./feriados.js";
 
 export const KINDS = {
   remedio: { tag: "#remédio", label: "Remédio", fields: { dose: "Dose", who: "Quem toma", alert: "Aviso no celular" } },
   conta: { tag: "#conta", label: "Conta a pagar", fields: { value: "Valor" } },
-  rotina: { tag: "#rotina", label: "Rotina da casa", fields: { who: "Quem faz", points: "Pontos", period: "Período", after: "Volta", history: "Feito em", room: "Cômodo", equip: "Equipamento" } },
+  rotina: { tag: "#rotina", label: "Rotina da casa", fields: { who: "Quem faz", points: "Pontos", period: "Período", after: "Volta", history: "Feito em", room: "Cômodo", equip: "Equipamento", skipHolidays: "Feriados" } },
   manutencao: { tag: "#manutenção", label: "Manutenção", fields: { who: "Quem faz", every: "A cada", warn: "Avisar", history: "Feito em", points: "Pontos", room: "Cômodo", equip: "Equipamento" } },
 };
 
@@ -198,6 +199,8 @@ export function parseKind(description) {
     out.equips = nameList(raw.equip);
     out.room = out.rooms[0] || "";
     out.equip = out.equips[0] || "";
+    // 1.190.0 (o dono: «a rotina pode pular o feriado»): "Feriados: pular", no feriado nacional ela não fica pendente
+    if (/^(pul|sim)/.test(foldText(raw.skipHolidays))) out.skipHolidays = true;
   } else {
     out.who = raw.who || "";
     out.every = parseEvery(raw.every) || { n: 6, unit: "meses" };
@@ -264,6 +267,7 @@ export function buildDescription(k) {
       add(L.history, historyText((k.history || []).slice(0, 8)));
     }
     addPlaces(add, L, k);
+    if (k.skipHolidays) add(L.skipHolidays, "pular"); // the last field: an older version reads it as a note
   } else {
     add(L.who, k.who);
     add(L.every, everyLabel(k.every));
@@ -517,13 +521,17 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       const dueMs = stuck ? dateOf(due).getTime() : start;
       let doneToday = movedToday.get(id) || movedToday.get(`${cal}|name:${raw.summary || ""}`);
       if (!doneToday && stuck === todayYmd) doneToday = [key, { by: "", kind: "rotina", at: null }];
-      const common = { kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", after: k.after, history: k.history || [], time: allDay ? "" : hmOf(start), next: due, yesterday: false, part: partInfo(parts[partIdOf(cal, raw, k, key)]) };
+      // Pular feriados (1.190.0): on a national holiday it is not today's to do (done anyway, it shows as done)
+      if (k.skipHolidays && !doneToday && feriado(todayYmd)) continue;
+      const common = { kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", skipHolidays: !!k.skipHolidays, after: k.after, history: k.history || [], time: allDay ? "" : hmOf(start), next: due, yesterday: false, part: partInfo(parts[partIdOf(cal, raw, k, key)]) };
       // skipped (Pular) and its next time is already today: it is today's, to do
       const skippedToToday = doneToday && doneToday[1].skipped && dueMs < t1;
       if (doneToday && !skippedToToday) out.routines.push({ ...base, ...common, key: doneToday[0], done: doneToday[1], late: 0 });
       else if (dueMs < t1) {
         // due before or during the vacation: late counts from the day back
-        const from = backFrom && due <= away.to ? Math.max(dateOf(due).getTime(), backFrom) : dateOf(due).getTime();
+        let from = backFrom && due <= away.to ? Math.max(dateOf(due).getTime(), backFrom) : dateOf(due).getTime();
+        // and a holiday does not make it late (due on one: late from the next day that is not)
+        while (k.skipHolidays && from < t0 && feriado(new Date(from))) from = dateOf(ymdOf(new Date(from + DAY + 3600000))).getTime();
         out.routines.push({ ...base, ...common, done: null, late: Math.max(0, Math.round((t0 - from) / DAY)) });
       }
     } else if (k.kind === "rotina") {
@@ -536,6 +544,8 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       const pc = parts[key];
       const rest = !todays && !!pc && !!ck && !!ck.part && start >= t0 - 7 * DAY && start < t0;
       if (!todays && !yesterday && !rest) continue;
+      // Pular feriados (1.190.0): on a national holiday it is neither to do nor late the next day (done anyway: shown)
+      if (k.skipHolidays && !ck && feriado(allDay ? raw.start : ymdOf(new Date(start)))) continue;
       const partOld = !!ck && !!ck.part && Date.parse(ck.at) < t0;
       out.routines.push({ ...base, kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", time: allDay ? "" : hmOf(start), done: ck && !partOld ? ck : null, yesterday: yesterday || rest, part: partInfo(pc), rooms: k.rooms || [], equips: k.equips || [] });
     } else if (k.kind === "conta") {
@@ -583,6 +593,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       every: k.every || null,
       after: k.after || null,
       period: k.period || "",
+      skipHolidays: !!k.skipHolidays,
       value: k.value ?? null,
       room: k.room || "",
       equip: k.equip || "",
