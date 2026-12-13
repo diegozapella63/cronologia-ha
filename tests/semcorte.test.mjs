@@ -24,6 +24,10 @@ function medir(el) {
   if (b.classList.contains("sc-quebra")) return Math.max(0, ...t.split(/\s+/).map((w) => largura(w, fs))) + ic;
   return largura(t, fs) + ic;
 }
+function alturaPropria(el) {
+  const q = el.classList && el.classList.contains("sc-quebra") && !el.style.getPropertyValue("font-size") ? el.getAttribute("ohq") : null;
+  return +(naLinha(el, "ohl") ?? q ?? el.getAttribute("oh") ?? 40);
+}
 // numa linha só (.sc-linha no pai): a largura wl e a altura ohl, quando vierem
 const naLinha = (el, a) => (el.parentNode && el.parentNode.classList && el.parentNode.classList.contains("sc-linha") ? el.getAttribute(a) : null);
 Object.defineProperties(Elemento.prototype, {
@@ -31,10 +35,12 @@ Object.defineProperties(Elemento.prototype, {
   scrollWidth: { configurable: true, get() { const cw = this.clientWidth; return this.localName === "button" || this.hasAttribute("w") ? Math.max(cw, Math.ceil(medir(this))) : cw; } },
   clientHeight: { configurable: true, get() { return +(this.getAttribute("h") || 40); } },
   scrollHeight: { configurable: true, get() { return +(this.getAttribute("sh") || this.getAttribute("h") || 40); } },
-  // ohq: a altura na linha de baixo com a letra de sempre (o nome pede mais linhas do que cabem)
+  // ohq: a altura na linha de baixo com a letra de sempre (o nome pede mais linhas do que cabem); numa fileira com
+  // «estica» (a grade que estica a linha), cada botão tem a altura do mais alto
   offsetHeight: { configurable: true, get() {
-    const q = this.classList && this.classList.contains("sc-quebra") && !this.style.getPropertyValue("font-size") ? this.getAttribute("ohq") : null;
-    return +(naLinha(this, "ohl") ?? q ?? this.getAttribute("oh") ?? 40);
+    const pai = this.parentNode;
+    if (this.localName === "button" && pai && pai.hasAttribute && pai.hasAttribute("estica")) return Math.max(...pai.children.map(alturaPropria));
+    return alturaPropria(this);
   } },
 });
 // o estilo de mentira guarda a prioridade (o !important)
@@ -125,6 +131,21 @@ describe("semcorte: os passos da fileira", () => {
     assert.equal(b.style.getPropertyValue("font-size"), "15.20px");
     assert.ok(!b.classList.contains("sc-sem-ic"));
     assert.equal(semCorte.corta(b), false);
+  });
+
+  it("1: as alturas de antes medidas antes de mudar um botão, também numa fileira esticada", () => {
+    pagina();
+    // o dono: "Botões devem ter ícone". Na grade que estica, o «Pagar e receber» na linha de baixo vai a 56 px e leva o
+    // «Banco» junto: o Banco guardava 56 como a altura de antes, a fileira ficava presa em 56 e o Pagar e receber, sempre
+    // «mais alto que antes», perdia o ícone e a palavra. Medidas antes, as duas ficam com 40, e a letra resolve.
+    p.html(`<div class="seg" estica><button w="100" fs="16" ohq="56"><svg></svg>Pagar e receber</button><button w="100" fs="16"><svg></svg>Banco</button></div>`);
+    semCorte.conferir(document);
+    const [a, b] = botoes(document);
+    assert.equal(a.style.getPropertyValue("min-height"), "40px");
+    assert.equal(b.style.getPropertyValue("min-height"), "40px", "a altura de antes do Banco");
+    assert.equal(a.style.getPropertyValue("font-size"), "15.20px");
+    assert.ok(!botoes(document).some((x) => x.classList.contains("sc-sem-ic") || x.classList.contains("sc-parte")), "o ícone e a palavra ficam");
+    assert.deepEqual(cortados(document), []);
   });
 
   it("3: sem o ícone, a fileira toda, só depois da letra em 80%", () => {

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.188.1
+
+- Numa fileira em que um botão quebra a linha, os outros não perdem mais o ícone e a palavra à toa.
+
 ## 1.188.0
 
 - O **Adicionar e abrir outro** também na **Nova pessoa ou pet**, no **Novo demérito** e na janela que o CorrerIA abre: cada um adicionado avisa o CorrerIA, e a janela fica aberta, limpa, para o próximo.

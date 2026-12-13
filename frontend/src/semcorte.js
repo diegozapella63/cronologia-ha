@@ -71,8 +71,9 @@
     estado.delete(b);
   }
 
-  // põe o botão no passo n (com a letra k no passo 3 em diante): só o que falta
-  function por(b, n, k) {
+  // põe o botão no passo n (com a letra k no passo 3 em diante): só o que falta; h0 é a altura de antes, medida pelo
+  // aplicar antes de a fileira mudar
+  function por(b, n, k, h0) {
     var e = estado.get(b);
     if (!e) {
       e = { n: 0, k: 1, letra: 0, antes: null };
@@ -80,7 +81,7 @@
     }
     if (n >= 1 && !b.classList.contains("sc-quebra")) {
       guardar(b, e);
-      var h = b.offsetHeight;
+      var h = h0 || b.offsetHeight;
       if (h) {
         b.style.setProperty("min-height", h + "px", "important");
         e.alto = h;
@@ -98,7 +99,13 @@
     if (n > e.n) e.n = n;
   }
 
-  function aplicar(f, n, k) { f.forEach(function (b) { por(b, n, k); }); }
+  // as alturas de antes, todas medidas antes de mudar um botão: numa fileira esticada, o primeiro que vai para a linha de
+  // baixo cresce os outros, e o seguinte guardava a altura já crescida (a fileira ficava presa nela e perdia o ícone e a
+  // palavra à toa)
+  function aplicar(f, n, k) {
+    var hs = f.map(function (b) { return n >= 1 && !b.classList.contains("sc-quebra") ? b.offsetHeight : 0; });
+    f.forEach(function (b, i) { por(b, n, k, hs[i]); });
+  }
   function algum(f) { return f.some(corta); }
 
   // ------------------------------------------------------------------ numa linha quando cabe
