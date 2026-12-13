@@ -342,6 +342,7 @@ export const CARTAO_IC = {
   remedio: "pill", rotina: "spray-can", conta: "receipt", manutencao: "wrench", evento: "calendar", tarefa: "list-checks", lista: "list-checks",
   compras: "shopping-cart", repor: "repeat", consumivel: "package", garantia: "shield", fatura: "mail", aviso: "triangle-alert", beneficio: "gift",
   oportunidade: "trending-up", saldo: "wallet", bloco: "notebook-pen", serie: "tv", filme: "clapperboard", jogo: "gamepad-2", livro: "book-open",
+  horas: "clock-3", // 1.186.0: o Horas do mês do CorrerIA 1.117.0
 };
 
 /**

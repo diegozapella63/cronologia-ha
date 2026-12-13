@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.186.0
+
+- Na Tela cheia dentro do CorrerIA, o quadro **Horas do mês** aparece com o ícone do relógio.
+
 ## 1.185.3
 
 - Saíram as frases que só repetiam o campo: «Feita hoje, volta amanhã» no **Depois de feita**, «Feito hoje, volta em…» no **A cada** da manutenção, «Este item se repete» e «Este evento se repete» no Editar, e «Escolha quem recebe» no lembrete do placar.

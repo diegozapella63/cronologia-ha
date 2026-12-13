@@ -561,6 +561,8 @@ describe("the panel on the screen", () => {
     assert.match(h, /class="pn-card ic-frio\s*"[\s\S]*?Ar do quarto[\s\S]*?class="pn-card-g">23°[\s\S]*?class="pn-card-t">esfriando[\s\S]*?class="pn-card-p">agora 25°/);
     assert.match(h, /class="pn-card ic-ligado\s*"[\s\S]*?Ar da sala/, "without its icon: the one of the quadro");
     assert.equal(CARTAO_IC.frio, "snowflake");
+    assert.equal(CARTAO_IC.horas, "clock-3", "1.186.0: o Horas do mês do CorrerIA 1.117.0");
+    assert.equal(cleanQuadro({ titulo: "Horas do mês", ic: "horas", estilo: "proprio", vis: "numeros", linhas: [{ nome: "Horas lançadas", valor: "52,5 h" }] }).ic, "horas");
     // the lines of always, in 2 columns; a short valor is the big one in a card
     app._quadro = cleanQuadro({ titulo: "Luzes", colunas: 2, linhas: [{ nome: "Luz da sala", valor: "Sala" }, { nome: "Luz do quarto", valor: "Quarto" }] });
     h = render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
