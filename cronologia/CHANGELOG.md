@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.187.2
+
+- No celular estreito, o **Adicionar e abrir outro** e o **Adicionar** ficam com a altura dos outros botões: o nome em duas linhas justas, sem o ícone.
+
 ## 1.187.1
 
 - No **Quem fez?**, o **Todos** sozinho na linha ocupa a largura toda (também nos Pontos avulsos).
