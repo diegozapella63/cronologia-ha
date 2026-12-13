@@ -10,6 +10,8 @@
 # Os visuais (Playwright) ficam em tests/e2e/run.sh.
 set -eu
 cd "$(dirname "$0")/.."
+# No Windows o npm roda os scripts pelo cmd, que não entende o TZ=… do package.json: lá ele usa este mesmo bash.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) export npm_config_script_shell="$(cygpath -w "$BASH")" ;; esac
 case "${1:-all}" in
   all) exec npm test ;;
   unit) exec npm run test:unit ;;
