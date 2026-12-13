@@ -72,6 +72,33 @@ describe("Ler com IA › Colar mensagem", () => {
     assert.match(app.toasts ? app.toasts.join(" ") : text(app.render()), /adicionad/);
   });
 
+  it("1.188.3 (o dono: \"Já falei 200x que vale pra tudo\"): o Adicionar e abrir outro adiciona e volta para as opções, limpo, no mesmo calendário; a janela fica", async () => {
+    const app = await abrir();
+    app._ai = { ...app._ai, ready: true };
+    app._openImport("text");
+    app._setForm({ text: "Dentista sexta às 15h e a reunião da escola segunda às 19h" });
+    tocar(app, /^Encontrar eventos$/);
+    await ate(() => app._form.step === "review");
+    const cal = app._form.target;
+    const n = app._form.items.length;
+    const toasts = [];
+    app._showToast = (t) => toasts.push(t);
+    const botoes = controls(app.render()).map((c) => c.text.replace(/\s+/g, " ").trim());
+    const k = botoes.indexOf("Adicionar e abrir outro");
+    assert.ok(k >= 0 && /^Adicionar \d+ eventos?/.test(botoes[k + 1]), `o outro logo antes do Adicionar (${botoes})`);
+    const criados = [];
+    const criar = app.api.createEvent.bind(app.api);
+    app.api.createEvent = async (c, ev) => (criados.push(ev.summary), criar(c, ev));
+    await app._importAdd(true);
+    assert.equal(criados.length, n);
+    assert.equal(app._sheet, "import", "a janela fica");
+    assert.equal(app._form.step, "pick");
+    assert.equal(app._form.text, "");
+    assert.deepEqual(app._form.items, []);
+    assert.equal(app._form.target, cal, "o mesmo calendário");
+    assert.deepEqual(toasts, ["Adicionado. Pode adicionar o próximo."]);
+  });
+
   it("without text, the button waits; without an AI, it says how; nothing found or the AI failing, it says so and keeps the text", async () => {
     const app = await abrir();
     app._ai = { ...app._ai, ready: false };

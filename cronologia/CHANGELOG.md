@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.188.3
+
+- O **Adicionar e abrir outro** também nos eventos que a IA leu (da mensagem, da foto ou do que você falou): adiciona os marcados e volta para o começo da leitura, no mesmo calendário, sem fechar a janela.
+
 ## 1.188.2
 
 - No celular estreito, o **Adicionar e abrir outro** e o **Adicionar** ficam com o ícone e na altura de sempre (em 320 px, iam para três linhas).

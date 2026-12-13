@@ -2174,7 +2174,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     });
   }
 
-  async _importAdd() {
+  async _importAdd(outro = false) {
     const f = this._form;
     const items = f.items.filter((i) => i.on && (i.title || "").trim());
     const cal = this._cal(f.target);
@@ -2193,6 +2193,17 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       }
     }
     if (this._sheet === "import") this._setForm({ adding: false });
+    // 1.188.3 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro também nos eventos lidos: grava e volta
+    // para as opções, limpo, no mesmo calendário (pelo Voltar da entrada do passo, como a seta); a janela não fecha
+    if (ok && outro && this._sheet === "import" && !this._parentSheet) {
+      return this._abrirOutro(() => {
+        this._releaseImages();
+        this._importToken = 0;
+        const limpo = { step: "pick", rec: "off", text: "", images: [], items: [], provider: null, error: null, note: null, adding: false };
+        this._setForm(limpo);
+        if (this._passo && history.state && history.state.rvStep) history.go(history.state.rvOver ? -2 : -1);
+      }, f.target);
+    }
     if (ok) this._done(`${plural(ok, "evento adicionado", "eventos adicionados")} ${this._emCal(cal, 20)}`, f.target, first);
   }
 
@@ -4666,6 +4677,9 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
             </div>`
           : nothing}
         <div class="sheet-actions">
+          ${this._parentSheet
+            ? nothing
+            : html`<button class="btn outline outro" ?disabled=${!chosen || f.adding} @click=${() => this._importAdd(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
           <button class="btn primary" ?disabled=${!chosen || f.adding} @click=${() => this._importAdd()}>
             ${icon("plus")}${f.adding ? "Adicionando…" : chosen ? `Adicionar ${plural(chosen, "evento", "eventos")}${target && writable.length <= 1 ? ` em ${clip(target.name, 16)}` : ""}` : "Nenhum evento marcado"}
           </button>
