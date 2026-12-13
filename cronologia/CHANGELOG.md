@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.187.0
+
+- No **Adicionar** (o evento, o remédio, a conta, a rotina, a manutenção e a tarefa), o **Adicionar e abrir outro**, com contorno, ao lado do **Adicionar**: adiciona e deixa a janela aberta, limpa, para o próximo: o mesmo calendário e o mesmo dia, o mesmo tipo, a mesma lista.
+
 ## 1.186.0
 
 - Na Tela cheia dentro do CorrerIA, o quadro **Horas do mês** aparece com o ícone do relógio.

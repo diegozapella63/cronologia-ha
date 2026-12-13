@@ -522,6 +522,25 @@ describe("tasks: Adicionar › Tarefa", () => {
     assert.match(text(new App({ form: { title: "a", list: "" } })._renderTodoForm()), /Essa lista não aceita prazo\./, "no list chosen");
   });
 
+  it("1.187.0: Adicionar e abrir outro: a tarefa criada e a janela de novo, limpa, no mesmo dia (a lista é a última)", async () => {
+    const api = fakeApi({ addTodo: () => ({}) });
+    const a = new App({ todos, api, form: { title: "Varrer a varanda", list: "todo.casa", date: "2026-11-10", noDue: false } });
+    a._sheet = "form";
+    const abertos = [];
+    a._openTodoForm = (o) => abertos.push(o);
+    a._abrirOutro = (abrir) => abrir();
+    await a._saveTodoForm(true);
+    assert.equal(api.calls[0][0], "addTodo");
+    assert.deepEqual([a._sheet, abertos.length, abertos[0].date.getFullYear(), abertos[0].date.getMonth(), abertos[0].date.getDate()], ["form", 1, 2026, 10, 10]);
+    assert.deepEqual(a.toasts, [], "o aviso é o do _abrirOutro");
+    const sem = new App({ todos, api: fakeApi({ addTodo: () => ({}) }), form: { title: "Sem dia", list: "todo.casa", date: "" } });
+    sem._sheet = "form";
+    sem._openTodoForm = (o) => abertos.push(o);
+    sem._abrirOutro = (abrir) => abrir();
+    await sem._saveTodoForm(true);
+    assert.equal(abertos[1].date, null);
+  });
+
   it("creating: with the deadline and the time the list takes, the room or the equipment; the list is remembered", async () => {
     const kept = store();
     const api = fakeApi({ addTodo: () => ({}) });

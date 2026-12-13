@@ -1481,11 +1481,11 @@ export const ModelsMixin = (Base) =>
       });
     }
 
-    async _saveKindForm() {
+    async _saveKindForm(outro = false) {
       const f = this._form;
       // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
       if (f.saving) return;
-      if (f.kind === "tarefa") return this._saveTodoForm();
+      if (f.kind === "tarefa") return this._saveTodoForm(outro);
       if (f.kind === "conta" && f.dest === "gerencia" && f.mode === "add") {
         const valor = parseMoney(f.value);
         if (!(f.title || "").trim()) { this._showToast("Dê um nome à conta"); return this._recusar("title"); }
@@ -1493,6 +1493,7 @@ export const ModelsMixin = (Base) =>
         this._setForm({ saving: true });
         try {
           await this.api.newBill({ descricao: f.title.trim(), valor, vencimento: f.date, repete: f.repeat, categoria: f.categoria || "" });
+          if (outro) return this._abrirOutro(() => this._openKindForm({ kind: "conta" }));
           this._haptic("success");
           this._closeSheet();
           this._showToast("Conta criada no GerencIA");
@@ -1547,7 +1548,16 @@ export const ModelsMixin = (Base) =>
             await this.api.createEvent(f.cal, e);
             criados.push(chave(e));
           }
-          this._done(evs.length > 1 ? `${label} criad${o}: ${evs.length} horários ${emCal(this, cal, 20)}` : `${label} criad${o} ${emCal(this, cal)}`, f.cal, ev.start);
+          // 1.187.0: o Adicionar e abrir outro: o mesmo tipo, no mesmo calendário
+          if (outro) {
+            this._abrirOutro(() => {
+              this._openKindForm({ kind: f.kind });
+              if (this._form && this._cal(f.cal)) {
+                this._form = { ...this._form, cal: f.cal };
+                this._guardaAbriu();
+              }
+            }, f.cal);
+          } else this._done(evs.length > 1 ? `${label} criad${o}: ${evs.length} horários ${emCal(this, cal, 20)}` : `${label} criad${o} ${emCal(this, cal)}`, f.cal, ev.start);
         } else if (f.cal !== f.origCal) {
           await this.api.createEvent(f.cal, ev);
           // a revisão: criado no novo e o antigo não saiu: fecha (o Salvar de novo criaria outro) e diz
@@ -1786,6 +1796,7 @@ export const ModelsMixin = (Base) =>
         </label>
         ${body}
         <div class="sheet-actions">
+          ${f.mode === "add" && !this._janela ? html`<button class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveKindForm(true)}>${icon("plus")}Adicionar e abrir outro</button>` : nothing}
           <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveKindForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? (toGerencia ? "Adicionar no GerencIA" : "Adicionar") : "Salvar"}</button>
         </div>`;
     }

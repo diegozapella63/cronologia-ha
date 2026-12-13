@@ -1687,11 +1687,12 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     return ev;
   }
 
-  async _saveForm() {
+  /** outro (1.187.0): o Adicionar e abrir outro, que adiciona e deixa a janela aberta, limpa (o _abrirOutro). */
+  async _saveForm(outro = false) {
     const f = this._form;
     // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
     if (f.saving) return;
-    if (f.kind) return this._saveKindForm();
+    if (f.kind) return this._saveKindForm(outro);
     let ev;
     try {
       ev = this._eventFromForm(f);
@@ -1711,7 +1712,8 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     try {
       if (f.mode === "add") {
         await this.api.createEvent(f.cal, ev);
-        this._done(`Evento criado ${this._emCal(cal)}`, f.cal, ev.start);
+        if (outro) this._abrirOutro(() => this._openForm({ date: fromYmd(f.date), cal: f.cal }), f.cal);
+        else this._done(`Evento criado ${this._emCal(cal)}`, f.cal, ev.start);
       } else if (f.cal !== f.origCal) {
         // Home Assistant has no "move": create in the new calendar, then remove the old one.
         await this.api.createEvent(f.cal, ev);
@@ -1752,6 +1754,22 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
   _canEdit(calId) {
     const c = this._cal(calId);
     return !!c && (c.canUpdate || (c.canCreate && c.canDelete));
+  }
+
+  /** 1.187.0 (o dono, com o Adicionar e abrir outro do GerencIA: "Esse adicionar e abrir outro é muito legal, faz para todos os
+   *  apps"): depois de adicionar, a mesma janela aberta de novo, limpa (abrir: o _openForm, o _openKindForm ou o
+   *  _openTodoForm, com o que se repete de um para o outro). A janela não fecha: o _openSheet com ela aberta não põe outra
+   *  entrada no histórico, e o Voltar continua certo. Na janela aberta por outro app (o Adicionar do CorrerIA), o botão
+   *  não aparece: ela fecha ao salvar. */
+  _abrirOutro(abrir, calId) {
+    this._haptic("success");
+    if (calId) this._store.refresh(calId);
+    abrir();
+    this.updateComplete.then(() => {
+      const sh = this.renderRoot && this.renderRoot.querySelector(".sheet");
+      if (sh) sh.scrollTop = 0;
+    });
+    this._showToast("Adicionado. Pode adicionar o próximo.");
   }
 
   _done(text, calId, start) {
@@ -4516,6 +4534,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
             </div>`
         : nothing}
       <div class="sheet-actions">
+        ${f.mode === "add" && !this._janela ? html`<button class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveForm(true)}>${icon("plus")}Adicionar e abrir outro</button>` : nothing}
         <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? "Adicionar" : "Salvar"}</button>
       </div>
     `;
