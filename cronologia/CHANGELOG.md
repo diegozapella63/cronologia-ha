@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.194.0
+
+- **Gráficos** e **Relatório** com os gráficos que dizem se a casa vai bem ou mal, cada um com uma frase em cima:
+  - **Quem faz o quê**: as rotinas e manutenções feitas por pessoa, e ao longo do período. Avisa quando a casa está pesando para alguém.
+  - **Doses de remédio**: um calendário com um quadrado por dia, verde com tudo no horário, laranja com atraso e vermelho com dose esquecida.
+  - **Feito × esperado por mês**: os 12 últimos meses, das rotinas e manutenções e dos remédios.
+  - **Pontos por pessoa** (com o placar ligado): quem está na frente, ou quem ficou negativo.
+- Saíram **Por calendário**, **Por dia da semana** e **Por período do dia**, que só contavam.
+- Para esses gráficos, o app passa a guardar um histórico: cada dia (na primeira vez, os 90 dias de antes) e o total de cada mês. Com pouco histórico, o gráfico avisa que ainda está juntando dados.
+- O PDF do Relatório sai com os mesmos gráficos.
+- O CorrerIA ganha a ferramenta de indicadores, para fazer análises da agenda quando você pedir.
+
 ## 1.193.0
 
 - **Anexos** nas contas (boleto, fatura e comprovante), nas manutenções (nota, laudo, garantia e manual) e nos remédios (receita e bula): na janela do item e no **Adicionar** e **Editar**, com **Escolher arquivo** e **Tirar foto**. PDF, JPG, PNG ou WebP, até 15 MB, até 6 por item. Cada arquivo tem **Baixar** e **Apagar** (pergunta antes). Apagar o item leva os anexos junto.

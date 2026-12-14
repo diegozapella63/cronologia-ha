@@ -75,6 +75,7 @@ describe("CorrerIA: the switch, the file and the key", () => {
       "trazer_tarefas",
       "fazer_backup",
       "anexos",
+      "indicadores",
       "feriados",
       "agora",
       "rotinas_esquecidas"]);

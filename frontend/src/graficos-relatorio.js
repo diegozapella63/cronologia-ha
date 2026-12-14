@@ -286,6 +286,114 @@ export const graficosRelatorioStyles = css`
     color: var(--rv-muted);
     text-transform: uppercase;
   }
+  /* 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): a frase de cada gráfico (bom, ruim ou neutro), as
+     colunas do tempo empilhadas por pessoa, o calendário das doses (as semanas em colunas, de domingo a sábado) e os meses
+     com as duas barras (rotinas e manutenções; remédios) */
+  .g-frase {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 2px 0 12px;
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+  .g-frase .i {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--rv-muted);
+  }
+  .g-frase.bom .i {
+    color: #2e9d6f;
+  }
+  .g-frase.ruim .i {
+    color: #e5484d;
+  }
+  .g-cols.g-tempo,
+  .g-cols.g-meses {
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 4px;
+  }
+  .g-tempo .g-col span,
+  .g-meses .g-col span {
+    font-size: 11px;
+    text-transform: none;
+    white-space: nowrap;
+  }
+  .g-tempo .g-col b,
+  .g-meses .g-col b {
+    font-size: 12px;
+  }
+  .g-col-track.pilha {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .g-col-track.pilha .g-col-bar {
+    border-radius: 0;
+    flex: none;
+  }
+  .g-col-track.duas {
+    gap: 2px;
+  }
+  .g-col-track.duas .g-col-bar {
+    width: 50%;
+  }
+  .g-col-bar.rem,
+  .g-legenda i.rem {
+    background: #4ed3a6;
+  }
+  .g-dosecal {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, auto);
+    grid-template-columns: repeat(var(--sem), minmax(0, 26px));
+    gap: 3px;
+    margin: 4px 0 10px;
+  }
+  .g-dosecal i,
+  .g-legenda i {
+    display: block;
+    aspect-ratio: 1;
+    border-radius: 3px;
+    background: var(--rv-surface-2);
+  }
+  .g-dosecal i.fora {
+    visibility: hidden;
+  }
+  .g-dosecal i.sem {
+    opacity: 0.35;
+  }
+  .g-dosecal i.ok,
+  .g-legenda i.ok {
+    background: #4ed3a6;
+  }
+  .g-dosecal i.atraso,
+  .g-legenda i.atraso {
+    background: #ffa23e;
+  }
+  .g-dosecal i.esquecida,
+  .g-legenda i.esquecida {
+    background: #ff5a4f;
+  }
+  .g-legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 12.5px;
+    color: var(--rv-muted);
+  }
+  .g-legenda span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .g-legenda i {
+    width: 10px;
+  }
+  .g-legenda i.rot {
+    background: var(--rv-accent);
+  }
   .g-empty {
     margin: 4px 0 6px;
     color: var(--rv-muted);
@@ -514,7 +622,9 @@ const REL_PERIODOS = [
 ];
 
 const TIPO_IC = { evento: "calendar-days", rotina: "repeat", manutencao: "wrench", remedio: "pill", conta: "receipt" };
-const PER_IC = { manha: "sunrise", tarde: "sun", noite: "moon", dia: "calendar-days" };
+const SINAL_IC = { bom: "circle-check", ruim: "triangle-alert", neutro: "info" };
+const PESSOA_CORES = ["var(--rv-accent)", "#4ED3A6", "#FFA23E", "#9B8CFF", "#FF5A4F", "#62B5FF"];
+const curtoBR = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
 const share = (n, of) => (n && of ? Math.max(1, Math.round((n / of) * 100)) : 0);
 
@@ -534,6 +644,87 @@ function gRow(icon, { name, sub = "", n, max, pct = null, tile = "", color = "va
     <span class="g-bar"><i style="width:${share(n, max)}%"></i></span>
     ${pct != null ? html`<span class="g-pct">${pct}%</span>` : nothing}
   </div>`;
+}
+
+/** 1.194.0: a frase de cada gráfico, que diz se a notícia é boa ou ruim. */
+function gFrase(icon, x) {
+  if (!x || !x.frase) return nothing;
+  return html`<p class="g-frase ${x.sinal || "neutro"}">${icon(SINAL_IC[x.sinal] || "info")}<span>${x.frase}</span></p>`;
+}
+
+/** 1.194.0: Quem faz o quê: cada pessoa (as rotinas e as manutenções) e, embaixo, o período em colunas, por pessoa. */
+function gQuemFaz(icon, q) {
+  if (q.ainda || !q.pessoas.length) return gFrase(icon, q);
+  const cor = new Map(q.pessoas.map((p, i) => [p.nome, PESSOA_CORES[i % PESSOA_CORES.length]]));
+  const max = Math.max(1, ...q.pessoas.map((p) => p.total));
+  const somaDe = (b) => Object.values(b.valores).reduce((s, n) => s + n, 0);
+  const maxCol = Math.max(1, ...q.serie.map(somaDe));
+  const sub = (p) => [p.rotinas ? plural(p.rotinas, "rotina", "rotinas") : "", p.manutencoes ? plural(p.manutencoes, "manutenção", "manutenções") : ""].filter(Boolean).join(" · ");
+  return html`${gFrase(icon, q)}
+    ${q.pessoas.map((p) => gRow(icon, { name: p.nome, sub: sub(p), n: p.total, max, pct: p.pct, color: cor.get(p.nome) }))}
+    ${q.serie.length > 1
+      ? html`<div class="g-cols g-tempo" style="--n:${q.serie.length}" role="img" aria-label="Feitos ao longo do período: ${q.serie.map((b) => `${b.rotulo} ${somaDe(b)}`).join(", ")}">
+          ${q.serie.map(
+            (b) => html`<div class="g-col">
+              <b>${somaDe(b) || ""}</b>
+              <div class="g-col-track pilha">
+                ${q.pessoas.map((p) => (b.valores[p.nome] ? html`<span class="g-col-bar" style="height:${(b.valores[p.nome] / maxCol) * 100}%;background:${cor.get(p.nome)}" title="${p.nome}: ${b.valores[p.nome]}"></span>` : nothing))}
+              </div>
+              <span>${b.rotulo}</span>
+            </div>`,
+          )}
+        </div>`
+      : nothing}`;
+}
+
+/** 1.194.0: o calendário das doses: cada dia um quadrado (no horário, com atraso, esquecida), as semanas em colunas. */
+function gDoses(icon, d) {
+  if (d.ainda || !d.total) return gFrase(icon, d);
+  const vazios = new Date(`${d.dias[0].dia}T12:00:00`).getDay();
+  const cel = [...Array(vazios).fill(null), ...d.dias];
+  const estado = (c) => (c.sem ? "sem" : c.p ? "esquecida" : c.a ? "atraso" : c.t ? "ok" : "nada");
+  const titulo = (c) => (c.sem ? `${curtoBR(c.dia)}: sem registro` : `${curtoBR(c.dia)}: ${c.t} no horário, ${c.a} com atraso, ${c.p} ${c.p === 1 ? "esquecida" : "esquecidas"}`);
+  return html`${gFrase(icon, d)}
+    <div class="g-dosecal" style="--sem:${Math.ceil(cel.length / 7)}" role="img" aria-label="Doses: ${d.t} no horário, ${d.a} com atraso, ${d.p} ${d.p === 1 ? "esquecida" : "esquecidas"}">
+      ${cel.map((c) => (c ? html`<i class=${estado(c)} title=${titulo(c)}></i>` : html`<i class="fora"></i>`))}
+    </div>
+    <div class="g-legenda"><span><i class="ok"></i>No horário</span><span><i class="atraso"></i>Com atraso</span><span><i class="esquecida"></i>Esquecida</span></div>`;
+}
+
+/** 1.194.0: feito × esperado de cada mês (os 12 últimos): as rotinas e manutenções e, ao lado, os remédios tomados. */
+function gMensal(icon, m) {
+  if (m.ainda) return gFrase(icon, m);
+  const pc = (v) => (v == null ? "—" : `${v}%`);
+  return html`${gFrase(icon, m)}
+    <div class="g-cols g-meses" style="--n:${m.meses.length}" role="img" aria-label="Feito × esperado: ${m.meses.map((x) => `${x.rotulo} ${pc(x.pct)}`).join(", ")}">
+      ${m.meses.map(
+        (x) => html`<div class="g-col">
+          <b>${pc(x.pct)}</b>
+          <div class="g-col-track duas"><span class="g-col-bar" style="height:${x.pct || 0}%" title="Rotinas e manutenções: ${pc(x.pct)}"></span><span class="g-col-bar rem" style="height:${x.dosesPct || 0}%" title="Remédios: ${pc(x.dosesPct)}"></span></div>
+          <span>${x.rotulo}</span>
+        </div>`,
+      )}
+    </div>
+    <div class="g-legenda"><span><i class="rot"></i>Rotinas e manutenções</span><span><i class="rem"></i>Remédios tomados</span></div>`;
+}
+
+/** 1.194.0: os três gráficos do histórico, iguais nos Gráficos e no Relatório (id: cg- ou cr-). */
+function gHistorico(host, icon, st, pre) {
+  if (!st.quemFaz) return nothing;
+  return html`<div class="panel g-panel" id="${pre}-quem">
+      ${host._secHead("users", "Quem faz o quê", "As rotinas e manutenções marcadas como feitas, por pessoa.")}
+      ${gQuemFaz(icon, st.quemFaz)}
+    </div>
+    ${st.doses.total || st.doses.ainda
+      ? html`<div class="panel g-panel" id="${pre}-doses">
+          ${host._secHead("pill", "Doses de remédio", "Cada dia, até ontem: no horário, com atraso ou esquecida.")}
+          ${gDoses(icon, st.doses)}
+        </div>`
+      : nothing}
+    <div class="panel g-panel" id="${pre}-mensal">
+      ${host._secHead("chart-column", "Feito × esperado por mês", "Os 12 últimos meses.")}
+      ${gMensal(icon, st.mensal)}
+    </div>`;
 }
 
 export function renderCronologiaGraficos(host, icon) {
@@ -572,13 +763,8 @@ export function renderCronologiaGraficos(host, icon) {
       </div>`;
   } else {
     const r = st.resumo;
-    const maxSem = Math.max(1, ...st.porDiaSemana.map((d) => d.total));
     const maxTipo = Math.max(1, ...st.porTipo.map((t) => t.total));
     const totTipo = st.porTipo.reduce((s, t) => s + t.total, 0);
-    const maxCal = Math.max(1, ...st.porCal.map((c) => c.total));
-    const totCal = st.porCal.reduce((s, c) => s + c.total, 0);
-    const maxPer = Math.max(1, ...st.porPeriodo.map((p) => p.total));
-    const totPer = st.porPeriodo.reduce((s, p) => s + p.total, 0);
     const maxCom = Math.max(1, ...st.porComodo.map((c) => c.total));
     const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
 
@@ -593,6 +779,16 @@ export function renderCronologiaGraficos(host, icon) {
         </div>
       </div>
 
+      ${gHistorico(host, icon, st, "cg")}
+
+      ${st.pontos.length
+        ? html`<div class="panel g-panel" id="cg-pontos">
+            ${host._secHead("trophy", "Pontos por pessoa", `${r.pontosTotal} pontos no período.`)}
+            ${gFrase(icon, st.pontosFrase)}
+            ${st.pontos.map((p) => gRow(icon, { name: p.nome, n: p.pontos, max: maxPts, tile: "trophy", color: "var(--rv-accent)" }))}
+          </div>`
+        : nothing}
+
       <div class="panel g-panel" id="cg-tipo">
         ${host._secHead("layers", "Por tipo", "Compromissos, rotinas, manutenções e remédios.")}
         ${st.porTipo.length
@@ -601,46 +797,10 @@ export function renderCronologiaGraficos(host, icon) {
           : html`<p class="g-empty">Nada registrado nesse período.</p>`}
       </div>
 
-      <div class="panel g-panel" id="cg-cal">
-        ${host._secHead("users", "Por calendário", "Distribuição entre pessoas e calendários.")}
-        ${st.porCal.length
-          ? html`${gSplit("Por calendário", st.porCal.map((c) => ({ name: c.nome, n: c.total, color: c.cor })))}
-              ${st.porCal.map((c) => gRow(icon, { name: c.nome, n: c.total, max: maxCal, pct: share(c.total, totCal), tile: "calendar-days", color: c.cor }))}`
-          : html`<p class="g-empty">Nenhum calendário com ocorrências.</p>`}
-      </div>
-
-      <div class="panel g-panel" id="cg-semana">
-        ${host._secHead("calendar-days", "Por dia da semana", "Quais dias concentram mais compromissos e rotinas.")}
-        <div class="g-cols" role="img" aria-label="Distribuição por dia da semana">
-          ${st.porDiaSemana.map(
-            (d) => html`<div class="g-col">
-              <b>${d.total || ""}</b>
-              <div class="g-col-track"><span class="g-col-bar" style=${`height:${d.total ? Math.max(8, Math.round((d.total / maxSem) * 100)) : 0}%`}></span></div>
-              <span>${d.label}</span>
-            </div>`,
-          )}
-        </div>
-      </div>
-
-      <div class="panel g-panel" id="cg-periodo">
-        ${host._secHead("clock", "Por período do dia", "Manhã, tarde, noite e dia inteiro.")}
-        ${st.porPeriodo.length
-          ? html`${gSplit("Por período", st.porPeriodo.map((p) => ({ name: p.label, n: p.total, color: "var(--rv-accent)" })))}
-              ${st.porPeriodo.map((p) => gRow(icon, { name: p.label, n: p.total, max: maxPer, pct: share(p.total, totPer), tile: PER_IC[p.id] || "clock", color: "var(--rv-accent)" }))}`
-          : html`<p class="g-empty">Sem horários nesse período.</p>`}
-      </div>
-
       ${st.remedios.length
         ? html`<div class="panel g-panel" id="cg-remedios">
             ${host._secHead("pill", "Remédios", "Doses tomadas sobre as previstas no período.")}
             ${st.remedios.map((m) => gRow(icon, { name: m.nome, sub: m.quem || m.dose, n: `${m.tomadas}/${m.previstas}`, max: m.previstas, pct: m.pct, tile: "pill", color: m.pct >= 80 ? "#4ED3A6" : "#FF5A4F" }))}
-          </div>`
-        : nothing}
-
-      ${st.pontos.length
-        ? html`<div class="panel g-panel" id="cg-pontos">
-            ${host._secHead("trophy", "Pontos e recompensas", `${r.pontosTotal} pontos no período.`)}
-            ${st.pontos.map((p) => gRow(icon, { name: p.nome, n: p.pontos, max: maxPts, tile: "trophy", color: "var(--rv-accent)" }))}
           </div>`
         : nothing}
 
@@ -733,8 +893,7 @@ export function renderCronologiaRelatorio(host, icon) {
     const r = st.resumo;
     const maxTipo = Math.max(1, ...st.porTipo.map((t) => t.total));
     const totTipo = st.porTipo.reduce((s, t) => s + t.total, 0);
-    const maxCal = Math.max(1, ...st.porCal.map((c) => c.total));
-    const totCal = st.porCal.reduce((s, c) => s + c.total, 0);
+    const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
     const calNome = f.cal ? (cals.find((c) => c.id === f.cal) || {}).name || "" : "";
     const meta = [st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`, calNome, plural(r.total, "registro", "registros"), quandoAgora(new Date(host._now || Date.now()))].filter(Boolean);
     const pctKpi = (pct, de) => (de ? `${pct}%` : "—");
@@ -761,19 +920,21 @@ export function renderCronologiaRelatorio(host, icon) {
       </div>
 
       <div class="rep-grade${lendo}">
+        ${gHistorico(host, icon, st, "cr")}
+
+        ${st.pontos.length
+          ? html`<div class="panel g-panel" id="cr-pontos">
+              ${host._secHead("trophy", "Pontos por pessoa", `${r.pontosTotal} pontos no período.`)}
+              ${gFrase(icon, st.pontosFrase)}
+              ${st.pontos.map((p) => gRow(icon, { name: p.nome, n: p.pontos, max: maxPts, tile: "trophy", color: "var(--rv-accent)" }))}
+            </div>`
+          : nothing}
+
         ${st.porTipo.length
           ? html`<div class="panel g-panel" id="cr-tipos">
               ${host._secHead("layers", "Por tipo")}
               ${gSplit("Por tipo", st.porTipo.map((t) => ({ name: t.label, n: t.total, color: t.color })))}
               ${st.porTipo.map((t) => gRow(icon, { name: t.label, n: t.total, max: maxTipo, pct: share(t.total, totTipo), tile: TIPO_IC[t.id] || "calendar-days", color: t.color }))}
-            </div>`
-          : nothing}
-
-        ${st.porCal.length > 1
-          ? html`<div class="panel g-panel" id="cr-cals">
-              ${host._secHead("users", "Por calendário")}
-              ${gSplit("Por calendário", st.porCal.map((c) => ({ name: c.nome, n: c.total, color: c.cor })))}
-              ${st.porCal.map((c) => gRow(icon, { name: c.nome, n: c.total, max: maxCal, pct: share(c.total, totCal), tile: "calendar-days", color: c.cor }))}
             </div>`
           : nothing}
 
@@ -819,14 +980,6 @@ export function renderCronologiaRelatorio(host, icon) {
             </div>`
           : nothing}
 
-        ${st.pontos.length
-          ? html`<div class="panel" id="cr-pontos">
-              ${host._secHead("trophy", "Pontos e recompensas")}
-              <ul class="rep-list">
-                ${st.pontos.map((p) => html`<li><span class="rep-main"><b>${p.nome}</b></span><span class="rep-right">${p.pontos} pts</span></li>`)}
-              </ul>
-            </div>`
-          : nothing}
       </div>
 
       <footer class="rep-marca${lendo}">

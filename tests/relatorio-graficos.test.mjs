@@ -249,9 +249,10 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   const vazio = {
     periodo: { startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
     resumo: { total: 0, mediaDia: 0, eventos: 0, rotinasTotal: 0, rotinasFeitas: 0, rotinasPct: 0, remediosTotal: 0, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
-    porTipo: [], porCal: [], porDiaSemana: [{ label: "Seg", total: 0 }], porPeriodo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
+    porTipo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
   };
   assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: vazio }), ic)).html, /Nada registrado/);
+  assert.doesNotMatch(render(renderCronologiaGraficos(makeHost({ _grafData: vazio }), ic)).html, /Quem faz o quê/, "um servidor de antes: sem os do histórico");
   assert.match(render(renderCronologiaRelatorio(makeHost({ _relData: vazio }), ic)).html, /Correr<i>IA<\/i> Code/);
 
   // dados completos com 2+ itens por grupo para exercitar gSplit, gRow e listas
@@ -260,21 +261,54 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     periodo: { startBr: "01/12/2026", endBr: "31/12/2026", dias: 31 },
     resumo: { total: 12, mediaDia: 0.4, eventos: 4, rotinasTotal: 4, rotinasFeitas: 3, rotinasPct: 75, remediosTotal: 4, remediosTomados: 4, remediosPct: 100, pontosTotal: 30 },
     porTipo: [{ id: "evento", label: "Compromissos", total: 4, color: "#62B5FF" }, { id: "rotina", label: "Rotinas", total: 8, color: "#4ED3A6" }],
-    porCal: [{ nome: "Casa", total: 7, cor: "#62B5FF" }, { nome: "Ana", total: 5, cor: "#FF5A4F" }],
-    porDiaSemana: [{ label: "Seg", total: 6 }, { label: "Ter", total: 0 }],
-    porPeriodo: [{ id: "manha", label: "Manhã", total: 6 }, { id: "noite", label: "Noite", total: 6 }],
     remedios: [{ nome: "Vitamina D", quem: "Ana", dose: "1 gota", horarios: ["08:00"], tomadas: 4, previstas: 4, pct: 100 }, { nome: "Ferro", quem: "", dose: "1 comp", horarios: ["20:00"], tomadas: 1, previstas: 4, pct: 25 }],
     rotinas: [{ nome: "Lavar", tipo: "rotina", quem: "Beto", comodos: ["Varanda"], feitas: 2, previstas: 2, pct: 100 }, { nome: "Filtro", tipo: "manutencao", quem: "", comodos: [], feitas: 1, previstas: 2, pct: 50 }],
     compromissos: [{ nome: "Dentista", calendario: "Casa", local: "Centro", quando: "07/12 · 15:00", realizados: 1, total: 1, pct: 100 }],
     compromissosTotal: 1,
     pontos: [{ nome: "Ana", pontos: 20 }, { nome: "Beto", pontos: 10 }],
+    pontosFrase: { frase: "Ana está na frente, com 20 pontos; Beto tem 10.", sinal: "neutro" },
     porComodo: [{ nome: "Varanda", total: 3 }],
+    // 1.194.0: os do histórico
+    quemFaz: {
+      pessoas: [{ nome: "Ana", rotinas: 6, manutencoes: 1, total: 7, pct: 64 }, { nome: "Beto", rotinas: 4, manutencoes: 0, total: 4, pct: 36 }, { nome: "Todos", rotinas: 0, manutencoes: 2, total: 2, pct: null }],
+      serie: [{ rotulo: "1/12", valores: { Ana: 3, Beto: 1 } }, { rotulo: "8/12", valores: { Ana: 4, Beto: 3, Todos: 2 } }, { rotulo: "15/12", valores: {} }],
+      frase: "Bem dividido: Ana fez 64% e Beto, 36%.",
+      sinal: "bom",
+      ainda: false,
+    },
+    doses: {
+      dias: [{ dia: "2026-12-01", t: 2, a: 0, p: 0 }, { dia: "2026-12-02", t: 1, a: 1, p: 0 }, { dia: "2026-12-03", t: 1, a: 0, p: 1 }, { dia: "2026-12-04", t: 0, a: 0, p: 0 }, { dia: "2026-12-05", t: 0, a: 0, p: 0, sem: true }],
+      t: 4, a: 1, p: 1, total: 6, media: 50, frase: "1 dose esquecida e 1 atrasada de 6: veja os remédios abaixo.", sinal: "ruim", ainda: false,
+    },
+    mensal: { meses: [{ mes: "2026-11", rotulo: "nov", pct: 80, dosesPct: 95 }, { mes: "2026-12", rotulo: "dez", pct: null, dosesPct: null }], frase: "Novembro: 80% do esperado, melhor que outubro (70%).", sinal: "bom", ainda: false },
   };
   const hGraf = makeHost({ _grafData: cheio, _desk: true, _grafFiltro: { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-31", cal: "calendar.casa" } });
   const rGraf = render(renderCronologiaGraficos(hGraf, ic));
   assert.match(rGraf.html, /Por tipo/);
   assert.match(rGraf.html, /Por cômodo/);
-  assert.match(rGraf.html, /Pontos e recompensas/);
+  assert.match(rGraf.html, /trophy:Pontos por pessoa:30 pontos no período\./);
+  // 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): sem os que só contavam; os do histórico, cada um com a frase
+  assert.doesNotMatch(rGraf.html, /Por calendário|Por dia da semana|Por período/);
+  const ids = [...rGraf.html.matchAll(/id="(cg-[a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ["cg-filtros", "cg-resumo", "cg-quem", "cg-doses", "cg-mensal", "cg-pontos", "cg-tipo", "cg-remedios", "cg-comodos"]);
+  assert.match(rGraf.html, /<p class="g-frase bom"><i data-ic="circle-check"><\/i><span>Bem dividido: Ana fez 64% e Beto, 36%\.<\/span>/);
+  assert.match(rGraf.html, /<p class="g-frase ruim"><i data-ic="triangle-alert"><\/i><span>1 dose esquecida/);
+  assert.match(rGraf.html, /<p class="g-frase neutro"><i data-ic="info"><\/i><span>Ana está na frente/);
+  assert.match(rGraf.html, /<b>Ana<\/b><small>6 rotinas · 1 manutenção<\/small>/);
+  assert.match(rGraf.html, /aria-label="Feitos ao longo do período: 1\/12 4, 8\/12 9, 15\/12 0"/);
+  assert.match(rGraf.html, /title="Todos: 2"/);
+  // o calendário: começa na terça (1/12/2026), dois quadrados fora antes
+  assert.equal((rGraf.html.match(/<i class="fora"><\/i>/g) || []).length, 2);
+  assert.match(rGraf.html, /<i class="ok" title="01\/12: 2 no horário, 0 com atraso, 0 esquecidas"><\/i>\s*<i class="atraso"[^>]*><\/i>\s*<i class="esquecida" title="03\/12: 1 no horário, 0 com atraso, 1 esquecida"><\/i>\s*<i class="nada"[^>]*><\/i>\s*<i class="sem" title="05\/12: sem registro"><\/i>/);
+  assert.match(rGraf.html, /aria-label="Feito × esperado: nov 80%, dez —"/);
+  assert.match(rGraf.html, /style="height:95%" title="Remédios: 95%"/);
+  // ainda juntando: só a frase
+  const juntando = { frase: "Ainda juntando dados: o gráfico aparece com 2 semanas de histórico (3 dias até agora).", sinal: "neutro", ainda: true };
+  const cedo = render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, quemFaz: { ...juntando, pessoas: [], serie: [] }, doses: { ...juntando, dias: [], total: 0 }, mensal: { ...juntando, meses: [] } } }), ic)).html;
+  assert.equal((cedo.match(/Ainda juntando dados/g) || []).length, 3);
+  assert.doesNotMatch(cedo, /g-dosecal|g-meses|g-tempo/);
+  const semDoses = render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, doses: { ...cheio.doses, total: 0, ainda: false } } }), ic)).html;
+  assert.doesNotMatch(semDoses, /id="cg-doses"/, "sem remédio no período: sem o calendário");
   for (const fn of rGraf.fns) fn({ target: { value: "calendar.ana" } });
   assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: null }), ic)).html, /Carregando|Gráficos/);
 
@@ -301,6 +335,12 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rRel.html, /btn primary rep-pdf"/);
   // o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria que ficou top"
   assert.match(rRel.html, /<div class="panel rep-tools">/, "num cartão");
+  // 1.194.0: o Relatório com os mesmos gráficos dos Gráficos, e sem o Por calendário
+  const idsRel = [...rRel.html.matchAll(/id="(cr-[a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(idsRel, ["cr-resumo", "cr-quem", "cr-doses", "cr-mensal", "cr-pontos", "cr-tipos", "cr-eventos", "cr-rotinas", "cr-remedios"]);
+  assert.match(rRel.html, /Bem dividido: Ana fez 64%/);
+  assert.match(rRel.html, /trophy:Pontos por pessoa:30 pontos no período\./);
+  assert.doesNotMatch(rRel.html, /Por calendário/);
   for (const fn of rRel.fns) fn({ target: { value: "7d", checked: false } });
   const hRel2 = makeHost({
     _relData: { ...cheio, periodoLabel: "", compromissosTotal: 150, resumo: { ...cheio.resumo, rotinasTotal: 0, remediosTotal: 0 } },

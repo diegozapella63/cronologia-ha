@@ -49,6 +49,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Eventos de mensagem ou foto**: cole o convite do WhatsApp, escolha um print ou fotografe um cartão de consulta; a IA configurada no Home Assistant (Claude, OpenAI, Gemini ou Ollama) encontra data, horário e local, e você revisa. **Usar IA** desligado tira tudo o que usa IA.
 - **Criar, editar e apagar** nos calendários que permitem, com **repetição** (só este ou este e os próximos) e **Desfazer**.
 - **Anexos** nas contas (boleto, fatura, comprovante), nas manutenções (nota, laudo, garantia, manual) e nos remédios (receita, bula): PDF ou foto, com **Baixar**, **Ler com a IA** (só sugestões, que você confere) e **Mandar ao Gemini Notebook** pelo CorrerIA.
+- **Gráficos e Relatório** (com PDF) que dizem se a casa vai bem ou mal: quem faz o quê, as doses de remédio no horário, atrasadas e esquecidas, o feito × esperado de cada mês e, com o placar, os pontos por pessoa.
 - **Arquivos .ics**: importar convites e exportar os calendários.
 - **Sensores** de remédios, rotinas, manutenção, férias e do próximo compromisso (para avisar antes), e o evento `cronologia_feito` para automações e etiquetas NFC.
 - **Dados**: exportar em ZIP, CSV ou JSON, backup em `share/cronologia`, importar, versões anteriores automáticas e começar do zero (apaga também os eventos dos calendários ligados aqui, com uma cópia para voltar).

@@ -23,6 +23,7 @@ import { AiUsage } from "./lib/usage.js";
 import { normalizeApiEvent, toICS, toHAEvent } from "./lib/events.js";
 import { parseKind, medsList, novosDaqui, foldText, KINDS } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
+import { Historico, resumoDosDias, somaDias, ymdDe, indicadores } from "./lib/historico.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { FeriadosApi } from "./lib/feriados-api.js";
 import { AwayCal } from "./lib/awaycal.js";
@@ -114,6 +115,8 @@ const todos = new Todos({ ha, log, onChange: () => (home.changed(), mirror.sched
 const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia") });
 // 1.193.0 (o dono: «Pode fazer conforme todas suas sugestões»): os Anexos das contas, das manutenções e dos remédios
 const arquivos = new Arquivos({ dir: path.join(DATA_DIR, "anexos"), log });
+// 1.194.0 (o dono, sobre os gráficos: «Gostei de todas as sugestões, faça todas»): o histórico dos gráficos que importam
+const historico = new Historico({ arquivo: path.join(DATA_DIR, "historico.json"), log });
 const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, gerencia, todos, onChange: pushHome });
 // Levar para o ResolvIA: maintenance and routines as tasks in a to-do list
 const mirror = new Mirror({ ha, store, todos, home, log, onChange: () => home.changed(), enabled: resolviaOn, scored: () => home.placarInfo().ativo });
@@ -458,6 +461,7 @@ function applyApp(p) {
 
 // The tools of the CorrerIA (lib/ferramentas.js): the same functions as the screen's commands
 const ferramentas = new Ferramentas({
+  indicadores: indicadoresAgora,
   arquivos,
   store,
   home,
@@ -1252,6 +1256,44 @@ function handleImport(req, res) {
   });
 }
 
+/**
+ * 1.194.0: fecha no histórico os dias que faltam (ontem; na primeira vez, os 90 de antes), pelos eventos e as marcações.
+ * Roda sozinho (30 s depois de começar e a cada hora), nunca dentro de um pedido; um calendário que não respondeu deixa
+ * para a próxima vez, para não contar como esquecido o que não foi lido.
+ */
+let fechando = null;
+function fecharHistorico() {
+  if (fechando) return fechando;
+  fechando = (async () => {
+    try {
+      const hoje = ymdDe(new Date());
+      const falta = historico.falta(hoje);
+      const ids = [...calStates.keys()];
+      if (!falta || !ids.length) return;
+      const [desde, ate] = falta;
+      const inicio = new Date(`${desde}T00:00:00`).toISOString();
+      const fim = new Date(`${somaDias(ate, 1)}T00:00:00`).toISOString();
+      const calendars = [];
+      for (const id of ids) calendars.push({ entity_id: id, events: await fetchEvents(id, inicio, fim) });
+      historico.fechar(resumoDosDias({ calendars, checks: store.data.checks || {}, desde, ate, late: home.settings().late }), desde, ate);
+      log.info(`Histórico dos gráficos: ${desde === ate ? `o dia ${desde}` : `de ${desde} a ${ate}`} fechado`);
+    } catch (err) {
+      log.warn(`Histórico dos gráficos: ${err.message} (tento de novo daqui a uma hora)`);
+    } finally {
+      fechando = null;
+    }
+  })();
+  return fechando;
+}
+
+/** 1.194.0: a ferramenta indicadores: o histórico dos 30 dias até ontem, o índice de agora e, com o placar, os pontos. */
+function indicadoresAgora({ graficos = false } = {}) {
+  const hoje = ymdDe(new Date());
+  const scoreOn = !!(store.data.app && store.data.app.score && store.data.app.score.enabled);
+  const pontos = scoreOn ? cronologiaReportData({ score: store.data.score || null, scoreOn, startYmd: somaDias(hoje, -29), endYmd: hoje }) : null;
+  return indicadores({ hoje, h: historico.ler(), ix: home.index || {}, pontos, comGraficos: graficos });
+}
+
 async function handleRelatorio(url, res, pdfMode) {
   try {
     const periodo = url.searchParams.get("periodo") || "30d";
@@ -1288,6 +1330,7 @@ async function handleRelatorio(url, res, pdfMode) {
       endYmd: r.endYmd,
       dias: r.dias,
       calId,
+      historico: historico.ler(),
     });
     if (!pdfMode) return sendJson(res, 200, { ...data, periodoLabel: r.label });
     const calLabel = calId ? (calendars[0] && calendars[0].name) || calId : "Todos os calendários";
@@ -1500,6 +1543,8 @@ setTimeout(() => awayCal.sync(), 90 * 1000);
 setInterval(() => awayCal.sync(), 30 * 60 * 1000);
 setTimeout(buscarFeriados, Number(process.env.CRONOLOGIA_FERIADOS_MS) || 20 * 1000); // o env: só nos testes
 setInterval(buscarFeriados, 6 * 3600 * 1000);
+setTimeout(fecharHistorico, Number(process.env.CRONOLOGIA_HISTORICO_MS) || 30 * 1000); // o env: só nos testes
+setInterval(fecharHistorico, 3600 * 1000);
 
 server.listen(PORT, () => log.info(`CronologIA ${VERSION} ouvindo na porta ${PORT}${DEV ? " (modo dev)" : ""}`));
 home.start();

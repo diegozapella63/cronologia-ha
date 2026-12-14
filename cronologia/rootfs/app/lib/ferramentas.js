@@ -411,6 +411,18 @@ export const FERRAMENTAS = [
       "Os arquivos anexados no CronologIA às contas (boleto, fatura, comprovante), às manutenções (nota, laudo, garantia, manual) e aos remédios (receita, bula): só o nome, o rótulo, o formato, o tamanho e a data, nunca o que está escrito neles. Sem item, os itens que têm anexos e quantos cada um.",
     entrada: obj({ item: { type: "string", description: "O id (de cronologia_cadastros) ou parte do nome do item." } }),
   },
+  // 1.194.0 (o dono, sobre os gráficos: «Gostei de todas as sugestões, faça todas»; «no CorrerIA a conversa precisa ter o
+  // contexto dos gráficos para me gerar análises quando eu pedir uma análise»): os números com o sinal e, com graficos, as
+  // séries de Mais › Gráficos
+  {
+    nome: "indicadores",
+    titulo: "Indicadores e gráficos",
+    grava: false,
+    descricao:
+      'A fonte para análise, "como estamos" e "o que piorou" na agenda da casa: os números de agora com o sinal (bom, ruim, neutro): rotinas e manutenções feitas de quantas esperadas nos últimos 30 dias, rotinas atrasadas, manutenções vencidas, doses de remédio esquecidas e tomadas com atraso, contas atrasadas e as dos próximos 14 dias; o de cada mês (até 12) e o de cada pessoa (com o placar, os pontos). ' +
+      "Com graficos: true, também a série curta de cada gráfico de Mais › Gráficos (quem faz o quê, as doses de cada dia, feito × esperado por mês e, com o placar, os pontos por pessoa), com a frase que diz se vai bem ou mal.",
+    entrada: obj({ graficos: { type: "boolean", description: "true: inclui as séries de cada gráfico (para uma análise)." } }),
+  },
   // 1.190.0 (o dono: «os feriados aparecem no calendário, e a rotina pode pular o feriado»)
   {
     nome: "feriados",
@@ -571,8 +583,8 @@ export class Ferramentas {
    * fetchEvents(cal, startIso, endIso) -> events; createEvent(cal, ev), updateEvent(cal, uid, ev, {recurrence_id,
    * recurrence_range}), deleteEvent(cal, uid, opts): the same as the screen's commands.
    */
-  constructor({ arquivos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
-    Object.assign(this, { arquivos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler, awaySync, prefsChanged, backup });
+  constructor({ indicadores = null, arquivos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
+    Object.assign(this, { indicadores, arquivos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler, awaySync, prefsChanged, backup });
     // 1.123.0: as opções pela IA gravam pelo mesmo caminho da tela (o applyApp do server.js); sem ele (testes), só o store
     // a revisão: as férias e os deméritos também passam por aqui (o applyApp do server.js: a tela aberta vê na hora);
     // sem ele (nos testes), o store e, nas férias, o awaySync
@@ -1335,6 +1347,12 @@ export class Ferramentas {
   }
 
   /** 1.190.0: os feriados nacionais, os próximos ou os de um período (até 400 dias). */
+  /** 1.194.0: os indicadores e, com graficos, as séries dos gráficos (montados pelo servidor, do histórico e do índice). */
+  async _indicadores(a) {
+    if (!this.indicadores) throw erro("Os indicadores não estão disponíveis agora.");
+    return json(await this.indicadores({ graficos: a.graficos === true || a.graficos === "true" }));
+  }
+
   /** 1.193.0: os anexos (os nomes e quantos; o conteúdo nunca sai por aqui). */
   async _anexos(a, ctx, now) {
     const itens = Object.values(this.arquivos ? this.arquivos.ler().itens : {});

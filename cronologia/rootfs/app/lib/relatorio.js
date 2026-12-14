@@ -1,10 +1,10 @@
 // 1.176.0: Estatísticas de Gráficos, dados do Relatório e gerador de PDF do CronologIA.
 import { parseKind, occurrenceKey, foldText } from "./kinds.js";
+import { graficosDoHistorico } from "./historico.js";
 import { Pdf, wrap, textWidth } from "./pdf.js";
 
 const DAY_MS = 86400000;
 const pad = (n) => String(n).padStart(2, "0");
-const DIAS_SEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 export const PALETTE_HEX = {
@@ -37,6 +37,7 @@ export const IC = {
   pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
   "spray-can": '<path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2"/><path d="m13 19 8-2"/>',
+  "chart-column": '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
   trophy: '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>',
 };
 // A cor do app clarinha, o fundo do quadrado do ícone (como na tela).
@@ -97,19 +98,6 @@ export function rangeFromKey(periodo = "30d", now = new Date(), { inicio = "", f
   };
 }
 
-function periodBucket(ev, kindInfo) {
-  if (ev.all_day || /^\d{4}-\d{2}-\d{2}$/.test(String(ev.start || ""))) {
-    if (kindInfo && kindInfo.period) return kindInfo.period;
-    return "dia";
-  }
-  const m = /T(\d{2}):(\d{2})/.exec(String(ev.start || ""));
-  if (!m) return "dia";
-  const h = Number(m[1]);
-  if (h >= 5 && h < 12) return "manha";
-  if (h >= 12 && h < 18) return "tarde";
-  return "noite";
-}
-
 function timeLabel(ev) {
   if (ev.all_day || /^\d{4}-\d{2}-\d{2}$/.test(String(ev.start || ""))) return "Dia inteiro";
   const m = /T(\d{2}:\d{2})/.exec(String(ev.start || ""));
@@ -158,18 +146,14 @@ export function cronologiaReportData({
   dias = 30,
   calId = "",
   agora = Date.now(),
+  historico = null,
+  hoje = "",
 }) {
   const scopedCals = calId ? calendars.filter((c) => c.entity_id === calId) : calendars;
 
+  // 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): sem Por calendário, Por dia da semana e Por período do
+  // dia, que só contavam; os gráficos que dizem se vai bem ou mal vêm do histórico (lib/historico.js)
   const tipoMap = new Map(Object.values(KIND_META).map((m) => [m.id, { ...m, total: 0 }]));
-  const calMap = new Map();
-  const diaSem = DIAS_SEM.map((label, i) => ({ dia: i, label, total: 0 }));
-  const perMap = new Map([
-    ["manha", { id: "manha", label: "Manhã", total: 0 }],
-    ["tarde", { id: "tarde", label: "Tarde", total: 0 }],
-    ["noite", { id: "noite", label: "Noite", total: 0 }],
-    ["dia", { id: "dia", label: "Dia inteiro", total: 0 }],
-  ]);
   const comodoMap = new Map();
   const medMap = new Map();
   const rotMap = new Map();
@@ -186,8 +170,7 @@ export function cronologiaReportData({
 
   for (const cal of scopedCals) {
     const hex = okHex(PALETTE_HEX[cal.color] || cal.color, "#62B5FF");
-    if (!calMap.has(cal.entity_id)) calMap.set(cal.entity_id, { id: cal.entity_id, nome: cal.name || cal.entity_id, cor: hex, total: 0 });
-    const calRow = calMap.get(cal.entity_id);
+    const calNome = cal.name || cal.entity_id;
 
     for (const ev of cal.events || []) {
       const ymd = String(ev.start || "").slice(0, 10);
@@ -203,21 +186,15 @@ export function cronologiaReportData({
       const feito = !!(chk && !chk.skipped);
 
       total += 1;
-      calRow.total += 1;
       const tSlot = tipoMap.get(kind);
       if (tSlot) tSlot.total += 1;
-
-      const dt = parseYmd(ymd);
-      if (dt) diaSem[dt.getDay()].total += 1;
-      const pb = perMap.get(periodBucket(ev, parsed));
-      if (pb) pb.total += 1;
 
       if (kind === "remedio") {
         remediosTotal += 1;
         if (feito) remediosTomados += 1;
         const mKey = `${foldText(ev.summary)}|${foldText(parsed.who)}|${foldText(parsed.dose)}`;
         if (!medMap.has(mKey)) {
-          medMap.set(mKey, { nome: ev.summary || "Remédio", quem: parsed.who || calRow.nome, dose: parsed.dose || "", tomadas: 0, previstas: 0, horarios: new Set() });
+          medMap.set(mKey, { nome: ev.summary || "Remédio", quem: parsed.who || calNome, dose: parsed.dose || "", tomadas: 0, previstas: 0, horarios: new Set() });
         }
         const mRow = medMap.get(mKey);
         mRow.previstas += 1;
@@ -243,7 +220,7 @@ export function cronologiaReportData({
         if (feitoEv) eventosRealizados += 1;
         const cKey = `${cal.entity_id}|${foldText(ev.summary)}`;
         if (!compMap.has(cKey)) {
-          compMap.set(cKey, { nome: ev.summary || "(Sem título)", calendario: calRow.nome, cor: hex, local: ev.location || "", realizados: 0, total: 0, primeiro: ymd, ultimo: ymd, hora: timeLabel(ev) });
+          compMap.set(cKey, { nome: ev.summary || "(Sem título)", calendario: calNome, cor: hex, local: ev.location || "", realizados: 0, total: 0, primeiro: ymd, ultimo: ymd, hora: timeLabel(ev) });
         }
         const cRow = compMap.get(cKey);
         cRow.total += 1;
@@ -296,8 +273,6 @@ export function cronologiaReportData({
     .sort((a, b) => b.previstas - a.previstas || a.nome.localeCompare(b.nome, "pt-BR"));
 
   const porTipo = [...tipoMap.values()].filter((t) => t.total > 0).sort((a, b) => b.total - a.total);
-  const porCal = [...calMap.values()].filter((c) => c.total > 0).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR"));
-  const porPeriodo = [...perMap.values()].filter((p) => p.total > 0);
   const porComodo = [...comodoMap.entries()].map(([nome, totalC]) => ({ nome, total: totalC })).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 8);
 
   // Recompensas / pontos no período
@@ -322,6 +297,7 @@ export function cronologiaReportData({
     }
   }
   const pontos = [...pontosPorPessoa.entries()].map(([nome, pts]) => ({ nome, pontos: pts })).sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome, "pt-BR"));
+  const pontosFrase = fraseDosPontos(pontos);
   const demeritos = [...demeritosMap.entries()].map(([nome, vezes]) => ({ nome, vezes })).sort((a, b) => b.vezes - a.vezes).slice(0, 6);
 
   return {
@@ -342,17 +318,27 @@ export function cronologiaReportData({
       demeritosTotal,
     },
     porTipo,
-    porCal,
-    porDiaSemana: diaSem,
-    porPeriodo,
     porComodo,
     remedios,
     rotinas,
     compromissos: compromissos.slice(0, 120),
     compromissosTotal: eventosTotal,
     pontos,
+    pontosFrase,
     demeritos,
+    ...(historico ? graficosDoHistorico(historico, { inicio: startYmd, fim: endYmd, cal: calId, hoje: hoje || ymdOf(new Date(agora)) }) : {}),
   };
+}
+
+/** 1.194.0: a frase dos Pontos por pessoa: quem está na frente, a disputa apertada, ou quem ficou negativo. */
+export function fraseDosPontos(pontos) {
+  if (!pontos.length) return { frase: "Ninguém fez pontos no período.", sinal: "neutro" };
+  const neg = pontos.filter((p) => p.pontos < 0);
+  if (neg.length) return { frase: `${neg[0].nome} ficou negativo (${neg[0].pontos}): os deméritos pesaram mais que o feito.`, sinal: "ruim" };
+  if (pontos.length === 1) return { frase: `Só ${pontos[0].nome} fez pontos: ${pontos[0].pontos}.`, sinal: "neutro" };
+  const [a, b] = pontos;
+  if (a.pontos - b.pontos <= Math.max(5, Math.round(a.pontos * 0.1))) return { frase: `Disputa apertada: ${a.nome} com ${a.pontos} e ${b.nome} com ${b.pontos}.`, sinal: "bom" };
+  return { frase: `${a.nome} está na frente, com ${a.pontos} pontos; ${b.nome} tem ${b.pontos}.`, sinal: "neutro" };
 }
 
 /** Gera o PDF A4 do relatório do CronologIA (zero dependências, usando pdf.js). */
@@ -434,8 +420,127 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
     y += 6;
   };
 
+  // 1.194.0: a frase de cada gráfico (o ponto na cor do sinal), e os três do histórico, iguais aos da tela
+  const SINAL_COR = { bom: "#2E9D6F", ruim: "#E5484D", neutro: "#98A2B3" };
+  const frase = (x) => {
+    if (!x || !x.frase) return;
+    const linhas = wrap(cleanTxt(x.frase), W - 14, 9.5, false);
+    cabe(linhas.length * 13 + 6);
+    pdf.rect(M, y + 3, 7, 7, { fill: SINAL_COR[x.sinal] || SINAL_COR.neutro, r: 3.5 });
+    linhas.forEach((l, i) => pdf.text(M + 14, y + 10 + i * 13, l, { size: 9.5, color: "#151922" }));
+    y += linhas.length * 13 + 8;
+  };
+  const PESSOA_CORES = [cor, "#4ED3A6", "#FFA23E", "#9B8CFF", "#FF5A4F", "#62B5FF"];
+  if (rep.quemFaz) {
+    const q = rep.quemFaz;
+    secao("Quem faz o quê", "users");
+    frase(q);
+    if (!q.ainda && q.pessoas.length) {
+      const corDe = new Map(q.pessoas.map((p, i) => [p.nome, PESSOA_CORES[i % PESSOA_CORES.length]]));
+      const mx = Math.max(1, ...q.pessoas.map((p) => p.total));
+      for (const p of q.pessoas) {
+        cabe(24);
+        const sub = [p.rotinas ? `${p.rotinas} ${p.rotinas === 1 ? "rotina" : "rotinas"}` : "", p.manutencoes ? `${p.manutencoes} ${p.manutencoes === 1 ? "manutenção" : "manutenções"}` : ""].filter(Boolean).join(" · ");
+        pdf.text(M, y + 9, cleanTxt(p.nome), { size: 9.5, bold: true, color: "#151922" });
+        if (sub) pdf.text(M + textWidth(cleanTxt(p.nome), 9.5, true) + 8, y + 9, sub, { size: 8.5, color: "#667085" });
+        pdf.text(M + W, y + 9, p.pct != null ? `${p.total} (${p.pct}%)` : String(p.total), { size: 9.5, bold: true, color: "#151922", align: "right" });
+        pdf.rect(M, y + 13, W, 5, { fill: "#EEF1F6", r: 2.5 });
+        pdf.rect(M, y + 13, Math.max(4, Math.round((p.total / mx) * W)), 5, { fill: corDe.get(p.nome), r: 2.5 });
+        y += 24;
+      }
+      if (q.serie.length > 1) {
+        cabe(96);
+        const soma = (b) => Object.values(b.valores).reduce((s, n) => s + n, 0);
+        const mxc = Math.max(1, ...q.serie.map(soma));
+        const cw = W / q.serie.length;
+        const H = 64;
+        q.serie.forEach((b, i) => {
+          const x = M + i * cw + cw * 0.2;
+          let base = y + 12 + H;
+          for (const p of q.pessoas) {
+            const v = b.valores[p.nome] || 0;
+            if (!v) continue;
+            const hh = (v / mxc) * H;
+            pdf.rect(x, base - hh, cw * 0.6, hh, { fill: corDe.get(p.nome) });
+            base -= hh;
+          }
+          if (soma(b)) pdf.text(x + cw * 0.3, base - 3, String(soma(b)), { size: 7.5, bold: true, color: "#151922", align: "center" });
+          pdf.text(x + cw * 0.3, y + 12 + H + 11, b.rotulo, { size: 7, color: "#667085", align: "center" });
+        });
+        y += H + 30;
+      }
+    }
+    y += 6;
+  }
+  if (rep.doses && (rep.doses.total || rep.doses.ainda)) {
+    const d = rep.doses;
+    secao("Doses de remédio", "pill");
+    frase(d);
+    if (!d.ainda) {
+      const vazios = parseYmd(d.dias[0].dia).getDay();
+      const sem = Math.ceil((vazios + d.dias.length) / 7);
+      const lado = Math.min(14, (W - (sem - 1) * 2) / sem);
+      cabe(7 * (lado + 2) + 26);
+      const COR = { ok: "#4ED3A6", atraso: "#FFA23E", esquecida: "#FF5A4F", nada: "#EEF1F6", sem: "#F7F8FA" };
+      d.dias.forEach((c, i) => {
+        const k = vazios + i;
+        const est = c.sem ? "sem" : c.p ? "esquecida" : c.a ? "atraso" : c.t ? "ok" : "nada";
+        pdf.rect(M + Math.floor(k / 7) * (lado + 2), y + (k % 7) * (lado + 2), lado, lado, { fill: COR[est], r: 2 });
+      });
+      y += 7 * (lado + 2) + 8;
+      let lx = M;
+      for (const [k, t] of [["ok", "No horário"], ["atraso", "Com atraso"], ["esquecida", "Esquecida"]]) {
+        pdf.rect(lx, y, 8, 8, { fill: COR[k], r: 2 });
+        pdf.text(lx + 12, y + 7, t, { size: 8.5, color: "#667085" });
+        lx += 12 + textWidth(t, 8.5, false) + 16;
+      }
+      y += 18;
+    }
+    y += 6;
+  }
+  if (rep.mensal) {
+    const m = rep.mensal;
+    secao("Feito × esperado por mês", "chart-column");
+    frase(m);
+    if (!m.ainda && m.meses.length) {
+      cabe(110);
+      const cw = W / m.meses.length;
+      const H = 64;
+      m.meses.forEach((x, i) => {
+        const x0 = M + i * cw + cw * 0.18;
+        const bw = cw * 0.3;
+        pdf.rect(x0, y + 14, bw, H, { fill: "#EEF1F6", r: 2 });
+        pdf.rect(x0 + bw + 2, y + 14, bw, H, { fill: "#EEF1F6", r: 2 });
+        if (x.pct) pdf.rect(x0, y + 14 + H - (x.pct / 100) * H, bw, (x.pct / 100) * H, { fill: cor, r: 2 });
+        if (x.dosesPct) pdf.rect(x0 + bw + 2, y + 14 + H - (x.dosesPct / 100) * H, bw, (x.dosesPct / 100) * H, { fill: "#4ED3A6", r: 2 });
+        pdf.text(x0 + bw + 1, y + 9, x.pct == null ? "-" : `${x.pct}%`, { size: 7.5, bold: true, color: "#151922", align: "center" });
+        pdf.text(x0 + bw + 1, y + 14 + H + 11, x.rotulo, { size: 7.5, color: "#667085", align: "center" });
+      });
+      y += H + 32;
+      let lx = M;
+      for (const [c, t] of [[cor, "Rotinas e manutenções"], ["#4ED3A6", "Remédios tomados"]]) {
+        pdf.rect(lx, y, 8, 8, { fill: c, r: 2 });
+        pdf.text(lx + 12, y + 7, t, { size: 8.5, color: "#667085" });
+        lx += 12 + textWidth(t, 8.5, false) + 16;
+      }
+      y += 18;
+    }
+    y += 6;
+  }
+  if (rep.pontos.length) {
+    secao("Pontos por pessoa", "trophy");
+    frase(rep.pontosFrase);
+    for (const p of rep.pontos) {
+      cabe(18);
+      const v = `${p.pontos} pts`;
+      pdf.text(M, y + 10, cleanTxt(p.nome), { size: 10, bold: true, color: "#151922" });
+      pdf.text(M + W, y + 10, v, { size: 10, bold: true, color: cor, align: "right" });
+      y += 18;
+    }
+    y += 6;
+  }
+
   barras("Por tipo", "layers", rep.porTipo, (x) => x.total, (x) => x.color);
-  barras("Por calendário", "users", rep.porCal, (x) => x.total, (x) => x.cor);
 
   if (rep.remedios.length) {
     secao("Remédios e adesão", "pill");
@@ -482,16 +587,6 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
     y += 6;
   }
 
-  if (rep.pontos.length) {
-    secao("Pontos e recompensas", "trophy");
-    for (const p of rep.pontos) {
-      cabe(18);
-      const v = `${p.pontos} pts`;
-      pdf.text(M, y + 10, cleanTxt(p.nome), { size: 10, bold: true, color: "#151922" });
-      pdf.text(M + W, y + 10, v, { size: 10, bold: true, color: cor, align: "right" });
-      y += 18;
-    }
-  }
 
   // 1.179.0 (o dono: "e o rodapé do relatório tá fora do padrão"): no pé de cada página, a marca da CorrerIA Code como no
   // Sobre (o raio no quadrado inclinado na cor do app, Correr**IA** Code, DESENVOLVIMENTO DE SOFTWARES), no meio, e o número

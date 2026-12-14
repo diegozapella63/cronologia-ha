@@ -16,8 +16,22 @@ def check(c, label):
 data = f"{SP}/crrel-data"; shutil.rmtree(data, ignore_errors=True); os.makedirs(f"{data}/media"); os.makedirs(f"{data}/share"); os.makedirs(f"{SP}/shots", exist_ok=True)
 procs = [subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=dict(os.environ, TZ="America/Sao_Paulo", FAKE_MEDIA_DIR=f"{data}/media"), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)]
 time.sleep(0.6)
-env = dict(os.environ, TZ="America/Sao_Paulo", CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
+env = dict(os.environ, TZ="America/Sao_Paulo", CRONOLOGIA_HISTORICO_MS="300", CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
 procs.append(subprocess.Popen(["node", f"{REPO}/cronologia/rootfs/app/server.js"], env=env, stdout=open(f"{data}/app.log", "w"), stderr=subprocess.STDOUT)); time.sleep(1.3)
+# 1.194.0: o histórico dos gráficos fecha os 90 dias de antes logo depois de começar (o env: só nos testes)
+for _ in range(60):
+    if os.path.exists(f"{data}/historico.json"): break
+    time.sleep(0.25)
+
+# 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): os gráficos que dizem se vai bem ou mal, cada um com a frase,
+# iguais nos Gráficos (cg-) e no Relatório (cr-); sem Por calendário, Por dia da semana e Por período
+GRAF = """(pre) => { const r = document.querySelector('cronologia-app').shadowRoot;
+  const ids = [...r.querySelectorAll('.panel[id^="' + pre + '-"]')].map((p) => p.id);
+  const frases = Object.fromEntries(['quem', 'doses', 'mensal'].map((k) => [k, ((r.querySelector('#' + pre + '-' + k + ' .g-frase') || {}).className || '') + ' ' + ((r.querySelector('#' + pre + '-' + k + ' .g-frase') || {}).textContent || '').trim()]));
+  const cal = r.querySelector('#' + pre + '-doses .g-dosecal'), painel = r.querySelector('#' + pre + '-doses');
+  const sobra = cal && painel ? Math.round(cal.getBoundingClientRect().right - painel.getBoundingClientRect().right) : 0;
+  return {ids, frases, quadrados: cal ? cal.querySelectorAll('i:not(.fora)').length : 0, sobra,
+          contas: /Por calendário|Por dia da semana|Por período/.test(r.querySelector('.page').textContent)}; }"""
 
 MEDIR = """() => { const r = document.querySelector('cronologia-app').shadowRoot, q = (s) => r.querySelector(s);
   const box = (e) => { const b = e.getBoundingClientRect(); return {x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height)}; };
@@ -82,6 +96,14 @@ async def main():
             href = await a.evaluate("(el) => el.shadowRoot.querySelector('.rep-pdf').getAttribute('href')")
             check("periodo=" in href and not any(f"{k}=" in href for k in ("eventos", "rotinas", "remedios", "pontos")), f"{w} px: o Baixar PDF sem as chaves ({href})")
             await pg.screenshot(path=f"{SP}/shots/crrel-{w}-{tema}.png")
+            # os gráficos no Relatório, nos últimos 30 dias (o Este mês, no dia 1, ainda não tem dia fechado): 29 dias fechados
+            await a.locator(".rep-tools select[aria-label='Período']").select_option("30d")
+            await pg.wait_for_function("() => document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#cr-doses .g-dosecal i:not(.fora)').length === 29", timeout=15000)
+            gr = await pg.evaluate(GRAF, "cr")
+            check(gr["ids"][:5] == ["cr-resumo", "cr-quem", "cr-doses", "cr-mensal", "cr-tipos"] and not gr["contas"], f"{w} px › Relatório: quem faz o quê, as doses e o mês, sem os que só contavam ({gr['ids']})")
+            check(all(v.startswith("g-frase ") and len(v) > 20 for v in gr["frases"].values()), f"{w} px › Relatório: cada gráfico com a frase ({gr['frases']})")
+            check(gr["quadrados"] == 29 and gr["sobra"] <= 0, f"{w} px › Relatório: o calendário das doses, um quadrado por dia fechado, cabe no cartão ({gr['quadrados']}, {gr['sobra']})")
+            await pg.locator("cronologia-app").locator("#cr-doses").screenshot(path=f"{SP}/shots/crrel-{w}-{tema}-doses.png")
             # os Gráficos (o dono: "espaçamentos nos gráficos do cronologia também fora dos padrões nos cards e campos")
             await a.evaluate("(el) => el._go('/graficos')")
             await pg.wait_for_function("() => !!document.querySelector('cronologia-app').shadowRoot.querySelector('#cg-resumo .g-kpis')", timeout=15000)
@@ -103,6 +125,11 @@ async def main():
             await a.evaluate("(el) => el.shadowRoot.querySelector('#cg-filtros-l').click()")
             await pg.wait_for_timeout(200)
             await pg.screenshot(path=f"{SP}/shots/crgraf-{w}-{tema}.png")
+            gg = await pg.evaluate(GRAF, "cg")
+            check(gg["ids"][:5] == ["cg-filtros", "cg-resumo", "cg-quem", "cg-doses", "cg-mensal"] and not gg["contas"], f"{w} px › Gráficos: os mesmos do Relatório, logo depois do Resumo ({gg['ids']})")
+            check("esquecida" in gg["frases"]["doses"] and "ruim" in gg["frases"]["doses"], f"{w} px › Gráficos: as doses sem marcação são notícia ruim ({gg['frases']['doses'][:90]})")
+            for k in ("quem", "doses", "mensal"):
+                await pg.locator("cronologia-app").locator(f"#cg-{k}").screenshot(path=f"{SP}/shots/crgraf-{w}-{tema}-{k}.png")
             check(not errs, f"{w} px: no page errors {errs}")
             await pg.close()
         await b.close()
