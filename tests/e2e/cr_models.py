@@ -253,13 +253,13 @@ async def main():
         check("Mimi" in av and not re.search(r"Pixel|Galaxy|mobile_app|Automático", av), "the people, no devices (their phones are the ones tied to them in Home Assistant)")
         await open_more(a, "Opções"); await A.wait_for_timeout(400)  # 1.162.0: the alert is in Configurações › Opções
         await a.locator("#avisos .pick", has_text="Davi").click(); await A.wait_for_timeout(600)
-        await a.locator("#avisos .pick", has_text="1 hora").click(); await A.wait_for_timeout(600)
-        prefs = json.load(open(f"{data}/cronologia.json"))["app"]
-        check(prefs.get("alerts") == {"meds": True, "late": 60, "caregivers": ["Davi"]}, f"alerts saved, Quem cuida by person ({prefs.get('alerts')})")
+        await a.locator("#avisos .pick", has_text="1 hora").click()
+        # espera a gravação chegar ao arquivo (com 600 ms fixos, no GitHub às vezes ainda não tinha chegado)
+        def app_prefs(): return json.load(open(f"{data}/cronologia.json"))["app"]
+        await wait_for(lambda: app_prefs().get("alerts") == {"meds": True, "late": 60, "caregivers": ["Davi"]}, "alerts saved, Quem cuida by person")
         await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(400)
-        await a.locator("#pessoas .person-row", has_text="Mimi").locator("select:not(.p-cal)").select_option("Davi"); await A.wait_for_timeout(600)
-        prefs = json.load(open(f"{data}/cronologia.json"))["app"]
-        check(prefs.get("people") == {"Mimi": {"care": "Davi"}}, f"the person who gets Mimi's alerts saved ({prefs.get('people')})")
+        await a.locator("#pessoas .person-row", has_text="Mimi").locator("select:not(.p-cal)").select_option("Davi")
+        await wait_for(lambda: app_prefs().get("people") == {"Mimi": {"care": "Davi"}}, "the person who gets Mimi's alerts saved")
         await a.locator("#pessoas .person-row", has_text="Mimi").locator(".icon-btn[aria-label^='Testar']").click()
         await wait_for(lambda: any(x.get("data", {}).get("tag") == "cronologia-teste" and x["service"] == "mobile_app_pixel_8" for x in get("http://127.0.0.1:8123/dev/notifications")), "Testar sends a test alert")
         tn = [x for x in get("http://127.0.0.1:8123/dev/notifications") if x.get("data", {}).get("tag") == "cronologia-teste"][-1]
