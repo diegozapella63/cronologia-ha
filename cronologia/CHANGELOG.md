@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.191.1
+
+- **Mais puladas** mostra só as rotinas puladas em 80% ou mais das vezes nos últimos 90 dias (e pelo menos 2 vezes), com a conta na linha: «pulada 18 de 20 vezes (90%) em 90 dias · feita há 6 dias». A de maior taxa vem primeiro. O feriado da rotina que pula feriados e os dias de **Férias** não contam, nem como pulada nem como feita. A ferramenta **rotinas_esquecidas** do CorrerIA usa a mesma regra e traz a taxa.
+- No computador, **Mais puladas** e **Esquecidas** ficam cada uma na largura toda, uma embaixo da outra, com as rotinas em duas colunas e a linha fina entre elas. No celular, nada muda.
+- O **Procurar** de **Mais › Rotinas** acha nesses dois cartões como nas seções de cima, também por quem faz.
+
 ## 1.191.0
 
 - No fim de **Mais › Rotinas**, dois cartões novos. **Mais puladas**: as rotinas que você pulou 2 vezes ou mais nos últimos 90 dias, a mais pulada primeiro, com quantas vezes e quando foi feita pela última vez. **Esquecidas**: as que estão paradas há pelo menos o dobro da frequência delas (uma de 30 dias sem ser feita há 4 meses, por exemplo), a pior primeiro, com «A cada 30 dias · feita há 4 meses» e o anel de quantas vezes foi feita das que deveria nos 90 dias.

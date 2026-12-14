@@ -44,7 +44,10 @@ async def main():
         await A.screenshot(path=f"{SP}/shots/crcorreria-off.png")
         await sw.check()
         await wait_for(lambda: os.path.exists(FILE), "on: share/cronologia/correria.json")
-        check(stat.S_IMODE(os.stat(FILE).st_mode) == 0o600, "the file is only the owner's (600)")
+        if os.name == "nt":  # o Windows não guarda o 600 (o chmod só muda o somente leitura): confere no GitHub (Linux)
+            print("SKIP the file is only the owner's (600): Windows does not keep the 600; checked on Linux (GitHub)", flush=True)
+        else:
+            check(stat.S_IMODE(os.stat(FILE).st_mode) == 0o600, "the file is only the owner's (600)")
         j = json.load(open(FILE))
         check(j["app"] == "cronologia" and j["ferramentas"] == "/api/integracao/ferramentas" and j["url"] == URL.rstrip("/"), f"the file of the contract ({ {k: v for k, v in j.items() if k != 'chave'} })")
         async def not_used():

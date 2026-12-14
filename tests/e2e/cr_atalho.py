@@ -2,6 +2,7 @@
 # and the steps of the Home Assistant app (Gerenciar atalhos › Atalho fixado › Painel). Outside Home Assistant there is
 # no path and no card (CRONOLOGIA_HOST plays the hostname of the add-on here).
 import os as _os
+import platform as _platform  # o nome da máquina (o os.uname não existe no Windows)
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 import asyncio, os, subprocess, time, shutil
 from playwright.async_api import async_playwright
@@ -66,7 +67,7 @@ async def main():
         pg.set_default_timeout(8000)
         await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(1800)
         await opcoes(pg, 390)
-        check(await pg.locator("cronologia-app .panel.shortcut").count() == (1 if _os.uname().nodename.endswith("-cronologia") else 0), "outside Home Assistant: no Atalho no celular")
+        check(await pg.locator("cronologia-app .panel.shortcut").count() == (1 if _platform.node().endswith("-cronologia") else 0), "outside Home Assistant: no Atalho no celular")
         await b.close()
 try: asyncio.run(main())
 finally:

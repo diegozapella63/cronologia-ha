@@ -119,6 +119,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - Tela cheia: o tamanho das colunas e blocos arrastados fica no aparelho (`PN_TAM_KEY`; dois cliques voltam ao de sempre), e os botões do alto têm nome só acima de 1280 px, abaixo só o ícone (1.135.0, 1.149.0)
 - Rotina, manutenção e tarefa aceitam até 40 cômodos e 10 equipamentos (`MAX_ROOMS` no `nameList` do `lib/kinds.js`, no `server.js` e no `lib/todos.js`) (1.108.1)
 - **Relatório**: sem chaves de seção e sem Abrir tudo; o relatório e o PDF levam tudo, com os compromissos agrupados por calendário e nome com o percentual de realizados (1.180.0, 1.179.0)
+- **Mais puladas** (fim de **Mais › Rotinas** e a ferramenta `rotinas_esquecidas`): só a rotina pulada em 80% ou mais das vezes nos 90 dias (puladas ÷ puladas + feitas, nos dias em que era para ser; o feriado da que pula feriados e as Férias não contam) e 2 vezes ou mais, a de maior taxa primeiro; ela e as **Esquecidas** na largura toda, uma embaixo da outra, e no computador as rotinas em duas colunas (`lib/esquecidas.js`; 1.191.1)
 
 ## Conversa com o dono
 

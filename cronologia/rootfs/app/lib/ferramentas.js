@@ -10,7 +10,7 @@ import { asActor } from "./actor.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { COLORS } from "./store.js";
 import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados.js";
-import { feitaTexto, JANELA, MIN_PULOS, RAZAO } from "./esquecidas.js";
+import { feitaTexto, JANELA, MIN_PULOS, MIN_TAXA, RAZAO } from "./esquecidas.js";
 
 const DAY = 86400000;
 const MAX_DIAS = 400; // a busca da agenda: até 400 dias
@@ -423,7 +423,7 @@ export const FERRAMENTAS = [
     titulo: "Rotinas esquecidas",
     grava: false,
     descricao:
-      `As rotinas da casa que estão ficando para trás, como no fim de Mais › Rotinas: as mais puladas (${MIN_PULOS} vezes ou mais nos últimos ${JANELA} dias, a mais pulada primeiro) e as esquecidas (o tempo desde a última vez feita é ${RAZAO} vezes a frequência ou mais, a pior primeiro; a que nunca foi feita conta da criação), com quando foi feita pela última vez e quantas vezes foi feita das que eram para ser nos últimos ${JANELA} dias. O feriado (na rotina que pula feriados) e os dias de férias não contam. Para fazer hoje, cronologia_mudar_dia; para mudar a frequência, cronologia_editar_compromisso, com o id.`,
+      `As rotinas da casa que estão ficando para trás, como no fim de Mais › Rotinas: as mais puladas (nos últimos ${JANELA} dias, puladas em ${MIN_TAXA}% ou mais das vezes em que eram para ser feitas e pelo menos ${MIN_PULOS} vezes; a taxa é puladas ÷ (puladas + feitas); a de maior taxa primeiro) e as esquecidas (o tempo desde a última vez feita é ${RAZAO} vezes a frequência ou mais, a pior primeiro; a que nunca foi feita conta da criação), com quando foi feita pela última vez e quantas vezes foi feita das que eram para ser nos últimos ${JANELA} dias. O feriado (na rotina que pula feriados) e os dias de férias não contam. Para fazer hoje, cronologia_mudar_dia; para mudar a frequência, cronologia_editar_compromisso, com o id.`,
     entrada: obj({}),
   },
 ];
@@ -903,10 +903,11 @@ export class Ferramentas {
   async _rotinas_esquecidas(a, ctx, now) {
     const ix = this.index(now);
     const { puladas, esquecidas } = esqDe(ix);
-    if (!puladas.length && !esquecidas.length) return `Nenhuma rotina esquecida, nem pulada ${MIN_PULOS} vezes ou mais nos últimos ${JANELA} dias.`;
+    if (!puladas.length && !esquecidas.length) return `Nenhuma rotina esquecida, nem pulada em ${MIN_TAXA}% ou mais das vezes nos últimos ${JANELA} dias.`;
     return json({
       janela_dias: JANELA,
-      mais_puladas: puladas.map((x) => ({ ...this.esquecidaItem(ix, x), puladas: x.puladas })),
+      // 1.191.1: com a taxa, como na tela («pulada 18 de 20 vezes (90%)»)
+      mais_puladas: puladas.map((x) => ({ ...this.esquecidaItem(ix, x), puladas: x.puladas, vezes: x.vezes, taxa: `${x.taxa}%` })),
       esquecidas: esquecidas.map((x) => ({ ...this.esquecidaItem(ix, x), atraso: vezesTexto(x), [`feitas_nos_ultimos_${JANELA}_dias`]: `${x.feitas} de ${x.esperadas}` })),
     });
   }

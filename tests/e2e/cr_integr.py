@@ -24,6 +24,10 @@ json.dump({"app": {"score": {"enabled": True, "participants": ["Davi", "Aurora"]
 subprocess.run(["python3", f"{FIX}/gerencia_dados.py", f"{data}/gdata/gerencia.json"], check=True)
 procs = []
 genv = dict(os.environ, TZ="America/Sao_Paulo", GERENCIA_DEV="1", GERENCIA_PORTA="8191", GERENCIA_DATA=f"{data}/gdata", GERENCIA_SHARE=f"{data}/share/gerencia", GERENCIA_URL_INTERNA="http://127.0.0.1:8191", GERENCIA_HA_API="http://127.0.0.1:1/api", GERENCIA_HOST="a1b2c3d4-gerencia")
+# no Windows, o Python lê o TZ=America/Sao_Paulo como UTC (o nome que ele não conhece): depois das 21h o GerencIA já
+# estaria no dia seguinte, e o «Vence amanhã» do CDB (o gerencia_dados.py, na hora daqui) virava «Vence hoje». Lá, o
+# fuso da máquina
+if os.name == "nt": genv.pop("TZ", None)
 procs.append(subprocess.Popen(["python3", f"{GREPO}/gerencia/app/server.py"], env=genv, stdout=open(f"{data}/g.log", "w"), stderr=subprocess.STDOUT))
 procs.append(subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=dict(os.environ, TZ="America/Sao_Paulo", FAKE_MEDIA_DIR=f"{data}/media"), stdout=open(f"{data}/fake.log", "w"), stderr=subprocess.STDOUT))
 time.sleep(0.8)

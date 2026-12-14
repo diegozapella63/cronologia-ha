@@ -4229,17 +4229,23 @@ export const calStyles = css`
      resto (o título, as partes, o Concluídas, os botões, a seção dos pausados) na largura toda. Nas Rotinas futuras, cada
      dia é uma .future-lista (o dia em cima, na largura toda) */
   @media (min-width: 1000px) {
-    /* 1.191.0: as Mais puladas e as Esquecidas lado a lado, da mesma altura (a fechada, só o título); uma só, a largura toda */
-    .esq-grade {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0 18px;
+    /* 1.191.1 (o dono, com o print do computador: «deixar uma linha para cada card e deixar em 2 colunas»; antes, 1.191.0, os
+       dois lado a lado): as Mais puladas e as Esquecidas, cada uma na largura toda, uma embaixo da outra, e as rotinas
+       delas em duas colunas, como as seções de cima (o .g-duas do GerencIA 1.165.1): o Fazer hoje e o Mudar a frequência
+       embaixo de cada uma; com um número ímpar, a última fica sozinha à esquerda e a linha em pé vai até embaixo */
+    .panel.cat-sec.esq-card > .esq-linha {
+      grid-column: auto;
+      min-width: 0;
     }
-    .esq-grade.solo {
-      grid-template-columns: minmax(0, 1fr);
+    .panel.cat-sec.esq-card > .esq-linha:nth-child(odd of .esq-linha) {
+      padding-right: 12px;
+      box-shadow: inset -1px 0 0 var(--rv-line);
     }
-    .esq-grade > .fechada {
-      align-self: start;
+    .panel.cat-sec.esq-card > .esq-linha:nth-child(even of .esq-linha) {
+      padding-left: 12px;
+    }
+    .panel.cat-sec.esq-card > .esq-linha:nth-child(2 of .esq-linha) {
+      border-top: 0;
     }
     .panel.chores.score-today,
     .panel.chores.score-future .future-lista,

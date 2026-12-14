@@ -4,7 +4,7 @@
 import { at, addDaysYmd } from "./helpers.mjs";
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { rotinasEsquecidas, diasDe, freqTexto, haTexto, feitaTexto, puladaTexto, JANELA, MIN_PULOS, RAZAO, GUARDA } from "../cronologia/rootfs/app/lib/esquecidas.js";
+import { rotinasEsquecidas, diasDe, freqTexto, haTexto, feitaTexto, puladaTexto, JANELA, MIN_PULOS, MIN_TAXA, RAZAO, GUARDA } from "../cronologia/rootfs/app/lib/esquecidas.js";
 import { occurrenceKey, buildDescription } from "../cronologia/rootfs/app/lib/kinds.js";
 import { definir } from "../cronologia/rootfs/app/lib/feriados.js";
 
@@ -53,9 +53,9 @@ describe("rotinas esquecidas: os textos", () => {
     assert.equal(feitaTexto({ feita: "2026-08-10", dias: 125 }), "feita há 4 meses");
     assert.equal(feitaTexto({ feita: null, nunca: true, dias: 70 }), "nunca feita");
     assert.equal(feitaTexto({ feita: null, sem_registro: true, dias: 120 }), "não feita há mais de 4 meses");
-    assert.equal(puladaTexto({ puladas: 3 }), `pulada 3 vezes em ${JANELA} dias`);
-    assert.equal(puladaTexto({ puladas: 1 }), "pulada 1 vez em 90 dias");
-    assert.deepEqual([JANELA, MIN_PULOS, RAZAO, GUARDA], [90, 2, 2, 120]);
+    // 1.191.1: com a taxa
+    assert.equal(puladaTexto({ puladas: 18, vezes: 20, taxa: 90 }), `pulada 18 de 20 vezes (90%) em ${JANELA} dias`);
+    assert.deepEqual([JANELA, MIN_PULOS, MIN_TAXA, RAZAO, GUARDA], [90, 2, 80, 2, 120]);
   });
 });
 
@@ -64,10 +64,10 @@ describe("rotinas esquecidas: Mais puladas", () => {
   const regar = serie("Regar plantas", "2026-05-31", "2027-01-31");
   const pulos = (dias) => Object.fromEntries(dias.map((d) => [keyDe(regar, d), marca(d, { skipped: true })]));
 
-  it("conta os Pular dos últimos 90 dias, a mais pulada primeiro; a que foi pulada uma vez só fica de fora", () => {
+  it("conta os Pular e os Feito dos últimos 90 dias (a taxa); a que foi pulada uma vez só fica de fora", () => {
     const filtro = serie("Limpar filtro", "2026-06-02", "2027-01-31", 7, { rrule: "FREQ=WEEKLY;BYDAY=TU" });
     const checks = {
-      ...pulos(["2026-11-29", "2026-11-22", "2026-10-04", "2026-09-06"]),
+      ...pulos(["2026-11-29", "2026-11-22", "2026-10-11", "2026-10-04", "2026-09-06"]),
       [keyDe(regar, "2026-12-06")]: marca("2026-12-06"),
       [keyDe(filtro, "2026-12-08")]: marca("2026-12-08", { skipped: true }),
       [keyDe(filtro, "2026-12-01")]: marca("2026-12-01"),
@@ -78,8 +78,10 @@ describe("rotinas esquecidas: Mais puladas", () => {
     };
     const r = calc([...regar, ...filtro], checks);
     assert.equal(r.janela, 90);
-    assert.deepEqual(r.puladas.map((x) => [x.nome, x.puladas]), [["Regar plantas", 3]], "a de 06/09 ficou antes da janela");
+    assert.deepEqual(r.puladas.map((x) => [x.nome, x.puladas]), [["Regar plantas", 4]], "a de 06/09 ficou antes da janela");
     const x = r.puladas[0];
+    // 4 puladas e 1 feita: 80%, o mínimo
+    assert.deepEqual([x.vezes, x.taxa], [5, 80]);
     assert.equal(x.feita, "2026-12-06");
     assert.equal(x.dias, 7);
     assert.equal(x.razao, 1);
@@ -91,18 +93,50 @@ describe("rotinas esquecidas: Mais puladas", () => {
     assert.deepEqual(r.esquecidas, []);
   });
 
-  it("um Pular no feriado não conta na que pula feriados; nas férias, nunca", () => {
+  it("o feriado (na que pula feriados) e as férias não contam, nem como pulada nem como feita na taxa", () => {
     const lixo = (desc) => serie("Tirar o lixo", "2026-09-07", "2027-01-25", 7, { rrule: "FREQ=WEEKLY;BYDAY=MO", desc });
-    const marcas = (occs) => ({
-      ...Object.fromEntries(["2026-11-02", "2026-11-09", "2026-11-23"].map((d) => [keyDe(occs, d), marca(d, { skipped: true })])),
-      [keyDe(occs, "2026-12-07")]: marca("2026-12-07"),
+    // pulada em 09/11, 16/11 e 23/11; feita em 12/10 (Nossa Senhora Aparecida, segunda-feira); com Finados (02/11) pulado
+    const marcas = (occs, finados = false) => ({
+      ...Object.fromEntries([...(finados ? ["2026-11-02"] : []), "2026-11-09", "2026-11-16", "2026-11-23"].map((d) => [keyDe(occs, d), marca(d, { skipped: true })])),
+      [keyDe(occs, "2026-10-12")]: marca("2026-10-12"),
     });
+    const taxa = (r) => r.puladas.map((x) => [x.puladas, x.vezes, x.taxa]);
     const pula = lixo(ROT({ skipHolidays: true }));
-    assert.equal(calc(pula, marcas(pula)).puladas[0].puladas, 2, "Finados (02/11) não conta");
+    assert.deepEqual(taxa(calc(pula, marcas(pula))), [[3, 3, 100]], "a feita no feriado não conta");
+    assert.deepEqual(taxa(calc(pula, marcas(pula, true))), [[3, 3, 100]], "nem a pulada (Finados)");
     const naoPula = lixo(ROT());
-    assert.equal(calc(naoPula, marcas(naoPula)).puladas[0].puladas, 3);
-    // as férias de novembro: nenhum dos três conta
-    assert.deepEqual(calc(naoPula, marcas(naoPula), { from: "2026-11-01", to: "2026-11-30" }).puladas, []);
+    assert.deepEqual(calc(naoPula, marcas(naoPula)).puladas, [], "sem o Pular feriados, a feita conta: 3 de 4, 75%");
+    assert.deepEqual(taxa(calc(naoPula, marcas(naoPula, true))), [[4, 5, 80]]);
+    // as férias de outubro: a feita não conta; as de novembro: nenhuma pulada
+    assert.deepEqual(taxa(calc(naoPula, marcas(naoPula, true), { from: "2026-10-01", to: "2026-10-31" })), [[4, 4, 100]]);
+    assert.deepEqual(calc(naoPula, marcas(naoPula, true), { from: "2026-11-01", to: "2026-11-30" }).puladas, []);
+  });
+
+  it("1.191.1 (o dono: «se eu pulei menos de 80% então não tem porque aparecer»): 80% aparece, 79% não; uma pulada só, nem com 100%", () => {
+    // todo dia desde 01/10; as vezes sem marca (nem pulada nem feita) não entram na taxa
+    const dias = (ini, n) => Array.from({ length: n }, (_, i) => addDaysYmd(ini, i));
+    const diaria = (nome) => serie(nome, "2026-10-01", "2027-01-31", 1, { rrule: "FREQ=DAILY" });
+    const marcas = (occs, pul, fez = []) => Object.fromEntries([...pul.map((d) => [keyDe(occs, d), marca(d, { skipped: true })]), ...fez.map((d) => [keyDe(occs, d), marca(d)])]);
+    const louca = diaria("Lavar a louça");
+    const fez = dias("2026-11-10", 9);
+    // 36 puladas e 9 feitas: 80%
+    const x = calc(louca, marcas(louca, dias("2026-10-01", 36), fez)).puladas[0];
+    assert.deepEqual([x.puladas, x.vezes, x.taxa], [36, 45, 80]);
+    assert.equal(`${puladaTexto(x)} · ${feitaTexto(x)}`, "pulada 36 de 45 vezes (80%) em 90 dias · feita há 3 semanas");
+    // 34 puladas e 9 feitas: 79%
+    assert.deepEqual(calc(louca, marcas(louca, dias("2026-10-01", 34), fez)).puladas, []);
+    // pulada uma vez, nunca feita (100%): fica de fora; duas, aparece
+    assert.deepEqual(calc(louca, marcas(louca, ["2026-12-01"])).puladas, []);
+    assert.deepEqual(calc(louca, marcas(louca, ["2026-12-01", "2026-12-02"])).puladas.map((y) => [y.puladas, y.vezes, y.taxa]), [[2, 2, 100]]);
+    // a de maior taxa primeiro (100% com 2 antes de 83% com 10); na mesma taxa, a mais pulada
+    const varrer = diaria("Varrer a casa");
+    const aspirar = diaria("Aspirar");
+    const r = calc([...louca, ...varrer, ...aspirar], {
+      ...marcas(louca, ["2026-12-01", "2026-12-02"]),
+      ...marcas(aspirar, dias("2026-11-01", 5), ["2026-11-20"]),
+      ...marcas(varrer, dias("2026-11-01", 10), ["2026-11-20", "2026-11-21"]),
+    });
+    assert.deepEqual(r.puladas.map((y) => [y.nome, y.taxa, y.puladas]), [["Lavar a louça", 100, 2], ["Varrer a casa", 83, 10], ["Aspirar", 83, 5]]);
   });
 
   it("a mesma rotina partida em duas séries pelas férias soma as duas; a que volta N dias depois de feita, pelo nome", () => {
@@ -110,18 +144,21 @@ describe("rotinas esquecidas: Mais puladas", () => {
     const depois = serie("Varrer a casa", "2026-12-06", "2027-01-31", 7, { uid: "v2" });
     const horta = { cal: CAL, k: { kind: "rotina", who: "Beto", after: { n: 3, unit: "dias" }, history: [] }, raw: { uid: "h2", summary: "Regar a horta", start: "2026-12-14", end: "2026-12-15", description: "" } };
     const checks = {
-      [keyDe(antes, "2026-10-25")]: marca("2026-10-25", { skipped: true }),
+      ...Object.fromEntries(["2026-10-11", "2026-10-18", "2026-10-25"].map((d) => [keyDe(antes, d), marca(d, { skipped: true })])),
       [keyDe(depois, "2026-12-06")]: marca("2026-12-06", { skipped: true }),
       [keyDe(depois, "2026-12-13")]: marca("2026-12-13"),
       // um calendário que não muda eventos (Google): cada vez, um uid novo; vale o nome
       [`${CAL}|h0|2026-12-10`]: marca("2026-12-10", { skipped: true, moved: { cal: CAL, uid: "h0", start: "2026-12-10", day: "2026-12-10", summary: "Regar a horta" } }),
       [`${CAL}|h1|2026-12-11`]: marca("2026-12-11", { skipped: true, moved: { cal: CAL, uid: "h1", start: "2026-12-11", day: "2026-12-11", summary: "regar a HORTA" } }),
+      [`${CAL}|h3|2026-12-12`]: marca("2026-12-12", { skipped: true, moved: { cal: CAL, uid: "h3", start: "2026-12-12", day: "2026-12-12", summary: "Regar a horta" } }),
+      [`${CAL}|h4|2026-12-08`]: marca("2026-12-08", { skipped: true, moved: { cal: CAL, uid: "h4", start: "2026-12-08", day: "2026-12-08", summary: "Regar a horta" } }),
       [`${CAL}|hx|2026-12-05`]: marca("2026-12-05", { moved: { cal: CAL, uid: "hx", start: "2026-12-05", day: "2026-12-05", summary: "Regar a horta" } }),
       // a mesma em outro calendário não é esta
       [`calendar.outro|h9|2026-12-12`]: marca("2026-12-12", { skipped: true, moved: { cal: "calendar.outro", uid: "h9", start: "2026-12-12", day: "2026-12-12", summary: "Regar a horta" } }),
     };
     const r = calc([...antes, ...depois, horta], checks);
-    assert.deepEqual(r.puladas.map((x) => [x.nome, x.puladas]), [["Regar a horta", 2], ["Varrer a casa", 2]], "o empate: a mais atrasada primeiro");
+    // 4 puladas e 1 feita, as duas: o empate (na taxa e nas puladas), a mais atrasada primeiro
+    assert.deepEqual(r.puladas.map((x) => [x.nome, x.puladas, x.taxa]), [["Regar a horta", 4, 80], ["Varrer a casa", 4, 80]], "o empate: a mais atrasada primeiro");
     const v = de(r.puladas, "Varrer a casa");
     assert.equal(v.uid, "v2");
     assert.deepEqual([v.feita, v.dias, v.razao], ["2026-12-13", 0, 0]);

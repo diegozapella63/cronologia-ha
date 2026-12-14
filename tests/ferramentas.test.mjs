@@ -1837,7 +1837,7 @@ describe("1.190.0: feriados e pular_feriados (o dono: «a rotina pode pular o fe
 
 // 1.191.0 (o dono: «eu posso ter uma rotina a cada 30 dias, mas se estou pulando ela faz 4 meses, eu não fiz nada nela»)
 describe("1.191.0: rotinas_esquecidas, and the worst one in resumo and agora", () => {
-  /** Regar plantas: todo domingo, pulada 3 vezes e feita em 25/10; Limpar filtro: a cada 30 dias, feita em 10/07. */
+  /** Regar plantas: todo domingo, pulada 4 vezes e feita em 25/10 (80%); Limpar filtro: a cada 30 dias, feita em 10/07. */
   const casa = (s, { carro = true } = {}) => {
     const ev = s.evs["calendar.casa"];
     for (let d = "2026-09-06"; d <= "2026-11-29"; d = addDaysYmd(d, 7)) ev.push({ uid: "regar", summary: "Regar plantas", start: d, end: addDaysYmd(d, 1), rrule: "FREQ=WEEKLY", recurrence_id: d.replaceAll("-", ""), description: ROTINA });
@@ -1845,13 +1845,13 @@ describe("1.191.0: rotinas_esquecidas, and the worst one in resumo and agora", (
     // Lavar o carro: toda quarta, desde 02/09, nunca feita (a de quarta passada não é de ontem)
     if (carro) for (let d = "2026-09-02"; d <= "2026-11-25"; d = addDaysYmd(d, 7)) ev.push({ uid: "carro", summary: "Lavar o carro", start: d, end: addDaysYmd(d, 1), rrule: "FREQ=WEEKLY;BYDAY=WE", recurrence_id: d.replaceAll("-", ""), description: "#rotina\nPontos: 5" });
     const marca = (d, extra = {}) => s.store.setCheck(`calendar.casa|regar|${d.replaceAll("-", "")}`, { at: new Date(`${d}T12:00:00-03:00`).toISOString(), by: "Ana", kind: "rotina", ...extra });
-    for (const d of ["2026-10-04", "2026-10-11", "2026-10-18"]) marca(d, { skipped: true });
+    for (const d of ["2026-09-27", "2026-10-04", "2026-10-11", "2026-10-18"]) marca(d, { skipped: true });
     marca("2026-10-25");
   };
 
   it("nothing behind: says so", async () => {
     const s = setup();
-    assert.equal((await s.call("rotinas_esquecidas")).texto, "Nenhuma rotina esquecida, nem pulada 2 vezes ou mais nos últimos 90 dias.");
+    assert.equal((await s.call("rotinas_esquecidas")).texto, "Nenhuma rotina esquecida, nem pulada em 80% ou mais das vezes nos últimos 90 dias.");
     assert.equal((await s.read("resumo")).rotina_mais_esquecida, undefined);
   });
 
@@ -1861,7 +1861,7 @@ describe("1.191.0: rotinas_esquecidas, and the worst one in resumo and agora", (
     const r = await s.read("rotinas_esquecidas");
     assert.deepEqual(r, {
       janela_dias: 90,
-      mais_puladas: [{ id: "calendar.casa|regar|20261108", nome: "Regar plantas", quem: "Ana", frequencia: "Toda semana", ultima_vez: "feita há 8 dias", feita_em: "2026-10-25", puladas: 3 }],
+      mais_puladas: [{ id: "calendar.casa|regar|20261108", nome: "Regar plantas", quem: "Ana", frequencia: "Toda semana", ultima_vez: "feita há 8 dias", feita_em: "2026-10-25", puladas: 4, vezes: 5, taxa: "80%" }],
       esquecidas: [
         { id: "calendar.casa|carro|20261104", nome: "Lavar o carro", frequencia: "Toda semana (qua)", ultima_vez: "nunca feita", atraso: "8,7 vezes a frequência", feitas_nos_ultimos_90_dias: "0 de 9" },
         { id: "calendar.casa|filtro2|2026-08-09", nome: "Limpar filtro", quem: "Beto", frequencia: "A cada 30 dias", ultima_vez: "feita há 3 meses", feita_em: "2026-07-10", atraso: "3,8 vezes a frequência", feitas_nos_ultimos_90_dias: "0 de 3" },
@@ -1892,7 +1892,7 @@ describe("1.191.0: rotinas_esquecidas, and the worst one in resumo and agora", (
 
   it("one not found in Mais › Rotinas goes without an id; never done, without who", async () => {
     const s = setup();
-    s.f.index = () => ({ catalog: [], esquecidas: { puladas: [{ cal: "calendar.casa", nome: "Podar", quem: "", freq: "Todo mês", feita: null, nunca: true, dias: 40, razao: 1.3, feitas: 0, esperadas: 1, puladas: 2 }], esquecidas: [] } });
-    assert.deepEqual(await s.read("rotinas_esquecidas"), { janela_dias: 90, mais_puladas: [{ nome: "Podar", frequencia: "Todo mês", ultima_vez: "nunca feita", puladas: 2 }], esquecidas: [] });
+    s.f.index = () => ({ catalog: [], esquecidas: { puladas: [{ cal: "calendar.casa", nome: "Podar", quem: "", freq: "Todo mês", feita: null, nunca: true, dias: 40, razao: 1.3, feitas: 0, esperadas: 1, puladas: 2, vezes: 2, taxa: 100 }], esquecidas: [] } });
+    assert.deepEqual(await s.read("rotinas_esquecidas"), { janela_dias: 90, mais_puladas: [{ nome: "Podar", frequencia: "Todo mês", ultima_vez: "nunca feita", puladas: 2, vezes: 2, taxa: "100%" }], esquecidas: [] });
   });
 });

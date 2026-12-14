@@ -5,17 +5,20 @@
 //
 // Vem do que o app já guarda: as marcas de Feito e de Pular (store.data.checks, 120 dias) e o histórico de feitas da
 // rotina que volta N dias depois de feita (as datas na descrição). O Amanhã só muda o dia do evento: não deixa marca.
-//   - Mais puladas: as rotinas puladas MIN_PULOS vezes ou mais nos últimos JANELA dias, a mais pulada primeiro.
+//   - Mais puladas: as rotinas puladas MIN_PULOS vezes ou mais nos últimos JANELA dias e em MIN_TAXA% ou mais das vezes
+//     (1.191.1, o dono: «se eu pulei menos de 80% então não tem porque aparecer»): puladas ÷ (puladas + feitas), só nos
+//     dias em que era para ser; a de maior taxa primeiro, depois a mais pulada.
 //   - Esquecidas: o tempo desde a última vez feita dividido pela frequência dela, RAZAO ou mais, a pior primeiro. A que
 //     nunca foi feita conta da criação (a primeira vez na agenda; na que volta N dias depois de feita, o dia em que ela
 //     venceu primeiro menos a frequência).
-// O feriado de uma rotina com «Pular feriados» e os dias das férias não contam: nem como pulada, nem como atraso, nem
-// como uma vez esperada.
+// O feriado de uma rotina com «Pular feriados» e os dias das férias não contam: nem como pulada, nem como feita na taxa,
+// nem como atraso, nem como uma vez esperada.
 import { parseKind, occurrenceKey, foldText, ymdOf, UNITS, cleanAway, awayOn } from "./kinds.js";
 import { feriado } from "./feriados.js";
 
 export const JANELA = 90;
 export const MIN_PULOS = 2;
+export const MIN_TAXA = 80;
 export const RAZAO = 2;
 // as marcas ficam 120 dias (o KEEP_CHECKS_DAYS do store.js): antes disso, não se sabe se foi feita
 export const GUARDA = 120;
@@ -76,13 +79,14 @@ export function haTexto(dias) {
 /** Quando foi feita pela última vez: «feita há 4 meses», «nunca feita», «não feita há mais de 4 meses» (antes das marcas). */
 export const feitaTexto = (x) => (x.feita ? `feita ${haTexto(x.dias)}` : x.sem_registro ? `não feita ${haTexto(x.dias).replace(/^há /, "há mais de ")}` : "nunca feita");
 
-/** «pulada 3 vezes em 90 dias». */
-export const puladaTexto = (x) => `pulada ${x.puladas} ${x.puladas === 1 ? "vez" : "vezes"} em ${JANELA} dias`;
+/** «pulada 18 de 20 vezes (90%) em 90 dias» (nas Mais puladas, sempre 2 vezes ou mais). */
+export const puladaTexto = (x) => `pulada ${x.puladas} de ${x.vezes} vezes (${x.taxa}%) em ${JANELA} dias`;
 
 /**
  * As duas listas, das ocorrências dos modelos ([{cal, raw, k?, key?}], como no buildIndex) e das marcas.
  * → {janela, puladas: [...], esquecidas: [...]}, cada uma {cal, uid, nome, quem, freq, a_cada, feita, nunca, sem_registro,
- * desde, dias, razao, feitas, esperadas, puladas}.
+ * desde, dias, razao, feitas, esperadas, puladas, vezes (puladas + feitas na janela, sem os dias que não contam), taxa (% das
+ * vezes pulada, para baixo)}.
  */
 export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, now = Date.now() }) {
   const t = new Date(now);
@@ -131,6 +135,9 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
     const hist = g.volta ? (k.history || []).filter((d) => RE_DIA.test(d) && d <= hoje) : [];
     const feitasDias = new Set(hist);
     const vezesFeitas = new Set();
+    // a taxa: as feitas na janela, uma por vez (a que a agenda repete, pela chave da vez; a que volta, pelo dia), sem os dias
+    // que não contam, como as puladas
+    const feitasTaxa = new Set();
     let pulos = 0;
     // a criação: na que a agenda repete, a primeira vez na agenda; na que volta N dias depois de feita, o dia em que venceu
     // menos a frequência, ou antes, a primeira feita ou pulada (com o histórico cheio, 8 datas, não se sabe: a janela toda)
@@ -154,8 +161,10 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
       else {
         feitasDias.add(marcada);
         vezesFeitas.add(key);
+        if (marcada >= ini && !fora(dia)) feitasTaxa.add(key);
       }
     }
+    if (g.volta) for (const d of feitasDias) if (d >= ini && d <= hoje && !fora(d)) feitasTaxa.add(d);
     const feita = [...feitasDias].sort().pop() || null;
     // nunca feita: conta da criação; na que a agenda repete, só até onde as marcas vão (antes, não se sabe)
     const semRegistro = !feita && !g.volta && criada < guarda;
@@ -185,11 +194,14 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
       }
     }
     const x = { cal: g.cal, uid: raw.uid || null, nome, quem: k.who || "", freq: freqTexto({ rrule: g.volta ? null : g.rrule, after: k.after }), a_cada: Math.round(a_cada * 10) / 10, feita, nunca: !feita && !semRegistro, sem_registro: semRegistro, desde, dias: entre(desde, hoje), razao, feitas, esperadas, puladas: pulos };
-    if (pulos >= MIN_PULOS) puladas.push(x);
+    x.vezes = pulos + feitasTaxa.size;
+    x.taxa = x.vezes ? Math.floor((pulos * 100) / x.vezes) : 0;
+    // em números inteiros: 80% é pulos × 100 ≥ vezes × 80 (sem o arredondado, 79,6% não passa)
+    if (pulos >= MIN_PULOS && pulos * 100 >= x.vezes * MIN_TAXA) puladas.push(x);
     if (razao >= RAZAO) esquecidas.push(x);
   }
   const porNome = (a, b) => a.nome.localeCompare(b.nome, "pt-BR");
-  puladas.sort((a, b) => b.puladas - a.puladas || b.razao - a.razao || porNome(a, b));
+  puladas.sort((a, b) => b.puladas / b.vezes - a.puladas / a.vezes || b.puladas - a.puladas || b.razao - a.razao || porNome(a, b));
   esquecidas.sort((a, b) => b.razao - a.razao || porNome(a, b));
   return { janela: JANELA, puladas, esquecidas };
 }

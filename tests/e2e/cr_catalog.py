@@ -35,9 +35,15 @@ async def main():
         await open_more(a, "Rotinas"); await A.wait_for_timeout(600)
         route = await A.evaluate("() => document.querySelector('cronologia-app')._view()")
         check(route.get("name") == "routines", f"its own tab /rotinas ({route})")
-        heads = [h.split("\n")[0].strip().upper() for h in await a.locator(".cat-sec .chores-head .overline").all_inner_texts()]
+        # 1.191.0: after the sections by kind, the Esquecidas (and the Mais puladas, when some routine is skipped 80% of the
+        # times or more), cards of their own (.esq-card): the Lavar a louça of the fake HA, every day and never done
+        SECS = ".cat-sec:not(.esq-card)"
+        heads = [h.split("\n")[0].strip().upper() for h in await a.locator(f"{SECS} .chores-head .overline").all_inner_texts()]
         check(heads == ["ROTINA DA CASA", "REMÉDIOS", "MANUTENÇÃO DA CASA", "CONTAS A PAGAR"], f"sections by kind ({heads})")
-        check(await a.locator(".cat-sec .chores-head .sec-ic").count() == 4, "each section has its icon")
+        esq = [h.split("\n")[0].strip().upper() for h in await a.locator(".cat-sec.esq-card .chores-head .overline").all_inner_texts()]
+        check(esq == ["ESQUECIDAS"], f"then the Esquecidas, at the end ({esq})")
+        n_cards = await a.locator(".cat-sec").count()
+        check(await a.locator(f"{SECS} .chores-head .sec-ic").count() == 4 and await a.locator(".cat-sec .chores-head .sec-ic").count() == n_cards, "each section has its icon (the Esquecidas too)")
         rot = [r.split("\n")[0] for r in await a.locator("#cat-rotina .cat-row .label").all_inner_texts()]
         check({"Regar as plantas", "Tirar o lixo", "Lavar a louça"} <= set(rot), f"routines registered ({rot})")
         check(len(rot) == len(set(rot)), "each routine once (not one line per day)")
@@ -68,8 +74,9 @@ async def main():
         check("Tirar o lixo" in labels and "Cálcio" in labels and "Regar as plantas" not in labels, "Buscar by person too")
         await box.fill("xyzw"); await A.wait_for_timeout(300)
         check("Nada encontrado" in await a.locator(".page").first.inner_text(), "nothing found: says so")
+        check(await a.locator(".esq-card").count() == 0, "and the Esquecidas hides too (the Procurar is for the whole screen)")
         await a.locator(".cat-search button[aria-label='Limpar']").click(); await A.wait_for_timeout(300)
-        check(await a.locator(".cat-sec").count() == 4, "Limpar: all sections back")
+        check(await a.locator(SECS).count() == 4 and await a.locator("#cat-esquecidas").count() == 1, "Limpar: all sections back, and the Esquecidas")
         # a tap opens it
         await a.locator("#cat-rotina .cat-row", has_text="Regar as plantas").click(); await A.wait_for_timeout(600)
         sheet = a.locator(".sheet")
@@ -99,7 +106,7 @@ async def main():
         await a.locator("#cat-remedio").screenshot(path=f"{SP}/shots/crc-remedio.png")
         # reload keeps the tab
         await A.reload(); await A.wait_for_timeout(1800)
-        check(await a.locator(".cat-sec").count() == 4, "reload: still on Rotinas")
+        check(await a.locator(SECS).count() == 4, "reload: still on Rotinas")
         # desktop
         await A.set_viewport_size({"width": 1280, "height": 860}); await A.wait_for_timeout(600)
         await A.screenshot(path=f"{SP}/shots/crc-desk.png")
