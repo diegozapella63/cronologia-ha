@@ -415,3 +415,148 @@ describe("os Anexos quando algo falha, e os cantos", () => {
     assert.equal(app._form.enviando, false);
   });
 });
+
+// 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam, cada um com o que
+// a pessoa vê.
+describe("os Anexos: os caminhos que faltavam", () => {
+  it("o item sem dia, sem título e sem repetição; a lista que vem vazia; o rótulo que não é do tipo; sem a data", async () => {
+    const app = await novoApp();
+    const semDia = app._anexosDoEvento({ kind: { kind: "conta" }, uid: "u-x", cal: "calendar.casa", summary: "Água", start: "2026-12-21T08:00:00" });
+    assert.deepEqual([semDia.dia, semDia.every], ["2026-12-21", null]);
+    assert.equal(app._anexosDoEvento({ kind: { kind: "conta" }, uid: "u-x", cal: "calendar.casa", summary: "Água" }).dia, "");
+    assert.equal(app._anexosDoEvento({ kind: { kind: "conta" }, uid: "u-x", cal: "calendar.casa", day: "2026-12-22", start: new Date() }).dia, "2026-12-22");
+    assert.deepEqual(app._anexosDoForm({ kind: "conta", mode: "edit", uid: "u-x", origCal: "calendar.casa", title: "Água" }), { chave: "calendar.casa|u-x", tipo: "conta", titulo: "Água", dia: "", cal: "calendar.casa", every: null });
+    app.api.anexos = async () => ({});
+    const ctx = { chave: "calendar.casa|u-x", tipo: "conta", cal: "calendar.casa" };
+    app._anxEstado(ctx);
+    await espera(5);
+    assert.deepEqual([app._anxSt.lista, app._anxSt.erro, app._anxSt.notebook], [[], "", false]);
+    app._anxSt.lista = [{ id: "a1", hash: "h", nome: "velho.pdf", mime: "application/pdf", tamanho: 900, rotulo: "outro" }];
+    app._aiOn = null; // sem o Usar IA: sem o Ler com a IA
+    const t = text(app._renderAnexos(ctx));
+    assert.match(t, /velho\.pdf PDF · 1 KB Baixar/, "sem o rótulo que não é do tipo e sem a data");
+    assert.ok(!/Ler com a IA/.test(t));
+    delete app._aiOn;
+  });
+
+  it("guardar antes de a lista chegar, sem dia nem título; o que falha sem nome; o Anexando…", async () => {
+    const app = await novoApp();
+    const ctx = { chave: "calendar.casa|u-y", tipo: "conta", cal: "calendar.casa" };
+    app._anxSt = { chave: ctx.chave, lista: null, notebook: false, receitas: false, rotulo: "boleto", apagar: null, lendo: null, sug: null, mandando: null, enviando: 0 };
+    const pedidos = [];
+    app.api.anexar = async (meta) => (pedidos.push(meta), { anexo: { id: "n1", hash: "h", nome: "x.pdf", mime: "application/pdf", tamanho: 10 } });
+    await app._anxEscolheu(escolher(pdf()), ctx);
+    assert.deepEqual([pedidos[0].dia, pedidos[0].titulo, app._anxSt.lista.length], ["", "", 1]);
+    app.api.anexar = async () => {
+      throw new Error("sem espaço");
+    };
+    await app._anxEscolheu(escolher({ name: "", type: "application/pdf", size: 5 }), ctx);
+    assert.ok(app.toasts.includes("Não anexei o arquivo: sem espaço"));
+    assert.match(text(app._anxBotoes(() => {}, true)), /Anexando… Tirar foto/);
+  });
+
+  it("apagar antes de a lista chegar; apagar o que tem as sugestões abertas (elas fecham) e o outro (elas ficam)", async () => {
+    const app = await novoApp();
+    const ctx = { chave: "calendar.casa|u-z", tipo: "conta", cal: "calendar.casa" };
+    app._anxSt = { chave: ctx.chave, lista: null, rotulo: "boleto", sug: null, enviando: 0 };
+    app.api.apagarAnexo = async () => ({ ok: true });
+    await app._anxApagar({ id: "a1", nome: "a.pdf" });
+    assert.deepEqual(app._anxSt.lista, []);
+    app._anxSt.lista = [{ id: "a1", nome: "a.pdf" }, { id: "a2", nome: "b.pdf" }];
+    app._anxSt.sug = { id: "a1", itens: [], marcados: new Set() };
+    await app._anxApagar({ id: "a2", nome: "b.pdf" });
+    assert.equal(app._anxSt.sug.id, "a1", "as sugestões do outro ficam");
+    await app._anxApagar({ id: "a1", nome: "a.pdf" });
+    assert.equal(app._anxSt.sug, null);
+    assert.ok(app.toasts.includes("b.pdf: apagado"));
+  });
+
+  it("Usar: só lembretes (um e dois), os campos com dois lembretes; Mandar sem o estado de volta", async () => {
+    const app = await novoApp();
+    const ctx = { chave: "calendar.casa|u-w", tipo: "manutencao", cal: "calendar.casa", ev: FILTRO };
+    const criados = [];
+    app.api.createEvent = async (cal, e) => criados.push([cal, e.summary]);
+    const usar = async (itens, f = null) => {
+      app._anxSt = { chave: ctx.chave, lista: [], sug: { id: "a1", itens, marcados: new Set(itens.map((_, i) => i)) } };
+      await app._anxUsar(ctx, f);
+    };
+    const lem = (n) => ({ label: "Garantia até", texto: "10/01/2028", lembrete: { summary: `Fim da garantia ${n}`, date: "2028-01-10" } });
+    await usar([lem(1)]);
+    assert.equal(app.toasts.at(-1), "Lembrete criado");
+    await usar([lem(1), lem(2)]);
+    assert.equal(app.toasts.at(-1), "2 lembretes criados");
+    await usar([lem(1), lem(2), { label: "A cada", texto: "6 meses", muda: { every_n: 6 } }]);
+    assert.equal(app.toasts.at(-1), "2 lembretes criados; confira e salve");
+    await usar([{ label: "A cada", texto: "6 meses", muda: { every_n: 6 } }]);
+    assert.equal(app.toasts.at(-1), "confira e salve", "só os campos: sem lembrete");
+    assert.equal(criados.length, 5);
+    app._anxSt = { lista: [], mandando: null };
+    app.api.anexoNotebook = async () => ({});
+    const a = { id: "a1", nome: "nota.pdf" };
+    await app._anxMandar(a);
+    assert.deepEqual(a.notebook, { estado: "na_fila" });
+  });
+
+  it("o Lendo… no botão; no Adicionar, o escolhido sem tipo e o de foto", async () => {
+    const app = await novoApp();
+    const ctx = { chave: "calendar.casa|u-v", tipo: "conta", cal: "calendar.casa" };
+    app._anxSt = { chave: ctx.chave, lista: [{ id: "a1", hash: "h", nome: "conta.pdf", mime: "application/pdf", tamanho: 10, em: "2026-12-10T10:00:00-03:00" }], notebook: false, receitas: false, rotulo: "boleto", apagar: null, lendo: "a1", sug: null, mandando: null, enviando: 0 };
+    app._aiOn = () => true;
+    assert.match(text(app._renderAnexos(ctx)), /Lendo…/);
+    delete app._aiOn;
+    const semTipo = { name: "carne.pdf", type: "", size: 2048 };
+    const t = text(app._renderAnexosNovos({ kind: "conta", anexosNovos: [{ file: semTipo, rotulo: "boleto" }, { file: foto("pix.jpg"), rotulo: "comprovante" }] }));
+    assert.match(t, /carne\.pdf Boleto · 2 KB · vai junto ao salvar/);
+    assert.match(t, /pix\.jpg Comprovante/);
+  });
+
+  it("depois do Salvar: nada escolhido; dois que vão para o mesmo item; o servidor sem a chave; um de dois que falha", async () => {
+    const app = await novoApp();
+    const ev = { summary: "IPTU", start: "2027-02-10" };
+    assert.equal(await app._anexarNovos({ kind: "conta", cal: "calendar.casa" }, ev), 0);
+    const onde = [];
+    app.api.anexar = async (meta) => (onde.push(meta.chave || `${meta.cal}+${meta.titulo}`), onde.length === 1 ? { chave: "calendar.casa|u-iptu" } : {});
+    const dois = { kind: "conta", cal: "calendar.casa", anexosNovos: [{ file: pdf("a.pdf"), rotulo: "boleto" }, { file: pdf("b.pdf"), rotulo: "boleto" }, { file: pdf("c.pdf"), rotulo: "boleto" }] };
+    assert.equal(await app._anexarNovos(dois, ev), 3);
+    assert.deepEqual(onde, ["calendar.casa+IPTU", "calendar.casa|u-iptu", "calendar.casa|u-iptu"], "o segundo e o terceiro vão para o item achado");
+    assert.equal(app.toasts.at(-1), "3 anexos salvos");
+    app.api.anexar = async () => ({ chave: "calendar.casa|u-iptu" });
+    await app._anexarNovos({ ...dois, anexosNovos: dois.anexosNovos.slice(0, 1) }, ev);
+    assert.equal(app.toasts.at(-1), "Anexo salvo");
+  });
+
+  it("mudar de calendário: sem anexos abertos, de outro item ou a lista vazia não pede nada; o servidor sem o número", async () => {
+    const app = await novoApp();
+    let pedidos = 0;
+    app.api.moverAnexos = async () => (pedidos++, {});
+    const f = { origCal: "calendar.casa", uid: "u-m", cal: "calendar.pessoal" };
+    const ev = { summary: "Filtro", start: "2026-12-20" };
+    app._anxSt = null;
+    assert.equal(await app._moverAnexos(f, ev), 0);
+    app._anxSt = { chave: "calendar.casa|outro", lista: [{ id: "a" }] };
+    assert.equal(await app._moverAnexos(f, ev), 0);
+    app._anxSt = { chave: "calendar.casa|u-m", lista: null };
+    assert.equal(await app._moverAnexos(f, ev), 0);
+    assert.equal(pedidos, 0);
+    app._anxSt = { chave: "calendar.casa|u-m", lista: [{ id: "a" }] };
+    assert.equal(await app._moverAnexos(f, ev), 0);
+    assert.deepEqual([pedidos, app._anxSt], [1, null]);
+  });
+
+  it("o comprovante: sem lista aberta, a de outra conta e a da mesma (fechar a janela relê); a janela sem formulário", async () => {
+    const app = await novoApp();
+    app.api.anexar = async () => ({ anexo: {} });
+    for (const st of [null, { chave: "calendar.casa|u-agua", lista: [] }]) {
+      app._pedirComprovante({ key: "calendar.casa|u-luz|2026-12-20", summary: "Conta de luz" });
+      app._anxSt = st;
+      await app._anxComprovante(escolher(pdf("pix.pdf")));
+      assert.deepEqual([app._anxSt, app._sheet], [null, null]);
+    }
+    app._pedirComprovante({ key: "calendar.casa|u-luz|2026-12-20", summary: "Conta de luz" });
+    app._anxSt = { chave: "calendar.casa|u-luz", lista: [] };
+    await app._anxComprovante(escolher(pdf("pix.pdf")));
+    assert.equal(app._anxSt, null);
+    app._form = null;
+    assert.match(text(app._renderComprovanteSheet()), /A conta está paga\./);
+  });
+});

@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { crc32, makeZip, readZip } from "../cronologia/rootfs/app/lib/zip.js";
-import { appData, eventsCSV, pointsCSV, backupZip, parseImport, Backups, MAX_BACKUPS, summarize, listVersions, readVersion, fileStamp, VERSION_RE } from "../cronologia/rootfs/app/lib/data.js";
+import { appData, eventsCSV, pointsCSV, backupZip, parseImport, Backups, MAX_BACKUPS, summarize, listVersions, readVersion, fileStamp, VERSION_RE, zipEntries } from "../cronologia/rootfs/app/lib/data.js";
 import { Store } from "../cronologia/rootfs/app/lib/store.js";
 import { parseICS } from "../frontend/src/ics.js";
 
@@ -422,5 +422,17 @@ describe("round trip: store -> backup ZIP -> import -> store", () => {
       { title: "Dentista; sala 302, 3º andar", date: "2026-11-05", start: "15:00", end: "16:00", end_date: "", location: "Clínica Sorriso", notes: "Levar o cartão\nChegar cedo", repeat: "", rrule: "" },
       { title: "Aniversário da Ana", date: "2026-11-07", start: "", end: "", end_date: "", location: "", notes: "", repeat: "", rrule: "" },
     ]);
+  });
+});
+
+// 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam
+describe("data.js: os caminhos que faltavam", () => {
+  it("o .zip quebrado não tem entradas; a versão sem nome; o evento sem data nem calendário; o calendário só de espaços", () => {
+    assert.deepEqual(zipEntries(Buffer.from("PK\u0003\u0004 isto não é um zip de verdade")), []);
+    assert.equal(errOf(() => readVersion(tmpDir(), undefined)).code, "invalid_format");
+    const csv = eventsCSV([{ events: [{ summary: "Sem data", start: "", end: "" }] }]).toString("utf8");
+    assert.match(csv, /\r\n;Sem data;;;;;;;\r\n$/);
+    const nomes = readZip(backupZip({ score: {} }, [{ entity_id: "calendar.z", name: "   ", events: [] }], "1.194.0", "um ano")).map((f) => f.name);
+    assert.ok(nomes.includes("calendarios/Calendário.ics"), nomes.join(", "));
   });
 });

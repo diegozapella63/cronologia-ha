@@ -230,4 +230,28 @@ describe("1.193.0: os Anexos", () => {
     assert.match((await tool({ item: "nada disso" })).texto, /Nenhum item com anexos/);
   });
 
+  // 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam
+  it("os caminhos que faltavam: a lista sem chave, mover sem o de antes e dois de uma vez, o item sem título no Gemini Notebook", async () => {
+    assert.deepEqual((await (await fetch(`${stack.url}/api/anexos`)).json()).anexos, [], "sem a chave: nada");
+    await c.call("calendar/event/create", { entity_id: "calendar.casa", event: { summary: "Limpar a calha", start: day(40), end: day(41), description: "#manutenção\nA cada: 6 meses" } });
+    const de = `calendar.casa|${await uidDe("calendar.casa", "Limpar a calha")}`;
+    // sem o título: no Gemini Notebook vai o nome do tipo
+    const { anexo } = await (await enviar({ chave: de, tipo: "manutencao" }, PDF, "nota.pdf")).json();
+    await enviar({ chave: de, tipo: "manutencao" }, PNG, "foto.png");
+    estado({ conectado: true, ultimo: {} });
+    const nb = await fetch(`${stack.url}/api/anexos/${anexo.hash}/${anexo.id}/notebook`, { method: "POST" });
+    const { slug } = await nb.json();
+    const entrada = path.join(stack.dirs.share, "cronologia", "notebook", "entrada");
+    assert.equal(JSON.parse(fs.readFileSync(path.join(entrada, `${slug}.json`), "utf8")).titulo, "Manutenção · nota.pdf");
+    // o CorrerIA respondeu sem o estado nem a data: fica vazio, sem o motivo
+    fs.rmSync(entrada, { recursive: true, force: true });
+    estado({ conectado: true, ultimo: { [`cronologia/${slug}`]: {} } });
+    assert.deepEqual((await lista(de)).anexos.find((a) => a.id === anexo.id).notebook, { estado: "", em: "" });
+    // mover sem o de antes: nada; os dois de uma vez
+    await c.call("calendar/event/create", { entity_id: "calendar.pessoal", event: { summary: "Limpar a calha", start: day(40), end: day(41), description: "#manutenção\nA cada: 6 meses" } });
+    const para = { cal: "calendar.pessoal", titulo: "Limpar a calha", inicio: day(40) };
+    assert.deepEqual(await (await fetch(`${stack.url}/api/anexos/mover?${q(para)}`, { method: "POST" })).json(), { movidos: 0 });
+    assert.deepEqual(await (await fetch(`${stack.url}/api/anexos/mover?${q({ de, ...para })}`, { method: "POST" })).json(), { movidos: 2 });
+    await waitFor(() => /Anexos: 2 arquivos foram com o item para outro calendário/.test(stack.logs()), { what: "o log do mover" });
+  });
 });

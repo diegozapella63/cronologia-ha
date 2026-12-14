@@ -205,3 +205,18 @@ describe("export -> import round trip", () => {
     assert.equal(back[0].notes, "C:\\novos\\notas");
   });
 });
+
+// 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam
+describe("parseICS: os caminhos que faltavam", () => {
+  it("a linha sem dois pontos fica de fora; a data que não vale tira o evento; a duração ruim ou negativa fica sem fim", () => {
+    const evs = parseICS(
+      ics(
+        ...vevent("SUMMARY:Reunião", "UMA LINHA SEM DOIS PONTOS", "DTSTART:20261220T100000", "DURATION:-PT1H"),
+        ...vevent("SUMMARY:Sem data", "DTSTART:amanhã"),
+        ...vevent("SUMMARY:Duração ruim", "DTSTART:20261221T100000", "DURATION:uma hora"),
+      ),
+    );
+    assert.deepEqual(evs.map((e) => [e.title, e.start, e.end]), [["Reunião", "10:00", ""], ["Duração ruim", "10:00", ""]]);
+  });
+});
+

@@ -1936,3 +1936,35 @@ describe("1.191.0: rotinas_esquecidas, and the worst one in resumo and agora", (
     assert.deepEqual(await s.read("rotinas_esquecidas"), { janela_dias: 90, mais_puladas: [{ nome: "Podar", frequencia: "Todo mês", ultima_vez: "nunca feita", puladas: 2, vezes: 2, taxa: "100%" }], esquecidas: [] });
   });
 });
+
+// 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam nas ferramentas novas.
+describe("indicadores e anexos: os caminhos que faltavam", () => {
+  it("indicadores: sem o servidor por trás, a mensagem; o graficos em texto também vale", async () => {
+    const { f, read, refused } = setup();
+    f.indicadores = null;
+    await refused("indicadores", {}, /Os indicadores não estão disponíveis agora/);
+    const pedidos = [];
+    f.indicadores = async (o) => (pedidos.push(o), { app: "cronologia", itens: [] });
+    assert.deepEqual(await read("indicadores", { graficos: "true" }), { app: "cronologia", itens: [] });
+    await read("indicadores", {});
+    assert.deepEqual(pedidos, [{ graficos: true }, { graficos: false }]);
+  });
+
+  it("anexos: sem a pasta, nada; o item fora da agenda sem título; o arquivo sem rótulo; a busca que não acha", async () => {
+    const { f, call, read } = setup();
+    f.arquivos = null;
+    assert.equal((await call("anexos", {})).texto, "Nenhum anexo no CronologIA.");
+    f.arquivos = {
+      ler: () => ({
+        itens: {
+          h1: { chave: "calendar.casa|u-sumiu", tipo: "conta", arquivos: [{ nome: "velho.png", mime: "image/png", tamanho: 300, em: "2026-11-01T10:00:00-03:00" }] },
+        },
+      }),
+    };
+    assert.deepEqual(await read("anexos", {}), [{ item: "(fora da agenda)", tipo: "Conta a pagar", anexos: 1 }]);
+    const [um] = await read("anexos", { item: "calendar.casa|u-sumiu" });
+    assert.deepEqual(um.anexos[0].formato, "PNG");
+    assert.equal(um.anexos[0].rotulo, undefined);
+    assert.equal((await call("anexos", { item: "Geladeira" })).texto, "Nenhum item com anexos parecido com «Geladeira».");
+  });
+});

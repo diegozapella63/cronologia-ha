@@ -278,3 +278,19 @@ describe("util: Repetir › Semanal com os dias da semana (1.103.0)", () => {
     assert.equal(U.firstWeekDay("2026-11-20", []), "2026-11-20");
   });
 });
+
+// 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam
+describe("util.js: os caminhos que faltavam", () => {
+  it("dobrar sem texto, o dia da regra sem BYDAY nem data, a semana sem dias, o primeiro dia sem data, o código que não é dia, a lista sem nome", () => {
+    assert.equal(U.foldKeepLength(undefined), "");
+    assert.equal(U.foldKeepLength("Ação"), "acao");
+    assert.deepEqual(U.weekDaysOf("FREQ=WEEKLY", undefined), []);
+    assert.deepEqual(U.weekDaysOf(undefined, "2026-12-15"), [2]);
+    assert.equal(U.withWeekDays(undefined, []), "FREQ=WEEKLY");
+    assert.equal(U.firstWeekDay(undefined, [1]), undefined);
+    assert.equal(U.firstWeekDay("2026-12-15", []), "2026-12-15");
+    assert.equal(U.rruleLabel("FREQ=WEEKLY;BYDAY=MO,XX"), "Toda semana (seg, XX)");
+    const curtos = U.shortNames([{ id: "a" }, { id: "b", name: "Compras" }]);
+    assert.equal(curtos.size, 2);
+  });
+});

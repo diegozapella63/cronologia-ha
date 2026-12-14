@@ -550,3 +550,88 @@ test("1.180.0: o .lendo só apaga depois de 150 ms, também sem animação", asy
   assert.match(css, /\.lendo \{ opacity: 0\.55; transition: opacity 0\.2s ease 0\.15s; \}/);
   assert.match(css, /prefers-reduced-motion: reduce\)[^@]*\.lendo \{ transition: opacity 0s linear 0\.15s; \}/);
 });
+
+// 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam nos gráficos do
+// histórico, na tela e no PDF.
+test("1.194.0: a frase sem sinal, uma coluna só, a pessoa sem feito, um esquecido, o período que não existe, o aparelho que não deixa ler", () => {
+  const ic = (name) => `<i data-ic="${name}"></i>`;
+  const host = (extra) => ({
+    _desk: true,
+    _cals: () => [{ id: "calendar.casa", name: "Casa" }, { id: "calendar.ana", name: "Ana" }],
+    _secHead: (i, t, sub = "") => `<h3>${i}:${t}:${sub}</h3>`,
+    _renderHead: (t) => `<h1>${t}</h1>`,
+    _loadGrafRel: () => {},
+    _relQuery: () => "periodo=mes",
+    requestUpdate: () => {},
+    api: { reportPdfUrl: (qs) => `/api/relatorio.pdf?${qs}` },
+    ...extra,
+  });
+  const dados = {
+    periodo: { startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
+    resumo: { total: 3, mediaDia: 0.4, eventos: 0, rotinasTotal: 2, rotinasFeitas: 1, rotinasPct: 50, remediosTotal: 1, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
+    porTipo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
+    quemFaz: { pessoas: [{ nome: "Ana", rotinas: 1, manutencoes: 0, total: 1, pct: 100 }, { nome: "Todos", rotinas: 0, manutencoes: 0, total: 0, pct: null }], serie: [{ rotulo: "dez", valores: { Ana: 1 } }], frase: "Só Ana marcou feito no período.", ainda: false },
+    doses: { dias: [{ dia: "2026-12-06", t: 0, a: 0, p: 1 }], t: 0, a: 0, p: 1, total: 1, media: 0, frase: "1 dose esquecida de 1: veja os remédios abaixo.", sinal: "estranho", ainda: false },
+    mensal: { meses: [], frase: "", sinal: "neutro", ainda: true },
+  };
+  const descr = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { get: () => { throw new Error("bloqueado"); }, configurable: true });
+  let html;
+  try {
+    html = render(renderCronologiaGraficos(host({ _grafData: dados }), ic)).html;
+  } finally {
+    if (descr) Object.defineProperty(globalThis, "localStorage", descr);
+    else delete globalThis.localStorage;
+  }
+  assert.match(html, /aria-expanded="true"/, "o aparelho que não deixa ler: o Filtros aberto");
+  assert.match(html, /<p class="g-frase neutro"><i data-ic="info"><\/i><span>Só Ana marcou feito no período\.<\/span>/, "sem o sinal: neutro");
+  assert.match(html, /<p class="g-frase estranho"><i data-ic="info"><\/i><span>1 dose esquecida/, "um sinal que não existe: o ícone de informação");
+  assert.doesNotMatch(html, /g-tempo/, "uma coluna só: sem o gráfico no tempo");
+  assert.match(html, /aria-label="Doses: 0 no horário, 0 com atraso, 1 esquecida"/);
+  const tres = render(renderCronologiaGraficos(host({ _grafData: { ...dados, doses: { ...dados.doses, p: 3, total: 3 } } }), ic)).html;
+  assert.match(tres, /aria-label="Doses: 0 no horário, 0 com atraso, 3 esquecidas"/);
+  assert.doesNotMatch(html, /id="cg-mensal"[^]*g-frase/, "a frase vazia não aparece");
+  // o Filtros fechado diz o escolhido: o período que não existe vira os 30 dias; o calendário pelo nome
+  const fechado = { getItem: () => "true", setItem() {} };
+  Object.defineProperty(globalThis, "localStorage", { value: fechado, configurable: true, writable: true });
+  try {
+    assert.match(render(renderCronologiaGraficos(host({ _grafData: dados, _grafPeriodo: "estranho" }), ic)).html, /· 30 dias, Todos os calendários/);
+    assert.match(render(renderCronologiaGraficos(host({ _grafData: dados, _grafPeriodo: "7d", _grafCal: "calendar.ana" }), ic)).html, /· 7 dias, Ana/);
+  } finally {
+    if (descr) Object.defineProperty(globalThis, "localStorage", descr);
+    else delete globalThis.localStorage;
+  }
+});
+
+test("1.194.0: o PDF com todos os estados das doses, o mês sem porcentagem, sem as frases, empate nos pontos e o compromisso sem fim", () => {
+  assert.equal(rangeFromKey("outro", new Date(2026, 11, 8), { inicio: "", fim: "nada" }).dias, 30, "as datas que não valem: os 30 dias");
+  const evs = [
+    { uid: "d1", start: "2026-12-05", summary: "Mutirão" }, // o dia todo, sem o fim
+    { uid: "d2", start: "2026-12-06T10:00:00-03:00", summary: "Visita" }, // com hora, sem o fim
+  ];
+  const historico = { versao: 1, desde: "2026-11-01", fechado: "2026-12-07", dias: { "2026-12-06": { "calendar.casa": { e: 2, f: 1, pes: { Beto: { r: 1, m: 0 } }, d: { t: 1, a: 0, p: 1, min: 0 } } } }, meses: { "2026-11": { "calendar.casa": { e: 4, f: 3 } }, "2026-12": null } };
+  const rep = cronologiaReportData({
+    calendars: [{ entity_id: "calendar.casa", name: "Casa", color: "azul", events: evs }],
+    checks: {},
+    score: { entries: [{ date: "2026-12-06", by: "Beto", points: 10 }, { date: "2026-12-06", by: "Ana", points: 10 }] },
+    scoreOn: true,
+    startYmd: "2026-12-01",
+    endYmd: "2026-12-08",
+    dias: 8,
+    historico,
+    hoje: "2026-12-08",
+  });
+  assert.deepEqual(rep.pontos.map((p) => p.nome), ["Ana", "Beto"], "empate: pela ordem do nome");
+  assert.equal(rep.compromissos.length, 2);
+  rep.doses.dias = [{ dia: "2026-12-01", sem: true }, { dia: "2026-12-02", t: 0, a: 0, p: 1 }, { dia: "2026-12-03", t: 1, a: 1, p: 0 }, { dia: "2026-12-04", t: 2, a: 0, p: 0 }, { dia: "2026-12-05", t: 0, a: 0, p: 0 }];
+  rep.mensal = { meses: [{ mes: "2026-11", rotulo: "nov", pct: null, dosesPct: null }, { mes: "2026-12", rotulo: "dez", pct: 50, dosesPct: 80 }], frase: "Dezembro: 50% do esperado.", sinal: "estranho", ainda: false };
+  rep.quemFaz.frase = "";
+  rep.quemFaz.pessoas.push({ nome: "Todos", rotinas: 1, manutencoes: 0, total: 1, pct: null });
+  rep.pontosFrase = undefined;
+  rep.porTipo = [{ id: "evento", nome: "Sem rótulo", total: 2 }];
+  const pdf = cronologiaReportPdf(rep, { periodLabel: "Dezembro" });
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  assert.ok(pdf.includes(Buffer.from("Sem r")));
+  assert.ok(pdf.includes(Buffer.from("Dezembro: 50%")));
+  assert.ok(!pdf.includes(Buffer.from("Ana est")), "sem a frase dos pontos");
+});

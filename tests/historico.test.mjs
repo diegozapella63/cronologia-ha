@@ -331,3 +331,30 @@ describe("os Pontos por pessoa e o PDF", () => {
     assert.ok(!cronologiaReportPdf(antes, {}).includes(Buffer.from("Quem faz")));
   });
 });
+
+// 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam.
+describe("o histórico: os caminhos que faltavam", () => {
+  it("o calendário sem eventos e o evento sem início não contam; o mês sem chave e as pessoas que não são lista saem do arquivo", () => {
+    const d = resumoDosDias({ calendars: [{ entity_id: "calendar.vazio" }, { entity_id: "calendar.casa", events: [{ uid: "z", summary: "Sem início", description: "#rotina" }] }], checks: {}, desde: "2026-12-10", ate: "2026-12-10", late: 30 });
+    assert.deepEqual(d, {}, "nada no dia (o fechar guarda o dia vazio)");
+    const arquivo = path.join(dir, "historico.json");
+    fs.writeFileSync(arquivo, JSON.stringify({ desde: "2026-12-01", fechado: "2026-12-10", dias: { "2026-12-10": { "calendar.casa": { e: 1, f: 1, pes: 5 } } }, meses: { "": { "calendar.casa": { e: 1 } }, "2026-12": { "calendar.casa": { e: 1, f: 1, pes: "Ana" } } } }));
+    const h = new Historico({ arquivo }).ler();
+    assert.deepEqual(h.dias["2026-12-10"]["calendar.casa"].pes, {});
+    assert.deepEqual(Object.keys(h.meses), ["2026-12"]);
+  });
+
+  it("um mês que veio vazio não quebra os gráficos", () => {
+    const g = graficosDoHistorico({ versao: 1, desde: "2026-10-01", fechado: "2026-12-12", dias: {}, meses: { "2026-10": { "calendar.casa": { e: 10, f: 8 } }, "2026-11": null } }, { inicio: "2026-11-14", fim: HOJE, hoje: HOJE });
+    assert.deepEqual(g.mensal.meses.map((m) => [m.mes, m.pct]), [["2026-10", 80], ["2026-11", null]]);
+  });
+
+  it("indicadores: poucas atrasadas são neutras; a conta sem valor soma zero", () => {
+    const h = { versao: 1, desde: somaDias(HOJE, -30), fechado: somaDias(HOJE, -1), dias: {}, meses: {} };
+    for (let x = h.desde; x < HOJE; x = somaDias(x, 1)) h.dias[x] = { "calendar.casa": { e: 1, f: 1, pes: {}, d: { t: 10, a: x === somaDias(HOJE, -1) ? 1 : 0, p: 0, min: 35 } } };
+    const r = indicadores({ hoje: HOJE, h, ix: { bills: [{ paid: false, overdue: false, due: somaDias(HOJE, 3) }, { paid: false, overdue: false, due: somaDias(HOJE, 5), value: "R$ x" }] } });
+    const it = Object.fromEntries(r.itens.map((i) => [i.id, i]));
+    assert.deepEqual([it.doses_atrasadas.valor, it.doses_atrasadas.sinal], [1, "neutro"]);
+    assert.deepEqual([it.contas_14_dias.valor, it.contas_14_dias.detalhe], [2, undefined], "sem valor: sem o total");
+  });
+});
