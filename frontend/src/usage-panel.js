@@ -16,7 +16,13 @@ const n1 = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
 /** 850 tokens, 1,2 mil tokens. */
 export const kTokens = (n) => (n >= 1000 ? `${n1(n / 1000)} mil` : String(Math.round(n || 0)));
 const calls = (n) => `${n} ${n === 1 ? "chamada" : "chamadas"}`;
-const aiName = (id, names = {}) => names[id] || (id || "").replace(/^ai_task\./, "").replace(/_/g, " ") || "padrão do Home Assistant";
+// the Claude and the Gemini of the CorrerIA (lib/correria.js, CENTRAL_IAS): the same name in every app
+const CENTRAL = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": "Gemini pelo CorrerIA" };
+/** The id of the AI chosen, in words, when it is not in the list any more (correria.claude: Claude pelo CorrerIA). */
+export const aiLabel = (id) => CENTRAL[id] || id;
+const aiName = (id, names = {}) => CENTRAL[id] || names[id] || (id || "").replace(/^ai_task\./, "").replace(/_/g, " ") || "padrão do Home Assistant";
+/** US$ 0,0042: what a call by the CorrerIA cost (the estimate of the CorrerIA). */
+export const usd = (v) => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
 const when = (iso, now) => {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";
@@ -35,9 +41,11 @@ const PROVIDERS = [
   [/anthropic|claude/, () => html`Claude: consumo e custo no ${link("https://platform.claude.com/usage", "Claude Console")}; o saldo dos créditos, em ${link("https://platform.claude.com/settings/billing", "Billing")}.`],
 ];
 function provider(ids, names = {}) {
-  const j = ids.map((id) => `${id} ${names[id] || ""}`).join(" ").toLowerCase();
-  const found = PROVIDERS.filter(([re]) => re.test(j));
-  return found.length ? found.map(([, note]) => html`<p class="uso-note">${note()}</p>`) : html`<p class="uso-note">O consumo exato fica no painel do provedor da IA.</p>`;
+  const j = ids.filter((id) => !CENTRAL[id]).map((id) => `${id} ${names[id] || ""}`).join(" ").toLowerCase();
+  const found = PROVIDERS.filter(([re]) => re.test(j)).map(([, note]) => html`<p class="uso-note">${note()}</p>`);
+  // the key is the CorrerIA's: the use and the limit of each app are there
+  if (ids.some((id) => CENTRAL[id])) found.push(html`<p class="uso-note">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>`);
+  return found.length ? found : html`<p class="uso-note">O consumo exato fica no painel do provedor da IA.</p>`;
 }
 
 /**
@@ -82,7 +90,7 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
         ${last.length
           ? last.map(
               (c) => html`<li><b>${KIND[c.tipo] || c.tipo}</b><span>${aiName(c.ia, names)}</span>${RESULT[c.resultado] ? html`<span class="r-err">${RESULT[c.resultado]}</span>` : nothing}
-                <span class="t">${n1(c.segundos)} s · ≈ ${kTokens(c.tokens)} tokens${c.imagens ? ` · ${c.imagens} ${c.imagens > 1 ? "imagens" : "imagem"}` : ""} · ${when(c.quando, now)}</span></li>`,
+                <span class="t">${n1(c.segundos)} s · ≈ ${kTokens(c.tokens)} tokens${c.imagens ? ` · ${c.imagens} ${c.imagens > 1 ? "imagens" : "imagem"}` : ""}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""} · ${when(c.quando, now)}</span></li>`,
             )
           : html`<li>Nenhuma chamada ainda.</li>`}
       </ul>

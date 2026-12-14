@@ -2,7 +2,8 @@
 // so the app counts its own calls to ai_task.generate_data and estimates the
 // tokens from the size of the text (about 4 characters per token). Kept in
 // /data/uso_ia.json (120 days of totals and the last 40 calls), shown in
-// Mais › Integrações › Uso da IA and published as a sensor.
+// Mais › Integrações › Uso da IA and published as a sensor. The Claude and the Gemini by the CorrerIA (correria.js) give
+// the tokens and the cost in dollars (uso): those are kept as they come.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -11,6 +12,8 @@ const LAST = 40;
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const COUNTS = ["chamadas", "erros", "cota", "tokens", "imagens", "segundos"];
+/** Dollars kept to the millionth (a call of the CorrerIA costs fractions of a cent). */
+const usd = (v) => Math.round(v * 1e6) / 1e6;
 
 /** ok | cota (quota or rate limit) | formato (an answer that isn't the expected JSON) | erro. */
 export function resultOf(err) {
@@ -52,23 +55,31 @@ export class AiUsage {
     return {};
   }
 
-  /** One call: kind (mensagem, fotos…), the AI entity, characters in and out, images, seconds, result. */
-  record({ kind, entity, input = 0, output = 0, images = 0, seconds = 0, result = "ok" }) {
+  /**
+   * One call: kind (mensagem, fotos…), the AI entity, characters in and out, images, seconds, result; uso: the tokens
+   * and the cost that came from the CorrerIA ({entrada, saida, custo_usd}), in place of the estimate.
+   */
+  record({ kind, entity, input = 0, output = 0, images = 0, seconds = 0, result = "ok", uso = null }) {
     try {
       const u = this.read(true);
       const days = (u.dias = u.dias && typeof u.dias === "object" ? u.dias : {});
       const day = ymd(new Date());
       const d = (days[day] = days[day] || {});
-      const tokens = Math.round((Number(input) + Number(output)) / 4);
+      const real = uso && typeof uso === "object" ? (Number(uso.entrada) || 0) + (Number(uso.saida) || 0) : 0;
+      const tokens = Math.round(real || (Number(input) + Number(output)) / 4);
+      const custo = uso && Number(uso.custo_usd) > 0 ? Number(uso.custo_usd) : 0;
       const add = { chamadas: 1, tokens, imagens: images, segundos: Math.round(seconds * 10) / 10, erros: result === "ok" || result === "cota" ? 0 : 1, cota: result === "cota" ? 1 : 0 };
       for (const [k, v] of Object.entries(add)) d[k] = Math.round(((d[k] || 0) + v) * 10) / 10;
+      if (custo) d.custo_usd = usd((Number(d.custo_usd) || 0) + custo);
       const ia = entity || "padrão do Home Assistant";
       d.tipos = d.tipos || {};
       d.tipos[kind] = (d.tipos[kind] || 0) + 1;
       d.ias = d.ias || {};
       d.ias[ia] = (d.ias[ia] || 0) + 1;
       for (const k of Object.keys(days).sort().slice(0, -DAYS)) delete days[k];
-      u.ultimas = [{ quando: new Date().toISOString(), tipo: kind, ia, resultado: result, segundos: add.segundos, tokens, imagens: images }, ...(Array.isArray(u.ultimas) ? u.ultimas : [])].slice(0, LAST);
+      const call = { quando: new Date().toISOString(), tipo: kind, ia, resultado: result, segundos: add.segundos, tokens, imagens: images };
+      if (custo) call.custo_usd = usd(custo);
+      u.ultimas = [call, ...(Array.isArray(u.ultimas) ? u.ultimas : [])].slice(0, LAST);
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const tmp = `${this.file}.tmp`;
       fs.writeFileSync(tmp, JSON.stringify(u));
@@ -87,10 +98,11 @@ export class AiUsage {
     const week = [];
     for (let i = 6; i >= 0; i--) week.push(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)));
     const sum = (keys) => {
-      const t = { chamadas: 0, erros: 0, cota: 0, tokens: 0, imagens: 0, segundos: 0, tipos: {}, ias: {} };
+      const t = { chamadas: 0, erros: 0, cota: 0, tokens: 0, imagens: 0, segundos: 0, custo_usd: 0, tipos: {}, ias: {} };
       for (const k of keys) {
         const d = days[k] || {};
         for (const c of COUNTS) t[c] = Math.round((t[c] + (Number(d[c]) || 0)) * 10) / 10;
+        t.custo_usd = usd(t.custo_usd + (Number(d.custo_usd) || 0));
         for (const g of ["tipos", "ias"]) for (const [n, v] of Object.entries(d[g] || {})) t[g][n] = (t[g][n] || 0) + v;
       }
       return t;

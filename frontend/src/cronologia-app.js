@@ -4,7 +4,7 @@ import "./teclas.js"; // 1.133.0: o Tab e as setas no computador (o mesmo arquiv
 import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arquivo em todos os apps)
 import "./dobrartudo.js"; // Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
 import "./semcorte.js"; // 1.174.0: o texto dos botões nunca é cortado (o mesmo arquivo em todos os apps)
-import { usagePanel, usageStyles } from "./usage-panel.js";
+import { usagePanel, usageStyles, aiLabel } from "./usage-panel.js";
 import { equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
 import { datePickField } from "./datepick.js";
@@ -1088,6 +1088,8 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
   async _saveAppPrefs(changes) {
     try {
       this._setPrefs(await this.api.setAppPrefs(changes));
+      // 1.196.0: the Claude and the Gemini of the CorrerIA come and go in the AI selects with the CorrerIA option
+      if ("correria_on" in changes && this._aiOn()) this._refreshAi();
     } catch (err) {
       this._showToast(`Não consegui salvar: ${err.message}`);
     }
@@ -4339,7 +4341,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
               <select class="select" aria-label="IA para conversar" @change=${(e) => this._chooseAi(e.target.value)}>
                 <option value="" ?selected=${!sel}>Padrão do Home Assistant</option>
                 ${ents.map((e) => html`<option value=${e.id} ?selected=${e.id === sel}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
-                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${sel} (não encontrada)</option>` : nothing}
+                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${aiLabel(sel)} (não encontrada)</option>` : nothing}
               </select>
             </label>
             <label class="field" style="margin:14px 0 0">
@@ -4347,7 +4349,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
               <select class="select" aria-label="IA para ler fotos e PDFs" @change=${(e) => this._chooseAi(e.target.value, "ai_photos")}>
                 <option value="" ?selected=${!selPhotos}>Igual à de conversar</option>
                 ${ents.filter((e) => e.images || e.id === selPhotos).map((e) => html`<option value=${e.id} ?selected=${e.id === selPhotos}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
-                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${selPhotos} (não encontrada)</option>` : nothing}
+                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${aiLabel(selPhotos)} (não encontrada)</option>` : nothing}
               </select>
             </label>`
         : nothing}

@@ -142,6 +142,9 @@ const correria = new Correria({
   // this app creates (tipo, nome, ic), which the CorrerIA opens in its own window: <tela>/?novo=<tipo>&janela=1
   extra: () => ({ tela: telaPath || undefined, novos: novosAgora(), recursos: recursosAgora() }),
 });
+// 1.196.0 (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
+// IAs»): the Claude and the Gemini of the CorrerIA in the AI selects, with this option on (lib/correria.js)
+ai.correria = correria;
 /**
  * 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): o que está ligado aqui, para o CorrerIA (o recursos do
  * correria.json; o CONTRATO.md de lá). Sem chave própria, sempre true: remédios, manutenção e as contas daqui.

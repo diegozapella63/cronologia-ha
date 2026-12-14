@@ -253,7 +253,7 @@ describe("ai: AI (with a fake Home Assistant)", () => {
     const out = await ai.extract({ images: [{ data: img, mime: "image/png" }, { data: img }] });
     assert.equal(out.events[0].title, "Oftalmo");
     assert.equal(ha.seenFiles.length, 2);
-    assert.match(ha.seenFiles[0], /^media-source:\/\/media_source\/local\/cronologia\/ia-temp\/foto-[0-9a-f]{12}\.png$/);
+    assert.match(ha.seenFiles[0], /^media-source:\/\/media_source\/local\/cronologia\/ia-temp\/arq-[0-9a-f]{12}\.png$/);
     assert.match(ha.seenFiles[1], /\.jpg$/);
     // removed with an async fs.rm: wait for it (up to 3 s)
     const tmp = path.join(media, "cronologia", "ia-temp");

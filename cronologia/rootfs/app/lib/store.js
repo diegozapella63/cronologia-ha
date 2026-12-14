@@ -10,7 +10,8 @@ import { VERSION_RE } from "./data.js";
 
 export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
 const CAL_RE = /^calendar\.[a-z0-9_]+$/;
-const AI_RE = /^ai_task\.[a-z0-9_]+$/;
+// the AI of each use: an AI task of Home Assistant or (1.196.0) the Claude or the Gemini of the CorrerIA
+const AI_RE = /^(ai_task\.[a-z0-9_]+|correria\.(claude|gemini))$/;
 const VIEWS = ["mes", "semana", "lista"];
 const NOTIFY_RE = /^mobile_app_[a-z0-9_]+$/;
 const LATE = [0, 15, 30, 45, 60, 90, 120];

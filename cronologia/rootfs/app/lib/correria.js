@@ -8,10 +8,13 @@
 // The helpers (writePrivate, keyIn, addressOf, bearerIs, localIso) also serve the share/<app>/integracao.json.
 // extra(): what this app adds to the file (the contract «Adicionar pelo CorrerIA»: tela, novos); lembrarTela and
 // telaGuardada keep the address of the screen in the browser (/data/tela.txt), from the header of the ingress.
+// The central of the CorrerIA (CorrerIA 1.131.0, «Central do CorrerIA (v1)» in its CONTRATO.md): the Claude and the
+// Gemini of the CorrerIA in the AI selects of this app (centrais) and the one way to the AI (gerarDados).
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { writeAttachments } from "./anexos.js";
 
 export const ROTA = "/api/integracao/ferramentas";
 
@@ -129,8 +132,11 @@ export class Correria {
    * development; none: the name of this machine and the port). host and ip: the tests swap them. onUse(): a tool was used.
    * extra(): {campo: valor} this app adds to the file, after the address (tela, novos...); a fixed field is never changed.
    */
-  constructor({ about, dir, dataDir, port, version, log, enabled = () => false, url = "", host = () => os.hostname(), ip = () => ipOf(), onUse = () => {}, extra = () => ({}) }) {
+  constructor({ about, dir, dataDir, port, version, log, enabled = () => false, url = "", host = () => os.hostname(), ip = () => ipOf(), onUse = () => {}, extra = () => ({}), central = "" }) {
     this.about = { app: about.app, nome: about.nome, assunto: about.assunto };
+    // the central of the CorrerIA: share/correria/central.json, beside share/<app> (central: another file, in the tests)
+    this.centralFile = central || path.join(path.dirname(dir), "correria", "central.json");
+    this.centralTimeout = 120000;
     this.keyFile = path.join(dataDir, "correria.key");
     this.useFile = path.join(dataDir, "correria-uso.json");
     this.file = path.join(dir, "correria.json");
@@ -220,5 +226,164 @@ export class Correria {
   /** What the screen shows (Mais › Configurações › Integrações › CorrerIA). */
   state() {
     return { on: this.enabled(), ultimo: this.last };
+  }
+
+  /**
+   * The Claude and the Gemini of the CorrerIA for the AI selects, shaped as the AI tasks of Home Assistant ({id, name,
+   * images, available, central, modelo}): only with the CorrerIA option on here and listed in central.json.
+   */
+  centrais() {
+    const c = this.enabled() ? lerCentral(this.centralFile) : null;
+    return c ? c.ia.map((x) => ({ id: x.id, name: x.nome, images: true, available: true, central: true, modelo: x.modelo })) : [];
+  }
+
+  /**
+   * One request to the central: POST <url><rota> (ip_url when url does not answer at all) -> {data, ia, modelo, uso}.
+   * The errors, short, for the person: 429 the limit of the day (and when to try again), 401/403 the CorrerIA did not
+   * let, 400 the request, 502/503/no answer the AI did not answer.
+   */
+  async gerar(ia, pedido, arquivos = []) {
+    const c = this.enabled() ? lerCentral(this.centralFile) : null;
+    if (!c || !c.ia.some((x) => x.id === ia)) throw coded("gone", centralSaiu(ia));
+    const anexos = anexosCentral(arquivos);
+    const corpo = { ia, task_name: pedido.task_name, instructions: pedido.instructions };
+    if (pedido.structure) corpo.structure = pedido.structure;
+    if (anexos.length) corpo.anexos = anexos;
+    const body = JSON.stringify(corpo);
+    const headers = { authorization: `Bearer ${this.chave()}`, "x-app": this.about.app, "content-type": "application/json" };
+    let res = null;
+    let falha = null;
+    for (const base of [...new Set([c.url, c.ip_url].filter(Boolean))]) {
+      try {
+        res = await fetch(`${base}${c.rota}`, { method: "POST", headers, body, signal: AbortSignal.timeout(this.centralTimeout) });
+        break;
+      } catch (err) {
+        falha = err;
+        if (err.name === "TimeoutError" || err.name === "AbortError") break; // it was asked: not again by the other way
+      }
+    }
+    if (!res) {
+      this.log.warn(`CorrerIA: a central não respondeu (${falha.message})`);
+      throw coded("central_fora", "A IA pelo CorrerIA não respondeu.");
+    }
+    let out = null;
+    try {
+      out = await res.json();
+    } catch {
+      /* not JSON */
+    }
+    if (res.status === 200) {
+      if (!out || typeof out !== "object" || !("data" in out)) throw coded("formato", "A IA pelo CorrerIA não respondeu no formato esperado.");
+      return { data: out.data, ia: typeof out.ia === "string" ? out.ia : ia, modelo: typeof out.modelo === "string" ? out.modelo : "", uso: usoDe(out.uso) };
+    }
+    const erro = out && typeof out.erro === "string" ? out.erro.replace(/\s+/g, " ").trim().replace(/[.!]+$/, "").slice(0, 200) : "";
+    this.log.warn(`CorrerIA: a central respondeu ${res.status}${erro ? ` (${erro})` : ""}`);
+    if (res.status === 429) {
+      const quando = esperaTexto(out && out.espera != null ? out.espera : res.headers.get("retry-after"));
+      throw coded("cota", `Limite do dia no CorrerIA, tente ${quando ? `em ${quando}` : "mais tarde"}.`);
+    }
+    if (res.status === 401 || res.status === 403) throw coded("central_negou", "O CorrerIA não deixou: confira Chaves para os apps no CorrerIA.");
+    if (res.status === 400) throw coded("central_recusou", `O CorrerIA recusou o pedido${erro ? `: ${erro}` : ""}.`);
+    throw coded("central_fora", "A IA pelo CorrerIA não respondeu.");
+  }
+}
+
+// ---------- the central of the CorrerIA
+// (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das IAs»;
+// «só no correria»): the keys of the Claude and the Gemini stay only in the CorrerIA. With the CorrerIA option on here and
+// the key there, share/correria/central.json lists them (ia) and this app asks by POST <url><gerar.rota>, with the key of
+// its own correria.json (Bearer) and its id (X-App). The same request of ai_task.generate_data: only the way changes.
+
+/** The ids of the selects and the names of Uso da IA. */
+export const CENTRAL_IAS = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": "Gemini pelo CorrerIA" };
+export const ehCentral = (id) => typeof id === "string" && Object.prototype.hasOwnProperty.call(CENTRAL_IAS, id);
+/** What the central takes in one request: up to 5 files, 20 MB in all, photos and PDFs. */
+export const CENTRAL_MAX_ANEXOS = 5;
+const CENTRAL_MAX_BYTES = 20 * 1024 * 1024;
+const CENTRAL_TIPOS = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]);
+const CENTRAL_LIMITE = "Pelo CorrerIA vão até 5 arquivos de cada vez (fotos e PDFs), 20 MB ao todo.";
+const coded = (code, message) => Object.assign(new Error(message), { code });
+
+/** The chosen one is gone from central.json (the key removed there, or the CorrerIA option off here): said in plain words. */
+export const centralSaiu = (id) => `O ${CENTRAL_IAS[id] || "CorrerIA"} não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA.`;
+
+/** 45 s, 12 min, 3 h 20 min: how long until the CorrerIA takes again (the espera of a 429, in seconds). */
+export function esperaTexto(segundos) {
+  const n = Math.ceil(Number(segundos));
+  if (!Number.isFinite(n) || n <= 0) return "";
+  if (n < 60) return `${n} s`;
+  if (n < 3600) return `${Math.ceil(n / 60)} min`;
+  const m = Math.floor((n % 3600) / 60);
+  return `${Math.floor(n / 3600)} h${m ? ` ${m} min` : ""}`;
+}
+
+const urlDe = (u) => (typeof u === "string" && /^https?:\/\/[^\s]+$/i.test(u) ? u.replace(/\/+$/, "") : "");
+
+/** share/correria/central.json, checked: {url, ip_url, rota, ia: [{id, nome, modelo}]} (ia empty without gerar), or null. */
+export function lerCentral(arquivo) {
+  let c;
+  try {
+    c = JSON.parse(fs.readFileSync(arquivo, "utf8"));
+  } catch {
+    return null; // no CorrerIA, or no key there
+  }
+  if (!c || typeof c !== "object" || Array.isArray(c)) return null;
+  const url = urlDe(c.url);
+  const ipUrl = urlDe(c.ip_url);
+  const rota = c.gerar && typeof c.gerar.rota === "string" && /^\/[A-Za-z0-9/_-]*$/.test(c.gerar.rota) ? c.gerar.rota : "";
+  const ia = [];
+  for (const x of Array.isArray(c.ia) && rota && (url || ipUrl) ? c.ia : []) {
+    if (!x || !ehCentral(x.id) || ia.some((y) => y.id === x.id)) continue;
+    const nome = typeof x.nome === "string" && x.nome.trim() ? x.nome.replace(/\s+/g, " ").trim().slice(0, 60) : CENTRAL_IAS[x.id];
+    ia.push({ id: x.id, nome, modelo: typeof x.modelo === "string" ? x.modelo.slice(0, 80) : "" });
+  }
+  return { url, ip_url: ipUrl, rota, ia };
+}
+
+/** The files of a request ([{data (base64), mime, nome?}]) as the central takes them: [{nome, tipo, base64}], checked. */
+export function anexosCentral(arquivos) {
+  const list = Array.isArray(arquivos) ? arquivos : [];
+  if (list.length > CENTRAL_MAX_ANEXOS) throw coded("invalid_format", CENTRAL_LIMITE);
+  let bytes = 0;
+  const out = list.map((f, i) => {
+    const tipo = String((f && f.mime) || "image/jpeg").toLowerCase();
+    if (!CENTRAL_TIPOS.has(tipo)) throw coded("invalid_format", CENTRAL_LIMITE);
+    const base64 = String((f && f.data) || "").replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+    bytes += Math.floor((base64.length * 3) / 4);
+    const ext = tipo === "application/pdf" ? "pdf" : tipo.slice(6).replace("jpeg", "jpg");
+    const nome = String((f && f.nome) || "").replace(/\s+/g, " ").trim().slice(0, 80) || `arquivo-${i + 1}.${ext}`;
+    return { nome, tipo, base64 };
+  });
+  if (bytes > CENTRAL_MAX_BYTES) throw coded("invalid_format", CENTRAL_LIMITE);
+  return out;
+}
+
+/** {entrada, saida, custo_usd} of the answer, as numbers (0 when missing). */
+const usoDe = (u) => {
+  const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  return { entrada: Math.round(n(u && u.entrada)), saida: Math.round(n(u && u.saida)), custo_usd: n(u && u.custo_usd) };
+};
+
+/**
+ * The one way to the AI: the AI task of Home Assistant (ai_task.generate_data; the files written in the media folder `dir`,
+ * at `rel`, for it to read, and removed after) or, for correria.claude and correria.gemini, the central of the CorrerIA
+ * (the files as base64). pedido: {task_name, instructions, structure?}. -> {data, uso} (uso only by the CorrerIA).
+ * Never another AI in place of the chosen one: a CorrerIA that fails is an error, said to the person.
+ */
+export async function gerarDados({ ha, correria, entity, pedido, arquivos = [], dir, rel, timeout = 120000 }) {
+  if (ehCentral(entity)) {
+    if (!correria) throw coded("gone", centralSaiu(entity));
+    const r = await correria.gerar(entity, pedido, arquivos);
+    return { data: r.data, uso: r.uso };
+  }
+  const att = arquivos.length ? writeAttachments(dir, rel, arquivos) : null;
+  try {
+    const data = { task_name: pedido.task_name, instructions: pedido.instructions, entity_id: entity };
+    if (pedido.structure) data.structure = pedido.structure;
+    if (att) data.attachments = att.attachments;
+    const res = await ha.send({ type: "call_service", domain: "ai_task", service: "generate_data", service_data: data, return_response: true }, timeout);
+    return { data: res && res.response ? res.response.data : null, uso: null };
+  } finally {
+    if (att) att.done();
   }
 }

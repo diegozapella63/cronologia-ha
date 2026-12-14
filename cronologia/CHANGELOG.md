@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.196.0
+
+- Em **Mais › Configurações › Integrações › IA**, as caixas **Para conversar** e **Para ler fotos e PDFs** ganham **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**, ao lado das IAs do Home Assistant, quando o **CorrerIA** está ligado aqui e tem a chave deles. A chave fica só no CorrerIA.
+- Escolhido um deles, a Conversa, o Falar, as mensagens coladas, as fotos e PDFs e o **Ler com a IA** de um anexo vão por ele (até 5 arquivos de cada vez).
+- Se a IA escolhida sair do CorrerIA, ou o CorrerIA for desligado aqui, o cartão diz e o app fica sem IA até você escolher outra: nunca troca de IA sozinho. O limite do dia, a recusa e a falta de resposta do CorrerIA aparecem em frases curtas.
+- No **Uso da IA**, essas chamadas aparecem como **Claude pelo CorrerIA** e **Gemini pelo CorrerIA**, com os tokens e o custo de cada uma.
+
 ## 1.195.0
 
 - **Gráficos** e **Relatório**: **Rotinas atrasadas por cômodo** no lugar do **Por cômodo**. Mostra, agora, as rotinas atrasadas e as manutenções vencidas de cada cômodo, diz por onde começar e, nos Gráficos, tem o **Ver no Agora**. Aparece quando alguma rotina ou manutenção tem cômodo.

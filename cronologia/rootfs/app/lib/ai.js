@@ -2,13 +2,14 @@
 // photos of an invitation, a poster or an appointment card. Like the other
 // apps (InventarIA, GerencIA, EconomIA), it only uses the AI configured in Home
 // Assistant (ai_task.generate_data) and keeps no API key: the person picks
-// which AI in Mais › Configurações › Integrações › Leitura por IA.
+// which AI in Mais › Configurações › Integrações › Leitura por IA. 1.196.0: or the Claude or the Gemini of the CorrerIA
+// (the keys stay there; lib/correria.js), in the same selects.
 import { resultOf } from "./usage.js";
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import { CHAT_STRUCTURE, cleanChat, chatInstructions, parseChatActions, replyOf } from "./chat.js";
-import { cleanFiles, writeAttachments, MIMES } from "./anexos.js";
+import { cleanFiles, MIMES } from "./anexos.js";
+import { ehCentral, centralSaiu, gerarDados } from "./correria.js";
 
 
 // Guarda contra ordens escondidas no que a IA lê: vai na frente de todas as instruções (a Conversa termina na última
@@ -269,8 +270,10 @@ export class AI {
    * `selected()` returns the entity chosen in the app for conversing and reading text ("" = Home Assistant's default);
    * `selectedPhotos()` (1.100.0), the one for photos and PDFs ("" = the same as for conversing).
    */
-  constructor({ ha, log, mediaDir, selected, selectedPhotos, usage = null }) {
+  constructor({ ha, log, mediaDir, selected, selectedPhotos, usage = null, correria = null }) {
     this.usage = usage; // Uso da IA: every call to ai_task.generate_data is counted
+    // 1.196.0: the CorrerIA (lib/correria.js): its Claude and Gemini in the selects, and the way to them (the server sets it)
+    this.correria = correria;
     this.ha = ha;
     this.log = log;
     this.mediaDir = mediaDir;
@@ -311,6 +314,16 @@ export class AI {
       .sort((a, b) => Number(b.images) - Number(a.images) || a.name.localeCompare(b.name, "pt-BR"));
   }
 
+  /** 1.196.0: the Claude and the Gemini of the CorrerIA (only with the CorrerIA option on and the key there). */
+  centrais() {
+    return this.correria ? this.correria.centrais() : [];
+  }
+
+  /** The one way to the AI (lib/correria.js, gerarDados): the AI task of Home Assistant or the CorrerIA. -> {data, uso}. */
+  _gerar(entity, pedido, arquivos = []) {
+    return gerarDados({ ha: this.ha, correria: this.correria, entity: entity.id, pedido, arquivos, dir: this.tmpDir(), rel: TMP_REL });
+  }
+
   async preferred() {
     try {
       const prefs = await this.ha.send({ type: "ai_task/preferences/get" }, 10000);
@@ -326,9 +339,15 @@ export class AI {
    * first one that can do the job.
    */
   async resolve(needImages, list) {
-    const ents = list || (await this.entities());
     // 1.100.0: photos and PDFs go to the AI chosen for them (none: the one for conversing)
     const sel = (needImages && this.selectedPhotos()) || this.selected();
+    // 1.196.0: the Claude or the Gemini of the CorrerIA; gone from there, the app is without AI (never another one in its place)
+    if (ehCentral(sel)) {
+      const c = this.centrais().find((x) => x.id === sel);
+      if (!c) throw coded("gone", centralSaiu(sel));
+      return c;
+    }
+    const ents = list || (await this.entities());
     if (!ents.length) throw coded("no_ai", "Nenhuma IA configurada no Home Assistant (integração com tarefa de IA).");
     if (sel) {
       const e = ents.find((x) => x.id === sel);
@@ -358,7 +377,7 @@ export class AI {
     } catch (err) {
       return { ...base, reason: `Não deu para consultar o Home Assistant: ${err.message}` };
     }
-    const out = { ...base, entities: ents.map(({ id, name, images, available }) => ({ id, name, images, available })) };
+    const out = { ...base, entities: [...ents, ...this.centrais()].map(({ id, name, images, available }) => ({ id, name, images, available })) };
     let text;
     try {
       text = await this.resolve(false, ents);
@@ -369,7 +388,7 @@ export class AI {
     out.using = { id: text.id, name: text.name };
     try {
       const photo = await this.resolve(true, ents);
-      out.images = this.mediaWritable();
+      out.images = photo.central || this.mediaWritable(); // the CorrerIA takes the files as they are
       if (!out.images) out.reason = "A pasta media do Home Assistant não está disponível para o app.";
       else if (photo.id !== text.id) out.photos = { id: photo.id, name: photo.name };
     } catch (err) {
@@ -386,14 +405,19 @@ export class AI {
     if (!text && !images.length) return tipo ? { item: null, provider: null } : { events: [], provider: null };
     if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
     const entity = await this.resolve(images.length > 0);
-    if (images.length && !this.mediaWritable()) throw coded("no_media", "A pasta media do Home Assistant não está disponível para o app.");
+    if (images.length && !entity.central && !this.mediaWritable()) throw coded("no_media", "A pasta media do Home Assistant não está disponível para o app.");
     const pede = { text, images: images.length, now: new Date(), tz: process.env.TZ || "" };
     const prompt = soMaterial(tipo ? itemInstructions({ ...pede, tipo }) : instructions(pede));
     const started = Date.now();
     let raw = null;
     let failure = null;
+    let uso = null;
     try {
-      raw = await this._viaHA(entity.id, prompt, images, tipo);
+      // No "structure": the answer comes as JSON text, like in the other apps (1.84.0: the PDF too)
+      const files = images.map((img) => ({ data: img.data, mime: MIMES[img.mime] ? img.mime : "image/jpeg" }));
+      const got = await this._gerar(entity, { task_name: tipo ? `CronologIA: ler ${tipo}` : "CronologIA: ler eventos", instructions: soMaterial(prompt) }, files);
+      raw = got.data;
+      uso = got.uso;
       if (tipo) return { item: cleanItem(raw, tipo), provider: entity.name, entity: entity.id };
       return { events: cleanEvents(raw), provider: entity.name, entity: entity.id };
     } catch (err) {
@@ -407,7 +431,7 @@ export class AI {
         } catch (e) {
           /* not serializable */
         }
-        this.usage.record({ kind: images.length ? "fotos" : "mensagem", entity: entity.id, input: prompt.length, output, images: images.length, seconds: (Date.now() - started) / 1000, result: resultOf(failure) });
+        this.usage.record({ kind: images.length ? "fotos" : "mensagem", entity: entity.id, input: prompt.length, output, images: images.length, seconds: (Date.now() - started) / 1000, result: resultOf(failure), uso });
       }
     }
   }
@@ -425,17 +449,16 @@ export class AI {
     if (files.length) last.anexos = files.map((f) => f.nome);
     if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
     const entity = await this.resolve(files.length > 0);
-    if (files.length && !this.mediaWritable()) throw coded("no_media", "A pasta media do Home Assistant não está disponível para o app.");
+    if (files.length && !entity.central && !this.mediaWritable()) throw coded("no_media", "A pasta media do Home Assistant não está disponível para o app.");
     const prompt = soMaterial(chatInstructions({ ...payload, arquivos: files.length }, now));
     const started = Date.now();
     let out = null;
     let failure = null;
-    const att = files.length ? writeAttachments(this.tmpDir(), TMP_REL, files) : null;
+    let uso = null;
     try {
-      const data = { task_name: "CronologIA: conversa", instructions: soMaterial(prompt), structure: CHAT_STRUCTURE, entity_id: entity.id };
-      if (att) data.attachments = att.attachments;
-      const res = await this.ha.send({ type: "call_service", domain: "ai_task", service: "generate_data", service_data: data, return_response: true }, 120000);
-      out = res && res.response ? res.response.data : null;
+      const got = await this._gerar(entity, { task_name: "CronologIA: conversa", instructions: soMaterial(prompt), structure: CHAT_STRUCTURE }, files);
+      out = got.data;
+      uso = got.uso;
       const reply = replyOf(out);
       const actions = parseChatActions(out && typeof out === "object" ? out.acoes : null, payload.context);
       if (!reply && !actions.length) throw coded("formato", "A IA não respondeu. Tente de novo.");
@@ -444,7 +467,6 @@ export class AI {
       failure = err;
       throw err;
     } finally {
-      if (att) att.done();
       if (this.usage) {
         let output = 0;
         try {
@@ -452,33 +474,8 @@ export class AI {
         } catch (e) {
           /* not serializable */
         }
-        this.usage.record({ kind: "conversa", entity: entity.id, input: prompt.length, output, images: files.length, seconds: (Date.now() - started) / 1000, result: resultOf(failure) });
+        this.usage.record({ kind: "conversa", entity: entity.id, input: prompt.length, output, images: files.length, seconds: (Date.now() - started) / 1000, result: resultOf(failure), uso });
       }
-    }
-  }
-
-  async _viaHA(entityId, prompt, images, tipo = null) {
-    const files = [];
-    try {
-      const attachments = [];
-      for (const img of images) {
-        const ext = MIMES[img.mime] || "jpg"; // 1.84.0: o PDF também (Escolher fotos ou PDF)
-        const name = `foto-${crypto.randomBytes(6).toString("hex")}.${ext}`;
-        const full = path.join(this.tmpDir(), name);
-        fs.writeFileSync(full, Buffer.from(img.data, "base64"));
-        files.push(full);
-        attachments.push({ media_content_id: `media-source://media_source/local/${TMP_REL}/${name}`, media_content_type: img.mime || "image/jpeg" });
-      }
-      // No "structure": the answer comes as JSON text, like in the other apps.
-      const data = { task_name: tipo ? `CronologIA: ler ${tipo}` : "CronologIA: ler eventos", instructions: soMaterial(prompt), entity_id: entityId };
-      if (attachments.length) data.attachments = attachments;
-      const res = await this.ha.send(
-        { type: "call_service", domain: "ai_task", service: "generate_data", service_data: data, return_response: true },
-        120000,
-      );
-      return res && res.response ? res.response.data : null;
-    } finally {
-      for (const f of files) fs.rm(f, { force: true }, () => {});
     }
   }
 }
