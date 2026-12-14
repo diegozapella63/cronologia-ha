@@ -133,11 +133,12 @@ async def main():
         await a.locator(".sheet .pick.list", has_text="Remédios").click()
         await a.locator(".sheet .btn.primary").click()
         await wait_for(lambda: fake_log(data).count("event created calendar.remedios") == 2, "both events created in the chosen calendar")
-        # AI: photo goes through media/cronologia/ia-temp
+        # AI: photo goes through media/cronologia/ia-temp (1.196.0: by lib/anexos.js writeAttachments, the arq-<hex> of the
+        # family, through gerarDados; the fake HA fails with «attachment not found» if the file is not there)
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(300)
         await a.locator("#cr-photos").set_input_files(os.path.join(FIX, "note.png"))
         await a.locator(".rv-card").first.wait_for(timeout=8000)
-        check(re.search(r"media.{1,2}cronologia.{1,2}ia-temp.{1,2}foto-", fake_log(data)), "photo handed to the AI from media/cronologia/ia-temp")
+        check(re.search(r"media.{1,2}cronologia.{1,2}ia-temp.{1,2}arq-[0-9a-f]{12}\.jpg", fake_log(data)), "photo handed to the AI from media/cronologia/ia-temp")
         check(os.listdir(f"{data}/media/cronologia/ia-temp") == [], "temporary photo removed")
         await a.locator(".sheet .icon-btn[aria-label=Fechar]").click(); await A.wait_for_timeout(300)
         # 1.137.3: a revisão aberta pelas fotos do Novo volta para ele no X (uma janela aberta de dentro de outra volta
