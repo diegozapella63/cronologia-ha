@@ -87,6 +87,32 @@ describe("inside the CorrerIA: what the page around says and what the app tells 
     assert.equal(ditos.at(-1)[1], location.origin);
   });
 
+  it("1.193.0: o YouTube do CorrerIA 1.120.0 entre as Anotações e o Conversar; o toque manda youtube; aberto, ocupa o lugar da Conversa", async () => {
+    const app = await abrir();
+    app._fullOn = () => true;
+    app._app_ = undefined;
+    manda(app, { conversa: { aberta: false } });
+    const yt = () => controls(app.render()).find((c) => c.aria === "YouTube");
+    assert.equal(yt(), undefined, "sem o youtube do CorrerIA: sem o botão");
+    manda(app, { conversa: { aberta: false, youtube: true } });
+    assert.equal(app._conv.youtube, true);
+    const bts = controls(app.render()).filter((c) => /full-btn/.test(c.attrs)).map((c) => c.aria);
+    assert.ok(bts.indexOf("YouTube") >= 0 && bts.indexOf("YouTube") < bts.indexOf("Conversar"), `antes do Conversar (${bts})`);
+    if (bts.includes("Anotações")) assert.ok(bts.indexOf("Anotações") < bts.indexOf("YouTube"), "depois das Anotações");
+    assert.match(yt().attrs, /aria-pressed="false"/);
+    yt().on.click();
+    assert.deepEqual(ultimo(), { painel: "youtube" });
+    assert.equal(ditos.at(-1)[1], location.origin);
+    // aberto lá: o botão marcado e o lugar da Conversa no painel (o YouTube ocupa o lugar dela)
+    const antes = app._conv;
+    manda(app, { conversa: { aberta: false, youtube: true, youtube_aberto: true } });
+    assert.notEqual(app._conv, antes, "só o youtube_aberto mudou: desenha de novo");
+    assert.match(yt().attrs, /aria-pressed="true"/);
+    assert.match(render(app.render()).html, /id="lugar-conversa"/);
+    manda(app, { conversa: { aberta: false, youtube: true, youtube_aberto: false } });
+    assert.doesNotMatch(render(app.render()).html, /id="lugar-conversa"/);
+  });
+
   it("the quadro and the blocos of the CorrerIA; its own message (with painel) is not read as blocos", async () => {
     const app = await abrir();
     manda(app, { quadro: { titulo: "Clima da casa", linhas: [{ nome: "Sala", valor: "24 °C" }], n: 1, de: 2 } });

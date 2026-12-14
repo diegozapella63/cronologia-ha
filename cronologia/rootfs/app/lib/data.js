@@ -65,7 +65,7 @@ const safeName = (name) =>
     .slice(0, 60) || "Calendário";
 
 /** The full backup: app data, the events of every calendar (.ics + CSV), the points. */
-export function backupZip(data, calendars, version, range) {
+export function backupZip(data, calendars, version, range, anexos = []) {
   const files = [
     { name: "cronologia.json", data: JSON.stringify(data, null, 1) },
     { name: "eventos.csv", data: eventsCSV(calendars) },
@@ -87,9 +87,21 @@ export function backupZip(data, calendars, version, range) {
       `A pasta calendarios tem os eventos de cada calendário (${range}) em .ics, que abrem no Google Agenda,\n` +
       "no Outlook e no iPhone; eventos.csv e pontos.csv abrem no Excel.\n" +
       "Para restaurar os dados do app: Mais > Configurações > Dados > Importar backup, e escolha este .zip.\n" +
-      "Para trazer os eventos de volta: Mais > Configurações > Dados > Importar .ics, um calendário de cada vez.\n",
+      "Para trazer os eventos de volta: Mais > Configurações > Dados > Importar .ics, um calendário de cada vez.\n" +
+      (anexos.length ? "A pasta anexos tem os arquivos anexados às contas, às manutenções e aos remédios; voltam com o Importar backup.\n" : ""),
   });
-  return makeZip(files);
+  // 1.193.0: os Anexos (anexos/indice.json e os arquivos), que voltam no Importar e no Restaurar
+  return makeZip([...files, ...anexos]);
+}
+
+/** 1.193.0: as entradas de um .zip (para os anexos do Importar e do Restaurar); um .json ou um .zip quebrado, nenhuma. */
+export function zipEntries(buf) {
+  if (!(buf.length > 3 && buf[0] === 0x50 && buf[1] === 0x4b)) return [];
+  try {
+    return readZip(buf);
+  } catch {
+    return [];
+  }
 }
 
 /** A .zip backup or a .json file -> the raw app data (normalized later by the store). */
@@ -160,10 +172,15 @@ export class Backups {
   }
 
   read(name) {
+    return parseImport(this.bytes(name), name);
+  }
+
+  /** O .zip como está (1.193.0: os anexos dele voltam no Restaurar). */
+  bytes(name) {
     if (!BACKUP_RE.test(name || "")) throw Object.assign(new Error("Backup inválido."), { code: "invalid_format" });
     const full = path.join(this.dir, name);
     if (!fs.existsSync(full)) throw Object.assign(new Error("Esse backup não existe mais."), { code: "not_found" });
-    return parseImport(fs.readFileSync(full), name);
+    return fs.readFileSync(full);
   }
 }
 

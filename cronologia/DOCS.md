@@ -184,6 +184,18 @@ Ao lado do **Pular**, **Amanhã** deixa só esta vez para amanhã, no mesmo hor�
 
 Fica no topo da tela Agora, separado por pessoa: horário, remédio, dose e o botão **Tomei** (para quem toma; para outra pessoa ou um pet, **Tomado**, e na tela do remédio **Ana tomou**). A dose da hora fica destacada; a que passou do tempo fica **vermelha, com o aviso no alto do card e na linha de status**. Tomada, a dose sai da lista (para o card não ficar o dia inteiro com ela). **Tomados (n)** abre, logo embaixo dele, as doses tomadas de cada pessoa, com ✓, o horário e quem marcou; tocar no ✓ desfaz. Uma dose que não vai ser tomada pode ser pulada: **Pular**, na tela do remédio. A dose pulada não fica atrasada, não avisa e sai da conta do dia; em **Tomados (n)** ela tem a marca amarela, e tocar nela desfaz. A marcação vale para todos os aparelhos na hora. Quando **todos** os remédios do dia foram tomados ("Tudo tomado"), o card desce para o fim da tela Agora; se você acabou de marcar o último ali, ele espera você sair da Agora para descer, sem pular debaixo do dedo. Desmarcar uma dose traz o card de volta para o topo.
 
+### Anexos
+
+Na janela de uma **conta**, de uma **manutenção** ou de um **remédio**, e no **Adicionar** e **Editar** deles, a seção **Anexos** guarda arquivos: na conta, o **Boleto**, a **Fatura** e o **Comprovante**; na manutenção, a **Nota**, o **Laudo**, a **Garantia** e o **Manual**; no remédio, a **Receita** e a **Bula**. Escolha o que é, depois **Escolher arquivo** ou **Tirar foto**. Vale PDF, JPG, PNG ou WebP (o app confere pelo conteúdo, não pelo nome), até 15 MB cada e até 6 por item. Rotina, tarefa, placar, feriados e compromisso comum não têm anexos.
+
+- No **Adicionar**, os arquivos escolhidos vão junto quando você salva. No **Editar**, entram na hora. Mudar o item de calendário leva os anexos.
+- Cada arquivo mostra o rótulo, o formato, o tamanho e a data, com **Baixar** e **Apagar** (pergunta antes). Apagar o item (a série toda) apaga os anexos dele. Se o item for apagado fora do app, os anexos saem depois de 30 dias. Se o calendário recriar o evento (o Google, ao marcar **Feito**), eles passam para o novo.
+- Num remédio com vários horários, a receita aparece em todos.
+- **Ler com a IA** (só com o **Usar IA** ligado) lê o arquivo e **sugere**: o valor, o vencimento e a repetição da conta; o intervalo e a última vez da manutenção (no **Editar**, a próxima vez); a dose e por quanto tempo do remédio. Nada vem marcado: você marca o que usar, e o **Usar** abre o **Editar** com isso, para conferir e salvar. A garantia e a validade da receita viram um **lembrete** no dia, se você marcar. A IA nunca traz número de série, IMEI, telefone, CPF, cartão ou conta bancária, nem a linha inteira do boleto. O servidor também tira essas sequências da resposta, e o texto do arquivo nunca vai para as observações.
+- Depois do **Paguei** de uma conta do calendário, o app pergunta: **Quer anexar o comprovante?** **Agora não** pula.
+- **Mandar ao Gemini Notebook** aparece quando o CorrerIA está conectado ao Gemini Notebook. O arquivo vai para `share/cronologia/notebook/entrada`, o CorrerIA manda, e o anexo mostra **Na fila**, **Enviado em 13/12** ou o erro. Receita e bula são dados de saúde: só vão com **Mais › Configurações › Opções › Anexos › Permitir mandar receitas ao Gemini Notebook** (vem desligada).
+- Os arquivos ficam em `/data/anexos/` (uma pasta por item, com um nome que não vem do arquivo). O ZIP do **Exportar** e do **Backup na pasta share** leva a pasta `anexos/`; o **Importar** e o **Restaurar** desse ZIP trazem os anexos de volta (um backup de antes, sem a pasta, deixa os de agora).
+
 ### Manutenção da casa
 
 Para o que se faz de tempos em tempos e conta **a partir da última vez** (trocar o filtro de água a cada 6 meses, limpar o ar-condicionado a cada 3). No calendário fica só a próxima data. **Feito** leva a próxima data para hoje + o intervalo e guarda o dia no histórico do próprio evento (**Desfazer** volta). O item aparece na tela Agora alguns dias antes de vencer (você escolhe quantos) e fica vermelho quando vence; **Todas as manutenções** mostra a lista inteira com o anel de cada prazo. Com tudo em dia e as rotinas de hoje feitas, a Agora não mostra nada da manutenção: ela fica em **Mais › Rotinas** e na agenda.
@@ -341,6 +353,9 @@ O CorrerIA só recebe as ferramentas do que está ligado aqui (1.192.0): sem o p
 | `feriados` | **Opções › Feriados** |
 | `resolvia` | **Integrações › ResolvIA** |
 | `ia` | **Integrações › Usar IA** |
+| `anexos` | sempre ligado (os Anexos das contas, manutenções e remédios) |
+
+**Anexos pelo CorrerIA** (1.193.0): a ferramenta `cronologia_anexos` só lista: o item, o nome, o rótulo (Boleto, Nota, Receita…), o formato, o tamanho e a data de cada arquivo, nunca o que está escrito neles.
 
 **Adicionar pelo CorrerIA** (1.151.0): no CorrerIA, o **Adicionar** ao lado do **Tela cheia** lista os apps da casa; aqui, ele cria um **Compromisso**, uma **Tarefa** (só com uma lista do ResolvIA que aceita tarefas novas), um **Remédio**, uma **Conta**, uma **Rotina** ou uma **Manutenção**. Abre a mesma janela do **+** daqui, com o que ela traz de início, por cima do CorrerIA. Salvo, a janela fecha e o CorrerIA diz «Salvo no CronologIA»; o Voltar, o Esc e o toque fora fecham (com algo mudado, vem antes a pergunta **Salvar as mudanças?**). O CorrerIA sabe o endereço da tela depois que o CronologIA é aberto uma vez; antes disso, ele abre o CronologIA com a janela do tipo já aberta.
 

@@ -523,7 +523,7 @@ export const PainelMixin = (Base) =>
       this._pnAgoraTem = p.current.length > 0;
       // 1.97.0: inside the CorrerIA, its Conversa open takes the place of the sheet (the rest stays where it was): an
       // empty column here, where the page around puts it (_tellChatSlot)
-      const chat = !!(this._embedChat && this._conv && this._conv.aberta);
+      const chat = !!(this._embedChat && this._conv && (this._conv.aberta || this._conv.youtube_aberto)); // 1.193.0: o YouTube no lugar da Conversa
       const has = memo !== nothing || chat;
       // 1.135.0 (o dono: "criar no modo Full screen splitters entre os cards, para poder aumentar ou diminuir o tamanho
       // deles (deve salvar o tamanho definido)"): as divisórias entre as colunas e, em cada coluna, entre a lista e o bloco
@@ -1089,6 +1089,7 @@ export const PainelMixin = (Base) =>
       const at = t ? list.findIndex((x) => memoKey(x) === memoKey(t)) : -1;
       if (at < 0) return false;
       if (this._embedChat && this._conv && this._conv.aberta) this._tellParent("conversa");
+      if (this._embedChat && this._conv && this._conv.youtube_aberto && !this._conv.fixa) this._tellParent("youtube");
       this._memoAbrir(true);
       // 1.150.1: the one found, not the last one opened that the _memoAbrir of 1.150.0 picks (it becomes the last one)
       this._memoPick = at > 0 ? memoKey(list[at]) : null;

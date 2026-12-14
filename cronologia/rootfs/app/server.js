@@ -21,7 +21,7 @@ import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
 import { normalizeApiEvent, toICS, toHAEvent } from "./lib/events.js";
-import { parseKind, medsList, novosDaqui } from "./lib/kinds.js";
+import { parseKind, medsList, novosDaqui, foldText, KINDS } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { FeriadosApi } from "./lib/feriados-api.js";
@@ -30,7 +30,8 @@ import { Gerencia } from "./lib/gerencia.js";
 import { Memoria } from "./lib/memoria.js";
 import { Todos } from "./lib/todos.js";
 import { Mirror } from "./lib/mirror.js";
-import { appData, eventsCSV, backupZip, parseImport, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
+import { appData, eventsCSV, backupZip, parseImport, zipEntries, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
+import { Arquivos, ROTULOS, MAX_BYTES as MAX_ANEXO, MAX_POR_ITEM, notebookEstado, deixarNoNotebook, slugDe } from "./lib/arquivos.js";
 import { asActor } from "./lib/actor.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { Correria, ROTA as FERRAMENTAS_ROTA, lembrarTela, telaGuardada } from "./lib/correria.js";
@@ -103,11 +104,16 @@ const pushHome = (index) => {
   correriaSync(); // 1.151.0: the lists of tasks (the Tarefa of the novos) may have changed
   mirror.schedule();
   nextSensor.schedule(); // a calendar or a Feito changed: the next appointment may be another
+  clearTimeout(varrerTimer); // 1.193.0: os anexos de um item apagado fora daqui (ou recriado pelo Google)
+  varrerTimer = setTimeout(varrerAnexos, 3000);
 };
+let varrerTimer = null;
 const gerencia = new Gerencia({ shareDir: SHARE_DIR, log, onChange: () => home.changed(), enabled: gerenciaOn });
 const memoria = new Memoria({ shareDir: SHARE_DIR, log, enabled: memoriaOn });
 const todos = new Todos({ ha, log, onChange: () => (home.changed(), mirror.schedule()), readApp: () => JSON.parse(fs.readFileSync(path.join(SHARE_DIR, "resolvia", "integracao.json"), "utf8")) });
 const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia") });
+// 1.193.0 (o dono: «Pode fazer conforme todas suas sugestões»): os Anexos das contas, das manutenções e dos remédios
+const arquivos = new Arquivos({ dir: path.join(DATA_DIR, "anexos"), log });
 const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, gerencia, todos, onChange: pushHome });
 // Levar para o ResolvIA: maintenance and routines as tasks in a to-do list
 const mirror = new Mirror({ ha, store, todos, home, log, onChange: () => home.changed(), enabled: resolviaOn, scored: () => home.placarInfo().ativo });
@@ -139,7 +145,7 @@ const correria = new Correria({
  */
 function recursosAgora() {
   const app = store.data.app || {};
-  return { recompensas: !!home.placarInfo().ativo, remedios: true, manutencao: true, contas: true, feriados: feriadosOn(), resolvia: app.resolvia_on === true, ia: !app.ai_off };
+  return { recompensas: !!home.placarInfo().ativo, remedios: true, manutencao: true, contas: true, feriados: feriadosOn(), resolvia: app.resolvia_on === true, ia: !app.ai_off, anexos: true };
 }
 /** The novos of now: the Tarefa only with a list of tasks that takes new ones (the ResolvIA on). */
 const novosAgora = () => novosDaqui(home.index && home.index.todos && home.index.todos.lists);
@@ -305,6 +311,11 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
   const event = type === "calendar/event/update" ? cleanEvent(ev) : null;
   if (event) out.event = toHAEvent(event);
   const res = await ha.send(out);
+  // 1.193.0: a série apagada (toda) leva os anexos dela; um dia só, ou este e os próximos, não
+  if (type === "calendar/event/delete" && !out.recurrence_id) {
+    const n = arquivos.apagarItem(`${entityId}|${uid}`);
+    if (n) log.info(`Anexos: ${n} ${n === 1 ? "arquivo saiu" : "arquivos saíram"} com o item apagado`);
+  }
   if (event && parseKind(event.description)) home.noteCalendar(entityId);
   home.refreshCalendar(entityId);
   return res;
@@ -389,7 +400,7 @@ async function restoreEvents(cals) {
 
 async function makeBackup() {
   const { cals, range } = await allEvents();
-  const out = backups.save(backupZip(appData(store, VERSION), cals, VERSION, range));
+  const out = backups.save(backupZip(appData(store, VERSION), cals, VERSION, range, arquivos.paraZip()));
   log.info(`Backup criado em ${out.folder}/${out.name} (${cals.length} calendários)`);
   return out;
 }
@@ -447,6 +458,7 @@ function applyApp(p) {
 
 // The tools of the CorrerIA (lib/ferramentas.js): the same functions as the screen's commands
 const ferramentas = new Ferramentas({
+  arquivos,
   store,
   home,
   gerencia,
@@ -751,6 +763,7 @@ class Session {
       case "cronologia/backups/restore": {
         const raw = backups.read(String(msg.name || ""));
         replaced(store.replaceAll(raw, "antes-de-restaurar"), `backup ${msg.name}`);
+        voltarAnexos(backups.bytes(String(msg.name)));
         return this.result(id, counts());
       }
 
@@ -1002,6 +1015,167 @@ function handleExtract(req, res) {
   });
 }
 
+// ------------------------------------------------------------------ Anexos (1.193.0)
+
+/** Os anexos do .zip do Importar e do Restaurar (um backup de antes, sem a pasta anexos: os de agora ficam). */
+function voltarAnexos(buf) {
+  const n = arquivos.restaurar(zipEntries(buf));
+  if (n) log.info(`Anexos: ${n} ${n === 1 ? "arquivo voltou" : "arquivos voltaram"} do backup`);
+}
+
+/**
+ * As séries de um item: a dele e, num remédio, as dos outros horários (cada horário é um evento: o mesmo nome e quem
+ * toma, no mesmo calendário), para a receita aparecer em todos.
+ */
+function chavesDoItem(chave) {
+  const cal = chave.split("|")[0];
+  const daqui = new Map();
+  for (const o of home.occurrences()) {
+    if (o.cal === cal && o.k.kind === "remedio") daqui.set(`${o.cal}|${o.raw.uid || o.raw.summary}`, o);
+  }
+  const alvo = daqui.get(chave);
+  if (!alvo) return [chave];
+  const igual = (o) => foldText(o.raw.summary) === foldText(alvo.raw.summary) && foldText(o.k.who || "") === foldText(alvo.k.who || "");
+  return [chave, ...[...daqui].filter(([c, o]) => c !== chave && igual(o)).map(([c]) => c)];
+}
+
+const semCaminho = (a) => ({ hash: a.hash, id: a.id, nome: a.nome, mime: a.mime, tamanho: a.tamanho, em: a.em, ...(a.rotulo ? { rotulo: a.rotulo } : {}), ...(a.dia ? { dia: a.dia } : {}) });
+
+/** GET /api/anexos?chave=: os arquivos do item (sem o conteúdo), o estado do Gemini Notebook e a chave das receitas. */
+function anexosDe(chave) {
+  const nb = notebookEstado(SHARE_DIR);
+  const entrada = path.join(SHARE_DIR, "cronologia", "notebook", "entrada");
+  const anexos = chavesDoItem(chave)
+    .flatMap((c) => arquivos.lista(c))
+    .sort((a, b) => b.em.localeCompare(a.em))
+    .map((a) => {
+      const out = semCaminho(a);
+      const slug = slugDe(a.hash, a.id);
+      const u = nb.ultimo[`cronologia/${slug}`];
+      if (fs.existsSync(path.join(entrada, `${slug}.${a.arquivo.split(".").pop()}`))) out.notebook = { estado: "na_fila" };
+      else if (u && typeof u === "object") out.notebook = { estado: String(u.estado || ""), em: String(u.em || ""), ...(u.motivo ? { motivo: String(u.motivo).slice(0, 200) } : {}) };
+      return out;
+    });
+  return { anexos, notebook: nb.conectado, receitas: store.data.app.notebook_receitas === true };
+}
+
+const isDia = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
+const mesmoInicio = (a, b) => (isDia(a) || isDia(b) ? String(a).slice(0, 10) === String(b).slice(0, 10) : Math.abs(Date.parse(a) - Date.parse(b)) < 60000);
+
+/**
+ * O item novo do formulário (os anexos escolhidos antes de salvar) ou o que mudou de calendário: o Home Assistant não
+ * devolve o uid do evento criado, então ele é achado pelo calendário, o título e o início.
+ */
+async function acharChave(cal, titulo, inicio) {
+  if (!isCal(cal) || !titulo || !inicio || Number.isNaN(Date.parse(inicio))) throw coded("invalid_format", "Item inválido.");
+  const t = Date.parse(isDia(inicio) ? `${inicio}T12:00:00` : inicio);
+  const de = new Date(t - 2 * 86400000).toISOString();
+  const ate = new Date(t + 2 * 86400000).toISOString();
+  for (let i = 0; i < 5; i++) {
+    const evs = await home.fetchRange(cal, de, ate).catch(() => []);
+    const e = evs.find((x) => x.summary === titulo && mesmoInicio(x.start, inicio) && x.uid);
+    if (e) return `${cal}|${e.uid}`;
+    await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+  }
+  throw coded("not_found", "Não achei o item no calendário: abra-o e anexe de novo.");
+}
+
+/** A faxina dos anexos: as séries de conta, manutenção e remédio dos calendários lidos (o último dia de cada uma). */
+function varrerAnexos() {
+  try {
+    const vistas = {};
+    for (const o of home.occurrences()) {
+      if (!ROTULOS[o.k.kind]) continue;
+      const c = `${o.cal}|${o.raw.uid || o.raw.summary}`;
+      const dia = String(o.raw.start).slice(0, 10);
+      if (!vistas[c] || vistas[c].dia < dia) vistas[c] = { dia, tipo: o.k.kind, titulo: o.raw.summary || "" };
+    }
+    const d = new Date(Date.now() - 190 * 86400000);
+    const desde = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    arquivos.varrer({ vistas, lidos: (cal) => !!(home.tracked.get(cal) && home.tracked.get(cal).lido), desde });
+  } catch (err) {
+    log.warn(`Anexos: a faxina falhou: ${err.message}`);
+  }
+}
+
+function baixarAnexo(res, a, buf) {
+  const ascii = a.nome.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "");
+  res.writeHead(200, { ...SEC_HEADERS, "Content-Type": a.mime, "Content-Length": buf.length, "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(a.nome)}`, "Cache-Control": "no-store" });
+  res.end(buf);
+}
+
+/**
+ * /api/anexos (só pela tela, com o ingress): GET ?chave= a lista; POST ?chave= (ou ?cal=&titulo=&inicio=, o item novo)
+ * &tipo=&rotulo=&dia=&titulo= com o arquivo no corpo; POST /mover?de=&cal=&titulo=&inicio=; GET e DELETE /<hash>/<id>;
+ * POST /<hash>/<id>/ler (a IA lê e devolve sugestões; nada muda sozinho) e /<hash>/<id>/notebook (a pasta de entrada).
+ */
+async function handleAnexos(req, res, url) {
+  const m = url.pathname.match(/^\/api\/anexos(?:\/(mover)|\/([a-f0-9]{16})\/([a-f0-9]{12})(?:\/(ler|notebook))?)?$/);
+  if (!m) return sendJson(res, 404, { error: "Não encontrado" });
+  const [, mover, hash, id, acao] = m;
+  const q = url.searchParams;
+  try {
+    if (mover && req.method === "POST") {
+      const para = await acharChave(q.get("cal"), q.get("titulo"), q.get("inicio"));
+      const n = arquivos.mover(String(q.get("de") || ""), para);
+      if (n) log.info(`Anexos: ${n} ${n === 1 ? "arquivo foi" : "arquivos foram"} com o item para outro calendário`);
+      return sendJson(res, 200, { movidos: n });
+    }
+    if (!hash && req.method === "GET") return sendJson(res, 200, anexosDe(String(q.get("chave") || "")));
+    if (!hash && !mover && req.method === "POST") {
+      let buf;
+      try {
+        buf = await readRaw(req, MAX_ANEXO);
+      } catch (err) {
+        return sendJson(res, err.code === "too_big" ? 413 : 400, { error: err.code === "too_big" ? "Arquivo grande demais: até 15 MB." : "Não recebi o arquivo.", code: err.code || "failed" });
+      }
+      const chave = q.get("chave") || (await acharChave(q.get("cal"), q.get("titulo"), q.get("inicio")));
+      if (chavesDoItem(chave).flatMap((c) => arquivos.lista(c)).length >= MAX_POR_ITEM) throw coded("limit", `Até ${MAX_POR_ITEM} anexos por item: apague um antes.`);
+      let nome = "";
+      try {
+        nome = decodeURIComponent(req.headers["x-file-name"] || "");
+      } catch (e) {
+        /* fica sem nome */
+      }
+      const tipo = String(q.get("tipo") || "");
+      const a = arquivos.adicionar(chave, { tipo, rotulo: q.get("rotulo") || "", dia: q.get("dia") || "", titulo: q.get("titulo") || "", nome, buf });
+      log.info(`Anexo guardado: ${tipo}${a.rotulo ? ` (${a.rotulo})` : ""}, ${Math.max(1, Math.round(a.tamanho / 1024))} KB`);
+      return sendJson(res, 200, { anexo: semCaminho(a), chave });
+    }
+    if (hash && !acao && req.method === "GET") {
+      const { a, buf } = arquivos.abrir(hash, id);
+      return baixarAnexo(res, a, buf);
+    }
+    if (hash && !acao && req.method === "DELETE") {
+      const a = arquivos.apagar(hash, id);
+      log.info(`Anexo apagado${a.rotulo ? ` (${a.rotulo})` : ""}`);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (acao === "ler" && req.method === "POST") {
+      if (store.data.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
+      const { a, it, buf } = arquivos.abrir(hash, id);
+      const out = await ai.extract({ images: [{ data: buf.toString("base64"), mime: a.mime }], tipo: it.tipo });
+      log.info(`Anexo lido por IA via ${out.provider}: ${out.item ? "sugestões" : "nada"} (${it.tipo})`);
+      return sendJson(res, 200, { item: out.item, tipo: it.tipo, provider: out.provider || null });
+    }
+    if (acao === "notebook" && req.method === "POST") {
+      if (!notebookEstado(SHARE_DIR).conectado) return sendJson(res, 409, { error: "O Gemini Notebook não está ligado no CorrerIA.", code: "notebook_off" });
+      const { a, it, buf } = arquivos.abrir(hash, id);
+      // a receita e a bula são dados de saúde: só com Opções › Anexos › Permitir mandar receitas ao Gemini Notebook
+      if (it.tipo === "remedio" && store.data.app.notebook_receitas !== true) return sendJson(res, 403, { error: "Ligue em Opções › Anexos › Permitir mandar receitas ao Gemini Notebook.", code: "receitas_off" });
+      const slug = deixarNoNotebook(SHARE_DIR, { hash, a, buf, titulo: `${it.titulo || KINDS[it.tipo].label} · ${a.nome}` });
+      log.info(`Anexo deixado para o Gemini Notebook (${it.tipo})`);
+      return sendJson(res, 200, { slug, notebook: { estado: "na_fila" } });
+    }
+    return sendJson(res, 405, { error: "Método não permitido" });
+  } catch (err) {
+    const setup = ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(err.code);
+    const st = { not_found: 404, too_big: 413, invalid_format: 400, limit: 400, bad_kind: 400 }[err.code] || (setup ? 409 : 502);
+    if (st >= 500) log.warn(`Anexos: ${err.message}`);
+    return sendJson(res, st, { error: err.message, code: err.code || "failed" });
+  }
+}
+
 /** POST /api/voice (raw PCM, 16 kHz, 16-bit, mono) -> {text, engine}: Falar, through the speech-to-text of Home Assistant */
 async function handleVoice(req, res) {
   // 1.192.0 (a revisão: «Sim, todos»): com o Usar IA desligado, nada vai para a fala para texto (como no MemorIA)
@@ -1031,7 +1205,7 @@ async function handleData(fmt, res) {
     if (fmt === "json") return download(res, Buffer.from(JSON.stringify(appData(store, VERSION), null, 1)), "application/json; charset=utf-8", `${name}.json`);
     const { cals, range } = await allEvents();
     if (fmt === "csv") return download(res, eventsCSV(cals), "text/csv; charset=utf-8", `${name}.csv`);
-    return download(res, backupZip(appData(store, VERSION), cals, VERSION, range), "application/zip", `${name}.zip`);
+    return download(res, backupZip(appData(store, VERSION), cals, VERSION, range, arquivos.paraZip()), "application/zip", `${name}.zip`);
   } catch (err) {
     sendJson(res, 502, { error: err.message });
   }
@@ -1066,8 +1240,10 @@ function handleImport(req, res) {
       /* keep empty */
     }
     try {
-      const raw = parseImport(Buffer.concat(chunks), name);
+      const buf = Buffer.concat(chunks);
+      const raw = parseImport(buf, name);
       replaced(store.replaceAll(raw, "antes-de-importar"), `importado de ${name || "arquivo"}`);
+      voltarAnexos(buf);
       sendJson(res, 200, counts());
     } catch (err) {
       log.warn(`Importação falhou: ${err.message}`);
@@ -1206,6 +1382,7 @@ const server = http.createServer((req, res) => {
   const exp = url.pathname.match(/^\/api\/export\/(json|csv|zip)$/);
   if (exp && req.method === "GET") return safeAsync(handleData(exp[1], res));
   if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, res);
+  if (url.pathname === "/api/anexos" || url.pathname.startsWith("/api/anexos/")) return safeAsync(handleAnexos(req, res, url));
   const font = url.pathname.match(/^\/fonts\/([a-z0-9-]+\.woff2)$/);
   const file = font ? [`fonts/${font[1]}`, "font/woff2", true] : FILES[url.pathname];
   if (!file || (req.method !== "GET" && req.method !== "HEAD")) {

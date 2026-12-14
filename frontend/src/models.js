@@ -408,6 +408,8 @@ export const ModelsMixin = (Base) =>
         this._haptic("success");
         const ui = KIND_UI[kind];
         this._showToast(`${clip(it.summary, 26)}: ${ui.done}`, { label: "Desfazer", run: () => this.api.setCheck(it.key, false, kind).catch((err) => this._showToast(err.message)) });
+        // 1.193.0 (os Anexos): depois do Paguei, anexar o comprovante? (dá para pular)
+        if (kind === "conta" && this._pedirComprovante) this._pedirComprovante(it);
       } catch (err) {
         this._showToast(`Não consegui marcar: ${err.message}`);
       }
@@ -1292,7 +1294,7 @@ export const ModelsMixin = (Base) =>
             ? html`${this._renderWhoButtons(pts, (p) => this._closeSheet().then(() => this._markDone({ ...it, points: k.points || 0, part }, k.kind, p)))}${skip}`
           : k.kind === "rotina" || k.kind === "manutencao"
             ? html`<button class="btn primary kind-act" @click=${() => this._closeSheet().then(() => this._markDone({ ...it, points: k.points || 0, part }, k.kind))}>${icon("check")}${ui.verb}${pts > 0 && this._scoreOn() ? ` · +${pts}` : ""}</button>${skip}`
-            : html`<button class="btn primary kind-act" @click=${() => this._check(it, k.kind).then(() => this._closeSheet())}>${icon("check")}${k.kind === "remedio" ? this._doseVerb(k.who, true) : ui.verb}</button>${skip}`;
+            : html`<button class="btn primary kind-act" @click=${() => this._check(it, k.kind).then(() => this._sheet === "event" && this._closeSheet())}>${icon("check")}${k.kind === "remedio" ? this._doseVerb(k.who, true) : ui.verb}</button>${skip}`;
       }
       return html`${facts.map(([ic, t, mark]) => html`<div class="fact">${mark || icon(ic)}<span>${t}</span></div>`)}
         ${k.notes ? html`<div class="fact notes">${icon("file-text")}<span>${k.notes}</span></div>` : nothing}
@@ -1614,6 +1616,8 @@ export const ModelsMixin = (Base) =>
             await this.api.createEvent(f.cal, e);
             criados.push(chave(e));
           }
+          // 1.193.0: os anexos escolhidos vão para o item novo (o primeiro horário; os outros veem os mesmos)
+          if ((f.anexosNovos || []).length && this._anexarNovos) this._anexarNovos(f, ev);
           // 1.187.0: o Adicionar e abrir outro: o mesmo tipo, no mesmo calendário
           if (outro) {
             this._abrirOutro(() => {
@@ -1626,6 +1630,7 @@ export const ModelsMixin = (Base) =>
           } else this._done(evs.length > 1 ? `${label} criad${o}: ${evs.length} horários ${emCal(this, cal, 20)}` : `${label} criad${o} ${emCal(this, cal)}`, f.cal, ev.start);
         } else if (f.cal !== f.origCal) {
           await this.api.createEvent(f.cal, ev);
+          if (this._moverAnexos) await this._moverAnexos(f, ev); // 1.193.0: os anexos vão junto, antes de o de antes sair
           // a revisão: criado no novo e o antigo não saiu: fecha (o Salvar de novo criaria outro) e diz
           const apagou = await this.api.deleteEvent(f.origCal, f.uid).then(() => true, () => false);
           this._store.refresh(f.origCal);
@@ -1868,6 +1873,7 @@ export const ModelsMixin = (Base) =>
           <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder=${titles[1]} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
         </label>
         ${body}
+        ${!toGerencia && this._renderAnexosForm ? this._renderAnexosForm(f) : nothing}
         <div class="sheet-actions">
           ${f.mode === "add" && !f.dup ? html`<button class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveKindForm(true)}>${icon("plus")}Adicionar e abrir outro</button>` : nothing}
           <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveKindForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? (toGerencia ? "Adicionar no GerencIA" : "Adicionar") : "Salvar"}</button>

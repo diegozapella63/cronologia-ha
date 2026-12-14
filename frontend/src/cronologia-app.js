@@ -35,6 +35,7 @@ const feriado = (d) => (feriadosOn ? feriadoNacional(d) : null);
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
 import { AgoraResumoMixin, agoraResumoStyles } from "./agora-resumo.js"; // 1.182.0: o caderno e o Resumo do Agora
+import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
 import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles, TEMPO_IC } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
 import { aboutPage, aboutStyles } from "./about.js";
@@ -227,7 +228,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))) {
+class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))) {
   static properties = {
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
     _sair: { state: true }, // 1.131.0: «Salvar as mudanças?»
@@ -262,7 +263,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     _home: { state: true },
   };
 
-  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), agoraResumoStyles];
+  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), agoraResumoStyles, anexosStyles];
 
   constructor() {
     super();
@@ -345,9 +346,10 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       const rec = Number(c.recolher_ms);
       // 1.152.0: adicionar, o Adicionar daqui do alto (o CorrerIA 1.87.0 diz quando há um app da família para criar algo)
       // 1.184.0: fixa, a Conversa fixada lá (o alfinete; o CorrerIA 1.114.0): o Anotações não a fecha, e as duas ficam uma embaixo da outra
-      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0, adicionar: !!c.adicionar, fixa: !!c.fixa };
+      // 1.193.0: o YouTube do CorrerIA 1.120.0 (youtube: ligado lá; youtube_aberto: no lugar da Conversa)
+      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0, adicionar: !!c.adicionar, fixa: !!c.fixa, youtube: !!c.youtube, youtube_aberto: !!c.youtube_aberto };
       const antes = this._conv;
-      if (!antes || ["aberta", "novidade", "pedir", "recolher_ms", "adicionar", "fixa"].some((k) => antes[k] !== now[k])) this._conv = now;
+      if (!antes || ["aberta", "novidade", "pedir", "recolher_ms", "adicionar", "fixa", "youtube", "youtube_aberto"].some((k) => antes[k] !== now[k])) this._conv = now;
       this._memoConversa(antes, now);
     };
     this._full = EMBED;
@@ -378,7 +380,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     window.addEventListener("resize", this._onSlotResize);
     // the CorrerIA tells back whether its Conversa is open; 1.124.0: this panel has the two blocks, and whether the Placar shows
     // 1.145.0: the nine blocks (the CorrerIA 1.76.0), and which of the fixed ones have something to show (tem)
-    if (EMBED_CHAT) this._tellParent("pronto", { blocos: 9, placar: this._placarAqui(), tem: this._fixosTem() });
+    if (EMBED_CHAT) this._tellParent("pronto", { blocos: 9, placar: this._placarAqui(), tem: this._fixosTem(), youtube: true });
     // 1.109.1: /app/<slug>/mais/rotinas (the link of a round of the CorrerIA): the panel of the Home Assistant passes the rest
     // of the address by message, also to a screen that was already open
     if (!EMBED && !this._janela) {
@@ -1353,6 +1355,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
 
   _closeSheet() {
     if (!this._sheet) return Promise.resolve();
+    this._anxSt = null; // 1.193.0: os anexos são lidos de novo na próxima vez que a janela abrir
     this._releaseImages();
     this._stopVoice();
     this._chatStop();
@@ -1818,7 +1821,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
     }
     this._openSheet("confirm", {
       title: `Apagar “${clip(e.summary, 28)}”?`,
-      text: `${cap(dayLabel(e.start, new Date(this._now)))} · ${timeRange(e)}. Ele sai do calendário ${clip((this._cal(e.cal) || {}).name || "", 30)}.`,
+      text: `${cap(dayLabel(e.start, new Date(this._now)))} · ${timeRange(e)}. Ele sai do calendário ${clip((this._cal(e.cal) || {}).name || "", 30)}.${this._anxSt && this._anxSt.chave === `${e.cal}|${e.uid}` && (this._anxSt.lista || []).length ? ` ${this._anxSt.lista.length === 1 ? "O anexo sai junto" : `Os ${this._anxSt.lista.length} anexos saem junto`}.` : ""}`,
       label: "Apagar",
       danger: true,
       run: async () => {
@@ -2822,10 +2825,15 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       const pedir = EMBED_CHAT && on && c.pedir ? this._renderPedir() : nothing;
       // 1.140.0: the Anotações of the MemorIA, before the Conversar (with it open, the button closes it and shows the sheet);
       // 1.150.0: always with the MemorIA answering, and the sheet opens in the place of the Conversa (_renderPainel9)
-      const memo = on ? this._renderMemoBtn(!!(EMBED_CHAT && c.aberta), () => tell("conversa")) : nothing;
+      // 1.193.0: com o YouTube aberto (e não fixado), abrir as Anotações fecha o YouTube como fecha a Conversa
+      const memo = on ? this._renderMemoBtn(!!(EMBED_CHAT && (c.aberta || c.youtube_aberto)), () => tell(c.youtube_aberto ? "youtube" : "conversa")) : nothing;
+      // 1.193.0 (o CorrerIA 1.120.0): o YouTube entre as Anotações e o Conversar; o toque manda {painel: "youtube"}
+      const yt = EMBED_CHAT && on && c.youtube
+        ? html`<button class="full-btn ${c.youtube_aberto ? "on" : ""}" aria-pressed=${c.youtube_aberto ? "true" : "false"} @click=${() => tell("youtube")} aria-label="YouTube" title="YouTube">${icon("youtube")}<span class="top-lbl">YouTube</span></button>`
+        : nothing;
       // 1.149.0 (o dono: "colocar ao lado do pedir algo o buscar"; "pode seguir"): o Procurar sempre logo depois do relógio
       // (com o Pedir algo, entre os dois)
-      return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${on ? this._pnBuscaCampo() : nothing}${pedir}${memo}${chat}</div>`;
+      return html`<div class="title-row">${h1}${on ? this._fullClock() : nothing}${on ? this._pnBuscaCampo() : nothing}${pedir}${memo}${yt}${chat}</div>`;
     }
     if (!on) return h1; // 1.155.0: fora da Tela cheia, o botão vai com as ações do alto (_fullTopBtn)
     const label = "Sair da tela cheia";
@@ -4099,6 +4107,14 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("feriados", true) !== false} @change=${(e) => this._saveAppPrefs({ feriados: e.target.checked ? null : false })} aria-label="Feriados" /><span class="track"></span></label>
         </div>
       </div>
+      ${'' /* 1.193.0 (os Anexos): a receita e a bula são dados de saúde; só com isto vão ao Gemini Notebook */}
+      <div class="panel">
+        ${this._secHead("paperclip", "Anexos")}
+        <div class="row switch-row">
+          <div class="grow"><div class="label">Permitir mandar receitas ao Gemini Notebook</div><div class="hint" style="white-space:normal">A receita e a bula dos remédios, pelo CorrerIA. As contas e as manutenções vão sem isto.</div></div>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("notebook_receitas", false) === true} @change=${(e) => this._saveAppPrefs({ notebook_receitas: e.target.checked ? true : null })} aria-label="Permitir mandar receitas ao Gemini Notebook" /><span class="track"></span></label>
+        </div>
+      </div>
       <div class="panel">
         ${this._secHead("calendar-days", "Semana", "Vale para o calendário e o placar.")}
         <div class="seg week-seg" role="radiogroup" aria-label="Início da semana">
@@ -4367,6 +4383,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
       tint = this._cal(f.cal) && this._cal(f.cal).color;
     } else if (this._sheet === "scope") body = this._renderScope();
     else if (this._sheet === "confirm") body = this._renderConfirm();
+    else if (this._sheet === "comprovante") body = this._renderComprovanteSheet();
     else if (this._sheet === "catbulk") body = this._renderCatBulkSheet();
     else if (this._sheet === "import") {
       body = this._renderImportSheet();
@@ -4462,6 +4479,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
           ? html`<div class="fact notes">${icon("file-text")}<span>${splitLinks(e.description).map((p) => (p.url ? html`<a href=${p.url} target="_blank" rel="noopener noreferrer">${p.url}</a>` : p.text))}</span></div>`
           : nothing}
       </div>
+      ${this._anexosDoEvento(e) ? this._renderAnexos(this._anexosDoEvento(e)) : nothing}
       ${cal && !cal.canUpdate && !cal.canDelete ? html`<p class="sheet-note">${icon("lock")} Só leitura: este calendário não deixa editar pelo Home Assistant.</p>` : nothing}
       <div class="sheet-actions">
         ${cal && cal.canDelete && e.uid ? html`<button class="btn danger lixeira" @click=${() => this._askDelete(e)} aria-label="Apagar">${icon("trash")}</button>` : nothing}

@@ -44,7 +44,7 @@ describe("1.151.0: the tela and the novos of the correria.json", () => {
     assert.deepEqual(j.novos[0], { tipo: "evento", nome: "Compromisso", ic: "calendar-plus" });
     assert.deepEqual(Object.keys(j).slice(0, 8), ["app", "nome", "assunto", "url", "ip_url", "novos", "recursos", "chave"]);
     // 1.192.0 (a revisão: «Sim, todos»): o que está ligado, para o CorrerIA
-    assert.deepEqual(j.recursos, { recompensas: false, remedios: true, manutencao: true, contas: true, feriados: true, resolvia: true, ia: true }, "the dev turns the ResolvIA on");
+    assert.deepEqual(j.recursos, { recompensas: false, remedios: true, manutencao: true, contas: true, feriados: true, resolvia: true, ia: true, anexos: true }, "the dev turns the ResolvIA on (1.193.0: os anexos, sempre)");
     assert.ok(!fs.existsSync(path.join(stack.dirs.data, "tela.txt")));
   });
 

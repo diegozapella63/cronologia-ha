@@ -14,6 +14,7 @@ CronologIA é um app (add-on) do Home Assistant: agenda da família com modelos 
 | CorrerIA | `diegozapella63/correria-ha` | o contato no WhatsApp e o servidor MCP da casa (Claude e Gemini): usa as ferramentas daqui |
 
 O Home Assistant instala direto do GitHub (`repository.yaml` + `cronologia/config.yaml`), a partir da branch `main`. Por isso o JavaScript gerado da interface fica no repositório: o que está em `main` é o que os usuários recebem.
+- **Anexos** (1.193.0) só em conta, manutenção e remédio (`ROTULOS` do `lib/arquivos.js` e do `frontend/src/anexos-ui.js`): `/data/anexos/<hash de 16 do cal|uid>/<id>.<ext>` (nada do nome no caminho) e o `indice.json`; o tipo pelos bytes (PDF, JPG, PNG, WebP), 15 MB, 6 por item (no remédio, somando os outros horários: `chavesDoItem`). **Ler com a IA** só sugere (nada marcado; o **Usar** abre o Editar) e nunca põe o texto do arquivo nas observações; o `PRIVACIDADE` e o `semNumeros` do `lib/ai.js` tiram série, IMEI e números longos. **Mandar ao Gemini Notebook** só com `share/correria/notebook/estado.json` `conectado: true`; receita e bula só com `app.notebook_receitas`. A série apagada pelo app leva os arquivos (`changeEvent`); a sumida fora sai em 30 dias e a recriada pelo Google (mesmo calendário, tipo e nome) leva os dela (`varrer`). A ferramenta `anexos` só lista nomes.
 
 ## Estrutura
 
@@ -22,7 +23,7 @@ cronologia/config.yaml            versão e opções do app
 cronologia/CHANGELOG.md           o que mudou em cada versão (o HA mostra ao atualizar)
 cronologia/DOCS.md                manual do usuário (aba Documentação no HA)
 cronologia/rootfs/app/server.js   servidor (Node 22, sem dependências: só módulos do Node)
-cronologia/rootfs/app/lib/        regras: kinds.js (modelos e a tela Agora), home.js, store.js, mirror.js, todos.js, ferramentas.js e correria.js (CorrerIA)...
+cronologia/rootfs/app/lib/        regras: kinds.js (modelos e a tela Agora), home.js, store.js, mirror.js, todos.js, ferramentas.js e correria.js (CorrerIA), arquivos.js (os Anexos)...
 cronologia/rootfs/app/www/        interface já gerada (não editar à mão)
 frontend/src/                     código da interface (Lit, sem framework além disso); painel.js: a Tela cheia da Agora como
                                   o painel da casa (A seguir, Depois, Tarefas do dia, o placar, a folha do MemorIA); whenpick.js: horário e data no visual

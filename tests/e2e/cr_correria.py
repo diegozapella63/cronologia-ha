@@ -56,9 +56,9 @@ async def main():
         await wait_for(not_used, "on, not used yet")
         key = j["chave"]
         s, lst = call(key)
-        # 1.192.0: a lista segue o que está ligado: o placar desligado aqui (sem as 6 dele)
+        # 1.192.0: a lista segue o que está ligado: o placar desligado aqui (sem as 6 dele); 1.193.0: mais a dos anexos
         nomes = [f["nome"] for f in lst["ferramentas"]] if s == 200 else []
-        check(s == 200 and len(nomes) == 25 and "dar_pontos" not in nomes, f"GET with the key: the tools ({s}, {len(nomes)})")
+        check(s == 200 and len(nomes) == 26 and "dar_pontos" not in nomes and "anexos" in nomes, f"GET with the key: the tools ({s}, {len(nomes)})")
         s, r = call(key, {"nome": "resumo", "argumentos": {}, "pessoa": {"id": "person.ana", "nome": "Ana"}, "cliente": "WhatsApp"})
         lixo = next((x for x in json.loads(r["texto"])["rotinas_hoje"] if x["nome"] == "Tirar o lixo" and x["situacao"] == "a fazer"), None)
         check(s == 200 and lixo is not None, "resumo: today's chore with its id")

@@ -11,6 +11,7 @@ import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { COLORS } from "./store.js";
 import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados.js";
 import { feitaTexto, JANELA, MIN_PULOS, MIN_TAXA, RAZAO } from "./esquecidas.js";
+import { ROTULOS } from "./arquivos.js";
 
 const DAY = 86400000;
 const MAX_DIAS = 400; // a busca da agenda: até 400 dias
@@ -401,6 +402,15 @@ export const FERRAMENTAS = [
     descricao: "Salva um backup do CronologIA na pasta share do Home Assistant (o Backup de Mais › Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.",
     entrada: obj({}),
   },
+  // 1.193.0 (os Anexos, o dono: «Pode fazer conforme todas suas sugestões»): só os nomes e quantos, nunca o conteúdo
+  {
+    nome: "anexos",
+    titulo: "Anexos",
+    grava: false,
+    descricao:
+      "Os arquivos anexados no CronologIA às contas (boleto, fatura, comprovante), às manutenções (nota, laudo, garantia, manual) e aos remédios (receita, bula): só o nome, o rótulo, o formato, o tamanho e a data, nunca o que está escrito neles. Sem item, os itens que têm anexos e quantos cada um.",
+    entrada: obj({ item: { type: "string", description: "O id (de cronologia_cadastros) ou parte do nome do item." } }),
+  },
   // 1.190.0 (o dono: «os feriados aparecem no calendário, e a rotina pode pular o feriado»)
   {
     nome: "feriados",
@@ -561,8 +571,8 @@ export class Ferramentas {
    * fetchEvents(cal, startIso, endIso) -> events; createEvent(cal, ev), updateEvent(cal, uid, ev, {recurrence_id,
    * recurrence_range}), deleteEvent(cal, uid, opts): the same as the screen's commands.
    */
-  constructor({ store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
-    Object.assign(this, { store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler, awaySync, prefsChanged, backup });
+  constructor({ arquivos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
+    Object.assign(this, { arquivos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler, awaySync, prefsChanged, backup });
     // 1.123.0: as opções pela IA gravam pelo mesmo caminho da tela (o applyApp do server.js); sem ele (testes), só o store
     // a revisão: as férias e os deméritos também passam por aqui (o applyApp do server.js: a tela aberta vê na hora);
     // sem ele (nos testes), o store e, nas férias, o awaySync
@@ -1325,6 +1335,28 @@ export class Ferramentas {
   }
 
   /** 1.190.0: os feriados nacionais, os próximos ou os de um período (até 400 dias). */
+  /** 1.193.0: os anexos (os nomes e quantos; o conteúdo nunca sai por aqui). */
+  async _anexos(a, ctx, now) {
+    const itens = Object.values(this.arquivos ? this.arquivos.ler().itens : {});
+    if (!itens.length) return "Nenhum anexo no CronologIA.";
+    const ix = this.index(now);
+    const cad = new Map((ix.catalog || []).map((c) => [`${c.cal}|${c.uid || c.summary}`, c]));
+    const nomeDe = (it) => (cad.get(it.chave) ? cad.get(it.chave).summary : it.titulo || "(fora da agenda)");
+    const base = (it) => ({ item: nomeDe(it), tipo: KINDS[it.tipo].label, ...(cad.get(it.chave) ? { id: cad.get(it.chave).key } : {}) });
+    const q = linha(a.item, 300);
+    if (!q) return json(itens.map((it) => ({ ...base(it), anexos: it.arquivos.length })));
+    const n = foldText(q);
+    const achados = itens.filter((it) => q === it.chave || q.startsWith(`${it.chave}|`) || (n && foldText(nomeDe(it)).includes(n)));
+    if (!achados.length) return `Nenhum item com anexos parecido com «${q}».`;
+    const formato = (m) => (m === "application/pdf" ? "PDF" : m.split("/")[1].replace("jpeg", "jpg").toUpperCase());
+    return json(
+      achados.map((it) => ({
+        ...base(it),
+        anexos: it.arquivos.map((f) => ({ nome: f.nome, ...(f.rotulo ? { rotulo: ROTULOS[it.tipo][f.rotulo] } : {}), formato: formato(f.mime), tamanho_kb: Math.max(1, Math.round(f.tamanho / 1024)), em: f.em.slice(0, 10) })),
+      })),
+    );
+  }
+
   async _feriados(a, ctx, now) {
     if (this.store.data.app.feriados === false) throw erro("Os feriados estão desligados no CronologIA (ligue com cronologia_mudar_opcoes, feriados true).");
     const hoje = startOfDay(now);

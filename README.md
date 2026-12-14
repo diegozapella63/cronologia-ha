@@ -48,6 +48,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Conversa com a IA**: pergunte "o que tenho hoje?" ou "quem está ganhando?", ou peça "marca dentista sexta às 15h"; cada ação aparece num cartão e só acontece quando você toca em **Fazer**. Pelo clipe, mande junto uma foto ou um PDF. A **Memória da IA** é uma só, da casa, compartilhada por todos os apps da família.
 - **Eventos de mensagem ou foto**: cole o convite do WhatsApp, escolha um print ou fotografe um cartão de consulta; a IA configurada no Home Assistant (Claude, OpenAI, Gemini ou Ollama) encontra data, horário e local, e você revisa. **Usar IA** desligado tira tudo o que usa IA.
 - **Criar, editar e apagar** nos calendários que permitem, com **repetição** (só este ou este e os próximos) e **Desfazer**.
+- **Anexos** nas contas (boleto, fatura, comprovante), nas manutenções (nota, laudo, garantia, manual) e nos remédios (receita, bula): PDF ou foto, com **Baixar**, **Ler com a IA** (só sugestões, que você confere) e **Mandar ao Gemini Notebook** pelo CorrerIA.
 - **Arquivos .ics**: importar convites e exportar os calendários.
 - **Sensores** de remédios, rotinas, manutenção, férias e do próximo compromisso (para avisar antes), e o evento `cronologia_feito` para automações e etiquetas NFC.
 - **Dados**: exportar em ZIP, CSV ou JSON, backup em `share/cronologia`, importar, versões anteriores automáticas e começar do zero (apaga também os eventos dos calendários ligados aqui, com uma cópia para voltar).

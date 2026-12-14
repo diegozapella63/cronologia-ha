@@ -155,7 +155,15 @@ function fakeAI(msg) {
   const text = ((d.instructions || "").split('"""')[1] || "").trim();
   // 1.168.0: «CronologIA: ler conta» (o Trazer de mensagem ou foto do Novo de um tipo): um item só
   const tipo = (/^CronologIA: ler (tarefa|remedio|conta|rotina|manutencao)$/.exec(d.task_name || "") || [])[1];
-  if (tipo) return { context: { id: "ctx" }, response: { conversation_id: "c1", data: JSON.stringify({ item: model.aiItem({ tipo, text }) }) } };
+  if (tipo) {
+    const item = model.aiItem({ tipo, text });
+    // 1.193.0 (os Anexos): a foto ou o PDF de uma nota traz o número de série e o IMEI (o servidor tira) e a garantia;
+    // o da receita, a validade
+    const daqui = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    if (item && files.length && tipo === "manutencao") Object.assign(item, { notes: `${item.notes}, série: SN4821377 IMEI 356938035643809`, warranty_until: daqui(365) });
+    if (item && files.length && tipo === "remedio") item.valid_until = daqui(60);
+    return { context: { id: "ctx" }, response: { conversation_id: "c1", data: JSON.stringify({ item }) } };
+  }
   const events = model.aiEvents({ photos: files.length > 0, text });
   // No "structure": Home Assistant gives back the text, here with a code fence like real models do.
   return { context: { id: "ctx" }, response: { conversation_id: "c1", data: "```json\n" + JSON.stringify({ events }) + "\n```" } };

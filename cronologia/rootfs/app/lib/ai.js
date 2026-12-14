@@ -152,9 +152,10 @@ export const TIPOS = {
       '- "times": os horários HH:MM (24 h); "de 8 em 8 horas" vira ["06:00","14:00","22:00"], "2 vezes ao dia" vira ["08:00","20:00"]; [] se não estiver escrito.',
       '- "date": quando começa, AAAA-MM-DD, ou "" (hoje).',
       '- "days": por quantos dias tomar (ex.: 7), ou 0 se for de uso contínuo ou não estiver escrito.',
+      '- "valid_until": até quando a receita vale, AAAA-MM-DD, ou "" se não estiver escrito.',
       '- "notes": como tomar (em jejum, depois do almoço), curto, ou "".',
     ],
-    modelo: '{"item":{"title":"","dose":"","times":[],"date":"","days":0,"notes":""}}',
+    modelo: '{"item":{"title":"","dose":"","times":[],"date":"","days":0,"valid_until":"","notes":""}}',
   },
   conta: {
     nome: "uma conta a pagar (boleto, fatura, cobrança ou mensagem de cobrança)",
@@ -186,9 +187,11 @@ export const TIPOS = {
       '- "title": o que fazer, curto (ex.: "Trocar o filtro de água").',
       '- "every_n" e "every_unit": de quanto em quanto tempo ("dias", "semanas", "meses" ou "anos"), ex.: 6 e "meses"; 0 e "" se não estiver escrito.',
       '- "last": quando foi feita pela última vez, AAAA-MM-DD, ou "".',
-      '- "notes": detalhes úteis (modelo da peça, quem faz), curto, ou "".',
+      '- "warranty_until": até quando vale a garantia, AAAA-MM-DD, ou "" se não estiver escrito.',
+      // 1.193.0 (os Anexos): o modelo da peça, nunca o número de série nem o IMEI
+      '- "notes": detalhes úteis (o modelo da peça, sem número de série nem IMEI; quem faz), curto, ou "".',
     ],
-    modelo: '{"item":{"title":"","every_n":0,"every_unit":"","last":"","notes":""}}',
+    modelo: '{"item":{"title":"","every_n":0,"every_unit":"","last":"","warranty_until":"","notes":""}}',
   },
 };
 
@@ -202,6 +205,7 @@ export function itemInstructions({ tipo, text, images, now = new Date(), tz = ""
     "Devolva um item só, o principal, em português do Brasil:",
     ...t.campos,
     'Regras: não invente nada; o que não estiver escrito fica vazio. Sem nada assim, devolva {"item":null}.',
+    PRIVACIDADE,
     "Responda somente com JSON válido, sem markdown e sem texto antes ou depois, neste formato:",
     t.modelo,
     text ? `\nMensagem:\n"""\n${text.slice(0, 20000)}\n"""` : "",
@@ -210,6 +214,20 @@ export function itemInstructions({ tipo, text, images, now = new Date(), tz = ""
     .join("\n");
 }
 
+// 1.193.0 (os Anexos, o dono: «Pode fazer conforme todas suas sugestões»): o que a IA nunca devolve, e o que sai da resposta
+export const PRIVACIDADE =
+  "Nunca extraia nem devolva número de série, IMEI, telefone, CPF, número de cartão ou de conta bancária, nem a linha digitável inteira de um boleto (uma referência curta pode).";
+/** Tira da resposta o número de série ou IMEI dito como tal e as sequências de 8 dígitos ou mais (CPF, cartão, telefone, a linha do boleto). */
+const DATA_NUM = /^(\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})$/; // uma data fica
+export function semNumeros(s) {
+  return String(s || "")
+    .replace(/\b(?:n[úu]mero de s[ée]rie|n[º°o]\.?\s*de\s+s[ée]rie|s[ée]rie|serial|s\/n|sn|imei)\s*(?:n[ºo°.]*\s*)?[:#-]?\s*[A-Z0-9][A-Z0-9./-]{3,}/gi, "")
+    .replace(/[+(]?\d[\d\s.()/-]{6,}\d/g, (m) => (DATA_NUM.test(m.trim()) || (m.match(/\d/g) || []).length < 8 ? m : ""))
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;])/g, "$1")
+    .replace(/[\s,;:-]+$/, "")
+    .trim();
+}
 const PARTES = ["manha", "tarde", "noite"];
 const UNIDADES = ["dias", "semanas", "meses", "anos"];
 const inteiro = (v, max) => {
@@ -223,13 +241,13 @@ export function cleanItem(raw, tipo) {
   let e = parsed && typeof parsed === "object" && !Array.isArray(parsed) && "item" in parsed ? parsed.item : parsed;
   if (Array.isArray(e)) e = e[0];
   if (!e || typeof e !== "object" || !TIPOS[tipo]) return null;
-  const title = str(e.title || e.name, 200);
+  const title = semNumeros(str(e.title || e.name, 200));
   if (!title) return null;
-  const notes = str(e.notes || e.description, 2000);
+  const notes = semNumeros(str(e.notes || e.description, 2000));
   if (tipo === "tarefa") return { title, date: normDate(e.date), time: normTime(e.time), notes };
   if (tipo === "remedio") {
     const times = [...new Set((Array.isArray(e.times) ? e.times : []).map(normTime).filter(Boolean))].sort().slice(0, 8);
-    return { title, dose: str(e.dose, 120), times, date: normDate(e.date), days: inteiro(e.days, 365), notes };
+    return { title, dose: semNumeros(str(e.dose, 120)), times, date: normDate(e.date), days: inteiro(e.days, 365), valid_until: normDate(e.valid_until), notes };
   }
   if (tipo === "conta") {
     const v = Number(String(e.value ?? "").replace(",", "."));
@@ -243,7 +261,7 @@ export function cleanItem(raw, tipo) {
   }
   const n = inteiro(e.every_n, 999);
   const unit = UNIDADES.includes(e.every_unit) ? e.every_unit : "";
-  return { title, every_n: n && unit ? n : 0, every_unit: n && unit ? unit : "", last: normDate(e.last), notes };
+  return { title, every_n: n && unit ? n : 0, every_unit: n && unit ? unit : "", last: normDate(e.last), warranty_until: normDate(e.warranty_until), notes };
 }
 
 export class AI {

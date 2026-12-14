@@ -221,6 +221,10 @@ async def main():
         await a.locator(".bill", has_text="Internet").locator(".dose-btn").click()
         async def internet_paid(): return await a.locator(".bill.paid", has_text="Internet").count() == 1
         await wait_for(internet_paid, "#conta event paid with a check")
+        # 1.193.0 (os Anexos): o Paguei de uma conta do calendário pergunta do comprovante; Agora não pula
+        await A.wait_for_timeout(300)
+        check(await a.locator(".sheet .sheet-head", has_text="Comprovante").count() == 1, "1.193.0: o Paguei pergunta do comprovante")
+        await a.locator(".sheet button", has_text="Agora não").click(); await A.wait_for_timeout(300)
         # new bill into the GerencIA
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(300)
         await a.locator(".sheet .model", has_text="Conta").click(); await A.wait_for_timeout(300)

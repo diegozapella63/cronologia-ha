@@ -227,6 +227,20 @@ async def main():
             check(abs(slot["x"] - memo_box["x"]) <= 2 and abs(slot["width"] - memo_box["width"]) <= 2, f"no mesmo lugar da folha ({slot['x']:.0f}/{memo_box['x']:.0f}, {slot['width']:.0f}/{memo_box['width']:.0f})")
         await A.evaluate("postMessage({conversa: {aberta: false}}, location.origin)"); await A.wait_for_timeout(400)
         check(await a.locator(".full-memo").count() == (1 if memo_box else 0) and await a.locator("#lugar-conversa").count() == 0 and (await A.evaluate("window.__lugar"))["w"] == 0, "recolhida: a folha volta")
+        # 1.193.0: o YouTube do CorrerIA 1.120.0: o pronto diz que o painel desenha o botão; ele fica entre as Anotações e o
+        # Conversar, o toque manda youtube e, aberto lá, ocupa o lugar da Conversa
+        check(pronto.get("youtube") is True, f"1.193.0: o pronto diz youtube ({pronto})")
+        await A.evaluate("postMessage({conversa: {aberta: false, youtube: true}}, location.origin)"); await A.wait_for_timeout(400)
+        nomes_yt = [t.strip() for t in await a.locator(".brand-head .full-btn").all_inner_texts()]
+        check(nomes_yt == ["Anotações", "YouTube", "Conversar", "Sair da tela cheia"], f"1.193.0: o YouTube entre as Anotações e o Conversar ({nomes_yt})")
+        await A.screenshot(path=f"{SP}/shots/crmemo-youtube.png")
+        await a.locator(".brand-head .full-btn", has_text="YouTube").click(); await A.wait_for_timeout(200)
+        check(await A.evaluate("window.__msgs.at(-1)") == "youtube" or "youtube" in await A.evaluate("window.__msgs"), "o toque manda youtube")
+        await A.evaluate("postMessage({conversa: {aberta: false, youtube: true, youtube_aberto: true}}, location.origin)"); await A.wait_for_timeout(400)
+        ytb = a.locator(".brand-head .full-btn", has_text="YouTube")
+        check(await ytb.get_attribute("aria-pressed") == "true" and await a.locator("#lugar-conversa").count() == 1 and (await A.evaluate("window.__lugar"))["w"] > 0, "aberto lá: o botão marcado e o lugar da Conversa para ele")
+        await A.evaluate("postMessage({conversa: {aberta: false, youtube: false}}, location.origin)"); await A.wait_for_timeout(400)
+        check(await a.locator(".brand-head .full-btn", has_text="YouTube").count() == 0 and await a.locator("#lugar-conversa").count() == 0, "o YouTube desligado lá: sem o botão")
         # 1.121.0: o Quadro de sensores do CorrerIA 1.47.0: um cartão embaixo, na coluna da esquerda, com a lista que ele manda
         check(await a.locator("#quadro").count() == 0, "sem nada mandado, o painel não tem o Quadro")
         await A.evaluate("postMessage({quadro: {titulo: 'Rede', n: 2, de: 3, linhas: [{nome: 'Agora', valor: '1,35 kW', destaque: true}, {nome: 'Roteador Uso do CPU com um nome bem comprido para cortar', valor: '20%'}, {nome: 'Total de clientes', valor: '12'}]}}, location.origin)"); await A.wait_for_timeout(400)

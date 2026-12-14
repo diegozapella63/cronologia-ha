@@ -600,4 +600,58 @@ export class MockApi {
     if (tipo) return { provider: "Google AI Task", item: this.model.aiItem({ tipo, text }) };
     return { provider: "Google AI Task", events: this.model.aiEvents({ photos: !!(images && images.length), text }) };
   }
+
+  // 1.193.0: os Anexos, na memória (a prévia e os testes da tela); this.notebook: o CorrerIA conectado
+  _anx() {
+    if (!this.anexosMem) this.anexosMem = new Map();
+    return this.anexosMem;
+  }
+
+  async anexos(chave) {
+    const lista = [...(this._anx().get(chave) || [])].reverse();
+    return { anexos: lista, notebook: !!this.notebook, receitas: this.prefs.app.notebook_receitas === true };
+  }
+
+  async anexar(q, file) {
+    const chave = q.chave || `${q.cal}|novo-${String(q.titulo || "").toLowerCase()}`;
+    const l = this._anx().get(chave) || [];
+    if (l.length >= 6) throw new Error("Até 6 anexos por item: apague um antes.");
+    const mime = file.type || "application/pdf";
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(mime)) throw new Error("Só PDF, JPG, PNG ou WebP.");
+    this._anxSeq = (this._anxSeq || 0) + 1;
+    const anexo = { hash: "0123456789abcdef", id: String(this._anxSeq).padStart(12, "0"), nome: file.name || "arquivo.pdf", mime, tamanho: file.size || 1, em: new Date(Date.now() + this._anxSeq).toISOString(), ...(q.rotulo ? { rotulo: q.rotulo } : {}), ...(q.dia ? { dia: q.dia } : {}) };
+    this._anx().set(chave, [...l, anexo]);
+    return { anexo, chave };
+  }
+
+  anexoUrl(a) {
+    return `data:${a.mime};base64,`;
+  }
+
+  async apagarAnexo(a) {
+    for (const [k, l] of this._anx()) this._anx().set(k, l.filter((x) => x.id !== a.id));
+    return { ok: true };
+  }
+
+  async lerAnexo(a) {
+    await wait(600);
+    const tipo = (this.tipoDosAnexos && this.tipoDosAnexos(a)) || (a.rotulo === "receita" || a.rotulo === "bula" ? "remedio" : ["nota", "laudo", "garantia", "manual"].includes(a.rotulo) ? "manutencao" : "conta");
+    const item = this.model.aiItem({ tipo, text: "" });
+    const dia = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    if (tipo === "manutencao") item.warranty_until = dia(365);
+    if (tipo === "remedio") item.valid_until = dia(60);
+    return { item, tipo, provider: "Google AI Task" };
+  }
+
+  async anexoNotebook(a) {
+    for (const l of this._anx().values()) for (const x of l) if (x.id === a.id) x.notebook = { estado: "na_fila" };
+    return { slug: `${a.hash}-${a.id}`, notebook: { estado: "na_fila" } };
+  }
+
+  async moverAnexos(q) {
+    const l = this._anx().get(q.de) || [];
+    this._anx().delete(q.de);
+    this._anx().set(`${q.cal}|novo-${String(q.titulo || "").toLowerCase()}`, l);
+    return { movidos: l.length };
+  }
 }

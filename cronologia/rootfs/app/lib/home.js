@@ -194,7 +194,8 @@ export class Home {
     if (old && old.sub) old.sub.unsubscribe();
     if (old && old.poll) clearInterval(old.poll);
     const today = startOfDay(new Date());
-    const t = { sub: null, poll: null, events: (old && old.events) || [], day: ymd(today) };
+    // lido (1.193.0): o calendário já veio do Home Assistant (a faxina dos anexos só olha os lidos)
+    const t = { sub: null, poll: null, events: (old && old.events) || [], day: ymd(today), lido: !!(old && old.lido) };
     this.tracked.set(id, t);
     const start = addDays(today, -BACK_DAYS).toISOString();
     const end = addDays(today, AHEAD_DAYS).toISOString();
@@ -202,6 +203,7 @@ export class Home {
       { type: "calendar/event/subscribe", entity_id: id, start, end },
       (ev) => {
         t.events = (ev && ev.events) || [];
+        t.lido = true;
         this.changed();
       },
       (err) => {
@@ -209,6 +211,7 @@ export class Home {
         if (err && err.code === "unknown_command" && !t.poll) {
           const read = () => this.fetchRange(id, start, end).then((evs) => {
             t.events = evs;
+            t.lido = true;
             this.changed();
           }).catch(() => {});
           read();

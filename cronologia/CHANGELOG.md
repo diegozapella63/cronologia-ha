@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.193.0
+
+- **Anexos** nas contas (boleto, fatura e comprovante), nas manutenções (nota, laudo, garantia e manual) e nos remédios (receita e bula): na janela do item e no **Adicionar** e **Editar**, com **Escolher arquivo** e **Tirar foto**. PDF, JPG, PNG ou WebP, até 15 MB, até 6 por item. Cada arquivo tem **Baixar** e **Apagar** (pergunta antes). Apagar o item leva os anexos junto.
+- **Ler com a IA** num anexo (com o **Usar IA** ligado): a IA sugere o valor e o vencimento da conta, o intervalo e a última vez da manutenção, a dose do remédio, e oferece um lembrete no dia em que a garantia acaba ou a receita vence. Nada muda sozinho: você marca o que usar e confere no **Editar** antes de salvar. A IA nunca traz número de série, IMEI, telefone, CPF, cartão ou conta, nem a linha inteira do boleto.
+- Depois do **Paguei** de uma conta do calendário, o app pergunta se quer anexar o comprovante (**Agora não** pula).
+- **Mandar ao Gemini Notebook** em cada anexo, quando o CorrerIA está conectado ao Gemini Notebook; o anexo mostra se foi. Receita e bula só vão com a nova chave **Opções › Anexos › Permitir mandar receitas ao Gemini Notebook** (vem desligada).
+- O backup em ZIP leva os anexos, e o **Importar** e o **Restaurar** trazem de volta. Os anexos de um item apagado fora do app saem depois de 30 dias.
+- Dentro do CorrerIA, o botão **YouTube** fica no alto do painel, entre **Anotações** e **Conversar**.
+
 ## 1.192.0
 
 - Nova chave **Feriados** em **Mais › Configurações › Opções** (vem ligada). Desligada, o app não busca a lista de feriados na internet, nenhum feriado aparece no Agora nem no Calendário, a ferramenta de feriados do CorrerIA some e a chave **Pular feriados** sai da rotina (o que estava marcado volta quando você ligar de novo).

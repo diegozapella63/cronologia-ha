@@ -512,6 +512,51 @@ export class Api {
     return body;
   }
 
+  // 1.193.0 (os Anexos): os arquivos das contas, das manutenções e dos remédios (/api/anexos)
+  async _anexoPedido(caminho, init = {}) {
+    const res = await fetch(new URL(caminho, location.href), init);
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(body.error || `Erro ${res.status}`);
+      err.code = body.code;
+      throw err;
+    }
+    return body;
+  }
+
+  /** {anexos, notebook (o CorrerIA conectado), receitas (a chave das receitas)} de um item (o calendário e o uid). */
+  anexos(chave) {
+    return this._anexoPedido(`api/anexos?${new URLSearchParams({ chave })}`);
+  }
+
+  /** Guarda um arquivo: q = {chave} (ou {cal, titulo, inicio}, o item novo) + {tipo, rotulo, dia, titulo}. */
+  anexar(q, file) {
+    return this._anexoPedido(`api/anexos?${new URLSearchParams(q)}`, { method: "POST", body: file, headers: { "x-file-name": encodeURIComponent(file.name || "") } });
+  }
+
+  anexoUrl(a) {
+    return new URL(`api/anexos/${a.hash}/${a.id}`, location.href).href;
+  }
+
+  apagarAnexo(a) {
+    return this._anexoPedido(`api/anexos/${a.hash}/${a.id}`, { method: "DELETE" });
+  }
+
+  /** Ler com a IA: {item, tipo}, as sugestões (nada muda sozinho). */
+  lerAnexo(a) {
+    return this._anexoPedido(`api/anexos/${a.hash}/${a.id}/ler`, { method: "POST" });
+  }
+
+  /** Mandar ao Gemini Notebook: deixa na pasta de entrada daqui; o CorrerIA manda. */
+  anexoNotebook(a) {
+    return this._anexoPedido(`api/anexos/${a.hash}/${a.id}/notebook`, { method: "POST" });
+  }
+
+  /** O item foi para outro calendário: q = {de, cal, titulo, inicio}. */
+  moverAnexos(q) {
+    return this._anexoPedido(`api/anexos/mover?${new URLSearchParams(q)}`, { method: "POST" });
+  }
+
   /** 1.176.0: dados para Gráficos e Relatório (e URL do PDF). */
   async reportData(qs = "") {
     const res = await fetch(new URL(`api/relatorio${qs ? `?${qs}` : ""}`, location.href));

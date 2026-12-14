@@ -239,6 +239,6 @@ describe("1.182.0: o caderno e o Resumo do Agora", () => {
     assert.match(css, /\.fl-num \{[\s\S]*?color: var\(--rv-accent-ink\);/);
     assert.match(css, /\.fl-folha \{[\s\S]*?background-image: radial-gradient\(/);
     assert.doesNotMatch(ler("frontend/src/styles.js"), /\.hero-card|\.rings \{/);
-    assert.match(ler("frontend/src/cronologia-app.js"), /agoraResumoStyles\];/);
+    assert.match(ler("frontend/src/cronologia-app.js"), /agoraResumoStyles, anexosStyles\];/); // 1.193.0: e os Anexos depois
   });
 });
