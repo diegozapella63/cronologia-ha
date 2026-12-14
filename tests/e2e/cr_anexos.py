@@ -28,9 +28,12 @@ def indice():
     try: return json.load(open(f"{data}/anexos/indice.json"))["itens"]
     except Exception: return {}
 async def wait_for(fn, label, tries=40):
+    # fn pode devolver o valor ou a corrotina (o count() do Playwright): espera a corrotina antes de olhar
     for _ in range(tries):
         try:
-            if (await fn()) if asyncio.iscoroutinefunction(fn) else fn(): return check(True, label)
+            r = fn()
+            if asyncio.iscoroutine(r): r = await r
+            if r: return check(True, label)
         except Exception: pass
         await asyncio.sleep(0.25)
     check(False, label)
@@ -42,7 +45,8 @@ async def fechar(A, a):
     # fecha o que estiver aberto: o Voltar, e o Descartar se perguntar «Salvar as mudanças?»
     for _ in range(6):
         if await a.locator(".sheet").count() == 0: return
-        if await a.locator(".sheet button", has_text="Descartar").count(): await a.locator(".sheet button", has_text="Descartar").click()
+        descartar = a.locator(".sair-fundo button", has_text="Descartar")
+        if await descartar.count(): await descartar.first.click()
         else: await a.locator(".scrim").first.click(position={"x": 5, "y": 5})
         await A.wait_for_timeout(350)
 async def main():
@@ -102,7 +106,9 @@ async def main():
         await a.locator(".sheet .anx-apagar").first.click()
         check("Não volta" in await a.locator(".sheet .anx.confirma").inner_text(), "Apagar pergunta antes")
         await a.locator(".sheet .anx.confirma button", has_text="Apagar").click()
-        await wait_for(lambda: a.locator(".sheet .anx").count() == 0 and not any(i["tipo"] == "conta" for i in indice().values()), "apagado: some da lista e do disco")
+        async def apagado():
+            return await a.locator(".sheet .anx").count() == 0 and not any(i["tipo"] == "conta" for i in indice().values())
+        await wait_for(apagado, "apagado: some da lista e do disco")
         await fechar(A, a)
         # o Paguei: anexar o comprovante? (dá para pular)
         await a.locator(".bill", has_text="Conta de luz").locator(".dose-btn").click(); await A.wait_for_timeout(600)
@@ -122,7 +128,8 @@ async def main():
         await a.locator(".sheet .anx-sug").wait_for(timeout=8000)
         sug = " ".join((await a.locator(".sheet .anx-sug").inner_text()).split())
         check("Garantia até" in sug and "SN4821377" not in sug and "356938035643809" not in sug and "série" not in sug.lower(), f"a manutenção: a garantia, sem o número de série nem o IMEI ({sug[:160]})")
-        tops = await a.locator(".sheet .anx").first.locator(".anx-acts .btn").evaluate_all("(bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top))")
+        # só os botões do arquivo (as sugestões, embaixo dele, têm os delas)
+        tops = await a.locator(".sheet .anx-lista > li.anx:first-child > .anx-acts > .btn").evaluate_all("(bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top))")
         check(len(set(tops)) == 1, f"1280 px: os botões do anexo numa linha ({tops})")
         await sem_sobra(A, "1280 px, a manutenção")
         await A.screenshot(path=f"{SP}/shots/cranx-1280-manutencao.png")
