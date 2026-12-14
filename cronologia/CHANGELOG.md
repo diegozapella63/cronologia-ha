@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.194.1
+
+- **Tela cheia**: com vários itens na mesma hora (os remédios da manhã da casa toda), o **A seguir** fica menor e a lista dele rola dentro do cartão; o placar continua à vista.
+
 ## 1.194.0
 
 - **Gráficos** e **Relatório** com os gráficos que dizem se a casa vai bem ou mal, cada um com uma frase em cima:

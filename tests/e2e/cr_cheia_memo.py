@@ -41,6 +41,13 @@ json.dump({"app": "memoria", "nome": "MemorIA", "url": f"http://127.0.0.1:{srv.s
 
 FULL = "() => document.querySelector('cronologia-app').hasAttribute('full')"
 # Avisos do GerencIA (inventados), como o GerencIA manda
+# 1.194.1 (o CI, à meia-noite: quatro remédios na mesma hora deixavam o A seguir com 593 px e o placar fora da tela): seis
+# remédios daqui a 3 minutos, todos no A seguir (os remédios das 8 da casa toda), sem depender da hora em que o teste roda
+MUITOS = """() => { const el = document.querySelector('cronologia-app'); const h = el._home; const m0 = h.meds.find((m) => !m.allDay) || h.meds[0];
+  const at = new Date(Date.now() + 3 * 60000); at.setSeconds(0, 0); const pad = (n) => String(n).padStart(2, '0');
+  const novos = ['Cálcio', 'Ferro', 'Vitamina C', 'Ômega 3', 'Magnésio', 'Zinco'].map((n, i) => ({ ...m0, key: m0.key + '|muitos' + i, uid: 'muitos-' + i, summary: n,
+    start: at.toISOString(), time: pad(at.getHours()) + ':' + pad(at.getMinutes()), allDay: false, taken: null, state: 'depois', notes: 'Depois do café da manhã, com um copo de água' }));
+  el._home = { ...h, meds: [...h.meds, ...novos] }; el.requestUpdate(); }"""
 AVISOS = """() => { const el = document.querySelector('cronologia-app'); const g = (el._home && el._home.gerencia) || {};
   el._home = {...el._home, gerencia: {...g, ligado: true, erro: null, avisos: [{id: 'email:a1', tipo: 'email', titulo: 'Fatura Banco Azul', texto: 'Por e-mail', valor: 312.4}]}}; el.requestUpdate(); }"""
 
@@ -132,6 +139,18 @@ async def main():
                     await A.wait_for_timeout(300)
                     tops1 = [(await x.bounding_box())["y"] for x in (memo, pl, a.locator(".pn-time > .hero-ev"))]
                     check(scrolled > 100 and all(abs(x - y) < 1 for x, y in zip(tops0, tops1)), f"{tag}: descendo as tarefas, o resto fica parado ({tops0} → {tops1}, rolou {scrolled})")
+            # 1.194.1: muitos na mesma hora: o A seguir cede o lugar (o alto dele fica, a lista rola dentro) e o placar continua à vista
+            await A.evaluate(MUITOS); await A.wait_for_timeout(500)
+            hero = a.locator(".pn-time > .hero-ev.many")
+            if await hero.count():
+                hb, pb2 = await hero.bounding_box(), await pl.bounding_box()
+                lst = await hero.evaluate("(el) => { const l = el.querySelector('.tk-list'); const r = l.firstElementChild; return [l.children.length, l.scrollHeight - l.clientHeight, getComputedStyle(l).overflowY, r ? r.scrollHeight - r.clientHeight : -1]; }")
+                check(lst[0] >= 6 and pb2["y"] + pb2["height"] <= h and hb["height"] >= 190, f"{tag}: muitos remédios na mesma hora: o A seguir encolhe e o placar fica à vista ({hb['height']:.0f}, {pb2['y']:.0f} + {pb2['height']:.0f} de {h}, {lst})")
+                check(lst[3] == 0, f"{tag}: cada linha do A seguir inteira (quem encolhe é a lista) ({lst})")
+                check(lst[1] > 0 and lst[2] == "auto", f"{tag}: e a lista do A seguir rola dentro dele ({lst})")
+                await A.screenshot(path=f"{SP}/shots/crcheiamemo-{w}-{scheme}-muitos.png")
+            else:
+                check(False, f"{tag}: muitos remédios na mesma hora viram o A seguir com a lista")
             # saindo, a Agora volta como era
             await A.keyboard.press("Escape"); await A.wait_for_timeout(500)
             check(not await A.evaluate(FULL) and await a.locator(".full-cols").count() == 0 and await a.locator(".panel.memo .memo-more").count() == 1, f"{tag}: saindo, a folha volta dobrada no lugar dela")

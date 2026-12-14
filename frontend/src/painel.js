@@ -2878,6 +2878,28 @@ export const painelStyles = css`
       overflow-y: auto;
       overscroll-behavior: contain;
     }
+    /* 1.194.1 (o CI, à meia-noite: quatro remédios na mesma hora deixavam o A seguir com 593 px e o placar fora da tela):
+       o A seguir com vários na mesma hora (os remédios das 8 da casa toda) também cede o lugar: o alto dele fica, e a
+       lista rola dentro do cartão */
+    .painel .pn-col.pn-time:has(> #placar-agora) > .hero-ev.many {
+      flex: 0 1 auto;
+      min-height: 200px;
+      overflow: hidden;
+    }
+    .painel .pn-col.pn-time:has(> #placar-agora) > .hero-ev.many > :not(.tk-list) {
+      flex: none;
+    }
+    .painel .pn-col.pn-time:has(> #placar-agora) > .hero-ev.many > .tk-list {
+      flex: 0 1 auto;
+      min-height: 0;
+      align-self: stretch;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    /* (cada linha inteira: quem encolhe é a lista, não as linhas) */
+    .painel .pn-col.pn-time:has(> #placar-agora) > .hero-ev.many > .tk-list > * {
+      flex: none;
+    }
     .painel .pn-col > .panel:last-child,
     .painel .pn-col > .hero-ev:last-child,
     .painel .pn-col > .pn-now:last-child {
