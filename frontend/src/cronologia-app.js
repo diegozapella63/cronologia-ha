@@ -27,7 +27,11 @@ import { ChatMixin } from "./chat-panel.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { RewardsMixin } from "./rewards.js";
-import { definir as definirFeriados, feriado } from "../../cronologia/rootfs/app/lib/feriados.js"; // 1.190.0
+import { definir as definirFeriados, feriado as feriadoNacional } from "../../cronologia/rootfs/app/lib/feriados.js"; // 1.190.0
+// 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): Opções › Feriados desligado, nenhum feriado na tela nem
+// rotina pulada por ele (o feriadosOn vem das opções a cada pintura)
+let feriadosOn = true;
+const feriado = (d) => (feriadosOn ? feriadoNacional(d) : null);
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
 import { AgoraResumoMixin, agoraResumoStyles } from "./agora-resumo.js"; // 1.182.0: o caderno e o Resumo do Agora
@@ -2419,6 +2423,7 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
 
   render() {
     this._donosMemo = null;
+    feriadosOn = this._app("feriados", true) !== false;
     if (!this._ready) {
       return html`<div class="root"><div class="app"><main><div class="boot-msg">${this._bootError ? html`${icon("circle-alert")}<span>Não consegui abrir o CronologIA: ${this._bootError}. Tentando de novo…</span>` : html`<span class="spin">${icon("loader-circle")}</span><span>Abrindo a agenda…</span>`}</div></main></div></div>`;
     }
@@ -4083,6 +4088,15 @@ class CronologiaApp extends AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMix
         <div class="row switch-row">
           <div class="grow"><div class="label">Local e notas</div><div class="hint" style="white-space:normal">Os campos Local e Notas no Adicionar.</div></div>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${details} @change=${(e) => this._saveAppPrefs({ event_details: e.target.checked ? true : null })} aria-label="Local e notas" /><span class="track"></span></label>
+        </div>
+      </div>
+      ${'' /* 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): ligado de início; desligado, nenhum pedido à
+         BrasilAPI e nenhum feriado no Agora, no Calendário e no Pular feriados das rotinas */}
+      <div class="panel">
+        ${this._secHead("party-popper", "Feriados")}
+        <div class="row switch-row">
+          <div class="grow"><div class="label">Feriados</div><div class="hint" style="white-space:normal">Os feriados nacionais no Agora e no Calendário, e o Pular feriados das rotinas.</div></div>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("feriados", true) !== false} @change=${(e) => this._saveAppPrefs({ feriados: e.target.checked ? null : false })} aria-label="Feriados" /><span class="track"></span></label>
         </div>
       </div>
       <div class="panel">

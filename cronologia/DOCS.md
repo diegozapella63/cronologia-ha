@@ -166,6 +166,8 @@ A **manutenção** também tem **Pular**, na tela dela, ao lado do Feito: ela va
 
 ### Pular feriados
 
+A chave **Feriados** de **Mais › Configurações › Opções** (1.192.0, vem ligada) liga tudo o que vem abaixo; desligada, o app não pede nada à BrasilAPI, nenhum feriado aparece no Agora e no Calendário, a ferramenta de feriados do CorrerIA sai e a chave **Pular feriados** some da rotina (a rotina conta o feriado como um dia qualquer; o que estava marcado volta quando você ligar de novo).
+
 No formulário da rotina, a chave **Pular feriados** faz o feriado nacional não contar: nesse dia a rotina não aparece para fazer nem fica atrasada no dia seguinte (a que volta depois de feita conta o atraso a partir do primeiro dia que não é feriado). Feita mesmo assim, aparece como feita e ganha os pontos. Os feriados aparecem no **Agora** (na folhinha, o de hoje ou o próximo nos 7 dias seguintes) e no **Calendário** (no Mês, em vermelho e com o nome; na Semana, em 3 dias e no Dia, numa linha embaixo dos dias; na Lista, ao lado do dia), sem ir para os calendários do Home Assistant. A lista vem da BrasilAPI uma vez por ano (em dezembro, também a do ano seguinte), guardada em `/data/feriados.json`; sem internet, o app calcula as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi.
 
 ### Mais puladas e Esquecidas
@@ -327,6 +329,18 @@ Pelo CorrerIA dá para:
 As mudanças aparecem na tela na hora, e quem ganha os pontos é quem fez (ou a pessoa que conectou). No **Extrato** do placar, o que veio pelo CorrerIA diz por onde ("pelo WhatsApp", "pelo Claude"). O cartão mostra quando foi usado pela última vez.
 
 Ligado, o CronologIA grava `share/cronologia/correria.json` com o endereço dele e uma chave própria (guardada em `/data/correria.key`); o CorrerIA usa essa chave. Desligar apaga o arquivo e a chave deixa de valer na hora. Restaurar, importar e começar do zero ficam só na tela.
+
+O CorrerIA só recebe as ferramentas do que está ligado aqui (1.192.0): sem o placar, nenhuma de pontos, prêmios, extrato ou deméritos (a de Recompensas fica só para ligar o placar); sem o ResolvIA, nada de levar ou trazer tarefas; sem os Feriados, nada de feriados nem do Pular feriados; sem o **Usar IA**, nada de ler foto ou PDF. O arquivo diz o que está ligado em `recursos`:
+
+| `recursos` | A chave daqui |
+|---|---|
+| `recompensas` | **Opções › Placar › Usar recompensas** (ligado e com quem participa) |
+| `remedios` | sempre ligado (não tem chave) |
+| `manutencao` | sempre ligado (não tem chave) |
+| `contas` | sempre ligado (as contas daqui; as do GerencIA seguem a integração com o GerencIA) |
+| `feriados` | **Opções › Feriados** |
+| `resolvia` | **Integrações › ResolvIA** |
+| `ia` | **Integrações › Usar IA** |
 
 **Adicionar pelo CorrerIA** (1.151.0): no CorrerIA, o **Adicionar** ao lado do **Tela cheia** lista os apps da casa; aqui, ele cria um **Compromisso**, uma **Tarefa** (só com uma lista do ResolvIA que aceita tarefas novas), um **Remédio**, uma **Conta**, uma **Rotina** ou uma **Manutenção**. Abre a mesma janela do **+** daqui, com o que ela traz de início, por cima do CorrerIA. Salvo, a janela fecha e o CorrerIA diz «Salvo no CronologIA»; o Voltar, o Esc e o toque fora fecham (com algo mudado, vem antes a pergunta **Salvar as mudanças?**). O CorrerIA sabe o endereço da tela depois que o CronologIA é aberto uma vez; antes disso, ele abre o CronologIA com a janela do tipo já aberta.
 

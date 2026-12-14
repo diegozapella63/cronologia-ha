@@ -460,7 +460,9 @@ export function medsList(catalog) {
   return [...by.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 200);
 }
 
-export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, alertsOn = true, features = () => 7, reach = () => false, now = Date.now(), away = null }) {
+export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, alertsOn = true, features = () => 7, reach = () => false, now = Date.now(), away = null, feriados = true }) {
+  // 1.192.0: Opções › Feriados desligado: o Pular feriados das rotinas não vale (o feriado conta como um dia qualquer)
+  const pulaFeriado = (k, d) => feriados && !!k.skipHolidays && !!feriado(d);
   const today = new Date(now);
   const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
   const t1 = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
@@ -522,7 +524,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       let doneToday = movedToday.get(id) || movedToday.get(`${cal}|name:${raw.summary || ""}`);
       if (!doneToday && stuck === todayYmd) doneToday = [key, { by: "", kind: "rotina", at: null }];
       // Pular feriados (1.190.0): on a national holiday it is not today's to do (done anyway, it shows as done)
-      if (k.skipHolidays && !doneToday && feriado(todayYmd)) continue;
+      if (!doneToday && pulaFeriado(k, todayYmd)) continue;
       const common = { kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", skipHolidays: !!k.skipHolidays, after: k.after, history: k.history || [], time: allDay ? "" : hmOf(start), next: due, yesterday: false, part: partInfo(parts[partIdOf(cal, raw, k, key)]) };
       // skipped (Pular) and its next time is already today: it is today's, to do
       const skippedToToday = doneToday && doneToday[1].skipped && dueMs < t1;
@@ -531,7 +533,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
         // due before or during the vacation: late counts from the day back
         let from = backFrom && due <= away.to ? Math.max(dateOf(due).getTime(), backFrom) : dateOf(due).getTime();
         // and a holiday does not make it late (due on one: late from the next day that is not)
-        while (k.skipHolidays && from < t0 && feriado(new Date(from))) from = dateOf(ymdOf(new Date(from + DAY + 3600000))).getTime();
+        while (from < t0 && pulaFeriado(k, new Date(from))) from = dateOf(ymdOf(new Date(from + DAY + 3600000))).getTime();
         out.routines.push({ ...base, ...common, done: null, late: Math.max(0, Math.round((t0 - from) / DAY)) });
       }
     } else if (k.kind === "rotina") {
@@ -545,7 +547,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       const rest = !todays && !!pc && !!ck && !!ck.part && start >= t0 - 7 * DAY && start < t0;
       if (!todays && !yesterday && !rest) continue;
       // Pular feriados (1.190.0): on a national holiday it is neither to do nor late the next day (done anyway: shown)
-      if (k.skipHolidays && !ck && feriado(allDay ? raw.start : ymdOf(new Date(start)))) continue;
+      if (!ck && pulaFeriado(k, allDay ? raw.start : ymdOf(new Date(start)))) continue;
       const partOld = !!ck && !!ck.part && Date.parse(ck.at) < t0;
       out.routines.push({ ...base, kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", time: allDay ? "" : hmOf(start), done: ck && !partOld ? ck : null, yesterday: yesterday || rest, part: partInfo(pc), rooms: k.rooms || [], equips: k.equips || [] });
     } else if (k.kind === "conta") {

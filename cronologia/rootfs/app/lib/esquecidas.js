@@ -88,7 +88,7 @@ export const puladaTexto = (x) => `pulada ${x.puladas} de ${x.vezes} vezes (${x.
  * desde, dias, razao, feitas, esperadas, puladas, vezes (puladas + feitas na janela, sem os dias que não contam), taxa (% das
  * vezes pulada, para baixo)}.
  */
-export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, now = Date.now() }) {
+export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, now = Date.now(), feriados = true }) {
   const t = new Date(now);
   const hoje = ymdOf(t);
   const ini = mais(hoje, -(JANELA - 1));
@@ -128,8 +128,8 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
     const nome = raw.summary || "";
     const a_cada = diasDe({ rrule: g.volta ? null : g.rrule, after: k.after });
     if (!a_cada) continue;
-    // um dia que não conta: o das férias e, na que pula feriados, o feriado
-    const fora = (d) => awayOn(away, d) || (!!k.skipHolidays && !!feriado(d));
+    // um dia que não conta: o das férias e, na que pula feriados, o feriado (1.192.0: com Opções › Feriados ligado)
+    const fora = (d) => awayOn(away, d) || (feriados && !!k.skipHolidays && !!feriado(d));
     const prefixos = [...g.uids].map((u) => `${g.cal}|${u}|`);
     const nomeF = foldText(nome);
     const hist = g.volta ? (k.history || []).filter((d) => RE_DIA.test(d) && d <= hoje) : [];

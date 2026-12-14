@@ -104,6 +104,9 @@ describe("rotinas esquecidas: Mais puladas", () => {
     const pula = lixo(ROT({ skipHolidays: true }));
     assert.deepEqual(taxa(calc(pula, marcas(pula))), [[3, 3, 100]], "a feita no feriado não conta");
     assert.deepEqual(taxa(calc(pula, marcas(pula, true))), [[3, 3, 100]], "nem a pulada (Finados)");
+    // 1.192.0: Opções › Feriados desligado: o Pular feriados não vale, o feriado conta como um dia qualquer
+    const semFeriados = rotinasEsquecidas({ occurrences: pula, checks: marcas(pula, true), now: NOW, feriados: false });
+    assert.deepEqual(taxa(semFeriados), [[4, 5, 80]]);
     const naoPula = lixo(ROT());
     assert.deepEqual(calc(naoPula, marcas(naoPula)).puladas, [], "sem o Pular feriados, a feita conta: 3 de 4, 75%");
     assert.deepEqual(taxa(calc(naoPula, marcas(naoPula, true))), [[4, 5, 80]]);

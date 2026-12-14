@@ -42,7 +42,9 @@ describe("1.151.0: the tela and the novos of the correria.json", () => {
     const j = ler();
     assert.equal("tela" in j, false, "never opened: no tela");
     assert.deepEqual(j.novos[0], { tipo: "evento", nome: "Compromisso", ic: "calendar-plus" });
-    assert.deepEqual(Object.keys(j).slice(0, 7), ["app", "nome", "assunto", "url", "ip_url", "novos", "chave"]);
+    assert.deepEqual(Object.keys(j).slice(0, 8), ["app", "nome", "assunto", "url", "ip_url", "novos", "recursos", "chave"]);
+    // 1.192.0 (a revisão: «Sim, todos»): o que está ligado, para o CorrerIA
+    assert.deepEqual(j.recursos, { recompensas: false, remedios: true, manutencao: true, contas: true, feriados: true, resolvia: true, ia: true }, "the dev turns the ResolvIA on");
     assert.ok(!fs.existsSync(path.join(stack.dirs.data, "tela.txt")));
   });
 
@@ -98,6 +100,13 @@ describe("1.151.0: the tela and the novos of the correria.json", () => {
     await c.call("cronologia/prefs/set_app", { prefs: { resolvia_on: false } });
     await waitFor(() => tipos(ler()) === SEM_TAREFA.join(","), { what: "the novos without the Tarefa", timeout: 30000 });
     assert.equal(ler().tela, TELA, "the tela stays");
+    assert.equal(ler().recursos.resolvia, false, "1.192.0: the recursos follow the switch");
+    // 1.192.0: the placar, the Feriados and the Usar IA, too
+    await c.call("cronologia/prefs/set_app", { prefs: { score: { enabled: true, participants: ["Davi"] }, feriados: false, ai_off: true } });
+    const rec = () => (ler() || {}).recursos || {};
+    await waitFor(() => rec().recompensas && rec().feriados === false && rec().ia === false, { what: "the recursos of the placar, the Feriados and the IA" });
+    await c.call("cronologia/prefs/set_app", { prefs: { score: { enabled: false, participants: ["Davi"] }, feriados: null, ai_off: null } });
+    await waitFor(() => rec().recompensas === false && rec().feriados && rec().ia, { what: "back" });
     await c.call("cronologia/prefs/set_app", { prefs: { resolvia_on: true } });
     await waitFor(() => tipos(ler()) === TODOS.join(","), { what: "the Tarefa back", timeout: 30000 });
   });

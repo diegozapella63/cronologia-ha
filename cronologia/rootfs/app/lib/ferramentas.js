@@ -320,7 +320,7 @@ export const FERRAMENTAS = [
     titulo: "Mudar opções",
     grava: true,
     descricao:
-      "Muda opções de Mais › Configurações (só o que for mandado): a semana começa no domingo ou na segunda, o Local e notas nos compromissos, esconder o que já passou, as tarefas sem prazo no Agora, as tarefas do ResolvIA fora do Calendário, as listas do ResolvIA deixadas de fora, as contas do GerencIA escondidas, o Marcar por outras pessoas, o placar na Tela cheia, o calendário padrão, os Sensores no Home Assistant e as integrações com o ResolvIA, o GerencIA e o MemorIA.",
+      "Muda opções de Mais › Configurações (só o que for mandado): a semana começa no domingo ou na segunda, o Local e notas nos compromissos, esconder o que já passou, as tarefas sem prazo no Agora, as tarefas do ResolvIA fora do Calendário, as listas do ResolvIA deixadas de fora, as contas do GerencIA escondidas, o Marcar por outras pessoas, o placar na Tela cheia, o calendário padrão, os Sensores no Home Assistant, os Feriados e as integrações com o ResolvIA, o GerencIA e o MemorIA.",
     entrada: obj({
       semana_comeca: { type: "string", enum: ["domingo", "segunda"] },
       local_e_notas: { type: "boolean" },
@@ -333,6 +333,7 @@ export const FERRAMENTAS = [
       placar_na_tela_cheia: { type: "boolean" },
       calendario_padrao: { type: "string", description: "O nome ou o id; nenhum tira." },
       sensores: { type: "boolean" },
+      feriados: { type: "boolean", description: "Os feriados nacionais na tela e o Pular feriados das rotinas (Opções › Feriados)." },
       resolvia: { type: "boolean" },
       gerencia: { type: "boolean" },
       memoria: { type: "boolean" },
@@ -431,7 +432,30 @@ export const FERRAMENTAS = [
 const AGORA_MAX = 8;
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 
-export const lista = () => FERRAMENTAS.map((f) => ({ ...f, apaga: !!f.apaga }));
+/**
+ * 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): a lista segue o que está ligado no app, como o toolList(on)
+ * do ResolvIA (a recusa na hora continua). on: {placar, resolvia, feriados, ia}; sem on, todas. Placar desligado: sem as
+ * ferramentas dele e sem os pontos nas outras; o recompensas fica só com o que liga (ligado e participantes). ResolvIA
+ * desligado: sem o levar e o trazer, nem as opções das listas. Feriados desligado: sem a ferramenta e sem o
+ * pular_feriados. Usar IA desligado: sem o ler_arquivo (quem lê é a IA daqui).
+ */
+const SO_COM = { placar: ["placar", "dar_pontos", "definir_premio", "premio_entregue", "mudar_extrato", "demeritos"], resolvia: ["levar_para_resolvia", "trazer_tarefas"], feriados: ["feriados"], ia: ["ler_arquivo"] };
+const CAMPOS_COM = { placar: ["pontos", "placar_na_tela_cheia", "marcar_por_outros"], resolvia: ["listas_de_fora", "tarefas_sem_prazo", "tarefas_fora_do_calendario"], feriados: ["pular_feriados"] };
+export function lista(on = {}) {
+  const off = Object.keys(SO_COM).filter((k) => on[k] === false);
+  const fora = new Set(off.flatMap((k) => SO_COM[k]));
+  const semCampo = new Set(off.flatMap((k) => CAMPOS_COM[k] || []));
+  return FERRAMENTAS.filter((f) => !fora.has(f.nome)).map((f) => {
+    const t = { ...f, apaga: !!f.apaga };
+    if (f.nome === "recompensas" && on.placar === false) {
+      t.descricao = "O placar está desligado no CronologIA: ligue com ligado true e quem participa (participantes). Os outros ajustes, depois de ligado.";
+      t.entrada = obj({ ligado: f.entrada.properties.ligado, participantes: f.entrada.properties.participantes });
+    } else if (Object.keys(f.entrada.properties).some((k) => semCampo.has(k))) {
+      t.entrada = { ...f.entrada, properties: Object.fromEntries(Object.entries(f.entrada.properties).filter(([k]) => !semCampo.has(k))) };
+    }
+    return t;
+  });
+}
 
 // ------------------------------------------------------------------ helpers
 
@@ -583,6 +607,17 @@ export class Ferramentas {
     return l;
   }
 
+  /** 1.192.0: o que está ligado agora (a lista de ferramentas e o recursos do correria.json). */
+  ligados() {
+    const app = this.store.data.app || {};
+    return { placar: !!this.placarOn(), resolvia: app.resolvia_on === true, feriados: app.feriados !== false, ia: !app.ai_off };
+  }
+
+  /** 1.192.0: a lista do GET de /api/integracao/ferramentas, só com o que está ligado. */
+  listar() {
+    return lista(this.ligados());
+  }
+
   _resolviaLigado() {
     if (this.store.data.app.resolvia_on !== true) throw erro("A integração com o ResolvIA está desligada no CronologIA (ligue com cronologia_mudar_opcoes, resolvia true).");
   }
@@ -608,6 +643,7 @@ export class Ferramentas {
         placar_na_tela_cheia: app.placar_cheia !== false,
         calendario_padrao: cal ? cal.nome : null,
         sensores: app.sensors_on === true,
+        feriados: app.feriados !== false,
       },
       integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, usar_ia: !app.ai_off },
       recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos" },
@@ -640,6 +676,7 @@ export class Ferramentas {
     chave("marcar_por_outros", "who_pick", "o Feito pergunta quem fez", "o Feito não pergunta quem fez");
     chave("placar_na_tela_cheia", "placar_cheia", "o placar aparece na Tela cheia", "o placar sai da Tela cheia", (v) => (v ? null : false));
     chave("sensores", "sensors_on", "Sensores no Home Assistant ligados", "Sensores no Home Assistant desligados");
+    chave("feriados", "feriados", "os feriados aparecem (e as rotinas podem pular)", "sem os feriados (nem o Pular feriados das rotinas)", (v) => (v ? null : false));
     chave("resolvia", "resolvia_on", "integração com o ResolvIA ligada", "integração com o ResolvIA desligada");
     chave("gerencia", "gerencia_on", "integração com o GerencIA ligada", "integração com o GerencIA desligada");
     chave("memoria", "memoria_on", "trechos do MemorIA no Agora", "sem os trechos do MemorIA no Agora");
@@ -1289,6 +1326,7 @@ export class Ferramentas {
 
   /** 1.190.0: os feriados nacionais, os próximos ou os de um período (até 400 dias). */
   async _feriados(a, ctx, now) {
+    if (this.store.data.app.feriados === false) throw erro("Os feriados estão desligados no CronologIA (ligue com cronologia_mudar_opcoes, feriados true).");
     const hoje = startOfDay(now);
     let lista;
     if (a.de || a.ate) {

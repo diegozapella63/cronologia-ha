@@ -199,6 +199,11 @@ describe("Store: app settings", () => {
     assert.deepEqual([set({ ai_photos: "ai_task.claude_leitura" }).ai_photos, set({ ai_photos: "conversation.x" }).ai_photos], ["ai_task.claude_leitura", undefined], "1.100.0: the AI for photos and PDFs");
     assert.deepEqual(set({ voice_engine: "" }), {}, "empty = the voice assistant's");
   });
+  it("1.192.0: Opções › Feriados: on unless turned off (false; anything else removes it)", () => {
+    assert.deepEqual(set({ feriados: false }), { feriados: false });
+    assert.deepEqual(set({ feriados: true }), {});
+    assert.deepEqual(set({ feriados: null }), {});
+  });
   it("1.90.0: Placar na tela cheia: on unless turned off (false; anything else removes it)", () => {
     assert.deepEqual(set({ placar_cheia: false }), { placar_cheia: false });
     assert.deepEqual(set({ placar_cheia: true }), {});

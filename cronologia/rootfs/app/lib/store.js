@@ -106,6 +106,8 @@ function cleanApp(raw) {
     }
     out.todo_owner = Object.keys(owners).length ? owners : null;
   }
+  // 1.192.0: Mais › Configurações › Opções › Feriados: on unless turned off (false); null = back to on
+  if ("feriados" in raw) out.feriados = raw.feriados === false ? false : null;
   // Mais › Configurações › Integrações › Usar IA: off hides the AI import (and the server refuses to read with AI)
   if ("ai_off" in raw) out.ai_off = raw.ai_off ? true : null;
   // Modo férias: {from, to}; in it the routines and the maintenance pause, the medicines go on

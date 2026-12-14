@@ -159,6 +159,46 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
     assert.match(INSTRUCOES, /cronologia_resumo/);
     assert.match(INSTRUCOES, /AAAA-MM-DD/);
   });
+  it("1.192.0 (a revisão: «Sim, todos»): the list follows what is on (the toolList(on) of the ResolvIA)", async () => {
+    const nomes = (on) => lista(on).map((t) => t.nome);
+    const props = (on, nome) => Object.keys(lista(on).find((t) => t.nome === nome).entrada.properties);
+    assert.deepEqual(nomes({ placar: true, resolvia: true, feriados: true, ia: true }), nomes());
+    // the placar off: none of its tools, no pontos elsewhere; recompensas only turns it on
+    const semPlacar = nomes({ placar: false });
+    for (const n of ["placar", "dar_pontos", "definir_premio", "premio_entregue", "mudar_extrato", "demeritos"]) assert.ok(!semPlacar.includes(n), n);
+    assert.ok(semPlacar.includes("recompensas"));
+    assert.deepEqual(props({ placar: false }, "recompensas"), ["ligado", "participantes"]);
+    assert.match(lista({ placar: false }).find((t) => t.nome === "recompensas").descricao, /desligado.*ligado true/);
+    for (const n of ["criar_compromisso", "editar_compromisso", "alterar_rotinas"]) assert.ok(!props({ placar: false }, n).includes("pontos"), n);
+    assert.ok(!props({ placar: false }, "mudar_opcoes").includes("placar_na_tela_cheia"));
+    assert.ok(props({}, "criar_compromisso").includes("pontos"));
+    // the ResolvIA off: no levar, no trazer, no options of its lists
+    assert.deepEqual(nomes().filter((n) => !nomes({ resolvia: false }).includes(n)), ["levar_para_resolvia", "trazer_tarefas"]);
+    assert.ok(!props({ resolvia: false }, "mudar_opcoes").includes("listas_de_fora"));
+    // the Feriados off: no tool, no pular_feriados; Usar IA off: no ler_arquivo
+    assert.deepEqual(nomes().filter((n) => !nomes({ feriados: false }).includes(n)), ["feriados"]);
+    assert.ok(!props({ feriados: false }, "criar_compromisso").includes("pular_feriados"));
+    assert.deepEqual(nomes().filter((n) => !nomes({ ia: false }).includes(n)), ["ler_arquivo"]);
+    // the list of the app: by its switches (the placar on in setup; the ResolvIA off)
+    const { f, store } = setup();
+    assert.deepEqual(f.ligados(), { placar: true, resolvia: false, feriados: true, ia: true });
+    assert.deepEqual(f.listar().map((t) => t.nome), nomes({ resolvia: false }));
+    store.setApp({ score: { enabled: false, participants: ["Ana"] }, feriados: false, ai_off: true, resolvia_on: true });
+    assert.deepEqual(f.ligados(), { placar: false, resolvia: true, feriados: false, ia: false });
+    assert.ok(!f.listar().some((t) => ["placar", "feriados", "ler_arquivo"].includes(t.nome)));
+  });
+  it("1.192.0: Opções › Feriados by the tools: opcoes shows it, mudar_opcoes turns it off and on, the tool refuses while off", async () => {
+    const { store, read, call, refused } = setup();
+    assert.equal((await read("opcoes")).opcoes.feriados, true);
+    assert.match((await call("mudar_opcoes", { feriados: false })).texto, /sem os feriados/);
+    assert.equal(store.data.app.feriados, false);
+    assert.equal((await read("opcoes")).opcoes.feriados, false);
+    await refused("feriados", {}, /feriados estão desligados.*feriados true/);
+    await refused("mudar_opcoes", { feriados: "sim" }, /feriados: true ou false/);
+    assert.match((await call("mudar_opcoes", { feriados: true })).texto, /os feriados aparecem/);
+    assert.equal(store.data.app.feriados, undefined);
+    assert.match((await call("feriados", { quantos: 1 })).texto, /\d{4}-\d{2}-\d{2}/);
+  });
   it("1.110.0: ler_arquivo: the AI of the app reads the photo or the PDF of the conversation; nothing is created", async () => {
     const { f, calls } = setup();
     const def = lista().find((t) => t.nome === "ler_arquivo");
@@ -1239,7 +1279,7 @@ describe("1.123.0: what only the screen did", () => {
     const s = setup();
     todosFalso(s);
     let r = await s.read("opcoes");
-    assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false });
+    assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false, feriados: true });
     assert.deepEqual(r.recompensas, { ligado: true, participantes: ["Ana", "Beto"], periodo: "semana", avisar_resultado: true, pontuar_a_mao: false, lembrete: "nao", lembrete_para: "todos" });
     assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [] });
     assert.deepEqual(r.pessoas, [{ nome: "Ana" }]);

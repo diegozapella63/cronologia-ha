@@ -34,7 +34,7 @@ import { appData, eventsCSV, backupZip, parseImport, Backups, listVersions, read
 import { asActor } from "./lib/actor.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { Correria, ROTA as FERRAMENTAS_ROTA, lembrarTela, telaGuardada } from "./lib/correria.js";
-import { Ferramentas, lista as listaFerramentas, INSTRUCOES } from "./lib/ferramentas.js";
+import { Ferramentas, INSTRUCOES } from "./lib/ferramentas.js";
 // the version is written only in config.yaml (copied into the image next to this file)
 import { VERSION } from "./lib/version.js";
 
@@ -115,9 +115,12 @@ home.mirror = mirror;
 // 1.190.0: os feriados nacionais da BrasilAPI (/data/feriados.json, um pedido por ano); sem ela, a conta do lib/feriados.js
 const feriadosApi = new FeriadosApi({ dir: DATA_DIR, log });
 feriadosApi.carregar();
-home.feriados = () => feriadosApi.paraTela();
+home.feriados = () => (feriadosOn() ? feriadosApi.paraTela() : {});
+// 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): Opções › Feriados (ligado de início); desligado, nenhum
+// pedido à BrasilAPI, nem feriado na tela, na ferramenta ou no Pular feriados das rotinas
+const feriadosOn = () => store.data.app.feriados !== false;
 const buscarFeriados = () =>
-  feriadosApi
+  !feriadosOn() ? Promise.resolve() : feriadosApi
     .atualizar()
     .then((novos) => novos.length && home.changed())
     .catch((err) => log.warn(`Feriados: ${err.message}`));
@@ -128,14 +131,22 @@ const correria = new Correria({
   url: process.env.CRONOLOGIA_URL_INTERNA || "", onUse: () => home.changed(),
   // 1.151.0 («Adicionar pelo CorrerIA»): the address of the screen (none before it was first opened) and what the + of
   // this app creates (tipo, nome, ic), which the CorrerIA opens in its own window: <tela>/?novo=<tipo>&janela=1
-  extra: () => ({ tela: telaPath || undefined, novos: novosAgora() }),
+  extra: () => ({ tela: telaPath || undefined, novos: novosAgora(), recursos: recursosAgora() }),
 });
+/**
+ * 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): o que está ligado aqui, para o CorrerIA (o recursos do
+ * correria.json; o CONTRATO.md de lá). Sem chave própria, sempre true: remédios, manutenção e as contas daqui.
+ */
+function recursosAgora() {
+  const app = store.data.app || {};
+  return { recompensas: !!home.placarInfo().ativo, remedios: true, manutencao: true, contas: true, feriados: feriadosOn(), resolvia: app.resolvia_on === true, ia: !app.ai_off };
+}
 /** The novos of now: the Tarefa only with a list of tasks that takes new ones (the ResolvIA on). */
 const novosAgora = () => novosDaqui(home.index && home.index.todos && home.index.todos.lists);
 let correriaLast = "";
 /** 1.151.0: the correria.json written again when its tela or its novos change. */
 function correriaSync() {
-  const now = JSON.stringify([telaPath, novosAgora()]);
+  const now = JSON.stringify([telaPath, novosAgora(), recursosAgora()]);
   if (now === correriaLast) return;
   correriaLast = now;
   correria.publish();
@@ -398,6 +409,13 @@ function applyApp(p) {
     home.rebuild();
     awayCal.sync();
   }
+  // 1.192.0: Opções › Feriados: ligado, busca na hora (a tela e as rotinas que pulam os feriados mudam junto)
+  if (p && "feriados" in p) {
+    home.changed();
+    buscarFeriados();
+  }
+  // 1.192.0: o recursos do correria.json acompanha as chaves (o placar, os feriados, o ResolvIA e o Usar IA)
+  if (p && ("score" in p || "feriados" in p || "resolvia_on" in p || "ai_off" in p)) correriaSync();
   // 1.123.1 (o dono: "se o usar IA tá desativado não faz sentido esse sensor de IA"): o sensor de IA só com o Usar IA ligado
   if (p && ("sensors_on" in p || "ai_off" in p)) (usage.enabled() ? usage.publish() : usage.remove()).catch(() => {});
   // Sensores no Home Assistant: on creates them now, off removes them
@@ -986,6 +1004,8 @@ function handleExtract(req, res) {
 
 /** POST /api/voice (raw PCM, 16 kHz, 16-bit, mono) -> {text, engine}: Falar, through the speech-to-text of Home Assistant */
 async function handleVoice(req, res) {
+  // 1.192.0 (a revisão: «Sim, todos»): com o Usar IA desligado, nada vai para a fala para texto (como no MemorIA)
+  if (store.data.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
   const started = Date.now();
   try {
     const pcm = await readRaw(req, MAX_VOICE_BYTES + 1024);
@@ -1140,7 +1160,7 @@ async function handleExport(url, res) {
  */
 async function handleTools(req, res) {
   if (!correria.authorized(req.headers)) return sendJson(res, 401, { erro: "Chave inválida ou CorrerIA desligado no CronologIA." });
-  if (req.method === "GET") return sendJson(res, 200, { versao: VERSION, instrucoes: INSTRUCOES, ferramentas: listaFerramentas() });
+  if (req.method === "GET") return sendJson(res, 200, { versao: VERSION, instrucoes: INSTRUCOES, ferramentas: ferramentas.listar() });
   if (req.method !== "POST") return sendJson(res, 405, { erro: "Use GET ou POST." });
   let body;
   try {
@@ -1295,13 +1315,13 @@ publishPresence();
 setInterval(publishPresence, 30 * 1000);
 // CorrerIA: the file of this start (the address may change after a restart); removed while off
 correria.publish();
-correriaLast = JSON.stringify([telaPath, novosAgora()]);
+correriaLast = JSON.stringify([telaPath, novosAgora(), recursosAgora()]);
 setInterval(() => correria.ensure(), 60 * 1000);
 // Modo férias: a routine made during the days away, a restart, the end of the vacation (every 30 min; first once
 // the events have been read)
 setTimeout(() => awayCal.sync(), 90 * 1000);
 setInterval(() => awayCal.sync(), 30 * 60 * 1000);
-setTimeout(buscarFeriados, 20 * 1000);
+setTimeout(buscarFeriados, Number(process.env.CRONOLOGIA_FERIADOS_MS) || 20 * 1000); // o env: só nos testes
 setInterval(buscarFeriados, 6 * 3600 * 1000);
 
 server.listen(PORT, () => log.info(`CronologIA ${VERSION} ouvindo na porta ${PORT}${DEV ? " (modo dev)" : ""}`));

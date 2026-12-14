@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.192.0
+
+- Nova chave **Feriados** em **Mais › Configurações › Opções** (vem ligada). Desligada, o app não busca a lista de feriados na internet, nenhum feriado aparece no Agora nem no Calendário, a ferramenta de feriados do CorrerIA some e a chave **Pular feriados** sai da rotina (o que estava marcado volta quando você ligar de novo).
+- Com o **Usar IA** desligado, o **Falar** não manda mais o áudio para a fala para texto.
+- Desligar **Usar recompensas** tira o sensor do placar do Home Assistant, em vez de deixá-lo parado no último valor.
+- O CorrerIA só vê as ferramentas do que está ligado aqui: sem o placar, nada de pontos, prêmios, extrato e deméritos (fica só o que liga o placar); sem o ResolvIA, nada de levar e trazer tarefas; sem os Feriados, nada de feriados; sem o Usar IA, nada de ler foto ou PDF. E ele fica sabendo o que está ligado (o placar, os feriados, o ResolvIA e a IA).
+
 ## 1.191.1
 
 - **Mais puladas** mostra só as rotinas puladas em 80% ou mais das vezes nos últimos 90 dias (e pelo menos 2 vezes), com a conta na linha: «pulada 18 de 20 vezes (90%) em 90 dias · feita há 6 dias». A de maior taxa vem primeiro. O feriado da rotina que pula feriados e os dias de **Férias** não contam, nem como pulada nem como feita. A ferramenta **rotinas_esquecidas** do CorrerIA usa a mesma regra e traz a taxa.

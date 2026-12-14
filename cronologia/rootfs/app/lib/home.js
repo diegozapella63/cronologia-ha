@@ -316,7 +316,7 @@ export class Home {
     const now = Date.now();
     const { late, meds: alertsOn, caregivers } = this.settings();
     const occs = [...this.occurrences()];
-    const out = buildIndex({ occurrences: occs, checks: this.store.data.checks, parts: this.store.data.parts || {}, late, alertsOn, features: (cal) => this.features(cal), reach: (n) => this.phonesOf(n).length > 0, now, away: this.store.data.app.away || null });
+    const out = buildIndex({ occurrences: occs, checks: this.store.data.checks, parts: this.store.data.parts || {}, late, alertsOn, features: (cal) => this.features(cal), reach: (n) => this.phonesOf(n).length > 0, now, away: this.store.data.app.away || null, feriados: this.store.data.app.feriados !== false });
     // Alert buttons find their dose by a short hash (doses of yesterday, today and tomorrow).
     this.byHash.clear();
     const t0 = startOfDay(new Date(now)).getTime();
@@ -324,7 +324,7 @@ export class Home {
     const people = this.peopleInfo(out.names);
     delete out.names;
     // 1.191.0: as Mais puladas e as Esquecidas do fim de Mais › Rotinas (das marcas de 120 dias, que o índice não leva)
-    out.esquecidas = rotinasEsquecidas({ occurrences: occs, checks: this.store.data.checks, away: this.store.data.app.away || null, now });
+    out.esquecidas = rotinasEsquecidas({ occurrences: occs, checks: this.store.data.checks, away: this.store.data.app.away || null, now, feriados: this.store.data.app.feriados !== false });
     this.index = { ...out, people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
     const json = JSON.stringify({ ...this.index, at: null, meds: this.index.meds.map((m) => ({ ...m, late_min: Math.floor(m.late_min / 5) })) });
     if (json !== this.indexJson) {
@@ -1510,6 +1510,17 @@ export class Home {
       } catch (err) {
         this.sensorsJson = "";
         return this.log.warn(`Sensor ${entity}: ${err.message}`);
+      }
+    }
+    // 1.192.0 (a revisão: «Sim, todos»): o Usar recompensas desligado tira o sensor do placar do Home Assistant (antes,
+    // ficava parado no último valor); depois dos outros; uma vez por desligada (e na primeira depois de começar)
+    if (sensors["sensor.cronologia_placar"]) this.placarFora = false;
+    else if (!this.placarFora) {
+      this.placarFora = true;
+      try {
+        await fetch(`${this.rest}/states/sensor.cronologia_placar`, { method: "DELETE", headers: { authorization: `Bearer ${this.token}` }, signal: AbortSignal.timeout(10000) });
+      } catch (err) {
+        this.placarFora = false; // fora do ar: tenta na próxima
       }
     }
   }

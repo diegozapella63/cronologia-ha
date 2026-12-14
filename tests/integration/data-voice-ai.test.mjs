@@ -197,6 +197,14 @@ describe("Falar", () => {
     assert.equal(gone.engine, "stt.home_assistant_cloud");
     await c.call("cronologia/prefs/set_app", { prefs: { voice_engine: null } });
   });
+  it("1.192.0 (a revisão: «Sim, todos»): with Usar IA off, 409 ai_off and nothing goes to the speech-to-text", async () => {
+    await c.call("cronologia/prefs/set_app", { prefs: { ai_off: true } });
+    const res = await post("/api/voice", pcm(1));
+    assert.equal(res.status, 409);
+    assert.deepEqual(await res.json(), { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
+    await c.call("cronologia/prefs/set_app", { prefs: { ai_off: null } });
+    assert.equal((await post("/api/voice", pcm(1))).status, 200);
+  });
   it("too short is 422", async () => {
     const short = await post("/api/voice", pcm(0.2));
     assert.equal(short.status, 422);

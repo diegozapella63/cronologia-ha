@@ -650,6 +650,14 @@ describe("buildIndex: Pular feriados (1.190.0, o dono: «a rotina pode pular o f
     assert.equal(ix.routines.length, 1);
     assert.ok(ix.routines[0].done);
   });
+  it("1.192.0 (a revisão: «Sim, todos»): Opções › Feriados off: the holiday is a day like any other", () => {
+    const hoje = allDay("Regar", TODAY, PULA, { uid: "regar", raw: { rrule: "FREQ=DAILY", recurrence_id: "20261102" } });
+    assert.deepEqual(buildIndex({ occurrences: [hoje], now: NOW, feriados: false }).routines.map((r) => r.summary), ["Regar"]);
+    const t = timed("Café", at(2026, 11, 2, 7), 15, PULA);
+    assert.equal(buildIndex({ occurrences: [t], now: NOW, feriados: false }).routines.length, 1);
+    const AFTER = allDay("Dobrar as toalhas", TODAY, `${PULA}\nVolta: 2 dias depois de feita`, { uid: "cama" });
+    assert.equal(buildIndex({ occurrences: [AFTER], now: at(2026, 11, 4, 10).getTime(), feriados: false }).routines[0].late, 2);
+  });
   it("the catalog of Mais › Rotinas says it", () => {
     const ix = index([allDay("Regar", TODAY, PULA, { uid: "regar" })]);
     assert.equal(ix.catalog.find((r) => r.summary === "Regar").skipHolidays, true);

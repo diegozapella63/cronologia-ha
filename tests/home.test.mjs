@@ -1552,7 +1552,8 @@ describe("Home: sensors and finding calendars with models (fetch stubbed)", () =
     assert.equal(home.sensorsJson, "");
     globalThis.fetch = async (url, opts) => (posts.push([url, opts.method]), { ok: true });
     await home.publishSensors();
-    assert.equal(posts.length, 1 + 5, "all five sent the next time (no placar without Recompensas)");
+    assert.equal(posts.length, 1 + 5 + 1, "all five sent the next time (no placar without Recompensas)");
+    assert.deepEqual(posts.at(-1), ["http://ha/api/states/sensor.cronologia_placar", "DELETE"], "1.192.0: and the placar of before goes away");
   });
   // 1.78.0: Férias and Rotinas pendentes
   it("férias: on while away, with the dates; rotinas pendentes: the ones still to do today, by period", async () => {
@@ -1931,6 +1932,42 @@ describe("Home: the sensors of the maintenance and of the placar; what fails in 
     home.sensorsJson = "";
     await home.publishSensors();
     assert.deepEqual([bodies["sensor.cronologia_placar"].state, bodies["sensor.cronologia_placar"].attributes.premio], ["Davi", "Pizza"]);
+  });
+  it("1.192.0 (a revisão: «Sim, todos»): Usar recompensas off removes sensor.cronologia_placar (once; again if Home Assistant was offline)", async () => {
+    const { home } = setup({ app: { sensors_on: true } });
+    home.token = "t";
+    const calls = [];
+    let offline = false;
+    globalThis.fetch = async (url, opts) => {
+      calls.push([opts.method, url.split("/").pop()]);
+      if (offline && opts.method === "DELETE") throw new Error("ECONNREFUSED");
+      return { ok: true };
+    };
+    const base = { meds: [], routines: [], maint: [] };
+    home.index = { ...base, score: { enabled: true, rows: [{ name: "Davi", points: 3 }], leader: "Davi", current: { reward: "", prizes: {} } } };
+    await home.publishSensors();
+    assert.ok(calls.some(([m, e]) => m === "POST" && e === "sensor.cronologia_placar"));
+    assert.ok(!calls.some(([m]) => m === "DELETE"));
+    calls.length = 0;
+    home.index = { ...base, score: { enabled: false } };
+    await home.publishSensors();
+    assert.deepEqual(calls.filter(([m]) => m === "DELETE"), [["DELETE", "sensor.cronologia_placar"]]);
+    assert.ok(!calls.some(([m, e]) => m === "POST" && e === "sensor.cronologia_placar"));
+    calls.length = 0;
+    home.sensorsJson = "";
+    await home.publishSensors();
+    assert.deepEqual(calls.filter(([m]) => m === "DELETE"), [], "once");
+    // on again, then off with Home Assistant offline: tried again the next time
+    home.index = { ...base, score: { enabled: true, rows: [], leader: null, current: { reward: "", prizes: {} } } };
+    await home.publishSensors();
+    home.index = { ...base, score: { enabled: false } };
+    offline = true;
+    await home.publishSensors();
+    offline = false;
+    calls.length = 0;
+    home.sensorsJson = "";
+    await home.publishSensors();
+    assert.deepEqual(calls.filter(([m]) => m === "DELETE"), [["DELETE", "sensor.cronologia_placar"]]);
   });
 
   it("the calendars and the people read again in the background: a failure waits for the next time", async () => {

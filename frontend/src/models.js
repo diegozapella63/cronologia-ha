@@ -1217,7 +1217,7 @@ export const ModelsMixin = (Base) =>
         if (namesOf(k.rooms, k.room).length) facts.push(["door-open", roomsShown(namesOf(k.rooms, k.room), this._roomNamesAll()).join(", ")]);
         if (k.points > 0 && this._scoreOn()) facts.push(["award", `${k.points} pontos para quem fizer`]);
         if (periodInfo(k.period)) facts.push([periodInfo(k.period).icon, cap(periodInfo(k.period).when)]);
-        if (k.skipHolidays) facts.push(["party-popper", "Pula os feriados"]);
+        if (k.skipHolidays && this._app("feriados", true) !== false) facts.push(["party-popper", "Pula os feriados"]);
         if (k.after && !e.rrule) {
           facts.push(["repeat", `Volta ${everyLabel(k.after)} depois de feita (na agenda, só a próxima vez)`]);
           if (k.history && k.history.length) facts.push(["check", `Feito em ${k.history.slice(0, 4).map((d) => dateShort(fromYmd(d), now)).join(", ")}`]);
@@ -1827,11 +1827,13 @@ export const ModelsMixin = (Base) =>
           </div>
           ${this._pointsField()}
           ${this._freqField("Repete")}
-          ${'' /* 1.190.0 (o dono: «a rotina pode pular o feriado») */}
-          <div class="row switch-row fer-sw">
-            <div class="grow"><div class="label">Pular feriados</div><div class="hint">No feriado nacional, não fica pendente nem atrasada.</div></div>
-            <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.skipHolidays} @change=${(e) => this._setForm({ skipHolidays: e.target.checked })} aria-label="Pular feriados" /><span class="track"></span></label>
-          </div>
+          ${'' /* 1.190.0 (o dono: «a rotina pode pular o feriado»); 1.192.0: só com Opções › Feriados ligado */}
+          ${this._app("feriados", true) === false
+            ? nothing
+            : html`<div class="row switch-row fer-sw">
+                <div class="grow"><div class="label">Pular feriados</div><div class="hint">No feriado nacional, não fica pendente nem atrasada.</div></div>
+                <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.skipHolidays} @change=${(e) => this._setForm({ skipHolidays: e.target.checked })} aria-label="Pular feriados" /><span class="track"></span></label>
+              </div>`}
           ${this._dateField(f.freq === "depois" ? (f.mode === "add" ? "Primeira vez" : "Próxima vez") : f.mode === "add" ? "Começa" : "Data", f.date, (v) => this._setForm({ date: v }), "kf-date")}
           ${f.freq === "depois" ? nothing : this._durField("Até quando")}
           ${this._calField()}

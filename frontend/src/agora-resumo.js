@@ -50,6 +50,7 @@ export const AgoraResumoMixin = (Base) =>
      * com o nome; sem nenhum, nada.
      */
     _feriadoFolhinha(now) {
+      if (this._app("feriados", true) === false) return nothing; // 1.192.0: Opções › Feriados desligado
       const hoje = ymd(startOfDay(now));
       const f = proximos(hoje, 1)[0];
       if (!f || (fromYmd(f.data) - startOfDay(now)) / 86400000 > 7) return nothing;
