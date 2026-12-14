@@ -77,7 +77,10 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
   assert.equal(rep.resumo.rotinasFeitas, 1);
   assert.equal(rep.resumo.pontosTotal, 20);
   assert.equal(rep.resumo.demeritosTotal, 1);
-  assert.equal(rep.porComodo[0].nome, "Cozinha");
+  // 1.195.0: sem o Por tipo e o Por cômodo, que só contavam; sem o índice, sem as Rotinas atrasadas por cômodo
+  assert.equal(rep.porTipo, undefined);
+  assert.equal(rep.porComodo, undefined);
+  assert.equal(rep.atrasadas, null);
 
   // filtro por calendário (um que não há: nada; 1.180.0: sem as chaves do que entra)
   const repCal = cronologiaReportData({
@@ -224,7 +227,7 @@ test("routes.js reconhece /graficos e /relatorio", () => {
   stop();
 });
 
-test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estados e seções", () => {
+test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estados e seções", async () => {
   const ic = (name) => `<i data-ic="${name}"></i>`;
   const calls = [];
   const makeHost = (extra = {}) => ({
@@ -236,6 +239,10 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     _relQuery: () => "periodo=mes",
     requestUpdate: () => calls.push("upd"),
     api: { reportPdfUrl: (qs) => `/api/relatorio.pdf?${qs}` },
+    // 1.195.0: o Ver no Agora das Rotinas atrasadas por cômodo
+    _go: async (p) => calls.push(["go", p]),
+    updateComplete: Promise.resolve(true),
+    _irCartao: (id) => calls.push(["ir", id]),
     ...extra,
   });
 
@@ -249,9 +256,11 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   const vazio = {
     periodo: { startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
     resumo: { total: 0, mediaDia: 0, eventos: 0, rotinasTotal: 0, rotinasFeitas: 0, rotinasPct: 0, remediosTotal: 0, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
-    porTipo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
+    remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [],
   };
-  assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: vazio }), ic)).html, /Nada registrado/);
+  // 1.195.0: sem o Por tipo, o período vazio diz que está vazio no Resumo, nos Gráficos e no Relatório
+  assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: vazio }), ic)).html, /id="cg-resumo"[\s\S]*<p class="g-empty">Nada registrado nesse período\.<\/p>/);
+  assert.match(render(renderCronologiaRelatorio(makeHost({ _relData: vazio }), ic)).html, /id="cr-resumo"[\s\S]*<p class="g-empty">Nada registrado nesse período\.<\/p>/);
   assert.doesNotMatch(render(renderCronologiaGraficos(makeHost({ _grafData: vazio }), ic)).html, /Quem faz o quê/, "um servidor de antes: sem os do histórico");
   assert.match(render(renderCronologiaRelatorio(makeHost({ _relData: vazio }), ic)).html, /Correr<i>IA<\/i> Code/);
 
@@ -260,14 +269,19 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     periodoLabel: "Dezembro 2026",
     periodo: { startBr: "01/12/2026", endBr: "31/12/2026", dias: 31 },
     resumo: { total: 12, mediaDia: 0.4, eventos: 4, rotinasTotal: 4, rotinasFeitas: 3, rotinasPct: 75, remediosTotal: 4, remediosTomados: 4, remediosPct: 100, pontosTotal: 30 },
-    porTipo: [{ id: "evento", label: "Compromissos", total: 4, color: "#62B5FF" }, { id: "rotina", label: "Rotinas", total: 8, color: "#4ED3A6" }],
     remedios: [{ nome: "Vitamina D", quem: "Ana", dose: "1 gota", horarios: ["08:00"], tomadas: 4, previstas: 4, pct: 100 }, { nome: "Ferro", quem: "", dose: "1 comp", horarios: ["20:00"], tomadas: 1, previstas: 4, pct: 25 }],
     rotinas: [{ nome: "Lavar", tipo: "rotina", quem: "Beto", comodos: ["Varanda"], feitas: 2, previstas: 2, pct: 100 }, { nome: "Filtro", tipo: "manutencao", quem: "", comodos: [], feitas: 1, previstas: 2, pct: 50 }],
     compromissos: [{ nome: "Dentista", calendario: "Casa", local: "Centro", quando: "07/12 · 15:00", realizados: 1, total: 1, pct: 100 }],
     compromissosTotal: 1,
     pontos: [{ nome: "Ana", pontos: 20 }, { nome: "Beto", pontos: 10 }],
     pontosFrase: { frase: "Ana está na frente, com 20 pontos; Beto tem 10.", sinal: "neutro" },
-    porComodo: [{ nome: "Varanda", total: 3 }],
+    // 1.195.0: as Rotinas atrasadas por cômodo (no lugar do Por tipo e do Por cômodo, que só contavam)
+    atrasadas: {
+      frase: "Cozinha: 2 de 3 atrasadas. Comece por lá, no Agora.",
+      sinal: "ruim",
+      total: 3,
+      comodos: [{ nome: "Cozinha", sem: false, rotinas: 1, manutencoes: 1, total: 2 }, { nome: "Sem cômodo", sem: true, rotinas: 1, manutencoes: 0, total: 1 }],
+    },
     // 1.194.0: os do histórico
     quemFaz: {
       pessoas: [{ nome: "Ana", rotinas: 6, manutencoes: 1, total: 7, pct: 64 }, { nome: "Beto", rotinas: 4, manutencoes: 0, total: 4, pct: 36 }, { nome: "Todos", rotinas: 0, manutencoes: 2, total: 2, pct: null }],
@@ -284,13 +298,20 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   };
   const hGraf = makeHost({ _grafData: cheio, _desk: true, _grafFiltro: { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-31", cal: "calendar.casa" } });
   const rGraf = render(renderCronologiaGraficos(hGraf, ic));
-  assert.match(rGraf.html, /Por tipo/);
-  assert.match(rGraf.html, /Por cômodo/);
+  // 1.195.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6»; o 5, gráficos que importam): sem o Por tipo e o Por cômodo, que só
+  // contavam; no lugar, as Rotinas atrasadas por cômodo, a notícia ruim com a ação
+  assert.doesNotMatch(rGraf.html, /Por tipo|Por cômodo|g-split|Nada registrado/);
+  assert.match(rGraf.html, /door-open:Rotinas atrasadas por cômodo:Agora: as rotinas atrasadas e as manutenções vencidas\./);
+  assert.match(rGraf.html, /<p class="g-frase ruim"><i data-ic="triangle-alert"><\/i><span>Cozinha: 2 de 3 atrasadas\. Comece por lá, no Agora\.<\/span>/);
+  assert.match(rGraf.html, /<span class="g-tile"><i data-ic="door-open"><\/i><\/span>\s*<span class="g-name"><b>Cozinha<\/b><small>1 rotina · 1 manutenção<\/small>/);
+  assert.match(rGraf.html, /<span class="g-tile"><i data-ic="house"><\/i><\/span>\s*<span class="g-name"><b>Sem cômodo<\/b><small>1 rotina<\/small>/);
+  assert.match(rGraf.html, /--c:#FF5A4F/, "as barras em vermelho");
+  assert.match(rGraf.html, /<button type="button" class="btn outline g-acao" data-on-click="\d+"><i data-ic="clock-3"><\/i>Ver no Agora<\/button>/);
   assert.match(rGraf.html, /trophy:Pontos por pessoa:30 pontos no período\./);
   // 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): sem os que só contavam; os do histórico, cada um com a frase
   assert.doesNotMatch(rGraf.html, /Por calendário|Por dia da semana|Por período/);
   const ids = [...rGraf.html.matchAll(/id="(cg-[a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ["cg-filtros", "cg-resumo", "cg-quem", "cg-doses", "cg-mensal", "cg-pontos", "cg-tipo", "cg-remedios", "cg-comodos"]);
+  assert.deepEqual(ids, ["cg-filtros", "cg-resumo", "cg-quem", "cg-doses", "cg-mensal", "cg-pontos", "cg-atrasadas", "cg-remedios"]);
   assert.match(rGraf.html, /<p class="g-frase bom"><i data-ic="circle-check"><\/i><span>Bem dividido: Ana fez 64% e Beto, 36%\.<\/span>/);
   assert.match(rGraf.html, /<p class="g-frase ruim"><i data-ic="triangle-alert"><\/i><span>1 dose esquecida/);
   assert.match(rGraf.html, /<p class="g-frase neutro"><i data-ic="info"><\/i><span>Ana está na frente/);
@@ -310,6 +331,16 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   const semDoses = render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, doses: { ...cheio.doses, total: 0, ainda: false } } }), ic)).html;
   assert.doesNotMatch(semDoses, /id="cg-doses"/, "sem remédio no período: sem o calendário");
   for (const fn of rGraf.fns) fn({ target: { value: "calendar.ana" } });
+  // o Ver no Agora: o Agora, rolado até o cartão Rotina da casa
+  await new Promise((ok) => setTimeout(ok, 0));
+  assert.deepEqual(calls.filter((c) => Array.isArray(c) && (c[0] === "go" || c[0] === "ir")), [["go", ""], ["ir", "casa"]]);
+  // nada atrasado: a notícia boa, sem barras nem o botão; nas férias, a frase neutra; sem cômodo nas rotinas, nada
+  const emDia = render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, atrasadas: { frase: "Nenhuma rotina ou manutenção atrasada.", sinal: "bom", total: 0, comodos: [] } } }), ic)).html;
+  assert.match(emDia, /<p class="g-frase bom"><i data-ic="circle-check"><\/i><span>Nenhuma rotina ou manutenção atrasada\.<\/span>/);
+  const painel = emDia.slice(emDia.indexOf('id="cg-atrasadas"'), emDia.indexOf('id="cg-remedios"'));
+  assert.ok(painel.length > 50 && !/g-row|Ver no Agora/.test(painel), painel);
+  assert.doesNotMatch(render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, atrasadas: null } }), ic)).html, /atrasadas/);
+  assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, atrasadas: undefined } }), ic)).html, /id="cg-remedios"/, "um servidor de antes: sem o gráfico");
   assert.match(render(renderCronologiaGraficos(makeHost({ _grafData: null }), ic)).html, /Carregando|Gráficos/);
 
   const hRel = makeHost({
@@ -337,7 +368,10 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rRel.html, /<div class="panel rep-tools">/, "num cartão");
   // 1.194.0: o Relatório com os mesmos gráficos dos Gráficos, e sem o Por calendário
   const idsRel = [...rRel.html.matchAll(/id="(cr-[a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(idsRel, ["cr-resumo", "cr-quem", "cr-doses", "cr-mensal", "cr-pontos", "cr-tipos", "cr-eventos", "cr-rotinas", "cr-remedios"]);
+  assert.deepEqual(idsRel, ["cr-resumo", "cr-quem", "cr-doses", "cr-mensal", "cr-pontos", "cr-atrasadas", "cr-eventos", "cr-rotinas", "cr-remedios"]);
+  // 1.195.0: no Relatório, as mesmas Rotinas atrasadas por cômodo, sem o botão (o PDF sai igual à tela)
+  assert.match(rRel.html, /id="cr-atrasadas"[\s\S]*Cozinha: 2 de 3 atrasadas/);
+  assert.doesNotMatch(rRel.html, /Ver no Agora|Por tipo|Nada registrado/);
   assert.match(rRel.html, /Bem dividido: Ana fez 64%/);
   assert.match(rRel.html, /trophy:Pontos por pessoa:30 pontos no período\./);
   assert.doesNotMatch(rRel.html, /Por calendário/);
@@ -386,7 +420,6 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     periodoLabel: "",
     periodo: { startYmd: "2026-12-01", startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
     resumo: { total: 1, mediaDia: 0.1, eventos: 1, rotinasTotal: 0, rotinasFeitas: 0, rotinasPct: null, remediosTotal: 0, remediosTomados: 0, remediosPct: null, pontosTotal: 0 },
-    porTipo: [{ id: "desconhecido", label: "Outro", total: 1, color: "#62B5FF" }],
     porCal: [{ nome: "Casa", total: 1, cor: "#62B5FF" }],
     porDiaSemana: [{ label: "Seg", total: 0 }],
     porPeriodo: [{ id: "outro", label: "Outro", total: 1 }],
@@ -395,7 +428,6 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     compromissos: [{ nome: "Consulta", calendario: "", local: "", quando: "05/12 · 10:00", realizados: 0, total: 1, pct: 0 }],
     compromissosTotal: 1,
     pontos: [],
-    porComodo: [],
   };
   const hMin = {
     _desk: false,
@@ -410,7 +442,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     _grafCal: "",
   };
   const rGMin = render(renderCronologiaGraficos(hMin, ic));
-  assert.match(rGMin.html, /Outro/);
+  assert.match(rGMin.html, /Vitamina/);
   const rRMin = render(renderCronologiaRelatorio(hMin, ic));
   assert.doesNotMatch(rRMin.html, /aria-label="Pontos"/, "1.180.0: com o placar, também sem a chave Pontos");
   assert.match(rRMin.html, /<b>0%<\/b><span class="g-kpi-t">Compromissos<\/span><span class="g-kpi-anel" role="img" aria-label="0 de 1">[\s\S]*?<b class="">0\/1<\/b>[\s\S]*?<small>realizados/);
@@ -514,8 +546,8 @@ test("1.180.0: ao filtrar, os Gráficos e o Relatório de antes ficam até os no
   const dados = {
     periodo: { startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
     resumo: { total: 3, mediaDia: 0.4, eventos: 1, eventosRealizados: 1, eventosPct: 100, rotinasTotal: 2, rotinasFeitas: 1, rotinasPct: 50, remediosTotal: 0, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
-    porTipo: [{ id: "evento", label: "Compromissos", total: 1, color: "#62B5FF" }], porCal: [], porDiaSemana: [{ label: "Seg", total: 1 }],
-    porPeriodo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
+    porCal: [], porDiaSemana: [{ label: "Seg", total: 1 }],
+    porPeriodo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [],
   };
   const host = (extra) => ({
     _cals: () => [], _secHead: (i, t) => `<h3>${t}</h3>`, _renderHead: (t) => `<h1>${t}</h1>`,
@@ -569,7 +601,7 @@ test("1.194.0: a frase sem sinal, uma coluna só, a pessoa sem feito, um esqueci
   const dados = {
     periodo: { startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
     resumo: { total: 3, mediaDia: 0.4, eventos: 0, rotinasTotal: 2, rotinasFeitas: 1, rotinasPct: 50, remediosTotal: 1, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
-    porTipo: [], remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [], porComodo: [],
+    remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [],
     quemFaz: { pessoas: [{ nome: "Ana", rotinas: 1, manutencoes: 0, total: 1, pct: 100 }, { nome: "Todos", rotinas: 0, manutencoes: 0, total: 0, pct: null }], serie: [{ rotulo: "dez", valores: { Ana: 1 } }], frase: "Só Ana marcou feito no período.", ainda: false },
     doses: { dias: [{ dia: "2026-12-06", t: 0, a: 0, p: 1 }], t: 0, a: 0, p: 1, total: 1, media: 0, frase: "1 dose esquecida de 1: veja os remédios abaixo.", sinal: "estranho", ainda: false },
     mensal: { meses: [], frase: "", sinal: "neutro", ainda: true },
@@ -628,10 +660,63 @@ test("1.194.0: o PDF com todos os estados das doses, o mês sem porcentagem, sem
   rep.quemFaz.frase = "";
   rep.quemFaz.pessoas.push({ nome: "Todos", rotinas: 1, manutencoes: 0, total: 1, pct: null });
   rep.pontosFrase = undefined;
-  rep.porTipo = [{ id: "evento", nome: "Sem rótulo", total: 2 }];
+  // 1.195.0: as Rotinas atrasadas por cômodo no PDF: a frase e as barras (o sem cômodo no fim)
+  rep.atrasadas = { frase: "2 atrasadas, nenhuma com cômodo: veja no Agora.", sinal: "ruim", total: 2, comodos: [{ nome: "Sem cômodo", sem: true, rotinas: 0, manutencoes: 2, total: 2 }] };
   const pdf = cronologiaReportPdf(rep, { periodLabel: "Dezembro" });
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
-  assert.ok(pdf.includes(Buffer.from("Sem r")));
+  assert.ok(pdf.includes(Buffer.from("Rotinas atrasadas por c")));
+  assert.ok(pdf.includes(Buffer.from("2 manuten")));
+  assert.ok(pdf.includes(Buffer.from("nenhuma com c")));
+  assert.ok(!pdf.includes(Buffer.from("Por tipo")));
   assert.ok(pdf.includes(Buffer.from("Dezembro: 50%")));
   assert.ok(!pdf.includes(Buffer.from("Ana est")), "sem a frase dos pontos");
+});
+
+// 1.195.0 (o dono, sobre os gráficos: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «pode fazer o
+// 1, 2, 3, 4, 5, 6»): Rotinas atrasadas por cômodo, no lugar do Por cômodo (que só contava), do índice de agora.
+test("1.195.0: Rotinas atrasadas por cômodo: as atrasadas de agora, por cômodo, e a frase que diz por onde começar", async () => {
+  const { atrasadasPorComodo } = await import("../cronologia/rootfs/app/lib/relatorio.js");
+  const agora = new Date(2026, 11, 8, 15, 0).getTime(); // 15 h: a manhã já passou, a noite ainda não
+  const casa = "calendar.casa";
+  const ix = {
+    catalog: [{ kind: "rotina", cal: casa, rooms: ["Cozinha"] }, { kind: "remedio", cal: casa, rooms: [] }],
+    routines: [
+      { kind: "rotina", cal: casa, rooms: ["Cozinha", "Sala"], yesterday: true, done: null }, // de ontem, em dois cômodos
+      { kind: "rotina", cal: casa, rooms: ["Cozinha"], period: "manha", done: null }, // a manhã passou
+      { kind: "rotina", cal: casa, description: "#rotina\nCômodo: Lavanderia\nVolta: 2 dias depois de feita", late: 3, done: null }, // os cômodos da descrição
+      { kind: "rotina", cal: casa, rooms: [], late: 1, done: null }, // sem cômodo: no fim
+      { kind: "rotina", cal: casa, rooms: ["Sala"], period: "noite", done: null }, // a noite ainda não chegou
+      { kind: "rotina", cal: casa, rooms: ["Sala"], yesterday: true, done: { by: "Ana" } }, // feita
+      { kind: "rotina", cal: "calendar.outro", rooms: ["Sala"], yesterday: true, done: null }, // de outro calendário
+    ],
+    maint: [
+      { kind: "manutencao", cal: casa, rooms: ["Cozinha"], state: "vencida", description: "#manutenção" },
+      { kind: "manutencao", cal: casa, rooms: ["Sala"], state: "perto" },
+    ],
+  };
+  const a = atrasadasPorComodo(ix, { cals: [casa], agora });
+  assert.deepEqual(a.comodos, [
+    { nome: "Cozinha", sem: false, rotinas: 2, manutencoes: 1, total: 3 },
+    { nome: "Lavanderia", sem: false, rotinas: 1, manutencoes: 0, total: 1 },
+    { nome: "Sala", sem: false, rotinas: 1, manutencoes: 0, total: 1 },
+    { nome: "Sem cômodo", sem: true, rotinas: 1, manutencoes: 0, total: 1 },
+  ]);
+  assert.deepEqual([a.total, a.sinal, a.frase], [5, "ruim", "Cozinha: 3 de 5 atrasadas. Comece por lá, no Agora."]);
+  // todas num cômodo; só sem cômodo; nada atrasado; nas férias; sem cômodo em nenhuma rotina desses calendários
+  const so = (routines, maint = []) => atrasadasPorComodo({ ...ix, routines, maint }, { cals: [casa], agora });
+  assert.equal(so([ix.routines[1]]).frase, "Cozinha: 1 atrasada. Comece por lá, no Agora.");
+  assert.deepEqual([so([ix.routines[3]]).frase, so([ix.routines[3]]).sinal], ["1 atrasada, nenhuma com cômodo: veja no Agora.", "ruim"]);
+  assert.deepEqual(so([ix.routines[4]], [ix.maint[1]]), { frase: "Nenhuma rotina ou manutenção atrasada.", sinal: "bom", comodos: [], total: 0 });
+  assert.deepEqual(atrasadasPorComodo({ ...ix, away: { from: "2026-12-01", to: "2026-12-20" } }, { cals: [casa], agora }), { frase: "Férias: as rotinas da casa estão paradas.", sinal: "neutro", comodos: [], total: 0 });
+  assert.equal(atrasadasPorComodo(ix, { cals: ["calendar.outro"], agora }), null, "nenhuma rotina com cômodo nesse calendário");
+  assert.equal(atrasadasPorComodo({}, {}), null, "um índice vazio");
+  // sem a escolha dos calendários: todos; os 8 primeiros
+  const muitas = Array.from({ length: 10 }, (_, i) => ({ kind: "rotina", cal: `calendar.c${i}`, rooms: [`Cômodo ${i}`], yesterday: true }));
+  assert.equal(atrasadasPorComodo({ catalog: [{ kind: "manutencao", cal: "calendar.c0", room: "Garagem" }], routines: muitas }).comodos.length, 8);
+  // pelo relatório: os calendários dele (o filtro) e o índice
+  const rep = cronologiaReportData({ calendars: [{ entity_id: casa, name: "Casa", events: [] }], startYmd: "2026-12-01", endYmd: "2026-12-08", ix, agora });
+  assert.equal(rep.atrasadas.total, 5);
+  assert.equal(cronologiaReportData({ calendars: [{ entity_id: casa, name: "Casa", events: [] }], calId: "calendar.outro", startYmd: "2026-12-01", endYmd: "2026-12-08", ix, agora }).atrasadas, null);
+  // o PDF do período vazio diz que está vazio
+  assert.ok(cronologiaReportPdf(rep).includes(Buffer.from("Nada registrado nesse per")));
 });

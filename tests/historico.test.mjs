@@ -241,7 +241,7 @@ describe("a ferramenta indicadores", () => {
   for (let x = h.desde; x < HOJE; x = somaDias(x, 1)) h.dias[x] = { "calendar.casa": { e: 3, f: 2, pes: { Ana: { r: 1, m: 0 }, Beto: { r: 0, m: 1 } }, d: { t: 2, a: 1, p: x === somaDias(HOJE, -2) ? 1 : 0, min: 40 } } };
   const ix = {
     routines: [{ late: 2 }, { late: 0 }, { late: 3, done: "x" }],
-    maint: [{ state: "vencida" }, { state: "perto" }],
+    maint: [{ state: "vencida", days: -2 }, { state: "perto", days: 3, due: somaDias(HOJE, 3), summary: "Trocar o filtro" }, { state: "ok", days: 40, due: somaDias(HOJE, 40), summary: "Dedetização" }],
     bills: [{ paid: false, overdue: true, due: "2026-12-01", value: 50 }, { paid: false, overdue: false, due: "2026-12-20", value: 180.5 }, { paid: false, overdue: false, due: "2027-02-01", value: 9 }, { paid: true, due: "2026-12-15", value: 1 }],
   };
 
@@ -250,7 +250,10 @@ describe("a ferramenta indicadores", () => {
     assert.equal(r.app, "cronologia");
     assert.equal(r.em, HOJE);
     const it = Object.fromEntries(r.itens.map((i) => [i.id, i]));
-    assert.deepEqual(Object.keys(it), ["feito_esperado", "rotinas_atrasadas", "manutencoes_vencidas", "doses_esquecidas", "doses_atrasadas", "contas_atrasadas", "contas_14_dias"]);
+    assert.deepEqual(Object.keys(it), ["feito_esperado", "rotinas_atrasadas", "manutencoes_vencidas", "manutencoes_14_dias", "doses_esquecidas", "doses_atrasadas", "contas_atrasadas", "contas_14_dias"]);
+    // 1.195.0: a que vence em 14 dias, pelo nome (a vencida já está em manutencoes_vencidas); sem os compromissos (a
+    // ferramenta lê na hora), sem o item deles
+    assert.deepEqual([it.manutencoes_14_dias.valor, it.manutencoes_14_dias.sinal, it.manutencoes_14_dias.detalhe], [1, "neutro", "Trocar o filtro em 16/12"]);
     assert.deepEqual([it.feito_esperado.valor, it.feito_esperado.sinal, it.feito_esperado.detalhe], [67, "neutro", "60 de 90"]);
     assert.deepEqual([it.rotinas_atrasadas.valor, it.rotinas_atrasadas.sinal], [1, "ruim"]);
     assert.deepEqual([it.manutencoes_vencidas.valor, it.manutencoes_vencidas.sinal], [1, "ruim"]);
@@ -281,7 +284,8 @@ describe("a ferramenta indicadores", () => {
 
   it("sem histórico nem índice: o de agora, sem as doses; juntando dados no detalhe", () => {
     const r = indicadores({ hoje: HOJE, h: { versao: 1, desde: "", fechado: "", dias: {}, meses: {} }, comGraficos: true });
-    assert.deepEqual(r.itens.map((i) => [i.id, i.valor, i.sinal]), [["rotinas_atrasadas", 0, "bom"], ["manutencoes_vencidas", 0, "bom"], ["contas_atrasadas", 0, "bom"], ["contas_14_dias", 0, "neutro"]]);
+    assert.deepEqual(r.itens.map((i) => [i.id, i.valor, i.sinal]), [["rotinas_atrasadas", 0, "bom"], ["manutencoes_vencidas", 0, "bom"], ["manutencoes_14_dias", 0, "neutro"], ["contas_atrasadas", 0, "bom"], ["contas_14_dias", 0, "neutro"]]);
+    assert.equal(r.itens.find((i) => i.id === "manutencoes_14_dias").detalhe, undefined, "nenhuma: sem detalhe");
     assert.equal(r.pessoas, undefined);
     assert.match(r.graficos[0].ainda, /^Ainda juntando dados/);
     const curto = { versao: 1, desde: somaDias(HOJE, -3), fechado: somaDias(HOJE, -1), dias: { [somaDias(HOJE, -1)]: { "calendar.casa": { e: 2, f: 2, pes: {}, d: { t: 1, a: 0, p: 0, min: 0 } } } }, meses: {} };
@@ -356,5 +360,38 @@ describe("o histórico: os caminhos que faltavam", () => {
     const it = Object.fromEntries(r.itens.map((i) => [i.id, i]));
     assert.deepEqual([it.doses_atrasadas.valor, it.doses_atrasadas.sinal], [1, "neutro"]);
     assert.deepEqual([it.contas_14_dias.valor, it.contas_14_dias.detalhe], [2, undefined], "sem valor: sem o total");
+  });
+
+  // 1.195.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6»; o 4, mais dados para o CorrerIA): o que vem logo, para o «vence logo»
+  // de lá (os ids em _7_dias e _14_dias), com os próximos pelo nome
+  it("indicadores: os compromissos dos 7 dias e as manutenções dos 14, com os próximos pelo nome", () => {
+    const h = { versao: 1, desde: "", fechado: "", dias: {}, meses: {} };
+    const compromissos = [
+      { titulo: "Viagem para a praia com a família toda", dia: somaDias(HOJE, -1), hora: "09:00" },
+      { titulo: "Dentista", dia: HOJE, hora: "15:00" },
+      { titulo: "Natação", dia: somaDias(HOJE, 1), hora: "" },
+      { titulo: "", dia: somaDias(HOJE, 3), hora: "20:00" },
+      { titulo: "Cinema", dia: somaDias(HOJE, 7), hora: "20:00" },
+    ];
+    const ix = { maint: [
+      { state: "ok", days: 14, due: somaDias(HOJE, 14), summary: "Dedetização" },
+      { state: "perto", days: 0, due: HOJE, summary: "Limpar a calha" },
+      { state: "ok", days: 15, due: somaDias(HOJE, 15), summary: "Trocar a bateria" },
+      { state: "perto", days: 2, due: somaDias(HOJE, 2), summary: "" },
+      { state: "perto", days: 1, due: somaDias(HOJE, 1), summary: "Revisar o extintor" },
+      { state: "vencida", days: -3, due: somaDias(HOJE, -3), summary: "Limpar o ar" },
+    ] };
+    const r = indicadores({ hoje: HOJE, h, ix, compromissos });
+    const it = Object.fromEntries(r.itens.map((i) => [i.id, i]));
+    assert.deepEqual(it.compromissos_7_dias, { id: "compromissos_7_dias", titulo: "Compromissos nos próximos 7 dias", valor: 5, unidade: "compromissos", sinal: "neutro", detalhe: "Viagem para a praia com a famí hoje; Dentista hoje às 15:00; Natação amanhã e mais 2" });
+    assert.deepEqual(it.manutencoes_14_dias, { id: "manutencoes_14_dias", titulo: "Manutenções nos próximos 14 dias", valor: 4, unidade: "manutenções", sinal: "neutro", detalhe: "Limpar a calha hoje; Revisar o extintor amanhã; (sem título) em 15/12 e mais 1" });
+    assert.equal(r.itens.at(-1).id, "compromissos_7_dias", "depois das contas");
+    // os ids que o CorrerIA lê no «vence logo»
+    assert.ok(["compromissos_7_dias", "manutencoes_14_dias", "contas_14_dias"].every((id) => /_(7|14)_dias$/.test(id) && it[id]));
+    // um compromisso sem nome e um calendário que não respondeu: ditos no detalhe; nenhum, só a falta de resposta
+    assert.equal(indicadores({ hoje: HOJE, h, compromissos: [compromissos[3]], semResposta: ["Trabalho"] }).itens.at(-1).detalhe, "(sem título) em 16/12 às 20:00 · sem resposta: Trabalho");
+    const nada = indicadores({ hoje: HOJE, h, compromissos: [] }).itens.at(-1);
+    assert.deepEqual([nada.valor, nada.detalhe], [0, undefined]);
+    assert.equal(indicadores({ hoje: HOJE, h, compromissos: [], semResposta: ["Trabalho", "Escola"] }).itens.at(-1).detalhe, "sem resposta: Trabalho, Escola");
   });
 });

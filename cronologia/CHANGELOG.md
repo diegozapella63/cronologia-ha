@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.195.0
+
+- **Gráficos** e **Relatório**: **Rotinas atrasadas por cômodo** no lugar do **Por cômodo**. Mostra, agora, as rotinas atrasadas e as manutenções vencidas de cada cômodo, diz por onde começar e, nos Gráficos, tem o **Ver no Agora**. Aparece quando alguma rotina ou manutenção tem cômodo.
+- Saiu o **Por tipo**, que só contava. Com o período vazio, o **Resumo** avisa que não há nada registrado.
+- O PDF do Relatório sai igual.
+- O CorrerIA passa a saber das manutenções dos próximos 14 dias e dos compromissos dos próximos 7, com os próximos pelo nome, para o quadro do que vence logo.
+
 ## 1.194.1
 
 - **Tela cheia**: com vários itens na mesma hora (os remédios da manhã da casa toda), o **A seguir** fica menor e a lista dele rola dentro do cartão; o placar continua à vista.

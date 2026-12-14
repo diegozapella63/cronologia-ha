@@ -322,13 +322,19 @@ export function graficosDoHistorico(h, { inicio, fim, cal = "", hoje }) {
 
 const max24 = (xs) => xs.slice(-24);
 const nm = (s) => String(s || "").slice(0, 40);
+// 1.195.0: quando vem (hoje, amanhã ou o dia, e a hora; o que começou antes de hoje e não acabou: hoje) e os 3 primeiros
+// pelo nome, como no detalhe do InventarIA («e mais N»)
+const quandoVem = (hoje, dia, hora = "") => `${dia <= hoje ? "hoje" : dia === somaDias(hoje, 1) ? "amanhã" : `em ${curto(dia)}`}${hora && dia >= hoje ? ` às ${hora}` : ""}`;
+const proximos = (xs) => xs.slice(0, 3).map((x) => `${String(x.titulo || "").slice(0, 30).trim() || "(sem título)"} ${x.quando}`).join("; ") + (xs.length > 3 ? ` e mais ${xs.length - 3}` : "");
 
 /**
  * 1.194.0: a ferramenta indicadores do CorrerIA (o contrato do config/graficos: {app, em, itens, mensal, pessoas?,
  * graficos?}). Os 30 dias até ontem vêm do histórico; o de agora (atrasadas, vencidas, contas), do índice (ix);
  * pontos: {pontos, pontosFrase} do relatório dos 30 dias, só com o placar ligado (sem ele, null: nada de pontos).
+ * 1.195.0: compromissos: [{titulo, dia, hora}] de hoje até daqui a 7 dias, lidos na hora pela ferramenta (null: sem o item);
+ * semResposta: os calendários que não responderam.
  */
-export function indicadores({ hoje, h, ix = {}, pontos = null, comGraficos = false }) {
+export function indicadores({ hoje, h, ix = {}, pontos = null, comGraficos = false, compromissos = null, semResposta = [] }) {
   const g = graficosDoHistorico(h, { inicio: somaDias(hoje, -30), fim: somaDias(hoje, -1), hoje });
   const juntando = g.temDias < MIN_DIAS ? ` (juntando dados: ${umMuitos(g.temDias, "dia", "dias")} de histórico)` : "";
   const itens = [];
@@ -338,6 +344,10 @@ export function indicadores({ hoje, h, ix = {}, pontos = null, comGraficos = fal
   itens.push({ id: "rotinas_atrasadas", titulo: "Rotinas atrasadas agora", valor: atrasadas, unidade: "itens", sinal: atrasadas ? "ruim" : "bom" });
   const vencidas = (ix.maint || []).filter((m) => m.state === "vencida").length;
   itens.push({ id: "manutencoes_vencidas", titulo: "Manutenções vencidas", valor: vencidas, unidade: "itens", sinal: vencidas ? "ruim" : "bom" });
+  // 1.195.0 (o «vence logo» do CorrerIA lê os ids em _14_dias e _7_dias): as que vencem de hoje até daqui a 14 dias, as
+  // próximas pelo nome; é aviso, não notícia ruim (a vencida já está em manutencoes_vencidas)
+  const em14 = (ix.maint || []).filter((m) => m.state !== "vencida" && m.days >= 0 && m.days <= 14).sort((a, b) => a.days - b.days);
+  itens.push({ id: "manutencoes_14_dias", titulo: "Manutenções nos próximos 14 dias", valor: em14.length, unidade: "manutenções", sinal: "neutro", ...(em14.length ? { detalhe: proximos(em14.map((m) => ({ titulo: m.summary, quando: quandoVem(hoje, m.due) }))) } : {}) });
   const d = g.doses;
   if (d.total) {
     itens.push({ id: "doses_esquecidas", titulo: "Doses esquecidas (30 dias)", valor: d.p, unidade: "doses", sinal: d.p ? "ruim" : "bom", detalhe: `de ${d.total}${juntando}` });
@@ -350,6 +360,12 @@ export function indicadores({ hoje, h, ix = {}, pontos = null, comGraficos = fal
   const soma = prox.reduce((s, b) => s + (Number(b.value) || 0), 0);
   itens.push({ id: "contas_atrasadas", titulo: "Contas atrasadas", valor: atrasadasC, unidade: "contas", sinal: atrasadasC ? "ruim" : "bom" });
   itens.push({ id: "contas_14_dias", titulo: "Contas nos próximos 14 dias", valor: prox.length, unidade: "contas", sinal: "neutro", ...(soma ? { detalhe: `R$ ${soma.toFixed(2).replace(".", ",")}` } : {}) });
+  // 1.195.0: os compromissos de hoje até daqui a 7 dias, os próximos pelo nome; a agenda cheia não é boa nem ruim
+  if (compromissos) {
+    const cs = compromissos.map((c) => ({ titulo: c.titulo, quando: quandoVem(hoje, c.dia, c.hora) }));
+    const det = [proximos(cs), semResposta.length ? `sem resposta: ${semResposta.join(", ")}` : ""].filter(Boolean).join(" · ");
+    itens.push({ id: "compromissos_7_dias", titulo: "Compromissos nos próximos 7 dias", valor: cs.length, unidade: "compromissos", sinal: "neutro", ...(det ? { detalhe: det } : {}) });
+  }
   const mensal = Object.keys(h.meses).sort().slice(-12).map((m) => {
     const r = doCal(h.meses[m], "");
     return { mes: m, feito_esperado: pct(r.f, r.e), doses_esquecidas: r.d.p, doses_atrasadas: r.d.a, doses_no_horario: r.d.t };

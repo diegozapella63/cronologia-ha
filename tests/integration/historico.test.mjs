@@ -77,6 +77,14 @@ describe("1.194.0: o histórico dos gráficos", () => {
     for (const id of ["feito_esperado", "rotinas_atrasadas", "manutencoes_vencidas", "doses_esquecidas", "contas_14_dias"]) assert.ok(ids.includes(id), id);
     assert.equal(r.itens.find((i) => i.id === "doses_esquecidas").sinal, "ruim");
     assert.equal(r.graficos, undefined);
+    // 1.195.0: o que vem logo, para o «vence logo» do CorrerIA: a manutenção dos 14 dias e os compromissos dos 7, pelo nome
+    const m14 = r.itens.find((i) => i.id === "manutencoes_14_dias");
+    assert.deepEqual([m14.valor, m14.sinal], [1, "neutro"]);
+    assert.match(m14.detalhe, /^Trocar o filtro de água em \d+\/\d+$/);
+    const c7 = r.itens.find((i) => i.id === "compromissos_7_dias");
+    assert.ok(c7.valor > 3 && c7.sinal === "neutro", JSON.stringify(c7));
+    assert.match(c7.detalhe, /^[^;]+; [^;]+; [^;]+ e mais \d+$/);
+    assert.doesNotMatch(c7.detalhe, /Regar|Tirar o lixo|Conta de luz|Trocar o filtro/, "sem os modelos");
     const g = await tool({ graficos: true });
     assert.deepEqual(g.graficos.map((x) => x.id), ["quem_faz", "doses", "feito_esperado"], "sem o placar: sem os pontos");
     assert.ok(JSON.stringify(g).length < 6000);
@@ -84,5 +92,28 @@ describe("1.194.0: o histórico dos gráficos", () => {
     await c.call("cronologia/prefs/set_app", { prefs: { score: { enabled: true, participants: ["Ana", "Beto"], period: "semana" } } });
     const p = await tool({ graficos: true });
     assert.equal(p.graficos.at(-1).id, "pontos");
+  });
+
+  // 1.195.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6»; o 5, gráficos que importam): Rotinas atrasadas por cômodo, do índice
+  // de agora, no relatório e no PDF; sem cômodo em nenhuma rotina, o gráfico não aparece
+  it("as Rotinas atrasadas por cômodo, no lugar do Por tipo e do Por cômodo", async () => {
+    const antes = await (await fetch(`${stack.url}/api/relatorio?periodo=30d`)).json();
+    assert.equal(antes.atrasadas, null, "nenhuma rotina com cômodo");
+    assert.equal(antes.porTipo, undefined);
+    assert.equal(antes.porComodo, undefined);
+    await c.call("calendar/event/create", { entity_id: "calendar.casa", event: { summary: "Lavar a caixa d'água", start: day(-3), end: day(-2), description: "#manutenção\nA cada: 6 meses\nCômodo: Lavanderia" } });
+    let r;
+    await waitFor(async () => {
+      r = await (await fetch(`${stack.url}/api/relatorio?periodo=30d`)).json();
+      return !!r.atrasadas;
+    }, { what: "as atrasadas por cômodo", every: 300 });
+    assert.deepEqual(r.atrasadas.comodos[0], { nome: "Lavanderia", sem: false, rotinas: 0, manutencoes: 1, total: 1 });
+    assert.equal(r.atrasadas.comodos.at(-1).nome, "Sem cômodo", "o Limpar o ar-condicionado, vencido e sem cômodo");
+    assert.match(r.atrasadas.frase, /^Lavanderia: 1 de \d+ atrasadas\. Comece por lá, no Agora\.$/);
+    assert.equal(r.atrasadas.sinal, "ruim");
+    const so = await (await fetch(`${stack.url}/api/relatorio?periodo=30d&cal=calendar.pessoal`)).json();
+    assert.equal(so.atrasadas, null, "o calendário escolhido: só ele");
+    const pdf = Buffer.from(await (await fetch(`${stack.url}/api/relatorio.pdf?periodo=30d`)).arrayBuffer());
+    assert.ok(pdf.includes(Buffer.from("Rotinas atrasadas por c")) && pdf.includes(Buffer.from("Lavanderia")));
   });
 });

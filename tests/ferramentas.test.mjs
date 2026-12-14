@@ -1947,7 +1947,16 @@ describe("indicadores e anexos: os caminhos que faltavam", () => {
     f.indicadores = async (o) => (pedidos.push(o), { app: "cronologia", itens: [] });
     assert.deepEqual(await read("indicadores", { graficos: "true" }), { app: "cronologia", itens: [] });
     await read("indicadores", {});
-    assert.deepEqual(pedidos, [{ graficos: true }, { graficos: false }]);
+    assert.deepEqual(pedidos.map((p) => p.graficos), [true, false]);
+    // 1.195.0: os compromissos de hoje até daqui a 7 dias, lidos na hora: sem os modelos, sem o calendário oculto e sem o
+    // que já acabou (o Natação das 7 h e o das 10 h, às 14 h); o que começou antes e não acabou fica; o que não respondeu
+    assert.deepEqual(pedidos[0].compromissos, [
+      { titulo: "Finados", dia: "2026-11-02", hora: "" },
+      { titulo: "Viagem", dia: "2026-11-02", hora: "" },
+      { titulo: "Pilates", dia: "2026-11-02", hora: "18:00" },
+      { titulo: "Dentista", dia: "2026-11-03", hora: "15:00" },
+    ]);
+    assert.deepEqual(pedidos[0].semResposta, ["Quebrado"]);
   });
 
   it("anexos: sem a pasta, nada; o item fora da agenda sem título; o arquivo sem rótulo; a busca que não acha", async () => {

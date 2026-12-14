@@ -1286,12 +1286,15 @@ function fecharHistorico() {
   return fechando;
 }
 
-/** 1.194.0: a ferramenta indicadores: o histórico dos 30 dias até ontem, o índice de agora e, com o placar, os pontos. */
-function indicadoresAgora({ graficos = false } = {}) {
+/**
+ * 1.194.0: a ferramenta indicadores: o histórico dos 30 dias até ontem, o índice de agora e, com o placar, os pontos;
+ * 1.195.0: os compromissos dos 7 dias, que a ferramenta lê na hora.
+ */
+function indicadoresAgora({ graficos = false, compromissos = null, semResposta = [] } = {}) {
   const hoje = ymdDe(new Date());
   const scoreOn = !!(store.data.app && store.data.app.score && store.data.app.score.enabled);
   const pontos = scoreOn ? cronologiaReportData({ score: store.data.score || null, scoreOn, startYmd: somaDias(hoje, -29), endYmd: hoje }) : null;
-  return indicadores({ hoje, h: historico.ler(), ix: home.index || {}, pontos, comGraficos: graficos });
+  return indicadores({ hoje, h: historico.ler(), ix: home.index || {}, pontos, comGraficos: graficos, compromissos, semResposta });
 }
 
 async function handleRelatorio(url, res, pdfMode) {
@@ -1331,6 +1334,7 @@ async function handleRelatorio(url, res, pdfMode) {
       dias: r.dias,
       calId,
       historico: historico.ler(),
+      ix: home.index || null, // 1.195.0: as Rotinas atrasadas por cômodo, do índice de agora
     });
     if (!pdfMode) return sendJson(res, 200, { ...data, periodoLabel: r.label });
     const calLabel = calId ? (calendars[0] && calendars[0].name) || calId : "Todos os calendários";

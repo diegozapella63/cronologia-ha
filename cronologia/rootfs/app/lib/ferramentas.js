@@ -419,7 +419,7 @@ export const FERRAMENTAS = [
     titulo: "Indicadores e gráficos",
     grava: false,
     descricao:
-      'A fonte para análise, "como estamos" e "o que piorou" na agenda da casa: os números de agora com o sinal (bom, ruim, neutro): rotinas e manutenções feitas de quantas esperadas nos últimos 30 dias, rotinas atrasadas, manutenções vencidas, doses de remédio esquecidas e tomadas com atraso, contas atrasadas e as dos próximos 14 dias; o de cada mês (até 12) e o de cada pessoa (com o placar, os pontos). ' +
+      'A fonte para análise, "como estamos" e "o que piorou" na agenda da casa: os números de agora com o sinal (bom, ruim, neutro): rotinas e manutenções feitas de quantas esperadas nos últimos 30 dias, rotinas atrasadas, manutenções vencidas e as dos próximos 14 dias, doses de remédio esquecidas e tomadas com atraso, contas atrasadas e as dos próximos 14 dias, os compromissos dos próximos 7 dias (com os próximos pelo nome); o de cada mês (até 12) e o de cada pessoa (com o placar, os pontos). ' +
       "Com graficos: true, também a série curta de cada gráfico de Mais › Gráficos (quem faz o quê, as doses de cada dia, feito × esperado por mês e, com o placar, os pontos por pessoa), com a frase que diz se vai bem ou mal.",
     entrada: obj({ graficos: { type: "boolean", description: "true: inclui as séries de cada gráfico (para uma análise)." } }),
   },
@@ -1348,9 +1348,16 @@ export class Ferramentas {
 
   /** 1.190.0: os feriados nacionais, os próximos ou os de um período (até 400 dias). */
   /** 1.194.0: os indicadores e, com graficos, as séries dos gráficos (montados pelo servidor, do histórico e do índice). */
-  async _indicadores(a) {
+  async _indicadores(a, ctx, now) {
     if (!this.indicadores) throw erro("Os indicadores não estão disponíveis agora.");
-    return json(await this.indicadores({ graficos: a.graficos === true || a.graficos === "true" }));
+    // 1.195.0: os compromissos de hoje até daqui a 7 dias (os eventos sem modelo dos calendários à vista, o que ainda não
+    // acabou), lidos na hora como na agenda
+    const hoje = startOfDay(now);
+    const { lista, falhas } = await this.eventos(hoje, addDays(hoje, 7));
+    const compromissos = lista
+      .filter((x) => !parseKind(x.e.description) && Math.max(x.f, x.s + 1) > now.getTime())
+      .map((x) => ({ titulo: linha(x.e.summary, 40), dia: ymd(new Date(x.s)), hora: isDay(x.e.start) ? "" : hm(new Date(x.s)) }));
+    return json(await this.indicadores({ graficos: a.graficos === true || a.graficos === "true", compromissos, semResposta: falhas }));
   }
 
   /** 1.193.0: os anexos (os nomes e quantos; o conteúdo nunca sai por aqui). */

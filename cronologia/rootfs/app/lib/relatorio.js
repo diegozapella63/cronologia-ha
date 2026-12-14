@@ -1,5 +1,5 @@
 // 1.176.0: Estatísticas de Gráficos, dados do Relatório e gerador de PDF do CronologIA.
-import { parseKind, occurrenceKey, foldText } from "./kinds.js";
+import { parseKind, occurrenceKey, foldText, namesOf, periodPassed } from "./kinds.js";
 import { graficosDoHistorico } from "./historico.js";
 import { Pdf, wrap, textWidth } from "./pdf.js";
 
@@ -10,14 +10,6 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 export const PALETTE_HEX = {
   vermelho: "#FF5A4F", coral: "#FF8A65", laranja: "#FFA23E", ouro: "#F2C14E", verde: "#8BD45F", menta: "#4ED3A6",
   turquesa: "#3CCBDA", azul: "#62B5FF", indigo: "#8F9BFF", lilas: "#B99BFF", rosa: "#FF77A9", grafite: "#9CA3AF",
-};
-
-const KIND_META = {
-  evento: { id: "evento", label: "Compromissos", color: "#62B5FF" },
-  rotina: { id: "rotina", label: "Rotinas", color: "#4ED3A6" },
-  manutencao: { id: "manutencao", label: "Manutenções", color: "#FFA23E" },
-  remedio: { id: "remedio", label: "Remédios", color: "#FF5A4F" },
-  conta: { id: "conta", label: "Contas", color: "#F2C14E" },
 };
 
 const ymdOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -33,7 +25,7 @@ export const IC = {
   "calendar-days": '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
   "calendar-range": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/>',
   repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
-  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+  "door-open": '<path d="M11 20H2"/><path d="M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z"/><path d="M11 4H8a2 2 0 0 0-2 2v14"/><path d="M14 12h.01"/><path d="M22 20h-3"/>',
   pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
   "spray-can": '<path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2"/><path d="m13 19 8-2"/>',
@@ -148,13 +140,14 @@ export function cronologiaReportData({
   agora = Date.now(),
   historico = null,
   hoje = "",
+  ix = null,
 }) {
   const scopedCals = calId ? calendars.filter((c) => c.entity_id === calId) : calendars;
 
   // 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): sem Por calendário, Por dia da semana e Por período do
-  // dia, que só contavam; os gráficos que dizem se vai bem ou mal vêm do histórico (lib/historico.js)
-  const tipoMap = new Map(Object.values(KIND_META).map((m) => [m.id, { ...m, total: 0 }]));
-  const comodoMap = new Map();
+  // dia, que só contavam; os gráficos que dizem se vai bem ou mal vêm do histórico (lib/historico.js). 1.195.0: sem Por
+  // tipo e Por cômodo, que também só contavam (no lugar, as Rotinas atrasadas por cômodo: atrasadasPorComodo)
+  let eventosTotal = 0;
   const medMap = new Map();
   const rotMap = new Map();
   // 1.179.0 (o dono: "compromisso deve ser igual o modelo de cima de percentual de realizados/concluídos"): um compromisso
@@ -186,8 +179,6 @@ export function cronologiaReportData({
       const feito = !!(chk && !chk.skipped);
 
       total += 1;
-      const tSlot = tipoMap.get(kind);
-      if (tSlot) tSlot.total += 1;
 
       if (kind === "remedio") {
         remediosTotal += 1;
@@ -211,11 +202,9 @@ export function cronologiaReportData({
         const rRow = rotMap.get(rKey);
         rRow.previstas += 1;
         if (feito) rRow.feitas += 1;
-        for (const rm of parsed.rooms || (parsed.room ? [parsed.room] : [])) {
-          rRow.comodos.add(rm);
-          comodoMap.set(rm, (comodoMap.get(rm) || 0) + 1);
-        }
+        for (const rm of parsed.rooms || (parsed.room ? [parsed.room] : [])) rRow.comodos.add(rm);
       } else if (kind === "evento") {
+        eventosTotal += 1;
         const feitoEv = fimMs(ev) <= agora;
         if (feitoEv) eventosRealizados += 1;
         const cKey = `${cal.entity_id}|${foldText(ev.summary)}`;
@@ -246,7 +235,6 @@ export function cronologiaReportData({
       primeiro: c.primeiro,
     }))
     .sort((a, b) => b.total - a.total || a.primeiro.localeCompare(b.primeiro) || a.nome.localeCompare(b.nome, "pt-BR"));
-  const eventosTotal = tipoMap.get("evento").total;
 
   const remedios = [...medMap.values()]
     .map((m) => ({
@@ -271,9 +259,6 @@ export function cronologiaReportData({
       comodos: [...r.comodos],
     }))
     .sort((a, b) => b.previstas - a.previstas || a.nome.localeCompare(b.nome, "pt-BR"));
-
-  const porTipo = [...tipoMap.values()].filter((t) => t.total > 0).sort((a, b) => b.total - a.total);
-  const porComodo = [...comodoMap.entries()].map(([nome, totalC]) => ({ nome, total: totalC })).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 8);
 
   // Recompensas / pontos no período
   const pontosPorPessoa = new Map();
@@ -317,8 +302,7 @@ export function cronologiaReportData({
       pontosTotal,
       demeritosTotal,
     },
-    porTipo,
-    porComodo,
+    atrasadas: ix ? atrasadasPorComodo(ix, { cals: scopedCals.map((c) => c.entity_id), agora }) : null,
     remedios,
     rotinas,
     compromissos: compromissos.slice(0, 120),
@@ -328,6 +312,49 @@ export function cronologiaReportData({
     demeritos,
     ...(historico ? graficosDoHistorico(historico, { inicio: startYmd, fim: endYmd, cal: calId, hoje: hoje || ymdOf(new Date(agora)) }) : {}),
   };
+}
+
+/**
+ * 1.195.0 (o dono, sobre os gráficos: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «pode fazer o 1,
+ * 2, 3, 4, 5, 6»): Rotinas atrasadas por cômodo, no lugar do Por cômodo, que só contava. Do índice de agora (ix), dos
+ * calendários do relatório (cals): as rotinas atrasadas (de ontem, de dias ou do período que já passou: o anel vermelho do
+ * Agora, o routineLate) e as manutenções vencidas, por cômodo (a de dois cômodos conta nos dois; sem cômodo, no fim), com
+ * a frase que diz por onde começar. Nas férias, a casa descansa. null: nenhuma rotina ou manutenção desses calendários tem
+ * cômodo (sem cômodos, o gráfico não aparece, como o Agrupar por Cômodo de Mais › Rotinas).
+ */
+export function atrasadasPorComodo(ix, { cals = null, agora = Date.now() } = {}) {
+  const daqui = (x) => (x.kind === "rotina" || x.kind === "manutencao") && (!cals || cals.includes(x.cal));
+  // a rotina que volta N dias depois não traz os cômodos no índice: os da descrição
+  const salas = (x) => {
+    const k = parseKind(x.description) || {};
+    return namesOf(x.rooms && x.rooms.length ? x.rooms : k.rooms, x.room || k.room);
+  };
+  if (!(ix.catalog || []).some((c) => daqui(c) && namesOf(c.rooms, c.room).length)) return null;
+  if (ix.away) return { frase: "Férias: as rotinas da casa estão paradas.", sinal: "neutro", comodos: [], total: 0 };
+  const now = new Date(agora);
+  const late = [
+    ...(ix.routines || []).filter((r) => daqui(r) && !r.done && (!!r.yesterday || r.late > 0 || (!!r.period && periodPassed(r.period, now)))),
+    ...(ix.maint || []).filter((m) => daqui(m) && m.state === "vencida"),
+  ];
+  const por = new Map();
+  for (const x of late) {
+    const nomes = salas(x);
+    for (const nome of nomes.length ? nomes : [""]) {
+      if (!por.has(nome)) por.set(nome, { nome: nome || "Sem cômodo", sem: !nome, rotinas: 0, manutencoes: 0, total: 0 });
+      const c = por.get(nome);
+      c[x.kind === "manutencao" ? "manutencoes" : "rotinas"] += 1;
+      c.total += 1;
+    }
+  }
+  const comodos = [...por.values()].sort((a, b) => a.sem - b.sem || b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 8);
+  const n = late.length;
+  const atrasadas = (k) => `${k} ${k === 1 ? "atrasada" : "atrasadas"}`;
+  const top = comodos[0];
+  let frase;
+  if (!n) frase = { frase: "Nenhuma rotina ou manutenção atrasada.", sinal: "bom" };
+  else if (top.sem) frase = { frase: `${atrasadas(n)}, nenhuma com cômodo: veja no Agora.`, sinal: "ruim" };
+  else frase = { frase: `${top.nome}: ${top.total === n ? atrasadas(n) : `${top.total} de ${atrasadas(n)}`}. Comece por lá, no Agora.`, sinal: "ruim" };
+  return { ...frase, comodos, total: n };
 }
 
 /** 1.194.0: a frase dos Pontos por pessoa: quem está na frente, a disputa apertada, ou quem ficou negativo. */
@@ -392,6 +419,11 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
     pdf.text(x + 10, y + 58, cleanTxt(sub), { size: 8, color: "#667085" });
   });
   y += 82;
+  // 1.195.0: o período vazio diz que está vazio (como a tela)
+  if (!r.total) {
+    pdf.text(M, y + 4, "Nada registrado nesse período.", { size: 10, color: "#667085" });
+    y += 22;
+  }
 
   const secao = (titulo, ic) => {
     cabe(40);
@@ -402,19 +434,16 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
     y += 33;
   };
 
-  const barras = (titulo, ic, lista, valFn, corFn) => {
-    if (!lista.length) return;
-    secao(titulo, ic);
-    const mx = Math.max(1, ...lista.map(valFn));
+  // 1.195.0: as barras de uma lista ({nome, sub, total}; o sub em cinza depois do nome), na cor dada (sem o Por tipo, só as das Rotinas atrasadas por cômodo)
+  const barras = (lista, corBarra) => {
+    const mx = Math.max(1, ...lista.map((x) => x.total));
     for (const item of lista) {
       cabe(24);
-      const val = valFn(item);
-      const right = String(val);
-      pdf.text(M, y + 9, cleanTxt(item.label || item.nome), { size: 9.5, bold: true, color: "#151922" });
-      pdf.text(M + W, y + 9, right, { size: 9.5, bold: true, color: "#151922", align: "right" });
+      pdf.text(M, y + 9, cleanTxt(item.nome), { size: 9.5, bold: true, color: "#151922" });
+      pdf.text(M + textWidth(cleanTxt(item.nome), 9.5, true) + 8, y + 9, cleanTxt(item.sub), { size: 8.5, color: "#667085" });
+      pdf.text(M + W, y + 9, String(item.total), { size: 9.5, bold: true, color: "#151922", align: "right" });
       pdf.rect(M, y + 13, W, 5, { fill: "#EEF1F6", r: 2.5 });
-      const bw = Math.max(4, Math.round((val / mx) * W));
-      pdf.rect(M, y + 13, bw, 5, { fill: okHex(corFn(item), cor), r: 2.5 });
+      pdf.rect(M, y + 13, Math.max(4, Math.round((item.total / mx) * W)), 5, { fill: corBarra, r: 2.5 });
       y += 24;
     }
     y += 6;
@@ -540,7 +569,13 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
     y += 6;
   }
 
-  barras("Por tipo", "layers", rep.porTipo, (x) => x.total, (x) => x.color);
+  // 1.195.0: Rotinas atrasadas por cômodo, no lugar do Por tipo (só contava): a frase e as barras em vermelho, iguais à tela
+  if (rep.atrasadas) {
+    secao("Rotinas atrasadas por cômodo", "door-open");
+    frase(rep.atrasadas);
+    const qual = (c) => [c.rotinas ? `${c.rotinas} ${c.rotinas === 1 ? "rotina" : "rotinas"}` : "", c.manutencoes ? `${c.manutencoes} ${c.manutencoes === 1 ? "manutenção" : "manutenções"}` : ""].filter(Boolean).join(" · ");
+    barras(rep.atrasadas.comodos.map((c) => ({ nome: c.nome, sub: qual(c), total: c.total })), "#E5484D");
+  }
 
   if (rep.remedios.length) {
     secao("Remédios e adesão", "pill");

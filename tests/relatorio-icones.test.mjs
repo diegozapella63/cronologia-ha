@@ -13,20 +13,24 @@ const evRot = { uid: "r1", start: "2026-12-06", end: "2026-12-07", all_day: true
 const evComp = { uid: "e1", start: "2026-12-07T15:00:00-03:00", end: "2026-12-07T16:00:00-03:00", summary: "Dentista" };
 // 1.194.0: o histórico dos gráficos (quem faz o quê, as doses, o mês)
 const historico = { versao: 1, desde: "2026-11-01", fechado: "2026-12-07", dias: { "2026-12-06": { "calendar.casa": { e: 2, f: 1, pes: { Beto: { r: 1, m: 0 } }, d: { t: 1, a: 0, p: 1, min: 0 } } } }, meses: {} };
-const dados = (scoreOn, comHistorico = false) => cronologiaReportData({
+// 1.195.0: o índice de agora, com uma rotina com cômodo (as Rotinas atrasadas por cômodo)
+const ix = { catalog: [{ kind: "rotina", cal: "calendar.casa", rooms: ["Varanda"] }], routines: [{ kind: "rotina", cal: "calendar.casa", rooms: ["Varanda"], yesterday: true, done: null }], maint: [] };
+const dados = (scoreOn, comHistorico = false, comIndice = false) => cronologiaReportData({
   calendars: [{ entity_id: "calendar.casa", name: "Casa", color: "azul", events: [evMed, evRot, evComp] }],
   checks: {}, score: { entries: [{ date: "2026-12-06", by: "Beto", points: 10, title: "Lavar varanda" }] }, scoreOn,
-  startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8, ...(comHistorico ? { historico, hoje: "2026-12-08" } : {}),
+  startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8, ...(comHistorico ? { historico, hoje: "2026-12-08" } : {}), ...(comIndice ? { ix } : {}),
 });
 
 test("1.185.0: os ícones dos números e de cada seção, na cor do app", () => {
   const c = cores(cronologiaReportPdf(dados(true), { accent: "#4ED3A6" }));
-  // 1.194.0: sem o Por calendário (só contava); os Pontos por pessoa no lugar dos Pontos e recompensas
-  assert.equal(c.length, 4 + 5, "os 4 números e as 5 seções (por tipo, remédios, rotinas, compromissos, pontos)");
-  assert.equal(cores(cronologiaReportPdf(dados(true, true), { accent: "#4ED3A6" })).length, 4 + 5 + 3, "com o histórico: quem faz o quê, as doses e o mês");
+  // 1.194.0: sem o Por calendário (só contava); os Pontos por pessoa no lugar dos Pontos e recompensas; 1.195.0: sem o
+  // Por tipo (só contava)
+  assert.equal(c.length, 4 + 4, "os 4 números e as 4 seções (remédios, rotinas, compromissos, pontos)");
+  assert.equal(cores(cronologiaReportPdf(dados(true, true), { accent: "#4ED3A6" })).length, 4 + 4 + 3, "com o histórico: quem faz o quê, as doses e o mês");
+  assert.equal(cores(cronologiaReportPdf(dados(true, false, true), { accent: "#4ED3A6" })).length, 4 + 4 + 1, "com o índice: as Rotinas atrasadas por cômodo");
   assert.ok(c.every((x) => x === rgb("#4ED3A6")), "na cor do app");
   assert.ok(cronologiaReportPdf(dados(true), { accent: "#4ED3A6" }).toString("latin1").includes(`${rgb(mixWhite("#4ED3A6", 0.16))} rg`), "o fundo clarinho");
-  assert.equal(cores(cronologiaReportPdf(dados(false), {})).length, 8, "sem o placar, sem os pontos");
+  assert.equal(cores(cronologiaReportPdf(dados(false), {})).length, 7, "sem o placar, sem os pontos");
   assert.ok(cores(cronologiaReportPdf(dados(false), { accent: "nada" })).every((x) => x === rgb("#62B5FF")), "uma cor que não vale: a de sempre");
 });
 

@@ -15,7 +15,7 @@ export const kpiCartao = (icon, ic, valor, rotulo, sub = "", de = null) => {
 };
 
 export const graficosRelatorioStyles = css`
-  /* ---------- Gráficos: mesmo padrão do ResolvIA (g-grid, g-panel, g-split, g-row) ---------- */
+  /* ---------- Gráficos: mesmo padrão do ResolvIA (g-grid, g-panel, g-row) ---------- */
   .g-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -132,26 +132,6 @@ export const graficosRelatorioStyles = css`
     margin-top: -4px;
     font-size: 12px;
     color: var(--rv-muted);
-  }
-  .g-split {
-    display: flex;
-    gap: 2px;
-    height: 12px;
-    margin: 2px 0 12px;
-  }
-  .g-split i {
-    display: block;
-    min-width: 4px;
-    background: var(--c, var(--rv-accent));
-  }
-  .g-split i:first-child {
-    border-radius: 6px 0 0 6px;
-  }
-  .g-split i:last-child {
-    border-radius: 0 6px 6px 0;
-  }
-  .g-split i:only-child {
-    border-radius: 6px;
   }
   .g-row {
     display: grid;
@@ -399,6 +379,15 @@ export const graficosRelatorioStyles = css`
     color: var(--rv-muted);
     font-size: 14.5px;
   }
+  .g-kpis + .g-empty {
+    margin-top: 12px;
+  }
+  /* 1.195.0: o Ver no Agora das Rotinas atrasadas por cômodo, com contorno, na largura do cartão */
+  .g-acao {
+    flex: none;
+    width: 100%;
+    margin-top: 8px;
+  }
 
   /* ---------- Relatório (1.179.0, o dono: "relatório fora do padrão igual os outros apps"): as opções como no ResolvIA
      (o período e o calendário, as chaves em botões com contorno e o Baixar PDF, 280 px cada no computador), o cabeçalho
@@ -621,19 +610,11 @@ const REL_PERIODOS = [
   ["ano", "Último ano"],
 ];
 
-const TIPO_IC = { evento: "calendar-days", rotina: "repeat", manutencao: "wrench", remedio: "pill", conta: "receipt" };
 const SINAL_IC = { bom: "circle-check", ruim: "triangle-alert", neutro: "info" };
 const PESSOA_CORES = ["var(--rv-accent)", "#4ED3A6", "#FFA23E", "#9B8CFF", "#FF5A4F", "#62B5FF"];
 const curtoBR = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
 const share = (n, of) => (n && of ? Math.max(1, Math.round((n / of) * 100)) : 0);
-
-function gSplit(label, parts) {
-  if (parts.length < 2) return nothing;
-  return html`<div class="g-split" role="img" aria-label="${label}: ${parts.map((p) => `${p.name} ${p.n}`).join(", ")}">
-    ${parts.map((p) => html`<i style="flex:${p.n} 1 0;--c:${p.color}" title="${p.name}: ${p.n}"></i>`)}
-  </div>`;
-}
 
 function gRow(icon, { name, sub = "", n, max, pct = null, tile = "", color = "var(--rv-accent)" }) {
   const style = `--c:${color};--ci:${color};--cs:color-mix(in srgb, ${color} 15%, transparent)`;
@@ -727,6 +708,32 @@ function gHistorico(host, icon, st, pre) {
     </div>`;
 }
 
+/**
+ * 1.195.0 (o dono, sobre os gráficos: «gráficos que realmente importam, que tragam coisas boas ou ruins»): Rotinas
+ * atrasadas por cômodo, no lugar do Por cômodo (que só contava), igual nos Gráficos e no Relatório (id: cg- ou cr-): as
+ * atrasadas de agora (lib/relatorio.js, atrasadasPorComodo), a frase que diz por onde começar e as barras em vermelho; nos
+ * Gráficos, com alguma atrasada, o Ver no Agora leva ao cartão Rotina da casa. Sem cômodo nas rotinas, nada.
+ */
+function gAtrasadas(host, icon, st, pre) {
+  const a = st.atrasadas;
+  if (!a) return nothing;
+  const max = Math.max(1, ...a.comodos.map((c) => c.total));
+  const qual = (c) => [c.rotinas ? plural(c.rotinas, "rotina", "rotinas") : "", c.manutencoes ? plural(c.manutencoes, "manutenção", "manutenções") : ""].filter(Boolean).join(" · ");
+  return html`<div class="panel g-panel" id="${pre}-atrasadas">
+    ${host._secHead("door-open", "Rotinas atrasadas por cômodo", "Agora: as rotinas atrasadas e as manutenções vencidas.")}
+    ${gFrase(icon, a)}
+    ${a.comodos.map((c) => gRow(icon, { name: c.nome, sub: qual(c), n: c.total, max, tile: c.sem ? "house" : "door-open", color: "#FF5A4F" }))}
+    ${pre === "cg" && a.total ? html`<button type="button" class="btn outline g-acao" @click=${() => verNoAgora(host)}>${icon("clock-3")}Ver no Agora</button>` : nothing}
+  </div>`;
+}
+
+/** O Ver no Agora: o Agora, rolado até o cartão Rotina da casa (o mesmo caminho do Resumo do Agora). */
+async function verNoAgora(host) {
+  await host._go("");
+  await host.updateComplete;
+  host._irCartao("casa");
+}
+
 export function renderCronologiaGraficos(host, icon) {
   const periodo = host._grafPeriodo || "30d";
   const cal = host._grafCal || "";
@@ -763,9 +770,6 @@ export function renderCronologiaGraficos(host, icon) {
       </div>`;
   } else {
     const r = st.resumo;
-    const maxTipo = Math.max(1, ...st.porTipo.map((t) => t.total));
-    const totTipo = st.porTipo.reduce((s, t) => s + t.total, 0);
-    const maxCom = Math.max(1, ...st.porComodo.map((c) => c.total));
     const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
 
     body = html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>
@@ -777,6 +781,7 @@ export function renderCronologiaGraficos(host, icon) {
           ${kpiCartao(icon, "spray-can", r.rotinasTotal ? `${r.rotinasPct}%` : "—", "Rotinas feitas", r.rotinasTotal ? "" : "Nenhuma", [r.rotinasFeitas, r.rotinasTotal])}
           ${kpiCartao(icon, "pill", r.remediosTotal ? `${r.remediosPct}%` : "—", "Remédios", r.remediosTotal ? "tomados" : "Nenhum", [r.remediosTomados, r.remediosTotal])}
         </div>
+        ${r.total ? nothing : html`<p class="g-empty">Nada registrado nesse período.</p>`}
       </div>
 
       ${gHistorico(host, icon, st, "cg")}
@@ -789,25 +794,12 @@ export function renderCronologiaGraficos(host, icon) {
           </div>`
         : nothing}
 
-      <div class="panel g-panel" id="cg-tipo">
-        ${host._secHead("layers", "Por tipo", "Compromissos, rotinas, manutenções e remédios.")}
-        ${st.porTipo.length
-          ? html`${gSplit("Por tipo", st.porTipo.map((t) => ({ name: t.label, n: t.total, color: t.color })))}
-              ${st.porTipo.map((t) => gRow(icon, { name: t.label, n: t.total, max: maxTipo, pct: share(t.total, totTipo), tile: TIPO_IC[t.id] || "calendar-days", color: t.color }))}`
-          : html`<p class="g-empty">Nada registrado nesse período.</p>`}
-      </div>
+      ${gAtrasadas(host, icon, st, "cg")}
 
       ${st.remedios.length
         ? html`<div class="panel g-panel" id="cg-remedios">
             ${host._secHead("pill", "Remédios", "Doses tomadas sobre as previstas no período.")}
             ${st.remedios.map((m) => gRow(icon, { name: m.nome, sub: m.quem || m.dose, n: `${m.tomadas}/${m.previstas}`, max: m.previstas, pct: m.pct, tile: "pill", color: m.pct >= 80 ? "#4ED3A6" : "#FF5A4F" }))}
-          </div>`
-        : nothing}
-
-      ${st.porComodo.length
-        ? html`<div class="panel g-panel" id="cg-comodos">
-            ${host._secHead("wrench", "Por cômodo", "Onde se concentram rotinas e manutenções.")}
-            ${st.porComodo.map((c) => gRow(icon, { name: c.nome, n: c.total, max: maxCom, color: "#FFA23E" }))}
           </div>`
         : nothing}
     </div>`;
@@ -891,8 +883,6 @@ export function renderCronologiaRelatorio(host, icon) {
       </div>`;
   } else {
     const r = st.resumo;
-    const maxTipo = Math.max(1, ...st.porTipo.map((t) => t.total));
-    const totTipo = st.porTipo.reduce((s, t) => s + t.total, 0);
     const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
     const calNome = f.cal ? (cals.find((c) => c.id === f.cal) || {}).name || "" : "";
     const meta = [st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`, calNome, plural(r.total, "registro", "registros"), quandoAgora(new Date(host._now || Date.now()))].filter(Boolean);
@@ -917,6 +907,7 @@ export function renderCronologiaRelatorio(host, icon) {
           ${kpiCartao(icon, "spray-can", pctKpi(r.rotinasPct, r.rotinasTotal), "Rotinas", r.rotinasTotal ? "feitas" : "Nenhuma", [r.rotinasFeitas, r.rotinasTotal])}
           ${kpiCartao(icon, "pill", pctKpi(r.remediosPct, r.remediosTotal), "Remédios", r.remediosTotal ? "tomados" : "Nenhum", [r.remediosTomados, r.remediosTotal])}
         </div>
+        ${r.total ? nothing : html`<p class="g-empty">Nada registrado nesse período.</p>`}
       </div>
 
       <div class="rep-grade${lendo}">
@@ -930,13 +921,7 @@ export function renderCronologiaRelatorio(host, icon) {
             </div>`
           : nothing}
 
-        ${st.porTipo.length
-          ? html`<div class="panel g-panel" id="cr-tipos">
-              ${host._secHead("layers", "Por tipo")}
-              ${gSplit("Por tipo", st.porTipo.map((t) => ({ name: t.label, n: t.total, color: t.color })))}
-              ${st.porTipo.map((t) => gRow(icon, { name: t.label, n: t.total, max: maxTipo, pct: share(t.total, totTipo), tile: TIPO_IC[t.id] || "calendar-days", color: t.color }))}
-            </div>`
-          : nothing}
+        ${gAtrasadas(host, icon, st, "cr")}
 
         ${st.compromissos.length
           ? html`<div class="panel" id="cr-eventos">

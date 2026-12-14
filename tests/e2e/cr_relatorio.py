@@ -31,7 +31,16 @@ GRAF = """(pre) => { const r = document.querySelector('cronologia-app').shadowRo
   const cal = r.querySelector('#' + pre + '-doses .g-dosecal'), painel = r.querySelector('#' + pre + '-doses');
   const sobra = cal && painel ? Math.round(cal.getBoundingClientRect().right - painel.getBoundingClientRect().right) : 0;
   return {ids, frases, quadrados: cal ? cal.querySelectorAll('i:not(.fora)').length : 0, sobra,
-          contas: /Por calendário|Por dia da semana|Por período/.test(r.querySelector('.page').textContent)}; }"""
+          contas: /Por calendário|Por dia da semana|Por período|Por tipo|Por cômodo/.test(r.querySelector('.page').textContent)}; }"""
+
+# 1.195.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6»; o 5, gráficos que importam): Rotinas atrasadas por cômodo, no lugar do
+# Por tipo e do Por cômodo (só contavam): a frase ruim que diz por onde começar, as barras e, nos Gráficos, o Ver no Agora
+ATRASADAS = """(pre) => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('#' + pre + '-atrasadas');
+  if (!c) return null;
+  const f = c.querySelector('.g-frase'), b = c.querySelector('.g-acao'), row = c.querySelector('.g-row');
+  return {frase: f ? f.className + ' ' + f.textContent.trim() : '', linhas: [...c.querySelectorAll('.g-row .g-name b')].map((e) => e.textContent),
+          botao: b ? b.textContent.trim() : '', alt: b ? Math.round(b.getBoundingClientRect().height) : 0,
+          larg: b && row ? Math.round(Math.abs(b.getBoundingClientRect().width - row.getBoundingClientRect().width)) : -1}; }"""
 
 MEDIR = """() => { const r = document.querySelector('cronologia-app').shadowRoot, q = (s) => r.querySelector(s);
   const box = (e) => { const b = e.getBoundingClientRect(); return {x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height)}; };
@@ -55,6 +64,11 @@ async def main():
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(2200)
             a = pg.locator("cronologia-app")
+            if w == 390:
+                # 1.195.0: uma manutenção vencida com cômodo (as do HA simulado não têm cômodo), para as Rotinas atrasadas por cômodo
+                await a.evaluate("""(el) => { const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+                  return el.api.createEvent('calendar.casa', { summary: "Lavar a caixa d'água", start: d(-3), end: d(-2), description: '#manutenção\\nA cada: 6 meses\\nCômodo: Lavanderia' }); }""")
+                await pg.wait_for_function("() => (document.querySelector('cronologia-app')._ix().maint || []).some((m) => m.summary === \"Lavar a caixa d'água\")", timeout=15000)
             await a.evaluate("(el) => el._go('/relatorio')")
             await pg.wait_for_function("() => !!document.querySelector('cronologia-app').shadowRoot.querySelector('.rep-cab')", timeout=15000)
             await pg.wait_for_timeout(600)
@@ -100,7 +114,9 @@ async def main():
             await a.locator(".rep-tools select[aria-label='Período']").select_option("30d")
             await pg.wait_for_function("() => document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#cr-doses .g-dosecal i:not(.fora)').length === 29", timeout=15000)
             gr = await pg.evaluate(GRAF, "cr")
-            check(gr["ids"][:5] == ["cr-resumo", "cr-quem", "cr-doses", "cr-mensal", "cr-tipos"] and not gr["contas"], f"{w} px › Relatório: quem faz o quê, as doses e o mês, sem os que só contavam ({gr['ids']})")
+            check(gr["ids"][:5] == ["cr-resumo", "cr-quem", "cr-doses", "cr-mensal", "cr-atrasadas"] and not gr["contas"], f"{w} px › Relatório: quem faz o quê, as doses, o mês e as atrasadas por cômodo, sem os que só contavam ({gr['ids']})")
+            ra = await pg.evaluate(ATRASADAS, "cr")
+            check(ra and ra["frase"].startswith("g-frase ruim Lavanderia: 1 de ") and ra["linhas"][0] == "Lavanderia" and not ra["botao"], f"{w} px › Relatório: as Rotinas atrasadas por cômodo, sem o botão ({ra})")
             check(all(v.startswith("g-frase ") and len(v) > 20 for v in gr["frases"].values()), f"{w} px › Relatório: cada gráfico com a frase ({gr['frases']})")
             check(gr["quadrados"] == 29 and gr["sobra"] <= 0, f"{w} px › Relatório: o calendário das doses, um quadrado por dia fechado, cabe no cartão ({gr['quadrados']}, {gr['sobra']})")
             await pg.locator("cronologia-app").locator("#cr-doses").screenshot(path=f"{SP}/shots/crrel-{w}-{tema}-doses.png")
@@ -128,8 +144,19 @@ async def main():
             gg = await pg.evaluate(GRAF, "cg")
             check(gg["ids"][:5] == ["cg-filtros", "cg-resumo", "cg-quem", "cg-doses", "cg-mensal"] and not gg["contas"], f"{w} px › Gráficos: os mesmos do Relatório, logo depois do Resumo ({gg['ids']})")
             check("esquecida" in gg["frases"]["doses"] and "ruim" in gg["frases"]["doses"], f"{w} px › Gráficos: as doses sem marcação são notícia ruim ({gg['frases']['doses'][:90]})")
-            for k in ("quem", "doses", "mensal"):
+            for k in ("quem", "doses", "mensal", "atrasadas"):
                 await pg.locator("cronologia-app").locator(f"#cg-{k}").screenshot(path=f"{SP}/shots/crgraf-{w}-{tema}-{k}.png")
+            ga = await pg.evaluate(ATRASADAS, "cg")
+            check(ga and ga["frase"].startswith("g-frase ruim Lavanderia: 1 de ") and ga["frase"].endswith("Comece por lá, no Agora.") and ga["linhas"][0] == "Lavanderia" and ga["linhas"][-1] == "Sem cômodo",
+                  f"{w} px › Gráficos: as Rotinas atrasadas por cômodo dizem por onde começar ({ga})")
+            check(ga["botao"] == "Ver no Agora" and ga["alt"] == 50 and ga["larg"] <= 2, f"{w} px › Gráficos: o Ver no Agora, de 50 px, na largura do cartão ({ga})")
+            # o Ver no Agora leva ao cartão Rotina da casa, com a manutenção vencida
+            await a.evaluate("(el) => el.shadowRoot.querySelector('#cg-atrasadas .g-acao').click()")
+            await pg.wait_for_function("() => { const el = document.querySelector('cronologia-app'); return el._view().name === 'now' && !!el.shadowRoot.querySelector('#casa'); }", timeout=8000)
+            await pg.wait_for_timeout(1200)
+            casa = await pg.evaluate("""() => { const c = document.querySelector('cronologia-app').shadowRoot.querySelector('#casa'), b = c.getBoundingClientRect();
+              return {topo: Math.round(b.top), fundo: Math.round(b.bottom), texto: c.textContent.includes("Lavar a caixa d'água")}; }""")
+            check(casa["texto"] and casa["topo"] < h * 0.6 and casa["fundo"] > 0, f"{w} px › Ver no Agora: o cartão Rotina da casa à vista, com a manutenção vencida ({casa})")
             check(not errs, f"{w} px: no page errors {errs}")
             await pg.close()
         await b.close()
