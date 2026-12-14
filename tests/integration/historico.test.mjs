@@ -38,7 +38,9 @@ describe("1.194.0: o histórico dos gráficos", () => {
     assert.deepEqual(Object.values(ontem.pes), [{ r: 1, m: 0 }]);
     assert.ok(Object.values(h.dias).some((d) => d["calendar.remedios"] && d["calendar.remedios"].d.p > 0), "as doses sem marcação: esquecidas");
     assert.ok(Object.keys(h.meses).includes(day(-1).slice(0, 7)));
-    assert.match(stack.logs(), /Histórico dos gráficos: de .* fechado/);
+    // o servidor grava o arquivo e só depois escreve a linha, que chega pela saída dele um instante mais tarde: espera
+    // por ela (antes, conferida logo depois do arquivo, às vezes ainda não tinha chegado)
+    await waitFor(() => /Histórico dos gráficos: de .* fechado/.test(stack.logs()), { what: "a linha do histórico fechado no log" });
   });
 
   it("o relatório e o PDF com quem faz o quê, as doses e o mês; sem os que só contavam", async () => {

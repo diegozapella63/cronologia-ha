@@ -4341,7 +4341,8 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
               <select class="select" aria-label="IA para conversar" @change=${(e) => this._chooseAi(e.target.value)}>
                 <option value="" ?selected=${!sel}>Padrão do Home Assistant</option>
                 ${ents.map((e) => html`<option value=${e.id} ?selected=${e.id === sel}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
-                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${aiLabel(sel)} (não encontrada)</option>` : nothing}
+                ${/* a escolhida que saiu (do Home Assistant ou do CorrerIA): só o nome, que cabe na caixa no celular; o porquê vai no alto do cartão */ ""}
+                ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${aiLabel(sel)}</option>` : nothing}
               </select>
             </label>
             <label class="field" style="margin:14px 0 0">
@@ -4349,7 +4350,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
               <select class="select" aria-label="IA para ler fotos e PDFs" @change=${(e) => this._chooseAi(e.target.value, "ai_photos")}>
                 <option value="" ?selected=${!selPhotos}>Igual à de conversar</option>
                 ${ents.filter((e) => e.images || e.id === selPhotos).map((e) => html`<option value=${e.id} ?selected=${e.id === selPhotos}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
-                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${aiLabel(selPhotos)} (não encontrada)</option>` : nothing}
+                ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${aiLabel(selPhotos)}</option>` : nothing}
               </select>
             </label>`
         : nothing}

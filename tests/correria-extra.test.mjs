@@ -1,7 +1,7 @@
 // lib/correria.js (o mesmo no ResolvIA, na CronologIA e na MemorIA; este teste também é igual nos três): o que cada app
 // põe a mais no share/<app>/correria.json (o extra: a tela e os novos do «Adicionar pelo CorrerIA») e o endereço da tela
 // no navegador, que vem do cabeçalho X-Ingress-Path do ingress e fica no /data/tela.txt (600).
-import { describe, it } from "node:test";
+import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -12,7 +12,16 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = ["resolvia", "cronologia", "memoria"].find((a) => fs.existsSync(path.join(RAIZ, a, "rootfs", "app", "lib", "correria.js")));
 const { Correria, lembrarTela, telaGuardada, TELA_RE, ROTA } = await import(pathToFileURL(path.join(RAIZ, APP, "rootfs", "app", "lib", "correria.js")).href);
 
-const pasta = () => fs.mkdtempSync(path.join(os.tmpdir(), "correria-extra-"));
+// as pastas temporárias saem no fim, também quando um teste falha (nada fica na pasta Temp)
+const pastas = [];
+const pasta = () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "correria-extra-"));
+  pastas.push(d);
+  return d;
+};
+after(() => {
+  for (const d of pastas) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 });
+});
 const modo = (f) => fs.statSync(f).mode & 0o777;
 const winSemModo = process.platform === "win32"; // o Windows não guarda o 600
 function registro() {

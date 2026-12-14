@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { tmpDir } from "../helpers.mjs";
 
 const P = "calendar.pessoal";
 
@@ -282,7 +283,7 @@ describe("outside dev: only the Supervisor's ingress talks to the app; a share f
   let stack;
   let base;
   before(async () => {
-    base = fs.mkdtempSync(path.join(os.tmpdir(), "cronologia-it-share-"));
+    base = tmpDir("cronologia-it-share-");
     fs.writeFileSync(path.join(base, "arquivo"), "não é uma pasta");
     stack = await startStack({ env: { CRONOLOGIA_DEV: "", SHARE_DIR: path.join(base, "arquivo") } });
   });

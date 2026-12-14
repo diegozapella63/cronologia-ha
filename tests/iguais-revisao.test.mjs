@@ -7,10 +7,11 @@ import os from "node:os";
 import path from "node:path";
 import { makeZip, readZip } from "../cronologia/rootfs/app/lib/zip.js";
 import * as M from "../cronologia/rootfs/app/lib/memoria-ia.js";
+import { tmpDir } from "./helpers.mjs";
 
 /** O começo do diretório central (a 1ª entrada) de um zip. */
 const central = (buf) => buf.readUInt32LE(buf.length - 22 + 16);
-const novo = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mem-ia-")), "familia", "memoria_ia.json");
+const novo = () => path.join(tmpDir("mem-ia-"), "familia", "memoria_ia.json");
 
 test("revisão: zip bomb: o que diz um tamanho pequeno e abre muito mais é recusado, sem abrir tudo na memória", () => {
   // 50 MB de zeros cabem em ~50 KB comprimidos; o cabeçalho diz 100 bytes (passa do limite do total declarado)

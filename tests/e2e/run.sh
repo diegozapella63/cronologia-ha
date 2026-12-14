@@ -18,6 +18,8 @@ export E2E_RESOLVIA="${E2E_RESOLVIA:-$PARENT/resolvia-ha}"
 export E2E_GERENCIA="${E2E_GERENCIA:-$PARENT/gerencia-ha}"
 export E2E_INVENTARIA="${E2E_INVENTARIA:-$PARENT/inventario-ha}"
 export E2E_APPS="${E2E_APPS:-cronologia}"
+# Sem E2E_TMP, uma pasta nova (mktemp -d) que sai no fim quando tudo passa; com falha, fica (as capturas e as saídas)
+proprio=""; [ -n "${E2E_TMP:-}" ] || proprio=1
 export E2E_TMP="${E2E_TMP:-$(mktemp -d)}"
 export TZ="${TZ:-America/Sao_Paulo}"
 export BRASILAPI_URL="${BRASILAPI_URL:-http://127.0.0.1:9/api}"  # os feriados: sem a BrasilAPI de verdade, a conta do lib/feriados.js
@@ -63,5 +65,10 @@ for t in "${names[@]}"; do
 done
 cleanup
 echo
+if [ $fail -eq 0 ]; then
+  echo "$pass ok, $fail com falha, $skip pulados"
+  if [ -n "$proprio" ]; then rm -rf "$E2E_TMP"; else echo "capturas e saídas em $E2E_TMP"; fi
+  exit 0
+fi
 echo "$pass ok, $fail com falha, $skip pulados · capturas e saídas em $E2E_TMP"
-[ $fail -eq 0 ] || { echo "Falharam: ${bad[*]}"; exit 1; }
+echo "Falharam: ${bad[*]}"; exit 1

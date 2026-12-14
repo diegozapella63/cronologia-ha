@@ -162,8 +162,11 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
       else p.kill(p === stack.app ? "SIGTERM" : "SIGKILL");
     }
     await Promise.race([Promise.all([stack.app && stack.app.exited, fake.exited]), new Promise((r) => setTimeout(r, 3000))]);
-    for (const p of [stack.app, fake]) if (p && p.exitCode == null) p.kill("SIGKILL");
-    fs.rmSync(base, { recursive: true, force: true });
+    const vivos = [stack.app, fake].filter((p) => p && p.exitCode == null && p.signalCode == null);
+    for (const p of vivos) p.kill("SIGKILL");
+    // a pasta sai também no Windows, onde os arquivos só soltam depois que o processo sai de vez
+    if (vivos.length) await Promise.race([Promise.all(vivos.map((p) => p.exited)), new Promise((r) => setTimeout(r, 3000).unref())]);
+    fs.rmSync(base, { recursive: true, force: true, maxRetries: 10 });
   };
   stack.logs = () => [...fake.lines.map((l) => `[ha] ${l}`), ...(stack.app ? stack.app.lines.map((l) => `[app] ${l}`) : [])].join("\n");
   try {

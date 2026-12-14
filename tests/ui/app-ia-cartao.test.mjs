@@ -57,8 +57,10 @@ describe("the card IA", () => {
     app._ai = { ready: true, images: false, using: { name: "Ollama" }, entities: [] };
     let r = t(app._renderAiPanel());
     assert.match(r, /Só lê mensagens Usando Ollama\./);
-    assert.match(r, /ai_task\.sumiu \(não encontrada\)/);
-    assert.match(r, /ai_task\.foi \(não encontrada\)/);
+    // 1.196.1: a escolhida que saiu fica na caixa só pelo nome (cabe no celular); o porquê vai no alto do cartão
+    assert.match(r, /ai_task\.sumiu/);
+    assert.match(r, /ai_task\.foi/);
+    assert.doesNotMatch(r, /não encontrada/);
     assert.match(r, /Como configurar/);
     await app._saveAppPrefs({ ai_entity: null, ai_photos: null });
     app._ai = { ready: false, reason: "Nenhuma tarefa de IA." };

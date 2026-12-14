@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Arquivos, tipoDoArquivo, hashDe, nomeLimpo, notebookEstado, deixarNoNotebook, slugDe, MAX_BYTES, MAX_POR_ITEM, ROTULOS } from "../cronologia/rootfs/app/lib/arquivos.js";
+import { tmpDir } from "./helpers.mjs";
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(20)]);
@@ -18,7 +19,7 @@ const DIA = 86400000;
 let dir;
 let arq;
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "cronologia-anexos-"));
+  dir = tmpDir("cronologia-anexos-");
   arq = new Arquivos({ dir: path.join(dir, "anexos") });
 });
 

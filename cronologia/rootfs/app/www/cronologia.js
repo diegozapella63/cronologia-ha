@@ -15010,7 +15010,8 @@ ${o}`:e.join(`
               <select class="select" aria-label="IA para conversar" @change=${h=>this._chooseAi(h.target.value)}>
                 <option value="" ?selected=${!i}>Padrão do Home Assistant</option>
                 ${o.map(h=>l`<option value=${h.id} ?selected=${h.id===i}>${h.name}${h.available?"":" (indispon\xEDvel)"}</option>`)}
-                ${i&&!o.some(h=>h.id===i)?l`<option value=${i} selected>${qs(i)} (não encontrada)</option>`:u}
+                ${""}
+                ${i&&!o.some(h=>h.id===i)?l`<option value=${i} selected>${qs(i)}</option>`:u}
               </select>
             </label>
             <label class="field" style="margin:14px 0 0">
@@ -15018,7 +15019,7 @@ ${o}`:e.join(`
               <select class="select" aria-label="IA para ler fotos e PDFs" @change=${h=>this._chooseAi(h.target.value,"ai_photos")}>
                 <option value="" ?selected=${!r}>Igual à de conversar</option>
                 ${o.filter(h=>h.images||h.id===r).map(h=>l`<option value=${h.id} ?selected=${h.id===r}>${h.name}${h.available?"":" (indispon\xEDvel)"}</option>`)}
-                ${r&&!o.some(h=>h.id===r)?l`<option value=${r} selected>${qs(r)} (não encontrada)</option>`:u}
+                ${r&&!o.some(h=>h.id===r)?l`<option value=${r} selected>${qs(r)}</option>`:u}
               </select>
             </label>`:u}
       ${a.ready&&a.images?u:l`<div class="steps-box">

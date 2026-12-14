@@ -82,16 +82,23 @@ function lerParaGravar(arquivo) {
   return lista.map((x) => ({ ...x }));
 }
 
-const ESPERA_MS = 3000; // quanto esperar a vez de gravar
+const ESPERA_MS = 3000; // quanto esperar pela mesma trava (o outro app parado no meio da gravação)
 const VELHA_MS = 10000; // uma trava mais velha que isto ficou de um app que caiu
+const LIMITE_MS = 30000; // e a espera toda, com vários apps gravando em fila
+// A trava ocupada: existe (EEXIST) ou, no Windows, a que outro app acabou de tirar ainda está saindo (EPERM, EACCES, EBUSY)
+const OCUPADA = new Set(["EEXIST", "EPERM", "EACCES", "EBUSY"]);
 const dorme = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** A vez de gravar entre os apps: uma pasta ao lado do arquivo (criar a pasta é um passo só, também entre os apps que
  *  dividem a pasta share). Sem ela, dois apps gravando no mesmo instante liam a mesma lista e um apagava a frase do outro.
- *  Se a vez não vem (a pasta share não deixa criar, ou outro app demora), grava assim mesmo: melhor que não guardar. */
+ *  Se a vez não vem (a pasta share não deixa criar, ou outro app demora), grava assim mesmo: melhor que não guardar.
+ *  A espera de ESPERA_MS conta para a mesma trava: com vários apps gravando em fila, cada um põe e tira a sua, e quem espera
+ *  recomeça a conta a cada trava nova (antes, passava dos 3 s na fila, gravava sem a vez e uma frase se perdia). */
 function naVez(arquivo, fn) {
   const trava = `${arquivo}.trava`;
-  const fim = Date.now() + ESPERA_MS;
+  const limite = Date.now() + LIMITE_MS;
+  let fim = Date.now() + ESPERA_MS;
+  let vista = "";
   let tenho = false;
   for (;;) {
     try {
@@ -100,11 +107,17 @@ function naVez(arquivo, fn) {
       tenho = true;
       break;
     } catch (e) {
-      if (!e || e.code !== "EEXIST") break;
+      if (!e || !OCUPADA.has(e.code)) break;
       try {
-        if (Date.now() - fs.statSync(trava).mtimeMs > VELHA_MS) {
+        const st = fs.statSync(trava);
+        if (Date.now() - st.mtimeMs > VELHA_MS) {
           fs.rmdirSync(trava);
           continue;
+        }
+        const esta = `${st.ino}:${st.mtimeMs}`; // outra trava: o app de antes gravou e soltou, e outro pegou a vez
+        if (esta !== vista) {
+          vista = esta;
+          fim = Math.min(Date.now() + ESPERA_MS, limite);
         }
       } catch {
         /* sumiu agora, ou o caminho não é uma pasta: tenta de novo, até o prazo */

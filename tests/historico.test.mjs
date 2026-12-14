@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { Historico, resumoDosDias, graficosDoHistorico, indicadores, diaDaChave, somaDias, DIAS_GUARDA, MESES_GUARDA } from "../cronologia/rootfs/app/lib/historico.js";
 import { cronologiaReportData, cronologiaReportPdf, fraseDosPontos } from "../cronologia/rootfs/app/lib/relatorio.js";
+import { tmpDir } from "./helpers.mjs";
 
 const HOJE = "2026-12-13";
 const rotina = (uid, start, extra = {}) => ({ uid, summary: "Regar as plantas", start, end: start, description: "#rotina\nQuem faz: Ana", ...extra });
@@ -16,7 +17,7 @@ const remedio = (uid, start) => ({ uid, summary: "Cálcio", start, end: start, d
 
 let dir;
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "cronologia-historico-"));
+  dir = tmpDir("cronologia-historico-");
 });
 
 describe("o dia fechado", () => {

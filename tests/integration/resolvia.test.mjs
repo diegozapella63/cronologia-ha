@@ -158,22 +158,22 @@ describe("Levar para o ResolvIA", () => {
     const tasks = await waitFor(async () => {
       const m = await marked();
       return m.length === 4 && m;
-    }, { what: "4 maintenance tasks in the list", timeout: 10000 });
+    }, { what: "4 maintenance tasks in the list", timeout: 40000 }); // a máquina carregada: a bateria inteira ao mesmo tempo
     const filtro = tasks.find((t) => t.summary === "Trocar o filtro de água");
     assert.equal(filtro.due, day(5));
     assert.match(filtro.description, /Manutenção do CronologIA · \+30 pontos \[cr:[0-9a-f]{8}\]$/);
-    const ix = await h.wait((x) => x.mirror && x.mirror.count === 4, "the mirror status");
+    const ix = await h.wait((x) => x.mirror && x.mirror.count === 4, "the mirror status", 40000);
     assert.equal(ix.mirror.problem, null);
     assert.equal(ix.todos.items.some((i) => /\[cr:/.test(i.description)), false);
     const share = await waitFor(() => {
       const j = JSON.parse(fs.readFileSync(path.join(stack.dirs.share, "cronologia", "integracao.json"), "utf8"));
       return j.espelho[LIST] && Object.keys(j.espelho[LIST]).length === 4 && j;
-    }, { what: "the espelho in the integration file" });
+    }, { what: "the espelho in the integration file", timeout: 40000 });
     const esp = share.espelho[LIST][filtro.uid];
     assert.deepEqual({ pontos: esp.pontos, tipo: esp.tipo }, { pontos: 30, tipo: "manutencao" });
     assert.match(esp.cal, /^calendar\./, "1.183.0: the calendar and the event of the maintenance, for the Editar of here");
     assert.ok(esp.ev && typeof esp.ev === "string");
-    const links = await waitFor(() => fired("resolvia_comodo").find((e) => e.tarefa === "Trocar o filtro de água"), { what: "the maintenance's room sent" });
+    const links = await waitFor(() => fired("resolvia_comodo").find((e) => e.tarefa === "Trocar o filtro de água"), { what: "the maintenance's room sent", timeout: 40000 });
     assert.deepEqual(links, { entity_id: LIST, tarefa: "Trocar o filtro de água", origem: "CronologIA", comodo: null, equipamento: null });
   });
   it("concluded in the ResolvIA (who comes in cronologia_pontos): done here, points to her, back with the next date", async () => {

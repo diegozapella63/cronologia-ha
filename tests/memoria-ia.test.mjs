@@ -1,6 +1,6 @@
 // A Memória da IA: uma memória só, da casa, compartilhada por todos os apps da família (share/familia/memoria_ia.json).
 // lib/memoria-ia.js lê, guarda e apaga as frases; a IA daqui as recebe logo depois da guarda, com ou sem o CorrerIA.
-import { describe, it } from "node:test";
+import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,7 +9,16 @@ import { spawn } from "node:child_process";
 import { SO_MATERIAL, soMaterial, comLembrancas } from "../cronologia/rootfs/app/lib/ai.js";
 import * as M from "../cronologia/rootfs/app/lib/memoria-ia.js";
 
-const novo = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mem-ia-")), "familia", "memoria_ia.json");
+// cada teste num arquivo novo, numa pasta temporária que sai no fim (nada fica na pasta Temp)
+const pastas = [];
+const novo = () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "mem-ia-"));
+  pastas.push(d);
+  return path.join(d, "familia", "memoria_ia.json");
+};
+after(() => {
+  for (const d of pastas) fs.rmSync(d, { recursive: true, force: true });
+});
 
 describe("Memória da IA: o arquivo da casa", () => {
   it("guarda, lê, não repete e apaga; o arquivo é só do dono", () => {
@@ -91,6 +100,18 @@ describe("Memória da IA: a vez de gravar entre os apps", () => {
     assert.equal(M.lembrar("depois da trava velha", "CronologIA", "", arq).length, 2);
     assert.equal(fs.existsSync(trava), false);
     assert.equal(M.esquecer(M.ler(arq, Date.now(), true)[0].id, arq).length, 1);
+  });
+
+  it("a trava nova de outro app que não sai: espera a vez uns 3 s e grava assim mesmo, sem tirar a trava dele", () => {
+    const arq = novo();
+    M.lembrar("a primeira frase", "CronologIA", "", arq);
+    const trava = `${arq}.trava`;
+    fs.mkdirSync(trava);
+    const antes = Date.now();
+    assert.equal(M.lembrar("depois da espera", "CronologIA", "", arq).length, 2);
+    const levou = Date.now() - antes;
+    assert.ok(levou >= 2900 && levou < 10000, `esperou ${levou} ms`);
+    assert.equal(fs.existsSync(trava), true, "a trava do outro app fica");
   });
 });
 

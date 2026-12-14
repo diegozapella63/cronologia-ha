@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.196.1
+
+- Em **Mais › Configurações › Integrações › IA**, a IA escolhida que saiu (do Home Assistant ou do CorrerIA) aparece na caixa só pelo nome, que agora cabe inteiro no celular; o porquê continua no alto do cartão.
+- A **Memória da IA** não perde mais uma frase quando vários apps da casa gravam nela ao mesmo tempo.
+
 ## 1.196.0
 
 - Em **Mais › Configurações › Integrações › IA**, as caixas **Para conversar** e **Para ler fotos e PDFs** ganham **Claude (pelo CorrerIA)** e **Gemini (pelo CorrerIA)**, ao lado das IAs do Home Assistant, quando o **CorrerIA** está ligado aqui e tem a chave deles. A chave fica só no CorrerIA.

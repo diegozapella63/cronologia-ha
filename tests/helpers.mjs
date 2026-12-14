@@ -38,7 +38,23 @@ export function makeLog() {
   };
 }
 
-export const tmpDir = (prefix = "cronologia-test-") => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+/** A fresh temp directory, removed when the test process exits (also after a failed test: nothing is left in the Temp
+ *  folder; on Windows a file a server just closed can stay busy for a moment, hence the retries). */
+const made = [];
+export function tmpDir(prefix = "cronologia-test-") {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  made.push(dir);
+  return dir;
+}
+process.on("exit", () => {
+  for (const d of made) {
+    try {
+      fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 });
+    } catch {
+      /* best effort */
+    }
+  }
+});
 
 /** Waits for pending promise callbacks (not timers). */
 export const flushPromises = async (n = 5) => {

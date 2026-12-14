@@ -60,13 +60,13 @@ after(async () => {
 });
 const stored = () => JSON.parse(fs.readFileSync(path.join(stack.dirs.data, "cronologia.json"), "utf8"));
 /** The data file once it shows `pred` (the server writes it 400 ms after a change). */
-const storedWhen = (pred, what = "the data file") =>
+const storedWhen = (pred, what = "the data file", timeout = 8000) =>
   waitFor(
     () => {
       const s = stored();
       return pred(s) && s;
     },
-    { what },
+    { what, timeout },
   );
 const notes = async (pred) => (await stack.notifications()).filter(pred);
 
@@ -126,10 +126,12 @@ describe("the placar: a period that ended closes when the server starts", () => 
   });
   it("the week starting on Sunday (Mais › Opções) moves the weekly close to Sunday", async () => {
     await c.call("cronologia/prefs/set_app", { prefs: { score: { enabled: true, participants: ["Davi", "Aurora"], period: "semana" }, week_start: 0 } });
-    const ix = await h.wait((x) => x.score.period === "semana" && new Date(`${x.score.current.start}T12:00:00`).getDay() === 0, "the week from Sunday");
+    // a máquina carregada (a bateria inteira, vários servidores ao mesmo tempo): o índice novo e a gravação podem passar dos
+    // 8 s de costume, como o fechamento do período acima
+    const ix = await h.wait((x) => x.score.period === "semana" && new Date(`${x.score.current.start}T12:00:00`).getDay() === 0, "the week from Sunday", 40000);
     assert.equal(ix.score.current.end, shift(ix.score.current.start, 7));
     assert.equal(ix.score.history.length, 1, "still no period closed");
-    await storedWhen((s) => s.score.current.start === ix.score.current.start, "the period saved");
+    await storedWhen((s) => s.score.current.start === ix.score.current.start, "the period saved", 40000);
   });
 });
 

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { tmpDir } from "../helpers.mjs";
 
 const TELA = "/api/hassio_ingress/Ana_Beto-123abc";
 const TODOS = ["evento", "tarefa", "remedio", "conta", "rotina", "manutencao"];
@@ -127,7 +128,7 @@ describe("1.151.0: after a restart, the tela kept in /data goes in the correria.
   });
 
   it("the tela.txt of before, without opening the screen again; the ResolvIA off from the start: no Tarefa", async () => {
-    dados = fs.mkdtempSync(path.join(os.tmpdir(), "cronologia-novos-"));
+    dados = tmpDir("cronologia-novos-");
     fs.writeFileSync(path.join(dados, "tela.txt"), `${TELA}\n`);
     fs.writeFileSync(path.join(dados, "cronologia.json"), JSON.stringify({ app: { correria_on: true, resolvia_on: false, gerencia_on: false } }));
     stack = await startStack({ env: { DATA_DIR: dados } });

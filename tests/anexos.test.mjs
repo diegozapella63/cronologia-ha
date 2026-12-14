@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { cleanFiles, writeAttachments, filesNote, fileNames, withFiles, MAX_FILES } from "../cronologia/rootfs/app/lib/anexos.js";
+import { tmpDir } from "./helpers.mjs";
 
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
 const PDF = Buffer.from("%PDF-1.4 x").toString("base64");
@@ -33,7 +34,7 @@ describe("cleanFiles", () => {
 
 describe("writeAttachments", () => {
   it("writes each file for the AI (media-source) and done() removes them", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "anexos-"));
+    const dir = tmpDir("anexos-");
     const sub = path.join(dir, "app", "ia-temp");
     const { attachments, done } = writeAttachments(sub, "app/ia-temp", cleanFiles([{ data: JPG, mime: "image/jpeg" }, { data: JPG, mime: "image/webp" }]));
     assert.equal(attachments.length, 2);
@@ -45,7 +46,7 @@ describe("writeAttachments", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   it("a folder that can't be written: nothing is left behind", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "anexos-"));
+    const dir = tmpDir("anexos-");
     const file = path.join(dir, "um-arquivo");
     fs.writeFileSync(file, "x");
     assert.throws(() => writeAttachments(path.join(file, "dentro"), "x", cleanFiles([{ data: JPG, mime: "image/jpeg" }])));
