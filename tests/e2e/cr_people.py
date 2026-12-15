@@ -48,7 +48,7 @@ async def main():
         # de cadastro e nao direto na tela principal"): com gente na lista, o + do alto abre a janela Nova pessoa ou pet
         check(await av.locator(".btn.nova", has_text="Adicionar pessoa ou pet").count() == 0, "Pessoas e férias: no Adicionar pessoa ou pet at the end")
         addb = a.locator("nav .tab.fab") if await a.locator("nav .tab.fab").is_visible() else a.locator(".top-acts .btn.nova")
-        check(await a.locator("nav .tab.fab").get_attribute("aria-label") == "Nova pessoa ou pet", "the + says Nova pessoa ou pet")
+        check(await a.locator("nav .tab.fab").get_attribute("aria-label") == "Adicionar: nova pessoa ou pet" and await a.locator("nav .tab.fab").get_attribute("title") == "Nova pessoa ou pet", "the + says Adicionar: nova pessoa ou pet (1.197.4), with the thing in the title")
         await addb.click(); await pg.wait_for_timeout(400)
         box = sheet
         check("Nova pessoa ou pet" in await box.locator(".sheet-head").inner_text(), "the + opens the window Nova pessoa ou pet")

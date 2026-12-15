@@ -2592,9 +2592,17 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     return this._openForm({ date: view.name === "calendar" ? this._cursor : null });
   }
 
-  /** O nome do + da barra de baixo (o aria-label), pelo que o _addHere cria na tela. */
+  /** O que o _addHere cria na tela (o title do Adicionar do alto e do + da barra). */
   _addNome(view) {
     return this._naRotinas(view) ? "Nova rotina" : this._naPessoas(view) ? "Nova pessoa ou pet" : this._naDemeritos(view) ? "Novo demérito" : "Adicionar";
+  }
+
+  /** 1.197.4 (o dono: «na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve
+   *  sempre se chamar Adicionar»): o nome do botão (o aria-label) começa sempre por Adicionar, como o botaoAdicionar do
+   *  CorrerIA: «Adicionar: nova rotina» quando cria uma coisa só; o formulário com os tipos, só «Adicionar». */
+  _addRotulo(view) {
+    const n = this._addNome(view);
+    return n === "Adicionar" ? n : `Adicionar: ${n.toLowerCase()}`;
   }
 
   /** 1.179.0 (o dono, com o print do Novo demérito no fim da lista: "tirar o novo demérito daqui, ele deve ir lá para o
@@ -2619,7 +2627,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     return html`<nav>
       <div class="tabs">
         ${tab("now", "", "Agora", "clock-3")} ${tab("calendar", "/calendario", "Calendário", "calendar-days")}
-        <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._addNome(view)}>
+        <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._addRotulo(view)} title=${this._addNome(view)}>
           <span class="pill">${icon("plus")}</span>
         </button>
         ${tab(...this._fourthTab())} ${tab("more", "/mais", "Mais", "ellipsis")}
@@ -2775,7 +2783,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       ${'' /* 1.139.0 (o dono: "se eu clico em adicionar dentro da lista de compras ele deve já sugerir por padrão… vale para
          todos os apps"): o do alto sabe onde está, como o + da barra (_addHere): o dia do Calendário, a rotina nas Rotinas */}
       ${this._fullTopBtn()}
-      <button class="btn nova sm" @click=${() => (onCal ? this._openForm({ date: this._cursor }) : this._addHere(this._view()))}>${icon("plus")}Adicionar</button>
+      <button class="btn nova sm" aria-label=${this._addRotulo(this._view())} title=${this._addNome(this._view())} @click=${() => (onCal ? this._openForm({ date: this._cursor }) : this._addHere(this._view()))}>${icon("plus")}Adicionar</button>
     </div>`;
   }
 

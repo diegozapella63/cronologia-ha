@@ -49,6 +49,41 @@ async def fechar(A, a):
         if await descartar.count(): await descartar.first.click()
         else: await a.locator(".scrim").first.click(position={"x": 5, "y": 5})
         await A.wait_for_timeout(350)
+# 1.197.4 (o dono: «em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita»; e
+# «em telas grandes aqui deixar os botões em 2 linhas»): a linha do anexo pela largura da lista. De 720 px, numa linha só,
+# os botões na direita; de 480 a 719, os botões embaixo do nome, dois por linha e da mesma largura; abaixo de 480, embaixo
+# do nome, como era. As capturas vão também para o E2E_PRINTS (o _revisao/prints), quando ele vem.
+PRINTS = os.environ.get("E2E_PRINTS", "")
+GEO = """() => { const app = document.querySelector('cronologia-app'); const ul = app.shadowRoot.querySelector('.sheet .anx-lista');
+  const li = ul && ul.querySelector(':scope > li.anx'); if (!li) return null;
+  const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return {x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height}; };
+  const acts = li.querySelector(':scope > .anx-acts'); const cs = getComputedStyle(li);
+  return { lista: ul.getBoundingClientRect().width, txt: r(li.querySelector(':scope > .anx-txt')), acts: r(acts),
+    bts: [...acts.children].map((e) => ({ ...r(e), ic: e.classList.contains('icon-btn') })),
+    dentro: li.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth),
+    quebra: [...acts.querySelectorAll('span')].some((s) => s.getClientRects().length > 1) }; }"""
+async def linha_anexo(A, a, larg, faixa, nome_print, confirma=False):
+    g = await A.evaluate(GEO)
+    if not g: return check(False, f"{larg}: a linha do anexo")
+    bts, L = g["bts"], g["lista"]
+    tops = sorted({round(b["y"] + b["h"] / 2) for b in bts})  # o meio de cada botão: o Apagar redondo é mais alto que os outros
+    tag = f"{larg}{', a pergunta do Apagar' if confirma else ''}: a lista com {L:.0f} px"
+    check({"uma": L >= 720, "duas": 480 <= L < 720, "estreita": L < 480}[faixa], f"{tag}: na faixa {faixa}")
+    if L >= 720:
+        check(len(tops) == 1 and g["acts"]["y"] < g["txt"]["b"] and g["acts"]["b"] > g["txt"]["y"] and abs(g["acts"]["r"] - g["dentro"]) <= 2,
+              f"{tag}: os botões na linha do nome, alinhados na direita ({tops}, {g['acts']['r']:.0f}/{g['dentro']:.0f})")
+    elif L >= 480:
+        lab = [b for b in bts if not b["ic"]]
+        col2 = [b["x"] for i, b in enumerate(bts) if i % 2 == 1]
+        check(len(tops) == (len(bts) + 1) // 2 and g["acts"]["y"] >= g["txt"]["b"] - 1 and max(b["w"] for b in lab) - min(b["w"] for b in lab) <= 2
+              and max(col2) - min(col2) <= 2 and abs(bts[0]["w"] - (g["acts"]["w"] - 6) / 2) <= 2 and not g["quebra"],
+              f"{tag}: embaixo do nome, dois por linha, da mesma largura ({tops}, {[round(b['w']) for b in bts]})")
+    else:
+        check(g["acts"]["y"] >= g["txt"]["b"] - 1, f"{tag}: os botões embaixo do nome, como era ({g['acts']['y']:.0f}/{g['txt']['b']:.0f})")
+    if confirma:
+        check(g["txt"]["h"] <= (28 if L >= 480 else 50), f"{tag}: «Apagar …? Não volta.» numa linha de texto, não uma palavra embaixo da outra ({g['txt']['h']:.0f})")
+    await a.locator(".sheet .anexos").screenshot(path=f"{SP}/shots/{nome_print}")
+    if PRINTS: await a.locator(".sheet .anexos").screenshot(path=f"{PRINTS}/{nome_print}")
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -102,9 +137,11 @@ async def main():
         fs = sorted(os.listdir(entrada)) if os.path.isdir(entrada) else []
         meta = json.load(open(f"{entrada}/{[f for f in fs if f.endswith('.json')][0]}")) if fs else {}
         check(len(fs) == 2 and meta.get("app") == "cronologia" and meta.get("titulo") == "Conta de luz · boleto teste.pdf", f"a pasta de entrada: o PDF e o .json ({fs}, {meta})")
+        await linha_anexo(A, a, "390 px", "estreita", "cronologia-anexos-390.png")
         # Apagar: pergunta antes
         await a.locator(".sheet .anx-apagar").first.click()
         check("Não volta" in await a.locator(".sheet .anx.confirma").inner_text(), "Apagar pergunta antes")
+        await linha_anexo(A, a, "390 px", "estreita", "cronologia-anexos-390-apagar.png", confirma=True)
         await a.locator(".sheet .anx.confirma button", has_text="Apagar").click()
         async def apagado():
             return await a.locator(".sheet .anx").count() == 0 and not any(i["tipo"] == "conta" for i in indice().values())
@@ -128,11 +165,31 @@ async def main():
         await a.locator(".sheet .anx-sug").wait_for(timeout=8000)
         sug = " ".join((await a.locator(".sheet .anx-sug").inner_text()).split())
         check("Garantia até" in sug and "SN4821377" not in sug and "356938035643809" not in sug and "série" not in sug.lower(), f"a manutenção: a garantia, sem o número de série nem o IMEI ({sug[:160]})")
-        # só os botões do arquivo (as sugestões, embaixo dele, têm os delas)
-        tops = await a.locator(".sheet .anx-lista > li.anx:first-child > .anx-acts > .btn").evaluate_all("(bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top))")
-        check(len(set(tops)) == 1, f"1280 px: os botões do anexo numa linha ({tops})")
         await sem_sobra(A, "1280 px, a manutenção")
         await A.screenshot(path=f"{SP}/shots/cranx-1280-manutencao.png")
+        # a janela do item, mesmo numa tela grande, tem uns 600 px de lista: os botões em duas linhas de dois (o dono, com o
+        # print dela: «em telas grandes aqui deixar os botões em 2 linhas»)
+        await a.locator(".sheet .anx-sug button", has_text="Agora não").click(); await A.wait_for_timeout(300)
+        await linha_anexo(A, a, "1280 px, a janela do item", "duas", "cronologia-anexos-1280-janela.png")
+        await a.locator(".sheet .anx-apagar").first.click(); await A.wait_for_timeout(300)
+        await linha_anexo(A, a, "1280 px, a janela do item", "duas", "cronologia-anexos-1280-janela-apagar.png", confirma=True)
+        await a.locator(".sheet .anx.confirma button", has_text="Cancelar").click(); await A.wait_for_timeout(300)
+        # o Editar (a janela larga, pelo Usar de uma sugestão): a lista com 720 px ou mais, numa linha só, os botões na direita
+        await a.locator(".sheet .anx button", has_text="Ler com a IA").first.click()
+        await a.locator(".sheet .anx-sug").wait_for(timeout=8000)
+        await a.locator(".sheet .anx-sug-l", has_text="A cada").locator("input").check()
+        await a.locator(".sheet .anx-sug button", has_text="Usar").click(); await A.wait_for_timeout(800)
+        await linha_anexo(A, a, "1280 px, o Editar", "uma", "cronologia-anexos-1280.png")
+        await a.locator(".sheet .anx-apagar").first.click(); await A.wait_for_timeout(300)
+        await linha_anexo(A, a, "1280 px, o Editar", "uma", "cronologia-anexos-1280-apagar.png", confirma=True)
+        await a.locator(".sheet .anx.confirma button", has_text="Cancelar").click(); await A.wait_for_timeout(300)
+        # numa linha de uns 560 px (a janela em 600 px): os botões em duas linhas de dois
+        await A.set_viewport_size({"width": 600, "height": 900}); await A.wait_for_timeout(700)
+        await linha_anexo(A, a, "600 px", "duas", "cronologia-anexos-560.png")
+        await a.locator(".sheet .anx-apagar").first.click(); await A.wait_for_timeout(300)
+        await linha_anexo(A, a, "600 px", "duas", "cronologia-anexos-560-apagar.png", confirma=True)
+        await a.locator(".sheet .anx.confirma button", has_text="Cancelar").click(); await A.wait_for_timeout(300)
+        await sem_sobra(A, "600 px, a manutenção")
         check(not errs, f"no page errors {errs}")
         await b.close()
 try:

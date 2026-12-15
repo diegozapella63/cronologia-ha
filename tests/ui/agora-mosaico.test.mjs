@@ -392,6 +392,20 @@ describe("1.155.0: o Placar nas Opções e Mais › Recompensas", () => {
     assert.equal(app._addNome({ name: "more", tab: "avisos" }), "Nova pessoa ou pet");
     assert.equal(app._addNome({ name: "more", tab: "rotinas" }), "Nova rotina");
     assert.equal(app._addNome({ name: "now" }), "Adicionar");
+    // 1.197.4 (o dono: «na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve
+    // sempre se chamar Adicionar»): na tela, sempre Adicionar; o nome do botão começa por ele, e o title diz o que cria
+    assert.equal(app._addRotulo(tela), "Adicionar: novo demérito");
+    assert.equal(app._addRotulo({ name: "more", tab: "rotinas" }), "Adicionar: nova rotina");
+    assert.equal(app._addRotulo({ name: "now" }), "Adicionar");
+    const ver = app._view;
+    for (const [tl, rot] of [[tela, "Adicionar: novo demérito"], [{ name: "more", tab: "avisos" }, "Adicionar: nova pessoa ou pet"], [{ name: "routines" }, "Adicionar: nova rotina"], [{ name: "now" }, "Adicionar"], [{ name: "calendar" }, "Adicionar"]]) {
+      app._view = () => tl;
+      const topo = render(app._renderTopActs()).html;
+      const bt = topo.match(/<button class="btn nova sm"[^>]*>[\s\S]*?<\/button>/)[0];
+      assert.equal(bt.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(), "Adicionar", JSON.stringify(tl));
+      assert.match(bt, new RegExp(`aria-label="${rot}"`));
+    }
+    app._view = ver;
     assert.match(h, /aria-label="Procurar nos deméritos e no que vale pontos"/);
     // a mais pontos primeiro; o repetido uma vez; o sem pontos fora
     // 1.179.0 (o dono: "colocar a data da próxima execução prevista da rotina"): o quando de cada uma depois de quem

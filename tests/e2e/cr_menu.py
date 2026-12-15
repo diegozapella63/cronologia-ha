@@ -163,9 +163,14 @@ async def main():
                     pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
                     await pg.goto(URL); await pg.wait_for_timeout(1300)
                     a = pg.locator("cronologia-app")
-                    wide = []
-                    for path in screens:
+                    wide, nomes = [], {}
+                    # 1.197.4 (o dono: «na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo
+                    # renomeado, deve sempre se chamar Adicionar»): no computador, as telas de baixo também
+                    for path in (["/", "/calendario", "/rotinas"] if w == 1280 else []) + screens:
                         await pg.evaluate(f"() => document.querySelector('cronologia-app')._go({path!r})"); await pg.wait_for_timeout(450)
+                        if w == 1280:
+                            bt = a.locator(".top-acts .btn.nova")
+                            nomes[path] = [(await bt.inner_text()).strip(), await bt.get_attribute("aria-label")] if await bt.count() == 1 else None
                         m = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').renderRoot; const main = r.querySelector('main');
                             const tabs = r.querySelector('.more-tabs');
                             return { doc: document.documentElement.scrollWidth, win: innerWidth, main: main.scrollWidth, mainW: main.clientWidth, tabs: tabs ? tabs.scrollWidth - tabs.clientWidth : 0 }; }""")
@@ -173,6 +178,9 @@ async def main():
                         if path in ("/mais", "/config", "/mais/avisos"):
                             await pg.screenshot(path=f"{SP}/shots/crmenu-{w}-{scheme}-{path.strip('/').replace('/', '-')}.png")
                     check(not wide, f"{w} px {scheme}: nothing wider than the screen, the tabs fit {wide}")
+                    if w == 1280:
+                        check(len(nomes) > 10 and all(n and n[0] == "Adicionar" and n[1].startswith("Adicionar") for n in nomes.values()),
+                              f"1280 px {scheme}: o botão do alto sempre Adicionar, em toda tela ({nomes})")
                     check(not errs, f"{w} px {scheme}: no page errors {errs}")
                     await ctx.close()
             await b.close()

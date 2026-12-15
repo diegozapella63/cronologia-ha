@@ -13517,7 +13517,7 @@ ${o}`:e.join(`
           <button class="btn danger sm" @click=${()=>this._anxApagar(e)}>${Fe("trash")}<span>Apagar</span></button>
         </div></li>`;let n=[Wl(t.tipo,e.rotulo),rh(e.mime),Yl(e.tamanho),_t(String(e.em||"").slice(0,10))].filter(Boolean).join(" \xB7 "),c=nh(e.notebook);return l`<li class="anx">
         <span class="anx-ic">${Fe(e.mime==="application/pdf"?"file-text":"images")}</span>
-        <div class="anx-txt"><b class="anx-nome">${e.nome}</b><span class="anx-meta">${n}</span>${c?l`<span class="anx-nb">${Fe("notebook-pen","sm")}${c}</span>`:u}</div>
+        <div class="anx-txt"><b class="anx-nome" title=${e.nome}>${e.nome}</b><span class="anx-meta">${n}</span>${c?l`<span class="anx-nb">${Fe("notebook-pen","sm")}${c}</span>`:u}</div>
         <div class="anx-acts">
           <a class="btn outline sm" href=${this.api.anexoUrl(e)} download=${e.nome}>${Fe("download")}<span>Baixar</span></a>
           ${o?l`<button class="btn outline sm" ?disabled=${!!a.lendo} @click=${()=>this._anxLer(e,t,r)}>${Fe("sparkles")}<span>${a.lendo===e.id?"Lendo\u2026":"Ler com a IA"}</span></button>`:u}
@@ -13600,6 +13600,47 @@ ${o}`:e.join(`
     min-height: 34px;
     padding: 4px 10px;
     font-size: 0.88em;
+  }
+  /* a pergunta do Apagar numa linha de texto só («Apagar boleto.pdf? Não volta.»), não uma palavra embaixo da outra */
+  .anx.confirma > .anx-txt {
+    display: block;
+  }
+  /* 1.197.4 (o dono: «em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita»; e,
+     com o print de uma linha estreita numa tela grande: «em telas grandes aqui deixar os botões em 2 linhas»): pela
+     largura da lista, não da tela (a mesma linha fica na ficha e nas janelas). De 720 px: uma linha só, o nome (cortado,
+     com o tipo embaixo) e os botões na direita; de 480 a 719: os botões embaixo do nome, dois por linha e da mesma
+     largura (um que não cabe na metade vai sozinho na linha; o último, sozinho, fica na metade); abaixo de 480, como era */
+  .anx-lista {
+    container: anexos / inline-size;
+  }
+  @container anexos (min-width: 480px) and (max-width: 719.98px) {
+    .anx > .anx-acts:has(> :nth-child(2)) {
+      flex: 1 1 100%;
+    }
+    .anx > .anx-acts:has(> :nth-child(2)) > * {
+      flex: 0 0 calc(50% - 3.5px);
+      min-width: max-content;
+      white-space: nowrap;
+    }
+    .anx > .anx-acts > .icon-btn {
+      flex: none;
+      min-width: 0;
+    }
+  }
+  @container anexos (min-width: 720px) {
+    .anx > .anx-txt {
+      flex: 1 1 0;
+    }
+    .anx-nome {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .anx > .anx-acts {
+      flex: none;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
   }
   .anx-sug {
     flex: 1 1 100%;
@@ -14657,10 +14698,10 @@ ${o}`:e.join(`
       </div>
     `}_renderFileInputs(){return l`<input id="cr-photos" class="sr" type="file" accept="image/*,application/pdf" ?multiple=${!this._isHaAndroid()} tabindex="-1" aria-hidden="true" @change=${e=>this._onFiles(e)} @cancel=${()=>this._sobraSai()} />
       <input id="cr-scan" class="sr" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" @change=${e=>this._onFiles(e)} @cancel=${()=>this._sobraSai()} />
-      <input id="cr-ics" class="sr" type="file" accept=".ics,text/calendar" tabindex="-1" aria-hidden="true" @change=${e=>this._onIcsFile(e)} />`}_novoAbre(e){if(e==="evento")this._openForm({});else if(e==="tarefa"){if(!this._todoLists().length)return!1;this._openTodoForm()}else if(vc.has(e))this._openKindForm({kind:e});else return!1;return!0}_editarAbre({cal:e,uid:t}){let a=e&&t?(this._ix().catalog||[]).find(o=>o.cal===e&&o.uid===t):null;return!a||!this._canEdit(a.cal)?!1:(this._openForm({ev:this._eventOfItem(a)}),!0)}_novoPede(e){this._novoQuer=e,this.requestUpdate()}_novoDados(){return this._ready&&!!(this._home||!(this.api&&this.api.subscribeHome))}_novoPasso(){if(this._novoQuer&&this._novoDados()){let t=this._novoQuer;this._novoQuer="",this._novoAbre(t)}let e=this._janela;if(!(!e||this._janelaFase)){if(e.tipo==="editar")return this._novoDados()?(this._janelaFase="aberta",this._editarAbre(e)?void this.updateComplete.then(()=>this._janelaFase==="aberta"&&this._tellJanela("pronto")):this._janelaFim("fechou",{erro:"evento"})):void 0;if(!vc.has(e.tipo))return this._janelaFim("fechou",{erro:"tipo"});if(this._novoDados()){if(this._janelaFase="aberta",!this._novoAbre(e.tipo))return this._janelaFim("fechou",{erro:"tipo"});this.updateComplete.then(()=>this._janelaFase==="aberta"&&this._tellJanela("pronto"))}}}_tellJanela(e,t={}){if(window.parent!==window)try{window.parent.postMessage({novo:e,tipo:this._janela.tipo,...t},location.origin)}catch{}}_janelaAdicionou(e){if(!this._janela)return;let t=String(e||"").trim().slice(0,80);this._tellJanela("adicionado",t?{nome:t}:{})}_janelaFim(e,t={}){this._janelaFase!=="fim"&&(this._janelaFase="fim",this._tellJanela(e,t))}_janelaFecha(){let e=this._form||{},t=!!(this._janelaSalvo||e.saving===!0),a=String(e.title||"").trim().slice(0,80);return this._janelaSalvo=!1,this._parentSheet=null,this._passo=!1,this._sobra=!1,this._sair=!1,this._sheet=null,this._form=null,this._janelaFim(t?"salvo":"fechou",t&&a?{nome:a}:{}),Promise.resolve()}_janelaOrdem(e){if(!(window.parent===window||e.source!==window.parent||e.origin!==location.origin)&&!(!e.data||typeof e.data!="object"||e.data.novo!=="fechar")){if(this._janelaFase!=="aberta"||!this._sheet)return this._janelaFim("fechou");if(this._cam)return this._closeCamera();if(this._sair)return this._sairDescartar();this._fechar()}}_addHere(e){return this._naRotinas(e)?this._openKindForm({kind:"rotina"}):this._naPessoas(e)?this._openPessoa():this._naDemeritos(e)?this._openDemeritForm():this._openForm({date:e.name==="calendar"?this._cursor:null})}_addNome(e){return this._naRotinas(e)?"Nova rotina":this._naPessoas(e)?"Nova pessoa ou pet":this._naDemeritos(e)?"Novo dem\xE9rito":"Adicionar"}_naDemeritos(e){return e.name==="more"&&e.tab==="recompensas"}_naPessoas(e){return e.name==="more"&&e.tab==="avisos"}_naRotinas(e){return e.name==="routines"||e.name==="more"&&e.tab==="rotinas"}_renderNav(e){let t=o=>e.name===o,a=(o,i,r,n)=>l`<button class="tab ${t(o)?"on":""}" @click=${()=>this._goTab(i)} aria-label=${r}>${C(n)}<span>${r}</span></button>`;return l`<nav>
+      <input id="cr-ics" class="sr" type="file" accept=".ics,text/calendar" tabindex="-1" aria-hidden="true" @change=${e=>this._onIcsFile(e)} />`}_novoAbre(e){if(e==="evento")this._openForm({});else if(e==="tarefa"){if(!this._todoLists().length)return!1;this._openTodoForm()}else if(vc.has(e))this._openKindForm({kind:e});else return!1;return!0}_editarAbre({cal:e,uid:t}){let a=e&&t?(this._ix().catalog||[]).find(o=>o.cal===e&&o.uid===t):null;return!a||!this._canEdit(a.cal)?!1:(this._openForm({ev:this._eventOfItem(a)}),!0)}_novoPede(e){this._novoQuer=e,this.requestUpdate()}_novoDados(){return this._ready&&!!(this._home||!(this.api&&this.api.subscribeHome))}_novoPasso(){if(this._novoQuer&&this._novoDados()){let t=this._novoQuer;this._novoQuer="",this._novoAbre(t)}let e=this._janela;if(!(!e||this._janelaFase)){if(e.tipo==="editar")return this._novoDados()?(this._janelaFase="aberta",this._editarAbre(e)?void this.updateComplete.then(()=>this._janelaFase==="aberta"&&this._tellJanela("pronto")):this._janelaFim("fechou",{erro:"evento"})):void 0;if(!vc.has(e.tipo))return this._janelaFim("fechou",{erro:"tipo"});if(this._novoDados()){if(this._janelaFase="aberta",!this._novoAbre(e.tipo))return this._janelaFim("fechou",{erro:"tipo"});this.updateComplete.then(()=>this._janelaFase==="aberta"&&this._tellJanela("pronto"))}}}_tellJanela(e,t={}){if(window.parent!==window)try{window.parent.postMessage({novo:e,tipo:this._janela.tipo,...t},location.origin)}catch{}}_janelaAdicionou(e){if(!this._janela)return;let t=String(e||"").trim().slice(0,80);this._tellJanela("adicionado",t?{nome:t}:{})}_janelaFim(e,t={}){this._janelaFase!=="fim"&&(this._janelaFase="fim",this._tellJanela(e,t))}_janelaFecha(){let e=this._form||{},t=!!(this._janelaSalvo||e.saving===!0),a=String(e.title||"").trim().slice(0,80);return this._janelaSalvo=!1,this._parentSheet=null,this._passo=!1,this._sobra=!1,this._sair=!1,this._sheet=null,this._form=null,this._janelaFim(t?"salvo":"fechou",t&&a?{nome:a}:{}),Promise.resolve()}_janelaOrdem(e){if(!(window.parent===window||e.source!==window.parent||e.origin!==location.origin)&&!(!e.data||typeof e.data!="object"||e.data.novo!=="fechar")){if(this._janelaFase!=="aberta"||!this._sheet)return this._janelaFim("fechou");if(this._cam)return this._closeCamera();if(this._sair)return this._sairDescartar();this._fechar()}}_addHere(e){return this._naRotinas(e)?this._openKindForm({kind:"rotina"}):this._naPessoas(e)?this._openPessoa():this._naDemeritos(e)?this._openDemeritForm():this._openForm({date:e.name==="calendar"?this._cursor:null})}_addNome(e){return this._naRotinas(e)?"Nova rotina":this._naPessoas(e)?"Nova pessoa ou pet":this._naDemeritos(e)?"Novo dem\xE9rito":"Adicionar"}_addRotulo(e){let t=this._addNome(e);return t==="Adicionar"?t:`Adicionar: ${t.toLowerCase()}`}_naDemeritos(e){return e.name==="more"&&e.tab==="recompensas"}_naPessoas(e){return e.name==="more"&&e.tab==="avisos"}_naRotinas(e){return e.name==="routines"||e.name==="more"&&e.tab==="rotinas"}_renderNav(e){let t=o=>e.name===o,a=(o,i,r,n)=>l`<button class="tab ${t(o)?"on":""}" @click=${()=>this._goTab(i)} aria-label=${r}>${C(n)}<span>${r}</span></button>`;return l`<nav>
       <div class="tabs">
         ${a("now","","Agora","clock-3")} ${a("calendar","/calendario","Calend\xE1rio","calendar-days")}
-        <button class="tab fab" @click=${()=>this._addHere(e)} aria-label=${this._addNome(e)}>
+        <button class="tab fab" @click=${()=>this._addHere(e)} aria-label=${this._addRotulo(e)} title=${this._addNome(e)}>
           <span class="pill">${C("plus")}</span>
         </button>
         ${a(...this._fourthTab())} ${a("more","/mais","Mais","ellipsis")}
@@ -14702,7 +14743,7 @@ ${o}`:e.join(`
       ${this._renderChatBtn()}${this._renderMicBtn()}
       ${""}
       ${this._fullTopBtn()}
-      <button class="btn nova sm" @click=${()=>e?this._openForm({date:this._cursor}):this._addHere(this._view())}>${C("plus")}Adicionar</button>
+      <button class="btn nova sm" aria-label=${this._addRotulo(this._view())} title=${this._addNome(this._view())} @click=${()=>e?this._openForm({date:this._cursor}):this._addHere(this._view())}>${C("plus")}Adicionar</button>
     </div>`}_fullTopBtn(){return this._view().name!=="now"||!this._cals().length||!this._wide||this._embed||this._fullOn()?u:l`<button class="mic-top full-top" @click=${()=>this._setFull(!0)} aria-label="Tela cheia" title="Tela cheia">${C("maximize")}<span class="top-lbl">Tela cheia</span></button>`}_fullOn(){return!!this._full&&(!!this._wide||!!this._embed)&&this._shownView().name==="now"}_renderAddPainel(e){return l`<button class="full-btn add" @click=${a=>{let o=a.currentTarget.getBoundingClientRect();e("adicionar",{x:Math.round(o.left),y:Math.round(o.top),w:Math.round(o.width),h:Math.round(o.height)})}} aria-haspopup="true" aria-label="Adicionar" title="Adicionar">${C("plus")}<span class="top-lbl">Adicionar</span></button>`}_withFullBtn(e){if(this._view().name!=="now"||!this._cals().length||!this._wide&&!this._embed)return e;let t=this._fullOn();if(this._embed){let o=(h,p)=>this._tellParent(h,p),i=this._conv||{},r=It?l`<button class="full-btn conv ${i.aberta?"on":""} ${i.novidade?"novo":""}" aria-pressed=${i.aberta?"true":"false"} @click=${()=>o("conversa")} aria-label="Conversar" title="Conversar">${C("message-circle")}<span class="top-lbl">Conversar</span></button>
             <button class="full-btn" @click=${()=>o("sair")} aria-label="Sair da tela cheia" title="Sair da tela cheia">${C("minimize")}<span class="top-lbl">Sair da tela cheia</span></button>${i.adicionar?this._renderAddPainel(o):u}`:u,n=It&&t&&i.pedir?this._renderPedir():u,c=t?this._renderMemoBtn(!!(It&&(i.aberta||i.youtube_aberto)),()=>o(i.youtube_aberto?"youtube":"conversa")):u,d=It&&t&&i.youtube?l`<button class="full-btn yt-btn ${i.youtube_aberto?"on":""}" aria-pressed=${i.youtube_aberto?"true":"false"} @click=${()=>o("youtube")} aria-label="YouTube" title="YouTube">${C("youtube")}<span class="top-lbl">YouTube</span></button>`:u;return l`<div class="title-row">${e}${t?this._fullClock():u}${t?this._pnBuscaCampo():u}${n}${c}${d}${r}</div>`}if(!t)return e;let a="Sair da tela cheia";return l`<div class="title-row">${e}${t?this._fullClock():u}${t?this._pnBuscaCampo():u}${t?this._renderMemoBtn():u}<button class="full-btn" @click=${()=>this._setFull(!t)} aria-label=${a} title=${a}>${C(t?"minimize":"maximize")}${t?l`<span class="top-lbl">${a}</span>`:u}</button></div>`}_renderPedir(){let e=this._pedido,t=!!(e&&e.enviando),a=i=>{i=String(i||"").trim().slice(0,300),!(!i||t)&&(this._tellParent("pedir",{texto:i}),this._setPedido({enviando:!0,texto:i}))},o=e&&(e.enviando||e.resposta||e.erro)?l`<div class="pn-resp ${e.erro?"erro":""}" role="status" aria-live="polite">
           <p class="pn-resp-t">${e.enviando?"Pensando\u2026":e.erro||e.resposta}</p>

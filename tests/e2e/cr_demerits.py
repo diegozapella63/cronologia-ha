@@ -91,7 +91,7 @@ async def main():
         # new one from the form; 1.179.0 (o dono: "tirar o novo demérito daqui, ele deve ir lá para o botão do topo de
         # adicionar que já existe"): with demerits on the list, the + of the bar opens it, and no Novo demérito at the end
         check(await cfg.locator(".btn", has_text="Novo demérito").count() == 0, "no Novo demérito at the end with demerits on the list")
-        check(await a.locator("nav .tab.fab").get_attribute("aria-label") == "Novo demérito", "the + says Novo demérito")
+        check(await a.locator("nav .tab.fab").get_attribute("aria-label") == "Adicionar: novo demérito" and await a.locator("nav .tab.fab").get_attribute("title") == "Novo demérito", "the + says Adicionar: novo demérito (1.197.4), with Novo demérito in the title")
         await a.locator("nav .tab.fab").click(); await A.wait_for_timeout(300)
         check("Novo demérito" in await a.locator(".sheet .sheet-head").inner_text(), "the + opens the window Novo demérito")
         # 1.77.0: O que foi shows all of the text (a box that grows, and the corner makes it bigger)

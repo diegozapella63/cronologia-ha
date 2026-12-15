@@ -275,7 +275,7 @@ export const AnexosMixin = (Base) =>
       const nb = notebookTexto(a.notebook);
       return html`<li class="anx">
         <span class="anx-ic">${icon(a.mime === "application/pdf" ? "file-text" : "images")}</span>
-        <div class="anx-txt"><b class="anx-nome">${a.nome}</b><span class="anx-meta">${meta}</span>${nb ? html`<span class="anx-nb">${icon("notebook-pen", "sm")}${nb}</span>` : nothing}</div>
+        <div class="anx-txt"><b class="anx-nome" title=${a.nome}>${a.nome}</b><span class="anx-meta">${meta}</span>${nb ? html`<span class="anx-nb">${icon("notebook-pen", "sm")}${nb}</span>` : nothing}</div>
         <div class="anx-acts">
           <a class="btn outline sm" href=${this.api.anexoUrl(a)} download=${a.nome}>${icon("download")}<span>Baixar</span></a>
           ${ia ? html`<button class="btn outline sm" ?disabled=${!!s.lendo} @click=${() => this._anxLer(a, ctx, f)}>${icon("sparkles")}<span>${s.lendo === a.id ? "Lendo…" : "Ler com a IA"}</span></button>` : nothing}
@@ -484,6 +484,47 @@ export const anexosStyles = css`
     min-height: 34px;
     padding: 4px 10px;
     font-size: 0.88em;
+  }
+  /* a pergunta do Apagar numa linha de texto só («Apagar boleto.pdf? Não volta.»), não uma palavra embaixo da outra */
+  .anx.confirma > .anx-txt {
+    display: block;
+  }
+  /* 1.197.4 (o dono: «em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita»; e,
+     com o print de uma linha estreita numa tela grande: «em telas grandes aqui deixar os botões em 2 linhas»): pela
+     largura da lista, não da tela (a mesma linha fica na ficha e nas janelas). De 720 px: uma linha só, o nome (cortado,
+     com o tipo embaixo) e os botões na direita; de 480 a 719: os botões embaixo do nome, dois por linha e da mesma
+     largura (um que não cabe na metade vai sozinho na linha; o último, sozinho, fica na metade); abaixo de 480, como era */
+  .anx-lista {
+    container: anexos / inline-size;
+  }
+  @container anexos (min-width: 480px) and (max-width: 719.98px) {
+    .anx > .anx-acts:has(> :nth-child(2)) {
+      flex: 1 1 100%;
+    }
+    .anx > .anx-acts:has(> :nth-child(2)) > * {
+      flex: 0 0 calc(50% - 3.5px);
+      min-width: max-content;
+      white-space: nowrap;
+    }
+    .anx > .anx-acts > .icon-btn {
+      flex: none;
+      min-width: 0;
+    }
+  }
+  @container anexos (min-width: 720px) {
+    .anx > .anx-txt {
+      flex: 1 1 0;
+    }
+    .anx-nome {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .anx > .anx-acts {
+      flex: none;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
   }
   .anx-sug {
     flex: 1 1 100%;

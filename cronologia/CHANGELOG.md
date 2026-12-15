@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.197.4
+
+- **Anexos** numa janela larga (720 px ou mais): cada arquivo numa linha só, com o nome e o tipo na esquerda e os botões **Baixar**, **Ler com a IA**, **Mandar ao Gemini Notebook** e **Apagar** na direita (o dono: «em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita»). De 480 a 719 px, os botões ficam embaixo do nome, dois por linha e do mesmo tamanho (o dono: «em telas grandes aqui deixar os botões em 2 linhas»). No celular, como antes. A pergunta **Apagar …? Não volta.** fica numa linha só.
+- O botão **Adicionar** do alto se chama sempre **Adicionar**, em todas as telas. O leitor de tela diz o que ele cria em cada uma, como «Adicionar: nova rotina» (o dono: «na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre se chamar Adicionar»).
+
 ## 1.197.3
 
 - **Textos mais curtos** nas Configurações: **Falar**, **Memória da IA**, **Uso da IA**, **Sensores no Home Assistant**, **CorrerIA**, **Versões anteriores** e **Começar do zero** dizem só o que serve, e uma vez só.
