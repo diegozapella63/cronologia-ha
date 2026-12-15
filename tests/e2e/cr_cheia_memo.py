@@ -267,16 +267,22 @@ async def main():
         check(await ytb.get_attribute("aria-pressed") == "true" and await a.locator("#lugar-conversa").count() == 1 and (await A.evaluate("window.__lugar"))["w"] > 0, "aberto lá: o botão marcado e o lugar da Conversa para ele")
         cy = await a.evaluate(CORES_YT)
         check(cy["yt"] == cy["cheio"], f"1.197.3: aberto, o YouTube cheio na cor do app, como as Anotações e o Conversar abertos ({cy})")
-        if memo_box:
-            # 1.197.3 (o dono: «quando nenhum esta pinado, o youtube deve seguir o mesmo padrao de clicar em anotacoes ou conversar,
-            # ele mostra somente o youtube no lado direito»): a folha aberta pelo Anotações, e o YouTube abrindo lá: só o YouTube
-            await A.evaluate("postMessage({conversa: {aberta: false, youtube: true, youtube_aberto: false}}, location.origin)"); await A.wait_for_timeout(400)
-            await a.locator(".brand-head .full-btn", has_text="Anotações").click(); await A.wait_for_timeout(400)
-            antes_yt = await a.locator(".full-memo").count()
-            await A.evaluate("postMessage({conversa: {aberta: false, youtube: true, youtube_aberto: true}}, location.origin)"); await A.wait_for_timeout(400)
-            check(antes_yt == 1 and await a.locator(".full-memo").count() == 0 and await a.locator(".pn-junto").count() == 0 and await a.locator("#lugar-conversa").count() == 1,
-                  f"1.197.3: nada fixado, o YouTube abrindo tira a folha: só o YouTube à direita ({antes_yt})")
-            await A.screenshot(path=f"{SP}/shots/crmemo-youtube-sem-folha.png")
+        # 1.197.3 (o dono: «quando nenhum esta pinado, o youtube deve seguir o mesmo padrao de clicar em anotacoes ou conversar,
+        # ele mostra somente o youtube no lado direito»; depois, com o print: «quando a anotação tava aberta e cliquei em
+        # youtube, deveria ter aberto o youtube na beirada inteira da direita, igual acontece quando clico em conversa»): a
+        # folha aberta pelo botão Anotações (sem fixar), e o YouTube abrindo lá: a folha fecha, sem o .pn-junto, e o lugar do
+        # YouTube é a beirada inteira da direita, o mesmo da Conversa aberta (o lug de cima)
+        await A.evaluate("postMessage({conversa: {aberta: false, youtube: true, youtube_aberto: false}}, location.origin)"); await A.wait_for_timeout(400)
+        await a.locator(".brand-head .full-btn", has_text="Anotações").click(); await A.wait_for_timeout(500)
+        memo_on = "on" in (await a.locator(".brand-head .full-btn.memo-btn").get_attribute("class")).split()
+        antes_yt = await a.locator(".full-memo").count()
+        check(antes_yt == 1 and memo_on and not await A.evaluate("localStorage.getItem('cronologia-memo-fixa')"), f"1.197.3: a folha aberta pelo botão Anotações, sem fixar ({antes_yt}, {memo_on})")
+        await A.evaluate("postMessage({conversa: {aberta: false, youtube: true, youtube_aberto: true}}, location.origin)"); await A.wait_for_timeout(500)
+        lug_yt, slot_yt = await A.evaluate("window.__lugar"), await a.locator("#lugar-conversa").bounding_box()
+        check(await a.locator(".full-memo").count() == 0 and await a.locator(".pn-junto").count() == 0 and slot_yt is not None,
+              f"1.197.3: nada fixado, o YouTube abrindo tira a folha: sem a folha e sem o .pn-junto ({antes_yt})")
+        check(lug_yt and all(abs(lug_yt[k] - lug[k]) <= 2 for k in ("x", "y", "w", "h")), f"1.197.3: o YouTube na beirada inteira da direita, como a Conversa ({lug_yt} × {lug})")
+        await A.screenshot(path=f"{SP}/shots/crmemo-youtube-sem-folha.png")
         await A.evaluate("postMessage({conversa: {aberta: false, youtube: false}}, location.origin)"); await A.wait_for_timeout(400)
         check(await a.locator(".brand-head .full-btn", has_text="YouTube").count() == 0 and await a.locator("#lugar-conversa").count() == 0, "o YouTube desligado lá: sem o botão")
         # 1.121.0: o Quadro de sensores do CorrerIA 1.47.0: um cartão embaixo, na coluna da esquerda, com a lista que ele manda
