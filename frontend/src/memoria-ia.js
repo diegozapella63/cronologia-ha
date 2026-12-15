@@ -11,7 +11,7 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.star || "")}</svg>`;
 
 export const MEMORIA_IA_RELER_MS = 30000;
-export const MEMORIA_IA_LEAD = "Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.";
+export const MEMORIA_IA_LEAD = "O que você escreve aqui a IA lembra em toda conversa, em todos os apps.";
 
 /** "02/11/2026 09:30 · ResolvIA · Ana" de uma frase {em, app, quem}. */
 export function memoriaIaDe(x) {

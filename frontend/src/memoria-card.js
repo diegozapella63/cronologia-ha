@@ -182,9 +182,13 @@ export const MemoriaMixin = (Base) =>
      * 1.150.0: the CorrerIA told whether its Conversa is open: it opening takes the sheet away (they share the place).
      * 1.184.0 (o dono: "se eu fixar o conversar e o anotacoes, deve ficar um embaixo do outro"): the sheet fixed stays,
      * under the Conversa (the .pn-junto of the painel.js).
+     * 1.197.3 (o dono: «quando nenhum esta pinado, o youtube deve seguir o mesmo padrao de clicar em anotacoes ou conversar,
+     * ele mostra somente o youtube no lado direito, quando pina é que muda a regra»): the YouTube of the CorrerIA opening
+     * (youtube_aberto) takes the sheet away too, the same as the Conversa; the sheet fixed stays, under it.
      */
     _memoConversa(antes, agora) {
-      if (agora && agora.aberta && !(antes && antes.aberta) && this._memoForce && !this._memoFixa()) this._memoAbrir(false);
+      const abriu = (k) => !!(agora && agora[k]) && !(antes && antes[k]);
+      if ((abriu("aberta") || abriu("youtube_aberto")) && this._memoForce && !this._memoFixa()) this._memoAbrir(false);
       else if (this._memoForce && (antes && antes.recolher_ms) !== (agora && agora.recolher_ms)) this._memoArmar();
     }
 

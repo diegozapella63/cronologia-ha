@@ -16,7 +16,7 @@ export const MENU = [
   ["avisos", "/mais/avisos", "Pessoas e férias", "users", "Pessoas, pets e os dias fora."],
   ["graficos", "/graficos", "Gráficos", "chart-column", "Agenda, dias da semana, remédios, rotinas e pontos."],
   ["relatorio", "/relatorio", "Relatório", "clipboard-list", "Resumo do período com opção de baixar em PDF."],
-  ["config", "/config", "Configurações", "sliders-horizontal", "Integrações, dados, aparência e opções."],
+  ["config", "/config", "Configurações", "sliders-horizontal", "Integrações, dados e backup, aparência e opções."],
   ["sobre", "/mais/sobre", "Sobre", "info", "CorrerIA Code, os apps e o GitHub."],
 ];
 

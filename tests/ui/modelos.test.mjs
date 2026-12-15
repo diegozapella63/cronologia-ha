@@ -1278,10 +1278,10 @@ describe("Mais › Avisos", () => {
     assert.equal(text(off._renderAlertsPanel("aviso")), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio.");
     assert.equal(text(off._renderAlertsPanel()), "Pessoas e pets As pessoas do Home Assistant aparecem aqui. Adicionar pessoa ou pet");
     const none = new App({ home: { people: [DAVI] }, me: "Davi", cals: [] });
-    assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Testar no meu celular$/);
+    assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Testar no meu celular Nenhum celular ligado a você no Home Assistant\.$/);
     const t = text(none._renderAlertsPanel());
     assert.match(t, /^Pessoas e pets D Davi Pessoa do Home Assistant, sem celular Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\.$/);
-    assert.match(render(none._renderAlertsPanel("aviso")).html, /aviso-test" disabled title="Sem celular ligado a você no Home Assistant"/);
+    assert.match(render(none._renderAlertsPanel("aviso")).html, /aviso-test" disabled [\s\S]*class="field-hint test-why"[\s\S]*Nenhum celular ligado a você no Home Assistant\./);
     assert.match(render(Object.assign(new App(), { _me: undefined, _writable: undefined, _score: undefined })._renderAlertsPanel("aviso")).html, /aviso-test" disabled /);
     assert.match(text(new App({ home: { people: undefined } })._renderAlertsPanel()), /As pessoas do Home Assistant aparecem aqui\./);
   });
@@ -1383,16 +1383,16 @@ describe("Mais › Configurações › Integrações: the GerencIA and the Corre
   });
 
   it("the CorrerIA: off, on with no use yet, and who used it last and when", () => {
-    const used = (em, cliente = "Claude") => text(new App({ app: { correria_on: true }, home: { correria: { ultimo: { cliente, em } } } })._renderCorreriaPanel()).split("agenda. ")[1];
+    const used = (em, cliente = "Claude") => text(new App({ app: { correria_on: true }, home: { correria: { ultimo: { cliente, em } } } })._renderCorreriaPanel()).split("com MCP. ")[1];
     assert.equal(used(at(2026, 11, 17, 21, 5).toISOString()), "Claude usou ontem às 21:05.");
     assert.equal(used(at(2026, 11, 18, 9).toISOString(), "WhatsApp"), "WhatsApp usou hoje às 09:00.");
     assert.equal(used(at(2026, 11, 2, 7, 30).toISOString(), "Gemini"), "Gemini usou em 2 nov às 07:30.");
     assert.equal(used("quando?"), "Nenhum uso ainda Conecte no app CorrerIA.");
     const on = new App({ app: { correria_on: true } });
-    assert.equal(text(on._renderCorreriaPanel()), "CorrerIA O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP. Usar com o CorrerIA Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda. Nenhum uso ainda Conecte no app CorrerIA.");
+    assert.equal(text(on._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP. Nenhum uso ainda Conecte no app CorrerIA.");
     fire(on._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: false } });
     const off = new App({ home: { correria: { ultimo: { cliente: "Claude", em: at(2026, 11, 17, 21).toISOString() } } } });
-    assert.equal(text(off._renderCorreriaPanel()), "CorrerIA O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP. Usar com o CorrerIA Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda.");
+    assert.equal(text(off._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP.");
     fire(off._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: true } });
     assert.deepEqual([on.prefs, off.prefs], [[{ correria_on: null }], [{ correria_on: true }]]);
     const noClock = Object.assign(new App({ app: { correria_on: true }, home: { correria: { ultimo: { cliente: "Claude", em: at(2026, 11, 18, 9).toISOString() } } } }), { _now: 0 });

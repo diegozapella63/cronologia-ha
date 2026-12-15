@@ -1367,7 +1367,8 @@ export const RewardsMixin = (Base) =>
         ${to.length && without.length
             ? html`<span class="field-hint">${icon("info")}<span>Sem celular para ${list(without)}: ligue o celular à pessoa no Home Assistant.</span></span>`
             : nothing}
-        <button class="btn outline remind-test" ?disabled=${!mine} title=${mine ? "" : "Sem celular ligado a você no Home Assistant"} @click=${() => this._testScoreReminder()}>${icon("send")}Testar no meu celular</button>
+        <button class="btn outline remind-test" ?disabled=${!mine} @click=${() => this._testScoreReminder()}>${icon("send")}Testar no meu celular</button>
+        ${/* o porquê na tela, embaixo do botão (a skill textos, regra 6) */ ""}${mine ? nothing : html`<p class="field-hint test-why">${icon("info")}<span>Nenhum celular ligado a você no Home Assistant.</span></p>`}
       </div>`;
     }
 

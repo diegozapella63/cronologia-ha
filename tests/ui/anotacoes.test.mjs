@@ -187,6 +187,20 @@ describe("1.150.0: Anotações dentro do CorrerIA", () => {
     assert.equal(app._memoForce, false, "solta: sai");
   });
 
+  it("1.197.3 (o dono: «quando nenhum esta pinado, o youtube deve seguir o mesmo padrao de clicar em anotacoes ou conversar»): o YouTube abrindo tira a folha; fixada, ela fica embaixo", () => {
+    const app = new App();
+    app._memoAbrir(true);
+    app._memoConversa({ aberta: false, youtube_aberto: false, recolher_ms: 60000 }, { aberta: false, youtube_aberto: true, recolher_ms: 60000 });
+    assert.equal(app._memoForce, false, "nada fixado: só o YouTube à direita");
+    app._memoAbrir(true);
+    app._memoConversa({ aberta: false, youtube_aberto: true, recolher_ms: 60000 }, { aberta: false, youtube_aberto: true, recolher_ms: 60000 });
+    assert.equal(app._memoForce, true, "o YouTube que já estava aberto não tira a folha aberta depois");
+    app._memoFixar(true);
+    app._memoConversa({ aberta: false, youtube_aberto: false, recolher_ms: 60000 }, { aberta: false, youtube_aberto: true, recolher_ms: 60000 });
+    assert.equal(app._memoForce, true, "a folha fixada fica, embaixo do YouTube");
+    app._memoFixar(false);
+  });
+
   it("o aparelho que não guarda (modo privado, ou sem o armazenamento): abre e fixa só por agora; o guardado quebrado vale nada", () => {
     const antes = globalThis.localStorage;
     const falha = () => {

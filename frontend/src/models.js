@@ -1947,7 +1947,10 @@ export const ModelsMixin = (Base) =>
       // at the bottom, the whole width, like the alerts of every app of the family
       const me = this._me ? this._me() : "";
       const mine = people.find((p) => me && foldText(p.name) === foldText(me));
-      const testMine = html`<button class="btn outline aviso-test" ?disabled=${!(mine && mine.phone)} title=${mine && mine.phone ? "" : "Sem celular ligado a você no Home Assistant"} @click=${() => this._testAlert(mine.name, true)}>${icon("send")}Testar no meu celular</button>`;
+      const testMine = html`<button class="btn outline aviso-test" ?disabled=${!(mine && mine.phone)} @click=${() => this._testAlert(mine.name, true)}>${icon("send")}Testar no meu celular</button>${
+        // o porquê na tela, embaixo do botão: no celular o title não aparece (a skill textos, regra 6)
+        mine && mine.phone ? nothing : html`<p class="field-hint test-why">${icon("info")}<span>${mine ? "Nenhum celular ligado a você no Home Assistant." : "Sua conta não está ligada a uma pessoa no Home Assistant."}</span></p>`
+      }`;
       // 1.162.0: o aviso de remédio no celular fica em Configurações › Opções (parte "aviso"); as pessoas e os pets, com os
       // dias fora, em Mais › Pessoas e férias (parte "pessoas")
       if (parte === "aviso") return html`<div class="panel" id="avisos">
@@ -2073,9 +2076,9 @@ export const ModelsMixin = (Base) =>
         used = `${u.cliente} usou ${n === 0 ? "hoje" : n === 1 ? "ontem" : `em ${dateShort(d, new Date(this._now || Date.now()))}`} às ${hm(d)}.`;
       }
       return html`<div class="panel" id="correria">
-        ${this._secHead("zap", "CorrerIA", "O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.")}
+        ${this._secHead("zap", "CorrerIA")}
         <div class="row switch-row integ-switch">
-          <div class="grow"><div class="label">Usar com o CorrerIA</div><div class="hint" style="white-space:normal">Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda.</div></div>
+          <div class="grow"><div class="label">Usar com o CorrerIA</div><div class="hint" style="white-space:normal">Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP.</div></div>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ correria_on: e.target.checked ? true : null })} aria-label="Usar com o CorrerIA" /><span class="track"></span></label>
         </div>
         ${on

@@ -6,6 +6,7 @@
 import { registerHooks } from "node:module";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 registerHooks({ load: (url, ctx, next) => (url.endsWith(".woff2") ? { format: "module", source: `export default ${JSON.stringify(url)};`, shortCircuit: true } : next(url, ctx)) });
 globalThis.__APP_VERSION__ = "0.0.0";
@@ -108,6 +109,14 @@ describe("inside the CorrerIA: what the page around says and what the app tells 
     manda(app, { conversa: { aberta: false, youtube: true, youtube_aberto: true } });
     assert.notEqual(app._conv, antes, "só o youtube_aberto mudou: desenha de novo");
     assert.match(yt().attrs, /aria-pressed="true"/);
+    // 1.197.3 (o dono: «na tela cheia quando clico em youtube ele não altera a cor do botão igual faz com anotações e
+    // conversar»): a classe do YouTube, aberto cheio na cor do app como as Anotações (o .memo-btn.on) e o Conversar
+    assert.match(yt().attrs, /class="full-btn yt-btn on"/);
+    const css = readFileSync(new URL("../../frontend/src/painel.js", import.meta.url), "utf8").replace(/\s+/g, " ");
+    const regra = (sel) => (css.match(new RegExp(`\\.painel > \\.brand-head \\.full-btn${sel} \\{([^}]*)\\}`, "g")) || []).map((r) => r.replace(/^[^{]*\{|\}$/g, "").trim());
+    assert.deepEqual(regra("\\.yt-btn\\.on"), regra("\\.memo-btn\\.on"), "aberto: o mesmo cheio das Anotações");
+    assert.deepEqual(regra("\\.yt-btn"), regra("\\.memo-btn"), "fechado: o mesmo claro das Anotações");
+    assert.match(regra("\\.yt-btn\\.on")[0], /background: var\(--rv-accent\); color: var\(--rv-on-accent\);/);
     assert.match(render(app.render()).html, /id="lugar-conversa"/);
     manda(app, { conversa: { aberta: false, youtube: true, youtube_aberto: false } });
     assert.doesNotMatch(render(app.render()).html, /id="lugar-conversa"/);

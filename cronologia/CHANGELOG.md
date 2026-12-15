@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.197.3
+
+- **Textos mais curtos** nas Configurações: **Falar**, **Memória da IA**, **Uso da IA**, **Sensores no Home Assistant**, **CorrerIA**, **Versões anteriores** e **Começar do zero** dizem só o que serve, e uma vez só.
+- **Uso da IA**: «1 recusado pelo limite», «2 recusados pelo limite», como no CorrerIA. A nota do Gemini ficou mais curta, e a que não dizia onde ver o consumo saiu.
+- Na **Tela cheia**, com nada fixado, o **YouTube** do CorrerIA abrindo tira a folha das **Anotações**, como a Conversa: só o YouTube fica à direita (o dono: «quando nenhum esta pinado, o youtube deve seguir o mesmo padrao de clicar em anotacoes ou conversar»). Com a folha fixada, as duas ficam uma embaixo da outra, como antes.
+- Na **Tela cheia**, o botão do **YouTube** fica cheio na cor do app quando ele está aberto, como o **Anotações** e o **Conversar** (o dono: «na tela cheia quando clico em youtube ele não altera a cor do botão igual faz com anotações e conversar»).
+- **Uso da IA** mais organizado, como no CorrerIA (o dono: «organizar isso aqui, olha a zona»; depois: «gostei, pode seguir assim no uso da ia para todos os apps»): os quadros, as barras e o dia; depois **Em 7 dias**, com os tipos; o **Custo do Claude e do Gemini pelo CorrerIA**, quando há custo; as notas de onde ver o consumo; e os **Últimos pedidos** no fim.
+- Textos revistos com as regras novas: o **Testar no meu celular** desligado diz o porquê embaixo do botão, nos avisos de remédio e no lembrete do placar; o **Falar** explica o Whisper sem nome técnico; o **Usar IA** diz o que a IA faz; o **Backup na pasta share**, o aviso do **Criar backup** e o **Onde ficam os dados** sem caminho de pasta; o **Importar** e o estado da IA sem parêntese; a linha das **Configurações** no Mais igual à dos outros apps.
+
 ## 1.197.2
 
 - **Uso da IA**: os **Últimos pedidos** ficam no fim do cartão, depois das notas, com a seta e o relógio antes do nome, como no CorrerIA (a seta gira ao abrir).

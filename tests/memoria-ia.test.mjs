@@ -135,7 +135,7 @@ describe("Memória da IA: na IA e na tela", () => {
 
   it("o cartão diz que a memória é compartilhada e vem logo depois do IA, só com Usar IA ligado", () => {
     const tela = fs.readFileSync(new URL("../frontend/src/memoria-ia.js", import.meta.url), "utf8");
-    assert.match(tela, /MEMORIA_IA_LEAD = "Uma memória só, da casa, compartilhada por todos os apps: /);
+    assert.match(tela, /MEMORIA_IA_LEAD = "O que você escreve aqui a IA lembra em toda conversa, em todos os apps\."/);
     // a lista é lida de novo quando a última leitura tem mais de meio minuto (outro app pode ter escrito)
     assert.match(tela, /MEMORIA_IA_RELER_MS = 30000;/);
     // o campo guarda o tamanho que a pessoa deixou (textareas.js), como os outros campos de texto: nada de data-size="off"

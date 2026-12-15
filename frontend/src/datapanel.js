@@ -34,7 +34,7 @@ export const DataMixin = (Base) =>
       this.requestUpdate();
       try {
         const out = await this.api.createBackup();
-        this._showToast(`Backup salvo em ${out.folder}/${out.name}`);
+        this._showToast("Backup criado");
         this._haptic("success");
         await this._loadBackups();
       } catch (err) {
@@ -210,7 +210,7 @@ export const DataMixin = (Base) =>
           </ul>
         </div>
         <div class="panel">
-          ${this._secHead("archive", "Backup na pasta share", html`Cópia completa em <code>share/cronologia</code>. Os backups do Home Assistant também incluem o CronologIA.`)}
+          ${this._secHead("archive", "Backup na pasta share", "Uma cópia completa do app, para restaurar quando precisar.")}
           <div class="btn-row sec-actions two">
             <button class="btn primary sm" ?disabled=${this._busy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._busy === "backup" ? "Criando…" : "Criar backup"}</button>
             <button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>
@@ -218,21 +218,21 @@ export const DataMixin = (Base) =>
           ${b && b.available === false ? html`<p class="data-note">A pasta share não está disponível para o app.</p>` : nothing}
         </div>
         <div class="panel" id="importar">
-          ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo CronologIA, ou os eventos de um .ics (um convite, outra agenda).")}
+          ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo CronologIA, ou um .ics com eventos, como um convite ou outra agenda.")}
           <div class="btn-row sec-actions">
             <button class="btn outline sm" @click=${() => this._pickDataImport()}>${icon("upload")}Escolher arquivo</button>
             <button class="btn outline sm" ?disabled=${!writable.length} @click=${() => this._openImport("ics")}>${icon("calendar-plus")}Escolher .ics</button>
           </div>
         </div>
         <div class="panel">
-          ${this._secHead("archive-restore", "Versões anteriores", "Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.")}
+          ${this._secHead("archive-restore", "Versões anteriores", "O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.")}
           <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openVersions()}>${icon("archive-restore")}Ver versões</button></div>
         </div>
         <div class="panel">
-          ${this._secHead("database", "Onde ficam os dados", html`Os eventos ficam nos calendários; os ajustes do app, em <code>/data/cronologia.json</code>, no backup do Home Assistant.`)}
+          ${this._secHead("database", "Onde ficam os dados", "Os eventos ficam nos calendários. Os backups do Home Assistant guardam os ajustes do app.")}
         </div>
         <div class="panel" id="zerar">
-          ${this._secHead("trash", "Começar do zero", "Apaga tudo, menos as configurações: os remédios, rotinas, contas e manutenções do app nos calendários ligados aqui, as marcações e o placar. Uma cópia fica em Versões anteriores, e restaurar traz os eventos de volta.")}
+          ${this._secHead("trash", "Começar do zero", "Apaga os remédios, rotinas, contas e manutenções do app nos calendários ligados aqui, as marcações e o placar. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.")}
           <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmReset()}>${icon("trash")}Apagar tudo</button></div>
         </div>
         <input id="cr-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />

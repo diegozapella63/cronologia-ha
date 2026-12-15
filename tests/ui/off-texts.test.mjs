@@ -120,7 +120,7 @@ describe("Mais › Avisos › Testar no meu celular (1.65.0: at the bottom, the 
   });
   it("without a phone tied to me: off, and says why; the alerts off: no button", () => {
     const h = render(new App({ home: { people: [ANA, { ...DAVI, phone: false, reach: false }] } })._renderAlertsPanel("aviso")).html;
-    assert.match(h, /aviso-test"[^>]*disabled[^>]*title="Sem celular ligado a você no Home Assistant"|disabled[^>]*title="Sem celular ligado a você no Home Assistant"[^>]*>.*Testar no meu celular/s);
+    assert.match(h, /aviso-test"[^>]*disabled[\s\S]*Testar no meu celular[\s\S]*test-why[\s\S]*(Nenhum celular ligado a você|Sua conta não está ligada a uma pessoa) no Home Assistant\./);
     assert.doesNotMatch(text(new App({ app: { alerts: { meds: false } } })._renderAlertsPanel("aviso")), /Testar no meu celular/);
   });
 });
@@ -158,7 +158,7 @@ describe("Placar › Lembrete diário: who gets it (the people, never a device)"
     assert.equal(app._app_.score.remind_to, null, "everyone again: saved as everyone (a new player gets it too)");
   });
   it("Testar off without my phone says why: Home Assistant", () => {
-    assert.match(render(new App({ home: { people: [] } })._renderScoreRemind(s)).html, /title="Sem celular ligado a você no Home Assistant"/);
+    assert.match(render(new App({ home: { people: [] } })._renderScoreRemind(s)).html, /remind-test" disabled[\s\S]*test-why[\s\S]*Nenhum celular ligado a você no Home Assistant\./);
     assert.doesNotMatch(render(new App()._renderScoreRemind(s)).html, /title="Sem celular/);
   });
 });

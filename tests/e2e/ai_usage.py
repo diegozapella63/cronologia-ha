@@ -82,6 +82,14 @@ async def run(app):
             check(ult[:4] == ["DETAILS", "uso-ult", 2, True] and ", 1, -1," in ult[4], f"{name}: Últimos pedidos at the end of the card, the arrow turned when open ({ult})")
             note = await panel.inner_text()
             check("Google AI Studio" in note and "Cloud Console" not in note and f"sensor.{app}_ia_hoje" not in note, f"{name}: provider link (Gemini); the sensor is in Sensores, not here")
+            # o dono: "organizar isso aqui, olha a zona" e "gostei, pode seguir assim no uso da ia para todos os apps": como no CorrerIA
+            pos = await panel.evaluate("""(p) => { const y = (s) => { const e = p.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : -1; };
+                const k = p.querySelector('.uso-kinds'), n = k && k.nextElementSibling;
+                return { ordem: ['.uso-cap', '.uso-sub', '.uso-kinds', '.uso-note', '.uso-ult'].map(y), sub: (p.querySelector('.uso-sub') || {}).textContent || '',
+                  vao: k && n ? Math.round(n.getBoundingClientRect().top - k.getBoundingClientRect().bottom) : -1 }; }""")
+            check(pos["ordem"][0] >= 0 and all(a < b for a, b in zip(pos["ordem"], pos["ordem"][1:])) and pos["sub"].strip() == "Em 7 dias" and pos["vao"] >= 8,
+                  f"{name}: o dia, Em 7 dias com os tipos, as notas e os Últimos pedidos no fim, cada um com o seu vão ({pos})")
+            await panel.screenshot(path=f"{SP}/shots/uso-organizado-{app}-390.png")
             sens = await pg.locator("#sensores").inner_text() if await pg.locator("#sensores").count() else ""
             check(f"sensor.{app}_ia_hoje" in sens and "com erros, limite e tokens" in sens, f"{name}: Sensores explains the AI sensor")
             await panel.scroll_into_view_if_needed()

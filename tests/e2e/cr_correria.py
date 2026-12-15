@@ -38,7 +38,7 @@ async def main():
         order = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.page .panel[id]')].map((x) => x.id)")
         check(order.index("correria") == order.index("leitura-ia") - 1, f"after the apps of the family, before the AI ({order})")
         t = " ".join((await card.inner_text()).split())
-        check("O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP." in t and "Usar com o CorrerIA" in t and "Desligado" not in t, f"off: what it is and the switch ({t})")
+        check("O CorrerIA junta os apps" not in t and "Usar com o CorrerIA" in t and "Desligado" not in t, f"off: what it is and the switch ({t})")
         sw = card.locator("input[aria-label='Usar com o CorrerIA']")
         check(not await sw.is_checked(), "the switch off")
         await A.screenshot(path=f"{SP}/shots/crcorreria-off.png")
@@ -52,7 +52,7 @@ async def main():
         check(j["app"] == "cronologia" and j["ferramentas"] == "/api/integracao/ferramentas" and j["url"] == URL.rstrip("/"), f"the file of the contract ({ {k: v for k, v in j.items() if k != 'chave'} })")
         async def not_used():
             t = " ".join((await card.inner_text()).split())
-            return "Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda a agenda." in t and "Nenhum uso ainda" in t and "Conecte no app CorrerIA." in t
+            return "Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP." in t and "Nenhum uso ainda" in t and "Conecte no app CorrerIA." in t
         await wait_for(not_used, "on, not used yet")
         key = j["chave"]
         s, lst = call(key)

@@ -321,11 +321,11 @@ describe("Central do CorrerIA: o Uso da IA", () => {
     };
     const t = text(usagePanel({ u, head: "", names: { "correria.claude": "Claude (pelo CorrerIA)" } }));
     assert.match(t, /Conversa Claude pelo CorrerIA 2 s · ≈ 1,5 mil tokens · US\$ 0,0042 · hoje/);
-    assert.match(t, /Fotos Gemini pelo CorrerIA recusada pelo limite 1 s · ≈ 120 tokens · 1 imagem · US\$ 0,25 · hoje/);
+    assert.match(t, /Fotos Gemini pelo CorrerIA recusado pelo limite 1 s · ≈ 120 tokens · 1 imagem · US\$ 0,25 · hoje/);
     assert.match(t, /Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps\./);
     assert.doesNotMatch(t, /Claude Console|AI Studio/, "a chave é do CorrerIA: o painel do provedor não é daqui");
     const junto = text(usagePanel({ u: { ...u, semana: { chamadas: 0, ias: { "ai_task.google": 1, "correria.claude": 1 } } }, head: "" }));
-    assert.match(junto, /Gemini: consumo e limite no Google AI Studio.*Claude e Gemini pelo CorrerIA/);
+    assert.match(junto, /Gemini: o consumo e o limite ficam no Google AI Studio.*Claude e Gemini pelo CorrerIA/);
     assert.equal(aiLabel("correria.gemini"), "Gemini pelo CorrerIA");
     assert.equal(aiLabel("ai_task.casa"), "ai_task.casa");
     assert.deepEqual([0.0042, 0.25, 1.5].map(usd), ["US$ 0,0042", "US$ 0,25", "US$ 1,50"]);

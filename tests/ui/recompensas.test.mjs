@@ -1070,7 +1070,7 @@ describe("Mais › Recompensas: the settings", () => {
     const many = new App({ score: SCORE({ remind: "20:00", participants: ["Ana", "Davi", "Caio", "Duda"] }), me: "Davi", home: { people: [ANA, DAVI] } });
     const m = many._renderScoreRemind(many._score());
     assert.match(text(m), /Sem celular para Davi, Caio e Duda:/);
-    assert.match(render(m).html, /class="btn outline remind-test" disabled title="Sem celular ligado a você no Home Assistant"/);
+    assert.match(render(m).html, /class="btn outline remind-test" disabled [\s\S]*Nenhum celular ligado a você no Home Assistant\./);
     const noMe = Object.assign(new App({ score: s }), { _me: undefined, _ix: () => ({ score: s }) });
     assert.match(render(noMe._renderScoreRemind(s)).html, /remind-test" disabled /);
     const bad = new App({ score: s, api: fakeApi({ testScoreReminder: new Error("sem celular") }) });

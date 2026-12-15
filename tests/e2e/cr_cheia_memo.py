@@ -253,11 +253,30 @@ async def main():
         nomes_yt = [t.strip() for t in await a.locator(".brand-head .full-btn").all_inner_texts()]
         check(nomes_yt == ["Anotações", "YouTube", "Conversar", "Sair da tela cheia"], f"1.193.0: o YouTube entre as Anotações e o Conversar ({nomes_yt})")
         await A.screenshot(path=f"{SP}/shots/crmemo-youtube.png")
+        # 1.197.3 (o dono: «na tela cheia quando clico em youtube ele não altera a cor do botão igual faz com anotações e
+        # conversar»): fechado, o YouTube com o fundo claro do Conversar fechado; aberto (abaixo), cheio na cor do app
+        CORES_YT = """(el) => { const b = el.renderRoot.querySelector('.brand-head .yt-btn'), c = el.renderRoot.querySelector('.brand-head .full-btn.conv');
+          const d = document.createElement('i'); d.style.background = 'var(--rv-accent)'; b.parentElement.appendChild(d); const cheio = getComputedStyle(d).backgroundColor; d.remove();
+          return {yt: getComputedStyle(b).backgroundColor, conv: c ? getComputedStyle(c).backgroundColor : '', cheio}; }"""
+        cy = await a.evaluate(CORES_YT)
+        check(cy["yt"] == cy["conv"] and cy["yt"] != cy["cheio"], f"1.197.3: fechado, o YouTube igual ao Conversar fechado ({cy})")
         await a.locator(".brand-head .full-btn", has_text="YouTube").click(); await A.wait_for_timeout(200)
         check(await A.evaluate("window.__msgs.at(-1)") == "youtube" or "youtube" in await A.evaluate("window.__msgs"), "o toque manda youtube")
         await A.evaluate("postMessage({conversa: {aberta: false, youtube: true, youtube_aberto: true}}, location.origin)"); await A.wait_for_timeout(400)
         ytb = a.locator(".brand-head .full-btn", has_text="YouTube")
         check(await ytb.get_attribute("aria-pressed") == "true" and await a.locator("#lugar-conversa").count() == 1 and (await A.evaluate("window.__lugar"))["w"] > 0, "aberto lá: o botão marcado e o lugar da Conversa para ele")
+        cy = await a.evaluate(CORES_YT)
+        check(cy["yt"] == cy["cheio"], f"1.197.3: aberto, o YouTube cheio na cor do app, como as Anotações e o Conversar abertos ({cy})")
+        if memo_box:
+            # 1.197.3 (o dono: «quando nenhum esta pinado, o youtube deve seguir o mesmo padrao de clicar em anotacoes ou conversar,
+            # ele mostra somente o youtube no lado direito»): a folha aberta pelo Anotações, e o YouTube abrindo lá: só o YouTube
+            await A.evaluate("postMessage({conversa: {aberta: false, youtube: true, youtube_aberto: false}}, location.origin)"); await A.wait_for_timeout(400)
+            await a.locator(".brand-head .full-btn", has_text="Anotações").click(); await A.wait_for_timeout(400)
+            antes_yt = await a.locator(".full-memo").count()
+            await A.evaluate("postMessage({conversa: {aberta: false, youtube: true, youtube_aberto: true}}, location.origin)"); await A.wait_for_timeout(400)
+            check(antes_yt == 1 and await a.locator(".full-memo").count() == 0 and await a.locator(".pn-junto").count() == 0 and await a.locator("#lugar-conversa").count() == 1,
+                  f"1.197.3: nada fixado, o YouTube abrindo tira a folha: só o YouTube à direita ({antes_yt})")
+            await A.screenshot(path=f"{SP}/shots/crmemo-youtube-sem-folha.png")
         await A.evaluate("postMessage({conversa: {aberta: false, youtube: false}}, location.origin)"); await A.wait_for_timeout(400)
         check(await a.locator(".brand-head .full-btn", has_text="YouTube").count() == 0 and await a.locator("#lugar-conversa").count() == 0, "o YouTube desligado lá: sem o botão")
         # 1.121.0: o Quadro de sensores do CorrerIA 1.47.0: um cartão embaixo, na coluna da esquerda, com a lista que ele manda

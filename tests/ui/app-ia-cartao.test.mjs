@@ -46,7 +46,7 @@ describe("the card IA", () => {
     app._aiChecking = false;
     app._ai = { ready: true, images: true, using: { name: "Claude" }, photos: { name: "Gemini" }, entities: [{ id: "ai_task.a", name: "Claude", available: true, images: true }, { id: "ai_task.b", name: "Ollama", available: false }] };
     const r = t(app._renderAiPanel());
-    assert.match(r, /Pronta para ler fotos Usando Claude \(a IA padrão do Home Assistant\)\. Para fotos, Gemini\./);
+    assert.match(r, /Pronta para ler fotos Usando Claude, a IA padrão do Home Assistant\. Para fotos, Gemini\./);
     assert.match(r, /Ollama \(indisponível\)/);
     assert.doesNotMatch(r, /Como configurar/);
   });

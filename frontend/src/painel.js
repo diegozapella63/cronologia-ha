@@ -3078,6 +3078,16 @@ export const painelStyles = css`
     background: var(--rv-accent);
     color: var(--rv-on-accent);
   }
+  /* 1.197.3 (o dono: «na tela cheia quando clico em youtube ele não altera a cor do botão igual faz com anotações e
+     conversar»): o YouTube do CorrerIA como as Anotações e o Conversar: fechado, o fundo claro da cor do app; aberto, cheio */
+  .painel > .brand-head .full-btn.yt-btn {
+    background: var(--rv-accent-soft);
+    color: var(--rv-accent-ink);
+  }
+  .painel > .brand-head .full-btn.yt-btn.on {
+    background: var(--rv-accent);
+    color: var(--rv-on-accent);
+  }
   /* 1.149.0 (o dono: "somente acima de 1280, abaixo você tira o label e deixa somente os botões sem label"): os botões do
      alto com o nome só acima de 1280 px (antes, a partir de 1100 px); até lá, só o ícone, com o nome no title */
   @media (max-width: 1280px) {

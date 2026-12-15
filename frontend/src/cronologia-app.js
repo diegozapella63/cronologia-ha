@@ -1906,7 +1906,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       this.requestUpdate();
     };
     return html`<div class="panel" id="falar">
-      ${this._secHead("mic", "Falar", "Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.")}
+      ${this._secHead("mic", "Falar", "Quem transforma a sua fala em texto, na Conversa.")}
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
       ${opts.length || sel
         ? html`<label class="field" style="margin:14px 0 0">
@@ -1924,7 +1924,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
             <b>Como configurar</b>
             <ol class="steps">
               <li>Com o <a class="site" href="https://www.nabucasa.com/" target="_blank" rel="noopener noreferrer">Home Assistant Cloud</a>, a fala para texto já vem pronta.</li>
-              <li>Sem ele, instale um motor de fala: o app Whisper (local, de graça) com a integração Wyoming, ou a fala para texto de uma IA como Google Gemini ou OpenAI.</li>
+              <li>Sem ele, instale o app Whisper, que é de graça e roda em casa, e aceite a integração que o Home Assistant oferecer.</li>
               <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li>
             </ol>
           </div>`
@@ -2831,7 +2831,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       const memo = on ? this._renderMemoBtn(!!(EMBED_CHAT && (c.aberta || c.youtube_aberto)), () => tell(c.youtube_aberto ? "youtube" : "conversa")) : nothing;
       // 1.193.0 (o CorrerIA 1.120.0): o YouTube entre as Anotações e o Conversar; o toque manda {painel: "youtube"}
       const yt = EMBED_CHAT && on && c.youtube
-        ? html`<button class="full-btn ${c.youtube_aberto ? "on" : ""}" aria-pressed=${c.youtube_aberto ? "true" : "false"} @click=${() => tell("youtube")} aria-label="YouTube" title="YouTube">${icon("youtube")}<span class="top-lbl">YouTube</span></button>`
+        ? html`<button class="full-btn yt-btn ${c.youtube_aberto ? "on" : ""}" aria-pressed=${c.youtube_aberto ? "true" : "false"} @click=${() => tell("youtube")} aria-label="YouTube" title="YouTube">${icon("youtube")}<span class="top-lbl">YouTube</span></button>`
         : nothing;
       // 1.149.0 (o dono: "colocar ao lado do pedir algo o buscar"; "pode seguir"): o Procurar sempre logo depois do relógio
       // (com o Pedir algo, entre os dois)
@@ -4260,7 +4260,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       u: this._usage,
       day: this._usageDay,
       onDay: (d) => ((this._usageDay = d), this.requestUpdate()),
-      head: this._secHead("chart-column", "Uso da IA", "Os pedidos do app à IA. Os tokens são estimados."),
+      head: this._secHead("chart-column", "Uso da IA", "Quantas vezes o app usou a IA, dia a dia."),
       app: "CronologIA",
       using: [ai.using && ai.using.id, ai.photos && ai.photos.id], // a de conversar e a de ler fotos: o consumo de cada uma
       names: Object.fromEntries((ai.entities || []).map((e) => [e.id, e.name])),
@@ -4289,9 +4289,9 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       ...(this._aiOn() ? [["sensor.cronologia_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
     ];
     return html`<div class="panel" id="sensores">
-      ${this._secHead("activity", "Sensores no Home Assistant", "Para usar em painéis e automações do Home Assistant.")}
+      ${this._secHead("activity", "Sensores no Home Assistant")}
       <div class="row switch-row">
-        <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">A agenda, os remédios e o placar viram sensores no Home Assistant.</div></div>
+        <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">A agenda, os remédios e o placar aparecem no Home Assistant, para usar em painéis e automações.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on ? html`<div class="sub-op"><div class="sub-box sensor-list">${list.map(([id, t]) => html`<div class="sensor-row"><code>${id}</code><span>${t}</span></div>`)}</div></div>` : nothing}
@@ -4309,7 +4309,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
   _renderAiPanel() {
     const on = this._aiOn();
     const sw = html`<div class="row switch-row">
-        <div class="grow"><div class="label">Usar IA</div><div class="hint" style="white-space:normal">Leitura por IA, Conversar e Falar.</div></div>
+        <div class="grow"><div class="label">Usar IA</div><div class="hint" style="white-space:normal">A IA lê fotos e PDFs e conversa com você, por escrito ou falando.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ ai_off: e.target.checked ? null : true })} aria-label="Usar IA" /><span class="track"></span></label>
       </div>`;
     if (!on) {
@@ -4326,7 +4326,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     const title = this._aiChecking ? "Verificando…" : ai.ready && ai.images ? "Pronta para ler fotos" : ai.ready ? "Só lê mensagens" : "Não configurada";
     let detail = "";
     if (ai.ready && ai.using) {
-      detail = `Usando ${ai.using.name}${sel ? "" : " (a IA padrão do Home Assistant)"}.`;
+      detail = `Usando ${ai.using.name}${sel ? "" : ", a IA padrão do Home Assistant"}.`;
       if (ai.photos) detail += ` Para fotos, ${ai.photos.name}.`;
     }
     if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
