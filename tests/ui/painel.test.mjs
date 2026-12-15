@@ -911,7 +911,10 @@ describe("the panel on the screen", () => {
     assert.deepEqual([q.n, q.de], [1, 2], "a page out of range is the first");
     assert.equal(q.linhas.length, 8, "8 at most");
     assert.deepEqual(q.linhas[0], { nome: "[object Object]", valor: "3", destaque: false });
-    assert.equal(q.linhas[1].valor.length, 40);
+    assert.equal(q.linhas[1].valor.length, 80);
+    // 1.197.1: a promoção do CorrerIA 1.135.0 chega inteira
+    const promo = "R$ 15,99 · Mercado Exemplo · era R$ 19,90 (−20%)";
+    assert.equal(cleanQuadro({ titulo: "Promoções", linhas: [{ nome: "Café em pó 500 g", valor: promo }] }).linhas[0].valor, promo);
     assert.deepEqual(cleanQuadro({ titulo: "A", linhas: [{ nome: "x", valor: "1" }] }), { titulo: "A", n: 1, de: 1, linhas: [{ nome: "x", valor: "1", destaque: false }] });
   });
   it("the buttons: Tomei for whoever uses it, Tomado for a pet, Paguei, the initials of who did it", () => {

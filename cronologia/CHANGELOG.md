@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.197.1
+
+- **Tela cheia** dentro do CorrerIA: o texto de cada linha dos quadros chega inteiro até 80 letras (antes, 40), como o preço das **Promoções** com a loja e quanto caiu.
+
 ## 1.197.0
 
 - **Tela cheia** dentro do CorrerIA: os quadros com desenho próprio ficam iguais aos do CorrerIA 1.135.0. Energia, Água e Gás de hoje mostram a marca de ontem dentro da barra, e um medidor sozinho não enche mais a barra toda; baterias, celulares e plantas vão de 0 a 100%.

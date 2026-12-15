@@ -400,7 +400,8 @@ export function cleanQuadro(q) {
     .slice(0, 8)
     .map((l) => ({
       nome: txt(l.nome, 60),
-      valor: txt(l.valor, 40),
+      // 1.197.1: até 80 (a promoção do CorrerIA 1.135.0, «R$ 15,99 · Mercado Exemplo · era R$ 19,90 (−20%)», passa de 40)
+      valor: txt(l.valor, 80),
       destaque: l.destaque === true,
       // 1.142.0 (the owner: "colocar ícones ali na temperatura e ícones na umidade"): the parts of the line (the Clima da casa
       // of the CorrerIA 1.71.0), each with its icon (PARTE_IC); none, or none known, the valor as text
