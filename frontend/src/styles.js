@@ -3844,6 +3844,11 @@ export const extraStyles = css`
     font-size: 14px;
     line-height: 1.45;
   }
+  /* o dono: "a tela do falar pode ficar bem menor, para todos os apps": a janela do Falar (o _passoFalar) até 440 px,
+     no meio, também quando é um passo da janela larga de adicionar (lá, sem o .larga); no celular, como antes */
+  .sheet.falar {
+    max-width: 440px;
+  }
   /* the review after Falar: what was heard */
   .heard {
     display: flex;

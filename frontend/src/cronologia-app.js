@@ -4260,7 +4260,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       u: this._usage,
       day: this._usageDay,
       onDay: (d) => ((this._usageDay = d), this.requestUpdate()),
-      head: this._secHead("chart-column", "Uso da IA", "As chamadas do app para a IA. Os tokens são estimados."),
+      head: this._secHead("chart-column", "Uso da IA", "Os pedidos do app à IA. Os tokens são estimados."),
       app: "CronologIA",
       using: [ai.using && ai.using.id, ai.photos && ai.photos.id], // a de conversar e a de ler fotos: o consumo de cada uma
       names: Object.fromEntries((ai.entities || []).map((e) => [e.id, e.name])),
@@ -4286,7 +4286,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       ["sensor.cronologia_proximo", "quando começa o próximo compromisso, com o título e o local"],
       ["binary_sensor.cronologia_ferias", "liga no modo férias"],
       ...(score ? [["sensor.cronologia_placar", "quem lidera o placar e os pontos"]] : []),
-      ...(this._aiOn() ? [["sensor.cronologia_ia_hoje", "chamadas de IA hoje, com erros, cota e tokens estimados"]] : []),
+      ...(this._aiOn() ? [["sensor.cronologia_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
     ];
     return html`<div class="panel" id="sensores">
       ${this._secHead("activity", "Sensores no Home Assistant", "Para usar em painéis e automações do Home Assistant.")}
@@ -4373,6 +4373,14 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
 
   // ---------- sheets
 
+  /** O Falar (e o Transcrevendo… depois dele): a janela pequena, até 440 px no computador, também quando é um passo da
+   * janela larga de adicionar (o dono: "a tela do falar pode ficar bem menor, para todos os apps"); nos outros passos, a
+   * largura de sempre. */
+  _passoFalar() {
+    const f = this._form || {};
+    return this._sheet === "import" && (f.step === "voice" || (f.step === "loading" && f.prevStep === "voice"));
+  }
+
   _renderSheet() {
     if (!this._sheet) return nothing;
     const f = this._form || {};
@@ -4425,9 +4433,10 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     // 1.183.0 (o dono, com a janela de uma tarefa: "pq esse espaço gigante aqui?"): a janela do ResolvIA com a altura de
     // dentro dela (o _rvMedir)
     if (this._sheet === "rvtodo" && this._rvq && this._rvq.alt) style += `height:${this._rvq.alt}px;`;
+    const falar = this._passoFalar();
     return html`
       ${this._janela ? nothing : html`<div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>`}
-      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) ? "larga" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${this._sheet === "rvtodo" ? `sheet-rv ${this._rvq && this._rvq.pronto ? "pronto" : ""}` : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
+      <div class="sheet ${JANELAS_LARGAS.has(this._sheet) && !falar ? "larga" : ""} ${falar ? "falar" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${this._sheet === "rvtodo" ? `sheet-rv ${this._rvq && this._rvq.pronto ? "pronto" : ""}` : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
         ${this._janela ? nothing : html`<div class="grab"></div>`}
         ${body}
       </div>

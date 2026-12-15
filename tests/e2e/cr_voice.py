@@ -104,6 +104,12 @@ async def main():
         await d.locator(".side-link", has_text="Agora").click(); await D.wait_for_timeout(500)
         await d.locator(".page-title").first.click(); await D.keyboard.press("/"); await D.wait_for_timeout(700)
         check(await D.evaluate(FOCUSED) == "buscar", "/ from Agora too")
+        # 1.197.2 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"): no computador, até 440 px, no meio
+        await d.locator(".mic-top:not(.chat-top):visible").click(); await D.wait_for_timeout(1500)
+        m = await d.locator(".sheet").evaluate("""(s) => { const r = s.getBoundingClientRect(); const m = s.getRootNode().querySelector('main'); const p = m ? m.getBoundingClientRect() : { left: 0, right: innerWidth }; return { w: Math.round(r.width), esq: Math.round(r.left - p.left), dir: Math.round(p.right - r.right), corta: s.scrollWidth > s.clientWidth + 1, falar: s.classList.contains('falar'), larga: s.classList.contains('larga') }; }""")
+        check(m["falar"] and not m["larga"] and 300 <= m["w"] <= 440 and abs(m["esq"] - m["dir"]) <= 2 and not m["corta"], f"Falar no computador: até 440 px, no meio da área ao lado da barra, nada cortado ({m})")
+        await D.screenshot(path=f"{SP}/shots/crv-falar-1200.png")
+        await d.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await D.wait_for_timeout(400)
         check(not errs, f"no page errors {errs}")
         await ctx2.close()
         await b.close()

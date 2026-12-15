@@ -1,11 +1,13 @@
 // Mais › Configurações › Integrações › Uso da IA, like the EconomIA: today, 7 days and this month,
-// a bar per day (tap to see that day), the kinds of call and the last calls.
+// a bar per day (tap to see that day), the kinds of call, where to see the use of each provider and, at the end of the
+// card, the last calls folded, like the CorrerIA (the arrow that turns and the clock before the name).
 // Shared by the CronologIA and the ResolvIA (same file in both).
 import { html, nothing } from "../vendor/lit-all.min.js";
 
 const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const KIND = { mensagem: "Mensagens", fotos: "Fotos", sugestao: "Sugestões", conversa: "Conversa" };
-const RESULT = { erro: "erro", cota: "sem cota", formato: "resposta fora do formato" };
+// o dono: "«chamada» vira «pedido» e «cota» vira «limite»" (só o texto; os nomes no código ficam)
+const RESULT = { erro: "erro", cota: "recusada pelo limite", formato: "resposta fora do formato" };
 const pad = (n) => String(n).padStart(2, "0");
 const ymdOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const dayOf = (s) => {
@@ -15,7 +17,7 @@ const dayOf = (s) => {
 const n1 = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
 /** 850 tokens, 1,2 mil tokens. */
 export const kTokens = (n) => (n >= 1000 ? `${n1(n / 1000)} mil` : String(Math.round(n || 0)));
-const calls = (n) => `${n} ${n === 1 ? "chamada" : "chamadas"}`;
+const calls = (n) => `${n} ${n === 1 ? "pedido" : "pedidos"}`;
 // the Claude and the Gemini of the CorrerIA (lib/correria.js, CENTRAL_IAS): the same name in every app
 const CENTRAL = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": "Gemini pelo CorrerIA" };
 /** The id of the AI chosen, in words, when it is not in the list any more (correria.claude: Claude pelo CorrerIA). */
@@ -36,7 +38,7 @@ const when = (iso, now) => {
 // Claude Console (Usage; the credit balance in Settings > Billing).
 const link = (href, text) => html`<a href=${href} target="_blank" rel="noopener">${text}</a>`;
 const PROVIDERS = [
-  [/google|gemini/, () => html`Gemini: consumo e cota no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.`],
+  [/google|gemini/, () => html`Gemini: consumo e limite no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.`],
   [/openai|chatgpt|gpt/, () => html`OpenAI: consumo e custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`],
   [/anthropic|claude/, () => html`Claude: consumo e custo no ${link("https://platform.claude.com/usage", "Claude Console")}; o saldo dos créditos, em ${link("https://platform.claude.com/settings/billing", "Billing")}.`],
 ];
@@ -59,43 +61,47 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
   const now = new Date();
   const today = ymdOf(now);
   const sub = (t) =>
-    t.cota ? html`<span class="s alert">${t.cota} ${t.cota > 1 ? "vezes" : "vez"} sem cota</span>` : t.erros ? html`<span class="s alert">${t.erros} com erro</span>` : html`<span class="s">≈ ${kTokens(t.tokens)} tokens</span>`;
+    t.cota ? html`<span class="s alert">${t.cota} ${t.cota > 1 ? "vezes" : "vez"} recusada pelo limite</span>` : t.erros ? html`<span class="s alert">${t.erros} com erro</span>` : html`<span class="s">≈ ${kTokens(t.tokens)} tokens</span>`;
   const tile = (k, t) => html`<div class="uso-tile"><span class="k">${k}</span><span class="v">${t.chamadas || 0}</span>${sub(t)}</div>`;
   const days = u.dias || [];
   const max = Math.max(1, ...days.map((d) => d.chamadas || 0));
   const sel = days.find((d) => d.dia === day) || days.find((d) => d.dia === today) || { dia: today, chamadas: 0, erros: 0, cota: 0 };
   const label = (d) => (d.dia === today ? "hoje" : WD[dayOf(d.dia).getDay()]);
   const tipos = (u.semana && u.semana.tipos) || {};
-  const ids = [...Object.keys((u.mes && u.mes.ias) || {}), ...Object.keys((u.semana && u.semana.ias) || {}), ...[].concat(using)].filter(Boolean);
+  // the AIs of the month and of the week, and the ones in use; with the ones in use all by the central of the CorrerIA
+  // (Claude e Gemini pelo CorrerIA), only its line: the calls of before with the key of the app do not count (the owner:
+  // "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o certo")
+  const em = [].concat(using).filter(Boolean);
+  const ids = em.length && em.every((id) => CENTRAL[id]) ? em : [...Object.keys((u.mes && u.mes.ias) || {}), ...Object.keys((u.semana && u.semana.ias) || {}), ...em].filter(Boolean);
   const last = u.ultimas || [];
   return html`<div class="panel uso-panel" id="uso-ia">
     ${head}
     <div class="uso-tiles">${tile("Hoje", u.hoje)}${tile("7 dias", u.semana)}${tile("Este mês", u.mes)}</div>
-    <div class="uso-chart" role="group" aria-label="Chamadas de IA nos últimos 7 dias">
+    <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">
       ${days.map((d) => {
         const h = d.chamadas ? Math.max(4, Math.round((d.chamadas / max) * 100)) : 0;
         return html`<button type="button" class="uso-bar ${d.dia === today ? "today" : ""}" aria-pressed=${d.dia === sel.dia ? "true" : "false"} aria-label="${label(d)}: ${calls(d.chamadas)}" @click=${() => onDay(d.dia)}><i style="height:${h}%"></i></button>`;
       })}
     </div>
     <div class="uso-days" aria-hidden="true">${days.map((d) => html`<span>${label(d)}</span>`)}</div>
-    <p class="uso-cap" aria-live="polite">${sel.dia === today ? "Hoje" : `${WD[dayOf(sel.dia).getDay()]}, ${pad(dayOf(sel.dia).getDate())}/${pad(dayOf(sel.dia).getMonth() + 1)}`}: <b>${calls(sel.chamadas)}</b>${sel.erros ? `, ${sel.erros} com erro` : ""}${sel.cota ? `, ${sel.cota} sem cota` : ""}.</p>
+    <p class="uso-cap" aria-live="polite">${sel.dia === today ? "Hoje" : `${WD[dayOf(sel.dia).getDay()]}, ${pad(dayOf(sel.dia).getDate())}/${pad(dayOf(sel.dia).getMonth() + 1)}`}: <b>${calls(sel.chamadas)}</b>${sel.erros ? `, ${sel.erros} com erro` : ""}${sel.cota ? `, ${sel.cota} ${sel.cota > 1 ? "vezes" : "vez"} recusada pelo limite` : ""}.</p>
     ${Object.keys(tipos).length
       ? html`<ul class="uso-kinds">${Object.keys(tipos)
           .sort((a, b) => tipos[b] - tipos[a])
           .map((k) => html`<li>${KIND[k] || k} <b>${tipos[k]}</b></li>`)}</ul>`
       : nothing}
-    <details class="uso-last">
-      <summary><svg class="uso-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg><span>Últimas chamadas${last.length ? ` (${last.length})` : ""}</span><svg class="uso-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+    ${provider(ids, names)}
+    <details class="uso-ult">
+      <summary><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Últimos pedidos${last.length ? ` (${last.length})` : ""}</summary>
       <ul>
         ${last.length
           ? last.map(
               (c) => html`<li><b>${KIND[c.tipo] || c.tipo}</b><span>${aiName(c.ia, names)}</span>${RESULT[c.resultado] ? html`<span class="r-err">${RESULT[c.resultado]}</span>` : nothing}
                 <span class="t">${n1(c.segundos)} s · ≈ ${kTokens(c.tokens)} tokens${c.imagens ? ` · ${c.imagens} ${c.imagens > 1 ? "imagens" : "imagem"}` : ""}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""} · ${when(c.quando, now)}</span></li>`,
             )
-          : html`<li>Nenhuma chamada ainda.</li>`}
+          : html`<li>Nenhum pedido ainda.</li>`}
       </ul>
     </details>
-    ${provider(ids, names)}
   </div>`;
 }
 
@@ -117,19 +123,19 @@ export const usageStyles = `
   .uso-kinds { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 0 10px; margin: 0; list-style: none; }
   .uso-kinds li { font-size: 12.5px; padding: 2px 8px; border: 1px solid var(--rv-line); border-radius: 6px; color: var(--rv-muted); }
   .uso-kinds b { color: var(--rv-text); font-weight: 600; }
-  .uso-last { padding: 2px 0 8px; }
-  .uso-last summary { display: flex; align-items: center; gap: 8px; list-style: none; font-size: 14.5px; font-weight: 600; color: var(--rv-accent-ink); cursor: pointer; padding: 6px 0; }
-  .uso-last summary::-webkit-details-marker { display: none; }
-  .uso-last summary .uso-ic { width: 18px; height: 18px; flex: none; }
-  .uso-last summary .uso-chev { width: 18px; height: 18px; flex: none; margin-left: auto; color: var(--rv-muted); transition: transform 0.2s; transform: rotate(-90deg); }
-  .uso-last[open] summary .uso-chev { transform: none; } /* PADROES.md: fechado, a seta para o lado; aberto, para baixo */
-  .uso-last ul { list-style: none; margin: 0; padding: 0; }
-  .uso-last li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; font-size: 13px; padding: 7px 0; border-top: 1px solid var(--rv-line); color: var(--rv-muted); }
-  .uso-last li b { color: var(--rv-text); font-weight: 600; }
-  .uso-last li .r-err { color: var(--rv-late); font-weight: 600; }
-  .uso-last li .t { flex-basis: 100%; font-size: 12.5px; }
+  /* like the CorrerIA (.uso-ult): the last thing in the card; the arrow (turns when open) and the clock before the name */
+  .uso-ult { margin: 0; padding: 0 0 10px; }
+  .uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--rv-accent-ink); font-weight: 600; cursor: pointer; list-style: none; }
+  .uso-ult summary::-webkit-details-marker { display: none; }
+  .uso-ult summary .ic-s { width: 17px; height: 17px; flex: none; transition: transform 0.15s; }
+  .uso-ult[open] summary > .ic-s:first-child { transform: rotate(90deg); }
+  .uso-ult ul { list-style: none; margin: 4px 0 0; padding: 0; }
+  .uso-ult li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--rv-line); font-size: 14px; color: var(--rv-muted); }
+  .uso-ult li b { color: var(--rv-text); font-weight: 600; }
+  .uso-ult li .r-err { color: var(--rv-late); font-weight: 600; }
+  .uso-ult li .t { flex-basis: 100%; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .uso-ult summary .ic-s { transition: none; } }
   .uso-note { font-size: 13px; line-height: 1.5; color: var(--rv-muted); margin: 0 0 10px; }
-  .uso-note:last-child { margin-bottom: 16px; }
   .uso-note a { color: var(--rv-accent-ink); }
   .uso-note code { font-size: 12px; }
 `;

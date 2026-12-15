@@ -84,11 +84,24 @@ describe("1.180.0: a tela", () => {
     for (const s of ["form", "todo", "pessoa", "demerit", "calendar", "prize", "extra"]) assert.ok(JANELAS_LARGAS.has(s), s);
     for (const s of ["event", "confirm", "scope", "who", "chat", "versions", "backups"]) assert.ok(!JANELAS_LARGAS.has(s), s);
     const app = ler("cronologia-app.js");
-    assert.match(app, /<div class="sheet \$\{JANELAS_LARGAS\.has\(this\._sheet\) \? "larga" : ""\}/);
+    assert.match(app, /<div class="sheet \$\{JANELAS_LARGAS\.has\(this\._sheet\) && !falar \? "larga" : ""\} \$\{falar \? "falar" : ""\}/);
     assert.match(app, /semCorte\.observar\(this\.renderRoot, \{ botoes: "\.seg > button, \.btn, \.pick, \.chip, \.model" \}\)/, "o Tipo também numa linha");
     const st = ler("styles.js");
     const desk = st.slice(st.indexOf("@media (min-width: 1000px)"));
     assert.match(desk, /\.sheet\.larga \{ max-width: min\(1280px, calc\(100vw - var\(--rv-side-w\) - 48px\)\); \}/);
     assert.match(st, /\.sheet \{ position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 640px;/, "no celular, como antes");
+  });
+  // o dono: "a tela do falar pode ficar bem menor, para todos os apps"
+  it("o Falar (e o Transcrevendo… depois dele) numa janela pequena, até 440 px, sem o .larga; nos outros passos, a de sempre", () => {
+    const app = readFileSync(new URL("../frontend/src/cronologia-app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const i = app.indexOf("  _passoFalar() {\n");
+    const passoFalar = new Function(app.slice(app.indexOf("{", i) + 1, app.indexOf("\n  }\n", i)));
+    const de = (sheet, form) => passoFalar.call({ _sheet: sheet, _form: form });
+    assert.equal(de("import", { step: "voice" }), true);
+    assert.equal(de("import", { step: "loading", prevStep: "voice" }), true, "transcrevendo: ainda pequena");
+    for (const f of [{ step: "pick" }, { step: "text" }, { step: "review" }, { step: "loading", prevStep: "text" }, undefined]) assert.equal(de("import", f), false, JSON.stringify(f));
+    assert.equal(de("chat", { step: "voice" }), false, "outra janela");
+    assert.match(app, /const falar = this\._passoFalar\(\);\n    return html`/);
+    assert.match(ler("styles.js"), /\.sheet\.falar \{ max-width: 440px; \}/);
   });
 });

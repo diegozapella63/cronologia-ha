@@ -17,7 +17,7 @@ const { installDom } = await import("../_dom.mjs");
 installDom();
 for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
   if (typeof history[nome] !== "function") history[nome] = fn;
-const { text, controls } = await import("../_lit.mjs");
+const { text, controls, render } = await import("../_lit.mjs");
 await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,6 +47,8 @@ describe("Falar", () => {
     const { app } = await abrir();
     app._openSheet("import", { target: app._defaultCal(), step: "voice", rec: "on", text: "", images: [], items: [], error: null });
     assert.match(text(app.render()), /Ouvindo…/);
+    // o dono: "a tela do falar pode ficar bem menor, para todos os apps": o Falar sem o .larga, a janela pequena
+    assert.match(render(app.render()).html, /<div class="sheet\s+falar\s/);
     const textos = [];
     const transcrever = app.api.voiceText.bind(app.api);
     app.api.voiceText = async (pcm) => (textos.push(pcm.length), transcrever(pcm));
@@ -54,7 +56,9 @@ describe("Falar", () => {
     controls(app.render()).find((c) => c.text === "Pronto").on.click();
     assert.equal(app._form.step, "loading");
     assert.match(text(app.render()), /Transcrevendo o que você disse/);
+    assert.match(render(app.render()).html, /<div class="sheet\s+falar\s/, "transcrevendo: ainda pequena");
     await ate(() => app._form.step === "review");
+    assert.match(render(app.render()).html, /<div class="sheet larga\s/, "a revisão: a janela larga de novo");
     assert.deepEqual(textos, [48000], "the 3 seconds went to the speech to text");
     assert.equal(app._form.heard, "Dentista quinta às 15 horas na Clínica Sorriso");
     assert.ok(app._form.items.length > 0, "the events found");

@@ -66,6 +66,18 @@ export const ChatMixin = (Base) =>
         };
         document.addEventListener?.("paste", this._colar);
       }
+      // o F3 de novo fecha a Conversa (o dono: "quando aperto f3 de novo ele não fecha a conversa, ajustar, para todos os
+      // apps"): o teclas.js (igual em todos os apps) abre pelo Conversar e, com uma janela aberta, deixa a tecla passar;
+      // aqui, com a Conversa aberta, o mesmo caminho do X dela
+      if (!this._f3) {
+        this._f3 = (ev) => {
+          if (ev.key !== "F3" || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey || ev.repeat || ev.defaultPrevented || this._sheet !== "chat") return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          this._closeSheet();
+        };
+        document.addEventListener?.("keydown", this._f3);
+      }
       this._openSheet("chat", {});
       this._chatScroll = true;
       this.updateComplete.then(() => {

@@ -70,17 +70,20 @@ async def run(app):
             tiles = [t.replace("\n", " ") for t in await panel.locator(".uso-tile").all_inner_texts()]
             check(len(tiles) == 3 and tiles[0].upper().startswith("HOJE 3") and "tokens" in tiles[0], f"{name}: tiles ({tiles})")
             check(await panel.locator(".uso-bar").count() == 7 and await panel.locator(".uso-days span").last.inner_text() == "hoje", f"{name}: 7 bars, the last one today")
-            check("Hoje: 3 chamadas." in await panel.locator(".uso-cap").inner_text(), f"{name}: caption for today")
+            check("Hoje: 3 pedidos." in await panel.locator(".uso-cap").inner_text(), f"{name}: caption for today")
             await panel.locator(".uso-bar").first.click(); await pg.wait_for_timeout(200)
-            check("0 chamadas" in await panel.locator(".uso-cap").inner_text(), f"{name}: tapping a bar shows that day")
+            check("0 pedidos" in await panel.locator(".uso-cap").inner_text(), f"{name}: tapping a bar shows that day")
             kinds = await panel.locator(".uso-kinds").inner_text()
             check("Mensagens 2" in kinds.replace("\n", " ") and "Fotos 1" in kinds.replace("\n", " "), f"{name}: kinds of call ({kinds.strip()})")
-            await panel.locator(".uso-last summary").click(); await pg.wait_for_timeout(200)
-            check(await panel.locator(".uso-last li").count() == 3 and "Google AI Task" in await panel.locator(".uso-last li").first.inner_text(), f"{name}: last calls listed")
+            await panel.locator(".uso-ult summary").click(); await pg.wait_for_timeout(200)
+            check(await panel.locator(".uso-ult li").count() == 3 and "Google AI Task" in await panel.locator(".uso-ult li").first.inner_text(), f"{name}: last calls listed")
+            # like the CorrerIA: the last thing in the card, after the notes; the arrow (turned, open) and the clock before the name
+            ult = await panel.evaluate("(p) => { const d = p.lastElementChild, ic = [...d.querySelectorAll('summary > svg')], n = p.querySelector('.uso-note'); return [d.tagName, d.className, ic.length, !!n && !!(n.compareDocumentPosition(d) & 4), ic.length ? getComputedStyle(ic[0]).transform : ''] }")
+            check(ult[:4] == ["DETAILS", "uso-ult", 2, True] and ", 1, -1," in ult[4], f"{name}: Últimos pedidos at the end of the card, the arrow turned when open ({ult})")
             note = await panel.inner_text()
             check("Google AI Studio" in note and "Cloud Console" not in note and f"sensor.{app}_ia_hoje" not in note, f"{name}: provider link (Gemini); the sensor is in Sensores, not here")
             sens = await pg.locator("#sensores").inner_text() if await pg.locator("#sensores").count() else ""
-            check(f"sensor.{app}_ia_hoje" in sens and "com erros, cota e tokens" in sens, f"{name}: Sensores explains the AI sensor")
+            check(f"sensor.{app}_ia_hoje" in sens and "com erros, limite e tokens" in sens, f"{name}: Sensores explains the AI sensor")
             await panel.scroll_into_view_if_needed()
             await pg.screenshot(path=f"{SP}/shots/use-{app}.png")
             # AI off: the panel goes away

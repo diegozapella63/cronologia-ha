@@ -362,7 +362,15 @@ describe("chat: the button, the window and what is kept", () => {
     } finally {
       globalThis.document.addEventListener = add;
     }
-    assert.deepEqual(ouvidos.map((o) => o[0]), ["paste"], "one listener, once");
+    assert.deepEqual(ouvidos.map((o) => o[0]), ["paste", "keydown"], "one of each, once");
+    // o F3 de novo fecha a Conversa, pelo mesmo _closeSheet do X (o dono: "quando aperto f3 de novo ele não fecha a conversa")
+    let fechou = 0;
+    const fechar = p._closeSheet;
+    p._closeSheet = () => fechou++;
+    const f3 = (o = {}) => { const e = { key: "F3", n: 0, preventDefault() { this.n++; }, stopPropagation() { this.n++; }, ...o }; p._f3(e); return e.n; };
+    assert.deepEqual([{ key: "F2" }, { shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }, { repeat: true }, { defaultPrevented: true }].map(f3), [0, 0, 0, 0, 0, 0, 0]);
+    assert.deepEqual([f3(), fechou], [2, 1], "open: closes, like its X");
+    p._closeSheet = fechar;
     const ev = () => ({ clipboardData: { files: [{ name: "image.png", type: "image/png" }] }, preventDefault() {} });
     p._colar(ev());
     assert.deepEqual(added, [["image.png"]]);
@@ -374,6 +382,7 @@ describe("chat: the button, the window and what is kept", () => {
     p._colar({ clipboardData: { files: [] }, preventDefault() {} });
     p._sheet = null;
     p._colar(ev());
+    assert.deepEqual([f3(), fechou], [0, 1], "closed: the F3 is the teclas.js's (it opens the Conversa)");
     assert.equal(added.length, 1, "busy, listening, only a text or the Conversa closed: nothing");
   });
 
