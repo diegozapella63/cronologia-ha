@@ -355,6 +355,8 @@ export const CARTAO_IC = {
  */
 export const VIS_TIPOS = ["numeros", "barras", "estado", "agenda", "lista", "capas", "cartoes"];
 export const VIS_ALERTA = /destrancad|abert[ao]|desarmad|vazamento|fumaça|monóxido|sem resposta|regar|fraca|atrasad/i;
+/** 1.197.0 (o CorrerIA 1.135.0): o que está seguro ou em paz fica verde; destrancado e desarmado não entram (a letra antes). */
+export const VIS_OK = /(^|[^\p{L}])(trancad|fechad|armad|em casa|tudo certo|nenhum)/iu;
 export const visSegs = (v) => String(v || "").split(" · ").map((x) => x.trim()).filter(Boolean);
 const VIS_CORES = ["ouro", "turquesa", "coral", "indigo", "verde", "rosa", "azul", "laranja", "lilas", "menta", "vermelho"];
 /** The color of a cover by the name (the same in the CorrerIA): always the same color for the same title. */
@@ -379,9 +381,11 @@ export const visGrande = (l) => String((l.cartao && l.cartao.grande) || (l.parte
  * 1.121.0: what the CorrerIA sends for the Quadro de sensores, cleaned (only text, a few lines): null when there is
  * nothing to show.
  */
+const TONS = ["atrasado", "hoje", "tocando"];
 export function cleanQuadro(q) {
   if (!q || typeof q !== "object") return null;
   const txt = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
+  const num = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
   const titulo = txt(q.titulo, 40);
   const de = Number.isInteger(q.de) && q.de > 0 && q.de <= 20 ? q.de : 1;
   const n = Number.isInteger(q.n) && q.n > 0 && q.n <= de ? q.n : 1;
@@ -406,10 +410,12 @@ export function cleanQuadro(q) {
           .slice(0, 3)
           .map((p) => ({ ic: p.ic, texto: txt(p.texto, 20) })),
       ),
-      // 1.124.0: the number of the bar (W of the energy, or the same unit in a list of the person)
-      ...(typeof l.n === "number" && Number.isFinite(l.n) && l.n >= 0 && l.destaque !== true ? { n: l.n } : {}),
-      // 1.143.0: the late one in red; the card of the line (cartao: its icon, the big text, the mode, the small text)
-      ...(l.tom === "atrasado" || l.tom === "hoje" ? { tom: l.tom } : {}),
+      // 1.124.0: the number of the bar (W of the energy, or the same unit in a list of the person); 1.197.0 (o CorrerIA
+      // 1.135.0): de, a escala da linha (a bateria, a umidade: de 0 a 100), e ref, a marca de outro dia (o de ontem dos medidores)
+      ...(num(l.n) && l.destaque !== true ? { n: l.n, ...(num(l.de) && l.de > 0 ? { de: l.de } : {}), ...(num(l.ref) ? { ref: l.ref } : {}) } : {}),
+      // 1.143.0: the late one in red; the card of the line (cartao: its icon, the big text, the mode, the small text); 1.197.0:
+      // tocando, o do Tocando agora (o nome da música não vira alerta)
+      ...(TONS.includes(l.tom) ? { tom: l.tom } : {}),
       ...((c) => (c ? { cartao: c } : {}))(cleanCartao(l.cartao, txt)),
     }))
     .filter((l) => l.nome || l.valor);
@@ -783,15 +789,17 @@ export const PainelMixin = (Base) =>
       if (q.tempo) return this._pnTempo(q, bloco);
       const nums = q.linhas.filter((l) => typeof l.n === "number");
       const max = nums.length ? Math.max(...nums.map((l) => l.n)) : 0;
-      const barras = nums.length >= 1 && max > 0;
+      // 1.197.0 (o CorrerIA 1.135.0): a linha com de (a bateria, a umidade: de 0 a 100) vai na escala dela
+      const escala = (l) => (l.de > 0 ? l.de : max);
+      const barras = nums.some((l) => escala(l) > 0);
       let k = 0;
       const cores = ["turquesa", "laranja", "indigo", "coral", "azul", "verde", "rosa", "ouro"].map((id) => PALETTE.find((c) => c.id === id).fill);
       // 1.142.0: the parts (the temperature and the humidity of the Clima da casa) with their icons
       const valor = (l) => (l.partes ? l.partes.map((p) => html`<span class="pn-qd-p">${icon(PARTE_IC[p.ic], "pn-qd-ic")}${p.texto}</span>`) : l.valor);
       const linha = (l) => {
-        if (l.destaque || !barras || typeof l.n !== "number") return html`<div class=${l.destaque ? "big" : ""}><dt>${l.nome}</dt><dd>${valor(l)}</dd></div>`;
+        if (l.destaque || typeof l.n !== "number" || !(escala(l) > 0)) return html`<div class=${l.destaque ? "big" : ""}><dt>${l.nome}</dt><dd>${valor(l)}</dd></div>`;
         const cor = cores[k++ % cores.length];
-        return html`<div class="pn-qd-bar"><dt>${l.nome}</dt><span class="pn-qd-t" aria-hidden="true"><span style="width:${Math.max(2, Math.round((l.n / max) * 100))}%;background:${cor}"></span></span><dd>${l.valor}</dd></div>`;
+        return html`<div class="pn-qd-bar"><dt>${l.nome}</dt><span class="pn-qd-t" aria-hidden="true"><span style="width:${Math.max(2, Math.min(100, Math.round((l.n / escala(l)) * 100)))}%;background:${cor}"></span></span><dd>${l.valor}</dd></div>`;
       };
       // 1.143.0: in cards (estilo cartoes), each line a card; the lines of always, in 1 to 3 columns
       const cartoes = q.estilo === "cartoes" || (q.estilo === "proprio" && q.vis === "cartoes");
@@ -857,14 +865,20 @@ export const PainelMixin = (Base) =>
         };
         return html`<div class="pn-vnum" style=${`--k:${k}`}>${q.linhas.map(um)}</div>`;
       }
+      /* 1.197.0 (o CorrerIA 1.135.0): de, a escala da linha (a bateria, a umidade: de 0 a 100); ref, a marca de outro dia (o de
+         ontem dos medidores), que entra na escala: um medidor só não enche mais a barra toda */
       if (vis === "barras") {
-        const ns = ls.filter((l) => typeof l.n === "number").map((l) => l.n);
+        const ns = ls.filter((l) => typeof l.n === "number").map((l) => Math.max(l.n, typeof l.ref === "number" ? l.ref : 0));
         const max = ns.length ? Math.max(...ns) : 0;
+        const pc = (v, t) => Math.min(100, Math.round((v / t) * 100));
         return html`${resumo}<ul class="pn-vbar">${ls.map((l, i) => {
           const sg = visSegs(l.valor);
+          const t = l.de > 0 ? l.de : max;
           const cor = l.tom === "atrasado" ? "var(--rv-late)" : PALETTE.find((c) => c.id === VIS_CORES[i % VIS_CORES.length]).fill;
           return html`<li class=${l.tom || ""}><span class="pn-vb-l"><span>${l.nome}</span><b>${sg[0] || ""}</b></span>${resto(sg)}
-            ${typeof l.n === "number" && max > 0 ? html`<span class="pn-vb-t" aria-hidden="true"><i style=${`background:${cor};width:${Math.max(2, Math.round((l.n / max) * 100))}%`}></i></span>` : nothing}</li>`;
+            ${typeof l.n === "number" && t > 0
+              ? html`<span class="pn-vb-t" aria-hidden="true"><i style=${`background:${cor};width:${Math.max(2, pc(l.n, t))}%`}></i>${typeof l.ref === "number" ? html`<u style=${`left:${pc(l.ref, t)}%`}></u>` : nothing}</span>`
+              : nothing}</li>`;
         })}</ul>`;
       }
       if (vis === "estado") {
@@ -874,8 +888,10 @@ export const PainelMixin = (Base) =>
         });
         return html`${hero}${ls.length
           ? html`<ul class="pn-vest">${ls.map((l) => {
-              const alerta = l.tom === "atrasado" || VIS_ALERTA.test(`${l.nome} ${l.valor}`);
-              return html`<li class=${alerta ? "alerta" : l.tom === "hoje" ? "ok" : ""}><i class="pn-vdot" aria-hidden="true"></i><span><b>${l.nome}</b>${l.valor ? html`<small>${l.valor}</small>` : nothing}</span></li>`;
+              // 1.197.0 (o CorrerIA 1.135.0): o tom que chega decide (o Tocando agora manda o dele: o nome da música não é
+              // alerta); sem ele, as palavras: o alerta em vermelho, o seguro em verde, o resto na cor do app
+              const tom = l.tom || (VIS_ALERTA.test(`${l.nome} ${l.valor}`) ? "atrasado" : VIS_OK.test(l.valor) ? "hoje" : "");
+              return html`<li class=${tom === "atrasado" ? "alerta" : tom === "hoje" ? "ok" : ""}><i class="pn-vdot" aria-hidden="true"></i><span><b>${l.nome}</b>${l.valor ? html`<small>${l.valor}</small>` : nothing}</span></li>`;
             })}</ul>`
           : nothing}`;
       }
@@ -1771,6 +1787,14 @@ export const painelStyles = css`
   .pn-vh.so {
     margin: 0;
   }
+  /* 1.197.0 (o CorrerIA 1.135.0): o resumo sozinho que diz que está tudo bem (Tudo certo, todas acima de 20%), em verde */
+  .pn-vh.so:not(.alerta) {
+    background: color-mix(in srgb, var(--rv-ok, #1f9d63) 14%, transparent);
+  }
+  .pn-vh.so:not(.alerta) b,
+  .pn-vh.so:not(.alerta) .i {
+    color: var(--rv-ok, #1f9d63);
+  }
   .pn-vh.alerta {
     background: var(--rv-late-soft, color-mix(in srgb, var(--rv-late) 14%, transparent));
   }
@@ -1813,11 +1837,10 @@ export const painelStyles = css`
     height: 16px;
     color: var(--rv-accent-ink);
   }
+  /* 1.197.0 (o CorrerIA 1.135.0): nada cortado com «…» nos desenhos próprios: o texto quebra entre as palavras */
   .pn-vn-t > span,
   .pn-vn small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .pn-vn-g {
     font-family: var(--rv-display);
@@ -1859,9 +1882,7 @@ export const painelStyles = css`
     min-width: 0;
   }
   .pn-vb-l > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .pn-vb-l b {
     flex: none;
@@ -1879,6 +1900,7 @@ export const painelStyles = css`
     font-size: 13.5px;
   }
   .pn-vb-t {
+    position: relative;
     display: block;
     height: 10px;
     border-radius: 5px;
@@ -1890,6 +1912,17 @@ export const painelStyles = css`
     height: 100%;
     border-radius: 5px;
   }
+  /* 1.197.0: a marca de ontem (ref) */
+  .pn-vb-t u {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--rv-text);
+    opacity: 0.55;
+  }
   .pn-vbar li.atrasado .pn-vb-l b {
     color: var(--rv-late);
   }
@@ -1900,6 +1933,9 @@ export const painelStyles = css`
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: 8px;
+  }
+  .pn-vest li:only-child {
+    grid-column: 1 / -1; /* 1.197.0: um só (a Campainha, o Aspirador) na largura toda */
   }
   .pn-vest li {
     display: flex;
@@ -1923,9 +1959,7 @@ export const painelStyles = css`
   .pn-vl-t b,
   .pn-vl-t small,
   .pn-vcapa small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .pn-vest b,
   .pn-va-t b,
@@ -2108,10 +2142,7 @@ export const painelStyles = css`
     font-weight: 600;
     font-size: 15px;
     line-height: 1.25;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   .pn-vcapa.hoje .pn-vc-arte {
     box-shadow: 0 0 0 3px var(--rv-accent);

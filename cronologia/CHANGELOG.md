@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.197.0
+
+- **Tela cheia** dentro do CorrerIA: os quadros com desenho próprio ficam iguais aos do CorrerIA 1.135.0. Energia, Água e Gás de hoje mostram a marca de ontem dentro da barra, e um medidor sozinho não enche mais a barra toda; baterias, celulares e plantas vão de 0 a 100%.
+- No desenho de estado, o que está trancado, fechado, armado ou em casa fica verde; o **Tocando agora** não fica mais vermelho por causa do nome do programa (como «TV aberta»); um aparelho sozinho ocupa a largura toda, e o resumo sozinho que diz que está tudo bem fica verde.
+- Nenhum nome é cortado com «…» nesses desenhos: o texto quebra a linha, também o nome das capas.
+
 ## 1.196.1
 
 - Em **Mais › Configurações › Integrações › IA**, a IA escolhida que saiu (do Home Assistant ou do CorrerIA) aparece na caixa só pelo nome, que agora cabe inteiro no celular; o porquê continua no alto do cartão.

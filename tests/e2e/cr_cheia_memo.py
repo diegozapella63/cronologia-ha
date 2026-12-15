@@ -328,6 +328,34 @@ async def main():
         tp = a.locator("#quadro.pn-tempo")
         check(await tp.count() == 1 and await a.locator("#quadro .pn-tp-dias li").count() == 3, "o Tempo como previsão, os dias lado a lado")
         await tp.screenshot(path=f"{SP}/shots/crcheiamemo-tempo.png")
+        # 1.197.0 (o dono: "uns tão bonitos, outros tão podres"): os desenhos próprios do CorrerIA 1.135.0: a marca de ontem dentro
+        # da barra (o medidor sozinho não enche a barra toda), a bateria de 0 a 100 em vermelho, o nome comprido quebrando a linha
+        # (sem «…»), o Tocando agora sem alerta e um só na largura toda; o resumo sozinho que diz que está tudo bem, em verde
+        await A.evaluate("""postMessage({blocos: {esquerda: {titulo: 'Energia de hoje', estilo: 'proprio', vis: 'barras', n: 1, de: 1, linhas: [
+            {nome: 'Energia', valor: '12 kWh · ontem 16 kWh', n: 12, ref: 16},
+            {nome: 'Sensor da porta da cozinha com um nome bem comprido para quebrar a linha', valor: '15%', n: 15, de: 100, tom: 'atrasado'}]},
+          meio: {titulo: 'Tocando agora', estilo: 'proprio', vis: 'estado', ic: 'tocando', n: 1, de: 1, linhas: [{nome: 'TV da sala', valor: 'Jornal da noite · TV aberta', tom: 'tocando'}]}}}, location.origin)"""); await A.wait_for_timeout(400)
+        vb = await A.evaluate("""[...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#quadro .pn-vbar > li')].map((li) => {
+            const t = li.querySelector('.pn-vb-t').getBoundingClientRect(), i = li.querySelector('.pn-vb-t i'), u = li.querySelector('.pn-vb-t u');
+            const ur = u && u.getBoundingClientRect(), nome = li.querySelector('.pn-vb-l > span'), cs = getComputedStyle(nome);
+            return {barra: Math.round(i.getBoundingClientRect().width / t.width * 100), ontem: ur ? Math.round((ur.left + ur.width / 2 - t.left) / t.width * 100) : null,
+              cor: getComputedStyle(i).backgroundColor, corta: cs.textOverflow === 'ellipsis' || nome.scrollWidth > nome.clientWidth + 1};
+        })""")
+        late = await A.evaluate("""(() => { const d = document.createElement('i'); d.style.color = 'var(--rv-late)'; const r = document.querySelector('cronologia-app').shadowRoot.querySelector('#quadro .pn-vbar'); r.appendChild(d);
+            const c = getComputedStyle(d).color; d.remove(); return c; })()""")
+        check(len(vb) == 2 and abs(vb[0]["barra"] - 75) <= 1 and abs(vb[0]["ontem"] - 100) <= 1, f"a marca de ontem dentro da barra: 12 de 16, ontem no fim ({vb})")
+        check(abs(vb[1]["barra"] - 15) <= 1 and vb[1]["ontem"] is None and vb[1]["cor"] == late, f"a bateria de 0 a 100, em vermelho ({vb[1]}, {late})")
+        check(not vb[1]["corta"], f"o nome comprido não é cortado com «…» ({vb[1]})")
+        est = await A.evaluate("""(() => { const ul = document.querySelector('cronologia-app').shadowRoot.querySelector('#quadro-meio .pn-vest'), li = ul.querySelector('li');
+            return {cls: li.className, li: Math.round(li.getBoundingClientRect().width), ul: Math.round(ul.getBoundingClientRect().width)}; })()""")
+        check(est["cls"] == "" and abs(est["li"] - est["ul"]) <= 1, f"o Tocando agora sem alerta («TV aberta» é o programa), um só na largura toda ({est})")
+        await A.screenshot(path=f"{SP}/shots/crcheiamemo-desenhos.png")
+        await A.evaluate("""postMessage({blocos: {esquerda: null, meio: {titulo: 'Segurança', estilo: 'proprio', vis: 'estado', ic: 'trava', n: 1, de: 1,
+            linhas: [{nome: 'Tudo certo', valor: 'tudo fechado', destaque: true}]}}}, location.origin)"""); await A.wait_for_timeout(400)
+        so = await A.evaluate("""(() => { const p = document.querySelector('cronologia-app').shadowRoot.querySelector('#quadro-meio .pn-vh.so'), b = p.querySelector('b');
+            const d = document.createElement('i'); d.style.color = 'var(--rv-ok, #1f9d63)'; p.appendChild(d); const ok = getComputedStyle(d).color; d.remove();
+            return {b: getComputedStyle(b).color, ok, fundo: getComputedStyle(p).backgroundColor}; })()""")
+        check(so["b"] == so["ok"] and so["fundo"] not in ("rgba(0, 0, 0, 0)", "transparent"), f"o resumo sozinho que está tudo bem, em verde ({so})")
         await A.evaluate("postMessage({blocos: null}, location.origin)"); await A.wait_for_timeout(300)
         check(await a.locator("#quadro-meio").count() == 0, "o Quadro desligado no CorrerIA: o painel de sempre")
         # 1.148.0 (o dono: "separar o agora e o depois em itens separados para ser adicionado em diferentes quadros"): o

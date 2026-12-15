@@ -8,7 +8,7 @@ import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf, controls, click, fire } from "../_lit.mjs";
-import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, buscaPainel, quandoPainel, BUSCA_MAX, BUSCA_GRUPOS, BUSCA_POR_GRUPO, BUSCA_DIAS, PARTE_IC, CARTAO_IC, VIS_TIPOS, visSegs, visCor, visIniciais, visGrande } from "../../frontend/src/painel.js";
+import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, buscaPainel, quandoPainel, BUSCA_MAX, BUSCA_GRUPOS, BUSCA_POR_GRUPO, BUSCA_DIAS, PARTE_IC, CARTAO_IC, VIS_TIPOS, VIS_ALERTA, VIS_OK, visSegs, visCor, visIniciais, visGrande, painelStyles } from "../../frontend/src/painel.js";
 import { MemoriaMixin, memoKey, MEMO_BACK_MS } from "../../frontend/src/memoria-card.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
@@ -641,6 +641,66 @@ describe("the panel on the screen", () => {
     // cartoes: the cards, in the columns of the page
     h = desenha({ titulo: "Ar-condicionado", estilo: "proprio", vis: "cartoes", colunas: 1, ic: "ligado", linhas: [{ nome: "Ar do quarto", valor: "23°" }] });
     assert.match(h, /class="pn-cards" style="--c:1"/);
+  });
+  it("1.197.0 (o dono: \"uns tão bonitos, outros tão podres\"): os desenhos próprios iguais aos do CorrerIA 1.135.0", () => {
+    const app = new App();
+    app._embedChat = true;
+    const desenha = (q) => {
+      app._quadro = cleanQuadro(q);
+      return render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
+    };
+    const li = (h, nome) => {
+      const [antes, depois] = h.split(`>${nome}</span><b>`);
+      return antes.split("<li").pop() + depois.split("</li>")[0];
+    };
+    // cleanQuadro: o de (maior que 0) e o ref (0 ou mais) só com o n; o tom tocando
+    const q = cleanQuadro({ titulo: "E", linhas: [
+      { nome: "a", valor: "1", n: 12, ref: 16 }, { nome: "b", valor: "1", n: 15, de: 100 }, { nome: "c", valor: "1", n: 1, de: 0, ref: -1 },
+      { nome: "d", valor: "1", de: 100, ref: 3 }, { nome: "e", valor: "1", n: 2, de: "100", ref: Infinity }, { nome: "f", valor: "1", n: 0, ref: 0 },
+      { nome: "Total", valor: "1", destaque: true, n: 9, de: 100, ref: 4 }, { nome: "g", valor: "Jornal", tom: "tocando" },
+    ] });
+    assert.deepEqual(q.linhas.map((l) => [l.n, l.de, l.ref]), [[12, undefined, 16], [15, 100, undefined], [1, undefined, undefined], [undefined, undefined, undefined], [2, undefined, undefined], [0, undefined, 0], [undefined, undefined, undefined], [undefined, undefined, undefined]]);
+    assert.equal(q.linhas[7].tom, "tocando");
+    assert.deepEqual(cleanQuadro({ titulo: "Promoções", linhas: [{ nome: "Nenhuma promoção agora", valor: "", nada: true }] }).linhas, [{ nome: "Nenhuma promoção agora", valor: "", destaque: false }], "o nada não muda o desenho");
+    // barras: a marca de ontem entra na escala (um medidor só não enche a barra toda) e fica na barra
+    let h = desenha({ titulo: "Energia de hoje", estilo: "proprio", vis: "barras", linhas: [{ nome: "Energia", valor: "12 kWh · ontem 16 kWh", n: 12, ref: 16 }] });
+    assert.match(h, /width:75%"><\/i><u style="left:100%"><\/u><\/span>/);
+    h = desenha({ titulo: "Água de hoje", estilo: "proprio", vis: "barras", linhas: [{ nome: "Água", valor: "300 L", n: 300, ref: 100 }, { nome: "Gás", valor: "1 m³", n: 1 }] });
+    assert.match(li(h, "Água"), /width:100%"><\/i><u style="left:33%"><\/u>/, "ontem menos que hoje");
+    assert.doesNotMatch(li(h, "Gás"), /<u /, "sem ref, sem marca");
+    // a escala da linha (de): a bateria de 0 a 100, em vermelho; passou do de, a barra inteira
+    h = desenha({ titulo: "Baterias fracas", estilo: "proprio", vis: "barras", linhas: [
+      { nome: "Sensor da porta", valor: "15%", n: 15, de: 100, tom: "atrasado" }, { nome: "Controle", valor: "8%", n: 8, de: 100, tom: "atrasado", ref: 20 }, { nome: "Outro", valor: "120", n: 120, de: 100 },
+    ] });
+    assert.match(li(h, "Sensor da porta"), /var\(--rv-late\);width:15%/);
+    assert.match(li(h, "Controle"), /var\(--rv-late\);width:8%"><\/i><u style="left:20%">/);
+    assert.match(li(h, "Outro"), /width:100%/);
+    h = desenha({ titulo: "Zeros", estilo: "proprio", vis: "barras", linhas: [{ nome: "Nada", valor: "0", n: 0 }] });
+    assert.doesNotMatch(h, /pn-vb-t/, "tudo zero e sem de: sem escala, sem barra");
+    // estado: o tom decide; sem ele, as palavras (o alerta, o seguro em verde, o resto na cor do app)
+    h = desenha({ titulo: "Tocando agora", estilo: "proprio", vis: "estado", ic: "tocando", linhas: [{ nome: "TV da sala", valor: "Jornal da noite · TV aberta", tom: "tocando" }] });
+    assert.match(h, /<li class=""><i class="pn-vdot"[\s\S]*?TV da sala/, "o nome do programa não é alerta");
+    assert.ok(VIS_ALERTA.test("TV da sala Jornal da noite · TV aberta"), "sem o tom, seria");
+    h = desenha({ titulo: "Segurança", estilo: "proprio", vis: "estado", ic: "trava", linhas: [
+      { nome: "Porta da frente", valor: "trancada" }, { nome: "Porta dos fundos", valor: "destrancada" }, { nome: "Alarme", valor: "armado" }, { nome: "Alarme 2", valor: "desarmado" },
+      { nome: "Pessoas", valor: "todos em casa" }, { nome: "Aspirador", valor: "parado" }, { nome: "Janela", valor: "aberta", tom: "hoje" },
+    ] });
+    assert.deepEqual([...h.matchAll(/<li class="([^"]*)"><i class="pn-vdot"/g)].map((m) => m[1]), ["ok", "alerta", "ok", "alerta", "ok", "", "ok"]);
+    assert.ok(VIS_OK.test("Nenhum") && VIS_OK.test("tudo certo") && !VIS_OK.test("destrancado") && !VIS_OK.test("desarmado") && !VIS_OK.test("Desfechado"));
+    // um só: a lista com um, que o CSS põe na largura toda; o resumo sozinho que não é alerta, em verde
+    h = desenha({ titulo: "Campainha", estilo: "proprio", vis: "estado", linhas: [{ nome: "Campainha", valor: "tocou há 5 min" }] });
+    assert.equal((h.match(/<li /g) || []).length, 1);
+    const css = painelStyles.cssText;
+    assert.match(css, /\.pn-vest li:only-child \{\s*grid-column: 1 \/ -1;/);
+    assert.match(css, /\.pn-vh\.so:not\(\.alerta\) \{\s*background: color-mix\(in srgb, var\(--rv-ok, #1f9d63\) 14%, transparent\);/);
+    assert.match(css, /\.pn-vh\.so:not\(\.alerta\) b,\s*\.pn-vh\.so:not\(\.alerta\) \.i \{\s*color: var\(--rv-ok, #1f9d63\);/);
+    assert.match(css, /\.pn-vb-t \{\s*position: relative;/);
+    assert.match(css, /\.pn-vb-t u \{\s*position: absolute;[^}]*width: 3px;[^}]*background: var\(--rv-text\);\s*opacity: 0\.55;/);
+    // nada cortado com «…» nos desenhos próprios (da .pn-vh até as barras das linhas de sempre): o texto quebra entre as palavras
+    const proprio = css.slice(css.indexOf(".pn-vh {"), css.indexOf(".pn-qd > .pn-qd-bar {"));
+    assert.ok(proprio.length > 1000);
+    assert.doesNotMatch(proprio, /ellipsis|line-clamp|nowrap/);
+    assert.match(proprio, /\.pn-vc-n \{[^}]*overflow-wrap: anywhere;/);
   });
   it("1.124.0: the two blocks of the CorrerIA: the Placar on the left, a list with bars in the middle, the arrows", () => {
     const app = new App();

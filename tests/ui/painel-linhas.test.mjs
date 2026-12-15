@@ -149,6 +149,15 @@ describe("the quadros of the CorrerIA", () => {
     assert.doesNotMatch(sem, /pn-nav/);
     const zero = html_(p._pnLista({ titulo: "Zeros", linhas: [{ nome: "A", valor: "0", n: 0 }] }, "meio"));
     assert.match(zero, /<dl class="pn-qd" style="">/, "all zero: no bars");
+    // 1.197.0 (o CorrerIA 1.135.0): a linha com de vai na escala dela (a bateria de 0 a 100), sem passar da barra inteira
+    const de = html_(p._pnLista({ titulo: "Celulares", linhas: [{ nome: "Beto", valor: "40%", n: 40, de: 100 }, { nome: "Geladeira", valor: "200 W", n: 200 }, { nome: "Outro", valor: "150", n: 150, de: 100 }] }, "meio"));
+    assert.match(de, /pn-qd-bar"><dt>Beto[^]*?width:40%/);
+    assert.match(de, /pn-qd-bar"><dt>Geladeira[^]*?width:100%/);
+    assert.match(de, /pn-qd-bar"><dt>Outro[^]*?width:100%/);
+    const deZero = html_(p._pnLista({ titulo: "Zeros", linhas: [{ nome: "Ana", valor: "0%", n: 0, de: 100 }, { nome: "Casa", valor: "0", n: 0 }] }, "meio"));
+    assert.match(deZero, /<dl class="pn-qd barras" style="">/);
+    assert.match(deZero, /pn-qd-bar"><dt>Ana[^]*?width:2%/, "zero de 100: o mínimo");
+    assert.match(deZero, /<div class=""><dt>Casa<\/dt>/, "sem de e o maior zero: sem barra");
     assert.equal(p._pnLista(null), nothing);
     assert.equal(p._pnLista({ placar: true }), nothing);
   });
