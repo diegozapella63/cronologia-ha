@@ -80,6 +80,12 @@ function cleanApp(raw) {
     out.todo_hidden = ids.length ? ids : null;
   }
   if ("todo_off_calendar" in raw) out.todo_off_calendar = raw.todo_off_calendar ? true : null;
+  // 1.199.0: Opções › Gráficos: a ordem dos cartões e os escondidos (os ids de frontend/src/graficos-relatorio.js)
+  for (const k of ["charts_order", "charts_hidden"])
+    if (k in raw) {
+      const ids = Array.isArray(raw[k]) ? [...new Set(raw[k].filter((x) => typeof x === "string" && /^[a-z][a-z0-9-]{0,29}$/.test(x)))].slice(0, 30) : [];
+      out[k] = ids.length ? ids : null;
+    }
   // Agora › Ordem dos cartões: {person (or "" without one): [card ids]}, each person their own
   if ("now_order" in raw) {
     const by = {};

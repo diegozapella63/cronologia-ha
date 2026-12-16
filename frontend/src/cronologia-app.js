@@ -44,7 +44,7 @@ import { paintFieldVals } from "./campovalor.js";
 import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
-import { renderCronologiaGraficos, renderCronologiaRelatorio, graficosRelatorioStyles, relFiltroInicial } from "./graficos-relatorio.js";
+import { renderCronologiaGraficos, renderCronologiaRelatorio, renderGraficosOrdem, graficosRelatorioStyles, relFiltroInicial } from "./graficos-relatorio.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
 import { TIPOS_LIDOS, camposLidos } from "./lidos.js";
@@ -3394,7 +3394,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
   /** 1.139.0 (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de arrastar e soltar para que eu
    *  possa rapidamente trocar as ordens, substituir em todos os apps"): Ordem dos cartões pela alça, como os itens de uma lista
    *  do ResolvIA (o _dragStart); o ponteiro vale no dedo e no mouse. */
-  _cardDragStart(ev) {
+  _cardDragStart(ev, soltar = (id, to) => this._dropNowCard(id, to)) {
     if (ev.button > 0) return;
     ev.preventDefault();
     const handle = ev.currentTarget;
@@ -3432,7 +3432,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
         r.style.transform = "";
         r.classList.remove("dragging", "shifting");
       });
-      if (st.target !== index) this._dropNowCard(row.dataset.card, rows[st.target].dataset.card);
+      if (st.target !== index) soltar(row.dataset.card, rows[st.target].dataset.card);
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
@@ -4139,6 +4139,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       ${'' /* 1.162.0 (o dono: "a opção de avisar no celular deve ficar dentro de opções"): o aviso de remédio no celular */}
       ${this._renderAlertsPanel("aviso")}
       ${this._renderScoreSettings()}
+      ${renderGraficosOrdem(this, icon)}
       ${this._renderShortcut()}
     `;
   }

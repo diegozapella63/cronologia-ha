@@ -157,6 +157,35 @@ async def main():
             casa = await pg.evaluate("""() => { const c = document.querySelector('cronologia-app').shadowRoot.querySelector('#casa'), b = c.getBoundingClientRect();
               return {topo: Math.round(b.top), fundo: Math.round(b.bottom), texto: c.textContent.includes("Lavar a caixa d'água")}; }""")
             check(casa["texto"] and casa["topo"] < h * 0.6 and casa["fundo"] > 0, f"{w} px › Ver no Agora: o cartão Rotina da casa à vista, com a manutenção vencida ({casa})")
+            if w == 390:
+                # ---- 1.199.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão
+                # do agora do correria»): Configurações › Opções › Gráficos, cada cartão com a alça e a chave Mostrar; arrastar as
+                # Rotinas atrasadas por cômodo para o alto e desligar o Quem faz o quê; recarregada a página, os Gráficos seguem
+                await a.evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(900)
+                box = a.locator("#graficos-ordem")
+                nomes = [" ".join(t.split()) for t in await box.locator(".nc-row .label").all_inner_texts()]
+                check(nomes == ["Resumo", "Quem faz o quê", "Doses de remédio", "Feito × esperado por mês", "Pontos por pessoa", "Rotinas atrasadas por cômodo", "Remédios"]
+                      and await box.locator(".nc-row .grip").count() == 7 and await box.locator("input[aria-label='Mostrar Quem faz o quê']").count() == 1,
+                      f"390 px › Opções › Gráficos: cada cartão com a alça e a chave ({nomes})")
+                await box.locator(".nc-row").first.evaluate("(r) => r.scrollIntoView({ block: 'center' })"); await pg.wait_for_timeout(300)
+                alca = await box.locator(".nc-row[data-card=atrasadas] .grip").bounding_box()
+                topo = await box.locator(".nc-row").first.bounding_box()
+                await pg.mouse.move(alca["x"] + alca["width"] / 2, alca["y"] + alca["height"] / 2); await pg.mouse.down()
+                await pg.mouse.move(alca["x"] + alca["width"] / 2, topo["y"] + 4, steps=14); await pg.mouse.up(); await pg.wait_for_timeout(900)
+                nomes = [" ".join(t.split()) for t in await box.locator(".nc-row .label").all_inner_texts()]
+                check(nomes[:2] == ["Rotinas atrasadas por cômodo", "Resumo"], f"390 px › arrastado pela alça: as Rotinas atrasadas no alto ({nomes[:3]})")
+                await box.locator("input[aria-label='Mostrar Quem faz o quê']").uncheck(); await pg.wait_for_timeout(900)
+                check(await box.locator(".nc-row.off[data-card=quem]").count() == 1, "390 px › o escondido fica apagado")
+                await pg.screenshot(path=f"{SP}/shots/crgraf-ordem-390.png")
+                await pg.reload(); await pg.wait_for_timeout(2200)
+                await a.evaluate("(el) => el._go('/graficos')")
+                await pg.wait_for_function("() => !!document.querySelector('cronologia-app').shadowRoot.querySelector('#cg-resumo .g-kpis')", timeout=15000)
+                await pg.wait_for_timeout(600)
+                gg = await pg.evaluate(GRAF, "cg")
+                check(gg["ids"][:3] == ["cg-filtros", "cg-atrasadas", "cg-resumo"] and "cg-quem" not in gg["ids"], f"390 px › recarregada: os Gráficos na ordem nova, sem o Quem faz o quê ({gg['ids']})")
+                await a.evaluate("(el) => el._saveAppPrefs({ charts_order: null, charts_hidden: null })"); await pg.wait_for_timeout(700)
+                gg = await pg.evaluate(GRAF, "cg")
+                check(gg["ids"][:5] == ["cg-filtros", "cg-resumo", "cg-quem", "cg-doses", "cg-mensal"], f"390 px › de volta à ordem de sempre ({gg['ids'][:5]})")
             check(not errs, f"{w} px: no page errors {errs}")
             await pg.close()
         await b.close()

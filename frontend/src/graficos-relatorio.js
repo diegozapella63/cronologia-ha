@@ -14,7 +14,79 @@ export const kpiCartao = (icon, ic, valor, rotulo, sub = "", de = null) => {
   return html`<div class="g-kpi${anel ? " com-anel" : ""}"><span class="g-kpi-ic">${icon(ic)}</span><b>${valor}</b><span class="g-kpi-t">${rotulo}</span>${anel ? html`<span class="g-kpi-anel" role="img" aria-label="${de[0]} de ${de[1]}">${anelDe(de[0], de[1])}</span>` : nothing}${sub ? html`<small>${sub}</small>` : nothing}</div>`;
 };
 
+/**
+ * 1.199.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do agora do
+ * correria»): os cartões dos Gráficos, na ordem de sempre, com o ícone e o nome da linha de Configurações › Opções ›
+ * Gráficos. A ordem e os escondidos ficam nos ajustes do app (charts_order, charts_hidden): os mesmos em todo aparelho.
+ */
+export const CARTOES_GRAFICOS = [
+  { id: "resumo", ic: "chart-column", titulo: "Resumo" },
+  { id: "quem", ic: "users", titulo: "Quem faz o quê" },
+  { id: "doses", ic: "pill", titulo: "Doses de remédio" },
+  { id: "mensal", ic: "chart-column", titulo: "Feito × esperado por mês" },
+  { id: "pontos", ic: "trophy", titulo: "Pontos por pessoa" },
+  { id: "atrasadas", ic: "door-open", titulo: "Rotinas atrasadas por cômodo" },
+  { id: "remedios", ic: "pill", titulo: "Remédios" },
+];
+
+/** A ordem guardada primeiro (sem repetir e sem os que não existem mais); um cartão que ela não tem, um novo, no fim. */
+export function ordemGraficos(guardada, todos = CARTOES_GRAFICOS.map((c) => c.id)) {
+  const fica = (Array.isArray(guardada) ? guardada : []).filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i);
+  return [...fica, ...todos.filter((id) => !fica.includes(id))];
+}
+
+/** O cartão solto no lugar de outro, na ordem inteira. */
+export function moverGrafico(ordem, id, para) {
+  const ids = [...ordem];
+  const i = ids.indexOf(id);
+  const j = ids.indexOf(para);
+  if (i < 0 || j < 0 || i === j) return ids;
+  ids.splice(i, 1);
+  ids.splice(j, 0, id);
+  return ids;
+}
+
+/**
+ * Configurações › Opções › Gráficos (como o Nos Gráficos do CorrerIA): uma linha por cartão, com o ícone, o nome, a alça
+ * para arrastar (o _cardDragStart da Ordem dos cartões do Agora) e a chave Mostrar.
+ */
+export function renderGraficosOrdem(host, icon) {
+  const ocultos = new Set(host._app("charts_hidden", null) || []);
+  const mostrar = (id, on) => {
+    const h = [...ocultos].filter((x) => x !== id);
+    if (!on) h.push(id);
+    host._saveAppPrefs({ charts_hidden: h.length ? h : null });
+  };
+  const soltar = (id, para) => host._saveAppPrefs({ charts_order: moverGrafico(ordemGraficos(host._app("charts_order", null)), id, para) });
+  return html`<div class="panel" id="graficos-ordem">
+    ${host._secHead("chart-column", "Gráficos", "A ordem e quais cartões aparecem nos Gráficos.")}
+    <ol class="g-ordem">
+      ${ordemGraficos(host._app("charts_order", null)).map((id) => {
+        const c = CARTOES_GRAFICOS.find((x) => x.id === id);
+        return html`<li class="row nc-row ${ocultos.has(id) ? "off" : ""}" data-card=${id}>
+          <span class="tile">${icon(c.ic)}</span>
+          <div class="grow"><div class="label">${c.titulo}</div></div>
+          <button class="icon-btn grip" tabindex="-1" aria-label="Arrastar ${c.titulo}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => host._cardDragStart(e, soltar)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${!ocultos.has(id)} @change=${(e) => mostrar(id, e.target.checked)} aria-label=${`Mostrar ${c.titulo}`} /><span class="track"></span></label>
+        </li>`;
+      })}
+    </ol>
+  </div>`;
+}
+
 export const graficosRelatorioStyles = css`
+  /* 1.199.0: Configurações › Opções › Gráficos, a lista com a alça e a chave (a alça e o arrastar: o .nc-row de styles.js) */
+  .g-ordem {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .g-ordem .row {
+    gap: 12px;
+  }
+  .g-ordem .row.off .label {
+    color: var(--rv-muted);
+  }
   /* ---------- Gráficos: mesmo padrão do ResolvIA (g-grid, g-panel, g-row) ---------- */
   .g-grid {
     display: grid;
@@ -692,17 +764,26 @@ function gMensal(icon, m) {
 /** 1.194.0: os três gráficos do histórico, iguais nos Gráficos e no Relatório (id: cg- ou cr-). */
 function gHistorico(host, icon, st, pre) {
   if (!st.quemFaz) return nothing;
+  return html`${gQuemCartao(host, icon, st, pre)}${gDosesCartao(host, icon, st, pre)}${gMensalCartao(host, icon, st, pre)}`;
+}
+// 1.199.0: cada um dos três, à parte, para a ordem dos Gráficos (o Relatório segue com os três juntos, no gHistorico)
+function gQuemCartao(host, icon, st, pre) {
+  if (!st.quemFaz) return nothing;
   return html`<div class="panel g-panel" id="${pre}-quem">
       ${host._secHead("users", "Quem faz o quê", "As rotinas e manutenções marcadas como feitas, por pessoa.")}
       ${gQuemFaz(icon, st.quemFaz)}
-    </div>
-    ${st.doses.total || st.doses.ainda
-      ? html`<div class="panel g-panel" id="${pre}-doses">
+    </div>`;
+}
+function gDosesCartao(host, icon, st, pre) {
+  if (!st.quemFaz || !(st.doses.total || st.doses.ainda)) return nothing;
+  return html`<div class="panel g-panel" id="${pre}-doses">
           ${host._secHead("pill", "Doses de remédio", "Cada dia, até ontem: no horário, com atraso ou esquecida.")}
           ${gDoses(icon, st.doses)}
-        </div>`
-      : nothing}
-    <div class="panel g-panel" id="${pre}-mensal">
+        </div>`;
+}
+function gMensalCartao(host, icon, st, pre) {
+  if (!st.quemFaz) return nothing;
+  return html`<div class="panel g-panel" id="${pre}-mensal">
       ${host._secHead("chart-column", "Feito × esperado por mês", "Os 12 últimos meses.")}
       ${gMensal(icon, st.mensal)}
     </div>`;
@@ -772,8 +853,12 @@ export function renderCronologiaGraficos(host, icon) {
     const r = st.resumo;
     const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
 
-    body = html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>
-      <div class="panel g-panel g-full" id="cg-resumo">
+    // 1.199.0: na ordem e sem os escondidos de Configurações › Opções › Gráficos (cada um segue a regra dele quando não
+    // tem o que mostrar no período)
+    const ajuste = (k) => (host._app ? host._app(k, null) : null);
+    const ocultos = new Set(ajuste("charts_hidden") || []);
+    const cartao = {
+      resumo: () => html`<div class="panel g-panel g-full" id="cg-resumo">
         ${host._secHead("chart-column", "Resumo", `${st.periodo.startBr} a ${st.periodo.endBr}`)}
         <div class="g-kpis">
           ${kpiCartao(icon, "calendar-range", r.total, "No período", `${String(r.mediaDia).replace(".", ",")} por dia`)}
@@ -782,26 +867,31 @@ export function renderCronologiaGraficos(host, icon) {
           ${kpiCartao(icon, "pill", r.remediosTotal ? `${r.remediosPct}%` : "—", "Remédios", r.remediosTotal ? "tomados" : "Nenhum", [r.remediosTomados, r.remediosTotal])}
         </div>
         ${r.total ? nothing : html`<p class="g-empty">Nada registrado nesse período.</p>`}
-      </div>
-
-      ${gHistorico(host, icon, st, "cg")}
-
-      ${st.pontos.length
+      </div>`,
+      quem: () => gQuemCartao(host, icon, st, "cg"),
+      doses: () => gDosesCartao(host, icon, st, "cg"),
+      mensal: () => gMensalCartao(host, icon, st, "cg"),
+      pontos: () =>
+        st.pontos.length
         ? html`<div class="panel g-panel" id="cg-pontos">
             ${host._secHead("trophy", "Pontos por pessoa", `${r.pontosTotal} pontos no período.`)}
             ${gFrase(icon, st.pontosFrase)}
             ${st.pontos.map((p) => gRow(icon, { name: p.nome, n: p.pontos, max: maxPts, tile: "trophy", color: "var(--rv-accent)" }))}
           </div>`
-        : nothing}
-
-      ${gAtrasadas(host, icon, st, "cg")}
-
-      ${st.remedios.length
+        : nothing,
+      atrasadas: () => gAtrasadas(host, icon, st, "cg"),
+      remedios: () =>
+        st.remedios.length
         ? html`<div class="panel g-panel" id="cg-remedios">
             ${host._secHead("pill", "Remédios", "Doses tomadas sobre as previstas no período.")}
             ${st.remedios.map((m) => gRow(icon, { name: m.nome, sub: m.quem || m.dose, n: `${m.tomadas}/${m.previstas}`, max: m.previstas, pct: m.pct, tile: "pill", color: m.pct >= 80 ? "#4ED3A6" : "#FF5A4F" }))}
           </div>`
-        : nothing}
+        : nothing,
+    };
+    body = html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>
+      ${ordemGraficos(ajuste("charts_order"))
+        .filter((id) => !ocultos.has(id))
+        .map((id) => cartao[id]())}
     </div>`;
   }
 

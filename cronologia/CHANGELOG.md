@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.199.0
+
+- **Gráficos** com a ordem dos cartões e quais aparecem, em **Mais › Configurações › Opções › Gráficos** (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do agora do correria»): arraste um cartão pela alça para mudar a ordem e desligue o **Mostrar** dele para escondê-lo. Vale para a casa toda, no celular e no computador. O **Relatório** continua com tudo.
+
 ## 1.198.2
 
 - Textos iguais em todos os apps da família:
