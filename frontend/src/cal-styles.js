@@ -1358,11 +1358,14 @@ export const calStyles = css`
   .chip-row.com-baixo {
     margin-bottom: 10px;
   }
+  /* 1.202.1 (o dono, com o print do Horário: "campos de hora ali estão desalinhados"): pelo pé, não pelo meio. O
+     .chip-row.dur tem 10 px de margem em cima e o horário não: centrados, os botões ficavam 5 px abaixo das horas. E,
+     com as escolhas em duas linhas (a Frequência), o número fica na linha do A cada…, a de baixo */
   @media (min-width: 1000px) {
     .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
+      align-items: end;
       column-gap: 14px;
     }
     .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) > * {

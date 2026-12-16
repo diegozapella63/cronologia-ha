@@ -6079,11 +6079,14 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .chip-row.com-baixo {
     margin-bottom: 10px;
   }
+  /* 1.202.1 (o dono, com o print do Horário: "campos de hora ali estão desalinhados"): pelo pé, não pelo meio. O
+     .chip-row.dur tem 10 px de margem em cima e o horário não: centrados, os botões ficavam 5 px abaixo das horas. E,
+     com as escolhas em duas linhas (a Frequência), o número fica na linha do A cada…, a de baixo */
   @media (min-width: 1000px) {
     .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
+      align-items: end;
       column-gap: 14px;
     }
     .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) > * {
@@ -15221,7 +15224,8 @@ ${o}`:e.join(`
       </div>
       ${""}
       <div class="field ev-info">
-        <span class="flabel">Detalhes</span>
+        ${""}
+        <span class="flabel">Detalhes<span class="fl-val" hidden></span></span>
         <div class="ev-facts">
           <div class="fact">${E("clock")}<span>${o}</span></div>
           ${e.rrule?l`<div class="fact">${E("repeat")}<span>${lt(e.rrule)}</span></div>`:u}
@@ -15235,7 +15239,8 @@ ${o}`:e.join(`
       <div class="sheet-actions">
         ${a&&a.canDelete&&e.uid?l`<button class="btn danger lixeira" @click=${()=>this._askDelete(e)} aria-label="Apagar">${E("trash")}</button>`:u}
         ${this._writable().length?l`<button class="btn outline" @click=${()=>this._openForm({ev:e,copy:!0})}>${E("copy")}Duplicar</button>`:u}
-        ${a&&this._canEdit(e.cal)&&e.uid?l`<button class="btn primary" @click=${()=>this._openForm({ev:e})}>${E("pencil")}Editar</button>`:u}
+        ${""}
+        ${a&&this._canEdit(e.cal)&&e.uid?l`<button class="btn outline" @click=${()=>this._openForm({ev:e})}>${E("pencil")}Editar</button>`:u}
       </div>
     `}_renderEventDone(e){let t=new Date(this._now),a=this._checkOf(e),o={key:e.key,summary:e.summary};return a?l`<div class="kind-state">${E("circle-check")}<span>Feito${a.at?` ${ve(new Date(a.at),t)===0?"hoje":Ae(new Date(a.at),t)} \xE0s ${oe(new Date(a.at))}`:""}${a.by?` \xB7 ${a.by}`:""}</span><button class="text-btn" @click=${()=>this._undoCheck(o,"evento")}>${E("undo-2")}Desfazer</button></div>`:(e.day?K(e.day):e.start)>=B(J(t),2)?u:l`<button class="btn outline kind-act ev-done-btn" @click=${()=>this._check(o,"evento").then(()=>this._closeSheet())}>${E("check")}Feito</button>`}_renderWhoseField(e,t){let a=this._peopleCals(t),o=new Set(a.map(n=>n.cal)),i=(n,c)=>{let d=this._cal(n);return l`<button class="pick list ${e.cal===n?"on":""}" style=${d?re(d.color,this._dark):""} @click=${()=>this._setForm({cal:n})}><span class="dot"></span><span>${Z(c,24)}</span></button>`},r=a.length?"De quem":"Calend\xE1rio";return l`<div class="field whose-field">
       <span class="flabel">${r}${this._cal(e.cal)?l`<span class="fl-val">· ${Z(this._calLabel(e.cal),24)}</span>`:u}</span>

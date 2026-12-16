@@ -4515,7 +4515,8 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
            outras; os botões (Feito, Quem fez?, Pular) embaixo dela. E (o dono: "os anexos devem aparecer somente no editar
            e não aqui") os Anexos só no Editar */ ""}
       <div class="field ev-info">
-        <span class="flabel">Detalhes</span>
+        ${/* 1.202.1 (o print: «Detalhes · Nenhum»): a .fl-val vazia deixa o título fechado sem o «Nenhum» do paintFieldVals */ ""}
+        <span class="flabel">Detalhes<span class="fl-val" hidden></span></span>
         <div class="ev-facts">
           <div class="fact">${icon("clock")}<span>${when}</span></div>
           ${e.rrule ? html`<div class="fact">${icon("repeat")}<span>${rruleLabel(e.rrule)}</span></div>` : nothing}
@@ -4531,7 +4532,9 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       <div class="sheet-actions">
         ${cal && cal.canDelete && e.uid ? html`<button class="btn danger lixeira" @click=${() => this._askDelete(e)} aria-label="Apagar">${icon("trash")}</button>` : nothing}
         ${this._writable().length ? html`<button class="btn outline" @click=${() => this._openForm({ ev: e, copy: true })}>${icon("copy")}Duplicar</button>` : nothing}
-        ${cal && this._canEdit(e.cal) && e.uid ? html`<button class="btn primary" @click=${() => this._openForm({ ev: e })}>${icon("pencil")}Editar</button>` : nothing}
+        ${/* 1.202.1 (o dono, com o print do remédio: "editar deixa em cor normal, não em verde"): o verde é só da ação principal
+           (o Tomou, o Feito); o Editar fica com o contorno, como o Duplicar */ ""}
+        ${cal && this._canEdit(e.cal) && e.uid ? html`<button class="btn outline" @click=${() => this._openForm({ ev: e })}>${icon("pencil")}Editar</button>` : nothing}
       </div>
     `;
   }

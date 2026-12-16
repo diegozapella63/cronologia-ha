@@ -52,13 +52,24 @@ describe("a janela do compromisso", () => {
     const h = janela(app, CALCIO);
     const det = h.indexOf('<div class="field ev-info">'), acts = h.indexOf('<div class="ev-acts">');
     assert.ok(det >= 0 && acts > det, "a seção Detalhes e, depois dela, os botões");
-    assert.match(h.slice(det, acts), /<span class="flabel">Detalhes<\/span>/);
+    // 1.202.1 (o print: «Detalhes · Nenhum»): a .fl-val vazia deixa o título fechado sem o «Nenhum» do paintFieldVals
+    assert.match(h.slice(det, acts), /<span class="flabel">Detalhes<span class="fl-val" hidden><\/span><\/span>/);
     for (const t of ["Dose: 1 comprimido", "Quem toma: Ana", "08:00"]) assert.ok(h.slice(det, acts).includes(t), `${t} nos Detalhes`);
     assert.match(h.slice(acts), /Pular/, "o Pular nos botões");
     assert.doesNotMatch(h.slice(det, acts), /Pular|kind-act/, "nenhum botão dentro dos Detalhes");
     assert.doesNotMatch(h, /Anexos|Escolher arquivo/, "os Anexos só no Editar");
     const j = janela(app, JANTAR);
-    assert.match(j, /<span class="flabel">Detalhes<\/span>[\s\S]*Rua das Flores, 10[\s\S]*<div class="ev-acts">/);
+    assert.match(j, /<span class="flabel">Detalhes<span class="fl-val" hidden><\/span><\/span>[\s\S]*Rua das Flores, 10[\s\S]*<div class="ev-acts">/);
+  });
+  it("1.202.1: o Editar com o contorno, como o Duplicar; o verde só na ação principal", async () => {
+    // o dono, com o print do remédio: "editar deixa em cor normal, não em verde"
+    const app = await novoApp();
+    for (const e of [CALCIO, JANTAR]) {
+      const acoes = janela(app, e).split('<div class="sheet-actions">')[1] || "";
+      assert.match(acoes, /<button class="btn outline"[^>]*>[\s\S]*?Editar<\/button>/, `${e.title}: o Editar com o contorno`);
+      assert.doesNotMatch(acoes, /btn primary/, `${e.title}: nenhum botão verde no pé da janela`);
+    }
+    assert.match(janela(app, CALCIO), /class="btn primary kind-act"/, "o verde fica no Tomou");
   });
   it("_renderKindFacts: as linhas, os botões ou os dois", async () => {
     const app = await novoApp();
@@ -95,7 +106,7 @@ describe("o Editar", () => {
     const lado = ".sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until))";
     const q = lado.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     assert.match(css, /\.chip-row\.com-baixo \{ margin-bottom: 10px; \}/);
-    assert.match(css, new RegExp(`@media \\(min-width: 1000px\\) \\{ ${q} \\{ display: grid; grid-template-columns: minmax\\(0, 1fr\\) auto; align-items: center; column-gap: 14px; \\}`));
+    assert.match(css, new RegExp(`@media \\(min-width: 1000px\\) \\{ ${q} \\{ display: grid; grid-template-columns: minmax\\(0, 1fr\\) auto; align-items: end; column-gap: 14px; \\}`));
     assert.match(css, new RegExp(`${q} > :is\\(\\.seg, \\.chip-row\\) \\+ :is\\(\\.time-row, \\.times, \\.dp-until\\) \\{ grid-column: 2; grid-row: 2; margin: 0; \\}`));
   });
   it("os dias da semana: a letra e o nome inteiro (só um aparece)", async () => {

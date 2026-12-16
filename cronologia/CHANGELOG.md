@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.202.1
+
+- **Janela do compromisso**:
+  - o **Editar** ficou na cor normal, como o **Duplicar**; o verde fica só no botão principal, como o **Tomou** e o **Feito**;
+  - com a seção **Detalhes** fechada, o título não mostra mais «Nenhum» ao lado.
+- **Na tela grande**, as horas do **Horário** ficam na mesma altura do **15 min**, do **30 min** e do **1 h**; na **Frequência**, o número fica na linha do **A cada…**.
+
 ## 1.202.0
 
 - **Janela do compromisso**:
