@@ -7,10 +7,10 @@ import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, mor
 import { ChatMixin } from "../frontend/src/chat-panel.js";
 
 describe("routes: the menu of Mais", () => {
-  it("Calendários, Rotinas, Pontos e deméritos (1.159.0; was Recompensas), Pessoas e férias (1.162.0; was Avisos and Férias), Configurações and, last, Sobre; each with an icon and a short line", () => {
+  it("Calendários, Rotinas, Pontuação (1.159.0; was Recompensas), Família (1.162.0; was Avisos and Férias), Configurações and, last, Sobre; each with an icon and a short line", () => {
     assert.deepEqual(
       MENU.map(([, , title]) => title),
-      ["Calendários", "Rotinas", "Pontos e deméritos", "Pessoas e férias", "Gráficos", "Relatório", "Configurações", "Sobre"],
+      ["Calendários", "Rotinas", "Pontuação", "Família", "Gráficos", "Relatório", "Configurações", "Sobre"],
     );
     assert.deepEqual(
       MENU.map(([, path]) => path),
@@ -95,7 +95,7 @@ describe("routes: old addresses land on the new place", () => {
 
   it("/mais/<tab> of the functions stays, /agendas goes to Calendários, an unknown one to the menu", () => {
     for (const k of ["calendarios", "rotinas", "recompensas", "avisos", "sobre"]) assert.equal(canonPath(`/mais/${k}`), `/mais/${k}`);
-    assert.equal(canonPath("/mais/ferias"), "/mais/avisos", "1.162.0: Férias is in Pessoas e férias");
+    assert.equal(canonPath("/mais/ferias"), "/mais/avisos", "1.162.0: Férias is in Família");
     assert.equal(canonPath("/agendas"), "/mais/calendarios");
     assert.equal(canonPath("/mais/xyz"), "/mais");
     assert.equal(canonPath("/mais/"), "/mais");
@@ -108,9 +108,9 @@ describe("routes: the screen in words (Conversa)", () => {
   it("moreName says the path, with Configurações in it", () => {
     assert.equal(moreName(viewOf("/mais")), "Mais (o menu)");
     assert.equal(moreName(viewOf("/mais/calendarios")), "Mais › Calendários");
-    assert.equal(moreName(viewOf("/mais/ferias")), "Mais › Pessoas e férias", "1.162.0: one screen");
+    assert.equal(moreName(viewOf("/mais/ferias")), "Mais › Família", "1.162.0: one screen");
     assert.equal(moreName(viewOf("/mais/sobre")), "Mais › Sobre");
-    assert.equal(moreName(viewOf("/config/placar")), "Mais › Pontos e deméritos", "the settings of the placar: Mais › Pontos e deméritos (1.64.0; the name since 1.159.0)");
+    assert.equal(moreName(viewOf("/config/placar")), "Mais › Pontuação", "the settings of the placar: Mais › Pontuação (1.64.0; the name since 1.159.0)");
     assert.equal(moreName(viewOf("/config")), "Mais › Configurações › Integrações");
     assert.equal(moreName(viewOf("/mais/dados")), "Mais › Configurações › Dados");
   });

@@ -52,10 +52,10 @@ async def main():
         else:
             print("-- doses skipped near midnight")
 
-        # Mais › Pessoas e férias (1.162.0: the people; the alert itself is in Configurações › Opções)
+        # Mais › Família (1.162.0: the people; the alert itself is in Configurações › Opções)
         await wait_for(lambda: st.stored()["app"]["alerts"]["caregivers"] == ["Davi"], "Quem cuida of before (the phone of Davi) became Davi")
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(400)
-        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(500)
+        await open_more(a, "Família"); await A.wait_for_timeout(500)
         av = a.locator("#pessoas")
         row = lambda name: av.locator(".person-row").filter(has=A.locator(f".grow b:text-is('{name}')"))
         txt = await av.inner_text()
@@ -114,8 +114,8 @@ async def main():
         await av.locator("input[aria-label='Avisar no celular']").uncheck()
         await wait_for(lambda: st.stored()["app"]["alerts"]["meds"] is False, "Avisar no celular off: saved")
         check(await av.locator(".aviso-test").count() == 0 and await av.locator(".field", has_text="Quem cuida").count() == 0 and await av.locator(".field", has_text="Avisar de novo").count() == 0, "no Testar, no Avisar de novo, no Quem cuida")
-        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(500)
-        check(await people.locator(".icon-btn[aria-label^='Testar']").count() == 0 and await people.locator("select:not(.p-cal)").count() == 0, "Pessoas e férias: no sininho, no choice (1.99.0: the calendar of each person stays)")
+        await open_more(a, "Família"); await A.wait_for_timeout(500)
+        check(await people.locator(".icon-btn[aria-label^='Testar']").count() == 0 and await people.locator("select:not(.p-cal)").count() == 0, "Família: no sininho, no choice (1.99.0: the calendar of each person stays)")
         await open_more(a, "Opções"); await A.wait_for_timeout(500)
         await av.locator("input[aria-label='Avisar no celular']").check()
         await wait_for(lambda: st.stored()["app"]["alerts"] == {"meds": True, "late": 30, "caregivers": ["Aurora"]}, "on again, the choices kept")

@@ -248,7 +248,7 @@ async def main():
         check(await a.locator(".ev-row.done", has_text="Varrer a varanda").count() >= 1, "done chores marked on the calendar")
         # Mais: people and alerts
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(400)
-        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(400)
+        await open_more(a, "Família"); await A.wait_for_timeout(400)
         av = await a.locator("#pessoas").inner_text()
         check("Mimi" in av and not re.search(r"Pixel|Galaxy|mobile_app|Automático", av), "the people, no devices (their phones are the ones tied to them in Home Assistant)")
         await open_more(a, "Opções"); await A.wait_for_timeout(400)  # 1.162.0: the alert is in Configurações › Opções
@@ -257,7 +257,7 @@ async def main():
         # espera a gravação chegar ao arquivo (com 600 ms fixos, no GitHub às vezes ainda não tinha chegado)
         def app_prefs(): return json.load(open(f"{data}/cronologia.json"))["app"]
         await wait_for(lambda: app_prefs().get("alerts") == {"meds": True, "late": 60, "caregivers": ["Davi"]}, "alerts saved, Quem cuida by person")
-        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(400)
+        await open_more(a, "Família"); await A.wait_for_timeout(400)
         await a.locator("#pessoas .person-row", has_text="Mimi").locator("select:not(.p-cal)").select_option("Davi")
         await wait_for(lambda: app_prefs().get("people") == {"Mimi": {"care": "Davi"}}, "the person who gets Mimi's alerts saved")
         await a.locator("#pessoas .person-row", has_text="Mimi").locator(".icon-btn[aria-label^='Testar']").click()

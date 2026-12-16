@@ -37,7 +37,7 @@ async def main():
         check(await who.locator(".pick", has_text="Outra pessoa").count() == 0 and await sheet.locator(".who-input").count() == 0, "no Outra pessoa in the form")
         check("Mais › Avisos" not in await who.inner_text(), "Quem toma: no hint of where to add someone (1.154.0)")
         await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(300)
-        # Mais › Pessoas e férias: add someone, then who gets their alerts: Aurora
+        # Mais › Família: add someone, then who gets their alerts: Aurora
         # o PADROES.md, «De início, o básico»: numa casa nova os avisos começam desligados (server.js, store.nova); quem
         # recebe os avisos de quem não tem celular só aparece com eles ligados (1.162.0: a chave em Configurações › Opções)
         await a.evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(600)
@@ -46,7 +46,7 @@ async def main():
         av = a.locator("#pessoas")
         # 1.178.0 (o dono: "se ja tem o adicionar la em cima esse aqui some"; "o adicionar pet ou pessoa deve abrir tela
         # de cadastro e nao direto na tela principal"): com gente na lista, o + do alto abre a janela Nova pessoa ou pet
-        check(await av.locator(".btn.nova", has_text="Adicionar pessoa ou pet").count() == 0, "Pessoas e férias: no Adicionar pessoa ou pet at the end")
+        check(await av.locator(".btn.nova", has_text="Adicionar pessoa ou pet").count() == 0, "Família: no Adicionar pessoa ou pet at the end")
         addb = a.locator("nav .tab.fab") if await a.locator("nav .tab.fab").is_visible() else a.locator(".top-acts .btn.nova")
         check(await a.locator("nav .tab.fab").get_attribute("aria-label") == "Adicionar: nova pessoa ou pet" and await a.locator("nav .tab.fab").get_attribute("title") == "Nova pessoa ou pet", "the + says Adicionar: nova pessoa ou pet (1.197.4), with the thing in the title")
         await addb.click(); await pg.wait_for_timeout(400)

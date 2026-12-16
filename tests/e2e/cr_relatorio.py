@@ -82,13 +82,18 @@ async def main():
               k = c.querySelector('.g-kpis'), cb = c.getBoundingClientRect(), kb = k.getBoundingClientRect();
               return {baixo: Math.round(cb.bottom - kb.bottom), lado: Math.round(kb.left - cb.left)}; }""")
             check(abs(vao["baixo"] - vao["lado"]) <= 2, f"{w} px: o Resumo com o mesmo respiro embaixo e dos lados ({vao})")
-            # fecha e abre num toque no título
-            await a.evaluate("(el) => el.shadowRoot.querySelector('#cr-resumo > .mais-head, #cr-resumo .fold-head').click()")
+            # 1.200.0 (o dono: "Tirar opção de retrair, relatório não deve ter essa opção"): nenhum cartão fecha, sem a seta
+            nf = await a.evaluate("""(el) => {
+              const r = el.shadowRoot.querySelector('.relatorio-tela');
+              const h = r.querySelector('#cr-resumo > .mais-head, #cr-resumo > .sec-head, #cr-resumo > :first-child');
+              h.click();
+              return { dobra: r.querySelectorAll('.panel.dobra, .fold-head, [aria-expanded]').length,
+                       seta: h ? getComputedStyle(h, '::after').content : '', paineis: r.querySelectorAll('.panel').length };
+            }""")
             await pg.wait_for_timeout(400)
-            fechado = await a.evaluate("(el) => el.shadowRoot.querySelector('#cr-resumo').classList.contains('fechada')")
-            await a.evaluate("(el) => el.shadowRoot.querySelector('#cr-resumo > .mais-head, #cr-resumo .fold-head').click()")
-            await pg.wait_for_timeout(400)
-            check(fechado, f"{w} px: o Resumo fecha pelo título")
+            fechou = await a.evaluate("(el) => el.shadowRoot.querySelector('#cr-resumo').classList.contains('fechada')")
+            check(nf["paineis"] >= 2 and nf["dobra"] == 0 and nf["seta"] in ("none", "normal", "") and not fechou,
+                  f"{w} px: os cartões do Relatório não fecham, sem a seta ({nf}, fechou={fechou})")
             # 1.180.0 (o dono: "pode tirar fora essas opções"): sem as chaves Compromissos, Rotinas, Remédios e Pontos
             check(m["sw"] == 0 and not m["opcoes"] and m["dobrar"] == 0, f"{w} px: sem as chaves, sem o cartão de opções e sem o Abrir tudo ({m['sw']}, {m['opcoes']}, {m['dobrar']})")
             alt = {t["h"] for t in m["tools"]}

@@ -52,7 +52,7 @@ async function salvarDono(app, id, dono, nome) {
 
 describe("1.154.0: Abrir tudo e Fechar tudo nas telas do Mais", () => {
   // 1.155.0: em Calendários, com a busca, o botão vai na linha dela (o teste do «1.155.0» no tests/ui/agora-mosaico.test.mjs)
-  // 1.159.0: em Pontos e deméritos, o botão vai na linha do Procurar dos deméritos (o «1.155.0: o Placar» no agora-mosaico)
+  // 1.159.0: em Pontuação, o botão vai na linha do Procurar dos deméritos (o «1.155.0: o Placar» no agora-mosaico)
   for (const tab of ["avisos", "ferias"]) {
     it(`${tab}: the button at the end of a thin line, for the cards of the page, already with one`, async () => {
       const app = await novoApp();

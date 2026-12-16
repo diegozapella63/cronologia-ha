@@ -14,7 +14,7 @@ describe("1.180.0: a tela", () => {
     assert.doesNotMatch(c, /\.wdp \{ width: 40px/, "o círculo de 40 px saiu");
   });
   // o dono: "em telas grandes a aba de pontos e deméritos pode deixar em 2 colunas, no padrão que fizemos do resolvia"
-  it("Pontos e deméritos no computador: as linhas em duas colunas, com a linha fina em pé no meio", () => {
+  it("Pontuação no computador: as linhas em duas colunas, com a linha fina em pé no meio", () => {
     const c = ler("cal-styles.js");
     const bloco = c.slice(c.indexOf("1.180.0 (o dono: \"em telas grandes a aba de pontos"));
     assert.match(bloco, /@media \(min-width: 1000px\) \{ \.panel\.demerits-set, \.panel\.valem-pontos \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); align-content: start; \}/);

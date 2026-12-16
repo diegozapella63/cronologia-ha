@@ -1,7 +1,7 @@
 # CronologIA 1.178.0 (o dono: "cronologia está sem o voltar pra cima"; "o voltar pra cima nao funciona"): com o servidor de
 # verdade, o <main> do «Abrindo a agenda…» vira outro <main> quando a agenda chega; o teclas.js (1.177.0) segue o <main> de
 # agora. Depois de rolar, o «Ir para o começo» (o PADROES.md: 44 px, embaixo à direita) aparece no Agora, nas Rotinas e em
-# Mais › Pessoas e férias, no celular e no computador; o toque leva ao começo e põe o foco no título da tela.
+# Mais › Família, no celular e no computador; o toque leva ao começo e põe o foco no título da tela.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 import asyncio, os, subprocess, time, shutil
@@ -40,7 +40,7 @@ async def main():
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(2200)
             a = pg.locator("cronologia-app")
-            for nome, caminho in (("Agora", ""), ("Rotinas", "/mais/rotinas"), ("Pessoas e férias", "/mais/avisos")):
+            for nome, caminho in (("Agora", ""), ("Rotinas", "/mais/rotinas"), ("Família", "/mais/avisos")):
                 if caminho:
                     await a.evaluate(f"(el) => el._go('{caminho}')"); await pg.wait_for_timeout(700)
                 await pg.evaluate(ROLAR); await pg.wait_for_timeout(700)

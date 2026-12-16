@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.200.0
+
+- Em **Mais**, **Pontos e deméritos** agora se chama **Pontuação**, e **Pessoas e férias** se chama **Família**.
+- No **Relatório**, os cartões ficam sempre abertos, sem a seta para fechar.
+
 ## 1.199.4
 
 - **Gráficos › Rotinas atrasadas por cômodo**: saiu o botão **Ver no Agora**.

@@ -31,8 +31,8 @@ async def main():
         made = [e for e in st.events("calendar.pessoal", "2000-01-01T00:00:00-03:00", "2100-01-01T00:00:00-03:00", "Consulta do Davi 1.99")] if hasattr(st, "events") else []
         check(len(made) == 1, f"saved in the calendar of Davi ({len(made)})")
         await A.screenshot(path=f"{SP}/shots/crdequem-form.png")
-        # Mais › Pessoas e férias › Pessoas e pets: the calendar of each person
-        await open_more(a, "Pessoas e férias"); await A.wait_for_timeout(600)
+        # Mais › Família › Pessoas e pets: the calendar of each person
+        await open_more(a, "Família"); await A.wait_for_timeout(600)
         davi, aurora = a.locator("select[aria-label='Calendário de Davi']"), a.locator("select[aria-label='Calendário de Aurora']")
         check(await davi.count() == 1 and await aurora.count() == 1, "a calendar for each person")
         check((await davi.evaluate("(s) => s.selectedOptions[0].textContent")).strip() == "Calendário: Pessoal" and await aurora.input_value() == "", "Davi: Pessoal; Aurora: none yet")

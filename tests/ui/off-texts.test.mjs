@@ -110,7 +110,7 @@ describe("Mais › Avisos › Testar no meu celular (1.65.0: at the bottom, the 
     const app = new App();
     app.api = fakeApi({ testAlert: {} });
     const view = app._renderAlertsPanel("aviso");
-    // 1.82.0: in the box under Avisar no celular, at its end (1.162.0: the alert in Opções; Pessoas e pets in Mais › Pessoas e férias)
+    // 1.82.0: in the box under Avisar no celular, at its end (1.162.0: the alert in Opções; Pessoas e pets in Mais › Família)
     assert.match(text(view), /Avisar no celular Dá para desligar em cada remédio\. Avisar de novo se não tomar .* Testar no meu celular$/);
     assert.doesNotMatch(text(app._renderAlertsPanel()), /Testar no meu celular/);
     assert.match(render(view).html, /class="sub-op"><div class="sub-box"><div class="field">/);

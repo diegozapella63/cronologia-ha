@@ -1261,7 +1261,7 @@ describe("Mais › Avisos", () => {
 
   it("the switch, Avisar de novo, Quem cuida (people with a phone), and each person with whose phone and calendar", () => {
     const a = house();
-    // 1.162.0: o aviso em Configurações › Opções (parte "aviso"); as pessoas em Mais › Pessoas e férias
+    // 1.162.0: o aviso em Configurações › Opções (parte "aviso"); as pessoas em Mais › Família
     const v = a._renderAlertsPanel("aviso");
     assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Quem cuida Ana Bia Testar no meu celular");
     assert.equal(text(a._renderAlertsPanel()), "Pessoas e pets A Ana Pessoa do Home Assistant Sem calendário Calendário: Casa Calendário: Saúde D Davi Pessoa do Home Assistant, sem celular No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Rex Pet No celular de quem cuida No celular de Ana No celular de Bia B Bia Pessoa do Home Assistant Sem calendário Calendário: Casa Calendário: Saúde T Tio Só no CronologIA No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher.");

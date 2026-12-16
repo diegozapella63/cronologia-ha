@@ -9,11 +9,12 @@ export const MENU = [
   ["calendarios", "/mais/calendarios", "Calendários", "layers", "Nome, cor e quais aparecem na agenda."],
   ["rotinas", "/mais/rotinas", "Rotinas", "repeat", "Rotinas, remédios, manutenções e contas cadastrados."],
   // 1.159.0 (o dono: "tem dois menus de recompensas, fica estranho, renomear algum deles"): a aba é Recompensas
-  ["recompensas", "/mais/recompensas", "Pontos e deméritos", "award", "Deméritos e o que vale pontos."],
+  // 1.200.0 (o dono: "como transformar em uma palavra só?"; "Pontuação e Família"): um nome de uma palavra
+  ["recompensas", "/mais/recompensas", "Pontuação", "award", "Deméritos e o que vale pontos."],
   // 1.162.0 (o dono: "Juntar férias e avisos, e a opção de avisar no celular deve ficar dentro de opções"): uma tela só,
   // com as pessoas e os pets e os dias fora; o aviso de remédio no celular foi para Configurações › Opções. O endereço
   // continua /mais/avisos (e /mais/ferias abre a mesma tela)
-  ["avisos", "/mais/avisos", "Pessoas e férias", "users", "Pessoas, pets e os dias fora."],
+  ["avisos", "/mais/avisos", "Família", "users", "Pessoas, pets e os dias fora."],
   ["graficos", "/graficos", "Gráficos", "chart-column", "Agenda, dias da semana, remédios, rotinas e pontos."],
   ["relatorio", "/relatorio", "Relatório", "clipboard-list", "Resumo do período com opção de baixar em PDF."],
   ["config", "/config", "Configurações", "sliders-horizontal", "Integrações, dados e backup, aparência e opções."],

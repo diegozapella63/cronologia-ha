@@ -8,7 +8,7 @@ from stack_lib import Stack, URL, SP, check, wait_for, summary
 from mais_lib import open_more
 from playwright.async_api import async_playwright
 
-ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas", "Pontos e deméritos"), ("avisos", "Pessoas e férias"), ("graficos", "Gráficos"), ("relatorio", "Relatório"), ("config", "Configurações"), ("sobre", "Sobre")]
+ROWS = [("calendarios", "Calendários"), ("rotinas", "Rotinas"), ("recompensas", "Pontuação"), ("avisos", "Família"), ("graficos", "Gráficos"), ("relatorio", "Relatório"), ("config", "Configurações"), ("sobre", "Sobre")]
 # 1.64.0: the four tabs of every app of the family (Recompensas became a row of Mais)
 TABS = [("integracoes", "Integrações", "/config"), ("dados", "Dados", "/config/dados"), ("aparencia", "Aparência", "/config/aparencia"), ("opcoes", "Opções", "/config/opcoes")]
 # what each screen has (an element only that screen shows)
@@ -96,18 +96,18 @@ async def main():
             await mais.click(); await pg.wait_for_timeout(400)
             await a.locator('.menu-row[data-k="avisos"]').click(); await pg.wait_for_timeout(500)
             await mais.click(); await pg.wait_for_timeout(500)
-            check(await view() == {"name": "more", "tab": "menu"} and (await state()).get("rvDepth") == 1, "Mais tapped on Pessoas e férias: the menu (Back's place)")
+            check(await view() == {"name": "more", "tab": "menu"} and (await state()).get("rvDepth") == 1, "Mais tapped on Família: the menu (Back's place)")
             await a.locator('.menu-row[data-k="avisos"]').click(); await pg.wait_for_timeout(500)
             await a.locator(".tab", has_text="Calendário").click(); await pg.wait_for_timeout(600)
-            check((await view())["name"] == "calendar" and (await state()).get("rvDepth") == 1, "Calendário from Pessoas e férias")
+            check((await view())["name"] == "calendar" and (await state()).get("rvDepth") == 1, "Calendário from Família")
             await pg.go_back(); await pg.wait_for_timeout(500)
             check((await view())["name"] == "now", "Back from there: Agora, not the menu")
 
             # a screen opened from elsewhere (the medicines card opens Avisos): ‹ Mais puts the menu in its place
             await el("el._go('/mais/avisos')"); await pg.wait_for_timeout(500)
-            check(not (await state()).get("rvUp") and await title() == "Pessoas e férias", "Pessoas e férias opened from Agora")
+            check(not (await state()).get("rvUp") and await title() == "Família", "Família opened from Agora")
             await a.locator(".uplink").click(); await pg.wait_for_timeout(500)
-            check(await view() == {"name": "more", "tab": "menu"} and (await state()).get("rvDepth") == 1, "‹ Mais: the menu, in Pessoas e férias' place")
+            check(await view() == {"name": "more", "tab": "menu"} and (await state()).get("rvDepth") == 1, "‹ Mais: the menu, in Família' place")
             await pg.go_back(); await pg.wait_for_timeout(500)
             check((await view())["name"] == "now", "Back: Agora")
 
@@ -131,10 +131,10 @@ async def main():
             check(await view() == {"name": "more", "tab": "opcoes", "config": True} and (await state()).get("rvPath") == "/config/opcoes", "Back to /mais/opcoes: Configurações › Opções, address replaced")
 
             # the helper of the other tests: from anywhere to a tab of Configurações or a row
-            await open_more(a, "Pessoas e férias")
-            check((await view())["tab"] == "avisos" and await a.locator("#ferias").count() == 1, "open_more: Pessoas e férias (with the days away) from Configurações")
-            await open_more(a, "Pontos e deméritos")
-            check((await view())["tab"] == "recompensas" and not (await view()).get("config"), "open_more: Recompensas (a row of Mais since 1.64.0) from Pessoas e férias")
+            await open_more(a, "Família")
+            check((await view())["tab"] == "avisos" and await a.locator("#ferias").count() == 1, "open_more: Família (with the days away) from Configurações")
+            await open_more(a, "Pontuação")
+            check((await view())["tab"] == "recompensas" and not (await view()).get("config"), "open_more: Recompensas (a row of Mais since 1.64.0) from Família")
             await open_more(a, "Aparência")
             check((await view())["tab"] == "aparencia", "open_more: Aparência from Recompensas")
             check(not errs, f"phone: no page errors {errs}")
