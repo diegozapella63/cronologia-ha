@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.202.5
+
+- **No computador**, as escolhas em botões (como o **A cada** da Manutenção) voltam a ter os ícones. A 1.202.4 deixava os botões apertados demais.
+
 ## 1.202.4
 
 - **Configurações › Opções**, no celular estreito: o **O placar fecha** (Semanal, Quinzenal, Mensal) cabe no cartão. Antes, o Mensal passava da borda.

@@ -1227,11 +1227,8 @@ export const styles = css`
     display: flex;
     gap: 8px;
   }
-  /* 1.202.4: o botão encolhe com a fileira (min-width: 0); sem isso, em 320 px o O placar fecha passava da borda do
-     cartão, e o semcorte.js não via o nome cortado (o botão crescia em vez de cortar) */
   .seg button {
     flex: 1;
-    min-width: 0;
     padding: 9px 6px;
     border: 1.5px solid var(--rv-line-strong);
     border-radius: 12px;
@@ -1246,6 +1243,14 @@ export const styles = css`
   .seg button .i {
     width: 17px;
     height: 17px;
+  }
+  /* 1.202.4: no celular, o botão encolhe com a fileira (min-width: 0); sem isso, em 320 px o O placar fecha passava da
+     borda do cartão, e o semcorte.js não via o nome cortado (o botão crescia em vez de cortar). 1.202.5: só no celular; no
+     computador, cada um com a largura do nome, que cabe (o A cada da Manutenção perdia os ícones à toa) */
+  @media (max-width: 999px) {
+    .seg button {
+      min-width: 0;
+    }
   }
   .seg button.on {
     background: var(--rv-accent);
