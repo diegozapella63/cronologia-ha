@@ -1657,7 +1657,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     };
     // os mesmos botões dos dias das rotinas (D S T Q Q S S)
     return html`<div class="wdp-row" role="group" aria-label="Dias da semana">${[0, 1, 2, 3, 4, 5, 6].map(
-      (i) => html`<button type="button" class="wdp ${on.includes(i) ? "on" : ""}" aria-pressed=${on.includes(i) ? "true" : "false"} aria-label=${WEEKDAYS_SHORT[i]} @click=${() => toggle(i)}>${"DSTQQSS"[i]}</button>`,
+      (i) => html`<button type="button" class="wdp ${on.includes(i) ? "on" : ""}" aria-pressed=${on.includes(i) ? "true" : "false"} aria-label=${WEEKDAYS_SHORT[i]} @click=${() => toggle(i)}><span class="wdp-l">${"DSTQQSS"[i]}</span><span class="wdp-n">${cap(WEEKDAYS[i])}</span></button>`,
     )}</div>
       <div class="field-hint">${icon("repeat")}<span>${rruleLabel(rule.includes("BYDAY") ? rule : withWeekDays(rule, on))}</span></div>`;
   }
@@ -4510,16 +4510,23 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
         </div>
         <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
       </div>
-      <div class="ev-facts">
-        <div class="fact">${icon("clock")}<span>${when}</span></div>
-        ${e.rrule ? html`<div class="fact">${icon("repeat")}<span>${rruleLabel(e.rrule)}</span></div>` : nothing}
-        ${e.location ? html`<a class="fact link" href=${mapsUrl(e.location)} target="_blank" rel="noopener noreferrer">${icon("map-pin")}<span>${e.location}</span>${icon("external-link", "sm")}</a>` : nothing}
-        ${e.kind ? this._renderKindFacts(e) : !e.todo && !e.gerencia ? this._renderEventDone(e) : nothing}
-        ${e.description && !e.kind
-          ? html`<div class="fact notes">${icon("file-text")}<span>${splitLinks(e.description).map((p) => (p.url ? html`<a href=${p.url} target="_blank" rel="noopener noreferrer">${p.url}</a>` : p.text))}</span></div>`
-          : nothing}
+      ${/* 1.202.0 (o dono, com a janela de uma rotina e a de um remédio: "essas informações deixa dentro de uma sessão
+           retraivel tbm"; "mesma coisa aqui"): a hora, o Repete, o local e o resto numa seção Detalhes, que fecha como as
+           outras; os botões (Feito, Quem fez?, Pular) embaixo dela. E (o dono: "os anexos devem aparecer somente no editar
+           e não aqui") os Anexos só no Editar */ ""}
+      <div class="field ev-info">
+        <span class="flabel">Detalhes</span>
+        <div class="ev-facts">
+          <div class="fact">${icon("clock")}<span>${when}</span></div>
+          ${e.rrule ? html`<div class="fact">${icon("repeat")}<span>${rruleLabel(e.rrule)}</span></div>` : nothing}
+          ${e.location ? html`<a class="fact link" href=${mapsUrl(e.location)} target="_blank" rel="noopener noreferrer">${icon("map-pin")}<span>${e.location}</span>${icon("external-link", "sm")}</a>` : nothing}
+          ${e.kind ? this._renderKindFacts(e, "info") : nothing}
+          ${e.description && !e.kind
+            ? html`<div class="fact notes">${icon("file-text")}<span>${splitLinks(e.description).map((p) => (p.url ? html`<a href=${p.url} target="_blank" rel="noopener noreferrer">${p.url}</a>` : p.text))}</span></div>`
+            : nothing}
+        </div>
       </div>
-      ${this._anexosDoEvento(e) ? this._renderAnexos(this._anexosDoEvento(e)) : nothing}
+      <div class="ev-acts">${e.kind ? this._renderKindFacts(e, "acoes") : !e.todo && !e.gerencia ? this._renderEventDone(e) : nothing}</div>
       ${cal && !cal.canUpdate && !cal.canDelete ? html`<p class="sheet-note">${icon("lock")} Só leitura: este calendário não deixa editar pelo Home Assistant.</p>` : nothing}
       <div class="sheet-actions">
         ${cal && cal.canDelete && e.uid ? html`<button class="btn danger lixeira" @click=${() => this._askDelete(e)} aria-label="Apagar">${icon("trash")}</button>` : nothing}

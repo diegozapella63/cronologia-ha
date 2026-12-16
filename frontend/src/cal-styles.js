@@ -1325,6 +1325,63 @@ export const calStyles = css`
     gap: 12px;
     margin-bottom: 16px;
   }
+  /* 1.202.0: as informações na seção Detalhes (fecha como os outros campos da janela) */
+  .ev-info > .ev-facts {
+    margin-bottom: 0;
+  }
+  /* 1.202.0 (o dono, com o Quem fez? da janela: "espaçamentos fora de padrão aqui, padronizar"): os botões da janela (Feito,
+     Quem fez?, Pular, Amanhã) e os do pé com o mesmo vão de 10 px entre as linhas, como entre as pessoas do Quem fez */
+  .ev-acts {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .ev-acts:empty {
+    display: none;
+  }
+  .ev-acts > .field.who-act,
+  .ev-acts > .btn.kind-act,
+  .ev-acts > .btn.kind-skip,
+  .ev-acts > .btn.ev-done-btn,
+  .ev-acts > .kind-later,
+  .ev-acts > .kind-state {
+    margin: 0;
+  }
+  .ev-acts + .sheet-actions,
+  .ev-acts + .sheet-note {
+    margin-top: 0;
+  }
+  /* 1.202.0 (o dono: "o volta 1 dia depois de feita ali pode ficar do lado do botão em telas grandes"; "em telas grandes ali
+     para configurar um horário específico deixa na mesma linha"; "mesma coisa aqui em telas grandes para deixar o a cada x
+     dias na mesma linha"; e no Por quanto tempo, o Por N dias e o Até uma data): na tela grande, as escolhas à esquerda e o
+     número, os horários ou a data à direita, na mesma linha; no celular, um embaixo do outro, como antes */
+  .chip-row.com-baixo {
+    margin-bottom: 10px;
+  }
+  @media (min-width: 1000px) {
+    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 14px;
+    }
+    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) > * {
+      grid-column: 1 / -1;
+    }
+    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) > :is(.seg, .chip-row):has(+ :is(.time-row, .times, .dp-until)) {
+      grid-column: 1;
+      grid-row: 2;
+      margin-bottom: 0;
+    }
+    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) > :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until) {
+      grid-column: 2;
+      grid-row: 2;
+      margin: 0;
+    }
+    .sheet .field > .dp-until {
+      min-width: 260px;
+    }
+  }
   .fact {
     display: flex;
     align-items: flex-start;
@@ -2807,6 +2864,23 @@ export const calStyles = css`
     border: 1.5px solid var(--rv-line-strong);
     font-weight: 700;
     color: var(--rv-text-2);
+  }
+  /* 1.202.0 (o dono: "em telas grandes não precisa abreviar o nome da semana, pode chamar de Domingo, Segunda, etc."): a
+     letra no celular; o nome inteiro na tela grande */
+  .wdp-n {
+    display: none;
+  }
+  @media (min-width: 1000px) {
+    .wdp {
+      padding-inline: 2px;
+      font-size: 14.5px;
+    }
+    .wdp-l {
+      display: none;
+    }
+    .wdp-n {
+      display: inline;
+    }
   }
   .wdp.on {
     background: var(--rv-accent);

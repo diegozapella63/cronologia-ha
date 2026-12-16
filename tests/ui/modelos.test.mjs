@@ -182,7 +182,7 @@ describe("models: Contas a pagar on the Agora", () => {
     const a = new App({ home: { gerencia: GER() }, form: { b: { id: "fat" } }, api });
     a._sheet = "bill";
     const v = a._renderBillSheet();
-    assert.equal(text(v), "Cartão Azul GerencIA · vence hoje R$ 100,00 · 12 compras na fatura Vence hoje Paguei marca todas as compras desta fatura como pagas no GerencIA. Pagar hoje Pagar amanhã Paguei");
+    assert.equal(text(v), "Cartão Azul GerencIA · vence hoje R$ 100,00 · 12 compras na fatura Vence hoje Pagar hoje Pagar amanhã Paguei");
     await click(v, "Paguei");
     assert.deepEqual([api.calls[0], a._sheet], [["payBill", "fat"], null]);
     const paid = new App({ home: { gerencia: GER() }, form: { b: { id: "paga" } }, api });
@@ -193,9 +193,9 @@ describe("models: Contas a pagar on the Agora", () => {
     // gone from the list meanwhile: the one the sheet opened with
     const gone = new App({ home: { gerencia: undefined }, form: { b: { id: "x", c: conta("x", { vencimento: "2026-11-10", categoria: "", tipo: "fatura", itens: 0 }) } } });
     gone._sheet = "bill";
-    assert.equal(text(gone._renderBillSheet()), "Conta x GerencIA · venceu há 8 dias R$ 100,00 · 0 compras na fatura Venceu terça, 10 de novembro Paguei marca todas as compras desta fatura como pagas no GerencIA. Pagar hoje Pagar amanhã Paguei");
+    assert.equal(text(gone._renderBillSheet()), "Conta x GerencIA · venceu há 8 dias R$ 100,00 · 0 compras na fatura Venceu terça, 10 de novembro Pagar hoje Pagar amanhã Paguei");
     const plain = new App({ form: { b: { id: "y", c: conta("y", { vencimento: "2026-11-25" }) } } });
-    assert.match(text(plain._renderBillSheet()), /vence em 7 dias R\$ 100,00 Vence quarta, 25 de novembro Casa Paguei dá baixa no GerencIA, como o Paguei de lá\. Pagar hoje Pagar amanhã Paguei$/);
+    assert.match(text(plain._renderBillSheet()), /vence em 7 dias R\$ 100,00 Vence quarta, 25 de novembro Casa Pagar hoje Pagar amanhã Paguei$/);
     click(gone._renderBillSheet(), "Fechar");
     assert.equal(gone._sheet, null);
   });
@@ -1144,7 +1144,7 @@ describe("models: the fields of the form", () => {
     const view = () => a._freqField("Repete");
     assert.equal(text(view()), "Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez");
     click(view(), "Dias da semana");
-    assert.match(text(view()), /Só uma vez D S T Q Q S S$/);
+    assert.match(text(view()), /Só uma vez D Domingo S Segunda T Terça Q Quarta Q Quinta S Sexta S Sábado$/, "1.202.0: a letra e o nome (um só aparece)");
     click(view(), "seg");
     click(view(), "qua");
     assert.deepEqual(a._form.byday, [1]);

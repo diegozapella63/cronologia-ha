@@ -472,7 +472,7 @@ describe("tasks: Adicionar › Tarefa", () => {
     const a = new App({ todos: { lists: [list("todo.tarefas_casa", "Tarefas de casa Geral"), list("todo.tarefas_beto", "Tarefas de casa Beto"), list("todo.simples", "Compras", { features: TF.CREATE })], items: [] }, app: { todo_owner: { "todo.tarefas_beto": "Beto" }, todo_create_any: true, event_details: true }, form: { title: "", list: "todo.tarefas_beto", date: "2026-11-06", noDue: false, timed: false, time: "09:00", notes: "" } });
     let v = a._renderTodoForm();
     assert.match(text(v), /^Adicionar Tarefa Lista do ResolvIA /);
-    assert.match(text(v), /Lista de Beto: a tarefa aparece no CronologIA de Beto\./);
+    assert.doesNotMatch(text(v), /a tarefa aparece no CronologIA/, "1.202.0: sem a frase da lista de outra pessoa");
     assert.match(text(v), /Lista do ResolvIA Geral Beto Compras No Home Assistant: Tarefas de casa Beto/, "the short name on the button, the whole one under it");
     // 1.146.0 (o PADROES.md, «Campo obrigatório»): sem o nome, o Adicionar não espera: recusa e mostra o campo
     assert.doesNotMatch(render(v).html, /<button class="btn primary" disabled /, "with no name: Adicionar refuses and shows the field");
@@ -489,7 +489,14 @@ describe("tasks: Adicionar › Tarefa", () => {
     assert.match(text(a._renderTodoForm()), /Notas · trocar o óleo/, "the first line of the notes beside the title");
     click(a._renderTodoForm(), "Sem prazo");
     v = a._renderTodoForm();
-    assert.deepEqual([a._form.noDue, labels(v).includes("Com horário"), labels(v).some((l) => l.startsWith("Prazo"))], [true, false, false]);
+    // 1.202.0 (o dono: "deixa sempre visivel o prazo"): com o Sem prazo, o Prazo continua à vista, sem dia marcado; escolher
+    // um dia tira o Sem prazo
+    assert.deepEqual([a._form.noDue, labels(v).includes("Com horário"), labels(v).some((l) => l.startsWith("Prazo"))], [true, false, true]);
+    assert.match(text(v), /Prazo: Sem prazo/, "sem dia marcado");
+    click(v, "Prazo:");
+    assert.deepEqual([a._form.noDue, a._form.date], [false, "2026-12-01"], "escolher um dia tira o Sem prazo");
+    click(a._renderTodoForm(), "Sem prazo");
+    v = a._renderTodoForm();
     // another list: by a tap
     controls(v).find((c) => c.tag === "button" && / title="Compras"/.test(c.attrs)).on.click();
     assert.equal(a._form.list, "todo.simples");
@@ -515,7 +522,7 @@ describe("tasks: Adicionar › Tarefa", () => {
 
   it("a deadline kept by the ResolvIA (the list takes none), and the deadlines off there", () => {
     const due = new App({ todos: { lists: [list("todo.x", "X", { appDue: true })], items: [] }, form: { title: "a", list: "todo.x", date: "2026-11-06" } });
-    assert.match(text(due._renderTodoForm()), /Guardado no ResolvIA: a lista não aceita data\./);
+    assert.doesNotMatch(text(due._renderTodoForm()), /Guardado no ResolvIA/, "1.202.0: sem a frase do prazo guardado no ResolvIA");
     const off = new App({ todos: { lists: [list("todo.x", "X")], items: [], app: { prazos: false } }, form: { title: "a", list: "todo.x" } });
     assert.equal(off._todoDueOk(), false);
     assert.match(text(off._renderTodoForm()), /Os prazos estão desligados no ResolvIA\./);

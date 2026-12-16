@@ -1,5 +1,23 @@
 # Mudanças
 
+## 1.202.0
+
+- **Janela do compromisso**:
+  - a data, a repetição, o lugar, a dose, quem toma e o aviso ficam na seção **Detalhes**, que abre e fecha;
+  - os botões **Quem fez?**, **Pular** e **Amanhã** ficam com o mesmo espaço entre eles;
+  - os **Anexos** aparecem só no **Editar**.
+- Saíram as frases de explicação:
+  - «Paguei dá baixa no GerencIA, como o Paguei de lá.»;
+  - «PDF, JPG, PNG ou WebP, até 15 MB; até 6 por item.»;
+  - «Lista de …: a tarefa aparece no CronologIA de …»;
+  - «Guardado no ResolvIA: a lista não aceita data.».
+- **Adicionar › Tarefa**: o **Prazo** fica sempre à vista. Com **Sem prazo** marcado, nenhum dia fica escolhido; escolher um dia desmarca o Sem prazo.
+- Em telas grandes:
+  - **Repete › Dias da semana** mostra os nomes inteiros: Domingo, Segunda, Terça…;
+  - o horário, o **A cada N dias**, o **Volta N dias depois de feita**, o **Por N dias** e a data do **Até uma data** ficam na mesma linha das escolhas;
+  - no **Agora**, o **Procurar** e o **Resumo** ficam alinhados com os cartões da coluna da direita.
+- **Relatório da agenda** agora se chama só **Relatório**, na tela e no PDF.
+
 ## 1.201.1
 
 - **Uso da IA**: os quadros de Hoje, 7 dias e Este mês ganharam a borda, as barras dos dias ficam cinza e o dia escolhido na cor do app, como no InventarIA e no GerencIA. O título do custo ficou só **Custo pelo CorrerIA**.

@@ -44,7 +44,15 @@ const FILTRO = toEvent("calendar.casa", { start: "2026-12-20", end: "2026-12-21"
 const CALCIO = toEvent("calendar.remedios", { start: "2026-12-20T08:00:00", end: "2026-12-20T08:15:00", summary: "Cálcio", uid: "u-calcio", description: "#remédio\nDose: 1 comprimido\nQuem toma: Ana" });
 const REGAR = toEvent("calendar.casa", { start: "2026-12-20", end: "2026-12-21", summary: "Regar", uid: "u-regar", description: "#rotina\nQuem faz: Beto" });
 const JANTAR = toEvent("calendar.casa", { start: "2026-12-20T20:00:00", end: "2026-12-20T21:00:00", summary: "Jantar", uid: "u-jantar" });
+// 1.202.0 (o dono: "os anexos devem aparecer somente no editar e não aqui"): a janela do item não tem mais os Anexos; a
+// seção (a mesma do Editar) é desenhada sozinha, com o item da janela
 const folha = (app, e) => {
+  app._sheet = "event";
+  app._form = { ev: e };
+  const ctx = app._anexosDoEvento(e);
+  return ctx ? app._renderAnexos(ctx) : app._renderEventSheet();
+};
+const janela = (app, e) => {
   app._sheet = "event";
   app._form = { ev: e };
   return app._renderEventSheet();
@@ -92,11 +100,12 @@ describe("os Anexos na janela do item", () => {
     const app = await novoApp();
     assert.doesNotMatch(text(folha(app, REGAR)), /Anexos/);
     assert.doesNotMatch(text(folha(app, JANTAR)), /Anexos/);
+    for (const e of [CONTA, FILTRO, CALCIO]) assert.doesNotMatch(text(janela(app, e)), /Anexos|Escolher arquivo/, "1.202.0: só no Editar");
     let v = folha(app, CONTA);
     assert.match(text(v), /Anexos Carregando…/);
     await espera(5);
     v = folha(app, CONTA);
-    assert.match(text(v), /Anexos Boleto Fatura Comprovante Escolher arquivo Tirar foto PDF, JPG, PNG ou WebP, até 15 MB; até 6 por item\./);
+    assert.equal(text(v), "Anexos Boleto Fatura Comprovante Escolher arquivo Tirar foto", "1.202.0: sem «PDF, JPG, PNG ou WebP, até 15 MB»");
     assert.match(render(v).html, /accept="application\/pdf,image\/jpeg,image\/png,image\/webp"/);
     assert.match(render(v).html, /capture="environment"/);
     acha(v, /^Fatura$/).on.click();
@@ -241,7 +250,7 @@ describe("os Anexos no formulário e no Paguei", () => {
     await app._check({ key: "calendar.casa|u-luz|2026-12-20", summary: "Conta de luz" }, "conta");
     assert.equal(app._sheet, "comprovante");
     let v = app._renderComprovanteSheet();
-    assert.match(text(v), /Comprovante Conta de luz está paga\. Quer anexar o comprovante\? Escolher arquivo Tirar foto .* Agora não/);
+    assert.match(text(v), /Comprovante Conta de luz está paga\. Quer anexar o comprovante\? Escolher arquivo Tirar foto Agora não/);
     await app._anxComprovante(escolher(pdf("pix.pdf")));
     const [a] = (await app.api.anexos("calendar.casa|u-luz")).anexos;
     assert.deepEqual([a.nome, a.rotulo, a.dia], ["pix.pdf", "comprovante", "2026-12-20"]);

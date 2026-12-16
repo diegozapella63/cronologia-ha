@@ -214,7 +214,8 @@ async def main():
         await wait_for(lambda: any(l["descricao"] == "IPTU" and not l["pago"] for l in gdata(data)["lancamentos"]), "Desfazer goes back to unpaid in the GerencIA")
         # fatura through its sheet
         await a.locator(".bill", has_text="Fatura").first.locator(".bill-main").click(); await A.wait_for_timeout(300)
-        check("compras" in await a.locator(".sheet").inner_text(), "fatura sheet")
+        ft = " ".join((await a.locator(".sheet").inner_text()).split())
+        check(re.search(r"\d+ compras? na fatura", ft), f"fatura sheet ({ft[:160]})")
         await a.locator(".sheet .btn.primary", has_text="Paguei").click()
         await wait_for(lambda: any(l.get("recorrencia") == "r-netflix" and l["pago"] for l in gdata(data)["lancamentos"]), "Paguei on a fatura pays its purchases")
         # calendar bill (#conta event)

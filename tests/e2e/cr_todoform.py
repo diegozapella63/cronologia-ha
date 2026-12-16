@@ -95,7 +95,7 @@ async def main():
         a = A.locator("cronologia-app"); sheet = a.locator(".sheet")
         await open_task_form(A, a)
         hint = (await sheet.locator(".app-due").inner_text()).strip() if await sheet.locator(".app-due").count() else ""
-        check(hint == "Guardado no ResolvIA: a lista não aceita data.", f"the hint of the deadline kept by the ResolvIA ({hint})")
+        check(hint == "", f"1.202.0: no hint of the deadline kept by the ResolvIA ({hint})")
         await A.screenshot(path=f"{SP}/shots/crf-app-due.png")
         await sheet.locator(".ev-title-input").fill("Comprar pilhas")
         await sheet.locator(".btn.primary", has_text="Adicionar").click()

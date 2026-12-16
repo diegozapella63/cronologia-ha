@@ -959,7 +959,7 @@ export function renderCronologiaRelatorio(host, icon) {
         ${appIcon()}
         <div class="rep-cab-t">
           <p class="rep-app"><span class="rep-wm">Cronolog<b>IA</b></span> · agenda da família</p>
-          <h2 class="rep-tit">Relatório da agenda</h2>
+          <h2 class="rep-tit">Relatório</h2>
           <p class="rep-meta">${meta.join(" · ")}</p>
         </div>
       </header>

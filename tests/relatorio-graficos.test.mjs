@@ -349,7 +349,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   // também devem ficar no padrão"; "compromisso deve ser igual o modelo de cima"; "tirar o abrir tudo e fechar tudo")
   assert.match(rRel.html, /class="rep-cab"/);
   assert.match(rRel.html, /Cronolog<b>IA<\/b><\/span> · agenda da família/);
-  assert.match(rRel.html, /Relatório da agenda/);
+  assert.match(rRel.html, /<h2 class="rep-tit">Relatório<\/h2>/); // 1.202.0: só Relatório
   assert.match(rRel.html, /id="cr-resumo"/);
   assert.match(rRel.html, /chart-column:Resumo/);
   assert.doesNotMatch(rRel.html, /rep-sw|type="checkbox"/, "1.180.0 (o dono: «pode tirar fora essas opções»): sem as chaves");

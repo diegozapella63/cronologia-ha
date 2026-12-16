@@ -229,7 +229,9 @@ describe("1.182.0: o caderno e o Resumo do Agora", () => {
   it("the CSS: the Resumo only on the computer, beside the notebook, as in the ResolvIA", () => {
     const css = ler("frontend/src/agora-resumo.js");
     assert.match(css, /\.facts,\s+\.home-side > \.panel\.home-resumo \{\s+display: none;/);
-    assert.match(css, /@media \(min-width: 1000px\) \{\s+\.home-top \{\s+display: grid;\s+grid-template-columns: minmax\(0, 1\.05fr\) minmax\(0, 1fr\);/);
+    // 1.202.0 (o dono: "deixar alinhado"): as colunas da grade dos cartões (duas iguais, 18 px), o Resumo e o Procurar
+    // alinhados com os cartões da direita
+    assert.match(css, /@media \(min-width: 1000px\) \{[\s\S]*?\.home-top \{\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);\s+gap: 18px;/);
     assert.match(css, /\.fact-row \{\s+display: grid;\s+grid-template-columns: 150px minmax\(0, 1fr\) auto;/);
     assert.match(css, /\.fact-row:last-child \{\s+border-bottom: 0;/);
     assert.doesNotMatch(css, /:hover/, "passing the mouse paints nothing");

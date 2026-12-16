@@ -1,6 +1,6 @@
 # CronologIA 1.201.0 (o dono, com o print das escolhas da Duração estimada de outro app, sem ícone: "nao temos algum padrão
 # que todos os botões tem que ter icones?"; "revisar todos os apps"): nas janelas de adicionar (Evento, Rotina, Remédio,
-# Manutenção, Conta), na janela da conta com os Anexos e nos Gráficos, todo botão com texto tem o ícone antes do nome, e
+# Manutenção, Conta), na janela da conta, no Editar dela com os Anexos e nos Gráficos, todo botão com texto tem o ícone antes do nome, e
 # nenhum nome corta: no celular (360 px) o semcorte.js pode tirar o ícone de uma fileira, só quando o nome não cabe; no
 # computador (1280 px), as escolhas ficam com o ícone.
 import os as _os
@@ -88,10 +88,12 @@ async def main():
                     f = a.locator(".sheet .field", has=A.locator(".flabel", has_text=campo)).first
                     if await f.count(): await f.screenshot(path=f"{SP}/shots/cri-{largura}-{tipo.lower()}-{k}.png")
                 await fechar()
-            # a conta da Agora: os Anexos (o que é o arquivo)
+            # a conta da Agora: a janela e, no Editar, os Anexos (o que é o arquivo; 1.202.0: os Anexos só no Editar)
             conta = a.locator(".bill", has_text="Conta de luz").locator(".bill-main")
             if await conta.count():
                 await conta.first.click(); await A.wait_for_timeout(600)
+                await confere("Conta de luz")
+                await a.locator(".sheet .sheet-actions button", has_text="Editar").first.click(); await A.wait_for_timeout(600)
                 check(await a.locator(".sheet .anx-rotulos button > svg").count() == 3, f"{largura} px › Anexos: Boleto, Fatura e Comprovante com o ícone")
                 await confere("Conta de luz (Anexos)")
                 await fechar()

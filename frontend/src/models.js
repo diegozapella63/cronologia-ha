@@ -10,7 +10,7 @@ import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { datePickField } from "./datepick.js";
 import { offFold } from "./offfold.js";
-import { colorVars, nearestColor, colorById, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
+import { colorVars, nearestColor, colorById, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 
 const CAT_AGRUPAR = "cronologia-rotinas-agrupar"; // 1.116.0: Mais › Rotinas › Agrupar por (o aparelho lembra)
@@ -1189,7 +1189,9 @@ export const ModelsMixin = (Base) =>
       return k.kind === "rotina" && (this._ix().catalog || []).some((c) => c.kind === "rotina" && c.cal === e.cal && c.uid === e.uid && c.next === ymd(e.start));
     }
 
-    _renderKindFacts(e) {
+    /** As linhas de informação e os botões de um remédio, rotina, conta ou manutenção; 1.202.0: `parte` "info" só as linhas
+     *  (a seção Detalhes da janela), "acoes" só os botões; sem ela, os dois. */
+    _renderKindFacts(e, parte = "") {
       const k = e.kind;
       const now = new Date(this._now);
       let chk = this._checkOf(e);
@@ -1299,9 +1301,11 @@ export const ModelsMixin = (Base) =>
             ? html`<button class="btn primary kind-act" @click=${() => this._closeSheet().then(() => this._markDone({ ...it, points: k.points || 0, part }, k.kind))}>${icon("check")}${ui.verb}${pts > 0 && this._scoreOn() ? ` · +${pts}` : ""}</button>${skip}`
             : html`<button class="btn primary kind-act" @click=${() => this._check(it, k.kind).then(() => this._sheet === "event" && this._closeSheet())}>${icon("check")}${k.kind === "remedio" ? this._doseVerb(k.who, true) : ui.verb}</button>${skip}`;
       }
-      return html`${facts.map(([ic, t, mark]) => html`<div class="fact">${mark || icon(ic)}<span>${t}</span></div>`)}
-        ${k.notes ? html`<div class="fact notes">${icon("file-text")}<span>${k.notes}</span></div>` : nothing}
-        ${action}`;
+      const info = html`${facts.map(([ic, t, mark]) => html`<div class="fact">${mark || icon(ic)}<span>${t}</span></div>`)}
+        ${k.notes ? html`<div class="fact notes">${icon("file-text")}<span>${k.notes}</span></div>` : nothing}`;
+      if (parte === "info") return info;
+      if (parte === "acoes") return action;
+      return html`${info}${action}`;
     }
 
     _renderBillSheet() {
@@ -1321,7 +1325,7 @@ export const ModelsMixin = (Base) =>
           ${c.categoria ? html`<div class="fact">${icon("layers")}<span>${c.categoria}</span></div>` : nothing}
           ${c.conta ? html`<div class="fact">${icon("wallet")}<span>${c.conta}</span></div>` : nothing}
         </div>
-        <p class="sheet-note">${icon("info")} ${c.pago ? "Já está paga no GerencIA." : c.tipo === "fatura" ? "Paguei marca todas as compras desta fatura como pagas no GerencIA." : "Paguei dá baixa no GerencIA, como o Paguei de lá."}</p>
+        ${c.pago ? html`<p class="sheet-note">${icon("info")} Já está paga no GerencIA.</p>` : nothing}
         ${c.pago ? nothing : this._renderPagarQuando({ ...b, id: c.id, title: c.descricao }, now)}
         <div class="sheet-actions">
           ${c.pago
@@ -1716,7 +1720,7 @@ export const ModelsMixin = (Base) =>
           ? html`<div class="wdp-row" role="group" aria-label="Dias da semana">
               ${[0, 1, 2, 3, 4, 5, 6].map((d) => {
                 const on = f.byday.includes(d);
-                return html`<button class="wdp ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} aria-label=${WEEKDAYS_SHORT[d]} @click=${() => this._setForm({ byday: on ? f.byday.filter((x) => x !== d) : [...f.byday, d] })}>${WD_LETTER[d]}</button>`;
+                return html`<button class="wdp ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} aria-label=${WEEKDAYS_SHORT[d]} @click=${() => this._setForm({ byday: on ? f.byday.filter((x) => x !== d) : [...f.byday, d] })}><span class="wdp-l">${WD_LETTER[d]}</span><span class="wdp-n">${cap(WEEKDAYS[d])}</span></button>`;
               })}
             </div>`
           : nothing}
@@ -1790,7 +1794,7 @@ export const ModelsMixin = (Base) =>
           ${this._whoField("Quem toma", { pets: true })}
           <div class="field">
             <span class="flabel">${timeEdit ? "Horários" : "Horário"}</span>
-            ${timeEdit ? html`<div class="chip-row" style="margin-bottom:10px">${DOSE_PRESETS.map(([l, t]) => html`<button class="pick ${f.times.join() === t.join() ? "on" : ""}" @click=${() => this._setForm({ times: [...t] })}>${icon("clock")}<span>${l}</span></button>`)}</div>` : nothing}
+            ${timeEdit ? html`<div class="chip-row com-baixo">${DOSE_PRESETS.map(([l, t]) => html`<button class="pick ${f.times.join() === t.join() ? "on" : ""}" @click=${() => this._setForm({ times: [...t] })}>${icon("clock")}<span>${l}</span></button>`)}</div>` : nothing}
             <div class="times">
               ${f.times.map(
                 (t, i) => html`<span class="time-pill">${timeField(t, (v) => this._setForm({ times: f.times.map((x, j) => (j === i ? v : x)) }), { label: `Horário ${i + 1}` })}${f.times.length > 1 ? html`<button class="icon-btn mini" aria-label="Tirar horário" @click=${() => this._setForm({ times: f.times.filter((_, j) => j !== i) })}>${icon("x")}</button>` : nothing}</span>`,
@@ -1852,7 +1856,7 @@ export const ModelsMixin = (Base) =>
           ${this._whoField("Quem faz")}
           ${this._renderRoomEquipFields(f, { multiRoom: true })}
           <div class="field"><span class="flabel">A cada<span class="fl-val">· ${everyLabel(f.every)}</span></span>
-            <div class="chip-row c4" style="margin-bottom:10px">${EVERY_PRESETS.map((p) => html`<button class="pick ${f.every.n === p.n && f.every.unit === p.unit ? "on" : ""}" @click=${() => this._setForm({ every: { ...p } })}>${icon("repeat")}<span>${everyLabel(p)}</span></button>`)}</div>
+            <div class="chip-row c4 com-baixo">${EVERY_PRESETS.map((p) => html`<button class="pick ${f.every.n === p.n && f.every.unit === p.unit ? "on" : ""}" @click=${() => this._setForm({ every: { ...p } })}>${icon("repeat")}<span>${everyLabel(p)}</span></button>`)}</div>
             <div class="time-row">
               <input type="number" class="num-input" min="1" max="999" .value=${String(f.every.n)} @input=${(e) => this._setForm({ every: { ...f.every, n: Math.max(1, Number(e.target.value) || 1) } })} aria-label="Quantidade" />
               <div class="seg compact">${Object.keys(UNITS).map((u) => html`<button class=${f.every.unit === u ? "on" : ""} @click=${() => this._setForm({ every: { ...f.every, unit: u } })}>${icon("calendar")}<span>${u}</span></button>`)}</div>

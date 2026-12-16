@@ -263,7 +263,9 @@ export const AnexosMixin = (Base) =>
         ${lista.length < MAX_ANEXOS
           ? html`${this._anxRotulos(ctx.tipo, s.rotulo, (k) => ((s.rotulo = k), this.requestUpdate()))}${this._anxBotoes((e) => this._anxEscolheu(e, ctx), s.enviando > 0)}`
           : nothing}
-        <p class="hint anx-hint">PDF, JPG, PNG ou WebP, até 15 MB; até ${MAX_ANEXOS} por item.${ctx.tipo === "remedio" && s.notebook && !s.receitas ? " Para mandar a receita ao Gemini Notebook: Mais › Configurações › Opções › Anexos." : ""}</p>
+        ${/* 1.202.0 (o dono: "PDF, JPG, PNG ou WebP, até 15 MB; até 6 por item. tirar essa informação"): sem os tipos e o
+             tamanho (um arquivo que não serve diz o porquê ao escolher) */ ""}
+        ${ctx.tipo === "remedio" && s.notebook && !s.receitas ? html`<p class="hint anx-hint">Para mandar a receita ao Gemini Notebook: Mais › Configurações › Opções › Anexos.</p>` : nothing}
       </div>`;
     }
 
@@ -343,7 +345,6 @@ export const AnexosMixin = (Base) =>
             )}</ul>`
           : nothing}
         ${novos.length < MAX_ANEXOS ? html`${this._anxRotulos(f.kind, rot, (k) => this._setForm({ anexoRotulo: k }))}${this._anxBotoes((e) => this._anxNovos(e))}` : nothing}
-        <p class="hint anx-hint">PDF, JPG, PNG ou WebP, até 15 MB; até ${MAX_ANEXOS} por item.</p>
       </div>`;
     }
 
@@ -425,7 +426,6 @@ export const AnexosMixin = (Base) =>
         ${this._sheetHead("Comprovante", null, "receipt")}
         <p class="sheet-note anx-pago">${icon("circle-check")}<span><b>${clip(f.titulo || "A conta", 40)}</b> está paga. Quer anexar o comprovante?</span></p>
         ${this._anxBotoes((e) => this._anxComprovante(e), f.enviando)}
-        <p class="hint anx-hint">PDF, JPG, PNG ou WebP, até 15 MB. Fica nos Anexos da conta.</p>
         <div class="sheet-actions"><button class="btn outline" @click=${() => this._closeSheet()}>${icon("x")}Agora não</button></div>
       `;
     }

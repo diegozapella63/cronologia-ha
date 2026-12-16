@@ -464,11 +464,13 @@ export const TasksMixin = (Base) =>
           <span class="flabel">Lista do ResolvIA</span>
           <div class="chip-row">${lists.map((x) => html`<button class="pick list ${f.list === x.id ? "on" : ""}" style=${colorVars(colorById(TODO_COLOR), this._dark)} title=${x.name} @click=${() => this._setForm({ list: x.id })}>${icon(this._otherOwner(x.id) ? "user-round" : "list-checks")}<span>${clip(names.get(x.id).short, 30)}</span></button>`)}</div>
           ${l && names.get(l.id).short !== l.name ? html`<div class="field-hint">${icon("list-checks")}<span>No Home Assistant: <b>${l.name}</b></span></div>` : nothing}
-          ${l && this._otherOwner(l.id) ? html`<div class="field-hint">${icon("user-round")}<span>Lista de <b>${this._otherOwner(l.id)}</b>: a tarefa aparece no CronologIA de ${this._otherOwner(l.id)}.</span></div>` : nothing}
+          ${/* 1.202.0 (o dono: "Lista de …: a tarefa aparece no CronologIA de … pode tirar essa INFO") */ ""}
         </div>
         ${canDate || canTime
-          ? html`${f.noDue ? nothing : this._dateField("Prazo", f.date, (v) => this._setForm({ date: v }), "td-date")}
-              ${l && l.appDue && !f.noDue ? html`<p class="field-hint app-due com-prev" style="margin:-8px 0 12px">${icon("info")}<span>Guardado no ResolvIA: a lista não aceita data.</span></p>` : nothing}
+          ? html`${/* 1.202.0 (o dono: "quando clico em sem prazo ele oculta o prazo, até eu clicar nele de novo, nada prático,
+                 deixa sempre visivel o prazo"): o Prazo fica à vista, sem dia marcado com o Sem prazo; escolher um dia tira o Sem prazo */ ""}
+              ${this._dateField("Prazo", f.noDue ? "" : f.date, (v) => this._setForm({ date: v, noDue: false }), "td-date")}
+              ${/* 1.202.0 (o dono: "Guardado no ResolvIA: a lista não aceita data. pode tirar essa info") */ ""}
               <div class="chip-row com-prev" style="margin:-8px 0 18px">
                 <button class="pick ${f.noDue ? "on" : ""}" @click=${() => this._setForm({ noDue: !f.noDue })}>${icon("x")}<span>Sem prazo</span></button>
                 ${canTime && !f.noDue

@@ -41,6 +41,10 @@ async def sem_sobra(A, label):
     w = await A.evaluate("""() => { const app = document.querySelector('cronologia-app'); const s = app.shadowRoot.querySelector('.sheet');
       return s ? [s.scrollWidth, s.clientWidth] : [0, 0]; }""")
     check(w[0] <= w[1] + 1, f"{label}: nada passa da largura ({w})")
+async def editar(A, a):
+    # 1.202.0 (o dono: "os anexos devem aparecer somente no editar e não aqui"): a janela do item sem os Anexos; eles ficam no Editar
+    check(await a.locator(".sheet .anexos").count() == 0, "a janela do item sem os Anexos")
+    await a.locator(".sheet .sheet-actions button", has_text="Editar").first.click(); await A.wait_for_timeout(600)
 async def fechar(A, a):
     # fecha o que estiver aberto: o Voltar, e o Descartar se perguntar «Salvar as mudanças?»
     for _ in range(6):
@@ -95,8 +99,9 @@ async def main():
         a = A.locator("cronologia-app")
         await a.locator(".panel.bills").wait_for(timeout=8000)
         await a.locator(".bill", has_text="Conta de luz").locator(".bill-main").click(); await A.wait_for_timeout(500)
+        await editar(A, a)
         sec = a.locator(".sheet .anexos")
-        check(await sec.count() == 1 and "Escolher arquivo" in await sec.inner_text(), "a janela da conta tem os Anexos")
+        check(await sec.count() == 1 and "Escolher arquivo" in await sec.inner_text(), "o Editar da conta tem os Anexos")
         rot = [t.strip() for t in await sec.locator(".anx-rotulos button").all_inner_texts()]
         check(rot == ["Boleto", "Fatura", "Comprovante"], f"o que é: Boleto, Fatura, Comprovante ({rot})")
         await sec.locator("input[type=file][multiple]").set_input_files(PDF)
@@ -126,11 +131,13 @@ async def main():
         await fechar(A, a)
         # o Gemini Notebook: sem o CorrerIA conectado, sem o botão; conectado, o arquivo na pasta de entrada
         await a.locator(".bill", has_text="Conta de luz").locator(".bill-main").click(); await A.wait_for_timeout(500)
+        await editar(A, a)
         check(await a.locator(".sheet .anx button", has_text="Mandar ao Gemini Notebook").count() == 0, "sem o estado.json do CorrerIA: sem o Mandar")
         await fechar(A, a)
         os.makedirs(f"{data}/share/correria/notebook", exist_ok=True)
         json.dump({"conectado": True, "ultimo": {}}, open(f"{data}/share/correria/notebook/estado.json", "w"))
         await a.locator(".bill", has_text="Conta de luz").locator(".bill-main").click(); await A.wait_for_timeout(600)
+        await editar(A, a)
         await a.locator(".sheet .anx button", has_text="Mandar ao Gemini Notebook").click()
         await wait_for(lambda: a.locator(".sheet .anx-nb", has_text="Na fila do Gemini Notebook").count(), "Mandar: na fila")
         entrada = f"{data}/share/cronologia/notebook/entrada"
@@ -157,6 +164,7 @@ async def main():
         # no computador: a manutenção, com os botões numa linha
         await A.set_viewport_size({"width": 1280, "height": 900}); await A.wait_for_timeout(600)
         await a.locator(".maint", has_text="Trocar o filtro de água").first.locator(".maint-main").click(); await A.wait_for_timeout(600)
+        await editar(A, a)
         rot = [t.strip() for t in await a.locator(".sheet .anexos .anx-rotulos button").all_inner_texts()]
         check(rot == ["Nota", "Laudo", "Garantia", "Manual"], f"a manutenção: Nota, Laudo, Garantia, Manual ({rot})")
         await a.locator(".sheet .anexos input[type=file][multiple]").set_input_files(PDF)
@@ -167,14 +175,8 @@ async def main():
         check("Garantia até" in sug and "SN4821377" not in sug and "356938035643809" not in sug and "série" not in sug.lower(), f"a manutenção: a garantia, sem o número de série nem o IMEI ({sug[:160]})")
         await sem_sobra(A, "1280 px, a manutenção")
         await A.screenshot(path=f"{SP}/shots/cranx-1280-manutencao.png")
-        # a janela do item, mesmo numa tela grande, tem uns 600 px de lista: os botões em duas linhas de dois (o dono, com o
-        # print dela: «em telas grandes aqui deixar os botões em 2 linhas»)
+        # 1.202.0: os Anexos só no Editar (a janela larga): a lista com 720 px ou mais, numa linha só, os botões na direita
         await a.locator(".sheet .anx-sug button", has_text="Agora não").click(); await A.wait_for_timeout(300)
-        await linha_anexo(A, a, "1280 px, a janela do item", "duas", "cronologia-anexos-1280-janela.png")
-        await a.locator(".sheet .anx-apagar").first.click(); await A.wait_for_timeout(300)
-        await linha_anexo(A, a, "1280 px, a janela do item", "duas", "cronologia-anexos-1280-janela-apagar.png", confirma=True)
-        await a.locator(".sheet .anx.confirma button", has_text="Cancelar").click(); await A.wait_for_timeout(300)
-        # o Editar (a janela larga, pelo Usar de uma sugestão): a lista com 720 px ou mais, numa linha só, os botões na direita
         await a.locator(".sheet .anx button", has_text="Ler com a IA").first.click()
         await a.locator(".sheet .anx-sug").wait_for(timeout=8000)
         await a.locator(".sheet .anx-sug-l", has_text="A cada").locator("input").check()

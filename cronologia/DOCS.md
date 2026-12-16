@@ -195,7 +195,7 @@ Fica no topo da tela Agora, separado por pessoa: horário, remédio, dose e o bo
 
 ### Anexos
 
-Na janela de uma **conta**, de uma **manutenção** ou de um **remédio**, e no **Adicionar** e **Editar** deles, a seção **Anexos** guarda arquivos: na conta, o **Boleto**, a **Fatura** e o **Comprovante**; na manutenção, a **Nota**, o **Laudo**, a **Garantia** e o **Manual**; no remédio, a **Receita** e a **Bula**. Escolha o que é, depois **Escolher arquivo** ou **Tirar foto**. Vale PDF, JPG, PNG ou WebP (o app confere pelo conteúdo, não pelo nome), até 15 MB cada e até 6 por item. Rotina, tarefa, placar, feriados e compromisso comum não têm anexos.
+No **Adicionar** e no **Editar** de uma **conta**, de uma **manutenção** ou de um **remédio**, a seção **Anexos** guarda arquivos: na conta, o **Boleto**, a **Fatura** e o **Comprovante**; na manutenção, a **Nota**, o **Laudo**, a **Garantia** e o **Manual**; no remédio, a **Receita** e a **Bula**. Escolha o que é, depois **Escolher arquivo** ou **Tirar foto**. Vale PDF, JPG, PNG ou WebP (o app confere pelo conteúdo, não pelo nome), até 15 MB cada e até 6 por item. Rotina, tarefa, placar, feriados e compromisso comum não têm anexos.
 
 - No **Adicionar**, os arquivos escolhidos vão junto quando você salva. No **Editar**, entram na hora. Mudar o item de calendário leva os anexos.
 - Cada arquivo mostra o rótulo, o formato, o tamanho e a data, com **Baixar** e **Apagar** (pergunta antes). Apagar o item (a série toda) apaga os anexos dele. Se o item for apagado fora do app, os anexos saem depois de 30 dias. Se o calendário recriar o evento (o Google, ao marcar **Feito**), eles passam para o novo.

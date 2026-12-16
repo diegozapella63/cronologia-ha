@@ -331,10 +331,13 @@ export const agoraResumoStyles = css`
     display: none;
   }
   @media (min-width: 1000px) {
+    /* 1.202.0 (o dono: "deixar alinhado, veja que o card de remédios está maior que o card de resumo em cima e o procurar"):
+       as mesmas colunas da grade dos cartões (o .now-grade: duas iguais, 18 px entre elas), e o Procurar e o Resumo começam
+       e terminam com os cartões da coluna da direita */
     .home-top {
       display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-      gap: 40px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
       align-items: center;
       margin: 0 0 18px;
     }

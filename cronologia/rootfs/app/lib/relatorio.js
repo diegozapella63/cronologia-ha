@@ -394,7 +394,8 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
   pdf.text(M + 18, y + 18, "Cronolog", { size: 12, bold: true, color: "#151922" });
   pdf.text(M + 18 + wm, y + 18, "IA", { size: 12, bold: true, color: cor });
   pdf.text(M + 18 + wm + textWidth("IA", 12, true), y + 18, "  ·  agenda da família", { size: 9.5, color: "#667085" });
-  pdf.text(M + 18, y + 42, "Relatório da agenda", { size: 19, bold: true, color: "#151922" });
+  pdf.text(M + 18, y + 42, "Relatório", { // 1.202.0 (o dono: "deve se chamar Relatório só.")
+    size: 19, bold: true, color: "#151922" });
   const quando = `${brOf(ymdOf(now))} às ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, `${rep.resumo.total} ${rep.resumo.total === 1 ? "registro" : "registros"}`, quando];
   pdf.text(M + 18, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });

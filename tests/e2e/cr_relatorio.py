@@ -73,7 +73,7 @@ async def main():
             await pg.wait_for_function("() => !!document.querySelector('cronologia-app').shadowRoot.querySelector('.rep-cab')", timeout=15000)
             await pg.wait_for_timeout(600)
             m = await pg.evaluate(MEDIR)
-            check(m["cab"] and m["titulo"] == "Relatório da agenda" and (m["app"] or "").startswith("CronologIA · agenda da família") and m["faixa"] == "6px",
+            check(m["cab"] and m["titulo"] == "Relatório" and (m["app"] or "").startswith("CronologIA · agenda da família") and m["faixa"] == "6px",
                   f"{w} px: o cabeçalho dos apps ({m['titulo']}, {m['app']}, {m['faixa']})")
             check(m["resumo"], f"{w} px: os números no cartão Resumo")
             # o dono, com o print do Resumo: "espaçamento do card fora dos padrões": do último número à borda de baixo, o
