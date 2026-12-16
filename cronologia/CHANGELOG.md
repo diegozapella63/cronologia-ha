@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.202.3
+
+- **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.
+
 ## 1.202.2
 
 - **No celular**, o **Repetir** fica em duas linhas: **Não**, **Diário** e **Semanal** em cima, **Mensal** e **Anual** embaixo. Antes, as cinco ficavam apertadas numa linha.
