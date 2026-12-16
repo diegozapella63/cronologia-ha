@@ -358,10 +358,13 @@ export function anexosCentral(arquivos) {
   return out;
 }
 
-/** {entrada, saida, custo_usd} of the answer, as numbers (0 when missing). */
+/** {entrada, saida, custo_usd} of the answer, as numbers (0 when missing), and precos_de (the month of the CorrerIA's
+ *  price table, "2026-11"; the owner: «Pode colocar o mês»), only when it came right. */
 const usoDe = (u) => {
   const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
-  return { entrada: Math.round(n(u && u.entrada)), saida: Math.round(n(u && u.saida)), custo_usd: n(u && u.custo_usd) };
+  const out = { entrada: Math.round(n(u && u.entrada)), saida: Math.round(n(u && u.saida)), custo_usd: n(u && u.custo_usd) };
+  if (u && typeof u.precos_de === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(u.precos_de)) out.precos_de = u.precos_de;
+  return out;
 };
 
 /**

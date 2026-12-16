@@ -71,6 +71,8 @@ export class AiUsage {
       const add = { chamadas: 1, tokens, imagens: images, segundos: Math.round(seconds * 10) / 10, erros: result === "ok" || result === "cota" ? 0 : 1, cota: result === "cota" ? 1 : 0 };
       for (const [k, v] of Object.entries(add)) d[k] = Math.round(((d[k] || 0) + v) * 10) / 10;
       if (custo) d.custo_usd = usd((Number(d.custo_usd) || 0) + custo);
+      // the month of the CorrerIA's price table, for the note under the cost (the owner: «Pode colocar o mês»)
+      if (uso && typeof uso.precos_de === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(uso.precos_de)) d.precos_de = uso.precos_de;
       const ia = entity || "padrão do Home Assistant";
       d.tipos = d.tipos || {};
       d.tipos[kind] = (d.tipos[kind] || 0) + 1;
@@ -108,10 +110,14 @@ export class AiUsage {
       return t;
     };
     const keys = Object.keys(days).sort();
+    const month = keys.filter((k) => k.slice(0, 7) === today.slice(0, 7));
+    const mes = sum(month);
+    const precos = month.map((k) => days[k] && days[k].precos_de).filter((p) => typeof p === "string");
+    if (precos.length) mes.precos_de = precos[precos.length - 1];
     return {
       hoje: sum([today]),
       semana: sum(week),
-      mes: sum(keys.filter((k) => k.slice(0, 7) === today.slice(0, 7))),
+      mes,
       dias: week.map((k) => ({ dia: k, chamadas: (days[k] || {}).chamadas || 0, erros: (days[k] || {}).erros || 0, cota: (days[k] || {}).cota || 0 })),
       ultimas: (Array.isArray(u.ultimas) ? u.ultimas : []).slice(0, 12),
       desde: keys[0] || null,

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.200.1
+
+- **Uso da IA**: embaixo do custo do Claude e do Gemini pelo CorrerIA, a nota diz de que mês são os preços usados na conta: «O CorrerIA estima o custo com os preços de novembro de 2026.»
+
 ## 1.200.0
 
 - Em **Mais**, **Pontos e deméritos** agora se chama **Pontuação**, e **Pessoas e férias** se chama **Família**.

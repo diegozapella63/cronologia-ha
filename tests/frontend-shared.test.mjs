@@ -82,7 +82,7 @@ describe("usage panel", () => {
     const h = render(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })).html;
     const at = ['class="uso-tiles"', 'class="uso-chart"', 'class="uso-days"', 'class="uso-cap"', "Em 7 dias", 'class="uso-kinds"', "Custo do Claude e do Gemini pelo CorrerIA", 'class="uso-tile din"', 'class="uso-note"', 'class="uso-ult"'].map((s) => h.indexOf(s));
     assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order (${at})`);
-    assert.match(text(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })), /Custo do Claude e do Gemini pelo CorrerIA Hoje US\$ 0 menos de 1 centavo 7 dias US\$ 0,09 Este mês US\$ 1,23 Gemini: /);
+    assert.match(text(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })), /Custo do Claude e do Gemini pelo CorrerIA Hoje US\$ 0 menos de 1 centavo 7 dias US\$ 0,09 Este mês US\$ 1,23 O CorrerIA estima o custo\. Gemini: /);
     const sem = render(usagePanel({ u: U(), head: "" })).html;
     assert.ok(!sem.includes("Custo") && sem.indexOf("Em 7 dias") < sem.indexOf('class="uso-ult"'), "no cost: no Custo");
     assert.ok(!render(usagePanel({ u: U({ semana: { chamadas: 0 } }), head: "" })).html.includes("Em 7 dias"), "no kinds: no Em 7 dias");

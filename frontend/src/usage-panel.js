@@ -35,6 +35,12 @@ const CENTRAL = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": 
 export const aiLabel = (id) => CENTRAL[id] || id;
 const aiName = (id, names = {}) => CENTRAL[id] || names[id] || (id || "").replace(/^ai_task\./, "").replace(/_/g, " ") || "padrão do Home Assistant";
 /** US$ 0,0042: what a call by the CorrerIA cost (the estimate of the CorrerIA). */
+// the owner: «Pode colocar o mês»: «com os preços de novembro de 2026», the month of the CorrerIA's price table (like OdisseIA)
+const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+export const precosDe = (p) => {
+  const [a, m] = String(p || "").split("-");
+  return MES_LONGO[+m - 1] && /^\d{4}$/.test(a) ? ` com os preços de ${MES_LONGO[+m - 1]} de ${a}` : "";
+};
 export const usd = (v) => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
 const when = (iso, now) => {
   const d = new Date(iso);
@@ -104,7 +110,8 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
     ${u.mes && u.mes.custo_usd > 0
       ? // the cost comes only from the CorrerIA (its estimate, by call): the 3 tiles like the ones at the top
         html`${subTitle("wallet", "Custo do Claude e do Gemini pelo CorrerIA")}
-          <div class="uso-tiles">${costTile("Hoje", u.hoje.custo_usd)}${costTile("7 dias", u.semana && u.semana.custo_usd)}${costTile("Este mês", u.mes.custo_usd)}</div>`
+          <div class="uso-tiles">${costTile("Hoje", u.hoje.custo_usd)}${costTile("7 dias", u.semana && u.semana.custo_usd)}${costTile("Este mês", u.mes.custo_usd)}</div>
+          <p class="uso-note">O CorrerIA estima o custo${precosDe(u.mes.precos_de)}.</p>`
       : nothing}
     ${provider(ids, names)}
     <details class="uso-ult">
