@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.199.4
+
+- **Gráficos › Rotinas atrasadas por cômodo**: saiu o botão **Ver no Agora**.
+
 ## 1.199.3
 
 - **Agora › Ordem dos cartões**: cada cartão tem a chave **Mostrar**. Desligada, o cartão sai da Agora e fica na lista, apagado. Vale só para você, como a ordem.

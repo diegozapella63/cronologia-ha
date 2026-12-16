@@ -34,7 +34,7 @@ GRAF = """(pre) => { const r = document.querySelector('cronologia-app').shadowRo
           contas: /Por calendário|Por dia da semana|Por período|Por tipo|Por cômodo/.test(r.querySelector('.page').textContent)}; }"""
 
 # 1.195.0 (o dono: «pode fazer o 1, 2, 3, 4, 5, 6»; o 5, gráficos que importam): Rotinas atrasadas por cômodo, no lugar do
-# Por tipo e do Por cômodo (só contavam): a frase ruim que diz por onde começar, as barras e, nos Gráficos, o Ver no Agora
+# Por tipo e do Por cômodo (só contavam): a frase ruim que diz por onde começar e as barras (1.199.4: sem o Ver no Agora)
 ATRASADAS = """(pre) => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('#' + pre + '-atrasadas');
   if (!c) return null;
   const f = c.querySelector('.g-frase'), b = c.querySelector('.g-acao'), row = c.querySelector('.g-row');
@@ -149,14 +149,7 @@ async def main():
             ga = await pg.evaluate(ATRASADAS, "cg")
             check(ga and ga["frase"].startswith("g-frase ruim Lavanderia: 1 de ") and ga["frase"].endswith("Comece por lá, no Agora.") and ga["linhas"][0] == "Lavanderia" and ga["linhas"][-1] == "Sem cômodo",
                   f"{w} px › Gráficos: as Rotinas atrasadas por cômodo dizem por onde começar ({ga})")
-            check(ga["botao"] == "Ver no Agora" and ga["alt"] == 50 and ga["larg"] <= 2, f"{w} px › Gráficos: o Ver no Agora, de 50 px, na largura do cartão ({ga})")
-            # o Ver no Agora leva ao cartão Rotina da casa, com a manutenção vencida
-            await a.evaluate("(el) => el.shadowRoot.querySelector('#cg-atrasadas .g-acao').click()")
-            await pg.wait_for_function("() => { const el = document.querySelector('cronologia-app'); return el._view().name === 'now' && !!el.shadowRoot.querySelector('#casa'); }", timeout=8000)
-            await pg.wait_for_timeout(1200)
-            casa = await pg.evaluate("""() => { const c = document.querySelector('cronologia-app').shadowRoot.querySelector('#casa'), b = c.getBoundingClientRect();
-              return {topo: Math.round(b.top), fundo: Math.round(b.bottom), texto: c.textContent.includes("Lavar a caixa d'água")}; }""")
-            check(casa["texto"] and casa["topo"] < h * 0.6 and casa["fundo"] > 0, f"{w} px › Ver no Agora: o cartão Rotina da casa à vista, com a manutenção vencida ({casa})")
+            check(ga["botao"] == "" and "Ver no Agora" not in await a.locator("#cg-atrasadas").inner_text(), f"{w} px › Gráficos: 1.199.4, sem o Ver no Agora ({ga})")
             if w == 390:
                 # ---- 1.199.2 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá
                 # embaixo num botão ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»): o botão Ordem dos cartões no

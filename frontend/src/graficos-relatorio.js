@@ -441,12 +441,6 @@ export const graficosRelatorioStyles = css`
   .g-kpis + .g-empty {
     margin-top: 12px;
   }
-  /* 1.195.0: o Ver no Agora das Rotinas atrasadas por cômodo, com contorno, na largura do cartão */
-  .g-acao {
-    flex: none;
-    width: 100%;
-    margin-top: 8px;
-  }
 
   /* ---------- Relatório (1.179.0, o dono: "relatório fora do padrão igual os outros apps"): as opções como no ResolvIA
      (o período e o calendário, as chaves em botões com contorno e o Baixar PDF, 280 px cada no computador), o cabeçalho
@@ -779,8 +773,8 @@ function gMensalCartao(host, icon, st, pre) {
 /**
  * 1.195.0 (o dono, sobre os gráficos: «gráficos que realmente importam, que tragam coisas boas ou ruins»): Rotinas
  * atrasadas por cômodo, no lugar do Por cômodo (que só contava), igual nos Gráficos e no Relatório (id: cg- ou cr-): as
- * atrasadas de agora (lib/relatorio.js, atrasadasPorComodo), a frase que diz por onde começar e as barras em vermelho; nos
- * Gráficos, com alguma atrasada, o Ver no Agora leva ao cartão Rotina da casa. Sem cômodo nas rotinas, nada.
+ * atrasadas de agora (lib/relatorio.js, atrasadasPorComodo), a frase que diz por onde começar e as barras em vermelho.
+ * Sem cômodo nas rotinas, nada. 1.199.4 (o dono: «Tirar o botão ver no agora»): sem o Ver no Agora.
  */
 function gAtrasadas(host, icon, st, pre) {
   const a = st.atrasadas;
@@ -791,15 +785,7 @@ function gAtrasadas(host, icon, st, pre) {
     ${host._secHead("door-open", "Rotinas atrasadas por cômodo", "Agora: as rotinas atrasadas e as manutenções vencidas.")}
     ${gFrase(icon, a)}
     ${a.comodos.map((c) => gRow(icon, { name: c.nome, sub: qual(c), n: c.total, max, tile: c.sem ? "house" : "door-open", color: "#FF5A4F" }))}
-    ${pre === "cg" && a.total ? html`<button type="button" class="btn outline g-acao" @click=${() => verNoAgora(host)}>${icon("clock-3")}Ver no Agora</button>` : nothing}
   </div>`;
-}
-
-/** O Ver no Agora: o Agora, rolado até o cartão Rotina da casa (o mesmo caminho do Resumo do Agora). */
-async function verNoAgora(host) {
-  await host._go("");
-  await host.updateComplete;
-  host._irCartao("casa");
 }
 
 export function renderCronologiaGraficos(host, icon) {

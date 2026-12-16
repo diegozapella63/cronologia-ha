@@ -239,10 +239,6 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     _relQuery: () => "periodo=mes",
     requestUpdate: () => calls.push("upd"),
     api: { reportPdfUrl: (qs) => `/api/relatorio.pdf?${qs}` },
-    // 1.195.0: o Ver no Agora das Rotinas atrasadas por cômodo
-    _go: async (p) => calls.push(["go", p]),
-    updateComplete: Promise.resolve(true),
-    _irCartao: (id) => calls.push(["ir", id]),
     _openSheet: (n) => calls.push(["sheet", n]), // 1.199.2: o Ordem dos cartões no fim dos Gráficos
     ...extra,
   });
@@ -307,7 +303,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rGraf.html, /<span class="g-tile"><i data-ic="door-open"><\/i><\/span>\s*<span class="g-name"><b>Cozinha<\/b><small>1 rotina · 1 manutenção<\/small>/);
   assert.match(rGraf.html, /<span class="g-tile"><i data-ic="house"><\/i><\/span>\s*<span class="g-name"><b>Sem cômodo<\/b><small>1 rotina<\/small>/);
   assert.match(rGraf.html, /--c:#FF5A4F/, "as barras em vermelho");
-  assert.match(rGraf.html, /<button type="button" class="btn outline g-acao" data-on-click="\d+"><i data-ic="clock-3"><\/i>Ver no Agora<\/button>/);
+  assert.doesNotMatch(rGraf.html, /Ver no Agora|g-acao/, "1.199.4 (o dono: «Tirar o botão ver no agora»)");
   assert.match(rGraf.html, /trophy:Pontos por pessoa:30 pontos no período\./);
   // 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): sem os que só contavam; os do histórico, cada um com a frase
   assert.doesNotMatch(rGraf.html, /Por calendário|Por dia da semana|Por período/);
@@ -332,10 +328,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   const semDoses = render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, doses: { ...cheio.doses, total: 0, ainda: false } } }), ic)).html;
   assert.doesNotMatch(semDoses, /id="cg-doses"/, "sem remédio no período: sem o calendário");
   for (const fn of rGraf.fns) fn({ target: { value: "calendar.ana" } });
-  // o Ver no Agora: o Agora, rolado até o cartão Rotina da casa
-  await new Promise((ok) => setTimeout(ok, 0));
-  assert.deepEqual(calls.filter((c) => Array.isArray(c) && (c[0] === "go" || c[0] === "ir")), [["go", ""], ["ir", "casa"]]);
-  // nada atrasado: a notícia boa, sem barras nem o botão; nas férias, a frase neutra; sem cômodo nas rotinas, nada
+  // nada atrasado: a notícia boa, sem barras; nas férias, a frase neutra; sem cômodo nas rotinas, nada
   const emDia = render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, atrasadas: { frase: "Nenhuma rotina ou manutenção atrasada.", sinal: "bom", total: 0, comodos: [] } } }), ic)).html;
   assert.match(emDia, /<p class="g-frase bom"><i data-ic="circle-check"><\/i><span>Nenhuma rotina ou manutenção atrasada\.<\/span>/);
   const painel = emDia.slice(emDia.indexOf('id="cg-atrasadas"'), emDia.indexOf('id="cg-remedios"'));
