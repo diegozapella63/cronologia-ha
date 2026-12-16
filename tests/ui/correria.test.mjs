@@ -25,7 +25,7 @@ describe("Integrações › CorrerIA", () => {
     assert.match(t, /CorrerIA/);
     assert.doesNotMatch(t, /O CorrerIA junta os apps/, "T7 da revisão dos textos: sem o texto de cima");
     assert.match(t, /Usar com o CorrerIA/);
-    assert.match(t, /Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP\./);
+    assert.match(t, /Veja e mude a agenda pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA\./);
     assert.doesNotMatch(t, /Ligad|Desligad/, "1.128.0: o que faz, sem Ligado nem Desligado");
     assert.doesNotMatch(t, /usou|Nenhum uso/);
     assert.match(render(view).html, /checked="false"/);
@@ -34,23 +34,23 @@ describe("Integrações › CorrerIA", () => {
     const app = new App();
     await fire(app._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: true } });
     assert.deepEqual(app.prefs.at(-1), { correria_on: true });
-    assert.match(text(app._renderCorreriaPanel()), /Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP\./);
+    assert.match(text(app._renderCorreriaPanel()), /Veja e mude a agenda pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA\./);
     await fire(app._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: false } });
     assert.deepEqual(app.prefs.at(-1), { correria_on: null });
   });
   it("on, never used: how to start", () => {
     const t = text(new App({ app: { correria_on: true }, correria: { ultimo: null } })._renderCorreriaPanel());
-    assert.match(t, /Nenhum uso ainda/);
-    assert.match(t, /Conecte no app CorrerIA\./);
+    assert.match(t, /Nenhum pedido ainda/);
+    assert.match(t, /Faça um pedido na Conversa do CorrerIA\./);
   });
   it("on, used: who and when (today, yesterday, another day)", () => {
     const used = (em) => text(new App({ app: { correria_on: true }, correria: { ultimo: { cliente: "Claude", em } } })._renderCorreriaPanel());
     assert.match(used(at(2026, 11, 8, 9, 41).toISOString()), /Claude usou hoje às 09:41\./);
     assert.match(used(at(2026, 11, 7, 22, 5).toISOString()), /Claude usou ontem às 22:05\./);
     assert.match(used(at(2026, 10, 30, 8, 0).toISOString()), /Claude usou em 30 out às 08:00\./);
-    assert.match(used("quando?"), /Nenhum uso ainda/);
+    assert.match(used("quando?"), /Nenhum pedido ainda/);
   });
   it("an old index without the field: on and never used", () => {
-    assert.match(text(new App({ app: { correria_on: true } })._renderCorreriaPanel()), /Nenhum uso ainda/);
+    assert.match(text(new App({ app: { correria_on: true } })._renderCorreriaPanel()), /Nenhum pedido ainda/);
   });
 });

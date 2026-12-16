@@ -141,7 +141,7 @@ export class Voice {
       options: o.list.map(({ id, name }) => ({ id, name })),
       auto: o.auto ? { engine: o.auto.engine, name: o.auto.name } : null,
     };
-    if (!e) return { ready: false, reason: "Para falar, o Home Assistant precisa de um assistente de voz com fala para texto (Configurações › Assistentes de voz; com o Home Assistant Cloud ele já vem pronto).", ...base };
+    if (!e) return { ready: false, reason: "Para falar em vez de digitar, o Home Assistant precisa de um assistente de voz com fala para texto. Crie um no Home Assistant, em Configurações › Assistentes de voz. Com o Home Assistant Cloud, ele já vem pronto.", ...base };
     return { ready: true, engine: e.engine, language: e.language, name: e.name, chosen: e.chosen, ...base };
   }
 

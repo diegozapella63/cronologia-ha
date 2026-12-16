@@ -172,7 +172,7 @@ export const calStyles = css`
     width: 18px;
     height: 18px;
   }
-  /* Agora › Ordem dos cards: the button at the end of Agora and the list in the sheet */
+  /* Agora › Ordem dos cartões: the button at the end of Agora and the list in the sheet */
   .add-line.now-order {
     justify-content: center;
     padding: 14px 4px 18px;

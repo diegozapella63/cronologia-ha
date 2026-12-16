@@ -66,7 +66,7 @@ export function parseEvery(text) {
 // ------------------------------------------------------------------ parts of the day
 
 /** A routine without a time can still have a part of the day: from the hour each one starts. */
-// Agora › Ordem dos cards (1.69.0): the cards of Agora, in the order they come by default. Each person chooses theirs
+// Agora › Ordem dos cartões (1.69.0): the cards of Agora, in the order they come by default. Each person chooses theirs
 // (app.now_order: {person or "": [ids]}); every card is in it, also the ones with nothing now or with the integration
 // off. One missing from a saved order (new in a later version) goes back to its place, after the one before it by default.
 // now: the Agora or A seguir card (the appointment of now or the next one); day: the Hoje card. One card until 1.69

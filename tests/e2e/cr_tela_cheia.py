@@ -1,5 +1,5 @@
 # CronologIA 1.87.0: Tela cheia na Agora (como no MemorIA): o botão à direita do Hoje, só na Agora; ligada, somem a linha
-# de cima, a busca, os "+" (Evento hoje, Ordem dos cards) e a barra de baixo (no computador, a barra do lado), e o mesmo
+# de cima, a busca, os "+" (Evento hoje, Ordem dos cartões) e a barra de baixo (no computador, a barra do lado), e o mesmo
 # botão vira o Sair da tela cheia; Esc, o Voltar do celular e o Sair saem dela; uma janela aberta por cima
 # fecha primeiro; arrastar não troca de aba; nada passa da largura em 320 px. 1.92.2: só em tela grande (1100 px ou mais,
 # como no MemorIA): no celular e no tablet em pé, sem o botão; a tela que fica estreita sai da tela cheia.

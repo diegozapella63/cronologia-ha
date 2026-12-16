@@ -143,7 +143,7 @@ describe("Store: app settings", () => {
     s.setApp(changes);
     return s.data.app;
   };
-  it("Agora › Ordem dos cards: each person their own, only the cards there are, every card in it; the default is not kept", () => {
+  it("Agora › Ordem dos cartões: each person their own, only the cards there are, every card in it; the default is not kept", () => {
     const o = set({ now_order: { Davi: ["todos", "meds", "nada", "todos"], Aurora: ["away", "search", "meds", "bills", "day", "memoria", "home", "todos"], "": ["day"], X: "todos", Y: [] } }).now_order;
     assert.deepEqual(o.Davi, ["away", "search", "todos", "meds", "bills", "gavisos", "now", "day", "memoria", "home"], "the rest in the place they have by default");
     assert.equal("Aurora" in o || "" in o, false, "the order of always is not kept (also when it comes out the same)");

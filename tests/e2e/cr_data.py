@@ -155,7 +155,7 @@ async def main():
         pth2 = os.path.join(SP, "crd-bad.json"); open(pth2, "w").write('{"foo": 1}')
         await a.locator("#cr-data-import").set_input_files(pth2); await A.wait_for_timeout(300)
         await a.locator(".sheet .btn.primary", has_text="Importar").click()
-        async def bad(): return "Esse .json não é do CronologIA" in await a.locator(".toast").inner_text()
+        async def bad(): return "Este arquivo não é um backup do CronologIA. Escolha o arquivo de um Exportar ou de um backup." in await a.locator(".toast").inner_text()
         await wait_for(bad, "a foreign JSON is refused")
         # zip import
         await a.locator("#cr-data-import").set_input_files(os.path.join(SP, "crd.zip")); await A.wait_for_timeout(300)

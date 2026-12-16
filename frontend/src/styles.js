@@ -1259,7 +1259,7 @@ export const styles = css`
     padding: 4px 14px;
     margin: 0 0 14px;
   }
-  /* 1.139.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): a Ordem dos cards pela alça */
+  /* 1.139.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): a Ordem dos cartões pela alça */
   .nc-row .grip {
     cursor: grab;
     touch-action: none;

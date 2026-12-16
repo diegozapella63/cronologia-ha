@@ -86,8 +86,8 @@ export function backupZip(data, calendars, version, range, anexos = []) {
       "o placar das Recompensas e as marcações de Tomei, Paguei e Feito.\n" +
       `A pasta calendarios tem os eventos de cada calendário (${range}) em .ics, que abrem no Google Agenda,\n` +
       "no Outlook e no iPhone; eventos.csv e pontos.csv abrem no Excel.\n" +
-      "Para restaurar os dados do app: Mais > Configurações > Dados > Importar backup, e escolha este .zip.\n" +
-      "Para trazer os eventos de volta: Mais > Configurações > Dados > Importar .ics, um calendário de cada vez.\n" +
+      "Para restaurar os dados do app: Mais › Configurações › Dados › Importar backup, e escolha este .zip.\n" +
+      "Para trazer os eventos de volta: Mais › Configurações › Dados › Importar .ics, um calendário de cada vez.\n" +
       (anexos.length ? "A pasta anexos tem os arquivos anexados às contas, às manutenções e aos remédios; voltam com o Importar backup.\n" : ""),
   });
   // 1.193.0: os Anexos (anexos/indice.json e os arquivos), que voltam no Importar e no Restaurar
@@ -111,7 +111,7 @@ export function parseImport(buf, fileName = "") {
   if (isZip || /\.zip$/i.test(fileName)) {
     const entries = readZip(buf).filter((e) => !e.name.startsWith("__MACOSX/") && !path.basename(e.name).startsWith("._"));
     const entry = entries.find((e) => path.basename(e.name) === "cronologia.json") || entries.find((e) => /\.json$/i.test(e.name));
-    if (!entry) throw Object.assign(new Error("O .zip não tem o arquivo cronologia.json."), { code: "invalid_format" });
+    if (!entry) throw Object.assign(new Error("Este arquivo não é um backup do CronologIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
     text = entry.data.toString("utf8");
   } else {
     text = buf.toString("utf8");
@@ -120,10 +120,10 @@ export function parseImport(buf, fileName = "") {
   try {
     raw = JSON.parse(text.replace(/^﻿/, ""));
   } catch (e) {
-    throw Object.assign(new Error("O arquivo não é um backup do CronologIA (.zip) nem um .json válido."), { code: "invalid_format" });
+    throw Object.assign(new Error("Este arquivo não é um backup do CronologIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
   }
   if (!raw || typeof raw !== "object" || !("calendars" in raw || "app" in raw || "score" in raw)) {
-    throw Object.assign(new Error("Esse .json não é do CronologIA."), { code: "invalid_format" });
+    throw Object.assign(new Error("Este arquivo não é um backup do CronologIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
   }
   return raw;
 }
@@ -160,7 +160,7 @@ export class Backups {
   }
 
   save(zip) {
-    if (!this.available()) throw Object.assign(new Error("A pasta share não está disponível para o app."), { code: "no_share" });
+    if (!this.available()) throw Object.assign(new Error("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o CronologIA em Configurações › Aplicativos do Home Assistant."), { code: "no_share" });
     let name = `cronologia-${fileStamp()}.zip`;
     for (let n = 2; fs.existsSync(path.join(this.dir, name)); n++) name = `cronologia-${fileStamp()}-${n}.zip`;
     // a revisão: num temporário e depois o nome (um backup pela metade nunca aparece na lista), e ficam os 10 mais novos

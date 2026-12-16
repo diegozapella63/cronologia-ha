@@ -19,15 +19,15 @@ test("revisão: zip bomb: o que diz um tamanho pequeno e abre muito mais é recu
   assert.ok(bomba.length < 200 * 1024);
   const p = central(bomba);
   bomba.writeUInt32LE(100, p + 24);
-  assert.throws(() => readZip(bomba), /^Error: O \.zip é grande demais\.$/);
+  assert.throws(() => readZip(bomba), /^Error: O arquivo passa de 200 MB, o máximo para importar\.$/);
   // e o total: muitas entradas pequenas que, somadas, passam do limite
   const varias = makeZip(Array.from({ length: 5 }, (_, i) => ({ name: `f${i}.txt`, data: "Ana ".repeat(100) })));
   assert.equal(readZip(varias, { maxTotal: 2000 }).length, 5);
-  assert.throws(() => readZip(varias, { maxTotal: 1999 }), /grande demais/);
+  assert.throws(() => readZip(varias, { maxTotal: 1999 }), /o máximo para importar/);
   // o comprimido estragado: danificado (e não a mensagem do zlib, em inglês)
   const estragado = makeZip([{ name: "memoria.json", data: JSON.stringify({ a: "Beto ".repeat(200) }) }]);
   estragado.fill(0xff, 30 + "memoria.json".length, 30 + "memoria.json".length + 8);
-  assert.throws(() => readZip(estragado), /^Error: O arquivo \.zip está danificado\.$/);
+  assert.throws(() => readZip(estragado), /^Error: O arquivo está danificado\. Exporte de novo e tente outra vez\.$/);
   // o guardado (sem comprimir) com o tamanho diferente do que diz: danificado (várias entradas no mesmo pedaço)
   const guardado = makeZip([{ name: "a.bin", data: Buffer.from([1, 2, 3]) }]);
   guardado.writeUInt32LE(2, central(guardado) + 24);

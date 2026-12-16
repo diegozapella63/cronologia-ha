@@ -1,4 +1,4 @@
-# CronologIA 1.69.0: Agora › Ordem dos cards (1.70.0: Agora ou a seguir and Hoje apart). At the end of Agora, Ordem dos cards opens a sheet with every card (also
+# CronologIA 1.69.0: Agora › Ordem dos cartões (1.70.0: Agora ou a seguir and Hoje apart). At the end of Agora, Ordem dos cartões opens a sheet with every card (also
 # the ones with nothing now or with the integration off: Tarefas do ResolvIA, Contas do GerencIA, MemorIA), each with
 # dragging by the handle (1.139.0; Subir and Descer before). The Agora follows the order, it stays (saved for the person, not the device), Voltar à ordem de sempre
 # undoes it, and the Voltar of the phone closes the sheet. People and things invented.
@@ -44,7 +44,7 @@ async def main():
         before = await pg.evaluate(ORDER)
         check(before[:2] == ["search", "meds"] and "home" in before, f"Agora in the order of always ({before})")
         btn = a.locator("button.now-order")
-        check(await btn.count() == 1 and (await btn.inner_text()).strip() == "Ordem dos cards", "at the end of Agora: Ordem dos cards")
+        check(await btn.count() == 1 and (await btn.inner_text()).strip() == "Ordem dos cartões", "at the end of Agora: Ordem dos cartões")
         await btn.click()
         await pg.wait_for_timeout(400)
         rows = await sheet_rows(a)

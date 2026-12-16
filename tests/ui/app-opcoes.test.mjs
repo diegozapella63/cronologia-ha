@@ -70,7 +70,7 @@ describe("each screen with the options of Configurações changed", () => {
     });
 });
 
-describe("Ordem dos cards: what each card says under its name", () => {
+describe("Ordem dos cartões: what each card says under its name", () => {
   it("an integration off; on with nothing now; Agora and Hoje with nothing; Férias only when marked", async () => {
     const app = await abrir();
     const linhas = () => {

@@ -190,7 +190,7 @@ describe("the server's pushes and guards", () => {
     for (const url of ["/api/import", "/api/extract"]) {
       const res = await fetch(`${stack.url}${url}`, { method: "POST", body: big });
       assert.equal(res.status, 413, url);
-      assert.equal((await res.json()).error, "Arquivo grande demais");
+      assert.equal((await res.json()).error, url === "/api/import" ? "O arquivo passa de 30 MB, o máximo para importar." : "Arquivo grande demais");
     }
     assert.equal(await c.call("ping"), "pong", "still up");
   });

@@ -131,7 +131,7 @@ describe("zip: makeZip / readZip", () => {
     assert.equal(f.data.toString(), "hello");
   });
   it("refuses a broken, a password-protected, an unknown-compression or a too big zip", () => {
-    assert.match(errOf(() => readZip(Buffer.from("not a zip at all, just some bytes here"))).message, /incompleto|não é um \.zip/);
+    assert.match(errOf(() => readZip(Buffer.from("not a zip at all, just some bytes here"))).message, /incompleto ou não é um backup/);
     const ok = makeZip([{ name: "a.txt", data: "a".repeat(1000) }]);
     const cd = ok.readUInt32LE(ok.length - 22 + 16);
     const broken = Buffer.from(ok);
@@ -142,8 +142,8 @@ describe("zip: makeZip / readZip", () => {
     assert.match(errOf(() => readZip(locked)).message, /senha/);
     const bzip = Buffer.from(ok);
     bzip.writeUInt16LE(12, cd + 10);
-    assert.match(errOf(() => readZip(bzip)).message, /\(12\)/);
-    assert.match(errOf(() => readZip(ok, { maxTotal: 999 })).message, /grande demais/);
+    assert.match(errOf(() => readZip(bzip)).message, /compactado de um jeito que o app não lê/);
+    assert.match(errOf(() => readZip(ok, { maxTotal: 999 })).message, /o máximo para importar/);
     assert.equal(readZip(ok, { maxTotal: 1000 }).length, 1);
   });
   it("what makeZip deflates is plain raw deflate (any unzip reads it)", () => {
@@ -253,11 +253,11 @@ describe("data: parseImport", () => {
   });
   it("refuses a zip without json, broken json, or a json of another app", () => {
     for (const [buf, re] of [
-      [makeZip([{ name: "a.txt", data: "x" }]), /não tem o arquivo cronologia\.json/],
+      [makeZip([{ name: "a.txt", data: "x" }]), /não é um backup do CronologIA\. Escolha o arquivo de um Exportar/],
       [Buffer.from("{oops"), /não é um backup/],
-      [Buffer.from(JSON.stringify({ outra: "coisa" })), /não é do CronologIA/],
-      [Buffer.from("[]"), /não é do CronologIA/],
-      [Buffer.from("null"), /não é do CronologIA/],
+      [Buffer.from(JSON.stringify({ outra: "coisa" })), /^Este arquivo não é um backup do CronologIA\. Escolha o arquivo de um Exportar ou de um backup\.$/],
+      [Buffer.from("[]"), /^Este arquivo não é um backup do CronologIA\. Escolha o arquivo de um Exportar ou de um backup\.$/],
+      [Buffer.from("null"), /^Este arquivo não é um backup do CronologIA\. Escolha o arquivo de um Exportar ou de um backup\.$/],
     ]) {
       const e = errOf(() => parseImport(buf, "f"));
       assert.match(e.message, re);

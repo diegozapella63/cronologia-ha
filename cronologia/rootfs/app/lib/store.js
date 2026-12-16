@@ -80,7 +80,7 @@ function cleanApp(raw) {
     out.todo_hidden = ids.length ? ids : null;
   }
   if ("todo_off_calendar" in raw) out.todo_off_calendar = raw.todo_off_calendar ? true : null;
-  // Agora › Ordem dos cards: {person (or "" without one): [card ids]}, each person their own
+  // Agora › Ordem dos cartões: {person (or "" without one): [card ids]}, each person their own
   if ("now_order" in raw) {
     const by = {};
     const src = raw.now_order && typeof raw.now_order === "object" && !Array.isArray(raw.now_order) ? raw.now_order : {};

@@ -1,5 +1,5 @@
 # CronologIA 1.60.0: Mais › Configurações › Integrações › CorrerIA. Off by default (apart from Usar IA): no file in the
-# share folder, the route refuses. On: share/cronologia/correria.json (600) with the key, "Nenhum uso ainda"; a tool
+# share folder, the route refuses. On: share/cronologia/correria.json (600) with the key, "Nenhum pedido ainda"; a tool
 # used with that key (the WhatsApp marks a chore done) shows on Agora and as "WhatsApp usou hoje às HH:MM" under the
 # switch, at once; off: the file goes and the key stops working. Phone (390 px, light and dark) and computer.
 import os, sys, asyncio, json, stat, urllib.request, urllib.error
@@ -52,7 +52,7 @@ async def main():
         check(j["app"] == "cronologia" and j["ferramentas"] == "/api/integracao/ferramentas" and j["url"] == URL.rstrip("/"), f"the file of the contract ({ {k: v for k, v in j.items() if k != 'chave'} })")
         async def not_used():
             t = " ".join((await card.inner_text()).split())
-            return "Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP." in t and "Nenhum uso ainda" in t and "Conecte no app CorrerIA." in t
+            return "Veja e mude a agenda pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA." in t and "Nenhum pedido ainda" in t and "Faça um pedido na Conversa do CorrerIA." in t
         await wait_for(not_used, "on, not used yet")
         key = j["chave"]
         s, lst = call(key)
@@ -101,7 +101,7 @@ async def main():
         # the screen redraws when the settings come back (a moment after the file goes)
         async def only_switch():
             t = " ".join((await card.inner_text()).split())
-            return "Nenhum uso ainda" not in t and "usou" not in t
+            return "Nenhum pedido ainda" not in t and "usou" not in t
         await wait_for(only_switch, "off: only the switch")
         # the computer: the card in the sidebar layout
         await A.set_viewport_size({"width": 1280, "height": 900}); await A.wait_for_timeout(500)

@@ -356,7 +356,7 @@ describe("data panel: Mais › Dados", () => {
     assert.match(text(p._renderBackups()), /Ainda não há backups\./);
     const bad = P({ backups: new Error("sem share") });
     await bad._openBackups();
-    assert.match(text(bad._renderBackups()), /A pasta share não está disponível para o app\./);
+    assert.match(text(bad._renderBackups()), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
   });
   it("backups: none in the preview, an error, create (and a failure)", async () => {
     const none = new Base(fakeApi({}));
@@ -364,7 +364,7 @@ describe("data panel: Mais › Dados", () => {
     assert.equal(none._backups, undefined);
     const bad = P({ backups: new Error("sem share") });
     await bad._loadBackups();
-    assert.match(text(bad._renderDataPanel()), /A pasta share não está disponível para o app\./);
+    assert.match(text(bad._renderDataPanel()), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
     const p = P();
     const run = click(p._renderDataPanel(), "Criar backup");
     assert.match(text(p._renderDataPanel()), /Criando…/);

@@ -93,12 +93,12 @@ export class Recorder {
 export function micError(err) {
   const n = (err && err.name) || "";
   if (n === "NotAllowedError" || n === "SecurityError")
-    return "O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado do endereço; no app do celular, nas permissões do app Home Assistant) e tente de novo.";
+    return "O microfone está bloqueado para o Home Assistant. Libere no cadeado ao lado do endereço ou, no celular, nas permissões do app.";
   if (n === "NotFoundError" || n === "OverconstrainedError") return "Não achei um microfone neste aparelho.";
   if (n === "NotReadableError") return "O microfone está sendo usado por outro app. Feche o outro e tente de novo.";
   if (n === "NoApi")
     return window.isSecureContext === false
-      ? "Aqui, o microfone só funciona num endereço seguro (https), como o do Home Assistant Cloud ou o seu endereço externo. Neste endereço (http), o celular e o navegador não deixam usar o microfone, nem no app do Home Assistant."
+      ? "O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud."
       : "Este navegador não deixa usar o microfone aqui.";
   return `Não consegui abrir o microfone (${(err && err.message) || n || "erro"}).`;
 }

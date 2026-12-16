@@ -1924,7 +1924,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
             <b>Como configurar</b>
             <ol class="steps">
               <li>Com o <a class="site" href="https://www.nabucasa.com/" target="_blank" rel="noopener noreferrer">Home Assistant Cloud</a>, a fala para texto já vem pronta.</li>
-              <li>Sem ele, instale o app Whisper, que é de graça e roda em casa, e aceite a integração que o Home Assistant oferecer.</li>
+              <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
               <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li>
             </ol>
           </div>`
@@ -2253,7 +2253,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
         appending,
         flash: 0,
         error: window.isSecureContext === false
-          ? "Aqui, a câmera só funciona num endereço seguro (https), como o do Home Assistant Cloud ou o seu endereço externo. Neste endereço (http), escolha uma foto: tire na hora pela câmera do celular e depois escolha."
+          ? "A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher."
           : "Este navegador não deixa o app usar a câmera. Escolha uma foto: dá para tirar na hora pela câmera do celular e depois escolher.",
       };
       this._camEntry(chat);
@@ -2901,7 +2901,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
   }
 
   /**
-   * Tela cheia: only the cards of Agora (the top row, the search, Ordem dos cards and the bar at the bottom go away;
+   * Tela cheia: only the cards of Agora (the top row, the search, Ordem dos cartões and the bar at the bottom go away;
    * Sair da tela cheia at the top right, Esc and the Voltar of the phone leave it) and, when the browser lets, the
    * whole screen (without the bar of the Home Assistant). popped: the Voltar of the phone already took its entry.
    */
@@ -3273,7 +3273,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       : nothing;
     // the Hoje card: not when the only appointment is the one of Agora or A seguir, nor with nothing more today
     const dayShown = !(sameAsHero && !allDay.length);
-    // for Ordem dos cards: which of the two have something now
+    // for Ordem dos cartões: which of the two have something now
     this._nowShown = { now: !!hero, day: dayShown };
     const dayPart = html`${!dayShown
         ? nothing
@@ -3293,7 +3293,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
             ${timed.length && !lineDone && timed[timed.length - 1].end <= now ? nowLine : nothing}`}
         <button class="add-line" @click=${() => this._openForm({ date: today })}>${icon("plus")}Evento hoje</button>
       </div>`}`;
-    // the cards in the order of the person (Ordem dos cards, at the end of Agora)
+    // the cards in the order of the person (Ordem dos cartões, at the end of Agora)
     const parts = {
       away: this._renderAwayBanner(),
       // 1.147.0 (o InventarIA: "opção para abrir e retrair tudo aqui"; o PADROES.md, nos cartões do Agora já com um): o Abrir
@@ -3311,7 +3311,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     };
     const order = this._nowOrder();
     const pick = (ids) => order.filter((id) => ids.includes(id)).map((id) => parts[id]);
-    const orderBtn = html`<button class="add-line now-order" @click=${() => this._openSheet("nowcards")}>${icon("sliders-horizontal")}Ordem dos cards</button>`;
+    const orderBtn = html`<button class="add-line now-order" @click=${() => this._openSheet("nowcards")}>${icon("sliders-horizontal")}Ordem dos cartões</button>`;
     // Tela cheia (1.88.0) with a sheet of the MemorIA now: the sheet, whole and big, on one side (on the phone, first),
     // and the other cards on the other, in the order of the person
     const memoFull = this._fullOn() ? this._renderMemoriaPanel(true) : nothing;
@@ -3358,7 +3358,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     </section>`;
   }
 
-  // ------------------------------------------------------------ Agora › Ordem dos cards (1.69.0)
+  // ------------------------------------------------------------ Agora › Ordem dos cartões (1.69.0)
   // Each person their own order (app.now_order, by the person of the user; a device without one: ""). Every card is in
   // the list, also the ones with nothing now or with the integration off: the order holds when they come back.
   _nowKey() {
@@ -3392,7 +3392,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     this._saveNowOrder(ids);
   }
   /** 1.139.0 (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de arrastar e soltar para que eu
-   *  possa rapidamente trocar as ordens, substituir em todos os apps"): Ordem dos cards pela alça, como os itens de uma lista
+   *  possa rapidamente trocar as ordens, substituir em todos os apps"): Ordem dos cartões pela alça, como os itens de uma lista
    *  do ResolvIA (o _dragStart); o ponteiro vale no dedo e no mouse. */
   _cardDragStart(ev) {
     if (ev.button > 0) return;
@@ -3455,7 +3455,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       todos: ["list-checks", "Tarefas do ResolvIA", () => (off("resolvia_on") ? "Integração desligada" : this._renderTodosPanel() === nothing ? "Sem nada agora" : "")],
     };
     const custom = ids.join() !== NOW_CARDS.join();
-    return html`${this._sheetHead("Ordem dos cards")}
+    return html`${this._sheetHead("Ordem dos cartões")}
       <p class="sheet-note top">A ordem da Agora, só para você.</p>
       <ol class="now-cards">
         ${ids.map((id) => {
@@ -4235,7 +4235,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
         <div class="imp-tiles">
           ${tile("text", "clipboard-paste", "Colar mensagem")}
           ${tile("photos", "images", "Escolher fotos ou PDF", !ai.images)}
-          ${tile("scan", "scan-text", "Digitalizar com\u00a0IA", !ai.images, camOk ? "" : "Precisa de https")}
+          ${tile("scan", "scan-text", "Digitalizar com\u00a0IA", !ai.images, camOk ? "" : "Precisa de endereço seguro")}
         </div>
       </div>
       ${ai.ready ? nothing : html`<div class="ai-box">${icon("scan-text")}<span>Para ler mensagens e fotos, configure a IA do Home Assistant em Mais › Configurações › Integrações.</span></div>`}`;
@@ -4771,7 +4771,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
           <span class="imp-ic">${icon("images")}</span><span class="imp-tx"><b>Escolher fotos ou PDF</b><small>Prints, fotos da galeria ou um PDF</small></span>${icon("chevron-right")}
         </button>
         <button class="imp-opt" ?disabled=${!ai.images} @click=${() => this._openCamera()}>
-          <span class="imp-ic">${icon("scan-text")}</span><span class="imp-tx"><b>Digitalizar com IA</b><small>${this._camOk() ? "Fotografe um convite ou cartão de consulta" : "Precisa de https"}</small></span>${icon("chevron-right")}
+          <span class="imp-ic">${icon("scan-text")}</span><span class="imp-tx"><b>Digitalizar com IA</b><small>${this._camOk() ? "Fotografe um convite ou cartão de consulta" : "Precisa de endereço seguro"}</small></span>${icon("chevron-right")}
         </button>` : nothing}
         <button class="imp-opt" @click=${() => this._pickFiles("ics")}>
           <span class="imp-ic">${icon("file-text")}</span><span class="imp-tx"><b>Arquivo .ics</b><small>Convite de e-mail ou exportação de outra agenda</small></span>${icon("chevron-right")}

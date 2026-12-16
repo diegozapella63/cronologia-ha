@@ -1383,16 +1383,16 @@ describe("Mais › Configurações › Integrações: the GerencIA and the Corre
   });
 
   it("the CorrerIA: off, on with no use yet, and who used it last and when", () => {
-    const used = (em, cliente = "Claude") => text(new App({ app: { correria_on: true }, home: { correria: { ultimo: { cliente, em } } } })._renderCorreriaPanel()).split("com MCP. ")[1];
+    const used = (em, cliente = "Claude") => text(new App({ app: { correria_on: true }, home: { correria: { ultimo: { cliente, em } } } })._renderCorreriaPanel()).split("por outra IA. ")[1];
     assert.equal(used(at(2026, 11, 17, 21, 5).toISOString()), "Claude usou ontem às 21:05.");
     assert.equal(used(at(2026, 11, 18, 9).toISOString(), "WhatsApp"), "WhatsApp usou hoje às 09:00.");
     assert.equal(used(at(2026, 11, 2, 7, 30).toISOString(), "Gemini"), "Gemini usou em 2 nov às 07:30.");
-    assert.equal(used("quando?"), "Nenhum uso ainda Conecte no app CorrerIA.");
+    assert.equal(used("quando?"), "Nenhum pedido ainda Faça um pedido na Conversa do CorrerIA.");
     const on = new App({ app: { correria_on: true } });
-    assert.equal(text(on._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP. Nenhum uso ainda Conecte no app CorrerIA.");
+    assert.equal(text(on._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Veja e mude a agenda pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA. Nenhum pedido ainda Faça um pedido na Conversa do CorrerIA.");
     fire(on._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: false } });
     const off = new App({ home: { correria: { ultimo: { cliente: "Claude", em: at(2026, 11, 17, 21).toISOString() } } } });
-    assert.equal(text(off._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Você pergunta e mexe na agenda pelo WhatsApp ou por qualquer IA com MCP.");
+    assert.equal(text(off._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Veja e mude a agenda pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.");
     fire(off._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: true } });
     assert.deepEqual([on.prefs, off.prefs], [[{ correria_on: null }], [{ correria_on: true }]]);
     const noClock = Object.assign(new App({ app: { correria_on: true }, home: { correria: { ultimo: { cliente: "Claude", em: at(2026, 11, 18, 9).toISOString() } } } }), { _now: 0 });

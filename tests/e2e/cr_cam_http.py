@@ -35,7 +35,7 @@ async def main():
         for _ in range(60):
             if await tile.count() and await tile.is_enabled(): break
             await pg.wait_for_timeout(250)
-        check(await tile.count() == 1 and "Precisa de https" in await tile.inner_text(), "Novo: the Digitalizar tile says it needs https")
+        check(await tile.count() == 1 and "Precisa de endereço seguro" in await tile.inner_text(), "Novo: the Digitalizar tile says it needs https")
         # 1.182.1 (o dono: "pode tirar fora todos esses comentários do app, pq já aparece no botão a informação")
         check("Em http a câmera não abre aqui" not in await sheet.inner_text() and await sheet.locator(".imp-help").count() == 0, "no help line: the tile says it")
         chooser = []

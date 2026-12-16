@@ -1252,7 +1252,7 @@ function handleImport(req, res) {
     chunks.push(c);
   });
   req.on("end", () => {
-    if (aborted) return sendJson(res, 413, { error: "Arquivo grande demais" });
+    if (aborted) return sendJson(res, 413, { error: "O arquivo passa de 30 MB, o máximo para importar." });
     let name = "";
     try {
       name = decodeURIComponent(req.headers["x-file-name"] || "");

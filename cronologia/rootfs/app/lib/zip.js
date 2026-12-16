@@ -76,7 +76,10 @@ export function makeZip(files, date = new Date()) {
   return Buffer.concat([...locals, cd, end]);
 }
 
-const TOO_BIG = "O .zip é grande demais.";
+// o mesmo texto do CorrerIA 1.138.1 (textos-familia.md): quanto é o máximo
+const tooBig = (max) => `O arquivo passa de ${Math.round(max / (1024 * 1024))} MB, o máximo para importar.`;
+
+const DANIFICADO = "O arquivo está danificado. Exporte de novo e tente outra vez.";
 
 /** Buffer -> [{name, data: Buffer}] (folders skipped). Throws on a broken file or one that unpacks to more than maxTotal. */
 export function readZip(buf, { maxTotal = 200 * 1024 * 1024 } = {}) {
@@ -87,13 +90,13 @@ export function readZip(buf, { maxTotal = 200 * 1024 * 1024 } = {}) {
       break;
     }
   }
-  if (eocd < 0) throw new Error("O arquivo .zip está incompleto ou não é um .zip.");
+  if (eocd < 0) throw new Error("O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez.");
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
   const out = [];
   let total = 0;
   for (let n = 0; n < count; n++) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("O arquivo .zip está danificado.");
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error(DANIFICADO);
     const flags = buf.readUInt16LE(p + 8);
     const method = buf.readUInt16LE(p + 10);
     const size = buf.readUInt32LE(p + 20);
@@ -107,7 +110,7 @@ export function readZip(buf, { maxTotal = 200 * 1024 * 1024 } = {}) {
     if (name.endsWith("/")) continue;
     if (flags & 1) throw new Error("O .zip tem senha. Use um backup sem senha.");
     total += rawSize;
-    if (total > maxTotal) throw new Error(TOO_BIG);
+    if (total > maxTotal) throw new Error(tooBig(maxTotal));
     const lNameLen = buf.readUInt16LE(localAt + 26);
     const lExtraLen = buf.readUInt16LE(localAt + 28);
     const start = localAt + 30 + lNameLen + lExtraLen;
@@ -115,16 +118,16 @@ export function readZip(buf, { maxTotal = 200 * 1024 * 1024 } = {}) {
     let data;
     if (method === 0) {
       // guardado: o tamanho é o mesmo (senão, várias entradas no mesmo pedaço passavam do limite)
-      if (size !== rawSize) throw new Error("O arquivo .zip está danificado.");
+      if (size !== rawSize) throw new Error(DANIFICADO);
       data = Buffer.from(body);
     } else if (method === 8) {
       // nunca mais que o tamanho que o .zip diz (e a soma deles, até maxTotal): o que diz pouco e abre muito (zip bomb) é recusado
       try {
         data = zlib.inflateRawSync(body, { maxOutputLength: Math.max(1, rawSize) });
       } catch (err) {
-        throw new Error(err.code === "ERR_BUFFER_TOO_LARGE" ? TOO_BIG : "O arquivo .zip está danificado.");
+        throw new Error(err.code === "ERR_BUFFER_TOO_LARGE" ? tooBig(maxTotal) : DANIFICADO);
       }
-    } else throw new Error(`O .zip usa uma compressão que o app não lê (${method}).`);
+    } else throw new Error("O arquivo foi compactado de um jeito que o app não lê. Use o arquivo do Exportar como veio.");
     out.push({ name, data });
   }
   return out;

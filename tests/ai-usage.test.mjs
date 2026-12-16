@@ -212,7 +212,7 @@ describe("ai: AI (with a fake Home Assistant)", () => {
     const st = await new AI({ ha: fakeHA(), log: makeLog(), mediaDir: path.join(base, "media") }).status();
     assert.equal(st.ready, true);
     assert.equal(st.images, false);
-    assert.match(st.reason, /pasta media/);
+    assert.match(st.reason, /pasta de mídia do Home Assistant.+reinicie o CronologIA em Configurações › Aplicativos/);
   });
   it("extract a message: calls ai_task.generate_data and counts the call", async () => {
     const records = [];

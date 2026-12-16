@@ -93,7 +93,7 @@ export const DataMixin = (Base) =>
         ${!b
           ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
           : b.available === false
-            ? html`<div class="imp-error">${icon("circle-alert")}<span>A pasta share não está disponível para o app.</span></div>`
+            ? html`<div class="imp-error">${icon("circle-alert")}<span>O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o CronologIA em Configurações › Aplicativos do Home Assistant.</span></div>`
             : !b.backups || !b.backups.length
               ? html`<p class="sheet-note top">Ainda não há backups.</p>`
               : html`<div class="data-list">
@@ -215,7 +215,7 @@ export const DataMixin = (Base) =>
             <button class="btn primary sm" ?disabled=${this._busy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._busy === "backup" ? "Criando…" : "Criar backup"}</button>
             <button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>
           </div>
-          ${b && b.available === false ? html`<p class="data-note">A pasta share não está disponível para o app.</p>` : nothing}
+          ${b && b.available === false ? html`<p class="data-note">O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o CronologIA em Configurações › Aplicativos do Home Assistant.</p>` : nothing}
         </div>
         <div class="panel" id="importar">
           ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo CronologIA, ou um .ics com eventos, como um convite ou outra agenda.")}
