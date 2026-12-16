@@ -22,6 +22,8 @@ export const otherLabel = (v, now = new Date()) => cap(dayLabel(fromYmd(v), now,
 const icon = (name) =>
   html`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
+// 1.201.0 (PADROES.md, «Todo botão com texto tem o ícone»): o ícone de cada atalho, o mesmo do Prazo do ResolvIA (quickIc)
+export const quickIc = (label) => ({ Hoje: "sun", "Amanhã": "sunrise", Ontem: "undo-2" })[label] || "calendar-days";
 
 export class DatePick extends LitElement {
   static properties = {
@@ -78,8 +80,8 @@ export class DatePick extends LitElement {
     const quick = this.kind === "nenhum" ? [] : quickPicks(this.kind).filter((q) => inside(q.date));
     const other = !!v && !quick.some((q) => q.date === v);
     return html`<div class="chip-row grid dp-row" role="group" aria-label=${this.label}>
-        ${this.none ? html`<button type="button" class="pick ${v ? "" : "on"}" aria-pressed=${v ? "false" : "true"} @click=${() => this._pick("")}>${this.none}</button>` : nothing}
-        ${quick.map((q) => html`<button type="button" class="pick ${q.date === v ? "on" : ""}" aria-pressed=${q.date === v ? "true" : "false"} data-d=${q.date} @click=${() => this._pick(q.date)}>${q.label}</button>`)}
+        ${this.none ? html`<button type="button" class="pick ${v ? "" : "on"}" aria-pressed=${v ? "false" : "true"} @click=${() => this._pick("")}>${icon("x")}<span>${this.none}</span></button>` : nothing}
+        ${quick.map((q) => html`<button type="button" class="pick ${q.date === v ? "on" : ""}" aria-pressed=${q.date === v ? "true" : "false"} data-d=${q.date} @click=${() => this._pick(q.date)}>${icon(quickIc(q.label))}<span>${q.label}</span></button>`)}
         <button type="button" id=${this.bid || nothing} class="pick dp-other ${other ? "on" : ""}" data-value=${v} aria-pressed=${other ? "true" : "false"} aria-expanded=${this._month ? "true" : "false"} @click=${() => this._toggle()}>
           ${icon("calendar")}<span>${other ? otherLabel(v) : "Outra data"}</span>
         </button>

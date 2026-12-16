@@ -602,7 +602,7 @@ export const RewardsMixin = (Base) =>
           ${[
             ["todos", "O mesmo para todos"],
             ["cada", "Um para cada pessoa"],
-          ].map(([k, l]) => html`<button class=${f.mode === k ? "on" : ""} role="radio" aria-checked=${f.mode === k ? "true" : "false"} @click=${() => this._setForm({ mode: k })}>${l}</button>`)}
+          ].map(([k, l]) => html`<button class=${f.mode === k ? "on" : ""} role="radio" aria-checked=${f.mode === k ? "true" : "false"} @click=${() => this._setForm({ mode: k })}>${icon(k === "todos" ? "users" : "user-round")}<span>${l}</span></button>`)}
         </div>
         ${f.mode === "todos"
           ? html`<label class="field" style="margin-top:14px">
@@ -729,7 +729,7 @@ export const RewardsMixin = (Base) =>
         ...maint.map((m) => ({ key: `m|${m.key}`, late: m.days < 0 ? 2 : 0, row: () => html`<div class="chore maint-score">
             <span class="chk wrench ${m.state}">${icon("wrench")}</span>
             <button class="chore-tx" @click=${() => this._openIndexItem(m)}><b>${m.summary}</b><small>${pick ? html`<span class="pts-inline">+${m.points}</span> · ` : nothing}${m.days < 0 ? `venceu há ${plural(-m.days, "dia", "dias")}` : m.days === 0 ? "é hoje" : `em ${plural(m.days, "dia", "dias")}`} · manutenção</small></button>
-            ${pick ? this._renderQuickWho(m.summary, m.points, (p) => this._maintDone(m, p)) : html`<button class="pts btn-pts" @click=${() => this._maintDone(m)}>+${m.points}</button>`}
+            ${pick ? this._renderQuickWho(m.summary, m.points, (p) => this._maintDone(m, p)) : html`<button class="pts btn-pts" @click=${() => this._maintDone(m)}>${icon("check")}<span>+${m.points}</span></button>`}
           </div>` })),
       ];
       // 1.167.0 (o dono: "tem tarefas de ontem em atraso que não estão por primeiro"): os de um dia antes (o que ficou de
@@ -904,7 +904,7 @@ export const RewardsMixin = (Base) =>
         <div class="field">
           <span class="flabel">Quantos pontos tira</span>
           <div class="chip-row c4">
-            ${DEMERIT_PICKS.map((v) => html`<button class="pick ${n === v && !custom ? "on" : ""}" @click=${() => this._setForm({ points: v, custom: false })}>−${v}</button>`)}
+            ${DEMERIT_PICKS.map((v) => html`<button class="pick ${n === v && !custom ? "on" : ""}" @click=${() => this._setForm({ points: v, custom: false })}>${icon("thumbs-down")}<span>−${v}</span></button>`)}
             <button class="pick ${custom ? "on" : ""}" @click=${() => this._setForm({ custom: true })}>${icon("pencil")}<span>Outro</span></button>
           </div>
           ${custom
@@ -943,7 +943,7 @@ export const RewardsMixin = (Base) =>
         </div>
         <div class="field"><span class="flabel">Pontos</span>
           <div class="chip-row c3">
-            ${[5, 10, 20, 30, 50].map((n) => html`<button class="pick ${Number(f.points) === n ? "on" : ""}" @click=${() => this._setForm({ points: n })}>+${n}</button>`)}
+            ${[5, 10, 20, 30, 50].map((n) => html`<button class="pick ${Number(f.points) === n ? "on" : ""}" @click=${() => this._setForm({ points: n })}>${icon("trophy")}<span>+${n}</span></button>`)}
             <input type="number" class="num-input" min="-100" max="1000" .value=${String(f.points)} aria-label="Outro valor" @input=${(e) => this._setForm({ points: e.target.value })} />
           </div>
         </div>

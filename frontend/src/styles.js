@@ -430,6 +430,16 @@ export const styles = css`
   .seg.seg-grid.sc-linha > button {
     grid-column: auto !important;
   }
+  /* 1.201.0 (PADROES.md, «Todo botão com texto tem o ícone»): com o ícone, as sete do Repete da rotina não cabem em quatro
+     colunas no celular (o Dia sim, dia não ia a quatro linhas); ali, três colunas: 3 + 3 + 1, a última na linha toda */
+  @media (max-width: 560px) {
+    .seg.seg-grid[data-n="7"] {
+      grid-template-columns: repeat(3, 1fr) !important;
+    }
+    .seg.seg-grid[data-n="7"] > button:last-child {
+      grid-column: 1 / -1 !important;
+    }
+  }
   /* Novo › Evento › Repetir: one line, the choice filled like the chips */
   .seg.rep-seg button {
     padding: 9px 2px;
@@ -1309,16 +1319,6 @@ export const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  @media (max-width: 380px) {
-    .seg.agrupar-seg button .i {
-      display: none;
-    }
-  }
-  @media (max-width: 440px) {
-    .seg.agrupar-seg[style*="--n:4"] button .i {
-      display: none;
-    }
   }
   .switch {
     position: relative;

@@ -722,7 +722,7 @@ export const TasksMixin = (Base) =>
               </div>`
             : html`<p class="empty-line">Nenhuma tarefa para trazer nessa lista.</p>`}
           ${p.items.length > 1
-            ? html`<div class="bring-all"><button class="text-btn" @click=${() => this._setForm({ chosen: f.chosen.length === p.items.length ? [] : p.items.map((i) => i.uid) })}>${f.chosen.length === p.items.length ? "Desmarcar todas" : "Marcar todas"}</button></div>`
+            ? html`<div class="bring-all"><button class="text-btn" @click=${() => this._setForm({ chosen: f.chosen.length === p.items.length ? [] : p.items.map((i) => i.uid) })}>${f.chosen.length === p.items.length ? html`${icon("x")}<span>Desmarcar todas</span>` : html`${icon("check")}<span>Marcar todas</span>`}</button></div>`
             : nothing}
           ${writable.length > 1
             ? html`<div class="field"><span class="flabel">Calendário das rotinas</span>

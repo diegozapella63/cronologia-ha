@@ -744,6 +744,10 @@ export const calStyles = css`
     background: var(--c);
     flex: none;
   }
+  .ad-chip.more > .i {
+    width: 16px;
+    height: 16px;
+  }
   .ad-chip.more {
     background: var(--rv-surface-2);
     color: var(--rv-muted);
@@ -801,9 +805,11 @@ export const calStyles = css`
     width: 16px;
     height: 16px;
   }
-  /* phones: the five views fit in one line as words (Mês · Semana · 3 dias · Dia · Lista) */
+  /* phones: the five views fit in one line as words (Mês · Semana · 3 dias · Dia · Lista); são abas (o .cal-modo). 1.201.0
+     (PADROES.md, «Todo botão com texto tem o ícone»): só nelas; as outras escolhas .seg.compact (o que é o anexo, a unidade
+     do A cada) ficam com o ícone, que só o semcorte.js tira, e só no fim */
   @media (max-width: 480px) {
-    .seg.compact .i {
+    .cal-tools .seg.compact .i {
       display: none;
     }
     .cal-tools .seg.compact {
@@ -3436,11 +3442,20 @@ export const calStyles = css`
   :host([dark]) .won-who {
     color: #1b1b1b;
   }
+  /* 1.201.0: o +N da manutenção é um botão (Feito, com os pontos): o ícone antes */
   .btn-pts {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     min-width: 58px;
     padding: 8px 10px;
     background: #f2c14e;
     color: #4a3200;
+  }
+  .btn-pts > .i {
+    width: 15px;
+    height: 15px;
   }
   .chk.wrench {
     border: 0;
@@ -4970,11 +4985,6 @@ export const calStyles = css`
   .sub-box .chip-row .pick {
     justify-content: center;
     min-width: 0;
-  }
-  @media (max-width: 420px) {
-    .sub-box .seg button > .i {
-      display: none;
-    }
   }
   /* the buttons of the Agora (Tomei, Paguei, Feito, Entregue), the camera and the toast with their icons */
   .dose-btn,

@@ -3272,7 +3272,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     const allDayPart = allDay.length
       ? html`<div class="allday" aria-label="O dia todo">
           ${shownAllDay.map((e) => html`<button class="ad-chip" style=${colorVars(this._colorOfEvent(e), this._dark)} @click=${() => this._openEvent(e)}><span class="dot"></span><span>${e.summary}<small>${untilOf(e)}</small></span></button>`)}
-          ${allDay.length > shownAllDay.length ? html`<button class="ad-chip more" @click=${() => ((this._showAllDay = true), this.requestUpdate())}>+${allDay.length - shownAllDay.length} o dia todo</button>` : nothing}
+          ${allDay.length > shownAllDay.length ? html`<button class="ad-chip more" @click=${() => ((this._showAllDay = true), this.requestUpdate())}>${icon("chevron-down")}<span>+${allDay.length - shownAllDay.length} o dia todo</span></button>` : nothing}
         </div>`
       : nothing;
     // the Hoje card: not when the only appointment is the one of Agora or A seguir, nor with nothing more today
@@ -4634,7 +4634,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       <div class="field">
         <span class="flabel">Repetir<span class="fl-val">· ${(REPEATS.find((r) => r.id === f.repeat) || REPEATS[0]).short}</span></span>
         <div class="seg rep-seg" role="radiogroup" aria-label="Repetir">${REPEATS.map(
-          (r) => html`<button class=${f.repeat === r.id ? "on" : ""} role="radio" aria-checked=${f.repeat === r.id ? "true" : "false"} title=${r.label} @click=${() => this._setForm({ repeat: r.id })}>${r.short}</button>`,
+          (r) => html`<button class=${f.repeat === r.id ? "on" : ""} role="radio" aria-checked=${f.repeat === r.id ? "true" : "false"} title=${r.label} @click=${() => this._setForm({ repeat: r.id })}>${icon(r.id ? "repeat" : "x")}<span>${r.short}</span></button>`,
         )}</div>
         ${f.repeat === "WEEKLY" ? this._renderWeekDays(f) : nothing}
         ${f.rrule && freqOf(f.rrule) === f.repeat && f.repeat !== "WEEKLY" && rruleLabel(f.rrule) !== (REPEATS.find((r) => r.id === f.repeat) || {}).label ? html`<div class="field-hint">${icon("repeat")}<span>${rruleLabel(f.rrule)}</span></div>` : nothing}

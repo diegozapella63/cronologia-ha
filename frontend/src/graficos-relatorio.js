@@ -880,7 +880,7 @@ export function renderCronologiaGraficos(host, icon) {
         ${shut
           ? nothing
           : html`<div class="seg agrupar-seg" role="group" aria-labelledby="cg-filtros-l" aria-label="Período" style="--n:${GRAF_PERIODOS.length}">
-                ${GRAF_PERIODOS.map(([k, lbl]) => html`<button type="button" class=${periodo === k ? "on" : ""} aria-pressed=${periodo === k ? "true" : "false"} @click=${() => setFiltro(k, cal)}><span>${lbl}</span></button>`)}
+                ${GRAF_PERIODOS.map(([k, lbl]) => html`<button type="button" class=${periodo === k ? "on" : ""} aria-pressed=${periodo === k ? "true" : "false"} @click=${() => setFiltro(k, cal)}>${icon("calendar-range")}<span>${lbl}</span></button>`)}
               </div>
               ${cals.length > 1
                 ? html`<label class="field">

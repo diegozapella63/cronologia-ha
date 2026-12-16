@@ -1,5 +1,19 @@
 # Mudanças
 
+## 1.201.0
+
+- Todo botão e toda escolha com texto têm agora o ícone antes do nome, como nos outros apps. Ganharam o ícone:
+  - **Novo evento**: o **Repetir**.
+  - Rotina, remédio, manutenção e conta: **Frequência**, **Por quanto tempo**, **Até quando**, **Repete**, os horários prontos, a unidade do **A cada** e **Mostrar na tela inicial**.
+  - Os atalhos das datas: **Hoje**, **Amanhã**, **Ontem**, **Sábado** e **Próx. semana**.
+  - **Anexos**: Boleto, Fatura, Nota, Receita e os outros.
+  - **Gráficos**: o período.
+  - O tipo de prêmio, os pontos de um demérito, os **Pontos avulsos** e o **+N** da manutenção para pontuar.
+  - **Trazer do ResolvIA**: **Marcar todas** e **Desmarcar todas**.
+  - **Agora**: o **+N o dia todo**.
+- No celular, as escolhas mantêm o ícone; ele só sai quando o nome não cabe de outro jeito.
+- No celular, as sete escolhas do **Repete** da rotina ficam em três colunas, para o nome caber ao lado do ícone.
+
 ## 1.200.1
 
 - **Uso da IA**: embaixo do custo do Claude e do Gemini pelo CorrerIA, a nota diz de que mês são os preços usados na conta: «O CorrerIA estima o custo com os preços de novembro de 2026.»
