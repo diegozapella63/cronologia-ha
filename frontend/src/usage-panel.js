@@ -49,9 +49,9 @@ const when = (iso, now) => {
 // Claude Console (Usage; the credit balance in Settings > Billing).
 const link = (href, text) => html`<a href=${href} target="_blank" rel="noopener">${text}</a>`;
 const PROVIDERS = [
-  [/google|gemini/, () => html`Gemini: o consumo e o limite ficam no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage; o saldo, em Billing.`],
-  [/openai|chatgpt|gpt/, () => html`OpenAI: o consumo e o custo ficam em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`],
-  [/anthropic|claude/, () => html`Claude: o consumo e o custo ficam no ${link("https://platform.claude.com/usage", "Claude Console")}; o saldo, em ${link("https://platform.claude.com/settings/billing", "Billing")}.`],
+  [/google|gemini/, () => html`Gemini: veja o consumo e o limite no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage. O saldo fica em Billing.`],
+  [/openai|chatgpt|gpt/, () => html`OpenAI: veja o consumo e o custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`],
+  [/anthropic|claude/, () => html`Claude: veja o consumo e o custo no ${link("https://platform.claude.com/usage", "Claude Console")}. O saldo fica em ${link("https://platform.claude.com/settings/billing", "Billing")}.`],
 ];
 function provider(ids, names = {}) {
   const j = ids.filter((id) => !CENTRAL[id]).map((id) => `${id} ${names[id] || ""}`).join(" ").toLowerCase();
@@ -115,7 +115,7 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
               (c) => html`<li><b>${KIND[c.tipo] || c.tipo}</b><span>${aiName(c.ia, names)}</span>${RESULT[c.resultado] ? html`<span class="r-err">${RESULT[c.resultado]}</span>` : nothing}
                 <span class="t">${n1(c.segundos)} s · ≈ ${kTokens(c.tokens)} tokens${c.imagens ? ` · ${c.imagens} ${c.imagens > 1 ? "imagens" : "imagem"}` : ""}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""} · ${when(c.quando, now)}</span></li>`,
             )
-          : html`<li>Nenhum pedido ainda.</li>`}
+          : html`<li>Nenhum pedido.</li>`}
       </ul>
     </details>
   </div>`;

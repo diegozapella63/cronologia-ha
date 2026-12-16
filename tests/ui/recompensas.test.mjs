@@ -310,7 +310,7 @@ describe("Recompensas: the tab", () => {
   it("a tie, nobody yet, someone below zero, and one of the two with no line yet", () => {
     const foot = (s) => text(new App({ score: s })._boardFoot(s, s.rows.reduce((n, r) => n + r.points, 0)));
     assert.equal(foot(SCORE({ leader: null, rows: [row("Ana", 10), row("Davi", 10)] })), "Empatados");
-    assert.equal(foot(SCORE({ leader: null, rows: [row("Ana", 0), row("Davi", 0)] })), "Ninguém pontuou ainda");
+    assert.equal(foot(SCORE({ leader: null, rows: [row("Ana", 0), row("Davi", 0)] })), "Ninguém pontuou");
     assert.equal(foot(SCORE({ leader: "Ana", rows: [row("Ana", 1)] })), "Ana na frente");
     const neg = SCORE({ leader: "Ana", rows: [row("Ana", 10), row("Davi", -10)] });
     assert.match(render(new App({ score: neg })._renderDuel(neg, 0)).html, /<span style="width:100\.0%">/, "measured from the lowest");
@@ -389,7 +389,7 @@ describe("Recompensas: the prize", () => {
   it("none yet: Definir for this period and for the next", () => {
     const a = new App();
     const v = a._renderPrize(a._score());
-    assert.equal(text(v), "Prêmio desta semana Ainda sem prêmio. Pode ser um para todos ou um para cada pessoa. Definir Prêmio da próxima semana ainda livre Definir");
+    assert.equal(text(v), "Prêmio desta semana Sem prêmio. Defina um para todos ou um para cada pessoa. Definir Próxima semana: sem prêmio Definir");
     controls(v)[0].on.click();
     assert.deepEqual([a._sheet, a._form], ["prize", { which: "current", key: "2026-11-16", label: "16 a 22/11", mode: "todos", shared: "", per: { Ana: "", Davi: "" } }]);
     controls(v)[1].on.click();
@@ -400,17 +400,17 @@ describe("Recompensas: the prize", () => {
     const s = SCORE({ current: { ...SCORE().current, reward: "Jantar fora" }, next: { ...SCORE().next, prizes: { Ana: "Massagem" } } });
     const a = new App({ score: s });
     const t = text(a._renderPrize(s));
-    assert.equal(t, "Prêmio desta semana Jantar fora Mudar Próxima semana: Ana: Massagem · Davi: livre Mudar");
+    assert.equal(t, "Prêmio desta semana Jantar fora Mudar Próxima semana: Ana: Massagem · Davi: sem prêmio Mudar");
     controls(a._renderPrize(s))[0].on.click();
     assert.deepEqual([a._form.mode, a._form.shared, a._form.per], ["todos", "Jantar fora", { Ana: "Jantar fora", Davi: "Jantar fora" }]);
     controls(a._renderPrize(s))[1].on.click();
     assert.deepEqual([a._form.mode, a._form.per], ["cada", { Ana: "Massagem", Davi: "" }]);
     const each = SCORE({ current: { ...SCORE().current, prizes: { Ana: "Massagem" } }, next: { ...SCORE().next, reward: "Folga da louça" } });
     const b = new App({ score: each });
-    assert.equal(text(b._renderPrize(each)), "Prêmios desta semana Mudar A Se Ana vencer Massagem D Se Davi vencer ainda livre Prêmio da próxima semana: Folga da louça Mudar");
+    assert.equal(text(b._renderPrize(each)), "Prêmios desta semana Mudar A Se Ana vencer Massagem D Se Davi vencer sem prêmio Prêmio da próxima semana: Folga da louça Mudar");
     assert.match(render(b._renderPrize(each)).html, /class="prize-person lead"[\s\S]*?class="pp-lead"/);
     const old = SCORE({ current: { key: "k", label: "x" }, next: { key: "n", label: "y" } });
-    assert.match(text(new App({ score: old })._renderPrize(old)), /Ainda sem prêmio/, "a period without the fields of the prizes");
+    assert.match(text(new App({ score: old })._renderPrize(old)), /Sem prêmio\./, "a period without the fields of the prizes");
   });
 
   it("the sheet: the same for all or one for each, Enter does not break the line", () => {
@@ -449,8 +449,8 @@ describe("Recompensas: the prize", () => {
     };
     assert.deepEqual(await save({ mode: "todos", shared: "  Jantar fora ", per: { Ana: "x" } }), [["scorePrizes", "2026-11-16", "Jantar fora", {}], "Prêmio salvo", null]);
     assert.deepEqual(await save({ mode: "cada", shared: "x", per: { Ana: " Massagem ", Davi: "  " } }), [["scorePrizes", "2026-11-16", "", { Ana: "Massagem" }], "Prêmios salvos", null]);
-    assert.deepEqual((await save({ mode: "todos", shared: "" }))[1], "Prêmio tirado");
-    assert.deepEqual((await save({ mode: "cada" }))[1], "Prêmio tirado");
+    assert.deepEqual((await save({ mode: "todos", shared: "" }))[1], "Prêmio apagado");
+    assert.deepEqual((await save({ mode: "cada" }))[1], "Prêmio apagado");
     assert.deepEqual((await save({ mode: "todos", shared: "x" }, fakeApi({ scorePrizes: new Error("fora do ar") })))[1], "Não consegui salvar: fora do ar");
   });
 });
@@ -706,7 +706,7 @@ describe("Recompensas: points apart, and a wrong score taken off", () => {
     const a = new App({ api: fakeApi({ scoreRemove: null, scoreRestore: null }) });
     await a._removePoints({ key: "k1", title: "Passar pano na casa toda de novo", who: "Ana Souza", points: 20 });
     await a._removePoints({ key: "d1", title: "Toalha", who: "Davi", points: -5 });
-    assert.deepEqual(a.toasts, ["Passar pano na casa toda…: pontos de Ana tirados", "Toalha: demérito tirado"]);
+    assert.deepEqual(a.toasts, ["Passar pano na casa toda…: tirado do placar", "Toalha: tirado do placar"]);
     await a.undos[0].run();
     assert.deepEqual(a.api.calls.at(-1), ["scoreRestore", "k1"]);
     const bad = new App({ api: fakeApi({ scoreRemove: new Error("fora do ar") }) });
@@ -764,7 +764,7 @@ describe("Recompensas: the Histórico and the Extrato of a past period", () => {
     const t = text(a._renderPeriodLogSheet());
     assert.match(t, /Terça, 10 nov 63 A Ana ganhou 5 pontos Tarefa 0 · 09:00 \+5/);
     assert.doesNotMatch(t, /Ver mais|Carregando/);
-    assert.doesNotMatch(render(a._renderPeriodLogSheet()).html, /Tirar os pontos|ext-x-gap/, "a closed period: no × on the lines");
+    assert.doesNotMatch(render(a._renderPeriodLogSheet()).html, /Tirar do placar|ext-x-gap/, "a closed period: no × on the lines");
     const meio = new App({ score: SCORE({ history: hist }), form: { period: hist[0], lines: lines(3), end: false } });
     assert.match(text(meio._renderPeriodLogSheet()), /Carregando…$/, "more to come: Carregando… at the end");
     const tie = new App({ score: SCORE({ history: hist }), form: { period: hist[1], lines: [], end: true } });
@@ -796,7 +796,7 @@ describe("Recompensas: the Histórico and the Extrato of a past period", () => {
 describe("Recompensas: the Extrato of this period", () => {
   const line = (id, over = {}) => ({ id, type: "ganhou", who: "Ana", points: 5, title: `Tarefa ${id}`, at: at(2026, 11, 18, 9).toISOString(), key: `k${id}`, ...over });
   it("nothing yet; then the whole list at once (1.130.2: no Ver mais nor Ver menos)", async () => {
-    assert.equal(text(new App()._renderExtrato(SCORE())), "Extrato desta semana Nada mexeu nos pontos nesta semana ainda.");
+    assert.equal(text(new App()._renderExtrato(SCORE())), "Extrato desta semana Nada mexeu nos pontos nesta semana.");
     const log = [9, 8, 7, 6, 5, 4, 3].map((i) => line(i, i === 8 ? { at: at(2026, 11, 17, 21).toISOString() } : i < 8 ? { at: at(2026, 11, 14, 8).toISOString() } : {}));
     const s = SCORE({ log, log_count: 7, entries: [{ key: "k9", title: "Tarefa 9", points: 5, who: "Ana" }] });
     const a = new App({ score: s });
@@ -804,7 +804,7 @@ describe("Recompensas: the Extrato of this period", () => {
     assert.match(t, /^Extrato desta semana 7 mudanças Hoje 1 A Ana ganhou 5 pontos Tarefa 9 · 09:00 \+5 Ontem 1 A Ana ganhou 5 pontos Tarefa 8 · 21:00 \+5 Sábado, 14 nov 5 A Ana ganhou 5 pontos Tarefa 7 · 08:00 \+5/);
     assert.match(t, /Tarefa 3 · 08:00 \+5$/, "all of it, nothing to open");
     assert.doesNotMatch(t, /Ver mais|Ver menos/);
-    assert.equal(labels(a._renderExtrato(s)).filter((l) => /Tirar os pontos/.test(l)).length, 1, "the × only on what is still on the board");
+    assert.equal(labels(a._renderExtrato(s)).filter((l) => /Tirar do placar/.test(l)).length, 1, "the × only on what is still on the board");
   });
 
   it("more on the server: the older lines come by themselves (once each), until there are none; a new period starts over", async () => {
@@ -855,10 +855,10 @@ describe("Recompensas: the Extrato of this period", () => {
     assert.match(t, /D 10 pontos passaram de Ana para Davi Tarefa 6 · 09:00 10/);
     assert.match(t, /Davi venceu · 30 × 45 Fechou: 9 a 14 de nov · Filme · 09:00 Empate Fechou: · 09:00$/);
     const xs = controls(rows).filter((c) => !/ext-day/.test(c.attrs)).map((c) => c.aria);
-    assert.deepEqual(xs, ["Tirar os pontos: Passar pano", "Cancelar o demérito: Toalha"], "the × on the newest line of each entry still on the board");
+    assert.deepEqual(xs, ["Tirar do placar: Passar pano", "Tirar do placar: Toalha"], "the × on the newest line of each entry still on the board");
     assert.match(render(rows).html, /<span class="pts swap" title="Passaram de Ana para Davi">/);
     assert.equal((render(rows).html.match(/class="ext-x-gap"/g) || []).length, 3, "this period: the lines without × keep its place");
-    click(rows, "Cancelar o demérito: Toalha");
+    click(rows, "Tirar do placar: Toalha");
     await tick();
     assert.deepEqual(a.api.calls[0], ["scoreRemove", "d1"]);
     assert.match(render(a._renderExtLine(line(1, { points: 0 }), s, null, false)).html, /<span class="pts got">0<\/span>\s*<\/div>/, "a closed period: no gap");

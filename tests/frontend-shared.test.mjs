@@ -75,7 +75,7 @@ describe("usage panel", () => {
     assert.match(t, /Fotos Google AI Task 3,3 s · ≈ 1,5 mil tokens · 2 imagens · hoje 14:05/);
     assert.match(t, /Mensagens meu ollama recusado pelo limite 0,4 s · ≈ 0 tokens · 30\/10 09:07/);
     assert.match(t, /Sugestões padrão do Home Assistant resposta fora do formato 1 s · ≈ 800 tokens · 1 imagem ·/);
-    assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido ainda\./);
+    assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido\./);
   });
   it("organized like the CorrerIA (o dono: \"organizar isso aqui, olha a zona\"): the day, Em 7 dias with the kinds, the cost, the notes and Últimos pedidos at the end", () => {
     const u = U({ hoje: { chamadas: 8, tokens: 950, custo_usd: 0.004 }, semana: { ...U().semana, custo_usd: 0.09 }, mes: { ...U().mes, custo_usd: 1.234 } });
@@ -91,10 +91,10 @@ describe("usage panel", () => {
     const panel = (using, ias = {}, names = {}) => usagePanel({ u: U({ semana: { chamadas: 0, ias }, mes: { chamadas: 0 } }), head: "", using, names });
     // the notes come before the Últimos pedidos, the last thing in the card
     const note = (...a) => text(panel(...a)).split("Últimos pedidos")[0];
-    assert.match(note("ai_task.google_generative_ai"), /Gemini: o consumo e o limite ficam no Google AI Studio, em Dashboard › Usage; o saldo, em Billing\./);
+    assert.match(note("ai_task.google_generative_ai"), /Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage\. O saldo fica em Billing\./);
     assert.doesNotMatch(note("ai_task.google_generative_ai"), /Cloud Console/, "the Gemini API is in AI Studio, not in the Cloud Console");
-    assert.match(note("", { "ai_task.openai_ai_task": 1 }), /OpenAI: o consumo e o custo ficam em platform\.openai\.com\/usage\./);
-    assert.match(note("ai_task.claude"), /Claude: o consumo e o custo ficam no Claude Console; o saldo, em Billing\./);
+    assert.match(note("", { "ai_task.openai_ai_task": 1 }), /OpenAI: veja o consumo e o custo em platform\.openai\.com\/usage\./);
+    assert.match(note("ai_task.claude"), /Claude: veja o consumo e o custo no Claude Console\. O saldo fica em Billing\./);
     assert.doesNotMatch(render(panel("ai_task.ollama")).html, /class="uso-note"/, "T5: no note that does not say where");
     // one to chat and another to read photos: both, each with its link
     const dois = render(panel(["ai_task.google_conversa", "ai_task.claude_leitura"])).html;
@@ -122,7 +122,7 @@ describe("usage panel", () => {
     assert.match(t, /qui, 29\/10: 2 pedidos, 2 recusados pelo limite\./);
     assert.match(t, /Últimos pedidos \(\d+\)/);
     assert.match(render(v).html, /aria-label="Pedidos à IA nos últimos 7 dias"/);
-    assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido ainda\./);
+    assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido\./);
   });
 
   it("Últimos pedidos: the last thing in the card, after the notes; the arrow then the clock, like the CorrerIA", () => {
@@ -353,7 +353,7 @@ describe("data panel: Mais › Dados", () => {
     const open = p._openBackups();
     assert.match(text(p._renderBackups()), /Backups Carregando…/);
     await open;
-    assert.match(text(p._renderBackups()), /Ainda não há backups\./);
+    assert.match(text(p._renderBackups()), /Nenhum backup\. Toque em Criar backup\./);
     const bad = P({ backups: new Error("sem share") });
     await bad._openBackups();
     assert.match(text(bad._renderBackups()), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
@@ -429,7 +429,7 @@ describe("data panel: Mais › Dados", () => {
     assert.match(p._form.text, /12 eventos voltam aos calendários\./);
     const none = P({ versions: [] });
     await none._openVersions();
-    assert.match(text(none._renderVersions()), /Ainda não há versões anteriores/);
+    assert.match(text(none._renderVersions()), /Nenhuma versão anterior\./);
     const bad = P({ versions: new Error("sem dados") });
     await bad._openVersions();
     assert.match(text(bad._renderVersions()), /sem dados/);

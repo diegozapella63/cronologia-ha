@@ -95,7 +95,7 @@ export const DataMixin = (Base) =>
           : b.available === false
             ? html`<div class="imp-error">${icon("circle-alert")}<span>O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o CronologIA em Configurações › Aplicativos do Home Assistant.</span></div>`
             : !b.backups || !b.backups.length
-              ? html`<p class="sheet-note top">Ainda não há backups.</p>`
+              ? html`<p class="sheet-note top">Nenhum backup. Toque em Criar backup.</p>`
               : html`<div class="data-list">
                   ${b.backups.slice(0, 10).map(
                     (x) => html`<div class="data-item"><div><b>${this._dateTime(x.date)}</b><span title=${x.name}>${size(x.size)} · ${x.name}</span></div>
@@ -182,7 +182,7 @@ export const DataMixin = (Base) =>
           : f.list == null
             ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
             : !f.list.length
-              ? html`<p class="sheet-note top">Ainda não há versões anteriores. Elas aparecem depois das primeiras alterações.</p>`
+              ? html`<p class="sheet-note top">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>`
               : html`<div class="data-list">
                   ${f.list.map(
                     (v) => html`<div class="data-item"><div><b>${this._dateTime(v.when)}</b><span>${plural(v.calendars, "agenda", "agendas")} · ${plural(v.points, "ponto", "pontos")}${v.events ? html` · ${plural(v.events, "evento", "eventos")}` : nothing} · ${WHY[v.reason] || "automática"}</span></div>

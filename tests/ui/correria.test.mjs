@@ -40,7 +40,7 @@ describe("Integrações › CorrerIA", () => {
   });
   it("on, never used: how to start", () => {
     const t = text(new App({ app: { correria_on: true }, correria: { ultimo: null } })._renderCorreriaPanel());
-    assert.match(t, /Nenhum pedido ainda/);
+    assert.match(t, /Nenhum pedido Faça/);
     assert.match(t, /Faça um pedido na Conversa do CorrerIA\./);
   });
   it("on, used: who and when (today, yesterday, another day)", () => {
@@ -48,9 +48,9 @@ describe("Integrações › CorrerIA", () => {
     assert.match(used(at(2026, 11, 8, 9, 41).toISOString()), /Claude usou hoje às 09:41\./);
     assert.match(used(at(2026, 11, 7, 22, 5).toISOString()), /Claude usou ontem às 22:05\./);
     assert.match(used(at(2026, 10, 30, 8, 0).toISOString()), /Claude usou em 30 out às 08:00\./);
-    assert.match(used("quando?"), /Nenhum pedido ainda/);
+    assert.match(used("quando?"), /Nenhum pedido Faça/);
   });
   it("an old index without the field: on and never used", () => {
-    assert.match(text(new App({ app: { correria_on: true } })._renderCorreriaPanel()), /Nenhum pedido ainda/);
+    assert.match(text(new App({ app: { correria_on: true } })._renderCorreriaPanel()), /Nenhum pedido Faça/);
   });
 });

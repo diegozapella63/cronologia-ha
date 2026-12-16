@@ -60,7 +60,7 @@ async def main():
         check(not await sw.is_checked() and await panel.locator(".sensor-list:not(.ha-events .sensor-list) .sensor-row").count() == 0, "off, no list of sensors")
         ev = await panel.locator(".ha-events").inner_text()
         # without Recompensas (1.55.0): no demérito, no points, no sensor of the placar
-        check("cronologia_feito" in ev and "cronologia_demerito" not in ev and "se vale pontos" not in ev, "the events for automations are here, sensors on or off; no demérito without Recompensas")
+        check("cronologia_feito" in ev and "cronologia_demerito" not in ev and "Se valer pontos" not in ev, "the events for automations are here, sensors on or off; no demérito without Recompensas")
         await sw.check()
         await wait_for(lambda: json.load(open(f"{data}/cronologia.json"))["app"].get("sensors_on") is True, "on: saved")
         await wait_for(lambda: all(has(e) for e in SENS), "on: the sensors are created")

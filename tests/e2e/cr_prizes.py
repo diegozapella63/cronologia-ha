@@ -91,7 +91,7 @@ async def main():
         # the prize of this week: the same for all, then one for each, then back, then none
         prize = a.locator(".panel.prize")
         cur = monday.isoformat()
-        check("Ainda sem prêmio" in await prize.inner_text(), "no prize yet")
+        check("Sem prêmio. Defina um para todos ou um para cada pessoa." in await prize.inner_text(), "no prize yet")
         await prize.locator(".prize-head .text-btn", has_text="Definir").click(); await A.wait_for_timeout(400)
         check(await sheet.locator("h3").first.inner_text() == "Prêmio desta semana" and await sheet.locator(".seg button.on").inner_text() == "O mesmo para todos", "Definir: the same for all by default")
         await sheet.locator("textarea.grow").fill("Pizza")
@@ -121,9 +121,9 @@ async def main():
         await sheet.locator("textarea.grow").fill("")
         await sheet.locator(".btn.primary", has_text="Salvar").click()
         await wait_for(lambda: cur not in st.stored()["score"]["rewards"], "an empty prize removes it")
-        check("Prêmio tirado" in await toast() and "Ainda sem prêmio" in await prize.inner_text(), "Prêmio tirado; the card is empty again")
+        check("Prêmio apagado" in await toast() and "Sem prêmio." in await prize.inner_text(), "Prêmio apagado; the card is empty again")
         # the next week's, only for Davi
-        check("Prêmio da próxima semana ainda livre" in await prize.locator(".prize-next").inner_text(), "the next week's is free")
+        check("Próxima semana: sem prêmio" in await prize.locator(".prize-next").inner_text(), "the next week's is free")
         await prize.locator(".prize-next .text-btn", has_text="Definir").click(); await A.wait_for_timeout(400)
         check(await sheet.locator("h3").first.inner_text() == "Prêmio da próxima semana", "the sheet of the next week")
         await sheet.locator(".seg button", has_text="Um para cada pessoa").click(); await A.wait_for_timeout(200)
@@ -132,7 +132,7 @@ async def main():
         nxt = (monday + datetime.timedelta(days=7)).isoformat()
         await wait_for(lambda: st.stored()["score"]["prizes"].get(nxt) == {"Davi": "Churrasco"}, "only Davi's saved")
         nx = " ".join((await prize.locator(".prize-next > span").inner_text()).split())
-        check(nx == "Próxima semana: Davi: Churrasco · Aurora: livre", f"the next one: Davi's and Aurora's free ({nx})")
+        check(nx == "Próxima semana: Davi: Churrasco · Aurora: sem prêmio", f"the next one: Davi's and Aurora's free ({nx})")
 
         # the Placar (1.155.0: in Configurações › Opções): the period length; Opções: the week start
         async def placar():

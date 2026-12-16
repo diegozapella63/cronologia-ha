@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.199.1
+
+- Textos mais curtos, iguais em todos os apps da família:
+  - **IA**: o texto de cima diz que o app usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA. O **Como configurar** ficou sem parênteses.
+  - **Sensores no Home Assistant**: a frase embaixo de **Criar sensores** é a mesma em todos os apps. **Eventos para automações** em frases curtas, sem parênteses.
+  - **Uso da IA**: onde ver o consumo do Gemini, da OpenAI e do Claude, em frases curtas.
+- **Dias fora**: **De férias** sempre diz o que faz. Embaixo das datas, o dia em que as rotinas e as manutenções voltam e que o Google Agenda também não avisa nesses dias.
+- **Extrato**: o **×** se chama **Tirar do placar**, num ponto ou num demérito. O aviso e a linha nova do Extrato dizem «tirado do placar».
+- **Prêmio**: o prêmio vazio diz «Sem prêmio», também no da próxima semana e no de cada pessoa. Ao salvar vazio, o aviso diz «Prêmio apagado».
+- As listas vazias dizem só o que há: «Nada cadastrado», «Nenhum calendário», «Nenhuma manutenção», «Ninguém pontuou», «Nenhum pedido», «Nenhum backup» e «Nenhuma versão anterior».
+- **Valem pontos** vazio: «Nenhuma rotina vale pontos. Escolha os pontos na ficha de cada rotina.»
+
 ## 1.199.0
 
 - **Gráficos** com a ordem dos cartões e quais aparecem, em **Mais › Configurações › Opções › Gráficos** (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do agora do correria»): arraste um cartão pela alça para mudar a ordem e desligue o **Mostrar** dele para escondê-lo. Vale para a casa toda, no celular e no computador. O **Relatório** continua com tudo.

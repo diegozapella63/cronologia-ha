@@ -100,7 +100,7 @@ async def main():
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(300)
         await a.locator(".panel.board").wait_for(timeout=5000)
         board = await a.locator(".panel.board").inner_text()
-        check("0" in board and "Ninguém pontuou ainda" in board, "empty board 0 × 0")
+        check("0" in board and "Ninguém pontuou" in board, "empty board 0 × 0")
         check(await a.locator(".score-today").count() == 0, "Para pontuar hoje starts off")
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Opções"); await A.wait_for_timeout(400)  # 1.155.0: o Placar em Configurações › Opções

@@ -439,7 +439,7 @@ export class Home {
     const left = Math.round((new Date(`${s.current.end}T00:00:00`).getTime() - new Date(ymd(now) + "T00:00:00").getTime()) / 86400000);
     const closes = left <= 1 ? "Fecha hoje à meia-noite." : `Fecha em ${left} dias.`;
     let lead;
-    if (!rows.some((r) => r.points)) lead = "Ninguém pontuou ainda.";
+    if (!rows.some((r) => r.points)) lead = "Ninguém pontuou.";
     else if (rows.length === 1) lead = `${rows[0].name}: ${pts(rows[0].points)}.`;
     else if (s.leader) lead = `${s.leader} na frente por ${pts(rows[0].points - rows[1].points)}: ${score}.`;
     else lead = `Empate: ${score}.`;

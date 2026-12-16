@@ -1708,7 +1708,7 @@ describe("Home: the daily reminder of the placar", () => {
   });
   it("the words: a tie, nobody yet, one player, closing today", () => {
     const a = setup({ app: app(), ...PLAYERS });
-    assert.equal(a.home.scoreReminderText(at(2026, 11, 2, 20)).message, "Ninguém pontuou ainda. Fecha em 7 dias.");
+    assert.equal(a.home.scoreReminderText(at(2026, 11, 2, 20)).message, "Ninguém pontuou. Fecha em 7 dias.");
     put(a.store, "Davi", 10);
     put(a.store, "Aurora", 10);
     assert.equal(a.home.scoreReminderText(at(2026, 11, 2, 20)).message, "Empate: Davi 10 × Aurora 10. Fecha em 7 dias.");

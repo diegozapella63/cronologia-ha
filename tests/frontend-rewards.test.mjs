@@ -154,11 +154,11 @@ describe("rewards: the lines of the extrato", () => {
     assert.deepEqual(t({ type: "ganhou", who: "Ana", via: "Outro" }), ["Ana ganhou 5 pontos", "Lavar louça"], "an unknown source says nothing");
   });
   it("tirou: a demérito cancelled gives back; points cancelled take away", () => {
-    assert.deepEqual(t({ type: "tirou", who: "Beto", by: "Ana" }), ["Ana devolveu 5 pontos para Beto", "Demérito cancelado: Lavar louça"]);
-    assert.deepEqual(t({ type: "tirou", who: "Beto" }), ["Beto recebeu 5 pontos de volta", "Demérito cancelado: Lavar louça"]);
-    assert.deepEqual(t({ type: "tirou", who: "Beto", by: "Ana", points: -5 }), ["Ana tirou 5 pontos de Beto", "Pontos cancelados: Lavar louça"]);
-    assert.deepEqual(t({ type: "tirou", who: "Beto", by: "beto", points: -5 }), ["Beto tirou os próprios 5 pontos", "Pontos cancelados: Lavar louça"]);
-    assert.deepEqual(t({ type: "tirou", who: "Beto", points: -5 }), ["Beto perdeu 5 pontos", "Pontos cancelados: Lavar louça"]);
+    assert.deepEqual(t({ type: "tirou", who: "Beto", by: "Ana" }), ["Ana devolveu 5 pontos para Beto", "Tirado do placar: Lavar louça"]);
+    assert.deepEqual(t({ type: "tirou", who: "Beto" }), ["Beto recebeu 5 pontos de volta", "Tirado do placar: Lavar louça"]);
+    assert.deepEqual(t({ type: "tirou", who: "Beto", by: "Ana", points: -5 }), ["Ana tirou 5 pontos de Beto", "Tirado do placar: Lavar louça"]);
+    assert.deepEqual(t({ type: "tirou", who: "Beto", by: "beto", points: -5 }), ["Beto tirou os próprios 5 pontos", "Tirado do placar: Lavar louça"]);
+    assert.deepEqual(t({ type: "tirou", who: "Beto", points: -5 }), ["Beto perdeu 5 pontos", "Tirado do placar: Lavar louça"]);
   });
   it("desmarcou, trocou, voltou, ajuste and anything else", () => {
     assert.deepEqual(t({ type: "desmarcou", who: "Ana", by: "Beto", points: -5 }), ["Ana perdeu 5 pontos, desmarcado por Beto", "Desmarcado: Lavar louça"]);

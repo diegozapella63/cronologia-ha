@@ -421,7 +421,7 @@ describe("1.155.0: o Placar nas Opções e Mais › Recompensas", () => {
     click(app._renderValemPontos(), /Tirar o lixo/);
     assert.equal(aberto, "Tirar o lixo", "a tap opens the item");
     app._ix = () => ({ ...base, catalog: [] });
-    assert.match(text(app._renderValemPontos()), /Nenhuma rotina com pontos ainda\./);
+    assert.match(text(app._renderValemPontos()), /Nenhuma rotina vale pontos\. Escolha os pontos na ficha de cada rotina\./);
   });
 
   it("the placar off: says where to turn it on, and opens Configurações › Opções", async () => {

@@ -65,7 +65,7 @@ async def main():
         await wait_for(lambda: stored()["app"].get("away") == {"from": D(0), "to": D(4)}, "on: from today, 5 days")
         check(await value(panel.locator("#away-to")) == D(4), "the dates to change (1.67.0: in the date field of the family)")
         hint = await panel.locator(".away-cal").inner_text() if await panel.locator(".away-cal").count() else ""
-        check("No Google, as rotinas saem desses dias e voltam em" in hint, f"1.59.0: says what happens in the Google calendar ({hint!r})")
+        check("As rotinas e as manutenções voltam em" in hint and "O Google Agenda também não avisa nesses dias." in hint, f"1.199.1: when they come back, and the Google calendar ({hint!r})")
         await panel.screenshot(path=f"{SP}/shots/cra-options.png")
         # Agora: the banner, no routines nor maintenance, the medicines stay
         await a.locator(".tab", has_text="Agora").click(); await pg.wait_for_timeout(900)

@@ -2653,7 +2653,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
   _renderRoutinesTab() {
     const n = this._catalogCount();
     return html`<section class="page more-page routines-tab">
-      ${this._renderHead("Rotinas", { text: n ? plural(n, "cadastro", "cadastros") : "Nada cadastrado ainda" })}
+      ${this._renderHead("Rotinas", { text: n ? plural(n, "cadastro", "cadastros") : "Nada cadastrado" })}
       ${this._renderCatalog()}
     </section>`;
   }
@@ -4036,7 +4036,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     } else if (tab === "rotinas") {
       body = this._renderCatalog();
       const n = this._catalogCount();
-      status = { text: n ? `${plural(n, "cadastro", "cadastros")}` : "Nada cadastrado ainda" };
+      status = { text: n ? `${plural(n, "cadastro", "cadastros")}` : "Nada cadastrado" };
     } else if (tab === "recompensas") body = this._renderRewardsMais(html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`);
     else if (tab === "avisos") body = html`${this._renderAlertsPanel("pessoas")} ${this._renderAwayOptions("tela")}`;
     else if (tab === "sobre") body = aboutPage({ app: "CronologIA", version: this._version });
@@ -4045,7 +4045,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       body = this._renderCalendarsTab(html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`);
       const cals = this._cals();
       const editable = cals.filter((c) => c.canCreate).length;
-      status = { text: cals.length ? `${plural(cals.length, "calendário", "calendários")} · ${editable ? plural(editable, "com edição", "com edição") : "só leitura"}` : "Nenhum calendário ainda" };
+      status = { text: cals.length ? `${plural(cals.length, "calendário", "calendários")} · ${editable ? plural(editable, "com edição", "com edição") : "só leitura"}` : "Nenhum calendário" };
     }
     // 1.154.0 (o dono: "tela de férias, tela de avisos, tela de recompensas, opção de abrir e fechar tudo no padrão geral";
     // "aba calendários, opção de abrir e fechar tudo"): sem busca, no fim de uma linha fina; nas Rotinas, na linha da contagem
@@ -4193,9 +4193,9 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     const today = ymd(new Date(this._now));
     const set = (from, to) => this._saveAppPrefs({ away: { from, to: to < from ? from : to } });
     return html`<div class="panel" id="ferias">
-      ${head === "tela" ? this._secHead("plane", "Dias fora") : head ? this._secHead("plane", "Férias", "Rotinas, tarefas e manutenção pausadas.") : nothing}
+      ${head === "tela" ? this._secHead("plane", "Dias fora") : head ? this._secHead("plane", "Férias") : nothing}
       <div class="row switch-row">
-        <div class="grow"><div class="label">De férias</div><div class="hint">${a ? `${dateShort(fromYmd(a.from), new Date(this._now))} a ${dateShort(fromYmd(a.to), new Date(this._now))}` : "Pausa as rotinas, tarefas e manutenções nos dias fora."}</div></div>
+        <div class="grow"><div class="label">De férias</div><div class="hint">Pausa as rotinas, as tarefas e as manutenções nos dias fora.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!a} @change=${(e) => this._saveAppPrefs({ away: e.target.checked ? { from: today, to: ymd(addDays(fromYmd(today), 4)) } : null })} aria-label="De férias" /><span class="track"></span></label>
       </div>
       ${a
@@ -4203,7 +4203,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
             ${datePickField("De", a.from, (v) => v && set(v, a.to), { weekStart: this._app("week_start", 1), bid: "away-from" })}
             ${datePickField("Até", a.to, (v) => v && set(a.from, v), { min: a.from, weekStart: this._app("week_start", 1), bid: "away-to" })}
           </div>
-          <span class="field-hint away-cal">${icon("calendar-x")}<span>No Google, as rotinas saem desses dias e voltam em ${dateShort(addDays(fromYmd(a.to), 1), new Date(this._now))}.</span></span></div></div>`
+          <span class="field-hint away-cal">${icon("calendar-x")}<span>As rotinas e as manutenções voltam em ${dateShort(addDays(fromYmd(a.to), 1), new Date(this._now))}. O Google Agenda também não avisa nesses dias.</span></span></div></div>`
         : nothing}
     </div>`;
   }
@@ -4303,15 +4303,15 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     return html`<div class="panel" id="sensores">
       ${this._secHead("activity", "Sensores no Home Assistant")}
       <div class="row switch-row">
-        <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">A agenda, os remédios, as rotinas, as manutenções e o placar aparecem no Home Assistant, para usar em painéis e automações.</div></div>
+        <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">O que o CronologIA acompanha aparece no Home Assistant, para usar em painéis e automações.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on ? html`<div class="sub-op"><div class="sub-box sensor-list">${list.map(([id, t]) => html`<div class="sensor-row"><code>${id}</code><span>${t}</span></div>`)}</div></div>` : nothing}
       <div class="ha-events">
         <b>Eventos para automações</b>
-        <span class="ha-ev-lead">Para marcar de fora do app, numa automação, numa rotina da Alexa ou numa etiqueta NFC. Funcionam com os sensores ligados ou não.</span>
+        <span class="ha-ev-lead">Marque sem abrir o app, por uma automação, uma rotina da Alexa ou uma etiqueta NFC. Os eventos valem mesmo com os sensores desligados.</span>
         <div class="sensor-list">
-          <div class="sensor-row"><code>cronologia_feito</code><span>com <code>nome: Filtro de água</code>${score ? html` (e <code>quem: Davi</code>, se vale pontos)` : nothing}: a manutenção, a rotina ou o remédio de hoje com esse nome fica feito.</span></div>
+          <div class="sensor-row"><code>cronologia_feito</code><span>com <code>nome: Filtro de água</code>: marca como feito o remédio, a rotina ou a manutenção de hoje com esse nome.${score ? html` Se valer pontos, mande também <code>quem: Davi</code>.` : nothing}</span></div>
           ${score ? html`<div class="sensor-row"><code>cronologia_demerito</code><span>com <code>nome</code> e <code>quem</code>: desconta esse demérito de quem foi.</span></div>` : nothing}
         </div>
       </div>
@@ -4326,7 +4326,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       </div>`;
     if (!on) {
       return html`<div class="panel" id="leitura-ia">
-        ${this._secHead("sparkles", "IA", "Usa a IA configurada no Home Assistant.")}
+        ${this._secHead("sparkles", "IA", "Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.")}
         ${sw}
       </div>`;
     }
@@ -4343,7 +4343,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     }
     if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
     return html`<div class="panel" id="leitura-ia">
-      ${this._secHead("sparkles", "IA", "Usa a IA configurada no Home Assistant.")}
+      ${this._secHead("sparkles", "IA", "Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.")}
       ${sw}
       <div class="sub-op"><div class="sub-box">
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
@@ -4372,8 +4372,8 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
             <b>Como configurar</b>
             <ol class="steps">
               <li>No Home Assistant, abra Configurações › Dispositivos e serviços › Adicionar integração.</li>
-              <li>Escolha a IA: Anthropic (Claude), OpenAI, Google Gemini ou Ollama (modelo local, de graça). Cole a chave de API quando pedir.</li>
-              <li>Na integração, adicione uma tarefa de IA (AI Task). Para ler fotos, use um modelo que entenda imagens.</li>
+              <li>Escolha a IA: Anthropic para o Claude, OpenAI, Google Gemini ou Ollama, que roda em casa e é de graça. Cole a chave quando o Home Assistant pedir.</li>
+              <li>Na integração, adicione uma tarefa de IA. Para ler fotos, escolha um modelo que entenda imagens.</li>
               <li>Volte aqui e escolha essa IA na lista.</li>
             </ol>
           </div>`}

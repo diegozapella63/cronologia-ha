@@ -735,7 +735,7 @@ export const ModelsMixin = (Base) =>
     _renderMaintSheet() {
       const list = this._ix().maint || [];
       return html`${this._sheetHead("Manutenção da casa")}
-                <div class="maint-list">${list.length ? repeat(list, (m) => m.key, (m) => this._renderMaintRow(m)) : html`<p class="empty-line">Nenhuma manutenção ainda.</p>`}</div>
+                <div class="maint-list">${list.length ? repeat(list, (m) => m.key, (m) => this._renderMaintRow(m)) : html`<p class="empty-line">Nenhuma manutenção.</p>`}</div>
         <div class="sheet-actions"><button class="btn nova" @click=${() => this._openKindForm({ kind: "manutencao" })}>${icon("plus")}Nova manutenção</button></div>`;
     }
 
@@ -2082,7 +2082,7 @@ export const ModelsMixin = (Base) =>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ correria_on: e.target.checked ? true : null })} aria-label="Usar com o CorrerIA" /><span class="track"></span></label>
         </div>
         ${on
-          ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${used ? "ok" : "off"}"><span class="dot"></span><div>${used ? html`<b>${used}</b>` : html`<b>Nenhum pedido ainda</b><span>Faça um pedido na Conversa do CorrerIA.</span>`}</div></div></div></div>`
+          ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${used ? "ok" : "off"}"><span class="dot"></span><div>${used ? html`<b>${used}</b>` : html`<b>Nenhum pedido</b><span>Faça um pedido na Conversa do CorrerIA.</span>`}</div></div></div></div>`
           : nothing}
       </div>`;
     }

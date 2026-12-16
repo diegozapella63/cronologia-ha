@@ -342,8 +342,8 @@ describe("models: Manutenção da casa", () => {
     assert.match(render(sheet).html, /class="dose-btn atrasado"[\s\S]*class="dose-btn agora"/);
     click(sheet, "Nova manutenção");
     assert.deepEqual([a._sheet, a._form.kind, a._form.points], ["form", "manutencao", 30]);
-    assert.equal(text(new App()._renderMaintSheet()), "Manutenção da casa Nenhuma manutenção ainda. Nova manutenção");
-    assert.equal(text(new App({ home: { maint: undefined } })._renderMaintSheet()), "Manutenção da casa Nenhuma manutenção ainda. Nova manutenção");
+    assert.equal(text(new App()._renderMaintSheet()), "Manutenção da casa Nenhuma manutenção. Nova manutenção");
+    assert.equal(text(new App({ home: { maint: undefined } })._renderMaintSheet()), "Manutenção da casa Nenhuma manutenção. Nova manutenção");
   });
 
   it("Marcar por outras pessoas: the initials in the place of Feito give the points to that person", () => {
@@ -1387,9 +1387,9 @@ describe("Mais › Configurações › Integrações: the GerencIA and the Corre
     assert.equal(used(at(2026, 11, 17, 21, 5).toISOString()), "Claude usou ontem às 21:05.");
     assert.equal(used(at(2026, 11, 18, 9).toISOString(), "WhatsApp"), "WhatsApp usou hoje às 09:00.");
     assert.equal(used(at(2026, 11, 2, 7, 30).toISOString(), "Gemini"), "Gemini usou em 2 nov às 07:30.");
-    assert.equal(used("quando?"), "Nenhum pedido ainda Faça um pedido na Conversa do CorrerIA.");
+    assert.equal(used("quando?"), "Nenhum pedido Faça um pedido na Conversa do CorrerIA.");
     const on = new App({ app: { correria_on: true } });
-    assert.equal(text(on._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Veja e mude a agenda pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA. Nenhum pedido ainda Faça um pedido na Conversa do CorrerIA.");
+    assert.equal(text(on._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Veja e mude a agenda pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA. Nenhum pedido Faça um pedido na Conversa do CorrerIA.");
     fire(on._renderCorreriaPanel(), "Usar com o CorrerIA", "change", { target: { checked: false } });
     const off = new App({ home: { correria: { ultimo: { cliente: "Claude", em: at(2026, 11, 17, 21).toISOString() } } } });
     assert.equal(text(off._renderCorreriaPanel()), "CorrerIA Usar com o CorrerIA Veja e mude a agenda pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.");

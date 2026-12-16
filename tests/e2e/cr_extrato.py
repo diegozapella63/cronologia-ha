@@ -124,7 +124,7 @@ async def main():
                          ("Avulso: Lavou o carro", "avulso tag")]:
             check(s.upper() in txt.upper(), f"screen: {label} ({s})")
         check(await ext.locator(".ext-row", has_text="Arrumar a cama").locator(".icon-btn").count() == 0, "unchecked: no × left on the routine")
-        check(await ext.locator(".ext-row", has_text="Toalha molhada").locator(".icon-btn[aria-label^='Cancelar o demérito']").count() == 1, "the demérito: Cancelar")
+        check(await ext.locator(".ext-row", has_text="Toalha molhada").locator(".icon-btn[aria-label^='Tirar do placar']").count() == 1, "the demérito: Tirar do placar")
         check(await ext.locator(".ext-row", has_text="Lavou o carro").locator(".icon-btn").count() == 1, "older points have the × too")
         lines = [t.strip() for t in await ext.locator(".ext-row b").all_inner_texts()]
         check(lines[0].startswith("Davi perdeu 10"), f"newest first ({lines[0]})")

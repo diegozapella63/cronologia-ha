@@ -119,7 +119,7 @@ async def main():
         await wait_for(lambda: not any(e["title"] == "Roupa no chão" for e in entries()), "× takes it off")
         await A.wait_for_timeout(500)
         top = (await a.locator(".ext-row").first.inner_text())
-        check("Roupa no chão" in top and "Demérito cancelado" in top and "+3" in top, f"the Extrato gets a new line ({top!r})")
+        check("Roupa no chão" in top and "Tirado do placar" in top and "+3" in top, f"the Extrato gets a new line ({top!r})")
         check(await a.locator(".ext-row", has_text="Roupa no chão").locator(".icon-btn").count() == 0, "no × left on it")
         # delete from the list
         await placar()

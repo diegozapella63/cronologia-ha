@@ -427,7 +427,7 @@ export const RewardsMixin = (Base) =>
     /** Who is ahead (and by how much), a tie, or nobody yet. */
     _boardFoot(s, total) {
       const lead = s.leader;
-      return html`<div class="board-foot">${lead ? html`${icon("crown")}<span><b>${lead}</b> na frente${s.rows[1] ? ` por ${plural(s.rows[0].points - s.rows[1].points, "ponto", "pontos")}` : ""}</span>` : html`<span>${total ? "Empatados" : "Ninguém pontuou ainda"}</span>`}</div>`;
+      return html`<div class="board-foot">${lead ? html`${icon("crown")}<span><b>${lead}</b> na frente${s.rows[1] ? ` por ${plural(s.rows[0].points - s.rows[1].points, "ponto", "pontos")}` : ""}</span>` : html`<span>${total ? "Empatados" : "Ninguém pontuou"}</span>`}</div>`;
     }
 
     /** Placar na tela cheia (Mais › Recompensas; on unless turned off): app.placar_cheia false is off. */
@@ -537,7 +537,7 @@ export const RewardsMixin = (Base) =>
       return html`<div class="panel prize ${curSet ? "set" : ""}" id="premio">
         ${this._panelHead("trophy", "gold", `${per(cur) ? "Prêmios" : "Prêmio"} ${THIS[s.period]}`)}
         <div class="prize-head">
-          ${per(cur) ? nothing : html`<div class="prize-tx">${cur.reward ? html`<b>${cur.reward}</b>` : html`<span class="prize-empty">Ainda sem prêmio. Pode ser um para todos ou um para cada pessoa.</span>`}</div>`}
+          ${per(cur) ? nothing : html`<div class="prize-tx">${cur.reward ? html`<b>${cur.reward}</b>` : html`<span class="prize-empty">Sem prêmio. Defina um para todos ou um para cada pessoa.</span>`}</div>`}
           <button class="text-btn" @click=${() => this._openPrize("current")}>${icon(curSet ? "pencil" : "plus")}${curSet ? "Mudar" : "Definir"}</button>
         </div>
         ${per(cur)
@@ -546,7 +546,7 @@ export const RewardsMixin = (Base) =>
                 const t = prizeOf(cur, n);
                 return html`<div class="prize-person ${s.leader === n ? "lead" : ""}" style=${colorVars(this._pColor(n), this._dark)}>
                   <span class="avatar sm2">${initial(n)}</span>
-                  <span class="pp-tx"><small>Se ${n} vencer</small>${t ? html`<b>${t}</b>` : html`<i>ainda livre</i>`}</span>
+                  <span class="pp-tx"><small>Se ${n} vencer</small>${t ? html`<b>${t}</b>` : html`<i>sem prêmio</i>`}</span>
                   ${s.leader === n ? html`<span class="pp-lead">${icon("crown")}</span>` : nothing}
                 </div>`;
               })}
@@ -554,10 +554,10 @@ export const RewardsMixin = (Base) =>
           : nothing}
         <div class="prize-next">
           <span>${icon("gift")}<span>${per(nx)
-            ? html`${cap(NEXT[s.period].replace(/^d[ao] /, ""))}: <b>${s.participants.map((n) => `${n}: ${prizeOf(nx, n) || "livre"}`).join(" · ")}</b>`
+            ? html`${cap(NEXT[s.period].replace(/^d[ao] /, ""))}: <b>${s.participants.map((n) => `${n}: ${prizeOf(nx, n) || "sem prêmio"}`).join(" · ")}</b>`
             : nx.reward
               ? html`Prêmio ${NEXT[s.period]}: <b>${nx.reward}</b>`
-              : `Prêmio ${NEXT[s.period]} ainda livre`}</span></span>
+              : `${cap(NEXT[s.period].replace(/^d[ao] /, ""))}: sem prêmio`}</span></span>
           <button class="text-btn" @click=${() => this._openPrize("next")}>${icon(nextSet ? "pencil" : "plus")}${nextSet ? "Mudar" : "Definir"}</button>
         </div>
       </div>`;
@@ -586,7 +586,7 @@ export const RewardsMixin = (Base) =>
       try {
         await this.api.scorePrizes(f.key, shared, per);
         this._haptic("success");
-        this._showToast(shared || Object.keys(per).length ? (Object.keys(per).length ? "Prêmios salvos" : "Prêmio salvo") : "Prêmio tirado");
+        this._showToast(shared || Object.keys(per).length ? (Object.keys(per).length ? "Prêmios salvos" : "Prêmio salvo") : "Prêmio apagado");
       } catch (err) {
         this._showToast(`Não consegui salvar: ${err.message}`);
       }
@@ -809,7 +809,7 @@ export const RewardsMixin = (Base) =>
       const f = this._form;
       this._openSheet("confirm", {
         title: "Apagar este demérito?",
-        text: `“${clip(f.title || "", 40)}” sai da lista. Os pontos já descontados continuam no placar; tire cada um no histórico de pontos.`,
+        text: `“${clip(f.title || "", 40)}” sai da lista. Os pontos já descontados continuam no placar. Para devolver, tire cada um do placar no Extrato.`,
         label: "Apagar",
         danger: true,
         run: async () => {
@@ -923,7 +923,7 @@ export const RewardsMixin = (Base) =>
       try {
         await this.api.scoreRemove(e.key);
         const undo = () => this.api.scoreRestore(e.key).catch((err) => this._showToast(err.message));
-        this._showToast(e.points < 0 ? `${clip(e.title, 26)}: demérito tirado` : `${clip(e.title, 26)}: pontos de ${e.who.split(" ")[0]} tirados`, { label: "Desfazer", run: undo });
+        this._showToast(`${clip(e.title, 26)}: tirado do placar`, { label: "Desfazer", run: undo });
       } catch (err) {
         this._showToast(err.message);
       }
@@ -1020,7 +1020,7 @@ export const RewardsMixin = (Base) =>
       const dobrar = html`<button type="button" class="dobrar-tudo" data-cabecas=".ext-dia > .ext-day" data-escopo="^.panel" data-min="1" hidden></button>`;
       return html`<div class="panel extrato">
         ${this._panelHead("file-text", "accent", `Extrato ${THIS[s.period]}`, list.length ? plural(total, "mudança", "mudanças") : "", { extra: list.length ? dobrar : nothing })}
-        ${list.length ? this._extRows(list, s, new Map((s.entries || []).map((e) => [e.key, e])), { busca: "recompensas" }) : html`<p class="empty-line">Nada mexeu nos pontos ${IN[s.period]} ainda.</p>`}
+        ${list.length ? this._extRows(list, s, new Map((s.entries || []).map((e) => [e.key, e])), { busca: "recompensas" }) : html`<p class="empty-line">Nada mexeu nos pontos ${IN[s.period]}.</p>`}
         ${this._extBusy ? html`<p class="empty-line">Carregando…</p>` : nothing}
       </div>`;
     }
@@ -1167,8 +1167,8 @@ export const RewardsMixin = (Base) =>
         case "perdeu":
           return [by ? `${by} tirou ${pts} de ${who}${via}` : `${who} perdeu ${pts}${via}`, `${kindTag}${t}`];
         case "tirou":
-          if (l.points > 0) return [by ? `${by} devolveu ${pts} para ${who}` : `${who} recebeu ${pts} de volta`, `Demérito cancelado: ${t}`];
-          return [by ? `${by} tirou ${pts} de ${who}` : self ? `${who} tirou os próprios ${pts}` : `${who} perdeu ${pts}`, `Pontos cancelados: ${t}`];
+          if (l.points > 0) return [by ? `${by} devolveu ${pts} para ${who}` : `${who} recebeu ${pts} de volta`, `Tirado do placar: ${t}`];
+          return [by ? `${by} tirou ${pts} de ${who}` : self ? `${who} tirou os próprios ${pts}` : `${who} perdeu ${pts}`, `Tirado do placar: ${t}`];
         case "desmarcou":
           return [`${who} ${l.points > 0 ? "recebeu de volta" : "perdeu"} ${pts}${by ? `, desmarcado por ${by}` : self ? " ao desmarcar" : via ? `, reaberto${via}` : ""}`, `Desmarcado: ${t}`];
         case "trocou":
@@ -1200,7 +1200,7 @@ export const RewardsMixin = (Base) =>
           ? html`<span class="pts swap" title="Passaram de ${l.from} para ${l.who}">${icon("repeat")}${n}</span>`
           : html`<span class="pts ${l.points < 0 ? "neg" : "got"}">${l.points > 0 ? "+" : l.points < 0 ? "−" : ""}${n}</span>`}
         ${entry
-          ? html`<button class="icon-btn mini" aria-label="${entry.points < 0 ? "Cancelar o demérito" : "Tirar os pontos"}: ${entry.title}" title=${entry.points < 0 ? "Cancelar o demérito" : "Tirar os pontos"} @click=${() => this._removePoints(entry)}>${icon("x")}</button>`
+          ? html`<button class="icon-btn mini" aria-label="Tirar do placar: ${entry.title}" title="Tirar do placar" @click=${() => this._removePoints(entry)}>${icon("x")}</button>`
           : current
             ? html`<span class="ext-x-gap"></span>`
             : nothing}
@@ -1278,7 +1278,7 @@ export const RewardsMixin = (Base) =>
       const vistas = list.filter((c) => this._casa("rec", c.summary, c.who || ""));
       if (this._buscando("rec") && !vistas.length) return nothing;
       return html`<div class="panel valem-pontos" id="valem-pontos">
-        ${this._secHead("star", "Valem pontos", list.length ? null : "Nenhuma rotina com pontos ainda. Os pontos ficam na ficha de cada uma.")}
+        ${this._secHead("star", "Valem pontos", list.length ? null : "Nenhuma rotina vale pontos. Escolha os pontos na ficha de cada rotina.")}
         ${repeat(
           vistas,
           (c) => c.key,

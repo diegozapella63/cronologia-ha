@@ -107,7 +107,7 @@ describe("Tela cheia › Placar", () => {
   it("three or more: the ranking; a tie and nobody yet", () => {
     const three = { ...SCORE, participants: ["Ana", "Davi", "Bia"], rows: [...SCORE.rows, { name: "Bia", points: 10, count: 1, demerits: 0 }] };
     assert.match(render(new App({ score: three })._renderPlacarNow()).html, /rank-row/);
-    assert.match(text(new App({ score: { ...SCORE, leader: null, rows: [{ name: "Ana", points: 0, count: 0, demerits: 0 }, { name: "Davi", points: 0, count: 0, demerits: 0 }] } })._renderPlacarNow()), /Ninguém pontuou ainda/);
+    assert.match(text(new App({ score: { ...SCORE, leader: null, rows: [{ name: "Ana", points: 0, count: 0, demerits: 0 }, { name: "Davi", points: 0, count: 0, demerits: 0 }] } })._renderPlacarNow()), /Ninguém pontuou/);
   });
   it("not out of the Tela cheia, not with the placar off, not turned off in Mais › Recompensas", () => {
     assert.equal(new App({ score: SCORE, full: false })._renderPlacarNow(), nothing);
