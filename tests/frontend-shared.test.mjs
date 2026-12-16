@@ -80,9 +80,9 @@ describe("usage panel", () => {
   it("organized like the CorrerIA (o dono: \"organizar isso aqui, olha a zona\"): the day, Em 7 dias with the kinds, the cost, the notes and Últimos pedidos at the end", () => {
     const u = U({ hoje: { chamadas: 8, tokens: 950, custo_usd: 0.004 }, semana: { ...U().semana, custo_usd: 0.09 }, mes: { ...U().mes, custo_usd: 1.234 } });
     const h = render(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })).html;
-    const at = ['class="uso-tiles"', 'class="uso-chart"', 'class="uso-days"', 'class="uso-cap"', "Em 7 dias", 'class="uso-kinds"', "Custo do Claude e do Gemini pelo CorrerIA", 'class="uso-tile din"', 'class="uso-note"', 'class="uso-ult"'].map((s) => h.indexOf(s));
+    const at = ['class="uso-tiles"', 'class="uso-chart"', 'class="uso-days"', 'class="uso-cap"', "Em 7 dias", 'class="uso-kinds"', "Custo pelo CorrerIA", 'class="uso-tile din"', 'class="uso-note"', 'class="uso-ult"'].map((s) => h.indexOf(s));
     assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order (${at})`);
-    assert.match(text(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })), /Custo do Claude e do Gemini pelo CorrerIA Hoje US\$ 0 menos de 1 centavo 7 dias US\$ 0,09 Este mês US\$ 1,23 O CorrerIA estima o custo\. Gemini: /);
+    assert.match(text(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })), /Custo pelo CorrerIA Hoje US\$ 0 menos de 1 centavo 7 dias US\$ 0,09 Este mês US\$ 1,23 O CorrerIA estima o custo\. Gemini: /);
     const sem = render(usagePanel({ u: U(), head: "" })).html;
     assert.ok(!sem.includes("Custo") && sem.indexOf("Em 7 dias") < sem.indexOf('class="uso-ult"'), "no cost: no Custo");
     assert.ok(!render(usagePanel({ u: U({ semana: { chamadas: 0 } }), head: "" })).html.includes("Em 7 dias"), "no kinds: no Em 7 dias");
@@ -137,6 +137,11 @@ describe("usage panel", () => {
   });
   it("the styles are plain CSS", () => {
     assert.match(usageStyles, /\.uso-tiles \{/);
+    // the owner: «o inventaria está certo»: the tiles with a border, the bars in gray and the chosen day in the app color
+    assert.match(usageStyles, /\.uso-tile \{ background: var\(--rv-surface\); border: 1px solid var\(--rv-line\);/, "the tiles with a border");
+    assert.match(usageStyles, /\.uso-bar i \{[^}]*background: color-mix\(in srgb, var\(--rv-muted\) 50%, transparent\)/, "the bars in gray");
+    assert.match(usageStyles, /\.uso-bar\[aria-pressed="true"\] i \{ background: var\(--rv-accent\); \}/, "the chosen day in the app color");
+    assert.doesNotMatch(usageStyles, /opacity: 0\.45|\.uso-bar\.today i/, "no faded app color on every bar");
     assert.match(lookStyles, /\.tag-swatches \{/);
   });
 });

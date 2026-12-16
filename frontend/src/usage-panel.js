@@ -109,7 +109,7 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
       : nothing}
     ${u.mes && u.mes.custo_usd > 0
       ? // the cost comes only from the CorrerIA (its estimate, by call): the 3 tiles like the ones at the top
-        html`${subTitle("wallet", "Custo do Claude e do Gemini pelo CorrerIA")}
+        html`${subTitle("wallet", "Custo pelo CorrerIA")}
           <div class="uso-tiles">${costTile("Hoje", u.hoje.custo_usd)}${costTile("7 dias", u.semana && u.semana.custo_usd)}${costTile("Este mês", u.mes.custo_usd)}</div>
           <p class="uso-note">O CorrerIA estima o custo${precosDe(u.mes.precos_de)}.</p>`
       : nothing}
@@ -132,15 +132,17 @@ export const usageStyles = `
   .uso-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px 0 12px; }
   .uso-sub + .uso-tiles { padding: 0; }
   .uso-tile.din .v { font-size: 20px; white-space: nowrap; }
-  .uso-tile { background: var(--rv-bg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  /* the owner, with the prints of the CronologIA and the ResolvIA: «o inventaria está certo»: the tiles with a border on the
+     card, the bars in gray and the chosen day in the color of the app, like the InventarIA and the GerencIA */
+  .uso-tile { background: var(--rv-surface); border: 1px solid var(--rv-line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .uso-tile .k { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--rv-muted); }
   .uso-tile .v { font-family: var(--rv-display); font-weight: 700; font-size: 30px; line-height: 1.05; color: var(--rv-text); font-variant-numeric: tabular-nums; }
   .uso-tile .s { font-size: 12.5px; color: var(--rv-muted); line-height: 1.3; }
   .uso-tile .s.alert { color: var(--rv-late); font-weight: 600; }
   .uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; padding-top: 6px; border-bottom: 1px solid var(--rv-line); }
   .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; background: none; border: 0; padding: 0 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .uso-bar i { display: block; width: 100%; max-width: 26px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--rv-accent); opacity: 0.45; }
-  .uso-bar.today i, .uso-bar[aria-pressed="true"] i { opacity: 1; }
+  .uso-bar i { display: block; width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--rv-muted) 50%, transparent); transition: background 0.15s; }
+  .uso-bar[aria-pressed="true"] i { background: var(--rv-accent); }
   .uso-bar:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 2px; border-radius: 4px; }
   .uso-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; font-size: 12px; color: var(--rv-muted); text-align: center; padding-top: 4px; }
   .uso-cap { font-size: 13.5px; color: var(--rv-muted); margin: 0; padding: 8px 0 10px; }
@@ -162,7 +164,7 @@ export const usageStyles = `
   .uso-ult li b { color: var(--rv-text); font-weight: 600; }
   .uso-ult li .r-err { color: var(--rv-late); font-weight: 600; }
   .uso-ult li .t { flex-basis: 100%; font-size: 13px; }
-  @media (prefers-reduced-motion: reduce) { .uso-ult summary .ic-s { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .uso-ult summary .ic-s, .uso-bar i { transition: none; } }
   .uso-note { font-size: 13px; line-height: 1.5; color: var(--rv-muted); margin: 10px 0 0; }
   .uso-note + .uso-note { margin-top: 4px; }
   .uso-note a { color: var(--rv-accent-ink); }

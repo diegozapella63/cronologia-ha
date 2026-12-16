@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.201.1
+
+- **Uso da IA**: os quadros de Hoje, 7 dias e Este mês ganharam a borda, as barras dos dias ficam cinza e o dia escolhido na cor do app, como no InventarIA e no GerencIA. O título do custo ficou só **Custo pelo CorrerIA**.
+
 ## 1.201.0
 
 - Todo botão e toda escolha com texto têm agora o ícone antes do nome, como nos outros apps. Ganharam o ícone:
