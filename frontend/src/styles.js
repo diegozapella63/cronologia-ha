@@ -1419,6 +1419,11 @@ export const styles = css`
     letter-spacing: 0.3px;
     font-weight: 600;
   }
+  /* 1.199.2 (o dono: «O nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps»): o
+     «IA» do nome na cor do «IA» da marca do alto (o .brand span) */
+  .foot b .ia {
+    color: var(--rv-accent-ink);
+  }
 
   /* ---------- bottom nav ---------- */
   nav {

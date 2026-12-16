@@ -3,6 +3,7 @@ import { html, nothing, css } from "../vendor/lit-all.min.js";
 import { plural } from "./util.js";
 import { appIcon } from "./appicon.js";
 import { anelDe } from "./models.js";
+import { ordemJanela } from "./ordem-cartoes.js";
 
 /**
  * Um cartão do Resumo (os Gráficos e o Relatório): o ícone num quadrado e o nome em cima, o número grande embaixo e,
@@ -16,8 +17,9 @@ export const kpiCartao = (icon, ic, valor, rotulo, sub = "", de = null) => {
 
 /**
  * 1.199.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do agora do
- * correria»): os cartões dos Gráficos, na ordem de sempre, com o ícone e o nome da linha de Configurações › Opções ›
- * Gráficos. A ordem e os escondidos ficam nos ajustes do app (charts_order, charts_hidden): os mesmos em todo aparelho.
+ * correria»): os cartões dos Gráficos, na ordem de sempre, com o ícone e o nome da linha da Ordem dos cartões (1.199.2: o
+ * botão no fim dos Gráficos). A ordem e os escondidos ficam nos ajustes do app (charts_order, charts_hidden): os mesmos
+ * em todo aparelho.
  */
 export const CARTOES_GRAFICOS = [
   { id: "resumo", ic: "chart-column", titulo: "Resumo" },
@@ -47,46 +49,31 @@ export function moverGrafico(ordem, id, para) {
 }
 
 /**
- * Configurações › Opções › Gráficos (como o Nos Gráficos do CorrerIA): uma linha por cartão, com o ícone, o nome, a alça
- * para arrastar (o _cardDragStart da Ordem dos cartões do Agora) e a chave Mostrar.
+ * Gráficos › Ordem dos cartões (1.199.2; o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto
+ * na aba lá embaixo num botão ordem dos cards»; «E você tá jogando isso para dentro das configs?»): a janela da Agora
+ * (ordem-cartoes.js), com a chave Mostrar de cada cartão.
  */
 export function renderGraficosOrdem(host, icon) {
   const ocultos = new Set(host._app("charts_hidden", null) || []);
+  const ordem = ordemGraficos(host._app("charts_order", null));
   const mostrar = (id, on) => {
     const h = [...ocultos].filter((x) => x !== id);
     if (!on) h.push(id);
     host._saveAppPrefs({ charts_hidden: h.length ? h : null });
   };
-  const soltar = (id, para) => host._saveAppPrefs({ charts_order: moverGrafico(ordemGraficos(host._app("charts_order", null)), id, para) });
-  return html`<div class="panel" id="graficos-ordem">
-    ${host._secHead("chart-column", "Gráficos", "A ordem e quais cartões aparecem nos Gráficos.")}
-    <ol class="g-ordem">
-      ${ordemGraficos(host._app("charts_order", null)).map((id) => {
-        const c = CARTOES_GRAFICOS.find((x) => x.id === id);
-        return html`<li class="row nc-row ${ocultos.has(id) ? "off" : ""}" data-card=${id}>
-          <span class="tile">${icon(c.ic)}</span>
-          <div class="grow"><div class="label">${c.titulo}</div></div>
-          <button class="icon-btn grip" tabindex="-1" aria-label="Arrastar ${c.titulo}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => host._cardDragStart(e, soltar)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>
-          <label class="switch"><input type="checkbox" switch role="switch" .checked=${!ocultos.has(id)} @change=${(e) => mostrar(id, e.target.checked)} aria-label=${`Mostrar ${c.titulo}`} /><span class="track"></span></label>
-        </li>`;
-      })}
-    </ol>
-  </div>`;
+  return ordemJanela(host, icon, {
+    note: "A ordem dos Gráficos e quais cartões aparecem, para todos da casa.",
+    rows: ordem.map((id) => {
+      const c = CARTOES_GRAFICOS.find((x) => x.id === id);
+      return { id, ic: c.ic, name: c.titulo, off: ocultos.has(id) };
+    }),
+    drop: (id, para) => host._saveAppPrefs({ charts_order: moverGrafico(ordem, id, para) }),
+    reset: ordem.join() !== CARTOES_GRAFICOS.map((c) => c.id).join() ? () => host._saveAppPrefs({ charts_order: null }) : null,
+    show: mostrar,
+  });
 }
 
 export const graficosRelatorioStyles = css`
-  /* 1.199.0: Configurações › Opções › Gráficos, a lista com a alça e a chave (a alça e o arrastar: o .nc-row de styles.js) */
-  .g-ordem {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .g-ordem .row {
-    gap: 12px;
-  }
-  .g-ordem .row.off .label {
-    color: var(--rv-muted);
-  }
   /* ---------- Gráficos: mesmo padrão do ResolvIA (g-grid, g-panel, g-row) ---------- */
   .g-grid {
     display: grid;
@@ -853,7 +840,7 @@ export function renderCronologiaGraficos(host, icon) {
     const r = st.resumo;
     const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
 
-    // 1.199.0: na ordem e sem os escondidos de Configurações › Opções › Gráficos (cada um segue a regra dele quando não
+    // 1.199.0: na ordem e sem os escondidos da Ordem dos cartões (cada um segue a regra dele quando não
     // tem o que mostrar no período)
     const ajuste = (k) => (host._app ? host._app(k, null) : null);
     const ocultos = new Set(ajuste("charts_hidden") || []);
@@ -921,6 +908,8 @@ export function renderCronologiaGraficos(host, icon) {
       </div>
     </div>
     ${body}
+    ${/* 1.199.2: no fim da aba, como na Agora */ ""}
+    ${st && !err ? html`<button class="add-line now-order" @click=${() => host._openSheet("graficos")}>${icon("sliders-horizontal")}Ordem dos cartões</button>` : nothing}
   </section>`;
 }
 

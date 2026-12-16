@@ -1,6 +1,7 @@
 // CronologIA 1.199.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do
-// agora do correria»): Configurações › Opções › Gráficos, a ordem dos cartões dos Gráficos e quais aparecem, nos ajustes
-// do app (charts_order, charts_hidden). Uma casa inventada (Ana e Beto).
+// agora do correria»): a ordem dos cartões dos Gráficos e quais aparecem, nos ajustes do app (charts_order, charts_hidden).
+// 1.199.2 (o dono: «Tem que ficar na aba no botão lá debaixo»): saiu de Configurações › Opções e foi para o botão Ordem
+// dos cartões no fim dos Gráficos, a janela da Agora (ordem-cartoes.js). Uma casa inventada (Ana e Beto).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { render, fire } from "./_lit.mjs";
@@ -39,6 +40,10 @@ const host = (app = {}, extra = {}) => ({
     this.drag = soltar;
   },
   _secHead: (i, t, sub = "") => `<h3>${i}:${t}:${sub}</h3>`,
+  _sheetHead: (t) => `<h3>${t}</h3>`,
+  _openSheet(name) {
+    this.opened = name;
+  },
   _renderHead: (t) => `<h1>${t}</h1>`,
   _loadGrafRel() {},
   requestUpdate() {},
@@ -77,15 +82,32 @@ describe("1.199.0 Gráficos: a ordem dos cartões", () => {
   });
 });
 
-describe("1.199.0 Configurações › Opções › Gráficos", () => {
-  it("uma linha por cartão, com a alça e a chave Mostrar", () => {
+describe("1.199.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a janela da Agora)", () => {
+  it("o botão Ordem dos cartões no fim dos Gráficos, como o da Agora; ele abre a janela", () => {
+    const h = host();
+    const t = render(renderCronologiaGraficos(h, ic)).html;
+    assert.match(t, /<button class="add-line now-order"[^>]*>.*Ordem dos cartões<\/button>\s*<\/section>/s);
+    assert.ok(t.lastIndexOf("g-grid") < t.indexOf("now-order"), "depois dos cartões");
+    fire(renderCronologiaGraficos(h, ic), "Ordem dos cartões");
+    assert.equal(h.opened, "graficos");
+  });
+  it("carregando, sem o botão; todos escondidos, o botão fica para mostrar de novo", () => {
+    assert.doesNotMatch(render(renderCronologiaGraficos(host({}, { _grafData: null }), ic)).html, /now-order/);
+    assert.match(render(renderCronologiaGraficos(host({ charts_hidden: TODOS }), ic)).html, /Ordem dos cartões/);
+  });
+  it("a janela da Agora: o título, a frase, uma linha por cartão com a alça e a chave Mostrar", () => {
     const h = render(renderGraficosOrdem(host(), ic)).html;
-    assert.match(h, /<h3>chart-column:Gráficos:A ordem e quais cartões aparecem nos Gráficos\.<\/h3>/);
+    assert.match(h, /<h3>Ordem dos cartões<\/h3>/);
+    assert.match(h, /A ordem dos Gráficos e quais cartões aparecem, para todos da casa\./);
+    assert.match(h, /<ol class="now-cards">/);
     assert.deepEqual(linhas(host()), TODOS);
     assert.match(h, /aria-label="Arrastar Doses de remédio" title="Arrastar para mudar a ordem"/);
     assert.match(h, /aria-label="Mostrar Pontos por pessoa"/);
     assert.ok(!/Subir|Descer/.test(h));
-    assert.match(render(renderGraficosOrdem(host({ charts_hidden: ["pontos"] }), ic)).html, /class="row nc-row off" data-card="pontos"/);
+    assert.doesNotMatch(h, /Voltar à ordem de sempre/, "na ordem de sempre, sem o Voltar");
+    const off = render(renderGraficosOrdem(host({ charts_hidden: ["pontos"] }), ic)).html;
+    assert.match(off, /class="row nc-row off" data-card="pontos"/);
+    assert.match(off, /checked="false"[^>]*aria-label="Mostrar Pontos por pessoa"/);
   });
   it("a chave Mostrar guarda e tira o escondido; sem nenhum, apaga o ajuste", () => {
     const h = host();
@@ -100,12 +122,20 @@ describe("1.199.0 Configurações › Opções › Gráficos", () => {
     h.drag("remedios", "resumo");
     assert.deepEqual(h.saved.at(-1).charts_order, ["remedios", "resumo", "quem", "doses", "mensal", "pontos", "atrasadas"]);
   });
-  it("o estilo da lista; o arrastar aceita quem recebe o solto (o Agora segue com o dele)", () => {
-    assert.match(graficosRelatorioStyles.cssText.replace(/\s+/g, " "), /\.g-ordem \{ list-style: none;/);
+  it("com uma ordem própria (a guardada em Opções vale igual): o Voltar à ordem de sempre apaga a ordem", () => {
+    const h = host({ charts_order: ["remedios"] });
+    assert.deepEqual(linhas(h).slice(0, 2), ["remedios", "resumo"]);
+    fire(renderGraficosOrdem(h, ic), "Voltar à ordem de sempre");
+    assert.deepEqual(h.saved.at(-1), { charts_order: null });
+  });
+  it("saiu de Configurações › Opções; a Agora e os Gráficos usam a mesma janela", () => {
+    assert.doesNotMatch(graficosRelatorioStyles.cssText, /g-ordem/);
     const app = readFileSync(new URL("../frontend/src/cronologia-app.js", import.meta.url), "utf8");
     assert.match(app, /_cardDragStart\(ev, soltar = \(id, to\) => this\._dropNowCard\(id, to\)\) \{/);
     assert.match(app, /if \(st\.target !== index\) soltar\(row\.dataset\.card, rows\[st\.target\]\.dataset\.card\);/);
-    assert.match(app, /\$\{renderGraficosOrdem\(this, icon\)\}\r?\n\s+\$\{this\._renderShortcut\(\)\}/);
+    assert.doesNotMatch(app, /\$\{renderGraficosOrdem\(this, icon\)\}/);
+    assert.match(app, /this\._sheet === "graficos"\) body = renderGraficosOrdem\(this, icon\)/);
+    assert.match(app, /return ordemJanela\(this, icon, \{\r?\n\s+note: "A ordem da Agora, só para você\."/);
   });
 });
 

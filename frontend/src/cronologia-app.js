@@ -45,6 +45,7 @@ import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
 import { renderCronologiaGraficos, renderCronologiaRelatorio, renderGraficosOrdem, graficosRelatorioStyles, relFiltroInicial } from "./graficos-relatorio.js";
+import { ordemJanela } from "./ordem-cartoes.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
 import { TIPOS_LIDOS, camposLidos } from "./lidos.js";
@@ -3454,21 +3455,13 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       home: ["spray-can", "Rotina da casa", () => (this._renderHomePanel() === nothing ? "Sem nada agora" : "")],
       todos: ["list-checks", "Tarefas do ResolvIA", () => (off("resolvia_on") ? "Integração desligada" : this._renderTodosPanel() === nothing ? "Sem nada agora" : "")],
     };
-    const custom = ids.join() !== NOW_CARDS.join();
-    return html`${this._sheetHead("Ordem dos cartões")}
-      <p class="sheet-note top">A ordem da Agora, só para você.</p>
-      <ol class="now-cards">
-        ${ids.map((id) => {
-          const [ic, name, sub] = meta[id];
-          const s = sub();
-          return html`<li class="row nc-row ${s ? "off" : ""}" data-card=${id}>
-            <span class="tile">${icon(ic)}</span>
-            <div class="grow"><div class="label">${name}</div>${s ? html`<div class="hint">${s}</div>` : nothing}</div>
-            <button class="icon-btn grip" tabindex="-1" aria-label="Arrastar ${name}" title="Arrastar para mudar a ordem" @pointerdown=${(e) => this._cardDragStart(e)} @click=${(e) => e.preventDefault()}>${icon("grip-vertical")}</button>
-          </li>`;
-        })}
-      </ol>
-      ${custom ? html`<button class="add-line now-reset" @click=${() => this._saveNowOrder(null)}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>` : nothing}`;
+    // 1.199.2: a mesma janela dos Gráficos (ordem-cartoes.js)
+    return ordemJanela(this, icon, {
+      note: "A ordem da Agora, só para você.",
+      rows: ids.map((id) => ({ id, ic: meta[id][0], name: meta[id][1], sub: meta[id][2]() })),
+      drop: (id, to) => this._dropNowCard(id, to),
+      reset: ids.join() !== NOW_CARDS.join() ? () => this._saveNowOrder(null) : null,
+    });
   }
 
   /** The box of Agora (like the InventarIA and the ResolvIA): the first letter opens the search with it. */
@@ -4009,7 +4002,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
 
   _renderFoot() {
     // 1.134.0 (o dono: "Coloca a versão e objetivo e não coisas técnicas"): o nome, a versão e o que o app é (a linha do Sobre), só embaixo do Mais
-    return html`<p class="foot"><b>CronologIA</b><br />v${this._version} · Agenda da família, remédios, rotinas e placar.</p>`;
+    return html`<p class="foot"><b>Cronolog<span class="ia">IA</span></b><br />v${this._version} · Agenda da família, remédios, rotinas e placar.</p>`;
   }
 
   /**
@@ -4139,7 +4132,6 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       ${'' /* 1.162.0 (o dono: "a opção de avisar no celular deve ficar dentro de opções"): o aviso de remédio no celular */}
       ${this._renderAlertsPanel("aviso")}
       ${this._renderScoreSettings()}
-      ${renderGraficosOrdem(this, icon)}
       ${this._renderShortcut()}
     `;
   }
@@ -4432,6 +4424,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     else if (this._sheet === "rvtodo") body = this._renderRvTarefa();
     else if (this._sheet === "bring") body = this._renderBringSheet();
     else if (this._sheet === "nowcards") body = this._renderNowCardsSheet();
+    else if (this._sheet === "graficos") body = renderGraficosOrdem(this, icon); // 1.199.2: Gráficos › Ordem dos cartões
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "extra") body = this._renderExtraSheet();
     else if (this._sheet === "demerit") body = this._renderDemeritSheet();

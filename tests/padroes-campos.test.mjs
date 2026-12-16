@@ -113,7 +113,8 @@ test("1.146.0: o X da janela, a alça de arrastar e a lixeira de uma linha ficam
   }
   assert.ok(x >= 7, `os X das janelas (${x})`);
   assert.match(app, /_sheetHead\(title, back, ic = ""\) \{[\s\S]{0,400}<button class="icon-btn" tabindex="-1" @click=\$\{\(\) => this\._fechar\(\)\} aria-label="Fechar">/);
-  assert.match(app, /<button class="icon-btn grip" tabindex="-1"/, "a Ordem dos cartões");
+  // 1.199.2: a janela da Ordem dos cartões (a da Agora e a dos Gráficos) foi para o ordem-cartoes.js
+  assert.match(ler("frontend/src/ordem-cartoes.js"), /<button class="icon-btn grip" tabindex="-1"/, "a Ordem dos cartões");
   assert.match(ler("frontend/src/memoria-ia.js"), /<button class="mem-del" tabindex="-1" aria-label="Apagar"/);
   assert.match(ler("frontend/src/selectsheet.js"), /class="ss-x" tabindex="-1" aria-label="Fechar"/);
   assert.match(ler("frontend/src/whenpick.js"), /class="ss-x" tabindex="-1" aria-label="Fechar"/);

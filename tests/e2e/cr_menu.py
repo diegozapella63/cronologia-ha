@@ -46,6 +46,10 @@ async def main():
             check(await a.locator(".menu-row .mais-ic svg").count() == len(ROWS) and await a.locator(".menu-row > svg").count() == len(ROWS), "each row: the icon in the soft square and the chevron")
             check(await title() == "Mais" and await a.locator(".uplink").count() == 0 and await a.locator(".more-tabs").count() == 0, "the menu: title Mais, no ‹ Mais, no tabs")
             check("on" in (await lit()).split(), "Mais lit on the menu")
+            # 1.199.2 (o dono: «O nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps»)
+            cor = await a.evaluate("""(el) => { const r = el.shadowRoot || el.renderRoot; const b = r.querySelector('.foot b'), ia = b && b.querySelector('.ia'), m = r.querySelector('.marca span');
+  return ia ? { ia: getComputedStyle(ia).color, nome: getComputedStyle(b).color, marca: m ? getComputedStyle(m).color : '', texto: ia.textContent, todo: b.textContent } : null; }""")
+            check(cor and cor["todo"] == "CronologIA" and cor["texto"] == "IA" and cor["ia"] == cor["marca"] and cor["nome"] != cor["ia"], f"the «IA» of the name at the bottom in the color of the brand, the rest not ({cor})")
             await pg.screenshot(path=f"{SP}/shots/crmenu-menu-dark.png")
 
             # each row opens its own screen: its title, "‹ Mais", Mais lit; ‹ Mais (or Back) to the menu

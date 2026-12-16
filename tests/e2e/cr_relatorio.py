@@ -158,15 +158,27 @@ async def main():
               return {topo: Math.round(b.top), fundo: Math.round(b.bottom), texto: c.textContent.includes("Lavar a caixa d'água")}; }""")
             check(casa["texto"] and casa["topo"] < h * 0.6 and casa["fundo"] > 0, f"{w} px › Ver no Agora: o cartão Rotina da casa à vista, com a manutenção vencida ({casa})")
             if w == 390:
-                # ---- 1.199.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão
-                # do agora do correria»): Configurações › Opções › Gráficos, cada cartão com a alça e a chave Mostrar; arrastar as
-                # Rotinas atrasadas por cômodo para o alto e desligar o Quem faz o quê; recarregada a página, os Gráficos seguem
+                # ---- 1.199.2 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá
+                # embaixo num botão ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»): o botão Ordem dos cartões no
+                # fim dos Gráficos abre a janela da Agora, cada cartão com a alça e a chave Mostrar; arrastar as Rotinas
+                # atrasadas por cômodo para o alto e desligar o Quem faz o quê; recarregada a página, os Gráficos seguem
                 await a.evaluate("(el) => el._go('/config/opcoes')"); await pg.wait_for_timeout(900)
-                box = a.locator("#graficos-ordem")
+                check(await a.locator("#graficos-ordem").count() == 0 and "Ordem dos cartões" not in await a.locator(".page").first.inner_text(), "390 px › Configurações › Opções: sem o cartão Gráficos")
+                await a.evaluate("(el) => el._go('/')"); await pg.wait_for_timeout(1200)
+                agora = await a.evaluate("(el) => { const b = el.shadowRoot.querySelector('.page button.now-order'); if (!b) return ''; const s = getComputedStyle(b); return [s.minHeight, s.fontWeight, s.fontSize, s.color, b.className].join('|'); }")
+                await a.evaluate("(el) => el._go('/graficos')")
+                await pg.wait_for_function("() => !!document.querySelector('cronologia-app').shadowRoot.querySelector('#cg-resumo .g-kpis')", timeout=15000)
+                await pg.wait_for_timeout(600)
+                fim = await a.evaluate("(el) => { const p = el.shadowRoot.querySelector('.page'); const b = p.querySelector('button.now-order'); if (!b) return ['', '']; const s = getComputedStyle(b); return [p.lastElementChild.className, [s.minHeight, s.fontWeight, s.fontSize, s.color, b.className].join('|')]; }")
+                check("now-order" in fim[0] and fim[1] == agora and agora, f"390 px › Gráficos: o Ordem dos cartões no fim da aba, igual ao da Agora ({fim}, {agora})")
+                await a.locator(".page button.now-order").scroll_into_view_if_needed(); await pg.screenshot(path=f"{SP}/shots/crgraf-ordem-botao-390.png")
+                await a.locator(".page button.now-order").click(); await pg.wait_for_timeout(700)
+                box = a.locator(".sheet")
+                check((await box.locator("h3").first.inner_text()).strip() == "Ordem dos cartões" and "A ordem dos Gráficos e quais cartões aparecem, para todos da casa." in await box.inner_text(), "390 px › a janela da Agora: Ordem dos cartões e a frase")
                 nomes = [" ".join(t.split()) for t in await box.locator(".nc-row .label").all_inner_texts()]
                 check(nomes == ["Resumo", "Quem faz o quê", "Doses de remédio", "Feito × esperado por mês", "Pontos por pessoa", "Rotinas atrasadas por cômodo", "Remédios"]
                       and await box.locator(".nc-row .grip").count() == 7 and await box.locator("input[aria-label='Mostrar Quem faz o quê']").count() == 1,
-                      f"390 px › Opções › Gráficos: cada cartão com a alça e a chave ({nomes})")
+                      f"390 px › Ordem dos cartões: cada cartão com a alça e a chave ({nomes})")
                 await box.locator(".nc-row").first.evaluate("(r) => r.scrollIntoView({ block: 'center' })"); await pg.wait_for_timeout(300)
                 alca = await box.locator(".nc-row[data-card=atrasadas] .grip").bounding_box()
                 topo = await box.locator(".nc-row").first.bounding_box()
@@ -176,6 +188,7 @@ async def main():
                 check(nomes[:2] == ["Rotinas atrasadas por cômodo", "Resumo"], f"390 px › arrastado pela alça: as Rotinas atrasadas no alto ({nomes[:3]})")
                 await box.locator("input[aria-label='Mostrar Quem faz o quê']").uncheck(); await pg.wait_for_timeout(900)
                 check(await box.locator(".nc-row.off[data-card=quem]").count() == 1, "390 px › o escondido fica apagado")
+                check(await box.locator(".now-reset").count() == 1, "390 px › com uma ordem própria: Voltar à ordem de sempre")
                 await pg.screenshot(path=f"{SP}/shots/crgraf-ordem-390.png")
                 await pg.reload(); await pg.wait_for_timeout(2200)
                 await a.evaluate("(el) => el._go('/graficos')")

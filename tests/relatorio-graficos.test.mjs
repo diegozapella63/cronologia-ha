@@ -243,6 +243,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     _go: async (p) => calls.push(["go", p]),
     updateComplete: Promise.resolve(true),
     _irCartao: (id) => calls.push(["ir", id]),
+    _openSheet: (n) => calls.push(["sheet", n]), // 1.199.2: o Ordem dos cartões no fim dos Gráficos
     ...extra,
   });
 
