@@ -1385,6 +1385,38 @@ export const calStyles = css`
       min-width: 260px;
     }
   }
+  /* 1.202.2 (o dono: "A data e o por cabem na mesma linha ali"): no remédio, as três escolhas do Por quanto tempo em duas
+     colunas deixam um lugar vazio ao lado do Até uma data; o Por N dias e a data vão para lá, em vez de numa linha só deles.
+     O calendário aberto da data ocupa a largura toda, embaixo */
+  @media (min-width: 360px) and (max-width: 999.98px) {
+    .sheet .field:has(> .chip-row.dur-op[data-n="3"]) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .sheet .field:has(> .chip-row.dur-op[data-n="3"]) > * {
+      grid-column: 1 / -1;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] {
+      display: contents;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] > .pick {
+      grid-column: auto;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] + :is(.time-row, .dp-until) {
+      grid-column: 2;
+      margin: 0;
+      min-width: 0;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] + .time-row {
+      flex-wrap: nowrap;
+      justify-content: center;
+      align-items: center;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] + .dp-until:has(> .cal) {
+      grid-column: 1 / -1;
+    }
+  }
   .fact {
     display: flex;
     align-items: flex-start;

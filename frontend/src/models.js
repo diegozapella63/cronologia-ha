@@ -1753,7 +1753,7 @@ export const ModelsMixin = (Base) =>
       const opts = f.kind === "remedio" ? [["sempre", "Uso contínuo"], ["dias", "Por alguns dias"], ["ate", "Até uma data"]] : [["sempre", "Sem data para acabar"], ["ate", "Até uma data"]];
       return html`<div class="field">
         <span class="flabel">${label}</span>
-        <div class="chip-row">${opts.map(([k, l]) => html`<button class="pick ${f.dur === k ? "on" : ""}" @click=${() => this._setForm({ dur: k })}>${icon(DUR_IC[k])}<span>${l}</span></button>`)}</div>
+        <div class="chip-row dur-op" data-n=${opts.length}>${opts.map(([k, l]) => html`<button class="pick ${f.dur === k ? "on" : ""}" @click=${() => this._setForm({ dur: k })}>${icon(DUR_IC[k])}<span>${l}</span></button>`)}</div>
         ${f.dur === "dias" ? html`<div class="time-row"><span class="tl">Por</span><input type="number" class="num-input" min="1" max="365" .value=${String(f.days)} @input=${(e) => this._setForm({ days: e.target.value })} /><span class="tl">dias</span></div>` : nothing}
         ${f.dur === "ate" ? html`<date-pick class="dp-until" .value=${f.until || ""} kind="nenhum" .min=${f.date} .weekStart=${this._app("week_start", 1)} .bid=${"kf-until"} .label=${"Até"} @pick=${(e) => e.detail.value && this._setForm({ until: e.detail.value })}></date-pick>` : nothing}
       </div>`;

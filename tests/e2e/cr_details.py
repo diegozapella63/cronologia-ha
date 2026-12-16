@@ -51,8 +51,12 @@ async def main():
         seg = sheet.locator(".seg.rep-seg button")
         texts = [t.strip() for t in await seg.all_inner_texts()]
         check(texts == ["Não", "Diário", "Semanal", "Mensal", "Anual"], f"Repetir: 5 short choices ({texts})")
-        tops = {round((await seg.nth(k).bounding_box())["y"]) for k in range(5)}
-        check(len(tops) == 1, f"Repetir in one line at 360 px ({tops})")
+        # 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): 3 em cima, 2 embaixo, da altura das outras escolhas
+        bx = [await seg.nth(k).bounding_box() for k in range(5)]
+        tops = [round(x["y"]) for x in bx]
+        check(len(set(tops[:3])) == 1 and len(set(tops[3:])) == 1 and tops[3] > tops[0], f"Repetir in two lines at 360 px: 3 + 2 ({tops})")
+        check(all(round(x["height"]) >= 50 for x in bx) and abs(bx[3]["width"] - bx[4]["width"]) < 1 and bx[3]["width"] > bx[0]["width"]
+              and abs((bx[4]["x"] + bx[4]["width"]) - (bx[2]["x"] + bx[2]["width"])) < 1, f"50 px tall, the two below wider, the rows the same width ({[(round(x['width']), round(x['height'])) for x in bx]})")
         fits = await A.evaluate("() => [...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.rep-seg button')].every((b) => b.scrollWidth <= b.clientWidth + 1)")
         check(fits, "every choice fits its button")
         check(await sheet.locator(".seg.rep-seg button.on").inner_text() == "Não", "Não chosen by default")

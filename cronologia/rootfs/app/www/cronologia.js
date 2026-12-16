@@ -920,6 +920,22 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
       font-size: 13px;
     }
   }
+  /* 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): no celular, as cinco em duas linhas, da altura
+     das outras escolhas: Não, Diário e Semanal em cima; Mensal e Anual embaixo, mais largas */
+  @media (max-width: 560px) {
+    .seg.rep-seg {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .seg.rep-seg > button {
+      grid-column: span 2;
+      min-height: 50px;
+      font-size: 14px;
+    }
+    .seg.rep-seg > button:nth-child(n + 4) {
+      grid-column: span 3;
+    }
+  }
   .seg.week-seg {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -6106,6 +6122,38 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
       min-width: 260px;
     }
   }
+  /* 1.202.2 (o dono: "A data e o por cabem na mesma linha ali"): no remédio, as três escolhas do Por quanto tempo em duas
+     colunas deixam um lugar vazio ao lado do Até uma data; o Por N dias e a data vão para lá, em vez de numa linha só deles.
+     O calendário aberto da data ocupa a largura toda, embaixo */
+  @media (min-width: 360px) and (max-width: 999.98px) {
+    .sheet .field:has(> .chip-row.dur-op[data-n="3"]) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .sheet .field:has(> .chip-row.dur-op[data-n="3"]) > * {
+      grid-column: 1 / -1;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] {
+      display: contents;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] > .pick {
+      grid-column: auto;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] + :is(.time-row, .dp-until) {
+      grid-column: 2;
+      margin: 0;
+      min-width: 0;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] + .time-row {
+      flex-wrap: nowrap;
+      justify-content: center;
+      align-items: center;
+    }
+    .sheet .field > .chip-row.dur-op[data-n="3"] + .dp-until:has(> .cal) {
+      grid-column: 1 / -1;
+    }
+  }
   .fact {
     display: flex;
     align-items: flex-start;
@@ -10034,7 +10082,7 @@ ${o}`:e.join(`
         ${t>0&&!this._scoreOn()?l`<span class="field-hint">${j("trophy")}<span>O placar está desligado (aba <b>Recompensas</b>).</span></span>`:u}
       </div>`}_durField(e){let t=this._form;if(t.freq==="uma")return u;let a=t.kind==="remedio"?[["sempre","Uso cont\xEDnuo"],["dias","Por alguns dias"],["ate","At\xE9 uma data"]]:[["sempre","Sem data para acabar"],["ate","At\xE9 uma data"]];return l`<div class="field">
         <span class="flabel">${e}</span>
-        <div class="chip-row">${a.map(([o,i])=>l`<button class="pick ${t.dur===o?"on":""}" @click=${()=>this._setForm({dur:o})}>${j(mp[o])}<span>${i}</span></button>`)}</div>
+        <div class="chip-row dur-op" data-n=${a.length}>${a.map(([o,i])=>l`<button class="pick ${t.dur===o?"on":""}" @click=${()=>this._setForm({dur:o})}>${j(mp[o])}<span>${i}</span></button>`)}</div>
         ${t.dur==="dias"?l`<div class="time-row"><span class="tl">Por</span><input type="number" class="num-input" min="1" max="365" .value=${String(t.days)} @input=${o=>this._setForm({days:o.target.value})} /><span class="tl">dias</span></div>`:u}
         ${t.dur==="ate"?l`<date-pick class="dp-until" .value=${t.until||""} kind="nenhum" .min=${t.date} .weekStart=${this._app("week_start",1)} .bid=${"kf-until"} .label=${"At\xE9"} @pick=${o=>o.detail.value&&this._setForm({until:o.detail.value})}></date-pick>`:u}
       </div>`}_calField(){let e=this._form,t=this._writable(),a=e.mode==="edit"?e.rid?t.filter(i=>i.id===e.cal):t.filter(i=>i.id===e.origCal||this._cal(e.origCal)&&this._cal(e.origCal).canDelete):t;if(a.length<=1)return u;let o=ua(this,a);return l`<div class="field">

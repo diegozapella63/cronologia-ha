@@ -456,6 +456,22 @@ export const styles = css`
       font-size: 13px;
     }
   }
+  /* 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): no celular, as cinco em duas linhas, da altura
+     das outras escolhas: Não, Diário e Semanal em cima; Mensal e Anual embaixo, mais largas */
+  @media (max-width: 560px) {
+    .seg.rep-seg {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .seg.rep-seg > button {
+      grid-column: span 2;
+      min-height: 50px;
+      font-size: 14px;
+    }
+    .seg.rep-seg > button:nth-child(n + 4) {
+      grid-column: span 3;
+    }
+  }
   .seg.week-seg {
     display: grid;
     grid-template-columns: 1fr 1fr;

@@ -132,7 +132,15 @@ async def main():
         await a.locator(".sheet .pick", has_text="2x").click()
         await pick_time(a.locator(".sheet .time-pill .pickf").nth(1), "23:30")
         await a.locator(".sheet .seg-grid button", has_text="Dia sim, dia não").click()
-        await a.locator(".sheet .pick", has_text="Por alguns dias").click()
+        # 1.202.2 (o dono: "A data e o por cabem na mesma linha ali"): a data e o Por N dias no lugar vazio ao lado do Até uma data
+        ate = a.locator(".sheet .chip-row.dur-op .pick", has_text="Até uma data")
+        await ate.click(); await A.wait_for_timeout(200)
+        r_ate, r_dp = await ate.bounding_box(), await a.locator(".sheet .dp-until").bounding_box()
+        check(abs(r_ate["y"] - r_dp["y"]) < 2 and r_dp["x"] >= r_ate["x"] + r_ate["width"], f"390 px: a data ao lado do Até uma data ({r_ate} {r_dp})")
+        await a.locator(".sheet .pick", has_text="Por alguns dias").click(); await A.wait_for_timeout(200)
+        r_tr = await a.locator(".sheet .chip-row.dur-op + .time-row").bounding_box()
+        check(abs(r_ate["y"] - r_tr["y"]) < 2 and r_tr["x"] >= r_ate["x"] + r_ate["width"] and abs(r_tr["height"] - r_ate["height"]) < 2,
+              f"390 px: o Por N dias ao lado do Até uma data, da mesma altura ({r_ate} {r_tr})")
         await a.locator(".sheet .num-input").fill("10")
         await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: fake_log(data).count("Amoxicilina") >= 2, "two events created, one per time")

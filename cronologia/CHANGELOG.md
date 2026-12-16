@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.202.2
+
+- **No celular**, o **Repetir** fica em duas linhas: **Não**, **Diário** e **Semanal** em cima, **Mensal** e **Anual** embaixo. Antes, as cinco ficavam apertadas numa linha.
+- **No celular**, no **Por quanto tempo** do remédio, a data e o **Por N dias** ficam ao lado do **Até uma data**, no lugar que sobrava na linha.
+
 ## 1.202.1
 
 - **Janela do compromisso**:
