@@ -10,7 +10,7 @@ import fs from "node:fs";
 import { Home, TODOS, ofApp } from "../cronologia/rootfs/app/lib/home.js";
 import { Store } from "../cronologia/rootfs/app/lib/store.js";
 import { Todos } from "../cronologia/rootfs/app/lib/todos.js";
-import { parseKind, occurrenceKey, buildDescription } from "../cronologia/rootfs/app/lib/kinds.js";
+import { parseKind, occurrenceKey, buildDescription, isoWithOffset } from "../cronologia/rootfs/app/lib/kinds.js";
 import { asActor } from "../cronologia/rootfs/app/lib/actor.js";
 
 const NOW = at(2026, 11, 2, 14, 0).getTime(); // Monday
@@ -1552,7 +1552,7 @@ describe("Home: sensors and finding calendars with models (fetch stubbed)", () =
     assert.equal(home.sensorsJson, "");
     globalThis.fetch = async (url, opts) => (posts.push([url, opts.method]), { ok: true });
     await home.publishSensors();
-    assert.equal(posts.length, 1 + 5 + 1, "all five sent the next time (no placar without Recompensas)");
+    assert.equal(posts.length, 1 + 8 + 1, "all eight sent the next time (no placar without Recompensas)");
     assert.deepEqual(posts.at(-1), ["http://ha/api/states/sensor.cronologia_placar", "DELETE"], "1.192.0: and the placar of before goes away");
   });
   // 1.78.0: Férias and Rotinas pendentes
@@ -1591,7 +1591,7 @@ describe("Home: sensors and finding calendars with models (fetch stubbed)", () =
     await home.removeSensors();
     assert.deepEqual(
       deletes.map((d) => d[0]),
-      ["sensor.cronologia_remedios_hoje", "binary_sensor.cronologia_remedio_atrasado", "sensor.cronologia_manutencoes_vencidas", "sensor.cronologia_placar", "binary_sensor.cronologia_ferias", "sensor.cronologia_rotinas_pendentes"],
+      ["sensor.cronologia_remedios_hoje", "binary_sensor.cronologia_remedio_atrasado", "sensor.cronologia_manutencoes_vencidas", "sensor.cronologia_placar", "binary_sensor.cronologia_ferias", "sensor.cronologia_rotinas_pendentes", "sensor.cronologia_proximo_remedio", "sensor.cronologia_rotinas_atrasadas", "sensor.cronologia_proxima_manutencao"],
     );
     assert.ok(deletes.every((d) => d[1] === "DELETE"));
     assert.equal(home.sensorsJson, "");
@@ -2138,6 +2138,100 @@ describe("Home: the sensors with each kind of day", () => {
     assert.equal(c["sensor.cronologia_placar"], undefined);
     home.token = "";
     assert.deepEqual(await publica(home, {}), {}, "no token: nothing sent");
+  });
+  // 1.198.0 (_revisao/sensores.md; o dono: «pode seguir em todas sim»)
+  it("1.198.0: o próximo remédio (a hora da dose, com o remédio, a dose, quem e os minutos), sem nenhum: desconhecido", async () => {
+    const { home } = setup({ app: { sensors_on: true } });
+    home.token = "t";
+    const em = (min) => isoWithOffset(new Date(Date.now() + min * 60000));
+    let c = await publica(home, {
+      meds: [
+        { summary: "Losartana", time: "08:00", start: em(-30), who: "Beto", state: "atrasado" },
+        { summary: "Ômega", time: "22:00", start: em(240), state: "depois" },
+        { summary: "Vitamina D", time: "12:00", start: em(90), dose: "1 cápsula", who: "Ana", state: "depois" },
+        { summary: "Sem hora", start: "2026-11-02", state: "depois" },
+        { summary: "Tomado", time: "11:00", start: em(30), state: "tomado", taken: {} },
+      ],
+    });
+    const p = c["sensor.cronologia_proximo_remedio"];
+    assert.equal(Date.parse(p.state), Date.parse(em(90)) - (Date.parse(em(90)) % 1000));
+    assert.deepEqual([p.attributes.friendly_name, p.attributes.device_class, p.attributes.remedio, p.attributes.dose, p.attributes.quem], ["CronologIA: próximo remédio", "timestamp", "Vitamina D", "1 cápsula", "Ana"]);
+    assert.ok(Math.abs(p.attributes.minutos - 90) <= 1, `minutos ${p.attributes.minutos}`);
+    c = await publica(home, { meds: [{ summary: "Ômega", time: "22:00", start: em(240), state: "depois" }] });
+    assert.deepEqual([c["sensor.cronologia_proximo_remedio"].attributes.dose, c["sensor.cronologia_proximo_remedio"].attributes.quem], [null, null]);
+    c = await publica(home, { meds: [{ summary: "Losartana", time: "08:00", start: em(-30), state: "atrasado" }] });
+    assert.deepEqual([c["sensor.cronologia_proximo_remedio"].state, c["sensor.cronologia_proximo_remedio"].attributes.remedio, c["sensor.cronologia_proximo_remedio"].attributes.minutos], ["unknown", null, null]);
+  });
+  it("1.198.0: os minutos do próximo remédio sozinhos não mandam tudo de novo antes de 10 minutos", async () => {
+    const { home } = setup({ app: { sensors_on: true } });
+    home.token = "t";
+    const start = isoWithOffset(new Date(Date.now() + 90 * 60000));
+    home.index = { meds: [{ summary: "Vitamina D", time: "12:00", start, state: "depois" }], maint: [], routines: [], away: null, score: null };
+    let vezes = 0;
+    globalThis.fetch = async () => (vezes++, { ok: true });
+    home.sensorsJson = "";
+    await home.publishSensors();
+    const antes = vezes;
+    home.index = { ...home.index };
+    const realNow = Date.now;
+    Date.now = () => realNow() + 2 * 60000;
+    try {
+      await home.publishSensors();
+    } finally {
+      Date.now = realNow;
+    }
+    assert.equal(vezes, antes, "só os minutos mudaram");
+  });
+  it("1.198.0: as rotinas atrasadas (as do número dos Gráficos, com a rotina, quem e o período) e a próxima manutenção (a data, sem as vencidas)", async () => {
+    const { home } = setup({ app: { sensors_on: true } });
+    home.token = "t";
+    const c = await publica(home, {
+      routines: [
+        { kind: "rotina", summary: "Regar as plantas", who: "Ana", period: "manha", late: 2, done: null },
+        { kind: "rotina", summary: "Trocar a roupa de cama", who: "", period: "", late: 1, done: null },
+        { kind: "rotina", summary: "Tirar o lixo", who: "Beto", period: "noite", late: 0, done: null },
+        { kind: "rotina", summary: "Varrer", who: "Beto", period: "tarde", late: 3, done: { by: "Beto" } },
+      ],
+      maint: [
+        { summary: "Limpar a calha", state: "vencida", due: "2026-10-01", days: -30 },
+        { summary: "Trocar o filtro do ar", state: "perto", due: "2026-11-07", days: 5 },
+        { summary: "Revisar o extintor", state: "ok", due: "2027-03-01", days: 120 },
+      ],
+    });
+    const r = c["sensor.cronologia_rotinas_atrasadas"];
+    assert.equal(r.state, 2);
+    assert.deepEqual(r.attributes.itens, [{ rotina: "Regar as plantas", quem: "Ana", periodo: "Manhã" }, { rotina: "Trocar a roupa de cama", quem: null, periodo: null }]);
+    assert.deepEqual([r.attributes.friendly_name, r.attributes.unit_of_measurement, r.attributes.state_class], ["CronologIA: rotinas atrasadas", "rotinas", "measurement"]);
+    const m = c["sensor.cronologia_proxima_manutencao"];
+    assert.deepEqual([m.state, m.attributes.titulo, m.attributes.dias, m.attributes.device_class, m.attributes.friendly_name], ["2026-11-07", "Trocar o filtro do ar", 5, "date", "CronologIA: próxima manutenção"]);
+    const vazio = await publica(home, { maint: [{ summary: "Limpar a calha", state: "vencida", due: "2026-10-01", days: -30 }] });
+    assert.deepEqual([vazio["sensor.cronologia_proxima_manutencao"].state, vazio["sensor.cronologia_proxima_manutencao"].attributes.titulo, vazio["sensor.cronologia_rotinas_atrasadas"].state], ["unknown", null, 0]);
+    // SE-VA1 e SE-VA3: o histórico longo nos que contam; o nome «CronologIA: …» em todos
+    for (const id of ["sensor.cronologia_remedios_hoje", "sensor.cronologia_manutencoes_vencidas", "sensor.cronologia_rotinas_pendentes"]) assert.equal(c[id].attributes.state_class, "measurement", id);
+    const nomes = Object.values(c).filter(Boolean).map((b) => b.attributes.friendly_name);
+    assert.ok(nomes.length === 8 && nomes.every((n) => /^CronologIA: [a-zçãéáíóú]/.test(n)), nomes.join(", "));
+  });
+  it("1.198.0 (SE-VA2): o Home Assistant reiniciou (o de remédios sumiu): todos de novo; lá, fora do ar, nada mandado ou desligado: nada", async () => {
+    const { home, store } = setup({ app: { sensors_on: true } });
+    home.token = "t";
+    home.index = { meds: [], maint: [], routines: [], away: null, score: null };
+    let pedidos = [];
+    globalThis.fetch = async (url, o) => (pedidos.push([url.split("/states/")[1], (o && o.method) || "GET"]), { ok: true, status: 200 });
+    assert.equal(await home.checkSensors(), false, "nada mandado ainda");
+    assert.equal(pedidos.length, 0);
+    await home.publishSensors();
+    pedidos = [];
+    assert.equal(await home.checkSensors(), false);
+    assert.deepEqual(pedidos, [["sensor.cronologia_remedios_hoje", "GET"]]);
+    globalThis.fetch = async () => Promise.reject(new Error("offline"));
+    assert.equal(await home.checkSensors(), false, "fora do ar: a volta seguinte vê");
+    pedidos = [];
+    globalThis.fetch = async (url, o) => (pedidos.push([url.split("/states/")[1], (o && o.method) || "GET"]), pedidos.length === 1 ? { ok: false, status: 404 } : { ok: true, status: 200 });
+    assert.equal(await home.checkSensors(), true);
+    assert.equal(pedidos.filter(([, m]) => m === "POST").length, 8, "todos de novo");
+    assert.ok(pedidos.some(([id, m]) => id === "sensor.cronologia_placar" && m === "DELETE"), "e o placar desligado sai de novo");
+    store.setApp({ sensors_on: false });
+    assert.equal(await home.checkSensors(), false);
   });
   it("turned off: each sensor is deleted; offline, it goes with the next restart; no token: nothing", async () => {
     const { home } = setup();

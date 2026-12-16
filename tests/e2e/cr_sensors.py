@@ -27,10 +27,11 @@ time.sleep(0.6)
 req("POST", "sensor.cronologia_remedios_hoje", {"state": "3", "attributes": {}})
 req("POST", "sensor.cronologia_ia_hoje", {"state": "1", "attributes": {}})
 check(has("sensor.cronologia_remedios_hoje"), "an old sensor is there before the app starts")
-env = dict(os.environ, TZ="America/Sao_Paulo", CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
+env = dict(os.environ, TZ="America/Sao_Paulo", CRONOLOGIA_DEV="1", CRONOLOGIA_SENSORES_MS="1500", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
 procs.append(subprocess.Popen(["node", f"{REPO}/cronologia/rootfs/app/server.js"], env=env, stdout=open(f"{data}/app.log", "w"), stderr=subprocess.STDOUT)); time.sleep(1.3)
 SENS = ["sensor.cronologia_remedios_hoje", "binary_sensor.cronologia_remedio_atrasado", "sensor.cronologia_manutencoes_vencidas", "sensor.cronologia_ia_hoje",
-        "sensor.cronologia_rotinas_pendentes", "binary_sensor.cronologia_ferias", "sensor.cronologia_proximo"]
+        "sensor.cronologia_rotinas_pendentes", "binary_sensor.cronologia_ferias", "sensor.cronologia_proximo",
+        "sensor.cronologia_proximo_remedio", "sensor.cronologia_rotinas_atrasadas", "sensor.cronologia_proxima_manutencao"]
 async def wait_for(fn, label, tries=40):
     for _ in range(tries):
         try:
@@ -65,12 +66,26 @@ async def main():
         await wait_for(lambda: all(has(e) for e in SENS), "on: the sensors are created")
         check(req("GET", "sensor.cronologia_remedios_hoje")["attributes"].get("total") == 5, "with the doses of today")
         rows = [t.split("\n")[0] for t in await panel.locator(":scope > .sub-op > .sensor-list .sensor-row > code").all_inner_texts()]
-        check("binary_sensor.cronologia_remedio_atrasado" in rows and len(rows) == 7 and "sensor.cronologia_placar" not in rows, f"the list of sensors, no placar without Recompensas ({rows})")
+        check("binary_sensor.cronologia_remedio_atrasado" in rows and len(rows) == 10 and "sensor.cronologia_placar" not in rows, f"the list of sensors, no placar without Recompensas ({rows})")
         # 1.78.0: the next appointment, férias and the routines of today
         check(all(e in rows for e in ["sensor.cronologia_proximo", "binary_sensor.cronologia_ferias", "sensor.cronologia_rotinas_pendentes"]), "the new sensors are in the list")
         nx = req("GET", "sensor.cronologia_proximo")
         check(nx["attributes"].get("device_class") == "timestamp" and (nx["state"] == "unknown" or nx["attributes"].get("titulo")), f"proximo: when it starts, with the title ({nx['state']}, {nx['attributes'].get('titulo')})")
         check(req("GET", "binary_sensor.cronologia_ferias")["state"] == "off", "férias: off")
+        # 1.198.0 (_revisao/sensores.md; o dono: «pode seguir em todas sim»): os três novos, o histórico longo e os nomes «CronologIA: …»
+        check(all(e in rows for e in ["sensor.cronologia_proximo_remedio", "sensor.cronologia_rotinas_atrasadas", "sensor.cronologia_proxima_manutencao"]), "1.198.0: the three new sensors are in the list")
+        pr = req("GET", "sensor.cronologia_proximo_remedio")["attributes"]
+        ra = req("GET", "sensor.cronologia_rotinas_atrasadas")["attributes"]
+        pm = req("GET", "sensor.cronologia_proxima_manutencao")["attributes"]
+        check(pr.get("device_class") == "timestamp" and "remedio" in pr and ra.get("state_class") == "measurement" and isinstance(ra.get("itens"), list) and pm.get("device_class") == "date" and "dias" in pm,
+              f"1.198.0: próximo remédio (timestamp), rotinas atrasadas (measurement, itens), próxima manutenção (date) ({pr.get('remedio')}, {len(ra.get('itens') or [])}, {pm.get('titulo')})")
+        check(all(req("GET", e)["attributes"].get("state_class") == "measurement" for e in ("sensor.cronologia_remedios_hoje", "sensor.cronologia_manutencoes_vencidas", "sensor.cronologia_rotinas_pendentes")), "1.198.0: the counts with state_class measurement")
+        nomes = [req("GET", e)["attributes"].get("friendly_name", "") for e in SENS if e != "sensor.cronologia_ia_hoje"]
+        check(all(n.startswith("CronologIA: ") for n in nomes), f"1.198.0: every name as «CronologIA: …» ({nomes})")
+        # SE-VA2: o Home Assistant reiniciou e esqueceu os sensores; o app confere (aqui a cada 1,5 s) e manda todos de novo
+        for e in SENS: req("DELETE", e)
+        check(not has("sensor.cronologia_remedios_hoje"), "Home Assistant restarted: the sensors are gone")
+        await wait_for(lambda: all(has(e) for e in SENS), "1.198.0: after the restart, all the sensors come back by themselves")
         await A.screenshot(path=f"{SP}/shots/crs-on.png", full_page=True)
         # 1.123.1 (o dono: "se o usar IA tá desativado não faz sentido esse sensor de IA"): Usar IA off, the AI sensor goes
         ia = A.locator("input[aria-label='Usar IA']").first
@@ -82,7 +97,7 @@ async def main():
             if "sensor.cronologia_ia_hoje" not in rows:
                 break
             await A.wait_for_timeout(100)
-        check("sensor.cronologia_ia_hoje" not in rows and len(rows) == 6, f"and out of the list ({rows})")
+        check("sensor.cronologia_ia_hoje" not in rows and len(rows) == 9, f"and out of the list ({rows})")
         await ia.check()
         await wait_for(lambda: has("sensor.cronologia_ia_hoje"), "Usar IA on again: it comes back")
         await sw.uncheck()

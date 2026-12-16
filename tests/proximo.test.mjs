@@ -27,7 +27,7 @@ describe("proximo: what the sensor says", () => {
     assert.equal(s.state, iso(at(2026, 11, 2, 15, 0).getTime()));
     assert.deepEqual(
       { ...s.attributes, fim: s.attributes.fim === iso(at(2026, 11, 2, 15, 30).getTime()) },
-      { friendly_name: "CronologIA Próximo compromisso", icon: "mdi:calendar-clock", device_class: "timestamp", titulo: "Dentista", fim: true, local: null, calendario: "Casa", minutos: 60, agora: "Reunião" },
+      { friendly_name: "CronologIA: próximo compromisso", icon: "mdi:calendar-clock", device_class: "timestamp", titulo: "Dentista", fim: true, local: null, calendario: "Casa", minutos: 60, agora: "Reunião" },
     );
   });
   it("a dose of medicine stays out (it has its own sensor)", () => {

@@ -381,14 +381,31 @@ Com **Criar sensores** ligado (em **Mais › Configurações › Integrações �
 
 - `sensor.cronologia_remedios_hoje`: quantas doses faltam hoje, com `tomados`, `pulados`, `total`, `atrasados`, `proximo` e `pendentes`;
 - `binary_sensor.cronologia_remedio_atrasado`: ligado quando alguma dose passou do tempo (classe "problema");
+- `sensor.cronologia_proximo_remedio` (1.198.0): a hora da próxima dose de hoje (classe "timestamp"), com `remedio`, `dose`, `quem` e `minutos` (quanto falta); sem outra dose hoje, fica desconhecido;
 - `sensor.cronologia_rotinas_pendentes`: quantas rotinas da casa faltam hoje, com `feitas`, `total`, quantas faltam de `manha`, `tarde` e `noite`, e `pendentes`;
+- `sensor.cronologia_rotinas_atrasadas` (1.198.0): quantas rotinas estão atrasadas agora, o mesmo número dos **Gráficos**, com `itens` (a `rotina`, `quem` faz e o `periodo`);
 - `sensor.cronologia_manutencoes_vencidas`: quantas manutenções venceram, com `vencidas` e `proximas`;
+- `sensor.cronologia_proxima_manutencao` (1.198.0): o dia da próxima manutenção que ainda não venceu (classe "date"), com `titulo` e `dias` (quantos faltam);
 - `sensor.cronologia_proximo`: quando começa o próximo compromisso com horário dos calendários que aparecem (nos próximos 2 dias; os de dia inteiro, os remédios, que têm o sensor deles, e os já marcados como feitos ficam de fora), com `titulo`, `fim`, `local`, `calendario`, `minutos` (quanto falta) e `agora` (o que está acontecendo); sem nada pela frente, fica desconhecido;
 - `binary_sensor.cronologia_ferias`: ligado no modo férias, com `de` e `ate` (as férias marcadas, mesmo antes de começar);
 - `sensor.cronologia_placar` (com o placar ligado): quem está na frente, com `pontos` de cada um, `premio`, `periodo` e `termina`;
 - `sensor.cronologia_ia_hoje`: os pedidos à IA de hoje, com erros, limite e tokens estimados (veja **Uso da IA**).
 
+Os nomes aparecem como **CronologIA: remédios a tomar hoje**, **CronologIA: próximo remédio** e assim por diante. Os que contam doses, rotinas e manutenções têm `state_class: measurement`: o Home Assistant guarda o histórico longo e desenha o gráfico de estatística (1.198.0). Quando o Home Assistant reinicia, ele esquece os sensores; o app confere a cada 5 minutos e, se sumiram, manda todos de novo (1.198.0).
+
 Exemplos de automação:
+
+```yaml
+# na hora do remédio, a Alexa do quarto lembra (com offset: "-00:10:00", 10 minutos antes)
+triggers:
+  - trigger: time
+    at:
+      entity_id: sensor.cronologia_proximo_remedio
+actions:
+  - action: notify.alexa_media_quarto
+    data:
+      message: "{{ state_attr('sensor.cronologia_proximo_remedio', 'quem') or 'Pessoal' }}, hora de tomar {{ state_attr('sensor.cronologia_proximo_remedio', 'remedio') }}."
+```
 
 ```yaml
 # meia hora antes do próximo compromisso, um aviso no celular

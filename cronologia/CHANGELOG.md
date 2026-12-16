@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.198.0
+
+- **Sensores no Home Assistant**: três sensores novos. **CronologIA: próximo remédio** dá a hora da próxima dose de hoje, para a Alexa lembrar na hora. **CronologIA: rotinas atrasadas** traz as rotinas atrasadas e quem faz cada uma. **CronologIA: próxima manutenção** dá o dia da próxima manutenção.
+- Os nomes dos sensores aparecem como «CronologIA: …», igual aos outros apps.
+- Os sensores que contam remédios, rotinas e manutenções guardam o histórico longo no Home Assistant.
+- Depois que o Home Assistant reinicia, os sensores voltam em até 5 minutos.
+- A Documentação lista os sensores novos, com um exemplo de automação (o dono: «pode seguir em todas sim»).
+
 ## 1.197.4
 
 - **Anexos** numa janela larga (720 px ou mais): cada arquivo numa linha só, com o nome e o tipo na esquerda e os botões **Baixar**, **Ler com a IA**, **Mandar ao Gemini Notebook** e **Apagar** na direita (o dono: «em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita»). De 480 a 719 px, os botões ficam embaixo do nome, dois por linha e do mesmo tamanho (o dono: «em telas grandes aqui deixar os botões em 2 linhas»). No celular, como antes. A pergunta **Apagar …? Não volta.** fica numa linha só.

@@ -498,6 +498,19 @@ const nextSensor = new NextSensor({
   checks: () => store.data.checks || {},
 });
 setInterval(() => nextSensor.publish().catch(() => {}), 5 * 60000);
+// 1.198.0 (sensores.md, SE-VA2, como o CorrerIA 1.138.0): o Home Assistant que reiniciou esquece os sensores; a cada 5
+// minutos, o de remédios sumido manda todos de novo, também o próximo compromisso e o do Uso da IA
+setInterval(() => {
+  home
+    .checkSensors()
+    .then((voltou) => {
+      if (!voltou) return;
+      nextSensor.last = "";
+      nextSensor.publish().catch(() => {});
+      if (usage.enabled()) usage.publish().catch(() => {});
+    })
+    .catch(() => {});
+}, (DEV && Number(process.env.CRONOLOGIA_SENSORES_MS)) || 5 * 60000);
 
 const pushPrefs = () => {
   for (const w of prefWatchers) w.session.event(w.id, store.prefs);

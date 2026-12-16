@@ -25,7 +25,8 @@ const DAY = 86400000;
 const BACK_DAYS = 200;
 // what Sensores no Home Assistant creates (and removes when turned off)
 // (1.78.0: férias and the routines still to do today too; the next appointment is in lib/proximo.js)
-const SENSORS = ["sensor.cronologia_remedios_hoje", "binary_sensor.cronologia_remedio_atrasado", "sensor.cronologia_manutencoes_vencidas", "sensor.cronologia_placar", "binary_sensor.cronologia_ferias", "sensor.cronologia_rotinas_pendentes"];
+const SENSORS = ["sensor.cronologia_remedios_hoje", "binary_sensor.cronologia_remedio_atrasado", "sensor.cronologia_manutencoes_vencidas", "sensor.cronologia_placar", "binary_sensor.cronologia_ferias", "sensor.cronologia_rotinas_pendentes", "sensor.cronologia_proximo_remedio", "sensor.cronologia_rotinas_atrasadas", "sensor.cronologia_proxima_manutencao"];
+const PERIODO = { manha: "Manhã", tarde: "Tarde", noite: "Noite" };
 const AHEAD_DAYS = 800;
 const SNOOZE_MIN = 15;
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4 };
@@ -1451,12 +1452,37 @@ export class Home {
     }
   }
 
+  /**
+   * 1.198.0 (_revisao/sensores.md, SE-VA2, como o rodada_sensores do CorrerIA 1.138.0): o Home Assistant que reiniciou
+   * esquece os sensores. A cada 5 minutos, o server.js pergunta pelo de remédios; sumido (404), todos vão de novo na
+   * hora. true: mandou de novo (e o server.js manda os outros: o próximo compromisso e o Uso da IA).
+   */
+  async checkSensors() {
+    if (!this.index || !this.token || !this.sensorsOn() || !this.sensorsJson) return false;
+    try {
+      const res = await fetch(`${this.rest}/states/${SENSORS[0]}`, { headers: { authorization: `Bearer ${this.token}` }, signal: AbortSignal.timeout(10000) });
+      if (res.status !== 404) return false;
+    } catch (err) {
+      return false; // fora do ar: a volta seguinte vê
+    }
+    this.sensorsJson = "";
+    this.placarFora = false;
+    await this.publishSensors();
+    return true;
+  }
+
   async publishSensors() {
     if (!this.index || !this.token || !this.sensorsOn()) return;
     const ix = this.index;
     const pending = ix.meds.filter((m) => !m.taken);
     const late = ix.meds.filter((m) => m.state === "atrasado");
     const next = pending.find((m) => m.state === "depois");
+    // 1.198.0 (sensores.md; o dono: «pode seguir em todas sim»): o nome «CronologIA: …» (SE-VA3), o histórico longo nos que
+    // contam (SE-VA1, state_class) e três novos: o próximo remédio (SE-CR1), as rotinas atrasadas (SE-CR2) e a próxima
+    // manutenção (SE-CR3)
+    const now = Date.now();
+    const proxima = pending.filter((m) => m.state === "depois" && m.time && Number.isFinite(msOf(m.start))).sort((a, b) => msOf(a.start) - msOf(b.start))[0] || null;
+    const ms = proxima ? msOf(proxima.start) : 0;
     const desc = (m) => `${m.time ? `${m.time} ` : ""}${m.summary}${m.who ? ` (${m.who})` : ""}`;
     // Modo férias: the house rests, so no maintenance is due (the medicines go on)
     const overdue = ix.away ? [] : ix.maint.filter((m) => m.state === "vencida");
@@ -1464,23 +1490,33 @@ export class Home {
     const sensors = {
       "sensor.cronologia_remedios_hoje": {
         state: pending.length,
-        attributes: { friendly_name: "CronologIA Remédios a tomar hoje", icon: "mdi:pill", unit_of_measurement: "doses", tomados: ix.meds.filter((m) => m.state === "tomado").length, pulados: ix.meds.filter((m) => m.state === "pulado").length, total: ix.meds.length, atrasados: late.map(desc), proximo: next ? desc(next) : null, pendentes: pending.map(desc) },
+        attributes: { friendly_name: "CronologIA: remédios a tomar hoje", icon: "mdi:pill", unit_of_measurement: "doses", state_class: "measurement", tomados: ix.meds.filter((m) => m.state === "tomado").length, pulados: ix.meds.filter((m) => m.state === "pulado").length, total: ix.meds.length, atrasados: late.map(desc), proximo: next ? desc(next) : null, pendentes: pending.map(desc) },
       },
       "binary_sensor.cronologia_remedio_atrasado": {
         state: late.length ? "on" : "off",
-        attributes: { friendly_name: "CronologIA Remédio atrasado", device_class: "problem", icon: "mdi:pill-off", atrasados: late.map(desc) },
+        attributes: { friendly_name: "CronologIA: remédio atrasado", device_class: "problem", icon: "mdi:pill-off", atrasados: late.map(desc) },
       },
       "sensor.cronologia_manutencoes_vencidas": {
         state: overdue.length,
-        attributes: { friendly_name: "CronologIA Manutenções vencidas", icon: "mdi:wrench-clock", unit_of_measurement: "itens", vencidas: overdue.map((m) => `${m.summary} (${m.due})`), proximas: soon.map((m) => `${m.summary} (${m.due})`) },
+        attributes: { friendly_name: "CronologIA: manutenções vencidas", icon: "mdi:wrench-clock", unit_of_measurement: "itens", state_class: "measurement", vencidas: overdue.map((m) => `${m.summary} (${m.due})`), proximas: soon.map((m) => `${m.summary} (${m.due})`) },
       },
+      "sensor.cronologia_proximo_remedio": {
+        state: proxima ? isoWithOffset(new Date(ms)) : "unknown",
+        attributes: { friendly_name: "CronologIA: próximo remédio", icon: "mdi:pill-multiple", device_class: "timestamp", remedio: proxima ? proxima.summary : null, dose: proxima ? proxima.dose || null : null, quem: proxima ? proxima.who || null : null, minutos: proxima ? Math.max(0, Math.round((ms - now) / 60000)) : null },
+      },
+    };
+    // a próxima que ainda não venceu (as vencidas estão no de manutenções vencidas); no modo férias também, só a data
+    const prox = ix.maint.filter((m) => m.days >= 0).sort((a, b) => a.days - b.days || String(a.summary).localeCompare(String(b.summary), "pt-BR"))[0] || null;
+    sensors["sensor.cronologia_proxima_manutencao"] = {
+      state: prox ? prox.due : "unknown",
+      attributes: { friendly_name: "CronologIA: próxima manutenção", icon: "mdi:wrench-outline", device_class: "date", titulo: prox ? prox.summary : null, dias: prox ? prox.days : null },
     };
     // 1.78.0: Férias (on while away: the house in away mode, the alarm on) and the routines still to do today
     const away = cleanAway(this.store.data.app.away);
     const ahead = away && away.to >= ymdOf(new Date()) ? away : null;
     sensors["binary_sensor.cronologia_ferias"] = {
       state: ix.away ? "on" : "off",
-      attributes: { friendly_name: "CronologIA Férias", icon: ix.away ? "mdi:beach" : "mdi:home-outline", de: ahead ? ahead.from : null, ate: ahead ? ahead.to : null },
+      attributes: { friendly_name: "CronologIA: férias", icon: ix.away ? "mdi:beach" : "mdi:home-outline", de: ahead ? ahead.from : null, ate: ahead ? ahead.to : null },
     };
     const chores = ix.routines.filter((r) => r.kind === "rotina");
     const todo = chores.filter((r) => !r.done);
@@ -1488,16 +1524,23 @@ export class Home {
     const inPeriod = (id) => todo.filter((r) => r.period === id).length;
     sensors["sensor.cronologia_rotinas_pendentes"] = {
       state: todo.length,
-      attributes: { friendly_name: "CronologIA Rotinas pendentes", icon: "mdi:broom", unit_of_measurement: "rotinas", feitas: chores.length - todo.length, total: chores.length, manha: inPeriod("manha"), tarde: inPeriod("tarde"), noite: inPeriod("noite"), pendentes: todo.map(descR) },
+      attributes: { friendly_name: "CronologIA: rotinas pendentes", icon: "mdi:broom", unit_of_measurement: "rotinas", state_class: "measurement", feitas: chores.length - todo.length, total: chores.length, manha: inPeriod("manha"), tarde: inPeriod("tarde"), noite: inPeriod("noite"), pendentes: todo.map(descR) },
+    };
+    // as rotinas atrasadas agora: as mesmas do número dos Gráficos (historico.js, rotinas_atrasadas)
+    const atrasadas = ix.routines.filter((r) => r.late > 0 && !r.done);
+    sensors["sensor.cronologia_rotinas_atrasadas"] = {
+      state: atrasadas.length,
+      attributes: { friendly_name: "CronologIA: rotinas atrasadas", icon: "mdi:clock-alert-outline", unit_of_measurement: "rotinas", state_class: "measurement", itens: atrasadas.map((r) => ({ rotina: r.summary, quem: r.who || null, periodo: PERIODO[r.period] || null })) },
     };
     const sc = ix.score;
     if (sc && sc.enabled) {
       sensors["sensor.cronologia_placar"] = {
         state: sc.leader || (sc.rows.some((r) => r.points > 0) ? "Empate" : "Ninguém"),
-        attributes: { friendly_name: "CronologIA Placar", icon: "mdi:trophy", pontos: Object.fromEntries(sc.rows.map((r) => [r.name, r.points])), premio: sc.current.reward || (Object.keys(sc.current.prizes).length ? Object.entries(sc.current.prizes).map(([n, t]) => `${n}: ${t}`).join(" · ") : null), premios: sc.current.prizes, periodo: sc.current.label, termina: sc.current.end },
+        attributes: { friendly_name: "CronologIA: placar", icon: "mdi:trophy", pontos: Object.fromEntries(sc.rows.map((r) => [r.name, r.points])), premio: sc.current.reward || (Object.keys(sc.current.prizes).length ? Object.entries(sc.current.prizes).map(([n, t]) => `${n}: ${t}`).join(" · ") : null), premios: sc.current.prizes, periodo: sc.current.label, termina: sc.current.end },
       };
     }
-    const json = JSON.stringify(sensors);
+    // os minutos do próximo remédio mudam a cada vez: vai quando outra coisa mudou, ou a cada 10 minutos
+    const json = JSON.stringify(sensors).replace(/"minutos":\d+/, "");
     if (json === this.sensorsJson && Date.now() - this.sensorsAt < 10 * 60000) return;
     this.sensorsJson = json;
     this.sensorsAt = Date.now();

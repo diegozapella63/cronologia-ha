@@ -4289,8 +4289,11 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     const list = [
       ["sensor.cronologia_remedios_hoje", "doses a tomar hoje (com as atrasadas e a próxima)"],
       ["binary_sensor.cronologia_remedio_atrasado", "liga quando um remédio atrasa"],
+      ["sensor.cronologia_proximo_remedio", "a hora da próxima dose de hoje"],
       ["sensor.cronologia_rotinas_pendentes", "rotinas da casa que faltam hoje"],
+      ["sensor.cronologia_rotinas_atrasadas", "rotinas atrasadas agora"],
       ["sensor.cronologia_manutencoes_vencidas", "manutenções vencidas e as próximas"],
+      ["sensor.cronologia_proxima_manutencao", "o dia da próxima manutenção"],
       ["sensor.cronologia_proximo", "quando começa o próximo compromisso, com o título e o local"],
       ["binary_sensor.cronologia_ferias", "liga no modo férias"],
       ...(score ? [["sensor.cronologia_placar", "quem lidera o placar e os pontos"]] : []),
@@ -4299,7 +4302,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     return html`<div class="panel" id="sensores">
       ${this._secHead("activity", "Sensores no Home Assistant")}
       <div class="row switch-row">
-        <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">A agenda, os remédios e o placar aparecem no Home Assistant, para usar em painéis e automações.</div></div>
+        <div class="grow"><div class="label">Criar sensores</div><div class="hint" style="white-space:normal">A agenda, os remédios, as rotinas, as manutenções e o placar aparecem no Home Assistant, para usar em painéis e automações.</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ sensors_on: e.target.checked ? true : null })} aria-label="Criar sensores" /><span class="track"></span></label>
       </div>
       ${on ? html`<div class="sub-op"><div class="sub-box sensor-list">${list.map(([id, t]) => html`<div class="sensor-row"><code>${id}</code><span>${t}</span></div>`)}</div></div>` : nothing}

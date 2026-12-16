@@ -25,7 +25,7 @@ export function nextState(list, checks = {}, now = Date.now()) {
   const open = list.filter(({ cal, e, s, f }) => !allDayOf(e.start) && Number.isFinite(s) && f > now && !checks[occurrenceKey(cal.id, e)] && (parseKind(e.description) || {}).kind !== "remedio");
   const current = open.filter((x) => x.s <= now).sort((a, b) => b.s - a.s)[0] || null;
   const next = open.filter((x) => x.s > now && x.s - now <= AHEAD_MS).sort((a, b) => a.s - b.s)[0] || null;
-  const attrs = { friendly_name: "CronologIA Próximo compromisso", icon: "mdi:calendar-clock", device_class: "timestamp" };
+  const attrs = { friendly_name: "CronologIA: próximo compromisso", icon: "mdi:calendar-clock", device_class: "timestamp" };
   if (!next) return { state: "unknown", attributes: { ...attrs, titulo: null, agora: current ? String(current.e.summary || "") : null } };
   return {
     state: local(next.s),
