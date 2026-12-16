@@ -257,7 +257,7 @@ describe("os Anexos no formulário e no Paguei", () => {
   it("Opções › Anexos: Permitir mandar receitas ao Gemini Notebook, desligado de início", async () => {
     const app = await novoApp();
     const v = app._renderOptions();
-    assert.match(text(v), /Anexos Permitir mandar receitas ao Gemini Notebook A receita e a bula dos remédios, pelo CorrerIA\. As contas e as manutenções vão sem isto\./);
+    assert.match(text(v), /Anexos Permitir mandar receitas ao Gemini Notebook Envia a receita e a bula dos remédios ao Gemini Notebook, pelo CorrerIA\./);
     const chave = controls(v).find((c) => c.tag === "input" && /aria-label="Permitir mandar receitas ao Gemini Notebook"/.test(c.attrs));
     assert.ok(chave);
     const salvos = [];
@@ -332,7 +332,7 @@ describe("os Anexos quando algo falha, e os cantos", () => {
     assert.ok(app.toasts.includes("Não achei nada para sugerir nesse arquivo"));
     app.api.anexoNotebook = falha("o CorrerIA não está conectado");
     await app._anxMandar(a);
-    assert.ok(app.toasts.includes("Não foi: o CorrerIA não está conectado"));
+    assert.ok(app.toasts.includes("Não consegui mandar ao Gemini Notebook: o CorrerIA não está conectado"));
     // a garantia que não vira lembrete
     app.api.lerAnexo = lerAnexo;
     const filtro = app._anexosDoEvento(FILTRO);

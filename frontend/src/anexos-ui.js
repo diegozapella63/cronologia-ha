@@ -226,9 +226,9 @@ export const AnexosMixin = (Base) =>
       try {
         const r = await this.api.anexoNotebook(a);
         a.notebook = r.notebook || { estado: "na_fila" };
-        this._showToast("Na fila do Gemini Notebook: o CorrerIA manda");
+        this._showToast("Na fila do CorrerIA para o Gemini Notebook");
       } catch (err) {
-        this._showToast(`Não foi: ${err.message}`);
+        this._showToast(`Não consegui mandar ao Gemini Notebook: ${err.message}`);
       }
       s.mandando = null;
       this.requestUpdate();

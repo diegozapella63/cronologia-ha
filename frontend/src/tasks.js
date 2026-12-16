@@ -542,12 +542,12 @@ export const TasksMixin = (Base) =>
       // the points only with the placar on (off, nobody gets them)
       const score = this._scoreOn();
       return html`<div class="sub-overline" id="levar">Levar para o ResolvIA</div>
-        <p class="sub-lead">Cada manutenção e cada rotina da casa vira uma tarefa numa lista do ResolvIA, com a próxima data${score ? " e os pontos" : ""}. Concluir lá vale como feito aqui${score ? " (os pontos vão para quem concluiu)" : ""} e a tarefa volta com a data seguinte.</p>
+        <p class="sub-lead">Cada manutenção e cada rotina da casa vira uma tarefa numa lista do ResolvIA, com a próxima data${score ? " e os pontos" : ""}. Concluir lá vale como feito aqui${score ? ", e os pontos vão para quem concluiu" : ""}. A tarefa volta com a data seguinte.</p>
         ${pick("maint_list", "Manutenções")} ${pick("routine_list", "Rotina da casa")}
         ${st.problem
           ? html`<p class="data-note">${st.problem}</p>`
           : active
-            ? html`<p class="sub-lead with-icon">${icon("circle-check")}<span>${plural(st.count || 0, "tarefa", "tarefas")} ${m.maint_list && m.routine_list && m.maint_list !== m.routine_list ? "nas listas" : "na lista"}. Elas não se repetem no card de Tarefas daqui.</span></p>`
+            ? html`<p class="sub-lead with-icon">${icon("circle-check")}<span>${plural(st.count || 0, "tarefa", "tarefas")} ${m.maint_list && m.routine_list && m.maint_list !== m.routine_list ? "nas listas" : "na lista"}. O cartão Tarefas daqui não repete essas tarefas.</span></p>`
             : nothing}`;
     }
 
@@ -596,7 +596,7 @@ export const TasksMixin = (Base) =>
       // the hidden ones last, folded under Ocultas
       const listRow = (l) => html`<div class="row switch-row ${l.hidden ? "off" : ""}">
             <span class="tile" style=${colorVars(colorById(TODO_COLOR), this._dark)}>${icon("list-checks")}</span>
-            <div class="grow"><div class="label">${l.name}</div><div class="hint">${l.info === "integracao" ? "não aceita prazo (as datas são da integração)" : l.info === "resolvia" ? "prazos desligados no ResolvIA" : l.due ? `${plural(l.due, "tarefa com prazo", "tarefas com prazo")}${l.overdue ? ` · ${plural(l.overdue, "atrasada", "atrasadas")}` : ""}` : "nenhuma com prazo"}</div>
+            <div class="grow"><div class="label">${l.name}</div><div class="hint">${l.info === "integracao" ? "não aceita prazo" : l.info === "resolvia" ? "prazos desligados no ResolvIA" : l.due ? `${plural(l.due, "tarefa com prazo", "tarefas com prazo")}${l.overdue ? ` · ${plural(l.overdue, "atrasada", "atrasadas")}` : ""}` : "nenhuma com prazo"}</div>
               ${fromResolvia
                 ? owners[l.id] && !l.hidden
                   ? html`<div class="owner-of">${icon("user-round")}<span>De ${owners[l.id]}</span></div>`
@@ -639,7 +639,7 @@ export const TasksMixin = (Base) =>
               ${fromResolvia
                 ? html`<p class="sub-lead">Escolha quais listas entram. De quem é cada uma se escolhe no ResolvIA (⋯ › Personalizar): a lista de uma pessoa só aparece no CronologIA dela.</p>`
                 : this._todoOwners().length
-                  ? html`<p class="sub-lead">Escolha quais listas entram e, se quiser, de quem é cada uma: a lista de uma pessoa só aparece no CronologIA dela (na Agora, no calendário e no Adicionar › Tarefa). Num aparelho sem pessoa da casa, aparece tudo.</p>`
+                  ? html`<p class="sub-lead">Escolha quais listas entram. Se quiser, diga de quem é cada uma: a lista de uma pessoa só aparece no CronologIA dela. Num aparelho sem pessoa da casa, aparece tudo.</p>`
                   : nothing}`
           : nothing}
         ${repeat(shown, (l) => l.id, listRow)}

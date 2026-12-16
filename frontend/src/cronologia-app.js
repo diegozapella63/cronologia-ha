@@ -1823,7 +1823,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     }
     this._openSheet("confirm", {
       title: `Apagar “${clip(e.summary, 28)}”?`,
-      text: `${cap(dayLabel(e.start, new Date(this._now)))} · ${timeRange(e)}. Ele sai do calendário ${clip((this._cal(e.cal) || {}).name || "", 30)}.${this._anxSt && this._anxSt.chave === `${e.cal}|${e.uid}` && (this._anxSt.lista || []).length ? ` ${this._anxSt.lista.length === 1 ? "O anexo sai junto" : `Os ${this._anxSt.lista.length} anexos saem junto`}.` : ""}`,
+      text: `${cap(dayLabel(e.start, new Date(this._now)))} · ${timeRange(e)}. O evento sai do calendário ${clip((this._cal(e.cal) || {}).name || "", 30)}.${this._anxSt && this._anxSt.chave === `${e.cal}|${e.uid}` && (this._anxSt.lista || []).length ? ` ${this._anxSt.lista.length === 1 ? "O anexo sai junto" : `Os ${this._anxSt.lista.length} anexos saem junto`}.` : ""}`,
       label: "Apagar",
       danger: true,
       run: async () => {
@@ -4104,7 +4104,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       <div class="panel">
         ${this._secHead("calendar-plus", "Adicionar")}
         <div class="row switch-row">
-          <div class="grow"><div class="label">Local e notas</div><div class="hint" style="white-space:normal">Os campos Local e Notas no Adicionar.</div></div>
+          <div class="grow"><div class="label">Local e notas</div><div class="hint" style="white-space:normal">Mostra os campos Local e Notas ao adicionar um evento.</div></div>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${details} @change=${(e) => this._saveAppPrefs({ event_details: e.target.checked ? true : null })} aria-label="Local e notas" /><span class="track"></span></label>
         </div>
       </div>
@@ -4121,7 +4121,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       <div class="panel">
         ${this._secHead("paperclip", "Anexos")}
         <div class="row switch-row">
-          <div class="grow"><div class="label">Permitir mandar receitas ao Gemini Notebook</div><div class="hint" style="white-space:normal">A receita e a bula dos remédios, pelo CorrerIA. As contas e as manutenções vão sem isto.</div></div>
+          <div class="grow"><div class="label">Permitir mandar receitas ao Gemini Notebook</div><div class="hint" style="white-space:normal">Envia a receita e a bula dos remédios ao Gemini Notebook, pelo CorrerIA.</div></div>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("notebook_receitas", false) === true} @change=${(e) => this._saveAppPrefs({ notebook_receitas: e.target.checked ? true : null })} aria-label="Permitir mandar receitas ao Gemini Notebook" /><span class="track"></span></label>
         </div>
       </div>
@@ -4287,17 +4287,17 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     const sc = this._score && this._score();
     const score = !!(sc && sc.enabled && sc.participants.length);
     const list = [
-      ["sensor.cronologia_remedios_hoje", "doses a tomar hoje (com as atrasadas e a próxima)"],
-      ["binary_sensor.cronologia_remedio_atrasado", "liga quando um remédio atrasa"],
+      ["sensor.cronologia_remedios_hoje", "doses a tomar hoje"],
+      ["binary_sensor.cronologia_remedio_atrasado", "ligado quando um remédio atrasa"],
       ["sensor.cronologia_proximo_remedio", "a hora da próxima dose de hoje"],
       ["sensor.cronologia_rotinas_pendentes", "rotinas da casa que faltam hoje"],
       ["sensor.cronologia_rotinas_atrasadas", "rotinas atrasadas agora"],
-      ["sensor.cronologia_manutencoes_vencidas", "manutenções vencidas e as próximas"],
+      ["sensor.cronologia_manutencoes_vencidas", "manutenções vencidas"],
       ["sensor.cronologia_proxima_manutencao", "o dia da próxima manutenção"],
-      ["sensor.cronologia_proximo", "quando começa o próximo compromisso, com o título e o local"],
-      ["binary_sensor.cronologia_ferias", "liga no modo férias"],
-      ...(score ? [["sensor.cronologia_placar", "quem lidera o placar e os pontos"]] : []),
-      ...(this._aiOn() ? [["sensor.cronologia_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
+      ["sensor.cronologia_proximo", "quando começa o próximo compromisso"],
+      ["binary_sensor.cronologia_ferias", "ligado no modo férias"],
+      ...(score ? [["sensor.cronologia_placar", "quem lidera o placar"]] : []),
+      ...(this._aiOn() ? [["sensor.cronologia_ia_hoje", "pedidos à IA hoje"]] : []),
     ];
     return html`<div class="panel" id="sensores">
       ${this._secHead("activity", "Sensores no Home Assistant")}

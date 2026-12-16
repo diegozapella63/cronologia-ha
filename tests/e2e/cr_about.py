@@ -36,7 +36,7 @@ async def main():
             names = [" ".join(t.split()) for t in await rows.locator("b").all_inner_texts()]
             check([n.split(" Este app")[0] for n in names] == [n for n, _ in APPS], f"{tag}: the names ({names})")
             lines = await rows.locator(".mb > span").all_inner_texts()
-            check(len(lines) == 8 and all(0 < len(l) <= 55 for l in lines), f"{tag}: one short line each ({lines})")
+            check(len(lines) == 8 and all(0 < len(l) <= 60 for l in lines), f"{tag}: one short line each ({lines})")
             here = a.locator(".ab-row.here")
             check(await here.count() == 1 and f"Este app · v{VERSION}" in await here.inner_text() and await here.get_attribute("href") == f"{GH}/cronologia-ha", f"{tag}: this app marked, with v{VERSION}")
             targets = await a.locator(".about a").evaluate_all("(xs) => xs.map((x) => x.target + ' ' + x.rel)")

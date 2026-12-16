@@ -1381,7 +1381,7 @@ describe("1.123.0: what only the screen did", () => {
     assert.equal(s.store.pointsByKey(id), null);
     assert.equal((await s.call("mudar_extrato", { id, acao: "devolver" })).texto, "De volta no placar: Lavou o carro (Ana, +4).");
     assert.ok(s.store.pointsByKey(id));
-    await s.refused("mudar_extrato", { id, acao: "devolver" }, /Já não dá para desfazer/);
+    await s.refused("mudar_extrato", { id, acao: "devolver" }, /Não dá mais para desfazer/);
     await s.refused("fazer_backup", {}, /não está disponível/);
     s.f.backup = async () => ({ folder: "share/cronologia", name: "cronologia-2026.zip" });
     assert.equal((await s.call("fazer_backup")).texto, "Backup salvo em share/cronologia/cronologia-2026.zip.");

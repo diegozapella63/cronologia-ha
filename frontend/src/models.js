@@ -484,9 +484,9 @@ export const ModelsMixin = (Base) =>
     async _testAlert(person, mine = false) {
       try {
         await this.api.testAlert(person);
-        this._showToast(`Aviso de teste enviado para ${mine ? "o seu celular" : `o celular de ${this._phoneOwner(person) || person}`}. Toque em Tomei nele para conferir o botão.`);
+        this._showToast(`Aviso de teste enviado para ${mine ? "o seu celular" : `o celular de ${this._phoneOwner(person) || person}`}. Toque em Tomei no aviso para conferir o botão.`);
       } catch (err) {
-        this._showToast(`Não foi: ${err.message}`);
+        this._showToast(`Não consegui enviar o aviso: ${err.message}`);
       }
     }
 
@@ -1152,7 +1152,7 @@ export const ModelsMixin = (Base) =>
       const n = picked.length;
       this._openSheet("confirm", {
         title: n === 1 ? `Apagar “${clip(picked[0].c.summary, 28)}”?` : `Apagar ${n} ${KIND_PLURAL[picked[0].kind]}?`,
-        text: "Saem da agenda deste em diante; o que já passou fica no calendário.",
+        text: "Saem da agenda daqui para a frente. O que já passou fica no calendário.",
         label: "Apagar",
         danger: true,
         run: async () => {

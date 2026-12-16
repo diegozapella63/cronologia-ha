@@ -310,10 +310,10 @@ describe("models: Tomei, Pular, Amanhã and their undo", () => {
     await a._testAlert("Ana", true);
     await a._testAlert("Rex");
     await a._testAlert("Davi");
-    assert.deepEqual(a.toasts, ["Aviso de teste enviado para o seu celular. Toque em Tomei nele para conferir o botão.", "Aviso de teste enviado para o celular de Ana. Toque em Tomei nele para conferir o botão.", "Aviso de teste enviado para o celular de Davi. Toque em Tomei nele para conferir o botão."]);
+    assert.deepEqual(a.toasts, ["Aviso de teste enviado para o seu celular. Toque em Tomei no aviso para conferir o botão.", "Aviso de teste enviado para o celular de Ana. Toque em Tomei no aviso para conferir o botão.", "Aviso de teste enviado para o celular de Davi. Toque em Tomei no aviso para conferir o botão."]);
     const bad = new App({ api: fakeApi({ testAlert: new Error("sem celular") }) });
     await bad._testAlert("Ana");
-    assert.deepEqual(bad.toasts, ["Não foi: sem celular"]);
+    assert.deepEqual(bad.toasts, ["Não consegui enviar o aviso: sem celular"]);
     let seen = null;
     a.found = { scrollIntoView: (o) => (seen = o) };
     a._goAlerts();

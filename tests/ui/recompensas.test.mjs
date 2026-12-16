@@ -1003,7 +1003,7 @@ describe("Mais › Recompensas: the settings", () => {
     const v = a._renderScoreSettings();
     const t = text(v);
     assert.match(t, /^Placar Usar recompensas Placar da casa, prêmio e deméritos\. Quem participa A Ana D Davi C Caio O placar fecha /);
-    assert.match(t, /Semanal Quinzenal Mensal Marcar pontos em Recompensas O card Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia da Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\.$/);
+    assert.match(t, /Semanal Quinzenal Mensal Marcar pontos em Recompensas Mostra o cartão Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia da Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\.$/);
     // 1.155.0: o Placar foi para Configurações › Opções; os deméritos ficam em Mais › Recompensas (_renderRewardsMais)
     assert.doesNotMatch(t, /Deméritos/);
     const turn = (label, checked) => fire(v, label, "change", { target: { checked } });
@@ -1055,7 +1055,7 @@ describe("Mais › Recompensas: the settings", () => {
     assert.deepEqual(a.prefs[1].score.remind_to, ["Ana"], "Davi out");
     click(v, "Testar no meu celular");
     await tick();
-    assert.deepEqual([a.api.calls[0], a.toasts], [["testScoreReminder"], ["Lembrete enviado para o seu celular. Toque nele para abrir Recompensas."]]);
+    assert.deepEqual([a.api.calls[0], a.toasts], [["testScoreReminder"], ["Lembrete enviado para o seu celular. Toque no lembrete para abrir Recompensas."]]);
     // only Ana receives: Davi back makes it everyone (nothing kept); Ana out: nobody, and it says to choose
     const only = new App({ score: SCORE({ remind: "07:30", remind_to: ["Ana"] }) });
     const w = only._renderScoreRemind(only._score());
@@ -1075,7 +1075,7 @@ describe("Mais › Recompensas: the settings", () => {
     assert.match(render(noMe._renderScoreRemind(s)).html, /remind-test" disabled /);
     const bad = new App({ score: s, api: fakeApi({ testScoreReminder: new Error("sem celular") }) });
     await bad._testScoreReminder();
-    assert.deepEqual(bad.toasts, ["Não foi: sem celular"]);
+    assert.deepEqual(bad.toasts, ["Não consegui enviar o lembrete: sem celular"]);
   });
 
   it("the time of the reminder: the field of the app saves what was picked", () => {

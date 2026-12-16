@@ -710,7 +710,7 @@ describe("tasks: Mais › Configurações › Integrações › Tarefas do Resol
     assert.match(t, /Usar a integração As tarefas das listas do ResolvIA na agenda\. Conectado ao ResolvIA 2\.77\.0 5 listas · 3 tarefas com prazo, 1 atrasada\. Concluir aqui conclui lá, e a repetição do ResolvIA continua valendo\./);
     assert.match(t, /Mostrar no calendário No dia do prazo\. Tarefas sem prazo na Agora Depois das que têm prazo\. Listas /);
     assert.match(t, /Casa 3 tarefas com prazo · 1 atrasada/);
-    assert.match(t, /Compras não aceita prazo \(as datas são da integração\)/);
+    assert.match(t, /Compras não aceita prazo/);
     assert.match(t, /Ideias prazos desligados no ResolvIA/);
     assert.match(t, /Ocultas \(1\)/);
     assert.doesNotMatch(t.split("Levar para o ResolvIA")[0], /Guardada/, "folded");
@@ -751,7 +751,7 @@ describe("tasks: Mais › Configurações › Integrações › Tarefas do Resol
   it("De quem é: chosen here with an older ResolvIA (Todos takes the owner off); only shown when the ResolvIA sends it", () => {
     const a = new App({ todos: { lists: lists.slice(0, 2), items: [] }, app: { ...on, todo_owner: { "todo.casa": "Ana" } } });
     const v = a._renderTodosSettings();
-    assert.match(text(v), /Escolha quais listas entram e, se quiser, de quem é cada uma/);
+    assert.match(text(v), /Escolha quais listas entram\. Se quiser, diga de quem é cada uma/);
     const radios = controls(v).filter((c) => /role="radio"/.test(c.attrs));
     assert.deepEqual(radios.map((c) => [c.text, /aria-checked="true"/.test(c.attrs)]), [["Todos", false], ["Ana", true], ["Beto", false], ["Todos", true], ["Ana", false], ["Beto", false]]);
     radios[5].on.click();
@@ -781,7 +781,7 @@ describe("tasks: Levar para o ResolvIA (the maintenance and the routines as task
   it("a list for each (the ones that take new and changed tasks); none: not taken", () => {
     const a = new App();
     const v = a._renderMirrorSettings(lists);
-    assert.match(text(v), /^Levar para o ResolvIA Cada manutenção e cada rotina da casa vira uma tarefa numa lista do ResolvIA, com a próxima data\. Concluir lá vale como feito aqui e a tarefa volta com a data seguinte\. Manutenções Nenhuma \(não levar\) Casa Compras \(sem prazo\) Rotina da casa Nenhuma \(não levar\) Casa Compras \(sem prazo\)$/);
+    assert.match(text(v), /^Levar para o ResolvIA Cada manutenção e cada rotina da casa vira uma tarefa numa lista do ResolvIA, com a próxima data\. Concluir lá vale como feito aqui\. A tarefa volta com a data seguinte\. Manutenções Nenhuma \(não levar\) Casa Compras \(sem prazo\) Rotina da casa Nenhuma \(não levar\) Casa Compras \(sem prazo\)$/);
     fire(v, "Lista: Manutenções", "change", { target: { value: "todo.casa" } });
     fire(v, "Lista: Rotina da casa", "change", { target: { value: "" } });
     assert.deepEqual(a.prefs.map((p) => [p.mirror.maint_list, p.mirror.routine_list]), [["todo.casa", null], [null, null]]);
@@ -789,8 +789,8 @@ describe("tasks: Levar para o ResolvIA (the maintenance and the routines as task
   it("with the scoreboard, the points go too; how many tasks were taken; a list that is gone; a problem", () => {
     const one = new App({ app: { mirror: { maint_list: "todo.casa", routine_list: "todo.casa" } }, score: { participants: ["Ana"] }, mirror: { count: 1 } });
     const t = text(one._renderMirrorSettings(lists));
-    assert.match(t, /com a próxima data e os pontos\. Concluir lá vale como feito aqui \(os pontos vão para quem concluiu\)/);
-    assert.match(t, /1 tarefa na lista\. Elas não se repetem no card de Tarefas daqui\.$/);
+    assert.match(t, /com a próxima data e os pontos\. Concluir lá vale como feito aqui, e os pontos vão para quem concluiu\./);
+    assert.match(t, /1 tarefa na lista\. O cartão Tarefas daqui não repete essas tarefas\.$/);
     const two = new App({ app: { mirror: { maint_list: "todo.casa", routine_list: "todo.sumiu" } }, mirror: { count: 7 } });
     const s = text(two._renderMirrorSettings(lists));
     assert.match(s, /todo\.sumiu \(não encontrada\)/);

@@ -14,7 +14,7 @@ export const PRODUCTS = [
   ["EconomIA", "economia-ha", "receipt", "Lista de compras com o melhor preço perto de casa."],
   ["MemorIA", "memoria-ha", "book-open", "Cadernos de anotação que abrem na hora certa."],
   ["OdisseIA", "odisseia", "clapperboard", "Filmes, séries e jogos: o que ver, jogar e onde."],
-  ["CorrerIA", "correria-ha", "message-circle", "Pergunte e peça a qualquer app, no chat ou no WhatsApp."],
+  ["CorrerIA", "correria-ha", "message-circle", "Pergunte e peça a qualquer app, na Conversa ou no WhatsApp."],
 ];
 
 const icon = (name) =>

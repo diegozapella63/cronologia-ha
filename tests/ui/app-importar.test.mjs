@@ -103,7 +103,7 @@ describe("Apagar an event and the ways into Trazer eventos", () => {
     app.api.createEvent = async (cal, ev) => criados.push([cal, ev]);
     app._askDelete(e);
     assert.equal(app._sheet, "confirm");
-    assert.match(app._form.text, /Ele sai do calendário \./, "no calendar name: empty");
+    assert.match(app._form.text, /O evento sai do calendário \./, "no calendar name: empty");
     await app._form.run();
     assert.equal(toast.t, "Evento apagado");
     await toast.a.run();

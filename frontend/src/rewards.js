@@ -809,7 +809,7 @@ export const RewardsMixin = (Base) =>
       const f = this._form;
       this._openSheet("confirm", {
         title: "Apagar este demérito?",
-        text: `“${clip(f.title || "", 40)}” sai da lista. Os pontos já descontados continuam no placar (dá para tirar cada um no histórico de pontos).`,
+        text: `“${clip(f.title || "", 40)}” sai da lista. Os pontos já descontados continuam no placar; tire cada um no histórico de pontos.`,
         label: "Apagar",
         danger: true,
         run: async () => {
@@ -1310,7 +1310,7 @@ export const RewardsMixin = (Base) =>
           <div class="seg">${Object.entries(PERIODS).map(([k, p]) => html`<button class=${s.period === k ? "on" : ""} @click=${() => this._scorePrefs({ period: k, anchor: ymd(new Date()) })}>${icon({ semana: "calendar-days", quinzena: "calendar-range", mes: "calendar" }[k] || "calendar")}<span>${p.label}</span></button>`)}</div>
         </div>
         <div class="row switch-row">
-          <div class="grow"><div class="label">Marcar pontos em Recompensas</div><div class="hint">O card <b>Para pontuar hoje</b>.</div></div>
+          <div class="grow"><div class="label">Marcar pontos em Recompensas</div><div class="hint">Mostra o cartão <b>Para pontuar hoje</b>.</div></div>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!s.manual} @change=${(e) => this._scorePrefs({ manual: e.target.checked })} aria-label="Marcar pontos em Recompensas" /><span class="track"></span></label>
         </div>
         <div class="row switch-row">
@@ -1375,9 +1375,9 @@ export const RewardsMixin = (Base) =>
     async _testScoreReminder() {
       try {
         await this.api.testScoreReminder();
-        this._showToast("Lembrete enviado para o seu celular. Toque nele para abrir Recompensas.");
+        this._showToast("Lembrete enviado para o seu celular. Toque no lembrete para abrir Recompensas.");
       } catch (err) {
-        this._showToast(`Não foi: ${err.message}`);
+        this._showToast(`Não consegui enviar o lembrete: ${err.message}`);
       }
     }
   };

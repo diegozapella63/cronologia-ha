@@ -223,9 +223,9 @@ describe("points only with the placar on", () => {
     assert.equal(off._scorePoints(task), 0);
   });
   it("Levar para o ResolvIA: the points only with the placar on", () => {
-    assert.match(text(new App({ home: { score: SCORE } })._renderMirrorSettings([])), /com a próxima data e os pontos\. Concluir lá vale como feito aqui \(os pontos vão para quem concluiu\)/);
+    assert.match(text(new App({ home: { score: SCORE } })._renderMirrorSettings([])), /com a próxima data e os pontos\. Concluir lá vale como feito aqui, e os pontos vão para quem concluiu\./);
     const off = text(new App()._renderMirrorSettings([]));
-    assert.match(off, /com a próxima data\. Concluir lá vale como feito aqui e a tarefa volta/);
+    assert.match(off, /com a próxima data\. Concluir lá vale como feito aqui\. A tarefa volta/);
     assert.doesNotMatch(off, /pontos/);
   });
 });

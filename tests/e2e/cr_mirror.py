@@ -58,7 +58,7 @@ async def main():
         sec = await a.locator("#resolvia").inner_text()
         check("LEVAR PARA O RESOLVIA" in sec.upper(), "Mais › Integrações has Levar para o ResolvIA")
         # 1.53.3: the points are said only with the placar on (it is on here)
-        check("com a próxima data e os pontos. Concluir lá vale como feito aqui (os pontos vão para quem concluiu)" in " ".join(sec.split()), "Levar para o ResolvIA: with the placar on, it says the points go along")
+        check("com a próxima data e os pontos. Concluir lá vale como feito aqui, e os pontos vão para quem concluiu." in " ".join(sec.split()), "Levar para o ResolvIA: with the placar on, it says the points go along")
         # 1.59.0: a list for the maintenance and one for the routines (here the same)
         labels = [t.strip() for t in await a.locator("#resolvia .mirror-pick .flabel").all_inner_texts()]
         check(labels == ["Manutenções", "Rotina da casa"] and await a.locator("#resolvia .switch input[aria-label='Manutenções']").count() == 0, f"a list for each, no switches ({labels})")

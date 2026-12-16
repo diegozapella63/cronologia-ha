@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.198.1
+
+- Textos revistos para serem mais curtos e diretos:
+  - Nos Sensores, a lista diz só o que cada sensor conta.
+  - Os avisos de teste e os erros dizem o que não deu certo.
+  - Apagar um evento diz qual sai do calendário.
+  - As opções de Anexos, de Local e Notas e de Marcar pontos dizem o que fazem.
+  - A ligação com o ResolvIA tem frases mais curtas.
+  - No Sobre, o CorrerIA fala da Conversa.
+
 ## 1.198.0
 
 - **Sensores no Home Assistant**: três sensores novos. **CronologIA: próximo remédio** dá a hora da próxima dose de hoje, para a Alexa lembrar na hora. **CronologIA: rotinas atrasadas** traz as rotinas atrasadas e quem faz cada uma. **CronologIA: próxima manutenção** dá o dia da próxima manutenção.

@@ -1018,7 +1018,7 @@ export class Home {
   /** Desfazer of removePoints: the same entry, with its date, back on the placar. */
   restorePoints(key) {
     const r = this.removed && this.removed.get(key);
-    if (!r || Date.now() - r.t > 10 * 60000) throw coded("not_found", "Já não dá para desfazer");
+    if (!r || Date.now() - r.t > 10 * 60000) throw coded("not_found", "Não dá mais para desfazer");
     this.removed.delete(key);
     if (!this.store.pointsByKey(key)) this.store.addPoints(r.e, "voltou");
     this.changed();

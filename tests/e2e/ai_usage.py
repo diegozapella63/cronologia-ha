@@ -91,7 +91,7 @@ async def run(app):
                   f"{name}: o dia, Em 7 dias com os tipos, as notas e os Últimos pedidos no fim, cada um com o seu vão ({pos})")
             await panel.screenshot(path=f"{SP}/shots/uso-organizado-{app}-390.png")
             sens = await pg.locator("#sensores").inner_text() if await pg.locator("#sensores").count() else ""
-            check(f"sensor.{app}_ia_hoje" in sens and "com erros, limite e tokens" in sens, f"{name}: Sensores explains the AI sensor")
+            check(f"sensor.{app}_ia_hoje" in sens and "pedidos à IA hoje" in sens and "com erros, limite e tokens" not in sens, f"{name}: Sensores explains the AI sensor")
             await panel.scroll_into_view_if_needed()
             await pg.screenshot(path=f"{SP}/shots/use-{app}.png")
             # AI off: the panel goes away

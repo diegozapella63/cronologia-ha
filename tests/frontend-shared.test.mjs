@@ -447,7 +447,8 @@ describe("about: Mais › Sobre", async () => {
     assert.equal(new Set(PRODUCTS.map(([, r]) => r)).size, PRODUCTS.length);
     for (const [name, repo, ic, line] of PRODUCTS) {
       assert.match(repo, /^[a-z]+(-ha)?$/, name);  // o OdisseIA não tem o -ha no nome do repositório
-      assert.ok(ic && line.length <= 55 && line.endsWith("."), `${name}: ${line}`);
+      // 1.198.1: o CorrerIA 1.138.1 diz «…na Conversa ou no WhatsApp.» (59 letras); uma linha curta continua
+      assert.ok(ic && line.length <= 60 && line.endsWith("."), `${name}: ${line}`);
     }
     assert.equal(GITHUB, "https://github.com/diegozapella63");
     assert.ok(aboutStyles.cssText.includes(".about-hero"));

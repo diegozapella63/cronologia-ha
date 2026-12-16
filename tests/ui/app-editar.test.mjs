@@ -204,7 +204,7 @@ describe("deleting an event", () => {
     app._askDelete(e);
     assert.equal(app._sheet, "confirm");
     assert.match(app._form.title, /^Apagar “/);
-    assert.match(app._form.text, /Ele sai do calendário/);
+    assert.match(app._form.text, /O evento sai do calendário/);
     await app._form.run();
     assert.deepEqual(feito.map((f) => f[0]), ["deleteEvent"]);
     const [t, desfazer] = avisos.at(-1);
