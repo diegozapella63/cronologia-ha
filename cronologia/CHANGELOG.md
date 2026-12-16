@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.202.4
+
+- **Configurações › Opções**, no celular estreito: o **O placar fecha** (Semanal, Quinzenal, Mensal) cabe no cartão. Antes, o Mensal passava da borda.
+
 ## 1.202.3
 
 - **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.

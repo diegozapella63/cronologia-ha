@@ -65,7 +65,8 @@ async def main():
         check(not "Trabalho" in (await sheet.locator(".pick.list.on").inner_text()), "the form starts on one's own list")
         await sheet.locator(".pick.list", has_text="Trabalho").click(); await pg.wait_for_timeout(200)
         hint = await sheet.inner_text()
-        check("Lista de Aurora" in hint, "choosing it says whose list it is")
+        # 1.202.0 (o dono: "Lista de …: a tarefa aparece no CronologIA de … pode tirar essa INFO"): a frase saiu
+        check("Lista de Aurora" not in hint and "aparece no CronologIA" not in hint, "choosing it adds no hint about whose list it is")
         await pg.screenshot(path=f"{SP}/shots/crx-form.png")
         await sheet.locator(".ev-title-input").fill("Ligar para o contador")
         await sheet.locator(".btn.primary", has_text="Adicionar").click()

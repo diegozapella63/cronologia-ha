@@ -56,7 +56,8 @@ async def main():
         # do meio, nesta tela, cria a rotina
         check(await a.locator(".cat-nova").count() == 0, "sem a Nova rotina no fim da lista")
         fab = a.locator("nav .tab.fab")
-        check(await fab.get_attribute("aria-label") == "Nova rotina", "o + do meio diz Nova rotina")
+        # 1.197.4 (o dono: "o botão de adicionar… deve sempre se chamar Adicionar"): o nome começa por Adicionar; o title é a coisa
+        check(await fab.get_attribute("aria-label") == "Adicionar: nova rotina" and await fab.get_attribute("title") == "Nova rotina", "o + do meio diz Adicionar: nova rotina")
         await fab.click(); await A.wait_for_timeout(500)
         check(await a.locator('.sheet [aria-label="Período do dia"]').count() == 1, "e abre uma rotina")
         await A.go_back(); await A.wait_for_timeout(400)

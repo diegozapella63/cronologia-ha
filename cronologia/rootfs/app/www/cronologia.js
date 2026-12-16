@@ -1692,8 +1692,11 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     display: flex;
     gap: 8px;
   }
+  /* 1.202.4: o botão encolhe com a fileira (min-width: 0); sem isso, em 320 px o O placar fecha passava da borda do
+     cartão, e o semcorte.js não via o nome cortado (o botão crescia em vez de cortar) */
   .seg button {
     flex: 1;
+    min-width: 0;
     padding: 9px 6px;
     border: 1.5px solid var(--rv-line-strong);
     border-radius: 12px;
