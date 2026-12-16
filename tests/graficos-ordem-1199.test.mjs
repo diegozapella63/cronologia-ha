@@ -104,7 +104,7 @@ describe("1.199.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
     assert.match(h, /aria-label="Arrastar Doses de remédio" title="Arrastar para mudar a ordem"/);
     assert.match(h, /aria-label="Mostrar Pontos por pessoa"/);
     assert.ok(!/Subir|Descer/.test(h));
-    assert.doesNotMatch(h, /Voltar à ordem de sempre/, "na ordem de sempre, sem o Voltar");
+    assert.match(h, /<button class="add-line now-reset" disabled/, "1.199.3: na ordem de sempre, o Voltar desativado");
     const off = render(renderGraficosOrdem(host({ charts_hidden: ["pontos"] }), ic)).html;
     assert.match(off, /class="row nc-row off" data-card="pontos"/);
     assert.match(off, /checked="false"[^>]*aria-label="Mostrar Pontos por pessoa"/);
@@ -135,7 +135,7 @@ describe("1.199.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
     assert.match(app, /if \(st\.target !== index\) soltar\(row\.dataset\.card, rows\[st\.target\]\.dataset\.card\);/);
     assert.doesNotMatch(app, /\$\{renderGraficosOrdem\(this, icon\)\}/);
     assert.match(app, /this\._sheet === "graficos"\) body = renderGraficosOrdem\(this, icon\)/);
-    assert.match(app, /return ordemJanela\(this, icon, \{\r?\n\s+note: "A ordem da Agora, só para você\."/);
+    assert.match(app, /return ordemJanela\(this, icon, \{\r?\n\s+note: "A ordem da Agora e quais cartões aparecem, só para você\."/);
   });
 });
 

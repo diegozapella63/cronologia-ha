@@ -168,7 +168,7 @@ describe("the clock of a ticket, the order of the cards and the app offline", ()
     assert.doesNotMatch(h(app._clock(null, d(12))), /span/);
     assert.doesNotMatch(h(app._clock({ start: d(8), end: d(21) }, d(12), true)), /class="span"/, "a long one going on: no part gone by");
   });
-  it("a card dropped on another goes to its place; on itself or on nothing, nothing; Voltar à ordem de sempre only when changed", async () => {
+  it("a card dropped on another goes to its place; on itself or on nothing, nothing; Voltar à ordem de sempre disabled in the order of always (1.199.3)", async () => {
     const app = await abrir();
     const salvos = [];
     app._saveNowOrder = (ids) => salvos.push(ids);
@@ -178,9 +178,52 @@ describe("the clock of a ticket, the order of the cards and the app offline", ()
     app._dropNowCard(ids[0], ids[2]);
     assert.equal(salvos.length, 1);
     assert.deepEqual(salvos[0].slice(0, 3), [ids[1], ids[2], ids[0]]);
-    assert.doesNotMatch(t(app._renderNowCardsSheet()), /Voltar à ordem de sempre/);
+    // 1.199.3 (o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»): sempre; na ordem de sempre, desativado
+    assert.match(render(app._renderNowCardsSheet()).html, /<button class="add-line now-reset" disabled/);
     app._nowOrder = () => [...ids].reverse();
-    assert.match(t(app._renderNowCardsSheet()), /Voltar à ordem de sempre/);
+    assert.match(render(app._renderNowCardsSheet()).html, /<button class="add-line now-reset"\s+data-on-click/);
+  });
+  it("1.199.3 (o dono, no ResolvIA: «No resolvia também opção de inativar um card»): the switch Mostrar; a card off leaves Agora, per person", async () => {
+    const app = await abrir();
+    let h = render(app._renderNowCardsSheet()).html;
+    assert.match(t(app._renderNowCardsSheet()), /^Ordem dos cartões A ordem da Agora e quais cartões aparecem, só para você\./);
+    assert.equal((h.match(/aria-label="Mostrar /g) || []).length, 10, "one switch a card");
+    assert.match(h, /checked="true"[^>]*aria-label="Mostrar Busca"/);
+    assert.match(render(app._renderNow()).html, /now-busca/, "the Busca in Agora");
+    app._showNowCard("search", false);
+    await espera(20);
+    const key = app._nowKey();
+    assert.deepEqual(app._app("now_hidden", null), { [key]: ["search"] });
+    assert.doesNotMatch(render(app._renderNow()).html, /now-busca|home-search/, "off: not in Agora");
+    h = render(app._renderNowCardsSheet()).html;
+    assert.match(h, /class="row nc-row off" data-card="search"/);
+    assert.match(h, /checked="false"[^>]*aria-label="Mostrar Busca"/);
+    // one with a line under it (empty or the integration off): hidden, without the line
+    app._showNowCard("home", false);
+    await espera(20);
+    assert.doesNotMatch(render(app._renderNowCardsSheet()).html, /data-card="home">(?:(?!<\/li>)[\s\S])*class="hint"/);
+    // the computer: the Busca off leaves the side too
+    app._desk = true;
+    assert.doesNotMatch(render(app._renderNow()).html, /now-busca|home-search/);
+    app._desk = false;
+    // another person: nothing hidden
+    const quem = app._nowKey;
+    app._nowKey = () => "Outra";
+    assert.equal(app._nowHidden().size, 0);
+    app._nowKey = quem;
+    // Voltar à ordem de sempre: only the order
+    app._saveNowOrder([...app._nowOrder()].reverse());
+    await espera(20);
+    app._saveNowOrder(null);
+    await espera(20);
+    assert.deepEqual([...app._nowHidden()], ["search", "home"]);
+    // the switch brings them back; none hidden: the setting goes away
+    app._showNowCard("home", true);
+    await espera(20);
+    app._showNowCard("search", true);
+    await espera(20);
+    assert.equal(app._app("now_hidden", null), null);
+    assert.match(render(app._renderNow()).html, /now-busca/);
   });
   it("offline: the warning on top and the head says it is reconnecting", async () => {
     const app = await abrir();

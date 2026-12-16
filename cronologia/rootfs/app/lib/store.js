@@ -96,6 +96,16 @@ function cleanApp(raw) {
     }
     out.now_order = Object.keys(by).length ? by : null;
   }
+  // 1.199.3: Agora › Ordem dos cartões › Mostrar desligado: {person (or ""): [card ids]}, the cards each person hid
+  if ("now_hidden" in raw) {
+    const by = {};
+    const src = raw.now_hidden && typeof raw.now_hidden === "object" && !Array.isArray(raw.now_hidden) ? raw.now_hidden : {};
+    for (const [who, ids] of Object.entries(src).slice(0, 30)) {
+      const list = Array.isArray(ids) ? [...new Set(ids.filter((x) => NOW_CARDS.includes(x)))] : [];
+      if (list.length) by[String(who).slice(0, 60)] = list;
+    }
+    out.now_hidden = Object.keys(by).length ? by : null;
+  }
   // Agora also lists the pending tasks without a due date
   if ("todo_undated" in raw) out.todo_undated = raw.todo_undated ? true : null;
   // Novo › Tarefa also offers the lists of another person (De quem é)

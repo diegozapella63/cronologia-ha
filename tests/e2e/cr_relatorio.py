@@ -188,7 +188,7 @@ async def main():
                 check(nomes[:2] == ["Rotinas atrasadas por cômodo", "Resumo"], f"390 px › arrastado pela alça: as Rotinas atrasadas no alto ({nomes[:3]})")
                 await box.locator("input[aria-label='Mostrar Quem faz o quê']").uncheck(); await pg.wait_for_timeout(900)
                 check(await box.locator(".nc-row.off[data-card=quem]").count() == 1, "390 px › o escondido fica apagado")
-                check(await box.locator(".now-reset").count() == 1, "390 px › com uma ordem própria: Voltar à ordem de sempre")
+                check(await box.locator(".now-reset:enabled").count() == 1, "390 px › com uma ordem própria: Voltar à ordem de sempre, que se pode tocar")
                 await pg.screenshot(path=f"{SP}/shots/crgraf-ordem-390.png")
                 await pg.reload(); await pg.wait_for_timeout(2200)
                 await a.evaluate("(el) => el._go('/graficos')")

@@ -201,6 +201,11 @@ export const calStyles = css`
     justify-content: center;
     padding: 14px 4px 6px;
   }
+  /* 1.199.3: na ordem de sempre, o Voltar à ordem de sempre fica apagado e sem toque */
+  .add-line.now-reset:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
   /* Rotina da casa: the done ones folded */
   /* Pular: a routine skipped this time (not done): gray, the yellow skip mark in place of the check */
   .chore.done.skipped .chk.on {

@@ -150,6 +150,10 @@ describe("Store: app settings", () => {
     assert.equal("X" in o || "Y" in o, false, "nothing valid: out");
     assert.equal(set({ now_order: null }).now_order, undefined);
     assert.equal(set({ now_order: "todos" }).now_order, undefined);
+    // 1.199.3: the hidden cards of Agora, each person their own (only the cards there are, no repeats; empty = unset)
+    assert.deepEqual(set({ now_hidden: { Davi: ["home", "nada", "home", "meds"], Aurora: [], X: "todos" } }).now_hidden, { Davi: ["home", "meds"] });
+    assert.equal(set({ now_hidden: { Aurora: ["nada"] } }).now_hidden, undefined);
+    assert.equal(set({ now_hidden: null }).now_hidden, undefined);
   });
   it("1.180.0: Pagar hoje / Pagar amanhã: the id of the bill and a real day; null or nothing valid clears", () => {
     assert.deepEqual(set({ pagar_em: { "luz": "2026-11-18", "g:7": "2026-11-19", "ruim id!": "2026-11-18", data: "18/11", outra: 3 } }).pagar_em, { "luz": "2026-11-18", "g:7": "2026-11-19" });

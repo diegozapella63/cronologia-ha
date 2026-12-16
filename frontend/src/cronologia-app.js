@@ -3310,7 +3310,9 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       home: this._renderHomePanel(),
       todos: this._renderTodosPanel(),
     };
-    const order = this._nowOrder();
+    // 1.199.3: sem os cartões que a pessoa escondeu na Ordem dos cartões (a chave Mostrar)
+    const escondidos = this._nowHidden();
+    const order = this._nowOrder().filter((id) => !escondidos.has(id));
     const pick = (ids) => order.filter((id) => ids.includes(id)).map((id) => parts[id]);
     const orderBtn = html`<button class="add-line now-order" @click=${() => this._openSheet("nowcards")}>${icon("sliders-horizontal")}Ordem dos cartões</button>`;
     // Tela cheia (1.88.0) with a sheet of the MemorIA now: the sheet, whole and big, on one side (on the phone, first),
@@ -3345,7 +3347,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       return html`<section class="page now-page">
         ${this._renderHead("Agora", status)}
         ${pick(["away"])}
-        <div class="home-top">${this._renderNowHero(now)}<div class="home-side">${parts.search}${this._renderNowResumo(now, { current: current[0] || null, next: next || null })}</div></div>
+        <div class="home-top">${this._renderNowHero(now)}<div class="home-side">${order.includes("search") ? parts.search : nothing}${this._renderNowResumo(now, { current: current[0] || null, next: next || null })}</div></div>
         <div class="now-grade ${solo ? "solo" : ""}">${cards}</div>
         ${orderBtn}
       </section>`;
@@ -3367,6 +3369,21 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
   }
   _nowOrder() {
     return nowOrder((this._app("now_order", null) || {})[this._nowKey()]);
+  }
+  // 1.199.3 (o dono, no ResolvIA: «No resolvia também opção de inativar um card»; a família igual): os cartões que a pessoa
+  // escondeu (app.now_hidden, como o now_order: {pessoa ou "": [ids]}). Saem da Agora e ficam na Ordem dos cartões com a
+  // chave Mostrar desligada.
+  _nowHidden() {
+    const ids = (this._app("now_hidden", null) || {})[this._nowKey()];
+    return new Set(Array.isArray(ids) ? ids.filter((id) => NOW_CARDS.includes(id)) : []);
+  }
+  _showNowCard(id, on) {
+    const h = [...this._nowHidden()].filter((x) => x !== id);
+    if (!on) h.push(id);
+    const all = { ...(this._app("now_hidden", null) || {}) };
+    if (h.length) all[this._nowKey()] = h;
+    else delete all[this._nowKey()];
+    this._saveAppPrefs({ now_hidden: Object.keys(all).length ? all : null });
   }
   _saveNowOrder(ids) {
     const all = { ...(this._app("now_order", null) || {}) };
@@ -3455,12 +3472,15 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       home: ["spray-can", "Rotina da casa", () => (this._renderHomePanel() === nothing ? "Sem nada agora" : "")],
       todos: ["list-checks", "Tarefas do ResolvIA", () => (off("resolvia_on") ? "Integração desligada" : this._renderTodosPanel() === nothing ? "Sem nada agora" : "")],
     };
-    // 1.199.2: a mesma janela dos Gráficos (ordem-cartoes.js)
+    // 1.199.2: a mesma janela dos Gráficos (ordem-cartoes.js). 1.199.3: a chave Mostrar; o escondido fica apagado, sem a
+    // frase de baixo (que é só dos ligados); o Voltar à ordem de sempre volta só a ordem
+    const hidden = this._nowHidden();
     return ordemJanela(this, icon, {
-      note: "A ordem da Agora, só para você.",
-      rows: ids.map((id) => ({ id, ic: meta[id][0], name: meta[id][1], sub: meta[id][2]() })),
+      note: "A ordem da Agora e quais cartões aparecem, só para você.",
+      rows: ids.map((id) => ({ id, ic: meta[id][0], name: meta[id][1], sub: hidden.has(id) ? "" : meta[id][2](), off: hidden.has(id) })),
       drop: (id, to) => this._dropNowCard(id, to),
       reset: ids.join() !== NOW_CARDS.join() ? () => this._saveNowOrder(null) : null,
+      show: (id, on) => this._showNowCard(id, on),
     });
   }
 

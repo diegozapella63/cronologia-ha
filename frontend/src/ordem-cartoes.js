@@ -1,11 +1,12 @@
 // A janela da Ordem dos cartões, a mesma na Agora (1.69.0) e nos Gráficos (1.199.2; o dono: «Tem que ficar na aba no botão
 // lá debaixo»; «Igual o que falei do resolvia»): o título, a frase, uma linha por cartão com o ícone, o nome e a alça (o
-// _cardDragStart do app) e, nos Gráficos, a chave Mostrar; embaixo, com uma ordem própria, o Voltar à ordem de sempre.
+// _cardDragStart do app) e a chave Mostrar (nos Gráficos; na Agora desde a 1.199.3); embaixo, o Voltar à ordem de sempre
+// (1.199.3, o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»: sempre; na ordem de sempre, desativado).
 import { html, nothing } from "../vendor/lit-all.min.js";
 
 /**
  * host: o app (o _sheetHead e o _cardDragStart). rows: [{ id, ic, name, sub, off }]; drop(id, to): o solto no lugar do
- * outro; reset: a função ou null; show(id, on): só com a chave Mostrar.
+ * outro; reset: a função ou null (o botão desativado); show(id, on): só com a chave Mostrar.
  */
 export function ordemJanela(host, icon, { note, rows, drop, reset = null, show = null }) {
   return html`${host._sheetHead("Ordem dos cartões")}
@@ -22,5 +23,5 @@ export function ordemJanela(host, icon, { note, rows, drop, reset = null, show =
         </li>`,
       )}
     </ol>
-    ${reset ? html`<button class="add-line now-reset" @click=${reset}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>` : nothing}`;
+    <button class="add-line now-reset" ?disabled=${!reset} @click=${() => reset && reset()}>${icon("rotate-ccw")}Voltar à ordem de sempre</button>`;
 }
