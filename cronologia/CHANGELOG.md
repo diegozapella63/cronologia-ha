@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.206.4
+
+- **Ficha de compromisso/remédio**: alinhada a divisão entre **Duplicar** e **Editar** exatamente com a divisão entre os dois botões de cima (como **Tomou** e **Pular**).
+- **Cadastro e edição de remédio**: **Horário** (ou **Horários**) agora fica dentro da mesma seção da **Dose** (**Dose e horário** / **Dose e horários**), lado a lado no editar.
+
 ## 1.206.3
 
 - **Novo voo em Pessoas e férias**: **Voo** agora fica somente na janela de **+ Adicionar** de **Pessoas e férias**, alternando ali dentro entre **Pessoa ou pet** e **Voo** sem trocar de janela; removido do outro **Adicionar** (compromissos/rotinas).

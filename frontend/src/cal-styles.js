@@ -1351,6 +1351,16 @@ export const calStyles = css`
   .ev-acts + .sheet-note {
     margin-top: 0;
   }
+  /* 1.206.4: alinha a divisão entre Duplicar e Editar exatamente com a divisão entre os dois botões de cima (Tomou/Pular ou Pular/Amanhã) */
+  .ev-acts > .kind-later {
+    gap: 10px;
+  }
+  @media (min-width: 520px) {
+    .ev-acts:is(.sc-linha, :has(> .kind-later.two:last-child)) + .sheet-actions:has(> .btn.lixeira):has(> .btn:nth-child(3):last-child) {
+      display: grid;
+      grid-template-columns: 50px calc(50% - 65px) 1fr;
+    }
+  }
   /* 1.202.0 (o dono: "o volta 1 dia depois de feita ali pode ficar do lado do botão em telas grandes"; "em telas grandes ali
      para configurar um horário específico deixa na mesma linha"; "mesma coisa aqui em telas grandes para deixar o a cada x
      dias na mesma linha"; e no Por quanto tempo, o Por N dias e o Até uma data): na tela grande, as escolhas à esquerda e o
@@ -3227,6 +3237,37 @@ export const calStyles = css`
   }
   .time-pill .pickf.t .pf-v {
     font-size: 17px;
+  }
+  /* 1.206.4: Horário junto da Dose na mesma seção do remédio */
+  .med-dose-row {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .med-dose-row > input[type="text"] {
+    flex: 1;
+    min-width: 0;
+  }
+  .med-dose-row > .times {
+    flex: none;
+  }
+  .med-dose-row .time-pill {
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .med-times {
+    margin-top: 10px;
+  }
+  @media (min-width: 1000px) {
+    .med-times {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      column-gap: 14px;
+    }
+    .med-times > .chip-row {
+      margin-bottom: 0;
+    }
   }
   /* 1.180.0 (o dono: "deixar os dias ali d s t ocuparem a largura inteira da tela"): os 7 dias na largura do campo, do
      mesmo tamanho, com a altura e os cantos das escolhas em botões (50 px, 12 px) */

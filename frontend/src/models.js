@@ -1837,19 +1837,22 @@ export const ModelsMixin = (Base) =>
       let body;
       if (K === "remedio") {
         const timeEdit = f.mode === "add";
+        const doseVal = [(f.dose || "").trim(), (f.times || []).join(", ")].filter(Boolean).join(" · ");
+        const doseInput = html`<input type="text" aria-label="Dose" .value=${f.dose} placeholder="Ex.: 1 comprimido, 10 gotas, 1 caneta" @input=${(e) => this._setForm({ dose: e.target.value })} />`;
+        const timesBox = html`<div class="times">
+          ${f.times.map(
+            (t, i) => html`<span class="time-pill">${timeField(t, (v) => this._setForm({ times: f.times.map((x, j) => (j === i ? v : x)) }), { label: `Horário ${i + 1}` })}${f.times.length > 1 ? html`<button class="icon-btn mini" aria-label="Tirar horário" @click=${() => this._setForm({ times: f.times.filter((_, j) => j !== i) })}>${icon("x")}</button>` : nothing}</span>`,
+          )}
+          ${timeEdit && f.times.length < 8 ? html`<button class="pick ghost" @click=${() => this._setForm({ times: [...f.times, "12:00"] })}>${icon("plus")}<span>Horário</span></button>` : nothing}
+        </div>`;
         body = html`
-          <label class="field"><span class="flabel">Dose</span><input type="text" .value=${f.dose} placeholder="Ex.: 1 comprimido, 10 gotas, 1 caneta" @input=${(e) => this._setForm({ dose: e.target.value })} /></label>
-          ${this._whoField("Quem toma", { pets: true })}
           <div class="field">
-            <span class="flabel">${timeEdit ? "Horários" : "Horário"}</span>
-            ${timeEdit ? html`<div class="chip-row com-baixo">${DOSE_PRESETS.map(([l, t]) => html`<button class="pick ${f.times.join() === t.join() ? "on" : ""}" @click=${() => this._setForm({ times: [...t] })}>${icon("clock")}<span>${l}</span></button>`)}</div>` : nothing}
-            <div class="times">
-              ${f.times.map(
-                (t, i) => html`<span class="time-pill">${timeField(t, (v) => this._setForm({ times: f.times.map((x, j) => (j === i ? v : x)) }), { label: `Horário ${i + 1}` })}${f.times.length > 1 ? html`<button class="icon-btn mini" aria-label="Tirar horário" @click=${() => this._setForm({ times: f.times.filter((_, j) => j !== i) })}>${icon("x")}</button>` : nothing}</span>`,
-              )}
-              ${timeEdit && f.times.length < 8 ? html`<button class="pick ghost" @click=${() => this._setForm({ times: [...f.times, "12:00"] })}>${icon("plus")}<span>Horário</span></button>` : nothing}
-            </div>
+            <span class="flabel">${timeEdit ? "Dose e horários" : "Dose e horário"}${doseVal ? html`<span class="fl-val">· ${clip(doseVal, 40)}</span>` : nothing}</span>
+            ${timeEdit
+              ? html`${doseInput}<div class="med-times"><div class="chip-row com-baixo">${DOSE_PRESETS.map(([l, t]) => html`<button class="pick ${f.times.join() === t.join() ? "on" : ""}" @click=${() => this._setForm({ times: [...t] })}>${icon("clock")}<span>${l}</span></button>`)}</div>${timesBox}</div>`
+              : html`<div class="med-dose-row">${doseInput}${timesBox}</div>`}
           </div>
+          ${this._whoField("Quem toma", { pets: true })}
           ${this._freqField("Frequência")}
           ${this._dateField(f.mode === "add" ? "Começa" : "Data", f.date, (v) => this._setForm({ date: v }), "kf-date")}
           ${this._durField("Por quanto tempo")}
