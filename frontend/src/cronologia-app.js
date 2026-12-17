@@ -4457,7 +4457,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
                 <span class="voo-ic" aria-hidden="true">${icon("plane")}</span>
                 <div class="voo-info">
                   <div class="voo-title"><b>${v.codigo}</b>${rota ? html`<span>${rota}</span>` : nothing}${v.nota ? html`<small>${v.nota}</small>` : nothing}<small>${dateShort(fromYmd(v.data), now)}</small></div>
-                  <div class="voo-meta">${s ? html`${s.situacao_txt}${h ? ` · ${h}` : ""}${local ? ` · ${local}` : ""}${s.atraso_min >= 10 ? html` <span class="aw-voo-atraso">Atrasado ${s.atraso_min} min</span>` : nothing}` : "Sem consulta ainda"}</div>
+                  <div class="voo-meta">${s ? html`${s.situacao_txt}${h ? ` · ${h}` : ""}${local ? ` · ${local}` : ""}${s.atraso_min >= 10 ? html` <span class="aw-voo-atraso">Atrasado ${s.atraso_min} min</span>` : nothing}` : "Aguardando dados do voo"}</div>
                 </div>
                 <div class="voo-acts">
                   ${st.tem_chave ? html`<button type="button" class="icon-btn" title="Atualizar voo" aria-label="Atualizar voo ${v.codigo}" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos(v.id)}>${icon("rotate-ccw")}</button>` : nothing}
@@ -4466,15 +4466,14 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
               </div>`;
             })}
           </div>`
-        : html`<div class="hint">Nenhum voo acompanhado. Use Adicionar › Voo para acompanhar atraso, horário e portão.</div>`}
-      ${st.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para avisos automáticos de atraso e portão, cole a chave grátis da AirLabs em Mais › Configurações › Integrações.</span></span>`}
+        : html`<div class="hint">Nenhum voo acompanhado. Toque em Adicionar e escolha Voo.</div>`}
+      ${st.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para receber avisos de atraso e portão, ligue Voos (AirLabs) em Mais › Configurações › Integrações.</span></span>`}
     </div>`;
   }
 
   _renderAirLabsPanel() {
     const st = this._voos || { tem_chave: false, cota: null, voos: [] };
     const c = st.cota;
-    const statusTxt = this._airlabsMsg || (st.tem_chave ? "Ligado." : "Desligado.");
     const u = c ? Math.max(0, Number(c.usadas) || 0) : 0;
     const lim = c ? Math.max(1, Number(c.limite) || 1000) : 1000;
     const rest = c ? Math.max(0, Number(c.restam != null ? c.restam : lim - u) || 0) : 1000;
@@ -4483,13 +4482,13 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     return html`<div class="panel" id="airlabs">
       ${this._secHead("plane", "Voos (AirLabs)", "Avisa no celular atraso, horário e portão dos voos das férias.")}
       <p class="airlabs-help">Até 1.000 consultas grátis por mês em <a class="site" href="https://airlabs.co/" target="_blank" rel="noopener noreferrer">airlabs.co</a>.</p>
-      <p class="airlabs-st${st.tem_chave ? " ok" : ""}">${statusTxt}</p>
+      ${this._airlabsMsg ? html`<p class="airlabs-st${st.tem_chave ? " ok" : ""}">${this._airlabsMsg}</p>` : nothing}
       ${st.tem_chave && c ? html`<div class="airlabs-cota${cotaCls}">
         <div class="airlabs-cota-top"><span class="airlabs-cota-k">Usado neste mês</span><b class="airlabs-cota-v">${u.toLocaleString("pt-BR")} de ${lim.toLocaleString("pt-BR")} consultas</b><span class="airlabs-cota-r">restam ${rest.toLocaleString("pt-BR")}</span></div>
         <div class="airlabs-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
       </div>` : nothing}
       <div class="field">
-        <label class="flabel" for="airlabs-key">Chave da AirLabs${st.tem_chave ? html`<span class="airlabs-badge">Guardada</span>` : nothing}</label>
+        <label class="flabel" for="airlabs-key">Chave${st.tem_chave ? html`<span class="airlabs-badge">Guardada</span>` : nothing}</label>
         <input id="airlabs-key" type="password" autocomplete="off" placeholder=${st.tem_chave ? "••••••••••••••••" : "Cole a chave aqui"} .value=${this._airlabsKey || ""} @input=${(e) => { this._airlabsKey = e.target.value; }} />
       </div>
       <div class="airlabs-acts">
@@ -4631,10 +4630,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     const paraPesquisar = ents.filter((e) => !e.central || e.pesquisar);
     const correriaPesquisa = ents.some((e) => e.central && e.pesquisar);
     const notaBusca = correriaPesquisa
-      ? "Usada na pesquisa da bula dos remédios. As IAs do Home Assistant precisam da busca na web ligada lá."
+      ? "Pesquisa a bula dos remédios. No Home Assistant, a busca na web precisa estar ligada na IA."
       : sel && /^correria\.(claude|gemini)$/.test(sel) && !selSearch
         ? `Para o ${aiLabel(sel)} pesquisar na internet, atualize o CorrerIA. Ou escolha aqui uma IA do Home Assistant com busca na web.`
-        : "Usada na pesquisa da bula dos remédios. A IA precisa da busca na web ligada no Home Assistant.";
+        : "Pesquisa a bula dos remédios. No Home Assistant, a busca na web precisa estar ligada na IA.";
     const tone = this._aiChecking ? "off" : ai.ready && ai.images ? "ok" : ai.ready ? "warn" : "bad";
     const title = this._aiChecking ? "Verificando…" : ai.ready && ai.images ? "Pronta para ler fotos" : ai.ready ? "Só lê mensagens" : "Não configurada";
     let detail = "";

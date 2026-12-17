@@ -2132,7 +2132,7 @@ export const ModelsMixin = (Base) =>
                 <label class="flabel" for="voo-nota">Observação</label>
                 <input id="voo-nota" type="text" maxlength="80" placeholder="Opcional (Ida, Volta…)" .value=${f.nota || ""} @input=${(e) => this._setForm({ nota: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
               </div>
-              ${stVoo.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para avisos automáticos de atraso e portão, cole a chave da AirLabs em Mais › Configurações › Integrações.</span></span>`}
+              ${stVoo.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para receber avisos de atraso e portão, ligue Voos (AirLabs) em Mais › Configurações › Integrações.</span></span>`}
               <div class="sheet-actions">
                 <button type="button" class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveVooForm(true)}>${icon("plus")}Adicionar e abrir outro</button>
                 <button type="button" class="btn primary" ?disabled=${f.saving} @click=${() => this._saveVooForm()}>${icon("plus")}${f.saving ? "Salvando…" : "Adicionar"}</button>

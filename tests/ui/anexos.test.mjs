@@ -105,16 +105,15 @@ describe("os Anexos na janela do item", () => {
     assert.match(text(v), /Anexos Carregando…/);
     await espera(5);
     v = folha(app, CONTA);
-    assert.equal(text(v), "Anexos Boleto Fatura Comprovante Escolher arquivo Tirar foto", "1.202.0: sem «PDF, JPG, PNG ou WebP, até 15 MB»");
+    assert.equal(text(v), "Anexos Escolher arquivo Tirar foto", "1.206.5: sem seletor de etiqueta");
     assert.match(render(v).html, /accept="application\/pdf,image\/jpeg,image\/png,image\/webp"/);
     assert.match(render(v).html, /capture="environment"/);
-    acha(v, /^Fatura$/).on.click();
     await app._anxEscolheu(escolher(pdf("fatura dezembro.pdf"), new File([Buffer.from("x")], "nota.docx", { type: "application/msword" })), app._anexosDoEvento(CONTA));
     assert.ok(app.toasts.includes("nota.docx: só PDF, JPG, PNG ou WebP"));
     v = folha(app, CONTA);
-    assert.match(text(v), /Anexos · 1 fatura dezembro\.pdf Fatura · PDF · 1 KB · \d{2}\/\d{2}\/\d{4} Baixar Ler com a IA/);
+    assert.match(text(v), /Anexos · 1 fatura dezembro\.pdf PDF · 1 KB · \d{2}\/\d{2}\/\d{4} Baixar Ler com a IA/);
     const [a] = (await app.api.anexos("calendar.casa|u-luz")).anexos;
-    assert.equal(a.rotulo, "fatura");
+    assert.equal(a.rotulo, undefined);
     assert.equal(a.dia, "2026-12-20");
     assert.match(render(v).html, /download="fatura dezembro\.pdf"/);
     // Apagar: pergunta antes
@@ -122,7 +121,7 @@ describe("os Anexos na janela do item", () => {
     v = folha(app, CONTA);
     assert.match(text(v), /Apagar fatura dezembro\.pdf\? Não volta\. Cancelar Apagar/);
     acha(v, /^Cancelar$/).on.click();
-    assert.match(text(folha(app, CONTA)), /fatura dezembro\.pdf Fatura/);
+    assert.match(text(folha(app, CONTA)), /fatura dezembro\.pdf PDF/);
     acha(folha(app, CONTA), /^Apagar fatura dezembro\.pdf$/).on.click();
     await controls(folha(app, CONTA)).find((c) => c.text === "Apagar" && /danger/.test(c.attrs)).on.click();
     assert.deepEqual((await app.api.anexos("calendar.casa|u-luz")).anexos, []);
@@ -190,7 +189,7 @@ describe("os Anexos na janela do item", () => {
     await espera(5);
     await app._anxEscolheu(escolher(foto("receita.jpg")), rem);
     let v = folha(app, CALCIO);
-    assert.match(text(v), /Anexos · 1 receita\.jpg Receita · JPG/);
+    assert.match(text(v), /Anexos · 1 receita\.jpg JPG/);
     assert.doesNotMatch(text(v), /Mandar ao Gemini Notebook/);
     assert.match(text(v), /Para mandar a receita ao Gemini Notebook: Mais › Configurações › Opções › Anexos\./);
     app.api.prefs.app.notebook_receitas = true;
@@ -208,12 +207,11 @@ describe("os Anexos no formulário e no Paguei", () => {
     app._openKindForm({ kind: "conta" });
     Object.assign(app._form, { title: "IPTU", value: "300,00", cal: "calendar.casa", date: "2027-01-10" });
     app._anxNovos(escolher(pdf("iptu.pdf")));
-    assert.match(text(app._renderKindForm()), /Anexos · 1 iptu\.pdf Boleto · 1 KB · vai junto ao salvar/);
+    assert.match(text(app._renderKindForm()), /Anexos · 1 iptu\.pdf 1 KB · vai junto ao salvar/);
     acha(app._renderKindForm(), /^Tirar iptu\.pdf$/).on.click();
     assert.deepEqual(app._form.anexosNovos, []);
-    acha(app._renderKindForm(), /^Comprovante$/).on.click();
     app._anxNovos(escolher(pdf("pago.pdf")));
-    assert.equal(app._form.anexosNovos[0].rotulo, "comprovante");
+    assert.equal(app._form.anexosNovos[0].rotulo, "");
     const pedidos = [];
     const anexar = app.api.anexar.bind(app.api);
     app.api.anexar = (q, f) => (pedidos.push(q), anexar(q, f));
@@ -222,7 +220,7 @@ describe("os Anexos no formulário e no Paguei", () => {
     await espera(5);
     assert.equal(pedidos[0].cal, "calendar.casa");
     assert.equal(pedidos[0].titulo, "IPTU");
-    assert.equal(pedidos[0].rotulo, "comprovante");
+    assert.equal(pedidos[0].rotulo, "");
     assert.ok(app.toasts.includes("Anexo salvo"));
     // rotina: sem a seção
     app._openKindForm({ kind: "rotina" });
@@ -237,7 +235,7 @@ describe("os Anexos no formulário e no Paguei", () => {
     app._renderKindForm();
     await espera(5);
     await app._anxEscolheu(escolher(pdf("manual.pdf")), ctx);
-    assert.match(text(app._renderKindForm()), /Anexos · 1 manual\.pdf Nota · PDF/);
+    assert.match(text(app._renderKindForm()), /Anexos · 1 manual\.pdf PDF/);
     const movidos = [];
     app.api.moverAnexos = async (q) => (movidos.push(q), { movidos: 1 });
     assert.equal(await app._moverAnexos({ ...app._form, cal: "calendar.pessoal" }, { summary: "Trocar o filtro", start: "2026-12-20" }), 1);
@@ -306,7 +304,7 @@ describe("os Anexos quando algo falha, e os cantos", () => {
     app.api.anexos = falha("sem rede");
     app._anxEstado(ctx);
     await espera(5);
-    assert.match(text(folha(app, CONTA)), /Anexos Não abri os anexos: sem rede Boleto/);
+    assert.match(text(folha(app, CONTA)), /Anexos Não abri os anexos: sem rede Escolher arquivo/);
     app.api.anexos = anexos;
     app._anxSt = null;
     app._anxEstado(ctx);
@@ -378,7 +376,7 @@ describe("os Anexos quando algo falha, e os cantos", () => {
     assert.equal(app._form.anexosNovos.length, 6);
     assert.ok(app.toasts.includes("Até 6 anexos por item"));
     assert.equal(acha(app._renderKindForm(), /^Escolher arquivo$/), undefined, "cheio: sem o escolher");
-    assert.equal(app._form.anexosNovos[0].rotulo, "receita");
+    assert.equal(app._form.anexosNovos[0].rotulo, "");
     // o anexo que não sobe
     const anexar = app.api.anexar.bind(app.api);
     app.api.anexar = async () => {

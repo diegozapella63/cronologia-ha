@@ -119,7 +119,7 @@ export const AnexosMixin = (Base) =>
 
     _anxEstado(ctx) {
       if (!this._anxSt || this._anxSt.chave !== ctx.chave) {
-        this._anxSt = { chave: ctx.chave, lista: null, notebook: false, receitas: false, rotulo: ROTULOS[ctx.tipo][0][0], apagar: null, lendo: null, sug: null, mandando: null, enviando: 0 };
+        this._anxSt = { chave: ctx.chave, lista: null, notebook: false, receitas: false, rotulo: "", apagar: null, lendo: null, sug: null, mandando: null, enviando: 0 };
         this._anxCarregar(ctx.chave);
       }
       return this._anxSt;
@@ -261,7 +261,7 @@ export const AnexosMixin = (Base) =>
         ${s.erro ? html`<p class="hint anx-erro">Não abri os anexos: ${clip(s.erro, 80)}</p>` : nothing}
         ${lista.length ? html`<ul class="anx-lista">${lista.map((a) => this._renderAnexo(a, ctx, s, ia, mandar, f))}</ul>` : nothing}
         ${lista.length < MAX_ANEXOS
-          ? html`${this._anxRotulos(ctx.tipo, s.rotulo, (k) => ((s.rotulo = k), this.requestUpdate()))}${this._anxBotoes((e) => this._anxEscolheu(e, ctx), s.enviando > 0)}`
+          ? this._anxBotoes((e) => this._anxEscolheu(e, ctx), s.enviando > 0)
           : nothing}
         ${/* 1.202.0 (o dono: "PDF, JPG, PNG ou WebP, até 15 MB; até 6 por item. tirar essa informação"): sem os tipos e o
              tamanho (um arquivo que não serve diz o porquê ao escolher) */ ""}
@@ -326,7 +326,7 @@ export const AnexosMixin = (Base) =>
           this._showToast(`Até ${MAX_ANEXOS} anexos por item`);
           break;
         }
-        novos.push({ file, rotulo: f.anexoRotulo || ROTULOS[f.kind][0][0] });
+        novos.push({ file, rotulo: "" });
       }
       this._setForm({ anexosNovos: novos });
     }
@@ -334,7 +334,6 @@ export const AnexosMixin = (Base) =>
     /** No Adicionar: os arquivos escolhidos ficam aqui e vão depois de salvar. */
     _renderAnexosNovos(f) {
       const novos = f.anexosNovos || [];
-      const rot = f.anexoRotulo || ROTULOS[f.kind][0][0];
       return html`<div class="field anexos" data-anexos=${f.kind}>
         <span class="flabel">Anexos${novos.length ? html`<span class="fl-val">· ${novos.length}</span>` : nothing}</span>
         ${novos.length
@@ -344,7 +343,7 @@ export const AnexosMixin = (Base) =>
                 <div class="anx-acts"><button class="icon-btn" aria-label=${`Tirar ${n.file.name}`} @click=${() => this._setForm({ anexosNovos: novos.filter((_, j) => j !== i) })}>${icon("x")}</button></div></li>`,
             )}</ul>`
           : nothing}
-        ${novos.length < MAX_ANEXOS ? html`${this._anxRotulos(f.kind, rot, (k) => this._setForm({ anexoRotulo: k }))}${this._anxBotoes((e) => this._anxNovos(e))}` : nothing}
+        ${novos.length < MAX_ANEXOS ? this._anxBotoes((e) => this._anxNovos(e)) : nothing}
       </div>`;
     }
 
@@ -557,6 +556,9 @@ export const anexosStyles = css`
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    margin-top: 2px;
+  }
+  .anx-lista + .anx-add {
     margin-top: 8px;
   }
   .anx-pick {

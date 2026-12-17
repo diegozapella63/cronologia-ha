@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.206.5
+
+- **Anexos**: removido o seletor de tipo (`Receita | Bula`, `Boleto | Fatura | Comprovante`, `Nota | Laudo | Garantia | Manual`) — agora aparecem direto **Escolher arquivo** e **Tirar foto** (anexos antigos que já tinham etiqueta continuam exibindo normalmente).
+- **Textos (revisão `CR1–CR5`)**: atualizados os textos de **Voos (AirLabs)**, **Pessoas e férias › Voos acompanhados** e **IA › Para pesquisar na internet** para ficar mais direto e sem repetições.
+
 ## 1.206.4
 
 - **Ficha de compromisso/remédio**: alinhada a divisão entre **Duplicar** e **Editar** exatamente com a divisão entre os dois botões de cima (como **Tomou** e **Pular**).

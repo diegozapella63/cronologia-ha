@@ -619,7 +619,7 @@ export class MockApi {
     const mime = file.type || "application/pdf";
     if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(mime)) throw new Error("Só PDF, JPG, PNG ou WebP.");
     this._anxSeq = (this._anxSeq || 0) + 1;
-    const anexo = { hash: "0123456789abcdef", id: String(this._anxSeq).padStart(12, "0"), nome: file.name || "arquivo.pdf", mime, tamanho: file.size || 1, em: new Date(Date.now() + this._anxSeq).toISOString(), ...(q.rotulo ? { rotulo: q.rotulo } : {}), ...(q.dia ? { dia: q.dia } : {}) };
+    const anexo = { hash: "0123456789abcdef", id: String(this._anxSeq).padStart(12, "0"), nome: file.name || "arquivo.pdf", mime, tamanho: file.size || 1, em: new Date(Date.now() + this._anxSeq).toISOString(), ...(q.tipo ? { tipo: q.tipo } : {}), ...(q.rotulo ? { rotulo: q.rotulo } : {}), ...(q.dia ? { dia: q.dia } : {}) };
     this._anx().set(chave, [...l, anexo]);
     return { anexo, chave };
   }
@@ -635,7 +635,7 @@ export class MockApi {
 
   async lerAnexo(a) {
     await wait(600);
-    const tipo = (this.tipoDosAnexos && this.tipoDosAnexos(a)) || (a.rotulo === "receita" || a.rotulo === "bula" ? "remedio" : ["nota", "laudo", "garantia", "manual"].includes(a.rotulo) ? "manutencao" : "conta");
+    const tipo = (this.tipoDosAnexos && this.tipoDosAnexos(a)) || a.tipo || (a.rotulo === "receita" || a.rotulo === "bula" ? "remedio" : ["nota", "laudo", "garantia", "manual"].includes(a.rotulo) ? "manutencao" : "conta");
     const item = this.model.aiItem({ tipo, text: "" });
     const dia = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
     if (tipo === "manutencao") item.warranty_until = dia(365);
