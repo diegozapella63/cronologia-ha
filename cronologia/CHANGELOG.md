@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.205.0
+
+- **Tela cheia › Quadro Próximo voo**: suporte ao desenho de cartão de embarque do quadro **Próximo voo** do CorrerIA (contagem regressiva, origem e destino, horário, terminal, portão e próximos voos pela AirLabs).
+
 ## 1.204.0
 
 - **Informações médicas nos remédios**: logo abaixo de **Detalhes** na ficha do remédio (e também na hora de cadastrar ou editar), a seção retraível **Informações médicas** usa a IA configurada para trazer para que serve, como tomar ou dar, efeitos colaterais, cuidados, o que não misturar e um alerta quando a dose ou os horários fogem do comum — levando em conta quem toma (mulher, homem, criança, cachorro, gato ou outro pet), a dose e quantas vezes por dia.

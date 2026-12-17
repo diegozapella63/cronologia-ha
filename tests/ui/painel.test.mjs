@@ -577,7 +577,7 @@ describe("the panel on the screen", () => {
       return render(app._renderPainel({ head: nothing, events: EVENTS, memo: nothing })).html;
     };
     // cleanQuadro: only a known vis, and the icon of the CARTAO_IC
-    assert.deepEqual(VIS_TIPOS, ["numeros", "barras", "estado", "agenda", "lista", "capas", "cartoes"]);
+    assert.deepEqual(VIS_TIPOS, ["numeros", "barras", "estado", "agenda", "lista", "capas", "cartoes", "voo"]);
     const c = cleanQuadro({ titulo: "Clima da casa", estilo: "proprio", vis: "numeros", ic: "temperatura", linhas: [{ nome: "Sala", valor: "23 °C" }] });
     assert.deepEqual([c.estilo, c.vis, c.ic], ["proprio", "numeros", "temperatura"]);
     const x = cleanQuadro({ titulo: "X", estilo: "proprio", vis: "pizza", ic: "nada", linhas: [{ nome: "a", valor: "1" }] });
