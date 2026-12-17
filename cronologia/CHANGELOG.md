@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.208.0
+
+- **Painel da Tela cheia (bipar NF-e / NFC-e sem precisar focar campo)**: quando exibido dentro da Tela cheia do CorrerIA, o painel agora captura leituras rápidas de QR Code ou chave de 44 dígitos independente de onde esteja o foco e encaminha direto para abrir a tela de **Nota fiscal**.
+
 ## 1.207.2
 
 - **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: avisos soltos (`.ai-box`, `.hint-card`) atualizados para a faixa de alerta arredondada da família (âmbar suave com borda fina e ícone de atenção), além da classe retrátil `.aviso-det`.

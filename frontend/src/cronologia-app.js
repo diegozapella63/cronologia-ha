@@ -381,6 +381,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     ensureFonts();
     window.addEventListener("popstate", this._onPopState);
     window.addEventListener("keydown", this._onKey);
+    if (EMBED_CHAT) window.addEventListener("keydown", this._onBipNfce, true);
     window.addEventListener("message", this._onParentMsg);
     window.addEventListener("resize", this._onSlotResize);
     // the CorrerIA tells back whether its Conversa is open; 1.124.0: this panel has the two blocks, and whether the Placar shows
@@ -417,6 +418,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     if (this._stopTeclas) this._stopTeclas();
     window.removeEventListener("popstate", this._onPopState);
     window.removeEventListener("keydown", this._onKey);
+    if (EMBED_CHAT) window.removeEventListener("keydown", this._onBipNfce, true);
+    clearTimeout(this._bipTimer);
     window.removeEventListener("message", this._onParentMsg);
     window.removeEventListener("resize", this._onSlotResize);
     document.removeEventListener("visibilitychange", this._onVisible);
@@ -453,6 +456,71 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     this._openChat();
     return true;
   }
+
+  /** 1.208.0: na Tela cheia do CorrerIA (?painel=1), captura bip de leitor QR/código de barras NF-e/NFC-e mesmo sem campo focado. */
+  _bipLimpar() {
+    this._bipBuf = "";
+    this._bipUlt = 0;
+    clearTimeout(this._bipTimer);
+    this._bipTimer = 0;
+  }
+
+  _ehCupomNfce(texto) {
+    const t = String(texto || "").trim();
+    if (!t || /\n/.test(t)) return false;
+    const chOk = (ch) => {
+      if (!/^\d{44}$/.test(ch)) return false;
+      const uf = Number(ch.slice(0, 2)), mes = Number(ch.slice(4, 6)), mod = ch.slice(20, 22);
+      if (uf < 11 || uf > 53 || mes < 1 || mes > 12 || (mod !== "55" && mod !== "65")) return false;
+      let soma = 0, peso = 2;
+      for (let i = 42; i >= 0; i--) { soma += Number(ch[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }
+      const r = soma % 11;
+      return (r < 2 ? 0 : 11 - r) === Number(ch[43]);
+    };
+    if (/^https?:\/\/\S+$/i.test(t)) {
+      const m = t.match(/\d{44}/);
+      if (m && chOk(m[0])) return true;
+      return /(?:sefaz|sef\.|fazenda|nfe|nfce|sat\.)/i.test(t) && /[?&](?:p|chNFe|chave)=/i.test(t);
+    }
+    return /^[\d\s.\-/]+$/.test(t) && chOk(t.replace(/\D/g, ""));
+  }
+
+  _onBipNfce = (e) => {
+    if (!EMBED_CHAT || this._sheet || this._cam) { if (this._bipBuf) this._bipLimpar(); return; }
+    const el = (e.composedPath && e.composedPath()[0]) || e.target;
+    if (el && el.closest && el.closest("input, textarea, select, [contenteditable]")) { if (this._bipBuf) this._bipLimpar(); return; }
+    if (e.key === "Shift" || e.key === "AltGraph" || e.key === "CapsLock" || e.key === "Dead") return;
+    if (e.ctrlKey || e.altKey || e.metaKey) { if (this._bipBuf) this._bipLimpar(); return; }
+    const agora = Date.now();
+    if (this._bipBuf && agora - (this._bipUlt || 0) > 180) this._bipLimpar();
+    const enviar = () => {
+      const v = String(this._bipBuf || "").trim();
+      this._bipLimpar();
+      if (this._ehCupomNfce(v)) this._tellParent("nfce", { texto: v });
+    };
+    if (e.key === "Enter" || e.key === "Tab") {
+      if ((this._bipBuf || "").length >= 10 && this._ehCupomNfce(this._bipBuf)) {
+        e.preventDefault();
+        e.stopPropagation();
+        enviar();
+        return;
+      }
+      this._bipLimpar();
+      return;
+    }
+    if (e.key.length === 1) {
+      this._bipBuf = (this._bipBuf || "") + e.key;
+      this._bipUlt = agora;
+      if (this._bipBuf.length > 500) { this._bipLimpar(); return; }
+      if (this._bipBuf.length >= 8 && (/^https?:/i.test(this._bipBuf) || /^\d{8,}$/.test(this._bipBuf))) {
+        if (e.key === " " || e.key === "/") e.preventDefault();
+      }
+      clearTimeout(this._bipTimer);
+      if (this._bipBuf.length >= 44) this._bipTimer = setTimeout(enviar, 260);
+    } else {
+      this._bipLimpar();
+    }
+  };
 
   /** "/" opens the search (Calendário › Lista) with the cursor in it, unless something is being typed. */
   _onKey = (e) => {
