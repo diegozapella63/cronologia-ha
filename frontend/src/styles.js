@@ -1641,7 +1641,8 @@ export const styles = css`
     color: var(--rv-text-2);
   }
   .field textarea,
-  .field input[type="text"] {
+  .field input[type="text"],
+  .field input[type="password"] {
     width: 100%;
     border: 1.5px solid var(--rv-line-strong);
     background: var(--rv-bg);

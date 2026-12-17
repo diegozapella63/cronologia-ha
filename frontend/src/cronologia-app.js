@@ -4421,7 +4421,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
         <div class="field"><label class="flabel" for="voo-cod">Código do voo</label><input id="voo-cod" type="text" maxlength="10" placeholder="Ex.: LA3021" .value=${this._vooCod || ""} @input=${(e) => { this._vooCod = e.target.value; }} /></div>
         ${datePickField("Data do voo", dataVal, (v) => { if (v) { this._vooData = v; this.requestUpdate(); } }, { weekStart: this._app("week_start", 1), bid: "voo-data" })}
         <div class="field"><label class="flabel" for="voo-nota">Observação</label><input id="voo-nota" type="text" maxlength="80" placeholder="Opcional (Ida, Volta…)" .value=${this._vooNota || ""} @input=${(e) => { this._vooNota = e.target.value; }} /></div>
-        <button type="button" class="btn-sec" ?disabled=${!!this._voosBusy} @click=${() => this._adicionarVoo()}>${icon("plus")}Adicionar voo</button>
+        <button type="button" class="btn outline" ?disabled=${!!this._voosBusy} @click=${() => this._adicionarVoo()}>${icon("plus")}Adicionar voo</button>
       </div>
       ${st.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para avisos automáticos de atraso e portão, cole a chave grátis da AirLabs em Mais › Configurações › Integrações.</span></span>`}
     </div>`;
@@ -4430,23 +4430,28 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
   _renderAirLabsPanel() {
     const st = this._voos || { tem_chave: false, cota: null, voos: [] };
     const c = st.cota;
-    const statusTxt = this._airlabsMsg || (st.tem_chave && c
-      ? `Pronta: ${c.usadas} de ${c.limite.toLocaleString("pt-BR")} consultas usadas neste mês (restam ${c.restam.toLocaleString("pt-BR")}).`
-      : st.tem_chave
-        ? "Chave salva no Home Assistant."
-        : "Desligado.");
+    const statusTxt = this._airlabsMsg || (st.tem_chave ? "Ligado · chave salva no Home Assistant." : "Desligado.");
+    const u = c ? Math.max(0, Number(c.usadas) || 0) : 0;
+    const lim = c ? Math.max(1, Number(c.limite) || 1000) : 1000;
+    const rest = c ? Math.max(0, Number(c.restam != null ? c.restam : lim - u) || 0) : 1000;
+    const pct = Math.min(100, Math.round((u * 100) / lim));
+    const cotaCls = pct >= 90 || rest === 0 ? " erro" : pct >= 70 ? " aviso" : "";
     return html`<div class="panel" id="airlabs">
       ${this._secHead("plane", "Voos (AirLabs)", "Avisa no celular atraso, horário e portão dos voos das férias.")}
-      <div class="hint airlabs-st">${statusTxt}</div>
-      <div class="hint">Crie uma chave grátis em <a class="site" href="https://airlabs.co/" target="_blank" rel="noopener noreferrer">airlabs.co</a> (1.000 consultas/mês). A chave fica só no Home Assistant.</div>
+      <p class="airlabs-help">Crie uma chave grátis (1.000 consultas/mês) em <a class="site" href="https://airlabs.co/" target="_blank" rel="noopener noreferrer">airlabs.co</a>. A chave fica só no Home Assistant.</p>
+      <p class="airlabs-st${st.tem_chave ? " ok" : ""}">${statusTxt}</p>
+      ${st.tem_chave && c ? html`<div class="airlabs-cota${cotaCls}">
+        <div class="airlabs-cota-top"><span class="airlabs-cota-k">Usado neste mês</span><b class="airlabs-cota-v">${u.toLocaleString("pt-BR")} de ${lim.toLocaleString("pt-BR")} consultas</b><span class="airlabs-cota-r">restam ${rest.toLocaleString("pt-BR")}</span></div>
+        <div class="airlabs-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      </div>` : nothing}
       <div class="field">
-        <label class="flabel" for="airlabs-key">Chave da AirLabs</label>
-        <input id="airlabs-key" type="password" autocomplete="off" placeholder=${st.tem_chave ? "•••• (salva no Home Assistant)" : "Cole a chave aqui"} .value=${this._airlabsKey || ""} @input=${(e) => { this._airlabsKey = e.target.value; }} />
+        <label class="flabel" for="airlabs-key"><span class="lbl-ic" aria-hidden="true">${icon("key")}</span>Chave da AirLabs${st.tem_chave ? html`<span class="airlabs-badge">Guardada</span>` : nothing}</label>
+        <input id="airlabs-key" type="password" autocomplete="off" placeholder=${st.tem_chave ? "•••••••• (salva no Home Assistant)" : "Cole a chave aqui"} .value=${this._airlabsKey || ""} @input=${(e) => { this._airlabsKey = e.target.value; }} />
       </div>
       <div class="airlabs-acts">
-        <button type="button" class="btn-pri" ?disabled=${!!this._airlabsBusy} @click=${() => this._salvarChaveAirLabs()}>${icon("check")}Salvar</button>
-        ${st.tem_chave ? html`<button type="button" class="btn-sec" ?disabled=${!!this._airlabsBusy} @click=${() => this._testarAirLabs()}>${icon("rotate-ccw")}Testar</button>` : nothing}
-        ${st.tem_chave ? html`<button type="button" class="btn-sec danger" ?disabled=${!!this._airlabsBusy} @click=${() => this._apagarAirLabs()}>${icon("trash")}Apagar</button>` : nothing}
+        <button type="button" class="btn primary" ?disabled=${!!this._airlabsBusy} @click=${() => this._salvarChaveAirLabs()}>${icon("check")}Salvar e testar</button>
+        ${st.tem_chave ? html`<button type="button" class="btn outline" ?disabled=${!!this._airlabsBusy} @click=${() => this._testarAirLabs()}>${icon("rotate-ccw")}Testar</button>` : nothing}
+        ${st.tem_chave ? html`<button type="button" class="btn danger" ?disabled=${!!this._airlabsBusy} @click=${() => this._apagarAirLabs()}>${icon("trash")}Apagar</button>` : nothing}
       </div>
     </div>`;
   }

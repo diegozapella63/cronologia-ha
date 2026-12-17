@@ -2724,18 +2724,103 @@ export const calStyles = css`
     margin: 0;
   }
   .airlabs-st {
+    font-size: 14px;
     font-weight: 600;
+    color: var(--rv-muted);
+    margin: 0 0 12px;
+  }
+  .airlabs-st.ok {
+    color: var(--rv-ok, #1a7f37);
+  }
+  .airlabs-help {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+    color: var(--rv-muted);
+  }
+  .airlabs-cota {
+    --c: var(--rv-ok, #1a7f37);
+    display: grid;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--c) 11%, var(--rv-bg));
+    border: 1px solid color-mix(in srgb, var(--c) 32%, var(--rv-line));
+  }
+  .airlabs-cota.aviso { --c: var(--rv-warn, #c27803); }
+  .airlabs-cota.erro { --c: var(--rv-late, #dc2626); }
+  .airlabs-cota-top {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 14px;
+  }
+  .airlabs-cota-k {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--c);
+  }
+  .airlabs-cota-v {
+    font-size: 16px;
+    font-weight: 700;
     color: var(--rv-ink);
-    margin-bottom: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .airlabs-cota-r {
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c);
+    font-variant-numeric: tabular-nums;
+  }
+  .airlabs-cota-bar {
+    height: 7px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--c) 18%, transparent);
+  }
+  .airlabs-cota-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--c);
+    transition: width 0.2s;
+  }
+  .airlabs-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--rv-accent-soft);
+    color: var(--rv-accent);
   }
   .airlabs-acts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
   }
-  .airlabs-acts button {
-    flex: 1 1 auto;
+  .airlabs-acts .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  @media (min-width: 1000px) {
+    .airlabs-acts {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .airlabs-acts .btn {
+      width: auto;
+      min-width: 140px;
+      padding: 0 18px;
+    }
   }
   /* Levar para o ResolvIA: a list for the maintenance and one for the routines */
   .field.mirror-pick {
@@ -4679,6 +4764,7 @@ export const calStyles = css`
   .pickf,
   .select,
   .field input[type="text"],
+  .field input[type="password"],
   .money,
   .search-box {
     min-height: 50px;

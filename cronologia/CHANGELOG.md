@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.205.1
+
+- **Configurações › Integrações › Voos (AirLabs)** (e **Adicionar voo** em Férias): corrigidos o campo de chave (`input[type="password"]`), o ícone de chave, os botões (`btn primary` / `btn outline` / `btn danger`, que estavam sem estilo), os espaçamentos e adicionada a faixa colorida de uso mensal no padrão do CorrerIA.
+
 ## 1.205.0
 
 - **Tela cheia › Quadro Próximo voo**: suporte ao desenho de cartão de embarque do quadro **Próximo voo** do CorrerIA (contagem regressiva, origem e destino, horário, terminal, portão e próximos voos pela AirLabs).
