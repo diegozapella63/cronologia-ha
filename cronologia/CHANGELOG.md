@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.207.1
+
+- **Novo voo**: o campo principal **Código do voo** não retrai mais (`data-sem-dobrar`), seguindo o mesmo padrão dos campos principais nos outros formulários.
+
 ## 1.207.0
 
 - **CorrerIA › Informações médicas dos remédios**: nova ferramenta `cronologia_informacoes_medicas` (com filtro opcional por remédio e por pessoa/pet) para consultar para que serve, como tomar, efeitos colaterais, cuidados, interações e avisos de dose pelo chat ou WhatsApp; `cronologia_resumo` e `cronologia_cadastros` também indicam os remédios com informações médicas e eventuais avisos de dose.

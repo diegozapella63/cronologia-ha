@@ -2123,7 +2123,7 @@ export const ModelsMixin = (Base) =>
             </div></div>`
           : nothing}
         ${ehVoo
-          ? html`<div class="field">
+          ? html`<div class="field" data-sem-dobrar>
                 <label class="flabel" for="voo-cod">Código do voo</label>
                 <input id="voo-cod" type="text" maxlength="10" data-obrigatorio="codigo" aria-required="true" aria-invalid=${this._falta === "codigo" ? "true" : "false"} placeholder="Ex.: LA3021" .value=${f.codigo || ""} @input=${(e) => this._setForm({ codigo: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
               </div>
