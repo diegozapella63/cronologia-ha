@@ -429,6 +429,30 @@ export class Api {
     return this.call("cronologia/ai/usage");
   }
 
+  voosEstado() {
+    return this.call("cronologia/voos/estado");
+  }
+
+  voosChave(key) {
+    return this.call("cronologia/voos/chave", { key });
+  }
+
+  voosTestar() {
+    return this.call("cronologia/voos/testar");
+  }
+
+  voosAdicionar({ codigo, data, nota = "" }) {
+    return this.call("cronologia/voos/adicionar", { codigo, data, nota });
+  }
+
+  voosRemover(vooId) {
+    return this.call("cronologia/voos/remover", { voo_id: vooId });
+  }
+
+  voosAtualizar(vooId = "") {
+    return this.call("cronologia/voos/atualizar", vooId ? { voo_id: vooId } : {});
+  }
+
   /** Trazer uma lista do ResolvIA: what each task would become, then create the routines. */
   bringPreview(entityId) {
     return this.call("cronologia/todo/bring_preview", { entity_id: entityId });

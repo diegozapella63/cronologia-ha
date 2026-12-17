@@ -78,7 +78,10 @@ describe("CorrerIA: the switch, the file and the key", () => {
       "indicadores",
       "feriados",
       "agora",
-      "rotinas_esquecidas"]);
+      "rotinas_esquecidas",
+      "voos",
+      "gerenciar_voo",
+      "cotas"]);
     assert.equal((await get("errada")).status, 401);
     const none = await fetch(stack.url + ROUTE);
     assert.equal(none.status, 401);

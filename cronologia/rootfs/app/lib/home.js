@@ -588,6 +588,37 @@ export class Home {
     });
   }
 
+  /** Avisa nos celulares das pessoas da casa quando um voo acompanhado nas Férias atrasa, cancela ou ganha portão. */
+  async notifyFlight(title, message, tag = "cronologia-voo") {
+    const pessoas = [...new Set([...[...this.persons.values()].map((p) => p.name), ...this.settings().caregivers])].filter(Boolean);
+    const targets = [...new Set(pessoas.flatMap((n) => this.ownPhones(n)))];
+    if (!targets.length) return 0;
+    const url = ingressUrl();
+    for (const target of targets) {
+      await this.ha
+        .send({
+          type: "call_service",
+          domain: "notify",
+          service: target,
+          service_data: ofApp({
+            title,
+            message,
+            data: {
+              tag,
+              group: "cronologia-voos",
+              channel: "Férias",
+              importance: "high",
+              priority: "high",
+              ttl: 0,
+              ...(url ? { url, clickAction: url } : {}),
+            },
+          }),
+        })
+        .catch((err) => this.log.warn(`Aviso de voo para ${target}: ${err.message}`));
+    }
+    return targets.length;
+  }
+
   /** A button of the test alert was tapped: confirm on that phone and on the app screen. */
   async onTestAction(kind, target) {
     this.log.info(`Teste do aviso: botão ${kind === "TOMEI" ? "Tomei" : "Adiar"} tocado em ${target}`);

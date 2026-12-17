@@ -449,6 +449,42 @@ export const FERRAMENTAS = [
       `As rotinas da casa que estão ficando para trás, como no fim de Mais › Rotinas: as mais puladas (nos últimos ${JANELA} dias, puladas em ${MIN_TAXA}% ou mais das vezes em que eram para ser feitas e pelo menos ${MIN_PULOS} vezes; a taxa é puladas ÷ (puladas + feitas); a de maior taxa primeiro) e as esquecidas (o tempo desde a última vez feita é ${RAZAO} vezes a frequência ou mais, a pior primeiro; a que nunca foi feita conta da criação), com quando foi feita pela última vez e quantas vezes foi feita das que eram para ser nos últimos ${JANELA} dias. O feriado (na rotina que pula feriados) e os dias de férias não contam. Para fazer hoje, cronologia_mudar_dia; para mudar a frequência, cronologia_editar_compromisso, com o id.`,
     entrada: obj({}),
   },
+  {
+    nome: "voos",
+    titulo: "Voos das férias",
+    grava: false,
+    descricao:
+      "Os voos acompanhados no modo férias (pela AirLabs: situação, rota, horário previsto e estimado, atraso em minutos, terminal e portão de embarque). Com codigo, consulta um voo específico na hora (ex.: LA3021); com atualizar: true, atualiza os voos acompanhados agora.",
+    entrada: obj({
+      codigo: { type: "string", description: "Código IATA do voo (ex.: LA3021, G31234) para consultar na hora." },
+      atualizar: { type: "boolean", description: "true: atualiza agora o status dos voos acompanhados na AirLabs." },
+    }),
+  },
+  {
+    nome: "gerenciar_voo",
+    titulo: "Acompanhar ou tirar voo",
+    grava: true,
+    apaga: true,
+    descricao:
+      "Adiciona (acao adicionar: codigo IATA, data AAAA-MM-DD e nota opcional como Ida ou Volta) ou tira (acao remover: codigo ou id) um voo acompanhado nas Férias. Quando a chave da AirLabs está configurada, o app avisa no celular atraso, portão e cancelamento.",
+    entrada: obj(
+      {
+        acao: { type: "string", enum: ["adicionar", "remover"] },
+        codigo: { type: "string", description: "Código IATA do voo (ex.: LA3021)." },
+        data: DATA,
+        nota: { type: "string", description: "Nota curta opcional (ex.: Ida, Volta)." },
+        id: { type: "string", description: "Id do voo (para remover)." },
+      },
+      ["acao"],
+    ),
+  },
+  {
+    nome: "cotas",
+    titulo: "Cotas das integrações",
+    grava: false,
+    descricao: "Quanto da cota gratuita das APIs configuradas na CronologIA já foi usado (AirLabs).",
+    entrada: obj({}),
+  },
 ];
 // 1.126.0: the lines of the tool agora (the Agora of the CorrerIA shows them)
 const AGORA_MAX = 8;
@@ -583,8 +619,8 @@ export class Ferramentas {
    * fetchEvents(cal, startIso, endIso) -> events; createEvent(cal, ev), updateEvent(cal, uid, ev, {recurrence_id,
    * recurrence_range}), deleteEvent(cal, uid, opts): the same as the screen's commands.
    */
-  constructor({ indicadores = null, arquivos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
-    Object.assign(this, { indicadores, arquivos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler, awaySync, prefsChanged, backup });
+  constructor({ indicadores = null, arquivos = null, voos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
+    Object.assign(this, { indicadores, arquivos, voos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler, awaySync, prefsChanged, backup });
     // 1.123.0: as opções pela IA gravam pelo mesmo caminho da tela (o applyApp do server.js); sem ele (testes), só o store
     // a revisão: as férias e os deméritos também passam por aqui (o applyApp do server.js: a tela aberta vê na hora);
     // sem ele (nos testes), o store e, nas férias, o awaySync
@@ -2088,5 +2124,47 @@ export class Ferramentas {
     this.home.extraPoints(quem, n, motivo);
     if (todos) return `${n > 0 ? "+" : "−"}${plural(Math.abs(n), "ponto", "pontos")} para cada um (${st.participants.join(", ")}): ${motivo}.`;
     return `${n > 0 ? "+" : "−"}${plural(Math.abs(n), "ponto", "pontos")} para ${quem}: ${motivo}.`;
+  }
+
+  async _voos(a, _ctx, now) {
+    if (!this.voos) return json({ tem_chave: false, voos: [] });
+    if (a.codigo) {
+      try {
+        const st = await this.voos.consultarCodigo(a.codigo, { agora: now });
+        return json({ codigo: String(a.codigo).toUpperCase().replace(/[\s-]+/g, ""), encontrado: Boolean(st), status: st });
+      } catch (e) {
+        throw erro(e.message);
+      }
+    }
+    if (a.atualizar === true) await this.voos.atualizarTodos({ forcar: true, agora: now });
+    return json(this.voos.estado(now));
+  }
+
+  async _gerenciar_voo(a, _ctx, now) {
+    if (!this.voos) throw erro("O acompanhamento de voos não está disponível neste servidor.");
+    if (a.acao === "adicionar") {
+      try {
+        const v = this.voos.adicionar({ codigo: a.codigo, data: a.data, nota: a.nota });
+        if (this.voos.chave() && this.voos._ativoNaJanela(v, now)) await this.voos.atualizarVoo(v.id, { forcar: true, agora: now }).catch(() => {});
+        return `Voo ${v.codigo} em ${v.data}${v.nota ? ` (${v.nota})` : ""} adicionado aos voos das férias.`;
+      } catch (e) {
+        throw erro(e.message);
+      }
+    }
+    if (a.acao === "remover") {
+      const ok = this.voos.remover(a.id || a.codigo);
+      if (!ok) throw erro("Voo não encontrado na lista das férias.");
+      return `Voo ${a.codigo || a.id} removido das férias.`;
+    }
+    throw erro("acao: adicionar ou remover.");
+  }
+
+  async _cotas(_a, _ctx, now) {
+    const apis = [];
+    if (this.voos && this.voos.chave()) {
+      const c = this.voos.cota(now);
+      if (c) apis.push({ nome: "AirLabs", periodo: "mes", usadas: c.usadas, limite: c.limite, restam: c.restam, real: false });
+    }
+    return json({ app: "CronologIA", apis });
   }
 }

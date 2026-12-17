@@ -26,6 +26,7 @@ import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/r
 import { Historico, resumoDosDias, somaDias, ymdDe, indicadores } from "./lib/historico.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { FeriadosApi } from "./lib/feriados-api.js";
+import { Voos } from "./lib/voos.js";
 import { AwayCal } from "./lib/awaycal.js";
 import { Gerencia } from "./lib/gerencia.js";
 import { Memoria } from "./lib/memoria.js";
@@ -466,6 +467,7 @@ function applyApp(p) {
 const ferramentas = new Ferramentas({
   indicadores: indicadoresAgora,
   arquivos,
+  voos: null,
   store,
   home,
   gerencia,
@@ -819,6 +821,25 @@ class Session {
 
       case "cronologia/ai/usage":
         return this.result(id, usage.summary());
+
+      case "cronologia/voos/estado":
+        return this.result(id, voos.estado());
+      case "cronologia/voos/chave":
+        return this.result(id, voos.salvarChave(msg.key));
+      case "cronologia/voos/testar":
+        return this.result(id, await voos.testar());
+      case "cronologia/voos/adicionar": {
+        const v = voos.adicionar({ codigo: msg.codigo, data: msg.data, nota: msg.nota });
+        if (voos.chave() && voos._ativoNaJanela(v)) await voos.atualizarVoo(v.id, { forcar: true }).catch(() => {});
+        return this.result(id, voos.estado());
+      }
+      case "cronologia/voos/remover":
+        voos.remover(msg.voo_id || msg.codigo);
+        return this.result(id, voos.estado());
+      case "cronologia/voos/atualizar":
+        if (msg.voo_id) await voos.atualizarVoo(String(msg.voo_id), { forcar: true });
+        else await voos.atualizarTodos({ forcar: true });
+        return this.result(id, voos.estado());
 
       case "cronologia/subscribe_calendars":
         this.watch(calWatchers, id);
@@ -1561,6 +1582,10 @@ setInterval(() => correria.ensure(), 60 * 1000);
 // the events have been read)
 setTimeout(() => awayCal.sync(), 90 * 1000);
 setInterval(() => awayCal.sync(), 30 * 60 * 1000);
+const voos = new Voos({ dir: DATA_DIR, log, notify: (t, m, tag) => home.notifyFlight(t, m, tag) });
+ferramentas.voos = voos;
+setTimeout(() => voos.atualizarTodos({ soAtivos: true }).catch(() => {}), 120 * 1000);
+setInterval(() => voos.atualizarTodos({ soAtivos: true }).catch(() => {}), 15 * 60 * 1000);
 setTimeout(buscarFeriados, Number(process.env.CRONOLOGIA_FERIADOS_MS) || 20 * 1000); // o env: só nos testes
 setInterval(buscarFeriados, 6 * 3600 * 1000);
 setTimeout(fecharHistorico, Number(process.env.CRONOLOGIA_HISTORICO_MS) || 30 * 1000); // o env: só nos testes

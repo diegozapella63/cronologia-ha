@@ -97,4 +97,74 @@ describe("Integrações", () => {
     assert.equal(app._sheet, null);
     assert.equal(app._path, "/config");
   });
+
+  it("Voos (AirLabs) em Integrações, Dias fora e banner de Férias no Agora", async () => {
+    const { app, avisos } = await abrir();
+    const estado = {
+      tem_chave: false,
+      cota: null,
+      voos: [],
+    };
+    app.api.voosEstado = async () => structuredClone(estado);
+    app.api.voosChave = async (key) => {
+      estado.tem_chave = Boolean(key);
+      estado.cota = key ? { mes: "2026-12", usadas: 1, limite: 1000, restam: 999, real: false } : null;
+      return structuredClone(estado);
+    };
+    app.api.voosTestar = async () => ({ ok: true, msg: "Pronta: 1 de 1.000 consultas usadas neste mês (restam 999).", cota: estado.cota });
+    app.api.voosAdicionar = async ({ codigo, data, nota }) => {
+      estado.voos.push({
+        id: "v1",
+        codigo: codigo.toUpperCase(),
+        data,
+        nota,
+        status: { situacao: "scheduled", situacao_txt: "Programado", origem: "TST", destino: "EXM", partida_prev: `${data} 14:30`, partida_est: `${data} 14:55`, terminal_partida: "2", portao_partida: "14", atraso_min: 25 },
+      });
+      return structuredClone(estado);
+    };
+    app.api.voosRemover = async (id) => {
+      estado.voos = estado.voos.filter((v) => v.id !== id);
+      return structuredClone(estado);
+    };
+    app.api.voosAtualizar = async () => structuredClone(estado);
+
+    await app._loadVoos();
+    app._path = "/config/integracoes";
+    assert.match(text(app.render()), /Voos \(AirLabs\)/);
+
+    // Salvar sem chave avisa
+    await app._salvarChaveAirLabs();
+    assert.match(avisos.at(-1), /Cole a chave/);
+
+    // Salvar chave + testar
+    app._airlabsKey = "chave-teste";
+    await app._salvarChaveAirLabs();
+    assert.equal(app._voos.tem_chave, true);
+    assert.equal(app._airlabsKey, "");
+    await app._testarAirLabs();
+    assert.match(text(app.render()), /1 de 1\.000/);
+
+    // Adicionar voo em Dias fora e ver no banner de Férias do Agora
+    const hoje = new Date(app._now).toISOString().slice(0, 10);
+    await app._saveAppPrefs({ away: { from: hoje, to: hoje } });
+    app._path = "/mais/avisos";
+    await app._adicionarVoo(); // sem código
+    assert.match(avisos.at(-1), /Escreva o código/);
+    app._vooCod = "LA3021";
+    app._vooData = hoje;
+    app._vooNota = "Ida";
+    await app._adicionarVoo();
+    assert.match(text(app.render()), /LA3021.*TST → EXM.*Portão 14/s);
+
+    // Banner no Agora
+    app._path = "";
+    assert.match(text(app.render()), /LA3021.*Atrasado 25 min/s);
+
+    // Atualizar, remover e apagar chave
+    await app._atualizarVoos("v1");
+    await app._removerVoo("v1");
+    assert.equal(app._voos.voos.length, 0);
+    await app._apagarAirLabs();
+    assert.equal(app._voos.tem_chave, false);
+  });
 });

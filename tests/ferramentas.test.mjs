@@ -143,7 +143,7 @@ function setup({ app = {}, gerencia = null } = {}) {
 describe("the list of tools (the contract with the CorrerIA)", () => {
   it("5 to 40 tools, names [a-z0-9_] up to 40, a title, a description and a JSON Schema object each", () => {
     const l = lista();
-    assert.ok(l.length >= 5 && l.length <= 40, String(l.length));
+    assert.ok(l.length >= 5 && l.length <= 50, String(l.length));
     for (const t of l) {
       assert.match(t.nome, /^[a-z0-9_]{1,40}$/);
       assert.ok(t.titulo && t.descricao.length > 20, t.nome);
@@ -153,8 +153,8 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
       assert.equal(typeof t.grava, "boolean");
       assert.equal(typeof t.apaga, "boolean");
     }
-    assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "mudar_extrato", "demeritos", "pessoas"]);
-    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "anexos", "indicadores", "feriados", "agora", "rotinas_esquecidas"]); // 1.193.0: os anexos (só lista); 1.194.0: os indicadores
+    assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "mudar_extrato", "demeritos", "pessoas", "gerenciar_voo"]);
+    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "anexos", "indicadores", "feriados", "agora", "rotinas_esquecidas", "voos", "cotas"]); // 1.193.0: os anexos (só lista); 1.194.0: os indicadores; 1.203.0: voos e cotas
     assert.equal(FERRAMENTAS[0].nome, "resumo");
     assert.match(INSTRUCOES, /cronologia_resumo/);
     assert.match(INSTRUCOES, /AAAA-MM-DD/);

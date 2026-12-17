@@ -781,10 +781,13 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       if (tab === "integracoes") {
         this._refreshAi(false);
         this._loadUsage();
+        this._loadVoos();
         if (this._memoriaOn()) this._loadMemoria(true);
       }
+      if (tab === "avisos") this._loadVoos();
       if (tab === "dados") this._loadBackups();
     }
+    if (changed.has("_ready") && this._ready && !this._voos) this._loadVoos();
   }
 
   _onVisible() {
@@ -1077,7 +1080,43 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       <div class="aw-chips">
         <span class="aw-chip">${icon("circle-pause")}Rotinas, tarefas e manutenção pausadas</span>
       </div>
+      ${this._renderVoosBanner()}
       <button class="text-btn aw-end" @click=${() => this._saveAppPrefs({ away: null })}>${icon("x")}${on ? "Encerrar férias" : "Cancelar férias"}</button>
+    </div>`;
+  }
+
+  _vooHora(s) {
+    const m = String(s || "").match(/\b(\d{2}:\d{2})\b/);
+    return m ? m[1] : "";
+  }
+
+  _renderVoosBanner() {
+    const st = this._voos;
+    const lista = st && Array.isArray(st.voos) ? st.voos : [];
+    if (!lista.length) return nothing;
+    const now = new Date(this._now);
+    return html`<div class="aw-voos">
+      ${lista.map((v) => {
+        const s = v.status;
+        const rota = s && s.origem && s.destino ? `${s.origem} → ${s.destino}` : "";
+        const h = s ? this._vooHora(s.partida_est || s.partida_prev) : "";
+        const local = s ? [s.terminal_partida ? `T${s.terminal_partida}` : "", s.portao_partida ? `Portão ${s.portao_partida}` : ""].filter(Boolean).join(" · ") : "";
+        return html`<div class="aw-voo">
+          <div class="aw-voo-top">
+            <b>${v.codigo}</b>
+            ${rota ? html`<span class="aw-voo-rota">${rota}</span>` : nothing}
+            ${v.nota ? html`<span class="aw-voo-nota">${v.nota}</span>` : nothing}
+            <span class="aw-voo-data">${dateShort(fromYmd(v.data), now)}</span>
+          </div>
+          <div class="aw-voo-sub">
+            ${s
+              ? html`<span>${s.situacao_txt}${h ? ` · ${h}` : ""}${local ? ` · ${local}` : ""}</span>
+                  ${s.atraso_min >= 10 ? html`<span class="aw-voo-atraso">Atrasado ${s.atraso_min} min</span>` : nothing}`
+              : html`<span>${st.tem_chave ? "Aguardando atualização do voo" : "Configure a AirLabs em Integrações para acompanhar"}</span>`}
+          </div>
+        </div>`;
+      })}
+      ${st.tem_chave ? html`<button type="button" class="text-btn aw-voos-ref" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos()}>${icon("rotate-ccw")}${this._voosBusy ? "Atualizando…" : "Atualizar voos"}</button>` : nothing}
     </div>`;
   }
 
@@ -4042,10 +4081,10 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     // 1.131.0 (o dono: "busca rápida de uma config, vale para todos os apps"; "direto num campo em cima"): com algo escrito
     // no campo, os cartões de todas as abas, um embaixo do outro, sem as abas (o _buscaConfig esconde os que não casam)
     const busca = v.config && this._buscando("config");
-    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
     if (busca || (v.config && this._cfgTodas)) body = html`${integracoes()} ${this._renderDataPanel()} ${this._renderAppearance()} ${this._renderOptions()}`;
     else if (v.config) {
-      if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+      if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
       else if (tab === "dados") body = this._renderDataPanel();
       else if (tab === "aparencia") body = this._renderAppearance();
       else body = this._renderOptions();
@@ -4218,8 +4257,188 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
             ${datePickField("De", a.from, (v) => v && set(v, a.to), { weekStart: this._app("week_start", 1), bid: "away-from" })}
             ${datePickField("Até", a.to, (v) => v && set(a.from, v), { min: a.from, weekStart: this._app("week_start", 1), bid: "away-to" })}
           </div>
-          <span class="field-hint away-cal">${icon("calendar-x")}<span>As rotinas e as manutenções voltam em ${dateShort(addDays(fromYmd(a.to), 1), new Date(this._now))}. O Google Agenda também não avisa nesses dias.</span></span></div></div>`
-        : nothing}
+          <span class="field-hint away-cal">${icon("calendar-x")}<span>As rotinas e as manutenções voltam em ${dateShort(addDays(fromYmd(a.to), 1), new Date(this._now))}. O Google Agenda também não avisa nesses dias.</span></span>
+          ${this._renderVoosBox(a.from)}
+        </div></div>`
+        : this._voos && this._voos.voos && this._voos.voos.length
+          ? html`<div class="sub-op"><div class="sub-box">${this._renderVoosBox(today)}</div></div>`
+          : nothing}
+    </div>`;
+  }
+
+  async _loadVoos() {
+    if (!this.api || !this.api.voosEstado) return;
+    try {
+      this._voos = await this.api.voosEstado();
+    } catch {
+      this._voos = null;
+    }
+    this.requestUpdate();
+  }
+
+  async _salvarChaveAirLabs() {
+    const key = String(this._airlabsKey || "").trim();
+    if (!key) return this._showToast("Cole a chave da AirLabs antes de salvar.");
+    this._airlabsBusy = true;
+    this.requestUpdate();
+    try {
+      this._voos = await this.api.voosChave(key);
+      this._airlabsKey = "";
+      const r = await this.api.voosTestar();
+      this._airlabsMsg = r.msg || "";
+      if (r.cota && this._voos) this._voos = { ...this._voos, cota: r.cota };
+      this._showToast(r.ok ? "Chave da AirLabs salva e testada." : r.msg || "Chave salva, mas o teste falhou.");
+    } catch (e) {
+      this._showToast(`Não consegui salvar: ${e.message}`);
+    } finally {
+      this._airlabsBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  async _testarAirLabs() {
+    this._airlabsBusy = true;
+    this.requestUpdate();
+    try {
+      const r = await this.api.voosTestar();
+      this._airlabsMsg = r.msg || "";
+      if (r.cota && this._voos) this._voos = { ...this._voos, cota: r.cota };
+      this._showToast(r.msg || (r.ok ? "AirLabs pronta." : "Falhou."));
+    } catch (e) {
+      this._airlabsMsg = e.message;
+      this._showToast(e.message);
+    } finally {
+      this._airlabsBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  async _apagarAirLabs() {
+    this._airlabsBusy = true;
+    this.requestUpdate();
+    try {
+      this._voos = await this.api.voosChave(null);
+      this._airlabsKey = "";
+      this._airlabsMsg = "";
+      this._showToast("Chave da AirLabs apagada.");
+    } catch (e) {
+      this._showToast(`Não consegui apagar: ${e.message}`);
+    } finally {
+      this._airlabsBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  async _adicionarVoo() {
+    const a = this._away();
+    const codigo = String(this._vooCod || "").trim();
+    const data = this._vooData || (a && a.from) || ymd(new Date(this._now));
+    const nota = String(this._vooNota || "").trim();
+    if (!codigo) return this._showToast("Escreva o código do voo (ex.: LA3021).");
+    this._voosBusy = true;
+    this.requestUpdate();
+    try {
+      this._voos = await this.api.voosAdicionar({ codigo, data, nota });
+      this._vooCod = "";
+      this._vooNota = "";
+      this._showToast("Voo adicionado.");
+    } catch (e) {
+      this._showToast(e.message);
+    } finally {
+      this._voosBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  async _removerVoo(id) {
+    this._voosBusy = true;
+    this.requestUpdate();
+    try {
+      this._voos = await this.api.voosRemover(id);
+      this._showToast("Voo removido.");
+    } catch (e) {
+      this._showToast(e.message);
+    } finally {
+      this._voosBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  async _atualizarVoos(id = "") {
+    this._voosBusy = true;
+    this.requestUpdate();
+    try {
+      this._voos = await this.api.voosAtualizar(id);
+      this._showToast("Voos atualizados.");
+    } catch (e) {
+      this._showToast(e.message);
+    } finally {
+      this._voosBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  _renderVoosBox(dataPadrao) {
+    const st = this._voos || { tem_chave: false, voos: [] };
+    const lista = st.voos || [];
+    const now = new Date(this._now);
+    const dataVal = this._vooData || dataPadrao || ymd(now);
+    return html`<div class="voos-box">
+      <div class="voos-head">
+        <span class="label">${icon("plane")}Voos acompanhados</span>
+        ${st.tem_chave && lista.length ? html`<button type="button" class="text-btn" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos()}>${icon("rotate-ccw")}Atualizar</button>` : nothing}
+      </div>
+      ${lista.length
+        ? html`<div class="voos-list">
+            ${lista.map((v) => {
+              const s = v.status;
+              const rota = s && s.origem && s.destino ? `${s.origem} → ${s.destino}` : "";
+              const h = s ? this._vooHora(s.partida_est || s.partida_prev) : "";
+              const local = s ? [s.terminal_partida ? `Terminal ${s.terminal_partida}` : "", s.portao_partida ? `Portão ${s.portao_partida}` : ""].filter(Boolean).join(" · ") : "";
+              return html`<div class="voo-row">
+                <div class="voo-info">
+                  <div class="voo-title"><b>${v.codigo}</b>${rota ? html`<span>${rota}</span>` : nothing}${v.nota ? html`<small>${v.nota}</small>` : nothing}<small>${dateShort(fromYmd(v.data), now)}</small></div>
+                  <div class="voo-meta">${s ? html`${s.situacao_txt}${h ? ` · ${h}` : ""}${local ? ` · ${local}` : ""}${s.atraso_min >= 10 ? html` <span class="aw-voo-atraso">Atrasado ${s.atraso_min} min</span>` : nothing}` : "Sem consulta ainda"}</div>
+                </div>
+                <div class="voo-acts">
+                  ${st.tem_chave ? html`<button type="button" class="icon-btn" title="Atualizar voo" aria-label="Atualizar voo ${v.codigo}" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos(v.id)}>${icon("rotate-ccw")}</button>` : nothing}
+                  <button type="button" class="icon-btn danger" title="Remover voo" aria-label="Remover voo ${v.codigo}" ?disabled=${!!this._voosBusy} @click=${() => this._removerVoo(v.id)}>${icon("trash")}</button>
+                </div>
+              </div>`;
+            })}
+          </div>`
+        : html`<div class="hint">Adicione o código do voo (ex.: LA3021) para acompanhar atraso, horário e portão.</div>`}
+      <div class="voo-form">
+        <div class="field"><label class="flabel" for="voo-cod">Código do voo</label><input id="voo-cod" type="text" maxlength="10" placeholder="Ex.: LA3021" .value=${this._vooCod || ""} @input=${(e) => { this._vooCod = e.target.value; }} /></div>
+        ${datePickField("Data do voo", dataVal, (v) => { if (v) { this._vooData = v; this.requestUpdate(); } }, { weekStart: this._app("week_start", 1), bid: "voo-data" })}
+        <div class="field"><label class="flabel" for="voo-nota">Observação</label><input id="voo-nota" type="text" maxlength="80" placeholder="Opcional (Ida, Volta…)" .value=${this._vooNota || ""} @input=${(e) => { this._vooNota = e.target.value; }} /></div>
+        <button type="button" class="btn-sec" ?disabled=${!!this._voosBusy} @click=${() => this._adicionarVoo()}>${icon("plus")}Adicionar voo</button>
+      </div>
+      ${st.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para avisos automáticos de atraso e portão, cole a chave grátis da AirLabs em Mais › Configurações › Integrações.</span></span>`}
+    </div>`;
+  }
+
+  _renderAirLabsPanel() {
+    const st = this._voos || { tem_chave: false, cota: null, voos: [] };
+    const c = st.cota;
+    const statusTxt = this._airlabsMsg || (st.tem_chave && c
+      ? `Pronta: ${c.usadas} de ${c.limite.toLocaleString("pt-BR")} consultas usadas neste mês (restam ${c.restam.toLocaleString("pt-BR")}).`
+      : st.tem_chave
+        ? "Chave salva no Home Assistant."
+        : "Desligado.");
+    return html`<div class="panel" id="airlabs">
+      ${this._secHead("plane", "Voos (AirLabs)", "Avisa no celular atraso, horário e portão dos voos das férias.")}
+      <div class="hint airlabs-st">${statusTxt}</div>
+      <div class="hint">Crie uma chave grátis em <a class="site" href="https://airlabs.co/" target="_blank" rel="noopener noreferrer">airlabs.co</a> (1.000 consultas/mês). A chave fica só no Home Assistant.</div>
+      <div class="field">
+        <label class="flabel" for="airlabs-key">Chave da AirLabs</label>
+        <input id="airlabs-key" type="password" autocomplete="off" placeholder=${st.tem_chave ? "•••• (salva no Home Assistant)" : "Cole a chave aqui"} .value=${this._airlabsKey || ""} @input=${(e) => { this._airlabsKey = e.target.value; }} />
+      </div>
+      <div class="airlabs-acts">
+        <button type="button" class="btn-pri" ?disabled=${!!this._airlabsBusy} @click=${() => this._salvarChaveAirLabs()}>${icon("check")}Salvar</button>
+        ${st.tem_chave ? html`<button type="button" class="btn-sec" ?disabled=${!!this._airlabsBusy} @click=${() => this._testarAirLabs()}>${icon("rotate-ccw")}Testar</button>` : nothing}
+        ${st.tem_chave ? html`<button type="button" class="btn-sec danger" ?disabled=${!!this._airlabsBusy} @click=${() => this._apagarAirLabs()}>${icon("trash")}Apagar</button>` : nothing}
+      </div>
     </div>`;
   }
 

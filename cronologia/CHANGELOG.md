@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.203.0
+
+- **Voos nas férias (AirLabs)**: em **Mais › Configurações › Integrações › Voos (AirLabs)**, cole sua chave gratuita da AirLabs (1.000 consultas/mês) para acompanhar os voos cadastrados em **Mais › Família › Dias fora**.
+- **Avisos de voo no celular**: quando um voo acompanhado atrasa (10 min ou mais), ganha ou muda de portão de embarque ou é cancelado, os celulares da casa recebem o aviso automaticamente. O status, o horário e o portão também aparecem no cartão de **Férias** do **Agora**.
+- **CorrerIA**: novas ferramentas `voos`, `gerenciar_voo` e `cotas` para consultar, adicionar ou remover voos das férias e acompanhar a cota mensal da AirLabs pelo chat.
+
 ## 1.202.5
 
 - **No computador**, as escolhas em botões (como o **A cada** da Manutenção) voltam a ter os ícones. A 1.202.4 deixava os botões apertados demais.

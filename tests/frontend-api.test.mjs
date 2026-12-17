@@ -410,4 +410,22 @@ describe("api: the Selecionar, the Memória da IA and an unsubscribe the server 
     for (let i = 0; i < 3; i++) await Promise.resolve(); // (o setTimeout está parado nestes testes)
     assert.equal(u.subscription, m.id, "asked, and the refusal does not break anything");
   });
+
+  it("voosEstado, voosChave, voosTestar, voosAdicionar, voosRemover e voosAtualizar", () => {
+    const { api, ws } = up();
+    api.voosEstado();
+    assert.deepEqual(strip(ws.last("cronologia/voos/estado")), { type: "cronologia/voos/estado" });
+    api.voosChave("k-1");
+    assert.deepEqual(strip(ws.last("cronologia/voos/chave")), { type: "cronologia/voos/chave", key: "k-1" });
+    api.voosTestar();
+    assert.deepEqual(strip(ws.last("cronologia/voos/testar")), { type: "cronologia/voos/testar" });
+    api.voosAdicionar({ codigo: "LA3021", data: "2026-12-20", nota: "Ida" });
+    assert.deepEqual(strip(ws.last("cronologia/voos/adicionar")), { type: "cronologia/voos/adicionar", codigo: "LA3021", data: "2026-12-20", nota: "Ida" });
+    api.voosRemover("v1");
+    assert.deepEqual(strip(ws.last("cronologia/voos/remover")), { type: "cronologia/voos/remover", voo_id: "v1" });
+    api.voosAtualizar("v1");
+    assert.deepEqual(strip(ws.last("cronologia/voos/atualizar")), { type: "cronologia/voos/atualizar", voo_id: "v1" });
+    api.voosAtualizar();
+    assert.deepEqual(strip(ws.last("cronologia/voos/atualizar")), { type: "cronologia/voos/atualizar" });
+  });
 });

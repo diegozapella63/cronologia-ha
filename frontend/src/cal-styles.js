@@ -2597,6 +2597,146 @@ export const calStyles = css`
   .field-hint.away-cal {
     margin-top: 10px;
   }
+  .aw-voos {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .aw-voo {
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(2, 132, 199, 0.22);
+    font-size: 13px;
+  }
+  :host([dark]) .aw-voo {
+    background: rgba(15, 23, 42, 0.42);
+    border-color: rgba(56, 189, 248, 0.25);
+  }
+  .aw-voo-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .aw-voo-rota {
+    font-weight: 600;
+  }
+  .aw-voo-nota,
+  .aw-voo-data {
+    font-size: 12px;
+    opacity: 0.8;
+  }
+  .aw-voo-data {
+    margin-left: auto;
+  }
+  .aw-voo-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 12px;
+    opacity: 0.92;
+  }
+  .aw-voo-atraso {
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: var(--rv-danger, #dc2626);
+    color: #fff;
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .aw-voos-ref {
+    align-self: flex-start;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .voos-box {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rv-line);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .voos-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .voos-head .label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .voos-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .voo-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--rv-line);
+    background: var(--rv-card);
+  }
+  .voo-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .voo-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .voo-title small {
+    color: var(--rv-muted);
+    font-size: 12px;
+  }
+  .voo-meta {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--rv-muted);
+  }
+  .voo-acts {
+    display: flex;
+    gap: 4px;
+    flex: none;
+  }
+  .voo-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .voo-form .field {
+    margin: 0;
+  }
+  .airlabs-st {
+    font-weight: 600;
+    color: var(--rv-ink);
+    margin-bottom: 4px;
+  }
+  .airlabs-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .airlabs-acts button {
+    flex: 1 1 auto;
+  }
   /* Levar para o ResolvIA: a list for the maintenance and one for the routines */
   .field.mirror-pick {
     margin: 6px 0 10px;
