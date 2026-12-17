@@ -154,7 +154,7 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
       assert.equal(typeof t.apaga, "boolean");
     }
     assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "mudar_extrato", "demeritos", "pessoas", "gerenciar_voo"]);
-    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "anexos", "indicadores", "feriados", "agora", "rotinas_esquecidas", "voos", "cotas"]); // 1.193.0: os anexos (só lista); 1.194.0: os indicadores; 1.203.0: voos e cotas
+    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "anexos", "indicadores", "feriados", "agora", "rotinas_esquecidas", "voos", "cotas", "informacoes_medicas"]); // 1.193.0: os anexos (só lista); 1.194.0: os indicadores; 1.203.0: voos e cotas; 1.207.0: informacoes_medicas
     assert.equal(FERRAMENTAS[0].nome, "resumo");
     assert.match(INSTRUCOES, /cronologia_resumo/);
     assert.match(INSTRUCOES, /AAAA-MM-DD/);

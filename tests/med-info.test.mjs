@@ -388,3 +388,109 @@ describe("frontend/src/medinfo-ui", () => {
     assert.equal(render(app._renderMedInfoForm({ kind: "remedio", title: "X", medInfo: null })).html, "");
   });
 });
+
+describe("Ferramentas do CorrerIA: informacoes_medicas, resumo e cadastros", () => {
+  it("expõe informações médicas salvas com filtro por remédio/quem e enriquece resumo e cadastros", async () => {
+    const { Ferramentas, FERRAMENTAS } = await import("../cronologia/rootfs/app/lib/ferramentas.js");
+    assert.ok(FERRAMENTAS.some((f) => f.nome === "informacoes_medicas" && !f.grava));
+    const dir = tmp();
+    const store = new Store(path.join(dir, "cronologia.json"), silent);
+    try {
+      const now = new Date("2026-12-17T10:00:00-03:00");
+      const home = {
+        index: {
+          meds: [
+            { key: "calendar.saude|u1|20261217T080000", summary: "Fenobarbital", time: "08:00", dose: "1 cp", who: "Rex", state: "atrasado", late_min: 120 },
+            { key: "calendar.saude|u2|20261217T090000", summary: "Vitamina D", time: "09:00", dose: "1 gota", who: "Ana", state: "tomado" },
+          ],
+          routines: [], bills: [], maint: [],
+          catalog: [
+            { key: "calendar.saude|u1", kind: "remedio", summary: "Fenobarbital", time: "08:00", dose: "1 cp", who: "Rex", rrule: "FREQ=DAILY", next: "2026-12-17", cal: "calendar.saude" },
+          ],
+          people: [{ name: "Ana", pet: false }, { name: "Rex", pet: true }],
+          checks: {},
+          esquecidas: { puladas: [], esquecidas: [] },
+        },
+        calendars: [{ id: "calendar.saude", name: "Saúde", canCreate: true, canUpdate: true, canDelete: true }],
+        rawEvents: async () => [],
+        participant: () => null,
+        rebuild: () => home.index,
+        scoreIndex: () => ({ current: { label: "", start: "2026-12-01", end: "2026-12-31" }, next: {}, rows: [], leader: null, log_count: 0 }),
+      };
+      const ferr = new Ferramentas({
+        store,
+        home,
+        log: silent,
+        calStates: () => new Map([["calendar.saude", { entity_id: "calendar.saude", state: "off", attributes: { friendly_name: "Saúde", supported_features: 7 } }]]),
+        ha: { callService: async () => ({}), rest: async () => [] },
+      });
+
+      // Sem informações salvas ainda
+      const vazio = await ferr.chamar("informacoes_medicas", {}, {}, now);
+      assert.match(vazio.texto, /Nenhuma informação médica salva/);
+
+      // Salva informações médicas de 2 remédios
+      store.setMedInfo(medKey("Fenobarbital", "Rex"), {
+        nome: "Fenobarbital",
+        quem: "Rex",
+        perfil: "cachorro",
+        resumo: "Anticonvulsivante de uso contínuo.",
+        como_tomar: ["Dar no mesmo horário"],
+        efeitos_colaterais: ["Sonolência"],
+        cuidados: ["Acompanhamento veterinário"],
+        interacoes: ["Álcool"],
+        confere: false,
+        aviso_dose: "Dose acima do habitual; confirme com o veterinário.",
+        em: "2026-12-17T10:00:00Z",
+      });
+      store.setMedInfo(medKey("Dipirona", "Ana"), {
+        nome: "Dipirona",
+        quem: "Ana",
+        perfil: "mulher",
+        resumo: "Analgésico e antitérmico.",
+        efeitos_colaterais: ["Queda de pressão"],
+        confere: true,
+        em: "2026-12-17T10:00:00Z",
+      });
+
+      // Lista todos
+      const todos = JSON.parse((await ferr.chamar("informacoes_medicas", {}, {}, now)).texto);
+      assert.equal(todos.remedios.length, 2);
+      assert.match(todos.nota, /médico ou veterinário/);
+
+      // Filtra por remédio
+      const feno = JSON.parse((await ferr.chamar("informacoes_medicas", { remedio: "fenobarb" }, {}, now)).texto);
+      assert.equal(feno.remedios.length, 1);
+      assert.equal(feno.remedios[0].quem, "Rex");
+      assert.equal(feno.remedios[0].perfil, "cachorro");
+      assert.equal(feno.remedios[0].confere, false);
+      assert.match(feno.remedios[0].aviso_dose, /veterinário/);
+
+      // Filtra por pessoa
+      const ana = JSON.parse((await ferr.chamar("informacoes_medicas", { quem: "ana" }, {}, now)).texto);
+      assert.equal(ana.remedios.length, 1);
+      assert.equal(ana.remedios[0].remedio, "Dipirona");
+
+      // Filtro sem resultado lista os disponíveis
+      const nada = await ferr.chamar("informacoes_medicas", { remedio: "Ibuprofeno" }, {}, now);
+      assert.match(nada.texto, /Nenhuma informação médica encontrada/);
+      assert.match(nada.texto, /Fenobarbital \(Rex\)/);
+
+      // Resumo e cadastros enriquecidos
+      const res = JSON.parse((await ferr.chamar("resumo", {}, {}, now)).texto);
+      const mFeno = res.remedios_hoje.find((m) => m.nome === "Fenobarbital");
+      const mVit = res.remedios_hoje.find((m) => m.nome === "Vitamina D");
+      assert.equal(mFeno.tem_info_medica, true);
+      assert.match(mFeno.aviso_dose, /veterinário/);
+      assert.equal(mVit.tem_info_medica, undefined);
+
+      const cad = JSON.parse((await ferr.chamar("cadastros", {}, {}, now)).texto);
+      const cFeno = cad.cadastrados.find((c) => c.nome === "Fenobarbital");
+      assert.equal(cFeno.info_medica, "Anticonvulsivante de uso contínuo.");
+      assert.match(cFeno.aviso_dose, /veterinário/);
+    } finally {
+      if (typeof store.flush === "function") store.flush();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

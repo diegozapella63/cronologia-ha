@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.207.0
+
+- **CorrerIA › Informações médicas dos remédios**: nova ferramenta `cronologia_informacoes_medicas` (com filtro opcional por remédio e por pessoa/pet) para consultar para que serve, como tomar, efeitos colaterais, cuidados, interações e avisos de dose pelo chat ou WhatsApp; `cronologia_resumo` e `cronologia_cadastros` também indicam os remédios com informações médicas e eventuais avisos de dose.
+
 ## 1.206.5
 
 - **Anexos**: removido o seletor de tipo (`Receita | Bula`, `Boleto | Fatura | Comprovante`, `Nota | Laudo | Garantia | Manual`) — agora aparecem direto **Escolher arquivo** e **Tirar foto** (anexos antigos que já tinham etiqueta continuam exibindo normalmente).

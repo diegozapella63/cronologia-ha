@@ -12,6 +12,7 @@ import { COLORS } from "./store.js";
 import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados.js";
 import { feitaTexto, JANELA, MIN_PULOS, MIN_TAXA, RAZAO } from "./esquecidas.js";
 import { ROTULOS } from "./arquivos.js";
+import { medKey, PERFIS } from "./medinfo.js";
 
 const DAY = 86400000;
 const MAX_DIAS = 400; // a busca da agenda: até 400 dias
@@ -484,6 +485,17 @@ export const FERRAMENTAS = [
     grava: false,
     descricao: "Quanto da cota gratuita das APIs configuradas na CronologIA já foi usado (AirLabs).",
     entrada: obj({}),
+  },
+  {
+    nome: "informacoes_medicas",
+    titulo: "Informações médicas dos remédios",
+    grava: false,
+    descricao:
+      "As informações médicas salvas nos remédios cadastrados na CronologIA (para que serve, como tomar, efeitos colaterais, cuidados, interações e aviso quando a dose foge do comum). Sem filtro, lista todos os remédios com informações salvas. Use remedio e/ou quem para filtrar.",
+    entrada: obj({
+      remedio: { type: "string", description: "Nome (ou parte do nome) do remédio." },
+      quem: { type: "string", description: "Quem toma (nome da pessoa ou do pet)." },
+    }),
   },
 ];
 // 1.126.0: the lines of the tool agora (the Agora of the CorrerIA shows them)
@@ -1320,6 +1332,11 @@ export class Ferramentas {
       if (m.who) r.quem = m.who;
       r.situacao = m.state === "tomado" ? "tomado" : m.state === "pulado" ? "pulado" : m.state === "atrasado" ? `atrasado (${m.late_min} min)` : m.state === "agora" ? "na hora" : "mais tarde";
       if (m.taken && m.taken.by) r.marcado_por = m.taken.by;
+      const mi = this._medInfoDe(m.summary, m.who);
+      if (mi) {
+        r.tem_info_medica = true;
+        if (mi.confere === false && mi.aviso_dose) r.aviso_dose = mi.aviso_dose;
+      }
       return r;
     });
     out.rotinas_hoje = ix.routines.map((x) => {
@@ -1455,6 +1472,13 @@ export class Ferramentas {
       if (c.late) r.atrasada = true;
       if (c.who) r.quem = c.who;
       if (c.dose) r.dose = c.dose;
+      if (c.kind === "remedio") {
+        const mi = this._medInfoDe(c.summary, c.who);
+        if (mi) {
+          r.info_medica = mi.resumo;
+          if (mi.confere === false && mi.aviso_dose) r.aviso_dose = mi.aviso_dose;
+        }
+      }
       if (c.value != null) r.valor = c.value;
       if (st && c.points) r.pontos = c.points;
       if (c.rooms && c.rooms.length) r.comodos = c.rooms;
@@ -2157,6 +2181,52 @@ export class Ferramentas {
       return `Voo ${a.codigo || a.id} removido das férias.`;
     }
     throw erro("acao: adicionar ou remover.");
+  }
+
+  _medInfoDe(nome, quem = "") {
+    if (!this.store || typeof this.store.allMedInfo !== "function" || !nome) return null;
+    const map = this.store.allMedInfo();
+    return map[medKey(nome, quem)] || (quem ? map[medKey(nome, "")] : null) || null;
+  }
+
+  async _informacoes_medicas(a) {
+    const map = this.store && typeof this.store.allMedInfo === "function" ? this.store.allMedInfo() : {};
+    const entradas = Object.entries(map).map(([chave, v]) => {
+      const [cn, cq] = chave.split("|");
+      const item = {
+        remedio: v.nome || cn,
+        ...(v.quem || cq ? { quem: v.quem || cq } : {}),
+        ...(v.perfil && PERFIS[v.perfil] ? { perfil: PERFIS[v.perfil] } : {}),
+        resumo: v.resumo,
+        ...(v.como_tomar && v.como_tomar.length ? { como_tomar: v.como_tomar } : {}),
+        ...(v.efeitos_colaterais && v.efeitos_colaterais.length ? { efeitos_colaterais: v.efeitos_colaterais } : {}),
+        ...(v.cuidados && v.cuidados.length ? { cuidados: v.cuidados } : {}),
+        ...(v.interacoes && v.interacoes.length ? { interacoes: v.interacoes } : {}),
+        confere: v.confere !== false,
+        ...(v.confere === false && v.aviso_dose ? { aviso_dose: v.aviso_dose } : {}),
+        ...(v.em ? { atualizado_em: String(v.em).slice(0, 10) } : {}),
+      };
+      return { chave, cn, cq, item };
+    });
+    if (!entradas.length) {
+      return "Nenhuma informação médica salva nos remédios ainda (busque ao cadastrar ou editar o remédio na CronologIA).";
+    }
+    const qRem = foldText(linha(a.remedio, 120));
+    const qQuem = foldText(linha(a.quem, 40));
+    const achados = entradas.filter((e) => {
+      if (qRem && !foldText(e.item.remedio).includes(qRem) && !e.cn.includes(qRem)) return false;
+      if (qQuem && !foldText(e.item.quem || "").includes(qQuem) && !e.cq.includes(qQuem)) return false;
+      return true;
+    });
+    if (!achados.length) {
+      const disp = entradas.map((e) => `${e.item.remedio}${e.item.quem ? ` (${e.item.quem})` : ""}`).join(", ");
+      const filtro = [a.remedio ? `remédio «${linha(a.remedio, 80)}»` : "", a.quem ? `quem «${linha(a.quem, 40)}»` : ""].filter(Boolean).join(" e ");
+      return `Nenhuma informação médica encontrada para ${filtro}. Com informações salvas: ${disp}.`;
+    }
+    return json({
+      remedios: achados.map((e) => e.item),
+      nota: "Informações de apoio; não substituem médico ou veterinário.",
+    });
   }
 
   async _cotas(_a, _ctx, now) {
