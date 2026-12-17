@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.207.2
+
+- **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: avisos soltos (`.ai-box`, `.hint-card`) atualizados para a faixa de alerta arredondada da família (âmbar suave com borda fina e ícone de atenção), além da classe retrátil `.aviso-det`.
+
 ## 1.207.1
 
 - **Novo voo**: o campo principal **Código do voo** não retrai mais (`data-sem-dobrar`), seguindo o mesmo padrão dos campos principais nos outros formulários.
