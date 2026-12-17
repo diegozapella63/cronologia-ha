@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.206.2
+
+- **Configurações › Integrações › Voos (AirLabs)**: removidos os textos repetitivos dizendo que a chave fica salva no Home Assistant.
+
 ## 1.206.1
 
 - **Agora › Férias (voos)**: removido o botão **Atualizar voos** do banner de férias, já que os voos são atualizados automaticamente durante a viagem.

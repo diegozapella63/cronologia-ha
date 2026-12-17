@@ -15838,9 +15838,9 @@ ${o}`:e.join(`
               </div>`})}
           </div>`:l`<div class="hint">Nenhum voo acompanhado. Use Adicionar › Voo para acompanhar atraso, horário e portão.</div>`}
       ${e.tem_chave?u:l`<span class="field-hint">${D("info")}<span>Para avisos automáticos de atraso e portão, cole a chave grátis da AirLabs em Mais › Configurações › Integrações.</span></span>`}
-    </div>`}_renderAirLabsPanel(){let e=this._voos||{tem_chave:!1,cota:null,voos:[]},t=e.cota,a=this._airlabsMsg||(e.tem_chave?"Ligado \xB7 chave salva no Home Assistant.":"Desligado."),o=t?Math.max(0,Number(t.usadas)||0):0,s=t?Math.max(1,Number(t.limite)||1e3):1e3,r=t?Math.max(0,Number(t.restam!=null?t.restam:s-o)||0):1e3,n=Math.min(100,Math.round(o*100/s)),c=n>=90||r===0?" erro":n>=70?" aviso":"";return l`<div class="panel" id="airlabs">
+    </div>`}_renderAirLabsPanel(){let e=this._voos||{tem_chave:!1,cota:null,voos:[]},t=e.cota,a=this._airlabsMsg||(e.tem_chave?"Ligado.":"Desligado."),o=t?Math.max(0,Number(t.usadas)||0):0,s=t?Math.max(1,Number(t.limite)||1e3):1e3,r=t?Math.max(0,Number(t.restam!=null?t.restam:s-o)||0):1e3,n=Math.min(100,Math.round(o*100/s)),c=n>=90||r===0?" erro":n>=70?" aviso":"";return l`<div class="panel" id="airlabs">
       ${this._secHead("plane","Voos (AirLabs)","Avisa no celular atraso, hor\xE1rio e port\xE3o dos voos das f\xE9rias.")}
-      <p class="airlabs-help">Crie uma chave grátis (1.000 consultas/mês) em <a class="site" href="https://airlabs.co/" target="_blank" rel="noopener noreferrer">airlabs.co</a>. A chave fica só no Home Assistant.</p>
+      <p class="airlabs-help">Até 1.000 consultas grátis por mês em <a class="site" href="https://airlabs.co/" target="_blank" rel="noopener noreferrer">airlabs.co</a>.</p>
       <p class="airlabs-st${e.tem_chave?" ok":""}">${a}</p>
       ${e.tem_chave&&t?l`<div class="airlabs-cota${c}">
         <div class="airlabs-cota-top"><span class="airlabs-cota-k">Usado neste mês</span><b class="airlabs-cota-v">${o.toLocaleString("pt-BR")} de ${s.toLocaleString("pt-BR")} consultas</b><span class="airlabs-cota-r">restam ${r.toLocaleString("pt-BR")}</span></div>
@@ -15848,7 +15848,7 @@ ${o}`:e.join(`
       </div>`:u}
       <div class="field">
         <label class="flabel" for="airlabs-key"><span class="lbl-ic" aria-hidden="true">${D("key")}</span>Chave da AirLabs${e.tem_chave?l`<span class="airlabs-badge">Guardada</span>`:u}</label>
-        <input id="airlabs-key" type="password" autocomplete="off" placeholder=${e.tem_chave?"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (salva no Home Assistant)":"Cole a chave aqui"} .value=${this._airlabsKey||""} @input=${d=>{this._airlabsKey=d.target.value}} />
+        <input id="airlabs-key" type="password" autocomplete="off" placeholder=${e.tem_chave?"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022":"Cole a chave aqui"} .value=${this._airlabsKey||""} @input=${d=>{this._airlabsKey=d.target.value}} />
       </div>
       <div class="airlabs-acts">
         <button type="button" class="btn primary" ?disabled=${!!this._airlabsBusy} @click=${()=>this._salvarChaveAirLabs()}>${D("check")}Salvar e testar</button>
