@@ -78,6 +78,7 @@ export function medInfoInstructions(c) {
     "- interacoes: o que não misturar (outros remédios, álcool, alimentos), até 4 itens curtos;",
     "- confere: true se a dose e as vezes por dia cadastradas parecem de acordo com o uso comum para esse perfil; false se parecem diferentes;",
     "- aviso_dose: uma frase curta quando confere for false (senão vazio).",
+    "Se tiver busca na web disponível, consulte a bula oficial (Anvisa ou fabricante) para confirmar as informações.",
     "Regras: não invente; o que não souber fica vazio. Sem saber que remédio é, devolva resumo vazio. Não substitui o médico ou o veterinário.",
     PRIVACIDADE,
     "Responda somente com JSON válido, sem markdown e sem texto antes ou depois, neste formato:",

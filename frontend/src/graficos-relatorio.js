@@ -29,6 +29,7 @@ export const CARTOES_GRAFICOS = [
   { id: "pontos", ic: "trophy", titulo: "Pontos por pessoa" },
   { id: "atrasadas", ic: "door-open", titulo: "Rotinas atrasadas por cômodo" },
   { id: "remedios", ic: "pill", titulo: "Remédios" },
+  { id: "cotas", ic: "gauge", titulo: "Cotas das integrações" },
 ];
 
 /** A ordem guardada primeiro (sem repetir e sem os que não existem mais); um cartão que ela não tem, um novo, no fim. */
@@ -261,6 +262,17 @@ export const graficosRelatorioStyles = css`
     background: var(--rv-surface-2);
     overflow: hidden;
   }
+  /* 1.206.0: Cotas das integrações nos Gráficos (padrão .vis-bar do CorrerIA / InventarIA / EconomIA) */
+  .vis-bar { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 12px; }
+  .vis-bar li { display: grid; gap: 4px; min-width: 0; }
+  .vis-b-l { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+  .vis-b-l > span { overflow-wrap: anywhere; font-size: 15.5px; font-weight: 600; color: var(--rv-text); }
+  .vis-b-l b { flex: none; font-family: var(--rv-display); font-weight: 700; font-size: 18px; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--rv-text); }
+  .vis-bar small { color: var(--rv-muted); font-size: 13.5px; }
+  .vis-b-t { position: relative; display: block; height: 10px; border-radius: 5px; background: var(--rv-surface-2); overflow: hidden; }
+  .vis-b-t i { display: block; height: 100%; border-radius: 5px; background: var(--rv-accent); }
+  .vis-bar li.atrasado .vis-b-l b { color: var(--rv-danger, #FF5A4F); }
+  .vis-bar li.atrasado .vis-b-t i { background: var(--rv-danger, #FF5A4F); }
   .g-row.bare .g-bar {
     grid-column: 1 / -1;
   }
@@ -788,6 +800,29 @@ function gAtrasadas(host, icon, st, pre) {
   </div>`;
 }
 
+/** 1.206.0: Cotas das integrações nos Gráficos (AirLabs), no padrão de barras do CorrerIA. */
+function gCotasCartao(host) {
+  const v = host._voos;
+  if (!v || !v.tem_chave) return nothing;
+  const c = v.cota || { usadas: 0, limite: 1000, restam: 1000 };
+  const u = Math.max(0, Number(c.usadas) || 0);
+  const lim = Math.max(1, Number(c.limite) || 1000);
+  const r = Math.max(0, Number(c.restam != null ? c.restam : lim - u) || 0);
+  const pct = Math.min(100, Math.round((u * 100) / lim));
+  const alerta = pct >= 80 || r === 0;
+  const sub = alerta ? "1 perto do limite neste mês." : "1 integração configurada neste mês.";
+  return html`<div class="panel g-panel" id="cg-cotas">
+    ${host._secHead("gauge", "Cotas das integrações", sub)}
+    <ul class="vis-bar">
+      <li class=${alerta ? "atrasado" : ""}>
+        <div class="vis-b-l"><span>Voos (AirLabs)</span><b>${u.toLocaleString("pt-BR")}/${lim.toLocaleString("pt-BR")}</b></div>
+        <span class="vis-b-t"><i style="width:${pct}%"></i></span>
+        <small>restam ${r.toLocaleString("pt-BR")} ${r === 1 ? "consulta" : "consultas"} no mês</small>
+      </li>
+    </ul>
+  </div>`;
+}
+
 export function renderCronologiaGraficos(host, icon) {
   const periodo = host._grafPeriodo || "30d";
   const cal = host._grafCal || "";
@@ -860,6 +895,7 @@ export function renderCronologiaGraficos(host, icon) {
             ${st.remedios.map((m) => gRow(icon, { name: m.nome, sub: m.quem || m.dose, n: `${m.tomadas}/${m.previstas}`, max: m.previstas, pct: m.pct, tile: "pill", color: m.pct >= 80 ? "#4ED3A6" : "#FF5A4F" }))}
           </div>`
         : nothing,
+      cotas: () => gCotasCartao(host),
     };
     body = html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>
       ${ordemGraficos(ajuste("charts_order"))

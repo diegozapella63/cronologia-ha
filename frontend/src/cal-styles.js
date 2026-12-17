@@ -2602,45 +2602,156 @@ export const calStyles = css`
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin-top: 10px;
+    gap: 10px;
+    margin-top: 12px;
   }
   .aw-voo {
-    padding: 9px 12px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.72);
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.84);
     border: 1px solid rgba(2, 132, 199, 0.22);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .aw-voo.alerta {
+    border-color: color-mix(in srgb, var(--rv-danger, #dc2626) 45%, transparent);
   }
   :host([dark]) .aw-voo {
-    background: rgba(15, 23, 42, 0.42);
-    border-color: rgba(56, 189, 248, 0.25);
+    background: rgba(15, 23, 42, 0.5);
+    border-color: rgba(56, 189, 248, 0.26);
   }
   .aw-voo-top {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
-  .aw-voo-rota {
+  .aw-voo-cod {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--rv-accent) 14%, transparent);
+    color: var(--rv-accent-ink);
+    font-family: var(--rv-display);
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .aw-voo-cod .i {
+    width: 14px;
+    height: 14px;
+  }
+  .aw-voo-st {
+    padding: 2px 9px;
+    border-radius: 99px;
+    font-size: 11.5px;
     font-weight: 600;
+    line-height: 1.4;
+  }
+  .aw-voo-st.ok {
+    background: color-mix(in srgb, var(--rv-ok, #16a34a) 14%, transparent);
+    color: var(--rv-ok, #15803d);
+  }
+  .aw-voo-st.live {
+    background: color-mix(in srgb, var(--rv-accent) 16%, transparent);
+    color: var(--rv-accent-ink);
+  }
+  .aw-voo-st.bad {
+    background: var(--rv-danger, #dc2626);
+    color: #fff;
   }
   .aw-voo-nota,
   .aw-voo-data {
     font-size: 12px;
-    opacity: 0.8;
+    color: var(--rv-muted);
   }
   .aw-voo-data {
     margin-left: auto;
+    font-weight: 600;
+  }
+  .aw-voo-trilha {
+    display: grid;
+    grid-template-columns: auto minmax(56px, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 2px;
+  }
+  .aw-voo-pt {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .aw-voo-pt.dir {
+    align-items: flex-end;
+  }
+  .aw-voo-pt b {
+    font-family: var(--rv-display);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.03em;
+    color: var(--rv-text);
+  }
+  .aw-voo-pt small {
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--rv-muted);
+  }
+  .aw-voo-linha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--rv-accent-ink);
+  }
+  .aw-voo-linha i {
+    flex: 1;
+    height: 0;
+    border-top: 2px dashed color-mix(in srgb, var(--rv-accent) 42%, transparent);
+  }
+  .aw-voo-linha .i {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    transform: rotate(45deg);
   }
   .aw-voo-sub {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin-top: 3px;
     font-size: 12px;
-    opacity: 0.92;
+    color: var(--rv-muted);
+  }
+  .aw-voo-sub:empty {
+    display: none;
+  }
+  .aw-voo-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: var(--rv-surface-2);
+    color: var(--rv-text);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .aw-voo-chip .i {
+    width: 13px;
+    height: 13px;
+    color: var(--rv-muted);
+  }
+  .aw-voo-chip.destaque {
+    background: color-mix(in srgb, var(--rv-accent) 14%, transparent);
+    color: var(--rv-accent-ink);
   }
   .aw-voo-atraso {
     padding: 1px 7px;
@@ -2650,10 +2761,34 @@ export const calStyles = css`
     font-weight: 600;
     font-size: 11px;
   }
+  .aw-voos-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
   .aw-voos-ref {
     align-self: flex-start;
     padding: 6px 10px;
     font-size: 12px;
+  }
+  .aw-voos-auto {
+    font-size: 12px;
+    color: var(--rv-muted);
+  }
+  .voo-ic {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: color-mix(in srgb, var(--rv-accent) 14%, transparent);
+    color: var(--rv-accent-ink);
+  }
+  .voo-ic .i {
+    width: 17px;
+    height: 17px;
   }
   .voos-box {
     margin-top: 14px;

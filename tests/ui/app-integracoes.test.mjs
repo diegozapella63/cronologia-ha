@@ -144,17 +144,34 @@ describe("Integrações", () => {
     await app._testarAirLabs();
     assert.match(text(app.render()), /1 de 1\.000/);
 
-    // Adicionar voo em Dias fora e ver no banner de Férias do Agora
+    // Adicionar voo pela janela padrão de Adicionar (e sem formulário inline em Férias)
     const hoje = new Date(app._now).toISOString().slice(0, 10);
     await app._saveAppPrefs({ away: { from: hoje, to: hoje } });
     app._path = "/mais/avisos";
-    await app._adicionarVoo(); // sem código
+    assert.doesNotMatch(text(app.render()), /Adicionar voo/);
+    app._openVooForm();
+    assert.match(text(app._renderVooForm()), /Código do voo.*Data do voo.*Observação.*Adicionar e abrir outro Adicionar/s);
+    await app._saveVooForm(); // sem código
     assert.match(avisos.at(-1), /Escreva o código/);
-    app._vooCod = "LA3021";
-    app._vooData = hoje;
-    app._vooNota = "Ida";
-    await app._adicionarVoo();
+    app._setForm({ codigo: "LA3021", date: hoje, nota: "Ida" });
+    await app._saveVooForm();
     assert.match(text(app.render()), /LA3021.*TST → EXM.*Portão 14/s);
+
+    // Card IA mostra seletor "Para pesquisar na internet"
+    app._ai = {
+      ready: true,
+      images: true,
+      using: { id: "ai_task.gemini", name: "Gemini" },
+      entities: [
+        { id: "ai_task.gemini", name: "Gemini", images: true, available: true },
+        { id: "correria.claude", name: "Claude pelo CorrerIA", images: true, available: true, central: true, pesquisar: true },
+      ],
+      agents: [{ id: "conversation.perplexity", name: "Perplexity", available: true }],
+    };
+    app._path = "/config/integracoes";
+    const iaTxt = text(app.render());
+    assert.match(iaTxt, /Para pesquisar na internet/);
+    assert.match(iaTxt, /Perplexity/);
 
     // Banner no Agora
     app._path = "";

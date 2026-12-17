@@ -234,7 +234,7 @@ export class Correria {
    */
   centrais() {
     const c = this.enabled() ? lerCentral(this.centralFile) : null;
-    return c ? c.ia.map((x) => ({ id: x.id, name: x.nome, images: true, available: true, central: true, modelo: x.modelo })) : [];
+    return c ? c.ia.map((x) => ({ id: x.id, name: x.nome, images: true, available: true, central: true, modelo: x.modelo, ...(c.pesquisar ? { pesquisar: true } : {}) })) : [];
   }
 
   /**
@@ -242,12 +242,13 @@ export class Correria {
    * The errors, short, for the person: 429 the limit of the day (and when to try again), 401/403 the CorrerIA did not
    * let, 400 the request, 502/503/no answer the AI did not answer.
    */
-  async gerar(ia, pedido, arquivos = []) {
+  async gerar(ia, pedido, arquivos = [], { pesquisar = false } = {}) {
     const c = this.enabled() ? lerCentral(this.centralFile) : null;
-    if (!c || !c.ia.some((x) => x.id === ia)) throw coded("gone", centralSaiu(ia));
-    const anexos = anexosCentral(arquivos);
+    if (!c || !c.ia.some((x) => x.id === ia) || (pesquisar && !c.pesquisar)) throw coded("gone", centralSaiu(ia));
+    const anexos = pesquisar ? [] : anexosCentral(arquivos);
     const corpo = { ia, task_name: pedido.task_name, instructions: pedido.instructions };
     if (pedido.structure) corpo.structure = pedido.structure;
+    if (pesquisar) corpo.pesquisar = true;
     if (anexos.length) corpo.anexos = anexos;
     const body = JSON.stringify(corpo);
     const headers = { authorization: `Bearer ${this.chave()}`, "x-app": this.about.app, "content-type": "application/json" };
@@ -331,13 +332,14 @@ export function lerCentral(arquivo) {
   const url = urlDe(c.url);
   const ipUrl = urlDe(c.ip_url);
   const rota = c.gerar && typeof c.gerar.rota === "string" && /^\/[A-Za-z0-9/_-]*$/.test(c.gerar.rota) ? c.gerar.rota : "";
+  const pesquisar = Boolean(c.gerar && c.gerar.pesquisar === true);
   const ia = [];
   for (const x of Array.isArray(c.ia) && rota && (url || ipUrl) ? c.ia : []) {
     if (!x || !ehCentral(x.id) || ia.some((y) => y.id === x.id)) continue;
     const nome = typeof x.nome === "string" && x.nome.trim() ? x.nome.replace(/\s+/g, " ").trim().slice(0, 60) : CENTRAL_IAS[x.id];
     ia.push({ id: x.id, nome, modelo: typeof x.modelo === "string" ? x.modelo.slice(0, 80) : "" });
   }
-  return { url, ip_url: ipUrl, rota, ia };
+  return { url, ip_url: ipUrl, rota, ia, ...(pesquisar ? { pesquisar: true } : {}) };
 }
 
 /** The files of a request ([{data (base64), mime, nome?}]) as the central takes them: [{nome, tipo, base64}], checked. */
@@ -373,11 +375,23 @@ const usoDe = (u) => {
  * (the files as base64). pedido: {task_name, instructions, structure?}. -> {data, uso} (uso only by the CorrerIA).
  * Never another AI in place of the chosen one: a CorrerIA that fails is an error, said to the person.
  */
-export async function gerarDados({ ha, correria, entity, pedido, arquivos = [], dir, rel, timeout = 120000 }) {
+export async function gerarDados({ ha, correria, entity, pedido, arquivos = [], dir, rel, timeout = 120000, pesquisar = false }) {
   if (ehCentral(entity)) {
     if (!correria) throw coded("gone", centralSaiu(entity));
-    const r = await correria.gerar(entity, pedido, arquivos);
+    const r = await correria.gerar(entity, pedido, arquivos, { pesquisar });
     return { data: r.data, uso: r.uso };
+  }
+  if (typeof entity === "string" && entity.startsWith("conversation.")) {
+    const res = await ha.send(
+      { type: "call_service", domain: "conversation", service: "process", service_data: { text: pedido.instructions, agent_id: entity }, return_response: true },
+      timeout,
+    );
+    const resp = res && res.response && res.response.response ? res.response.response : {};
+    const speech = (resp.speech && resp.speech.plain && resp.speech.plain.speech) || "";
+    if (resp.response_type === "error") {
+      throw coded("ha_error", `O assistente de conversa respondeu com erro: ${String(speech).replace(/\s+/g, " ").trim().slice(0, 160)}`);
+    }
+    return { data: speech, uso: null };
   }
   const att = arquivos.length ? writeAttachments(dir, rel, arquivos) : null;
   try {

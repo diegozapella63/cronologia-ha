@@ -13,6 +13,7 @@ export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta",
 const CAL_RE = /^calendar\.[a-z0-9_]+$/;
 // the AI of each use: an AI task of Home Assistant or (1.196.0) the Claude or the Gemini of the CorrerIA
 const AI_RE = /^(ai_task\.[a-z0-9_]+|correria\.(claude|gemini))$/;
+const AI_SEARCH_RE = /^((ai_task|conversation)\.[a-z0-9_]+|correria\.(claude|gemini))$/;
 const VIEWS = ["mes", "semana", "lista"];
 const NOTIFY_RE = /^mobile_app_[a-z0-9_]+$/;
 const LATE = [0, 15, 30, 45, 60, 90, 120];
@@ -58,6 +59,8 @@ function cleanApp(raw) {
   if ("ai_entity" in raw) out.ai_entity = AI_RE.test(raw.ai_entity || "") ? raw.ai_entity : null;
   // 1.100.0: the AI for photos and PDFs (none: the one for conversing)
   if ("ai_photos" in raw) out.ai_photos = AI_RE.test(raw.ai_photos || "") ? raw.ai_photos : null;
+  // 1.206.0: the AI for web searches (medicine leaflet/info; none: the one for conversing)
+  if ("ai_search" in raw) out.ai_search = AI_SEARCH_RE.test(raw.ai_search || "") ? raw.ai_search : null;
   // Mais › Configurações › Integrações › Falar: the speech-to-text (stt.* or an engine of a voice assistant); null = the voice assistant's
   if ("voice_engine" in raw) out.voice_engine = /^[a-z0-9_.]{1,80}$/.test(raw.voice_engine || "") ? raw.voice_engine : null;
   if ("default_calendar" in raw) out.default_calendar = CAL_RE.test(raw.default_calendar || "") ? raw.default_calendar : null;

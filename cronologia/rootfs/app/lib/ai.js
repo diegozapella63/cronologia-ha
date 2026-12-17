@@ -271,7 +271,7 @@ export class AI {
    * `selected()` returns the entity chosen in the app for conversing and reading text ("" = Home Assistant's default);
    * `selectedPhotos()` (1.100.0), the one for photos and PDFs ("" = the same as for conversing).
    */
-  constructor({ ha, log, mediaDir, selected, selectedPhotos, usage = null, correria = null }) {
+  constructor({ ha, log, mediaDir, selected, selectedPhotos, selectedSearch, usage = null, correria = null }) {
     this.usage = usage; // Uso da IA: every call to ai_task.generate_data is counted
     // 1.196.0: the CorrerIA (lib/correria.js): its Claude and Gemini in the selects, and the way to them (the server sets it)
     this.correria = correria;
@@ -280,6 +280,7 @@ export class AI {
     this.mediaDir = mediaDir;
     this.selected = selected || (() => "");
     this.selectedPhotos = selectedPhotos || (() => "");
+    this.selectedSearch = selectedSearch || (() => "");
   }
 
   tmpDir() {
@@ -297,8 +298,8 @@ export class AI {
   }
 
   /** AI Task entities that generate data, the ones that read photos first. */
-  async entities() {
-    const states = await this.ha.send({ type: "get_states" }, 15000);
+  async entities(statesList) {
+    const states = statesList || (await this.ha.send({ type: "get_states" }, 15000));
     return states
       .filter((s) => s.entity_id.startsWith("ai_task."))
       .map((s) => {
@@ -315,14 +316,27 @@ export class AI {
       .sort((a, b) => Number(b.images) - Number(a.images) || a.name.localeCompare(b.name, "pt-BR"));
   }
 
+  /** 1.206.0: Assistentes de conversa do Home Assistant (conversation.*, para "Para pesquisar na internet"). */
+  async agents(statesList) {
+    const states = statesList || (await this.ha.send({ type: "get_states" }, 15000));
+    return states
+      .filter((s) => s.entity_id.startsWith("conversation.") && s.entity_id !== "conversation.home_assistant")
+      .map((s) => ({
+        id: s.entity_id,
+        name: s.attributes.friendly_name || s.entity_id,
+        available: s.state !== "unavailable",
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  }
+
   /** 1.196.0: the Claude and the Gemini of the CorrerIA (only with the CorrerIA option on and the key there). */
   centrais() {
     return this.correria ? this.correria.centrais() : [];
   }
 
   /** The one way to the AI (lib/correria.js, gerarDados): the AI task of Home Assistant or the CorrerIA. -> {data, uso}. */
-  _gerar(entity, pedido, arquivos = []) {
-    return gerarDados({ ha: this.ha, correria: this.correria, entity: entity.id, pedido, arquivos, dir: this.tmpDir(), rel: TMP_REL });
+  _gerar(entity, pedido, arquivos = [], { pesquisar = false } = {}) {
+    return gerarDados({ ha: this.ha, correria: this.correria, entity: entity.id, pedido, arquivos, dir: this.tmpDir(), rel: TMP_REL, pesquisar });
   }
 
   async preferred() {
@@ -367,18 +381,55 @@ export class AI {
     return ok.find((e) => e.id === pref) || ok[0];
   }
 
+  /** 1.206.0: IA Para pesquisar na internet (bula / informações médicas). Vazia: a de conversar. */
+  async resolveSearch(list, agentsList) {
+    const chosen = this.selectedSearch();
+    const sel = chosen || this.selected();
+    if (ehCentral(sel)) {
+      const c = this.centrais().find((x) => x.id === sel);
+      if (!c) throw coded("gone", centralSaiu(sel));
+      if (!c.pesquisar) {
+        if (chosen) throw coded("gone", centralSaiu(sel));
+        throw coded("no_web", `Para o ${c.name} pesquisar na internet, atualize o CorrerIA. Ou escolha a IA Para pesquisar na internet em Mais › Configurações › Integrações.`);
+      }
+      return c;
+    }
+    if (sel && sel.startsWith("conversation.")) {
+      const ags = agentsList || (await this.agents());
+      const a = ags.find((x) => x.id === sel);
+      if (!a) throw coded("gone", "A IA escolhida para pesquisar não está mais no Home Assistant. Escolha outra em Mais › Configurações › Integrações.");
+      if (!a.available) throw coded("unavailable", `${a.name} está indisponível no Home Assistant.`);
+      return a;
+    }
+    return this.resolve(false, list);
+  }
+
   /** For Mais › Configurações › Integrações › Leitura por IA (and to enable the photo buttons). */
   async status() {
     const sel = this.selected();
-    const base = { ready: false, images: false, selected: sel, selected_photos: this.selectedPhotos(), using: null, entities: [], reason: null };
+    const selSearch = this.selectedSearch();
+    const base = { ready: false, images: false, selected: sel, selected_photos: this.selectedPhotos(), selected_search: selSearch, using: null, entities: [], agents: [], reason: null };
     if (!this.ha.ready) return { ...base, reason: "Sem conexão com o Home Assistant." };
-    let ents;
+    let states;
     try {
-      ents = await this.entities();
+      states = await this.ha.send({ type: "get_states" }, 15000);
     } catch (err) {
       return { ...base, reason: `Não deu para consultar o Home Assistant: ${err.message}` };
     }
-    const out = { ...base, entities: [...ents, ...this.centrais()].map(({ id, name, images, available }) => ({ id, name, images, available })) };
+    const ents = await this.entities(states);
+    const ags = await this.agents(states);
+    const out = {
+      ...base,
+      entities: [...ents, ...this.centrais()].map(({ id, name, images, available, central, pesquisar }) => ({
+        id,
+        name,
+        images,
+        available,
+        ...(central ? { central: true } : {}),
+        ...(pesquisar ? { pesquisar: true } : {}),
+      })),
+      agents: ags,
+    };
     let text;
     try {
       text = await this.resolve(false, ents);
@@ -394,6 +445,12 @@ export class AI {
       else if (photo.id !== text.id) out.photos = { id: photo.id, name: photo.name };
     } catch (err) {
       out.reason = err.message;
+    }
+    try {
+      const web = await this.resolveSearch(ents, ags);
+      if (web.id !== text.id) out.search = { id: web.id, name: web.name };
+    } catch (err) {
+      if (selSearch && !out.reason) out.reason = err.message;
     }
     return out;
   }
@@ -487,14 +544,14 @@ export class AI {
   async medInfo(raw) {
     const ctx = cleanMedCtx(raw);
     if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
-    const entity = await this.resolve(false);
+    const entity = await this.resolveSearch();
     const prompt = soMaterial(medInfoInstructions(ctx));
     const started = Date.now();
     let out = null;
     let failure = null;
     let uso = null;
     try {
-      const got = await this._gerar(entity, { task_name: "CronologIA: informações médicas", instructions: soMaterial(prompt), });
+      const got = await this._gerar(entity, { task_name: "CronologIA: informações médicas", instructions: soMaterial(prompt) }, [], { pesquisar: true });
       out = got.data;
       uso = got.uso;
       const info = cleanMedInfo(out);

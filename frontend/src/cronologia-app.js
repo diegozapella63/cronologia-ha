@@ -163,7 +163,7 @@ const LABEL_IC = [
   [/Trechos no Agora/, "notebook-pen"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
   [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local e notas|^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
   [/recompensas|^Marcar|pontos|^Pontos|placar|ganha|^Quantos pontos/i, "trophy"], [/^Se .* vencer/, "crown"], [/^Resultado|^Lembrete|^Avisar|^Aviso/, "bell"],
-  [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Notas|^Observações|^O que foi feito/, "notebook-pen"],
+  [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Para pesquisar/, "search"], [/^Código do voo/, "plane"], [/^Data do voo/, "calendar-days"], [/^Observação/, "notebook-pen"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Notas|^Observações|^O que foi feito/, "notebook-pen"],
   [/^Título|^Nome|^O que foi/, "pencil"], [/^Quando/, "calendar-clock"], [/^Horário/, "clock"], [/^Até|^Período/, "calendar-range"], [/^Repet|^A cada/, "repeat"],
   [/^Dose/, "pill"], [/^Informações médicas/, "stethoscope"], [/^Perfil/, "user-round"], [/^Valor/, "wallet"], [/^Categoria/, "layers"], [/^Caminho/, "smartphone"], [/^Mensagem/, "message-square-text"],
   [/^Cômodo/, "door-open"], [/^Equipamento|^Bem/, "package"], [/^Calendários/, "layers"], [/^Opções$/, "sliders-horizontal"],
@@ -1103,25 +1103,42 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     return html`<div class="aw-voos">
       ${lista.map((v) => {
         const s = v.status;
-        const rota = s && s.origem && s.destino ? `${s.origem} → ${s.destino}` : "";
-        const h = s ? this._vooHora(s.partida_est || s.partida_prev) : "";
-        const local = s ? [s.terminal_partida ? `T${s.terminal_partida}` : "", s.portao_partida ? `Portão ${s.portao_partida}` : ""].filter(Boolean).join(" · ") : "";
-        return html`<div class="aw-voo">
+        const temRota = !!(s && s.origem && s.destino);
+        const hPart = s ? this._vooHora(s.partida_est || s.partida_prev) : "";
+        const hCheg = s ? this._vooHora(s.chegada_est || s.chegada_prev) : "";
+        const atraso = !!(s && s.atraso_min >= 10);
+        const cancelado = !!(s && (s.situacao === "cancelled" || s.situacao === "diverted"));
+        const emVoo = !!(s && s.situacao === "active");
+        const stCls = atraso || cancelado ? "bad" : emVoo ? "live" : "ok";
+        return html`<div class="aw-voo ${atraso || cancelado ? "alerta" : ""}">
           <div class="aw-voo-top">
-            <b>${v.codigo}</b>
-            ${rota ? html`<span class="aw-voo-rota">${rota}</span>` : nothing}
+            <span class="aw-voo-cod">${icon("plane")}<b>${v.codigo}</b></span>
             ${v.nota ? html`<span class="aw-voo-nota">${v.nota}</span>` : nothing}
+            ${s
+              ? html`<span class="aw-voo-st ${stCls}">${atraso ? `Atrasado ${s.atraso_min} min` : s.situacao_txt}</span>`
+              : nothing}
             <span class="aw-voo-data">${dateShort(fromYmd(v.data), now)}</span>
           </div>
+          ${temRota
+            ? html`<div class="aw-voo-trilha">
+                <div class="aw-voo-pt"><b>${s.origem}</b>${hPart ? html`<small>${hPart}</small>` : nothing}</div>
+                <div class="aw-voo-linha" aria-hidden="true"><i></i>${icon("plane")}<i></i></div>
+                <div class="aw-voo-pt dir"><b>${s.destino}</b>${hCheg ? html`<small>${hCheg}</small>` : nothing}</div>
+              </div>`
+            : nothing}
           <div class="aw-voo-sub">
             ${s
-              ? html`<span>${s.situacao_txt}${h ? ` · ${h}` : ""}${local ? ` · ${local}` : ""}</span>
-                  ${s.atraso_min >= 10 ? html`<span class="aw-voo-atraso">Atrasado ${s.atraso_min} min</span>` : nothing}`
-              : html`<span>${st.tem_chave ? "Aguardando atualização do voo" : "Configure a AirLabs em Integrações para acompanhar"}</span>`}
+              ? html`${!temRota && hPart ? html`<span class="aw-voo-chip">${icon("clock")}${hPart}</span>` : nothing}
+                  ${s.terminal_partida ? html`<span class="aw-voo-chip">Terminal ${s.terminal_partida}</span>` : nothing}
+                  ${s.portao_partida ? html`<span class="aw-voo-chip destaque">Portão ${s.portao_partida}</span>` : nothing}
+                  ${!temRota && !hPart && !s.terminal_partida && !s.portao_partida ? html`<span>${s.situacao_txt}</span>` : nothing}`
+              : html`<span>${st.tem_chave ? "Atualiza sozinho na véspera e no dia do voo" : "Configure a AirLabs em Integrações para acompanhar"}</span>`}
           </div>
         </div>`;
       })}
-      ${st.tem_chave ? html`<button type="button" class="text-btn aw-voos-ref" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos()}>${icon("rotate-ccw")}${this._voosBusy ? "Atualizando…" : "Atualizar voos"}</button>` : nothing}
+      ${st.tem_chave
+        ? html`<div class="aw-voos-foot"><button type="button" class="text-btn aw-voos-ref" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos()}>${icon("rotate-ccw")}${this._voosBusy ? "Atualizando…" : "Atualizar voos"}</button><span class="aw-voos-auto">Atualiza sozinho a cada 15 min na viagem</span></div>`
+        : nothing}
     </div>`;
   }
 
@@ -1173,7 +1190,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     else history.pushState(state, "");
     this._path = path;
     if (path === "/calendario") this._scrollWeek = true;
-    if (path === "/graficos") this._loadGrafRel("graf");
+    if (path === "/graficos") {
+      this._loadGrafRel("graf");
+      this._loadVoos();
+    }
     if (path === "/relatorio") this._loadGrafRel("rel");
     const main = this.renderRoot && this.renderRoot.querySelector("main");
     if (main) main.scrollTo({ top: 0, behavior: "instant" });
@@ -2445,11 +2465,11 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     this.requestUpdate();
   }
 
-  /** 1.100.0: key ai_entity (for conversing and reading text) or ai_photos (for photos and PDFs; none: the same). */
+  /** 1.100.0: key ai_entity (for conversing and reading text), ai_photos (for photos and PDFs) or ai_search (for web searches). */
   async _chooseAi(id, key = "ai_entity") {
     await this._saveAppPrefs({ [key]: id || null });
     await this._refreshAi();
-    this._showToast("IA do app atualizada");
+    this._showToast(key === "ai_search" ? "IA para pesquisar na internet atualizada" : "IA do app atualizada");
   }
 
   _goAiSettings() {
@@ -2527,6 +2547,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
    *  false: a type this app doesn't have (or the Tarefa without a list that takes new tasks). */
   _novoAbre(tipo) {
     if (tipo === "evento") this._openForm({});
+    else if (tipo === "voo") this._openVooForm();
     else if (tipo === "tarefa") {
       if (!this._todoLists().length) return false;
       this._openTodoForm();
@@ -2636,7 +2657,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
    *  Adicionar. */
   _addHere(view) {
     if (this._naRotinas(view)) return this._openKindForm({ kind: "rotina" });
-    if (this._naPessoas(view)) return this._openPessoa();
+    if (this._naPessoas(view)) return this._openPessoa({ fromAvisos: true });
     if (this._naDemeritos(view)) return this._openDemeritForm();
     return this._openForm({ date: view.name === "calendar" ? this._cursor : null });
   }
@@ -4338,6 +4359,67 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     }
   }
 
+  _openVooForm({ date = null } = {}) {
+    const a = this._away();
+    const d = date ? ymd(date) : (a && a.from) || ymd(new Date(this._now));
+    this._openSheet("form", { mode: "add", kind: "voo", codigo: "", date: d, nota: "", saving: false });
+  }
+
+  async _saveVooForm(outro = false) {
+    const f = this._form || {};
+    const codigo = String(f.codigo || "").trim();
+    if (!codigo) {
+      this._showToast("Escreva o código do voo (ex.: LA3021).");
+      this._recusar("codigo");
+      return;
+    }
+    const data = f.date || ymd(new Date(this._now));
+    const nota = String(f.nota || "").trim();
+    this._setForm({ saving: true });
+    this._voosBusy = true;
+    try {
+      this._voos = await this.api.voosAdicionar({ codigo, data, nota });
+      const codUp = codigo.toUpperCase().replace(/[\s-]+/g, "");
+      if (outro) {
+        if (this._janela) this._janelaAdicionou(codUp);
+        this._showToast("Voo adicionado.");
+        return this._abrirOutro(() => this._openVooForm({ date: fromYmd(data) }));
+      }
+      if (this._janela) return this._janelaFim("salvo", { nome: codUp });
+      this._closeSheet();
+      this._showToast("Voo adicionado.");
+    } catch (e) {
+      this._setForm({ saving: false });
+      this._showToast(e.message);
+    } finally {
+      this._voosBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  _renderVooForm() {
+    const f = this._form || {};
+    const st = this._voos || { tem_chave: false };
+    return html`
+      ${this._sheetHead("Adicionar")}
+      ${this._renderModelChips("voo")}
+      <div class="field">
+        <label class="flabel" for="voo-cod">Código do voo</label>
+        <input id="voo-cod" type="text" maxlength="10" data-obrigatorio="codigo" aria-required="true" aria-invalid=${this._falta === "codigo" ? "true" : "false"} placeholder="Ex.: LA3021" .value=${f.codigo || ""} @input=${(e) => this._setForm({ codigo: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
+      </div>
+      ${datePickField("Data do voo", f.date || ymd(new Date(this._now)), (v) => v && this._setForm({ date: v }), { weekStart: this._app("week_start", 1), bid: "voo-data" })}
+      <div class="field">
+        <label class="flabel" for="voo-nota">Observação</label>
+        <input id="voo-nota" type="text" maxlength="80" placeholder="Opcional (Ida, Volta…)" .value=${f.nota || ""} @input=${(e) => this._setForm({ nota: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
+      </div>
+      ${st.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para avisos automáticos de atraso e portão, cole a chave grátis da AirLabs em Mais › Configurações › Integrações.</span></span>`}
+      <div class="sheet-actions">
+        <button type="button" class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveVooForm(true)}>${icon("plus")}Adicionar e abrir outro</button>
+        <button type="button" class="btn primary" ?disabled=${f.saving} @click=${() => this._saveVooForm()}>${icon("plus")}${f.saving ? "Salvando…" : "Adicionar"}</button>
+      </div>
+    `;
+  }
+
   async _adicionarVoo() {
     const a = this._away();
     const codigo = String(this._vooCod || "").trim();
@@ -4387,11 +4469,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     }
   }
 
-  _renderVoosBox(dataPadrao) {
+  _renderVoosBox() {
     const st = this._voos || { tem_chave: false, voos: [] };
     const lista = st.voos || [];
     const now = new Date(this._now);
-    const dataVal = this._vooData || dataPadrao || ymd(now);
     return html`<div class="voos-box">
       <div class="voos-head">
         <span class="label">${icon("plane")}Voos acompanhados</span>
@@ -4405,6 +4486,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
               const h = s ? this._vooHora(s.partida_est || s.partida_prev) : "";
               const local = s ? [s.terminal_partida ? `Terminal ${s.terminal_partida}` : "", s.portao_partida ? `Portão ${s.portao_partida}` : ""].filter(Boolean).join(" · ") : "";
               return html`<div class="voo-row">
+                <span class="voo-ic" aria-hidden="true">${icon("plane")}</span>
                 <div class="voo-info">
                   <div class="voo-title"><b>${v.codigo}</b>${rota ? html`<span>${rota}</span>` : nothing}${v.nota ? html`<small>${v.nota}</small>` : nothing}<small>${dateShort(fromYmd(v.data), now)}</small></div>
                   <div class="voo-meta">${s ? html`${s.situacao_txt}${h ? ` · ${h}` : ""}${local ? ` · ${local}` : ""}${s.atraso_min >= 10 ? html` <span class="aw-voo-atraso">Atrasado ${s.atraso_min} min</span>` : nothing}` : "Sem consulta ainda"}</div>
@@ -4416,13 +4498,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
               </div>`;
             })}
           </div>`
-        : html`<div class="hint">Adicione o código do voo (ex.: LA3021) para acompanhar atraso, horário e portão.</div>`}
-      <div class="voo-form">
-        <div class="field"><label class="flabel" for="voo-cod">Código do voo</label><input id="voo-cod" type="text" maxlength="10" placeholder="Ex.: LA3021" .value=${this._vooCod || ""} @input=${(e) => { this._vooCod = e.target.value; }} /></div>
-        ${datePickField("Data do voo", dataVal, (v) => { if (v) { this._vooData = v; this.requestUpdate(); } }, { weekStart: this._app("week_start", 1), bid: "voo-data" })}
-        <div class="field"><label class="flabel" for="voo-nota">Observação</label><input id="voo-nota" type="text" maxlength="80" placeholder="Opcional (Ida, Volta…)" .value=${this._vooNota || ""} @input=${(e) => { this._vooNota = e.target.value; }} /></div>
-        <button type="button" class="btn outline" ?disabled=${!!this._voosBusy} @click=${() => this._adicionarVoo()}>${icon("plus")}Adicionar voo</button>
-      </div>
+        : html`<div class="hint">Nenhum voo acompanhado. Use Adicionar › Voo para acompanhar atraso, horário e portão.</div>`}
       ${st.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para avisos automáticos de atraso e portão, cole a chave grátis da AirLabs em Mais › Configurações › Integrações.</span></span>`}
     </div>`;
   }
@@ -4580,14 +4656,24 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     }
     const ai = this._ai || {};
     const ents = ai.entities || [];
+    const agents = ai.agents || [];
     const sel = this._app("ai_entity", "");
     const selPhotos = this._app("ai_photos", "");
+    const selSearch = this._app("ai_search", "");
+    const paraPesquisar = ents.filter((e) => !e.central || e.pesquisar);
+    const correriaPesquisa = ents.some((e) => e.central && e.pesquisar);
+    const notaBusca = correriaPesquisa
+      ? "Usada na pesquisa da bula dos remédios. As IAs do Home Assistant precisam da busca na web ligada lá."
+      : sel && /^correria\.(claude|gemini)$/.test(sel) && !selSearch
+        ? `Para o ${aiLabel(sel)} pesquisar na internet, atualize o CorrerIA. Ou escolha aqui uma IA do Home Assistant com busca na web.`
+        : "Usada na pesquisa da bula dos remédios. A IA precisa da busca na web ligada no Home Assistant.";
     const tone = this._aiChecking ? "off" : ai.ready && ai.images ? "ok" : ai.ready ? "warn" : "bad";
     const title = this._aiChecking ? "Verificando…" : ai.ready && ai.images ? "Pronta para ler fotos" : ai.ready ? "Só lê mensagens" : "Não configurada";
     let detail = "";
     if (ai.ready && ai.using) {
       detail = `Usando ${ai.using.name}${sel ? "" : ", a IA padrão do Home Assistant"}.`;
       if (ai.photos) detail += ` Para fotos, ${ai.photos.name}.`;
+      if (ai.search) detail += ` Para pesquisar, ${ai.search.name}.`;
     }
     if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
     return html`<div class="panel" id="leitura-ia">
@@ -4595,7 +4681,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       ${sw}
       <div class="sub-op"><div class="sub-box">
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
-      ${ents.length || sel || selPhotos
+      ${ents.length || agents.length || sel || selPhotos || selSearch
         ? html`<label class="field" style="margin:14px 0 0">
               <span class="flabel">Para conversar</span>
               <select class="select" aria-label="IA para conversar" @change=${(e) => this._chooseAi(e.target.value)}>
@@ -4612,6 +4698,20 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
                 ${ents.filter((e) => e.images || e.id === selPhotos).map((e) => html`<option value=${e.id} ?selected=${e.id === selPhotos}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}
                 ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${aiLabel(selPhotos)}</option>` : nothing}
               </select>
+            </label>
+            <label class="field" style="margin:14px 0 0">
+              <span class="flabel">Para pesquisar na internet</span>
+              <select class="select" aria-label="IA para pesquisar na internet" @change=${(e) => this._chooseAi(e.target.value, "ai_search")}>
+                <option value="" ?selected=${!selSearch}>Igual à de conversar</option>
+                ${paraPesquisar.length
+                  ? html`<optgroup label="Tarefas de IA">${paraPesquisar.map((e) => html`<option value=${e.id} ?selected=${e.id === selSearch}>${e.name}${e.available ? "" : " (indisponível)"}</option>`)}</optgroup>`
+                  : nothing}
+                ${agents.length
+                  ? html`<optgroup label="Assistentes de conversa">${agents.map((a) => html`<option value=${a.id} ?selected=${a.id === selSearch}>${a.name}${a.available ? "" : " (indisponível)"}</option>`)}</optgroup>`
+                  : nothing}
+                ${selSearch && !paraPesquisar.some((e) => e.id === selSearch) && !agents.some((a) => a.id === selSearch) ? html`<option value=${selSearch} selected>${aiLabel(selSearch)}</option>` : nothing}
+              </select>
+              <span class="field-hint">${notaBusca}</span>
             </label>`
         : nothing}
       ${ai.ready && ai.images
@@ -4708,7 +4808,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
   /** 1.131.0: as janelas com Salvar e o que salva cada uma (o GuardaMixin pergunta antes de fechar sem salvar). */
   _guardaSalvar(sheet) {
     const f = this._form || {};
-    if (sheet === "form") return f.kind === "tarefa" ? "_saveTodoForm" : f.kind ? "_saveKindForm" : "_saveForm";
+    if (sheet === "form") return f.kind === "tarefa" ? "_saveTodoForm" : f.kind === "voo" ? "_saveVooForm" : f.kind ? "_saveKindForm" : "_saveForm";
     return { calendar: "_saveCalSheet", prize: "_savePrize", catbulk: "_cselSave", demerit: "_saveDemeritForm", extra: "_saveExtra", pessoa: "_savePessoa" }[sheet] || null;
   }
 
@@ -4805,6 +4905,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
 
   _renderFormSheet() {
     const f = this._form;
+    if (f.kind === "voo") return this._renderVooForm();
     if (f.kind) return this._renderKindForm();
     const writable = this._writable();
     const targets = f.mode === "edit" ? (f.rid ? writable.filter((c) => c.id === f.cal) : writable.filter((c) => c.id === f.origCal || (this._cal(f.origCal) && this._cal(f.origCal).canDelete))) : writable;

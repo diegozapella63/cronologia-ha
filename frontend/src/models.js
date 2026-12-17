@@ -27,6 +27,7 @@ export const KIND_UI = {
   conta: { label: "Conta", icon: "receipt", verb: "Paguei", done: "paga" },
   rotina: { label: "Rotina", icon: "spray-can", verb: "Feito", done: "feito" },
   manutencao: { label: "Manutenção", icon: "wrench", verb: "Feito", done: "feita" },
+  voo: { label: "Voo", icon: "plane" },
 };
 
 // 1.114.0: the plural of each type (Alterar 3 rotinas, Apagar 2 manutenções)
@@ -1705,6 +1706,7 @@ export const ModelsMixin = (Base) =>
               if (current === k) return;
               const date = f.date ? fromYmd(f.date) : null;
               if (k === "tarefa") this._openTodoForm({ date });
+              else if (k === "voo") this._openVooForm({ date });
               else if (k) this._openKindForm({ kind: k, date });
               else this._openForm({ date });
             }}>${icon(ui.icon)}<span>${ui.label}</span></button>`,
@@ -2087,14 +2089,20 @@ export const ModelsMixin = (Base) =>
     /** 1.178.0 (o dono: "o adicionar pet ou pessoa deve abrir tela de cadastro e nao direto na tela principal"; "se ja tem
      *  o adicionar la em cima esse aqui some"): a janela Nova pessoa ou pet. Abre pelo + e pelo Adicionar do alto em
      *  Mais › Pessoas e férias (o _addHere) e pelo Adicionar pessoa ou pet do fim, que só aparece com a lista vazia. */
-    _openPessoa() {
-      this._openSheet("pessoa", { name: "", pet: false, perfil: "", mode: "add" });
+    _openPessoa(opts = {}) {
+      this._openSheet("pessoa", { name: "", pet: false, perfil: "", mode: "add", ...(opts && opts.fromAvisos ? { fromAvisos: true } : {}) });
     }
 
     _renderPessoaSheet() {
       const f = this._form || {};
       const opts = perfilOpts(!!f.pet);
       return html`${this._sheetHead("Nova pessoa ou pet")}
+        ${f.fromAvisos
+          ? html`<div class="field"><span class="flabel">O que adicionar</span><div class="seg pessoa-tipo" role="tablist" aria-label="O que adicionar">
+              <button type="button" class="on" role="tab" aria-selected="true">${icon("user-round")}<span>Pessoa ou pet</span></button>
+              <button type="button" role="tab" aria-selected="false" @click=${() => this._openVooForm()}>${icon("plane")}<span>Voo</span></button>
+            </div></div>`
+          : nothing}
         <label class="field">
           <span class="flabel">Nome</span>
           <textarea class="ev-title-input grow" rows="1" maxlength="40" data-obrigatorio="name" aria-required="true" aria-invalid=${this._falta === "name" ? "true" : "false"} .value=${f.name || ""} placeholder=${f.pet ? "Ex.: Rex" : "Ex.: Ana"}

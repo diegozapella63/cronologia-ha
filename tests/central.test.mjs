@@ -411,4 +411,47 @@ describe("CronologIA: o Claude e o Gemini do CorrerIA na IA do app", () => {
     assert.equal(registros[0].result, "cota");
     assert.equal(servico(ha).length, 0);
   });
+
+  it("1.206.0: Para pesquisar na internet (bula de remédio) usa a IA escolhida (CorrerIA com pesquisar ou conversation.*)", async () => {
+    const respMed = JSON.stringify({ resumo: "Analgésico comum.", como_tomar: ["Com água"], efeitos_colaterais: [], cuidados: [], interacoes: [], confere: true, aviso_dose: "" });
+    const correria = await fakeCorreria(() => ({ status: 200, json: { data: respMed, uso: { entrada: 400, saida: 120, custo_usd: 0.001 } } }));
+    const h = casa({ arquivo: central(correria.url, null, { gerar: { rota: ROTA, pesquisar: true } }) });
+    const haCalls = [];
+    const ha = {
+      ready: true,
+      async send(msg) {
+        haCalls.push(msg);
+        if (msg.type === "get_states") {
+          return [
+            { entity_id: "ai_task.casa", state: "idle", attributes: { friendly_name: "IA da casa", supported_features: 3 } },
+            { entity_id: "conversation.perplexity", state: "idle", attributes: { friendly_name: "Perplexity" } },
+            { entity_id: "conversation.home_assistant", state: "idle", attributes: { friendly_name: "Home Assistant" } },
+          ];
+        }
+        if (msg.type === "ai_task/preferences/get") return { gen_data_entity_id: "ai_task.casa" };
+        if (msg.domain === "conversation" && msg.service === "process") {
+          return { response: { response: { response_type: "action_done", speech: { plain: { speech: respMed } } } } };
+        }
+        return { response: { data: respMed } };
+      },
+    };
+    let selSearch = "correria.claude";
+    const ai = new AI({ ha, log: h.log, mediaDir: path.join(RAIZ, "med-dir"), selected: () => "ai_task.casa", selectedSearch: () => selSearch, correria: h.c });
+    const st = await ai.status();
+    assert.equal(st.agents.length, 1);
+    assert.equal(st.agents[0].id, "conversation.perplexity");
+    assert.equal(st.entities.find((e) => e.id === "correria.claude").pesquisar, true);
+    assert.deepEqual(st.search, { id: "correria.claude", name: "Claude (pelo CorrerIA)" });
+
+    const r1 = await ai.medInfo({ nome: "Dipirona 500 mg", perfil: "mulher" });
+    assert.equal(r1.info.resumo, "Analgésico comum.");
+    assert.equal(correria.pedidos[0].corpo.pesquisar, true);
+
+    // Troca para Assistente de conversa do Home Assistant (conversation.perplexity)
+    selSearch = "conversation.perplexity";
+    const r2 = await ai.medInfo({ nome: "Dipirona 500 mg", perfil: "mulher" });
+    assert.equal(r2.provider, "Perplexity");
+    assert.equal(haCalls.at(-1).domain, "conversation");
+    assert.equal(haCalls.at(-1).service_data.agent_id, "conversation.perplexity");
+  });
 });

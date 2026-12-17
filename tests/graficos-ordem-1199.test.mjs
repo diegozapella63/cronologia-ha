@@ -55,8 +55,16 @@ const linhas = (h) => [...render(renderGraficosOrdem(h, ic)).html.matchAll(/data
 describe("1.199.0 Gráficos: a ordem dos cartões", () => {
   it("sem nada guardado: a ordem de sempre, a dos Gráficos de antes", () => {
     assert.deepEqual(ordemGraficos(null), TODOS);
-    assert.deepEqual(TODOS, ["resumo", "quem", "doses", "mensal", "pontos", "atrasadas", "remedios"]);
-    assert.deepEqual(paineis(host()), TODOS);
+    assert.deepEqual(TODOS, ["resumo", "quem", "doses", "mensal", "pontos", "atrasadas", "remedios", "cotas"]);
+    // sem chave AirLabs, o cartão cotas fica oculto
+    assert.deepEqual(paineis(host()), ["resumo", "quem", "doses", "mensal", "pontos", "atrasadas", "remedios"]);
+    // com chave AirLabs, o cartão cotas aparece no fim (no padrão de barras do CorrerIA)
+    const comCota = host({}, { _voos: { tem_chave: true, cota: { usadas: 12, limite: 1000, restam: 988 }, voos: [] } });
+    assert.deepEqual(paineis(comCota), TODOS);
+    const htmlCota = render(renderCronologiaGraficos(comCota, ic)).html;
+    assert.match(htmlCota, /Cotas das integrações/);
+    assert.match(htmlCota, /Voos \(AirLabs\)/);
+    assert.match(htmlCota, /12\/1\.000/);
   });
   it("a guardada primeiro; um id que não existe mais sai; repetido, só a primeira vez; um novo, no fim", () => {
     assert.deepEqual(ordemGraficos(["remedios", "sumiu", "remedios", "resumo"]).slice(0, 3), ["remedios", "resumo", "quem"]);
@@ -120,7 +128,7 @@ describe("1.199.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
     const h = host();
     fire(renderGraficosOrdem(h, ic), "Arrastar Remédios", "pointerdown");
     h.drag("remedios", "resumo");
-    assert.deepEqual(h.saved.at(-1).charts_order, ["remedios", "resumo", "quem", "doses", "mensal", "pontos", "atrasadas"]);
+    assert.deepEqual(h.saved.at(-1).charts_order, ["remedios", "resumo", "quem", "doses", "mensal", "pontos", "atrasadas", "cotas"]);
   });
   it("com uma ordem própria (a guardada em Opções vale igual): o Voltar à ordem de sempre apaga a ordem", () => {
     const h = host({ charts_order: ["remedios"] });

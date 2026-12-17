@@ -655,6 +655,7 @@ export const NOVOS = [
   { tipo: "conta", nome: "Conta", ic: "receipt" },
   { tipo: "rotina", nome: "Rotina", ic: "spray-can" },
   { tipo: "manutencao", nome: "Manutenção", ic: "wrench" },
+  { tipo: "voo", nome: "Voo", ic: "plane" },
 ];
 
 /** O `novos` de agora: todos, menos a Tarefa sem uma lista que aceite (tarefas: o `todos.lists` do índice da Agora). */

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.206.0
+
+- **Gráficos › Cotas das integrações**: novo cartão mostrando o uso mensal de **Voos (AirLabs)** no padrão de barras do CorrerIA (só aparece quando a chave da AirLabs está configurada; ajustável em **Ordem dos cartões**).
+- **Configurações › Integrações › IA › Para pesquisar na internet**: novo seletor (Tarefas de IA, Assistentes de conversa e Claude/Gemini pelo CorrerIA com busca na web) usado na pesquisa de bula / **Informações médicas** dos remédios.
+- **Adicionar voo no menu Adicionar (F2)**: o formulário inline de adicionar voo saiu de **Férias › Voos acompanhados** e passou para o **+ Adicionar** padrão do topo (**Tipo › Voo**, também disponível no **+ Adicionar** do CorrerIA e no seletor rápido de **Pessoas e férias**).
+- **Cartão do voo nas Férias (Agora)**: redesenhado em estilo cartão de embarque com selo do código + avião, status colorido, trilha `ORIGEM ┄✈┄ DESTINO` com horários, chips de terminal e portão, e indicação de atualização automática a cada 15 min durante a viagem.
+
 ## 1.205.1
 
 - **Configurações › Integrações › Voos (AirLabs)** (e **Adicionar voo** em Férias): corrigidos o campo de chave (`input[type="password"]`), o ícone de chave, os botões (`btn primary` / `btn outline` / `btn danger`, que estavam sem estilo), os espaçamentos e adicionada a faixa colorida de uso mensal no padrão do CorrerIA.
