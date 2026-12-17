@@ -10,6 +10,7 @@ import path from "node:path";
 import { CHAT_STRUCTURE, cleanChat, chatInstructions, parseChatActions, replyOf } from "./chat.js";
 import { cleanFiles, MIMES } from "./anexos.js";
 import { ehCentral, centralSaiu, gerarDados } from "./correria.js";
+import { cleanMedCtx, medInfoInstructions, cleanMedInfo } from "./medinfo.js";
 
 
 // Guarda contra ordens escondidas no que a IA lê: vai na frente de todas as instruções (a Conversa termina na última
@@ -475,6 +476,42 @@ export class AI {
           /* not serializable */
         }
         this.usage.record({ kind: "conversa", entity: entity.id, input: prompt.length, output, images: files.length, seconds: (Date.now() - started) / 1000, result: resultOf(failure), uso });
+      }
+    }
+  }
+
+  /**
+   * 1.204.0: Informações médicas de um remédio, levando em conta quem toma (perfil), a dose e os horários do dia.
+   * O nome da pessoa nunca vai à IA (medinfo.js). Contado em Uso da IA como "sugestao".
+   */
+  async medInfo(raw) {
+    const ctx = cleanMedCtx(raw);
+    if (!this.ha.ready) throw coded("no_ai", "Sem conexão com o Home Assistant.");
+    const entity = await this.resolve(false);
+    const prompt = soMaterial(medInfoInstructions(ctx));
+    const started = Date.now();
+    let out = null;
+    let failure = null;
+    let uso = null;
+    try {
+      const got = await this._gerar(entity, { task_name: "CronologIA: informações médicas", instructions: soMaterial(prompt), });
+      out = got.data;
+      uso = got.uso;
+      const info = cleanMedInfo(out);
+      if (!info) throw coded("formato", "Não reconheci esse remédio. Confira o nome e tente de novo.");
+      return { info, provider: entity.name, entity: entity.id };
+    } catch (err) {
+      failure = err;
+      throw err;
+    } finally {
+      if (this.usage) {
+        let output = 0;
+        try {
+          output = out == null ? 0 : (typeof out === "string" ? out : JSON.stringify(out)).length;
+        } catch (e) {
+          /* not serializable */
+        }
+        this.usage.record({ kind: "sugestao", entity: entity.id, input: prompt.length, output, images: 0, seconds: (Date.now() - started) / 1000, result: resultOf(failure), uso });
       }
     }
   }

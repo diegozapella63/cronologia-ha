@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.204.0
+
+- **Informações médicas nos remédios**: logo abaixo de **Detalhes** na ficha do remédio (e também na hora de cadastrar ou editar), a seção retraível **Informações médicas** usa a IA configurada para trazer para que serve, como tomar ou dar, efeitos colaterais, cuidados, o que não misturar e um alerta quando a dose ou os horários fogem do comum — levando em conta quem toma (mulher, homem, criança, cachorro, gato ou outro pet), a dose e quantas vezes por dia.
+- **Perfil em Família**: em **Mais › Pessoas e férias** e na janela **Nova pessoa ou pet**, agora dá para escolher o perfil de cada pessoa ou pet para a IA usar nas Informações médicas.
+- **Agora**: um número vermelho ao lado de **Agora** (na barra lateral do computador e na aba do celular, igual ao ResolvIA) mostra quantos itens precisam de atenção agora (remédios atrasados, contas vencidas ou de hoje, rotinas atrasadas e manutenções vencidas).
+
 ## 1.203.0
 
 - **Voos nas férias (AirLabs)**: em **Mais › Configurações › Integrações › Voos (AirLabs)**, cole sua chave gratuita da AirLabs (1.000 consultas/mês) para acompanhar os voos cadastrados em **Mais › Família › Dias fora**.

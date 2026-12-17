@@ -7,6 +7,7 @@ import path from "node:path";
 import { actor } from "./actor.js";
 import { cleanAway, mirrorLists, NOW_CARDS, nowOrder } from "./kinds.js";
 import { VERSION_RE } from "./data.js";
+import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
 
 export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
 const CAL_RE = /^calendar\.[a-z0-9_]+$/;
@@ -160,6 +161,8 @@ function cleanApp(raw) {
       if (care) people[n].care = care;
       // a pet: takes medicines, but does not do chores nor play in the placar
       if (v && v.pet === true) people[n].pet = true;
+      // 1.204.0: o perfil de quem toma remédio (mulher, homem, criança, cachorro, gato, outro), para as Informações médicas
+      if (v && PERFIS[v.perfil]) people[n].perfil = v.perfil;
       // 1.99.0: the calendar of the person (a new appointment of theirs goes there); false: none (not the one by name)
       if (v && typeof v.cal === "string" && /^calendar\.[a-z0-9_]{1,120}$/.test(v.cal)) people[n].cal = v.cal;
       else if (v && v.cal === false) people[n].cal = false;
@@ -243,7 +246,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], away_cal: { splits: [], moved: [] }, score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], away_cal: { splits: [], moved: [] }, med_info: {}, score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -283,6 +286,11 @@ function normalize(raw, strict = false) {
   out.away_cal = { splits: Array.isArray(ac.splits) ? ac.splits.filter((x) => x && CAL_RE.test(x.cal || "") && Array.isArray(x.starts)) : [], moved: Array.isArray(ac.moved) ? ac.moved.filter((x) => x && CAL_RE.test(x.cal || "") && x.from && x.to) : [] };
   for (const [k, v] of Object.entries(out.checks)) if (!v || typeof v !== "object" || !Number.isFinite(Date.parse(v.at))) delete out.checks[k];
   out.kind_cals = Array.isArray(raw.kind_cals) ? raw.kind_cals.filter((id) => CAL_RE.test(id)) : [];
+  // 1.204.0: Informações médicas dos remédios, por "nome|quem" (até MAX_MED_INFO entradas)
+  for (const [k, v] of Object.entries(obj(raw.med_info)).slice(0, MAX_MED_INFO)) {
+    const s = KEY_RE.test(k) ? cleanSaved(v) : null;
+    if (s) out.med_info[k] = s;
+  }
   const sc = obj(raw.score);
   out.score = {
     entries: Array.isArray(sc.entries) ? sc.entries.filter((e) => e && e.key && Number.isFinite(Date.parse(e.at)) && typeof e.who === "string") : [],
@@ -495,6 +503,37 @@ export class Store {
   addKindCalendar(id) {
     if (!CAL_RE.test(id || "") || this.data.kind_cals.includes(id)) return false;
     this.data.kind_cals.push(id);
+    this.save();
+    return true;
+  }
+
+  /** 1.204.0: Informações médicas guardadas (por chave "nome|quem"). */
+  allMedInfo() {
+    return { ...(this.data.med_info || {}) };
+  }
+
+  getMedInfo(key) {
+    return (this.data.med_info && this.data.med_info[key]) || null;
+  }
+
+  setMedInfo(key, value) {
+    if (typeof key !== "string" || !KEY_RE.test(key)) fail("remédio inválido");
+    const s = cleanSaved(value);
+    if (!s) fail("informações médicas inválidas");
+    const map = this.data.med_info || (this.data.med_info = {});
+    map[key] = s;
+    const keys = Object.keys(map);
+    if (keys.length > MAX_MED_INFO) {
+      keys.sort((a, b) => Date.parse(map[a].em || 0) - Date.parse(map[b].em || 0));
+      for (const old of keys.slice(0, keys.length - MAX_MED_INFO)) delete map[old];
+    }
+    this.save();
+    return s;
+  }
+
+  deleteMedInfo(key) {
+    if (typeof key !== "string" || !this.data.med_info || !(key in this.data.med_info)) return false;
+    delete this.data.med_info[key];
     this.save();
     return true;
   }

@@ -429,6 +429,23 @@ export class Api {
     return this.call("cronologia/ai/usage");
   }
 
+  // 1.204.0: Informações médicas dos remédios
+  medInfoList() {
+    return this.call("cronologia/med_info/list");
+  }
+
+  medInfoFetch(payload) {
+    return this.call("cronologia/med_info/fetch", payload);
+  }
+
+  medInfoSave(payload) {
+    return this.call("cronologia/med_info/save", payload);
+  }
+
+  medInfoDelete(payload) {
+    return this.call("cronologia/med_info/delete", payload);
+  }
+
   voosEstado() {
     return this.call("cronologia/voos/estado");
   }

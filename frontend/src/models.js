@@ -12,6 +12,7 @@ import { datePickField } from "./datepick.js";
 import { offFold } from "./offfold.js";
 import { colorVars, nearestColor, colorById, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
+import { perfilOpts, PERFIL_LABEL } from "./medinfo-ui.js";
 
 const CAT_AGRUPAR = "cronologia-rotinas-agrupar"; // 1.116.0: Mais › Rotinas › Agrupar por (o aparelho lembra)
 const CAT_AGRUPAR_FECHADO = "cronologia-rotinas-agrupar-fechado";
@@ -150,6 +151,20 @@ export const anel = (p, tone, label = null, inner = null) => {
 /** O anel de um cartão que conta: «3/5», verde com tudo feito, vermelho com algo atrasado. */
 export const anelDe = (feitos, total, atrasado = false) => anel(total ? feitos / total : 1, atrasado ? "bad" : feitos >= total ? "ok" : "acc", `${feitos}/${total}`);
 export const routineLate = (r, now) => !r.done && (!!r.yesterday || r.late > 0 || (!!r.period && periodPassed(r.period, now)));
+/**
+ * 1.204.0 (o dono: "mostrar no agora ao lado dele direito igual dom resolvia a quantidade em vermelho indicando quantos
+ * itens precisam de atenação (rempediso atresados, contas a pagar, rotinas atrasadas)"):
+ * remédios atrasados + contas a pagar (vencidas, de hoje ou marcadas para pagar hoje) + rotinas atrasadas (e manutenções
+ * vencidas, fora das férias).
+ */
+export function agoraAtencao({ meds = [], bills = [], routines = [], maint = [], away = false, now = new Date() } = {}) {
+  const hoje = ymd(startOfDay(now));
+  const rem = meds.filter((m) => !m.taken && m.state === "atrasado").length;
+  const contas = bills.filter((b) => !b.paid && (b.overdue || b.due <= hoje || b.plan === hoje)).length;
+  const rot = away ? 0 : routines.filter((r) => !r.done && routineLate(r, now)).length;
+  const man = away ? 0 : maint.filter((m) => m.state === "vencida").length;
+  return rem + contas + rot + man;
+}
 /** 1.167.0: how late, to sort the late ones: 2 from an earlier day (left from yesterday too), 1 only the part of the day. */
 export const routineLateRank = (r, now) => (!routineLate(r, now) ? 0 : r.yesterday || r.late > 0 ? 2 : 1);
 
@@ -185,6 +200,19 @@ export const ModelsMixin = (Base) =>
 
     _ix() {
       return this._home || { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [], caregivers: [], gerencia: { ligado: false, contas: [] } };
+    }
+
+    /** 1.204.0: quantos itens no Agora precisam de atenção (badge vermelho na barra lateral e na barra de baixo). */
+    _agoraAtencao() {
+      const ix = this._ix();
+      return agoraAtencao({
+        meds: ix.meds || [],
+        bills: this._billsList(),
+        routines: ix.routines || [],
+        maint: ix.maint || [],
+        away: !!(this._awayNow && this._awayNow()),
+        now: new Date(this._now),
+      });
     }
 
     /**
@@ -1375,6 +1403,10 @@ export const ModelsMixin = (Base) =>
         ...rruleToForm(kind === "conta" ? "" : "FREQ=DAILY", d),
         dose: "",
         who: "",
+        perfil: "",
+        medInfo: null,
+        medBusy: false,
+        medErr: "",
         alert: true,
         value: "",
         repeat: "mensal",
@@ -1410,6 +1442,10 @@ export const ModelsMixin = (Base) =>
           allDay: ev.allDay,
           dose: k.dose || "",
           who: k.who || "",
+          perfil: k.kind === "remedio" && this._personMeta ? this._personMeta(k.who || "").perfil : "",
+          medInfo: k.kind === "remedio" && this._medInfoOf ? this._medInfoOf(ev.summary, k.who || "") : null,
+          medBusy: false,
+          medErr: "",
           alert: k.alert !== false,
           value: k.value != null ? String(k.value.toFixed(2)).replace(".", ",") : "",
           repeat: r.freq === "mensal" ? "mensal" : r.freq === "anual" ? "anual" : "nao",
@@ -1625,6 +1661,8 @@ export const ModelsMixin = (Base) =>
           }
           // 1.193.0: os anexos escolhidos vão para o item novo (o primeiro horário; os outros veem os mesmos)
           if ((f.anexosNovos || []).length && this._anexarNovos) this._anexarNovos(f, ev);
+          // 1.204.0: guarda as Informações médicas buscadas no cadastro (e o perfil escolhido para quem toma)
+          if (f.kind === "remedio" && this._saveMedInfoFromForm) await this._saveMedInfoFromForm(f);
           // 1.187.0: o Adicionar e abrir outro: o mesmo tipo, no mesmo calendário
           if (outro) {
             this._abrirOutro(() => {
@@ -1638,12 +1676,14 @@ export const ModelsMixin = (Base) =>
         } else if (f.cal !== f.origCal) {
           await this.api.createEvent(f.cal, ev);
           if (this._moverAnexos) await this._moverAnexos(f, ev); // 1.193.0: os anexos vão junto, antes de o de antes sair
+          if (f.kind === "remedio" && this._saveMedInfoFromForm) await this._saveMedInfoFromForm(f);
           // a revisão: criado no novo e o antigo não saiu: fecha (o Salvar de novo criaria outro) e diz
           const apagou = await this.api.deleteEvent(f.origCal, f.uid).then(() => true, () => false);
           this._store.refresh(f.origCal);
           this._done(apagou ? `${label} movid${o} ${emCal(this, cal, 24, "para")}` : `${label} copiad${o} ${emCal(this, cal, 24, "para")} · não consegui apagar o de antes`, f.cal, ev.start);
         } else {
           await this._saveInPlace(f, ev);
+          if (f.kind === "remedio" && this._saveMedInfoFromForm) await this._saveMedInfoFromForm(f);
           this._done(`${label} salv${o}${f.rid && !cal.canUpdate ? " · a série recomeça neste dia" : ""}`, f.cal, ev.start);
         }
       } catch (err) {
@@ -1684,10 +1724,18 @@ export const ModelsMixin = (Base) =>
       const all = this._ix().people || [];
       const isPet = (n) => all.some((p) => p.pet && foldText(p.name) === foldText(n));
       const names = [...new Set([...all.filter((p) => pets || !p.pet).map((p) => p.name), ...(f.who ? [f.who] : [])])];
+      const pickWho = (n) => {
+        const who = f.who === n ? "" : n;
+        if (f.kind === "remedio" && this._personMeta) {
+          const perfil = who ? this._personMeta(who).perfil : "";
+          return this._setForm({ who, perfil });
+        }
+        return this._setForm({ who });
+      };
       return html`<div class="field">
         <span class="flabel">${label}</span>
         <div class="chip-row">
-          ${names.map((n) => html`<button class="pick person ${f.who === n ? "on" : ""}" @click=${() => this._setForm({ who: f.who === n ? "" : n })}><span class="avatar sm">${isPet(n) ? icon("paw-print") : initial(n)}</span><span>${n}</span></button>`)}
+          ${names.map((n) => html`<button class="pick person ${f.who === n ? "on" : ""}" @click=${() => pickWho(n)}><span class="avatar sm">${isPet(n) ? icon("paw-print") : initial(n)}</span><span>${n}</span></button>`)}
         </div>
       </div>`; // 1.154.0 (o dono: "tira essa info de outra pessoa, é desnecessário para o dia a dia"): sem o «Outra pessoa: adicione em Mais › Avisos»
     }
@@ -1808,7 +1856,8 @@ export const ModelsMixin = (Base) =>
           ${this._calField()}
           ${/* 1.117.2 (o dono: "tirar aviso no celular daqui, já está configurado nas configurações"): o aviso de cada remédio
              segue Mais › Avisos; o que estava gravado (sem aviso) continua valendo */ ""}
-          ${notes}`;
+          ${notes}
+          ${this._renderMedInfoForm ? this._renderMedInfoForm(f) : nothing}`;
       } else if (K === "conta") {
         body = html`
           <label class="field"><span class="flabel">Valor</span><span class="money"><span>R$</span><input type="text" inputmode="decimal" data-obrigatorio="value" aria-required="true" aria-invalid=${this._falta === "value" ? "true" : "false"} .value=${f.value} placeholder="0,00" @input=${(e) => this._setForm({ value: e.target.value })} /></span></label>
@@ -1849,7 +1898,8 @@ export const ModelsMixin = (Base) =>
           ${this._dateField(f.freq === "depois" ? (f.mode === "add" ? "Primeira vez" : "Próxima vez") : f.mode === "add" ? "Começa" : "Data", f.date, (v) => this._setForm({ date: v }), "kf-date")}
           ${f.freq === "depois" ? nothing : this._durField("Até quando")}
           ${this._calField()}
-          ${notes}`;
+          ${notes}
+          ${this._renderMedInfoForm ? this._renderMedInfoForm(f) : nothing}`;
       } else {
         const next = f.mode === "edit" ? fromYmd(f.date) : addEvery(fromYmd(f.last || ymd(now)), f.every);
         body = html`
@@ -1869,7 +1919,8 @@ export const ModelsMixin = (Base) =>
           ${this._pointsField()}
           <div class="field"><span class="flabel">Mostrar na tela inicial, antes da data</span><div class="seg seg-grid" role="radiogroup" aria-label="Mostrar na tela inicial" style="grid-template-columns:repeat(5,1fr)">${[1, 3, 7, 15, 30].map((n) => html`<button class=${f.warn === n ? "on" : ""} role="radio" aria-checked=${f.warn === n ? "true" : "false"} @click=${() => this._setForm({ warn: n })}>${icon("bell")}<span>${n === 1 ? "1 dia" : `${n} dias`}</span></button>`)}</div></div>
           ${this._calField()}
-          ${notes}`;
+          ${notes}
+          ${this._renderMedInfoForm ? this._renderMedInfoForm(f) : nothing}`;
       }
       return html`
         ${this._sheetHead(f.mode === "add" ? "Adicionar" : `Editar ${ui.label.toLowerCase()}`)}
@@ -1917,9 +1968,24 @@ export const ModelsMixin = (Base) =>
         const next = { ...(manual[name] || {}) };
         if (pet) next.pet = true;
         else delete next.pet;
+        delete next.perfil;
         const s = this._score && this._score();
         if (pet && s && (s.participants || []).some((x) => foldText(x) === foldText(name))) this._scorePrefs({ participants: s.participants.filter((x) => foldText(x) !== foldText(name)) });
         return this._saveAppPrefs({ people: { ...manual, [name]: next } });
+      };
+      // 1.204.0: o perfil (mulher, homem, criança; cachorro, gato, outro pet), para as Informações médicas
+      const setPerfil = (name, perfil) => {
+        const next = { ...(manual[name] || {}) };
+        if (perfil) next.perfil = perfil;
+        else delete next.perfil;
+        return this._saveAppPrefs({ people: { ...manual, [name]: next } });
+      };
+      const perfilSelect = (p) => {
+        const cur = p.perfil || (manual[p.name] && manual[p.name].perfil) || "";
+        return html`<select class="select sm p-perfil" aria-label="Perfil de ${p.name}" @change=${(e) => setPerfil(p.name, e.target.value)}>
+          <option value="" ?selected=${!cur}>Sem perfil</option>
+          ${perfilOpts(p.pet).map(([k, l]) => html`<option value=${k} ?selected=${cur === k}>${l}</option>`)}
+        </select>`;
       };
       // 1.99.0: the calendar of a person (a new appointment of theirs goes there); not chosen: the one with the name
       const writable = this._writable ? this._writable() : [];
@@ -1991,7 +2057,8 @@ export const ModelsMixin = (Base) =>
                 const own = !p.person && !!manual[p.name];
                 return html`<div class="person-row ${p.pet ? "is-pet" : ""}">
                   <span class="avatar">${p.pet ? icon("paw-print") : initial(p.name)}</span>
-                  <span class="grow"><b>${p.name}</b><small>${sub(p)}</small></span>
+                  <span class="grow"><b>${p.name}</b><small>${sub(p)}${p.perfil && PERFIL_LABEL[p.perfil] ? ` · ${PERFIL_LABEL[p.perfil]}` : ""}</small></span>
+                  ${perfilSelect(p)}
                   ${on && !p.phone && phoned.length ? careSelect(p) : nothing}
                   ${!p.pet && writable.length ? calSelect(p) : nothing}
                   <span class="p-acts">
@@ -2021,11 +2088,12 @@ export const ModelsMixin = (Base) =>
      *  o adicionar la em cima esse aqui some"): a janela Nova pessoa ou pet. Abre pelo + e pelo Adicionar do alto em
      *  Mais › Pessoas e férias (o _addHere) e pelo Adicionar pessoa ou pet do fim, que só aparece com a lista vazia. */
     _openPessoa() {
-      this._openSheet("pessoa", { name: "", pet: false, mode: "add" });
+      this._openSheet("pessoa", { name: "", pet: false, perfil: "", mode: "add" });
     }
 
     _renderPessoaSheet() {
       const f = this._form || {};
+      const opts = perfilOpts(!!f.pet);
       return html`${this._sheetHead("Nova pessoa ou pet")}
         <label class="field">
           <span class="flabel">Nome</span>
@@ -2036,9 +2104,15 @@ export const ModelsMixin = (Base) =>
         <div class="field">
           <span class="flabel">Tipo</span>
           <div class="seg pessoa-tipo" role="group" aria-label="Pessoa ou pet">
-            <button class=${f.pet ? "" : "on"} aria-pressed=${f.pet ? "false" : "true"} @click=${() => this._setForm({ pet: false })}>${icon("user-round")}Pessoa</button>
-            <button class=${f.pet ? "on" : ""} aria-pressed=${f.pet ? "true" : "false"} @click=${() => this._setForm({ pet: true })}>${icon("paw-print")}Pet</button>
+            <button class=${f.pet ? "" : "on"} aria-pressed=${f.pet ? "false" : "true"} @click=${() => this._setForm({ pet: false, perfil: "" })}>${icon("user-round")}Pessoa</button>
+            <button class=${f.pet ? "on" : ""} aria-pressed=${f.pet ? "true" : "false"} @click=${() => this._setForm({ pet: true, perfil: "" })}>${icon("paw-print")}Pet</button>
           </div>
+        </div>
+        <div class="field">
+          <span class="flabel">Perfil${f.perfil && PERFIL_LABEL[f.perfil] ? html`<span class="fl-val">· ${PERFIL_LABEL[f.perfil]}</span>` : nothing}</span>
+          <div class="chip-row">${opts.map(
+            ([k, l, ic]) => html`<button type="button" class="pick ${f.perfil === k ? "on" : ""}" aria-pressed=${f.perfil === k ? "true" : "false"} @click=${() => this._setForm({ perfil: f.perfil === k ? "" : k })}>${icon(ic)}<span>${l}</span></button>`,
+          )}</div>
         </div>
         <div class="sheet-actions">
           <button class="btn outline outro" @click=${() => this._savePessoa(true)}>${icon("plus")}Adicionar e abrir outro</button>
@@ -2059,13 +2133,14 @@ export const ModelsMixin = (Base) =>
         return this._recusar("name");
       }
       const manual = this._app("people", null) || {};
+      const rec = { ...(f.pet ? { pet: true } : {}), ...(f.perfil ? { perfil: f.perfil } : {}) };
       if (outro) {
         // 1.188.0: a janela fica, limpa, com o mesmo tipo (pessoa ou pet)
-        await this._saveAppPrefs({ people: { ...manual, [name]: f.pet ? { pet: true } : {} } });
-        return this._abrirOutro(() => this._openSheet("pessoa", { name: "", pet: !!f.pet, mode: "add" }));
+        await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
+        return this._abrirOutro(() => this._openSheet("pessoa", { name: "", pet: !!f.pet, perfil: "", mode: "add" }));
       }
       await this._closeSheet();
-      await this._saveAppPrefs({ people: { ...manual, [name]: f.pet ? { pet: true } : {} } });
+      await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
       this._showToast(f.pet ? `Pet adicionado: ${name}` : `Pessoa adicionada: ${name}`);
     }
 

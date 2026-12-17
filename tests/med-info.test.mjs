@@ -1,0 +1,406 @@
+// 1.204.0: Informações médicas nos remédios (pela IA, com perfil/dose/horários) e contador vermelho no Agora.
+import "./_lit.mjs";
+import { text, render, click } from "./_lit.mjs";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { medKey, cleanMedCtx, quemToma, medInfoInstructions, cleanMedInfo, cleanSaved, MAX_MED_INFO } from "../cronologia/rootfs/app/lib/medinfo.js";
+import { Store } from "../cronologia/rootfs/app/lib/store.js";
+import { AI } from "../cronologia/rootfs/app/lib/ai.js";
+import { Home } from "../cronologia/rootfs/app/lib/home.js";
+import { AiUsage } from "../cronologia/rootfs/app/lib/usage.js";
+import { agoraAtencao } from "../frontend/src/models.js";
+import { medContextSummary, perfilOpts, medInfoKey, MedInfoMixin, PERFIL_PESSOA, PERFIL_PET } from "../frontend/src/medinfo-ui.js";
+
+const silent = { info() {}, warn() {}, error() {} };
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "cr-medinfo-"));
+
+describe("lib/medinfo", () => {
+  it("gera chave normalizada por nome e quem toma", () => {
+    assert.equal(medKey("Dipirona  500 mg", "Ána"), "dipirona 500 mg|ana");
+    assert.equal(medKey("Ômega 3"), "omega 3|");
+    assert.equal(medInfoKey("Vitamina D", "Beto"), "vitamina d|beto");
+  });
+
+  it("valida o contexto e recusa sem nome", () => {
+    assert.throws(() => cleanMedCtx({}), { code: "invalid_format" });
+    const c = cleanMedCtx({
+      nome: "Fenobarbital 50 mg",
+      quem: "Rex",
+      dose: "1 comprimido",
+      horarios: ["20:00", "08:00", "08:00", "invalido"],
+      frequencia: "Todo dia",
+      perfil: "cachorro",
+      observacoes: "Dar com comida",
+    });
+    assert.deepEqual(c.horarios, ["08:00", "20:00"]);
+    assert.equal(c.perfil, "cachorro");
+    assert.equal(c.pet, true);
+    assert.equal(quemToma(c), "cachorro");
+
+    const p = cleanMedCtx({ nome: "Vitamina D", pet: false });
+    assert.equal(quemToma(p), "uma pessoa (sexo e idade não informados)");
+    const petSem = cleanMedCtx({ nome: "Antipulgas", pet: true });
+    assert.equal(quemToma(petSem), "um animal de estimação (espécie não informada)");
+  });
+
+  it("monta instruções com perfil, dose e horários mas sem o nome da pessoa", () => {
+    const c = cleanMedCtx({
+      nome: "Vitamina D 2000 UI",
+      quem: "Ana Clara",
+      dose: "1 gota",
+      horarios: ["08:00"],
+      frequencia: "Todo dia",
+      perfil: "mulher",
+      observacoes: "Após o café",
+    });
+    const txt = medInfoInstructions(c);
+    assert.match(txt, /Vitamina D 2000 UI/);
+    assert.match(txt, /mulher adulta/);
+    assert.match(txt, /1 gota/);
+    assert.match(txt, /1 vez por dia \(08:00\)/);
+    assert.match(txt, /gravidez/);
+    assert.doesNotMatch(txt, /Ana Clara/);
+
+    const petTxt = medInfoInstructions(cleanMedCtx({ nome: "Antipulgas", quem: "Rex", perfil: "cachorro", horarios: ["08:00", "20:00"] }));
+    assert.match(petTxt, /uso veterinário/);
+    assert.match(petTxt, /2 vezes por dia \(08:00, 20:00\)/);
+    assert.doesNotMatch(petTxt, /Rex/);
+  });
+
+  it("limpa resposta da IA e descarta quando sem resumo ou inválida", () => {
+    assert.equal(cleanMedInfo("nada"), null);
+    assert.equal(cleanMedInfo('{"resumo":""}'), null);
+    const ok = cleanMedInfo(JSON.stringify({
+      resumo: "Ajuda a reduzir febre e dor. CPF 123.456.789-01.",
+      como_tomar: ["Tomar com água", "Tomar com água"],
+      efeitos_colaterais: "Sonolência leve",
+      cuidados: ["Procurar médico se houver alergia"],
+      interacoes: ["Evitar álcool"],
+      confere: false,
+      aviso_dose: "Dose acima do habitual para criança.",
+    }));
+    assert.ok(ok);
+    assert.doesNotMatch(ok.resumo, /123\.456\.789-01/);
+    assert.deepEqual(ok.como_tomar, ["Tomar com água"]);
+    assert.deepEqual(ok.efeitos_colaterais, ["Sonolência leve"]);
+    assert.equal(ok.confere, false);
+    assert.match(ok.aviso_dose, /criança/);
+
+    const wrapped = cleanMedInfo({ info: { resumo: "Suplemento.", confere: true, aviso_dose: "ignorado" } });
+    assert.equal(wrapped.confere, true);
+    assert.equal(wrapped.aviso_dose, "");
+
+    assert.equal(cleanSaved(null), null);
+    const sv = cleanSaved({ ...wrapped, nome: "Vitamina C", quem: "Beto", perfil: "homem", em: "2026-12-16T10:00:00Z" });
+    assert.equal(sv.perfil, "homem");
+    assert.equal(sv.nome, "Vitamina C");
+  });
+});
+
+describe("Store + Home: perfil e med_info", () => {
+  it("salva perfil em people e persiste med_info no disco (com limite e resetAll preservando)", () => {
+    const dir = tmp();
+    const s = new Store(dir, silent);
+    s.setApp({ people: { Ana: { perfil: "mulher" }, Rex: { pet: true, perfil: "cachorro" }, Bob: { perfil: "invalido" } } });
+    assert.equal(s.data.app.people.Ana.perfil, "mulher");
+    assert.equal(s.data.app.people.Rex.perfil, "cachorro");
+    assert.equal(s.data.app.people.Bob.perfil, undefined);
+
+    const k = medKey("Dipirona", "Ana");
+    const saved = s.setMedInfo(k, { resumo: "Analgésico e antitérmico.", como_tomar: ["Com água"], nome: "Dipirona", quem: "Ana", perfil: "mulher" });
+    assert.equal(saved.resumo, "Analgésico e antitérmico.");
+    assert.equal(s.getMedInfo(k).resumo, "Analgésico e antitérmico.");
+    assert.ok(s.allMedInfo()[k]);
+
+    assert.throws(() => s.setMedInfo("sem-pipe", saved), { code: "invalid_format" });
+    assert.throws(() => s.setMedInfo(k, {}), { code: "invalid_format" });
+
+    s.flush({ version: false });
+    const s2 = new Store(dir, silent);
+    assert.equal(s2.getMedInfo(k).resumo, "Analgésico e antitérmico.");
+    assert.equal(s2.data.app.people.Rex.perfil, "cachorro");
+
+    // resetAll mantém med_info e perfil
+    s2.resetAll();
+    assert.equal(s2.getMedInfo(k).resumo, "Analgésico e antitérmico.");
+    assert.equal(s2.deleteMedInfo(k), true);
+    assert.equal(s2.deleteMedInfo(k), false);
+    assert.equal(s2.getMedInfo(k), null);
+
+    // limite MAX_MED_INFO remove os mais antigos
+    for (let i = 0; i < MAX_MED_INFO + 3; i++) {
+      s2.setMedInfo(`med${i}|ana`, { resumo: `Info ${i}`, em: new Date(Date.UTC(2026, 0, 1) + i * 60000).toISOString() });
+    }
+    assert.equal(Object.keys(s2.allMedInfo()).length, MAX_MED_INFO);
+    assert.equal(s2.getMedInfo("med0|ana"), null);
+    assert.ok(s2.getMedInfo(`med${MAX_MED_INFO + 2}|ana`));
+
+    // Home.perfilOf e peopleInfo expõem perfil
+    const h = new Home({ ha: { ready: false, send: async () => [] }, store: s2, log: silent });
+    assert.equal(h.perfilOf("rex"), "cachorro");
+    assert.equal(h.perfilOf("ninguem"), "");
+    const list = h.peopleInfo([]);
+    assert.equal(list.find((p) => p.name === "Rex").perfil, "cachorro");
+    assert.equal(list.find((p) => p.name === "Ana").perfil, "mulher");
+  });
+});
+
+describe("AI.medInfo", () => {
+  it("chama a IA configurada, devolve dados limpos e registra uso como sugestao", async () => {
+    const dir = tmp();
+    const usage = new AiUsage({ dir, sensor: "sensor.x", label: "CronologIA", rest: "", token: "", log: silent, enabled: () => false });
+    let capturedPrompt = "";
+    const ha = {
+      ready: true,
+      async send(msg) {
+        if (msg.type === "get_states") return [{ entity_id: "ai_task.teste", state: "idle", attributes: { friendly_name: "IA Teste", supported_features: 1 } }];
+        if (msg.type === "ai_task/preferences/get") return { gen_data_entity_id: "ai_task.teste" };
+        if (msg.type === "call_service") {
+          capturedPrompt = msg.service_data.instructions;
+          return { response: { data: JSON.stringify({ resumo: "Controla convulsões.", como_tomar: ["No mesmo horário"], efeitos_colaterais: ["Sonolência"], cuidados: ["Não parar de repente"], interacoes: ["Álcool"], confere: true, aviso_dose: "" }) } };
+        }
+        return {};
+      },
+    };
+    const ai = new AI({ ha, log: silent, mediaDir: dir, usage });
+    const res = await ai.medInfo({ nome: "Fenobarbital", quem: "Rex", perfil: "cachorro", dose: "1 comprimido", horarios: ["08:00", "20:00"] });
+    assert.equal(res.provider, "IA Teste");
+    assert.equal(res.info.resumo, "Controla convulsões.");
+    assert.match(capturedPrompt, /cachorro/);
+    assert.doesNotMatch(capturedPrompt, /Rex/);
+    assert.equal(usage.summary().hoje.chamadas, 1);
+    assert.equal(usage.summary().semana.tipos.sugestao, 1);
+  });
+
+  it("falha com formato quando a IA devolve vazio ou sem conexão", async () => {
+    const dir = tmp();
+    const offline = new AI({ ha: { ready: false }, log: silent, mediaDir: dir });
+    await assert.rejects(() => offline.medInfo({ nome: "Dipirona" }), { code: "no_ai" });
+
+    const ha = {
+      ready: true,
+      async send(msg) {
+        if (msg.type === "get_states") return [{ entity_id: "ai_task.teste", state: "idle", attributes: { friendly_name: "IA Teste", supported_features: 1 } }];
+        if (msg.type === "ai_task/preferences/get") return {};
+        return { response: { data: '{"resumo":""}' } };
+      },
+    };
+    const ai = new AI({ ha, log: silent, mediaDir: dir });
+    await assert.rejects(() => ai.medInfo({ nome: "Desconhecido" }), { code: "formato" });
+  });
+});
+
+describe("agoraAtencao (contador vermelho no Agora)", () => {
+  const now = new Date(2026, 11, 16, 15, 0); // 2026-12-16 15:00 (tarde)
+
+  it("soma remédios atrasados, contas vencidas/hoje/planejadas para hoje, rotinas atrasadas e manutenções vencidas", () => {
+    const n = agoraAtencao({
+      now,
+      meds: [
+        { state: "atrasado", taken: null }, // +1
+        { state: "agora", taken: null },
+        { state: "tomado", taken: { at: "2026-12-16T08:00:00Z" } },
+      ],
+      bills: [
+        { paid: false, overdue: true, due: "2026-12-10" }, // +1
+        { paid: false, overdue: false, due: "2026-12-16" }, // +1 (vence hoje)
+        { paid: false, overdue: false, due: "2026-12-20", plan: "2026-12-16" }, // +1 (pagar hoje)
+        { paid: false, overdue: false, due: "2026-12-20" }, // futura: não conta
+        { paid: true, overdue: false, due: "2026-12-16" }, // paga: não conta
+      ],
+      routines: [
+        { done: null, yesterday: true }, // +1
+        { done: null, period: "manha" }, // +1 (manhã já passou às 15h)
+        { done: null, period: "tarde" }, // ainda na hora: não conta
+        { done: { at: "2026-12-16T10:00:00Z" }, yesterday: true }, // feita: não conta
+      ],
+      maint: [
+        { state: "vencida" }, // +1
+        { state: "proxima" },
+      ],
+    });
+    assert.equal(n, 7);
+  });
+
+  it("nas férias ignora rotinas e manutenções mas mantém remédios e contas", () => {
+    const n = agoraAtencao({
+      now,
+      away: true,
+      meds: [{ state: "atrasado" }],
+      bills: [{ paid: false, overdue: true, due: "2026-12-15" }],
+      routines: [{ done: null, yesterday: true }],
+      maint: [{ state: "vencida" }],
+    });
+    assert.equal(n, 2);
+  });
+
+  it("retorna 0 quando nada precisa de atenção", () => {
+    assert.equal(agoraAtencao({ now }), 0);
+  });
+});
+
+describe("frontend/src/medinfo-ui", () => {
+  it("monta resumo do contexto e opções de perfil", () => {
+    assert.equal(perfilOpts(false), PERFIL_PESSOA);
+    assert.equal(perfilOpts(true), PERFIL_PET);
+    assert.equal(
+      medContextSummary({ perfil: "cachorro", pet: true, dose: "1 comprimido", horarios: ["08:00", "20:00"] }),
+      "Para cachorro · 1 comprimido · 2x por dia (08:00, 20:00)",
+    );
+    assert.equal(medContextSummary({ pet: true, frequencia: "Todo dia" }), "Para pet · Todo dia");
+  });
+
+  it("executa busca, salvamento, remoção, erros e renderização completa no MedInfoMixin", async () => {
+    const calls = [];
+    let failFetch = false;
+    let failSave = false;
+    let failDelete = false;
+    const INFO_WARN = {
+      resumo: "Controla convulsões.",
+      como_tomar: ["No mesmo horário"],
+      efeitos_colaterais: ["Sonolência"],
+      cuidados: ["Não suspender de repente"],
+      interacoes: ["Álcool"],
+      confere: false,
+      aviso_dose: "Confira a dose com o veterinário.",
+      em: "2026-12-16T10:00:00Z",
+    };
+    class Base {
+      constructor() {
+        this._medInfo = {};
+        this._medBusy = false;
+        this._medErr = "";
+        this._now = Date.parse("2026-12-16T12:00:00Z");
+        this._sheet = "form";
+        this._aiFlag = true;
+        this._people = [{ name: "Ana", pet: false, perfil: null }, { name: "Rex", pet: true, perfil: "cachorro" }];
+        this._manual = {};
+        this._form = { kind: "remedio", mode: "add", title: "Dipirona", who: "Ana", dose: "1 cp", times: ["08:00", "20:00"], freq: "diario", perfil: "mulher", notes: "", medInfo: null };
+        this.api = {
+          async medInfoFetch(p) {
+            calls.push(["fetch", p]);
+            if (failFetch) throw new Error("sem rede");
+            return { key: medInfoKey(p.nome, p.quem), info: { ...INFO_WARN, perfil: p.perfil || "" } };
+          },
+          async medInfoSave(p) {
+            calls.push(["save", p]);
+            if (failSave) throw new Error("erro salvar");
+            return { key: medInfoKey(p.nome, p.quem), info: p.info };
+          },
+          async medInfoDelete(p) {
+            calls.push(["delete", p]);
+            if (failDelete) throw new Error("erro apagar");
+            return { ok: true };
+          },
+        };
+      }
+      _ix() { return { people: this._people, catalog: [{ kind: "remedio", summary: "Dipirona", who: "Ana", time: "08:00" }, { kind: "remedio", summary: "Dipirona", who: "Ana", time: "20:00" }] }; }
+      _app(k) { return k === "people" ? this._manual : {}; }
+      _aiOn() { return this._aiFlag; }
+      _setForm(ch) { this._form = { ...this._form, ...ch }; }
+      async _saveAppPrefs(ch) {
+        calls.push(["prefs", ch]);
+        if (ch.people) this._manual = ch.people;
+      }
+      _showToast(m) { calls.push(["toast", m]); }
+      _haptic() {}
+      _recusar(c) { calls.push(["recusar", c]); }
+      requestUpdate() {}
+    }
+    const M = MedInfoMixin(Base);
+    const app = new M();
+
+    // _personMeta e _savePersonPerfil (sem who, igual, limpar, mudar)
+    assert.deepEqual(app._personMeta(""), { pet: false, perfil: "" });
+    assert.deepEqual(app._personMeta("Rex"), { pet: true, perfil: "cachorro" });
+    await app._savePersonPerfil("", "mulher");
+    await app._savePersonPerfil("Ana", "");
+    await app._savePersonPerfil("Ana", "mulher");
+    await app._savePersonPerfil("Ana", "mulher"); // igual: não grava de novo
+    await app._savePersonPerfil("Ana", ""); // limpa perfil
+
+    // formulário: sem nome recusa; intervalo; busca ok; erro; salvar falha silenciosamente
+    app._form.title = "  ";
+    assert.match(text(app._renderMedInfoForm(app._form)), /Escreva o nome do remédio/);
+    await app._fetchMedInfoForForm();
+    assert.ok(calls.some(([k, v]) => k === "recusar" && v === "title"));
+
+    app._form = { ...app._form, title: "Dipirona", freq: "intervalo", interval: 3, perfil: "" };
+    const vFormEmpty = app._renderMedInfoForm(app._form);
+    click(vFormEmpty, "Mulher");
+    assert.equal(app._form.perfil, "mulher");
+    click(app._renderMedInfoForm(app._form), "Mulher");
+    assert.equal(app._form.perfil, "");
+    app._form.perfil = "mulher";
+    await click(app._renderMedInfoForm(app._form), "Buscar com a IA");
+    assert.equal(app._form.medInfo.resumo, "Controla convulsões.");
+
+    // renderização com resultado (alerta confere=false, Atualizar e Apagar)
+    const vFormRes = app._renderMedInfoForm(app._form);
+    assert.match(text(vFormRes), /Confira a dose com o veterinário/);
+    assert.match(text(vFormRes), /Como tomar/);
+    assert.match(text(vFormRes), /Efeitos colaterais/);
+    assert.match(text(vFormRes), /Cuidados/);
+    assert.match(text(vFormRes), /Não misturar com/);
+    await app._saveMedInfoFromForm(app._form);
+    assert.ok(calls.some(([k]) => k === "save"));
+    assert.equal(app._medInfoOf("Dipirona", "Ana").resumo, "Controla convulsões.");
+
+    // modo edit: busca já salva no _medInfo; apagar no form chama delete
+    app._form.mode = "edit";
+    await click(app._renderMedInfoForm(app._form), "Atualizar com a IA");
+    click(app._renderMedInfoForm(app._form), "Apagar informações médicas");
+    assert.equal(app._form.medInfo, null);
+
+    // _saveMedInfoFromForm: não-remedio ignorado; erro no save não quebra
+    await app._saveMedInfoFromForm({ kind: "rotina" });
+    failSave = true;
+    await app._saveMedInfoFromForm({ kind: "remedio", title: "Dipirona", who: "Ana", perfil: "mulher", medInfo: INFO_WARN });
+    failSave = false;
+
+    // erro no fetch do form e no delete
+    failFetch = true;
+    await app._fetchMedInfoForForm();
+    assert.equal(app._form.medErr, "sem rede");
+    assert.match(text(app._renderMedInfoForm(app._form)), /sem rede/);
+    failDelete = true;
+    await app._deleteMedInfo("Dipirona", "Ana");
+    assert.ok(calls.some(([k, m]) => k === "toast" && /Não consegui apagar/.test(m)));
+    failDelete = false;
+    failFetch = false;
+
+    // ficha do evento: sem info -> escolhe perfil e busca; com info -> exibe, atualiza, apaga; pet usa "Como dar" / "veterinário"
+    app._medInfo = {};
+    app._form = { ev: null };
+    const evPet = { summary: "Fenobarbital", kind: { kind: "remedio", who: "Rex", dose: "1 cp", notes: "com comida" }, rrule: "FREQ=DAILY", start: new Date(2026, 11, 16, 8, 0), allDay: false };
+    assert.deepEqual(app._medHorariosDe(evPet), ["08:00"]);
+    const vEvEmpty = app._renderMedInfoSection(evPet);
+    assert.match(text(vEvEmpty), /Para cachorro/);
+    await click(vEvEmpty, "Buscar com a IA");
+    assert.equal(app._medInfoOf("Fenobarbital", "Rex").resumo, "Controla convulsões.");
+    const vEvFull = app._renderMedInfoSection(evPet);
+    assert.match(text(vEvFull), /Como dar/);
+    assert.match(text(vEvFull), /veterinário/);
+    await click(vEvFull, "Atualizar com a IA");
+    await click(app._renderMedInfoSection(evPet), "Apagar informações médicas");
+    assert.equal(app._medInfoOf("Fenobarbital", "Rex"), null);
+
+    // ficha sem perfil salvo -> exibe chips de perfil e trata erro no fetch
+    const evAnon = { summary: "Vitamina", kind: { kind: "remedio", who: "", dose: "" }, start: new Date(2026, 11, 16, 8, 0), allDay: true };
+    click(app._renderMedInfoSection(evAnon), "Cachorro");
+    assert.equal(app._form.medPerfil, "cachorro");
+    failFetch = true;
+    await app._fetchMedInfoForEvent(evAnon);
+    assert.equal(app._medErr, "sem rede");
+    assert.match(text(app._renderMedInfoSection(evAnon)), /sem rede/);
+    failFetch = false;
+
+    // IA desligada sem info salva -> não renderiza
+    app._aiFlag = false;
+    assert.equal(render(app._renderMedInfoSection(evAnon)).html, "");
+    assert.equal(render(app._renderMedInfoForm({ kind: "remedio", title: "X", medInfo: null })).html, "");
+  });
+});

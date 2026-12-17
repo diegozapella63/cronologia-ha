@@ -254,6 +254,13 @@ export class Home {
     return !!(key && people[key].pet);
   }
 
+  /** 1.204.0: o perfil guardado para a pessoa ou o pet (mulher, homem, criança, cachorro, gato, outro). */
+  perfilOf(name) {
+    const people = this.store.data.app.people || {};
+    const key = Object.keys(people).find((n) => foldText(n) === foldText(name));
+    return (key && people[key].perfil) || "";
+  }
+
   /** The phones of a person: the mobile apps among the device trackers of their person in Home Assistant. */
   ownPhones(name) {
     if (!name) return [];
@@ -289,7 +296,7 @@ export class Home {
     for (const n of Object.keys(this.store.data.app.people || {})) if (!all.has(foldText(n))) all.set(foldText(n), { name: n, person: null });
     for (const n of names) if (n && !all.has(foldText(n))) all.set(foldText(n), { name: n, person: null });
     return [...all.values()]
-      .map((p) => ({ ...p, pet: !p.person && this.isPet(p.name), phone: this.ownPhones(p.name).length > 0, care: this.careOf(p.name) || null, reach: this.phonesOf(p.name).length > 0 }))
+      .map((p) => ({ ...p, pet: !p.person && this.isPet(p.name), perfil: this.perfilOf(p.name) || null, phone: this.ownPhones(p.name).length > 0, care: this.careOf(p.name) || null, reach: this.phonesOf(p.name).length > 0 }))
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }
 

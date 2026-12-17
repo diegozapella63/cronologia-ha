@@ -17,6 +17,7 @@ import { acceptUpgrade } from "./lib/ws.js";
 import { HAClient } from "./lib/ha.js";
 import { Store } from "./lib/store.js";
 import { AI, comLembrancas } from "./lib/ai.js";
+import { medKey, cleanMedCtx } from "./lib/medinfo.js";
 import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
@@ -591,6 +592,7 @@ class Session {
           atalho: ingressUrl(),
           ai: aiStatus,
           prefs: store.prefs,
+          med_info: store.allMedInfo(),
           states: Object.fromEntries(calStates),
           entities: reg.entities,
           devices: reg.devices,
@@ -821,6 +823,46 @@ class Session {
 
       case "cronologia/ai/usage":
         return this.result(id, usage.summary());
+
+      // 1.204.0: Informações médicas dos remédios (pela IA, guardadas por nome e quem toma)
+      case "cronologia/med_info/list":
+        return this.result(id, { items: store.allMedInfo() });
+
+      case "cronologia/med_info/fetch": {
+        if (store.data.app.ai_off) return this.error(id, "ai_off", "A IA está desligada em Mais › Configurações › Integrações");
+        const quem = typeof msg.quem === "string" ? msg.quem.trim() : "";
+        const people = store.data.app.people || {};
+        const pk = quem ? Object.keys(people).find((n) => foldText(n) === foldText(quem)) : null;
+        const pInfo = pk ? people[pk] : null;
+        const ctx = cleanMedCtx({
+          nome: msg.nome,
+          quem,
+          dose: msg.dose,
+          horarios: msg.horarios,
+          frequencia: msg.frequencia,
+          perfil: msg.perfil || (pInfo && pInfo.perfil) || "",
+          pet: msg.pet !== undefined ? !!msg.pet : !!(pInfo && pInfo.pet),
+          observacoes: msg.observacoes,
+        });
+        const got = await ai.medInfo(ctx);
+        const key = medKey(ctx.nome, ctx.quem);
+        const saved = { ...got.info, nome: ctx.nome, quem: ctx.quem, perfil: ctx.perfil, em: new Date().toISOString() };
+        if (msg.salvar !== false) store.setMedInfo(key, saved);
+        return this.result(id, { key, info: saved, provider: got.provider });
+      }
+
+      case "cronologia/med_info/save": {
+        const nome = typeof msg.nome === "string" ? msg.nome.trim() : "";
+        const quem = typeof msg.quem === "string" ? msg.quem.trim() : "";
+        const key = typeof msg.key === "string" && msg.key ? msg.key : medKey(nome, quem);
+        const saved = store.setMedInfo(key, { ...(msg.info || {}), nome: nome || (msg.info && msg.info.nome) || "", quem: quem || (msg.info && msg.info.quem) || "", em: new Date().toISOString() });
+        return this.result(id, { key, info: saved });
+      }
+
+      case "cronologia/med_info/delete": {
+        const key = typeof msg.key === "string" && msg.key ? msg.key : medKey(msg.nome || "", msg.quem || "");
+        return this.result(id, { ok: store.deleteMedInfo(key), key });
+      }
 
       case "cronologia/voos/estado":
         return this.result(id, voos.estado());

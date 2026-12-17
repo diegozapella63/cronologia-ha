@@ -1264,7 +1264,7 @@ describe("Mais › Avisos", () => {
     // 1.162.0: o aviso em Configurações › Opções (parte "aviso"); as pessoas em Mais › Família
     const v = a._renderAlertsPanel("aviso");
     assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Quem cuida Ana Bia Testar no meu celular");
-    assert.equal(text(a._renderAlertsPanel()), "Pessoas e pets A Ana Pessoa do Home Assistant Sem calendário Calendário: Casa Calendário: Saúde D Davi Pessoa do Home Assistant, sem celular No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Rex Pet No celular de quem cuida No celular de Ana No celular de Bia B Bia Pessoa do Home Assistant Sem calendário Calendário: Casa Calendário: Saúde T Tio Só no CronologIA No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher.");
+    assert.equal(text(a._renderAlertsPanel()), "Pessoas e pets A Ana Pessoa do Home Assistant Sem perfil Mulher Homem Criança Sem calendário Calendário: Casa Calendário: Saúde D Davi Pessoa do Home Assistant, sem celular Sem perfil Mulher Homem Criança No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Rex Pet Sem perfil Cachorro Gato Outro pet No celular de quem cuida No celular de Ana No celular de Bia B Bia Pessoa do Home Assistant Sem perfil Mulher Homem Criança Sem calendário Calendário: Casa Calendário: Saúde T Tio Só no CronologIA Sem perfil Mulher Homem Criança No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher.");
     fire(v, "Avisar no celular", "change", { target: { checked: false } });
     click(v, "15 min depois");
     click(v, "Ana");
@@ -1280,7 +1280,7 @@ describe("Mais › Avisos", () => {
     const none = new App({ home: { people: [DAVI] }, me: "Davi", cals: [] });
     assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Testar no meu celular Nenhum celular ligado a você no Home Assistant\.$/);
     const t = text(none._renderAlertsPanel());
-    assert.match(t, /^Pessoas e pets D Davi Pessoa do Home Assistant, sem celular Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\.$/);
+    assert.match(t, /^Pessoas e pets D Davi Pessoa do Home Assistant, sem celular Sem perfil Mulher Homem Criança Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\.$/);
     assert.match(render(none._renderAlertsPanel("aviso")).html, /aviso-test" disabled [\s\S]*class="field-hint test-why"[\s\S]*Nenhum celular ligado a você no Home Assistant\./);
     assert.match(render(Object.assign(new App(), { _me: undefined, _writable: undefined, _score: undefined })._renderAlertsPanel("aviso")).html, /aviso-test" disabled /);
     assert.match(text(new App({ home: { people: undefined } })._renderAlertsPanel()), /As pessoas do Home Assistant aparecem aqui\./);
@@ -1300,7 +1300,7 @@ describe("Mais › Avisos", () => {
     assert.match(render(a._renderAlertsPanel()).html, /aria-label="Calendário de Davi"[^>]*>\s*<option value="" selected>/);
     // who was chosen has no phone anymore: still said, to change
     const gone = house({ home: { people: [ANA, { ...REX, care: "Tio" }] } });
-    assert.match(text(gone._renderAlertsPanel()), /Rex Pet No celular de quem cuida No celular de Ana Tio \(sem celular\)/);
+    assert.match(text(gone._renderAlertsPanel()), /Rex Pet Sem perfil Cachorro Gato Outro pet No celular de quem cuida No celular de Ana Tio \(sem celular\)/);
   });
 
   it("the test of each person and of my phone; a pet leaves the placar; one of the app can be taken off", async () => {
@@ -1329,10 +1329,10 @@ describe("Mais › Avisos", () => {
     const vazia = new App({ home: { people: [] } });
     assert.match(text(vazia._renderAlertsPanel()), /As pessoas do Home Assistant aparecem aqui\. Adicionar pessoa ou pet/);
     click(vazia._renderAlertsPanel(), "Adicionar pessoa ou pet");
-    assert.deepEqual([vazia._sheet, vazia._form], ["pessoa", { name: "", pet: false, mode: "add" }]);
+    assert.deepEqual([vazia._sheet, vazia._form], ["pessoa", { name: "", pet: false, perfil: "", mode: "add" }]);
     a._openPessoa();
     const view = () => a._renderPessoaSheet();
-    assert.equal(text(view()), "Nova pessoa ou pet Nome Tipo Pessoa Pet Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Nova pessoa ou pet Nome Tipo Pessoa Pet Perfil Mulher Homem Criança Adicionar e abrir outro Adicionar");
     assert.match(render(view()).html, /class="ev-title-input grow"[^>]*data-obrigatorio="name" aria-required="true" aria-invalid="false"[^>]*placeholder="Ex\.: Ana"/);
     assert.match(render(view()).html, /<button class="on" aria-pressed="true"[^>]*>.*Pessoa/);
     click(view(), "Adicionar");

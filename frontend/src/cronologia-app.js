@@ -36,6 +36,7 @@ import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
 import { AgoraResumoMixin, agoraResumoStyles } from "./agora-resumo.js"; // 1.182.0: o caderno e o Resumo do Agora
 import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
+import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Informações médicas nos remédios
 import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles, TEMPO_IC } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
 import { aboutPage, aboutStyles } from "./about.js";
@@ -164,7 +165,7 @@ const LABEL_IC = [
   [/recompensas|^Marcar|pontos|^Pontos|placar|ganha|^Quantos pontos/i, "trophy"], [/^Se .* vencer/, "crown"], [/^Resultado|^Lembrete|^Avisar|^Aviso/, "bell"],
   [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Notas|^Observações|^O que foi feito/, "notebook-pen"],
   [/^Título|^Nome|^O que foi/, "pencil"], [/^Quando/, "calendar-clock"], [/^Horário/, "clock"], [/^Até|^Período/, "calendar-range"], [/^Repet|^A cada/, "repeat"],
-  [/^Dose/, "pill"], [/^Valor/, "wallet"], [/^Categoria/, "layers"], [/^Caminho/, "smartphone"], [/^Mensagem/, "message-square-text"],
+  [/^Dose/, "pill"], [/^Informações médicas/, "stethoscope"], [/^Perfil/, "user-round"], [/^Valor/, "wallet"], [/^Categoria/, "layers"], [/^Caminho/, "smartphone"], [/^Mensagem/, "message-square-text"],
   [/^Cômodo/, "door-open"], [/^Equipamento|^Bem/, "package"], [/^Calendários/, "layers"], [/^Opções$/, "sliders-horizontal"],
 ];
 const labelIc = (t) => (LABEL_IC.find(([re]) => re.test(t)) || [0, "circle-check"])[1];
@@ -229,7 +230,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))) {
+class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))) {
   static properties = {
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
     _sair: { state: true }, // 1.131.0: «Salvar as mudanças?»
@@ -264,7 +265,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     _home: { state: true },
   };
 
-  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), agoraResumoStyles, anexosStyles];
+  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), agoraResumoStyles, anexosStyles, unsafeCSS(medInfoStyles)];
 
   constructor() {
     super();
@@ -304,6 +305,9 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
     this._entities = {};
     this._devices = {};
     this._prefs = { calendars: {}, app: {} };
+    this._medInfo = {};
+    this._medBusy = false;
+    this._medErr = "";
     this._ai = { ready: false, images: false, entities: [] };
     this._aiAt = 0;
     this._user = { name: "" };
@@ -847,6 +851,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       this._entities = res.entities || {};
       this._devices = res.devices || {};
       this._prefs = res.prefs || { calendars: {}, app: {} };
+      this._medInfo = res.med_info || {};
       this._ready = true;
       this._bootError = null;
       this._syncStore();
@@ -1611,6 +1616,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
       this._abrirTarefa(e.todo.key);
       return;
     }
+    this._medErr = "";
     this._openSheet("event", { ev: e });
   }
 
@@ -2666,10 +2672,11 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
 
   _renderNav(view) {
     const on = (name) => view.name === name;
-    const tab = (name, path, label, ic) => html`<button class="tab ${on(name) ? "on" : ""}" @click=${() => this._goTab(path)} aria-label=${label}>${icon(ic)}<span>${label}</span></button>`;
+    const badge = this._agoraAtencao();
+    const tab = (name, path, label, ic, n = 0) => html`<button class="tab ${on(name) ? "on" : ""}" @click=${() => this._goTab(path)} aria-label=${n ? `${label}: ${n} ${n === 1 ? "item precisa" : "itens precisam"} de atenção` : label}>${icon(ic)}<span>${label}</span>${n ? html`<span class="badge">${n > 99 ? "99+" : n}</span>` : nothing}</button>`;
     return html`<nav>
       <div class="tabs">
-        ${tab("now", "", "Agora", "clock-3")} ${tab("calendar", "/calendario", "Calendário", "calendar-days")}
+        ${tab("now", "", "Agora", "clock-3", badge)} ${tab("calendar", "/calendario", "Calendário", "calendar-days")}
         <button class="tab fab" @click=${() => this._addHere(view)} aria-label=${this._addRotulo(view)} title=${this._addNome(view)}>
           <span class="pill">${icon("plus")}</span>
         </button>
@@ -2716,14 +2723,16 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
 
   _renderSide(view) {
     const on = (name) => view.name === name;
+    const badge = this._agoraAtencao();
     // 1.137.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
-    const item = (name, path, label, ic) => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${on(name) ? "page" : "false"} @click=${() => this._goTab(path)}>${icon(ic)}<span>${label}</span></button>`;
+    // 1.204.0 (o dono: "mostrar no agora ao lado dele direito igual dom resolvia a quantidade em vermelho indicando quantos itens precisam de atenação"): .side-badge no Agora
+    const item = (name, path, label, ic, n = 0) => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${on(name) ? "page" : "false"} @click=${() => this._goTab(path)}>${icon(ic)}<span>${label}</span>${n ? html`<span class="side-badge" aria-label="${n} ${n === 1 ? "item precisa" : "itens precisam"} de atenção">${n > 99 ? "99+" : n}</span>` : nothing}</button>`;
     // 1.159.0 (o dono: "essa parte aqui de baixo do cronologia pode tirar fora"): embaixo do mês, nada (até a 1.158.0, os
     // Remédios; antes, os Calendários)
     return html`<aside class="side" aria-label="Navegação">
       ${this._marca("side-brand")}
       <div class="side-nav">
-        ${item("now", "", "Agora", "clock-3")}
+        ${item("now", "", "Agora", "clock-3", badge)}
         ${item("calendar", "/calendario", "Calendário", "calendar-days")}
         ${this._scoreOn() ? item("routines", "/rotinas", "Rotinas", "repeat") : nothing}
         ${item(...this._fourthTab())}
@@ -4746,6 +4755,7 @@ class CronologiaApp extends AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(
             : nothing}
         </div>
       </div>
+      ${e.kind && e.kind.kind === "remedio" ? this._renderMedInfoSection(e) : nothing}
       <div class="ev-acts">${e.kind ? this._renderKindFacts(e, "acoes") : !e.todo && !e.gerencia ? this._renderEventDone(e) : nothing}</div>
       ${cal && !cal.canUpdate && !cal.canDelete ? html`<p class="sheet-note">${icon("lock")} Só leitura: este calendário não deixa editar pelo Home Assistant.</p>` : nothing}
       <div class="sheet-actions">
