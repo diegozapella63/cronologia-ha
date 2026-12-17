@@ -2761,21 +2761,6 @@ export const calStyles = css`
     font-weight: 600;
     font-size: 11px;
   }
-  .aw-voos-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .aw-voos-ref {
-    align-self: flex-start;
-    padding: 6px 10px;
-    font-size: 12px;
-  }
-  .aw-voos-auto {
-    font-size: 12px;
-    color: var(--rv-muted);
-  }
   .voo-ic {
     width: 34px;
     height: 34px;

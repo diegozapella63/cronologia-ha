@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.206.1
+
+- **Agora › Férias (voos)**: removido o botão **Atualizar voos** do banner de férias, já que os voos são atualizados automaticamente durante a viagem.
+
 ## 1.206.0
 
 - **Gráficos › Cotas das integrações**: novo cartão mostrando o uso mensal de **Voos (AirLabs)** no padrão de barras do CorrerIA (só aparece quando a chave da AirLabs está configurada; ajustável em **Ordem dos cartões**).

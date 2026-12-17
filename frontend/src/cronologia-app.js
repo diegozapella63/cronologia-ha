@@ -1136,9 +1136,6 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
           </div>
         </div>`;
       })}
-      ${st.tem_chave
-        ? html`<div class="aw-voos-foot"><button type="button" class="text-btn aw-voos-ref" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos()}>${icon("rotate-ccw")}${this._voosBusy ? "Atualizando…" : "Atualizar voos"}</button><span class="aw-voos-auto">Atualiza sozinho a cada 15 min na viagem</span></div>`
-        : nothing}
     </div>`;
   }
 
