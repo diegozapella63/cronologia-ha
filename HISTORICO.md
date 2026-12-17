@@ -461,3 +461,5 @@ Também na 1.202.1 (o dono, com o print do Horário: "campos de hora ali estão 
 1.206.1 (o dono: "se atualiza automático pode tirar então esse atualizar voos"): removido o botão **Atualizar voos** e `.aw-voos-foot` do banner de férias (`_renderVoosBanner` em `cronologia-app.js`).
 
 1.206.2 (o dono: "que tal repetir mais umas 5x que ele está salvo no home assistant? informação inútil né?"): limpos os três textos repetidos de "salva no Home Assistant" no card **Voos (AirLabs)** (`_renderAirLabsPanel` em `cronologia-app.js`).
+
+1.206.3 (o dono: "deixa o novo voo disponível só aqui, quando clico em voo ele abre o outro adicionar, ficou feio"): **Voo** saiu de `KIND_UI` e `NOVOS` e agora alterna na própria janela `_renderPessoaSheet` (`aba: "pessoa" | "voo"`, só quando aberto pelo `+ Adicionar` de **Pessoas e férias**); corrigido também o ícone duplicado em `Chave da AirLabs` (`LBL_IC` com `[/^Chave/, "key"]` e `[/^O que adicionar/, "layout-grid"]`).

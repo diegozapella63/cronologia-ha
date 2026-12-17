@@ -221,43 +221,19 @@ export const MedInfoMixin = (Base) =>
       `;
     }
 
-    /** Seção retraível Informações médicas na ficha do remédio, logo abaixo de Detalhes. */
+    /** Seção retraível Informações médicas na ficha do remédio, logo abaixo de Detalhes (somente leitura). */
     _renderMedInfoSection(e) {
       const k = e.kind || {};
       const who = k.who || "";
       const info = this._medInfoOf(e.summary, who);
-      const aiOn = this._aiOn && this._aiOn();
-      if (!info && !aiOn) return nothing;
+      if (!info) return nothing;
       const meta = this._personMeta(who);
-      const perfil = (this._form && this._form.medPerfil) || (info && info.perfil) || meta.perfil || "";
+      const perfil = (info && info.perfil) || meta.perfil || "";
       const pet = perfil ? PERFIS_PET.includes(perfil) : meta.pet;
-      const horarios = this._medHorariosDe(e);
-      const busy = !!this._medBusy;
-      const ctx = medContextSummary({ perfil, pet, dose: k.dose || "", horarios, frequencia: e.rrule ? rruleLabel(e.rrule) : "" });
       return html`<div class="field ev-info med-info">
         <span class="flabel">Informações médicas<span class="fl-val" hidden></span></span>
         <div class="med-info-body">
-          ${info
-            ? this._renderMedInfoBody(info, {
-                pet,
-                busy,
-                onFetch: aiOn ? () => this._fetchMedInfoForEvent(e) : null,
-                onDelete: () => this._deleteMedInfo(e.summary, who),
-              })
-            : html`
-                ${!meta.perfil
-                  ? this._renderPerfilChips(perfil, {
-                      who,
-                      pet,
-                      onPick: (v) => this._setForm({ medPerfil: v }),
-                    })
-                  : nothing}
-                ${ctx ? html`<p class="med-ctx">${ctx}</p>` : nothing}
-                ${this._medErr ? html`<div class="imp-error">${icon("circle-alert")}<span>${this._medErr}</span></div>` : nothing}
-                <button type="button" class="btn outline med-fetch-btn" ?disabled=${busy} @click=${() => this._fetchMedInfoForEvent(e)}>
-                  ${icon(busy ? "loader-circle" : "sparkles", busy ? "spin" : "")}${busy ? "Buscando informações médicas…" : "Buscar com a IA"}
-                </button>
-              `}
+          ${this._renderMedInfoBody(info, { pet })}
         </div>
       </div>`;
     }
@@ -267,21 +243,13 @@ export const MedInfoMixin = (Base) =>
       const aiOn = this._aiOn && this._aiOn();
       if (!aiOn && !f.medInfo) return nothing;
       const meta = this._personMeta(f.who);
-      const perfil = f.perfil || meta.perfil || "";
+      const perfil = meta.perfil || f.perfil || "";
       const pet = perfil ? PERFIS_PET.includes(perfil) : meta.pet;
       const busy = !!f.medBusy;
       const semNome = !(f.title || "").trim();
-      const ctx = medContextSummary({ perfil, pet, dose: (f.dose || "").trim(), horarios: Array.isArray(f.times) ? f.times : [] });
       return html`<div class="field med-info med-info-form">
         <span class="flabel">Informações médicas<span class="fl-val" hidden></span></span>
         <div class="med-info-body">
-          ${aiOn
-            ? this._renderPerfilChips(perfil, {
-                who: f.who || "",
-                pet,
-                onPick: (v) => this._setForm({ perfil: v }),
-              })
-            : nothing}
           ${f.medInfo
             ? this._renderMedInfoBody(f.medInfo, {
                 pet,
@@ -293,12 +261,10 @@ export const MedInfoMixin = (Base) =>
                 },
               })
             : html`
-                ${ctx ? html`<p class="med-ctx">${ctx}</p>` : nothing}
                 ${f.medErr ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.medErr}</span></div>` : nothing}
                 <button type="button" class="btn outline med-fetch-btn" ?disabled=${busy || semNome} @click=${() => this._fetchMedInfoForForm()}>
                   ${icon(busy ? "loader-circle" : "sparkles", busy ? "spin" : "")}${busy ? "Buscando informações médicas…" : "Buscar com a IA"}
                 </button>
-                ${semNome ? html`<p class="med-note">${icon("info")}<span>Escreva o nome do remédio para buscar.</span></p>` : nothing}
               `}
         </div>
       </div>`;

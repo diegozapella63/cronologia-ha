@@ -163,7 +163,7 @@ const LABEL_IC = [
   [/Trechos no Agora/, "notebook-pen"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
   [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local e notas|^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
   [/recompensas|^Marcar|pontos|^Pontos|placar|ganha|^Quantos pontos/i, "trophy"], [/^Se .* vencer/, "crown"], [/^Resultado|^Lembrete|^Avisar|^Aviso/, "bell"],
-  [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Para pesquisar/, "search"], [/^Código do voo/, "plane"], [/^Data do voo/, "calendar-days"], [/^Observação/, "notebook-pen"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Notas|^Observações|^O que foi feito/, "notebook-pen"],
+  [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Para pesquisar/, "search"], [/^Chave/, "key"], [/^O que adicionar/, "layout-grid"], [/^Código do voo/, "plane"], [/^Data do voo/, "calendar-days"], [/^Observação/, "notebook-pen"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Notas|^Observações|^O que foi feito/, "notebook-pen"],
   [/^Título|^Nome|^O que foi/, "pencil"], [/^Quando/, "calendar-clock"], [/^Horário/, "clock"], [/^Até|^Período/, "calendar-range"], [/^Repet|^A cada/, "repeat"],
   [/^Dose/, "pill"], [/^Informações médicas/, "stethoscope"], [/^Perfil/, "user-round"], [/^Valor/, "wallet"], [/^Categoria/, "layers"], [/^Caminho/, "smartphone"], [/^Mensagem/, "message-square-text"],
   [/^Cômodo/, "door-open"], [/^Equipamento|^Bem/, "package"], [/^Calendários/, "layers"], [/^Opções$/, "sliders-horizontal"],
@@ -2544,7 +2544,6 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
    *  false: a type this app doesn't have (or the Tarefa without a list that takes new tasks). */
   _novoAbre(tipo) {
     if (tipo === "evento") this._openForm({});
-    else if (tipo === "voo") this._openVooForm();
     else if (tipo === "tarefa") {
       if (!this._todoLists().length) return false;
       this._openTodoForm();
@@ -4357,9 +4356,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
   }
 
   _openVooForm({ date = null } = {}) {
-    const a = this._away();
-    const d = date ? ymd(date) : (a && a.from) || ymd(new Date(this._now));
-    this._openSheet("form", { mode: "add", kind: "voo", codigo: "", date: d, nota: "", saving: false });
+    this._openPessoa({ fromAvisos: true, aba: "voo", date: date ? ymd(date) : "" });
   }
 
   async _saveVooForm(outro = false) {
@@ -4376,13 +4373,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     this._voosBusy = true;
     try {
       this._voos = await this.api.voosAdicionar({ codigo, data, nota });
-      const codUp = codigo.toUpperCase().replace(/[\s-]+/g, "");
       if (outro) {
-        if (this._janela) this._janelaAdicionou(codUp);
         this._showToast("Voo adicionado.");
-        return this._abrirOutro(() => this._openVooForm({ date: fromYmd(data) }));
+        return this._abrirOutro(() => this._openPessoa({ fromAvisos: true, aba: "voo", date: data }));
       }
-      if (this._janela) return this._janelaFim("salvo", { nome: codUp });
       this._closeSheet();
       this._showToast("Voo adicionado.");
     } catch (e) {
@@ -4392,29 +4386,6 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       this._voosBusy = false;
       this.requestUpdate();
     }
-  }
-
-  _renderVooForm() {
-    const f = this._form || {};
-    const st = this._voos || { tem_chave: false };
-    return html`
-      ${this._sheetHead("Adicionar")}
-      ${this._renderModelChips("voo")}
-      <div class="field">
-        <label class="flabel" for="voo-cod">Código do voo</label>
-        <input id="voo-cod" type="text" maxlength="10" data-obrigatorio="codigo" aria-required="true" aria-invalid=${this._falta === "codigo" ? "true" : "false"} placeholder="Ex.: LA3021" .value=${f.codigo || ""} @input=${(e) => this._setForm({ codigo: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
-      </div>
-      ${datePickField("Data do voo", f.date || ymd(new Date(this._now)), (v) => v && this._setForm({ date: v }), { weekStart: this._app("week_start", 1), bid: "voo-data" })}
-      <div class="field">
-        <label class="flabel" for="voo-nota">Observação</label>
-        <input id="voo-nota" type="text" maxlength="80" placeholder="Opcional (Ida, Volta…)" .value=${f.nota || ""} @input=${(e) => this._setForm({ nota: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
-      </div>
-      ${st.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para avisos automáticos de atraso e portão, cole a chave grátis da AirLabs em Mais › Configurações › Integrações.</span></span>`}
-      <div class="sheet-actions">
-        <button type="button" class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveVooForm(true)}>${icon("plus")}Adicionar e abrir outro</button>
-        <button type="button" class="btn primary" ?disabled=${f.saving} @click=${() => this._saveVooForm()}>${icon("plus")}${f.saving ? "Salvando…" : "Adicionar"}</button>
-      </div>
-    `;
   }
 
   async _adicionarVoo() {
@@ -4518,7 +4489,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
         <div class="airlabs-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
       </div>` : nothing}
       <div class="field">
-        <label class="flabel" for="airlabs-key"><span class="lbl-ic" aria-hidden="true">${icon("key")}</span>Chave da AirLabs${st.tem_chave ? html`<span class="airlabs-badge">Guardada</span>` : nothing}</label>
+        <label class="flabel" for="airlabs-key">Chave da AirLabs${st.tem_chave ? html`<span class="airlabs-badge">Guardada</span>` : nothing}</label>
         <input id="airlabs-key" type="password" autocomplete="off" placeholder=${st.tem_chave ? "••••••••••••••••" : "Cole a chave aqui"} .value=${this._airlabsKey || ""} @input=${(e) => { this._airlabsKey = e.target.value; }} />
       </div>
       <div class="airlabs-acts">
@@ -4805,7 +4776,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
   /** 1.131.0: as janelas com Salvar e o que salva cada uma (o GuardaMixin pergunta antes de fechar sem salvar). */
   _guardaSalvar(sheet) {
     const f = this._form || {};
-    if (sheet === "form") return f.kind === "tarefa" ? "_saveTodoForm" : f.kind === "voo" ? "_saveVooForm" : f.kind ? "_saveKindForm" : "_saveForm";
+    if (sheet === "form") return f.kind === "tarefa" ? "_saveTodoForm" : f.kind ? "_saveKindForm" : "_saveForm";
+    if (sheet === "pessoa" && f.aba === "voo") return "_saveVooForm";
     return { calendar: "_saveCalSheet", prize: "_savePrize", catbulk: "_cselSave", demerit: "_saveDemeritForm", extra: "_saveExtra", pessoa: "_savePessoa" }[sheet] || null;
   }
 
@@ -4902,7 +4874,6 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
 
   _renderFormSheet() {
     const f = this._form;
-    if (f.kind === "voo") return this._renderVooForm();
     if (f.kind) return this._renderKindForm();
     const writable = this._writable();
     const targets = f.mode === "edit" ? (f.rid ? writable.filter((c) => c.id === f.cal) : writable.filter((c) => c.id === f.origCal || (this._cal(f.origCal) && this._cal(f.origCal).canDelete))) : writable;

@@ -27,7 +27,6 @@ export const KIND_UI = {
   conta: { label: "Conta", icon: "receipt", verb: "Paguei", done: "paga" },
   rotina: { label: "Rotina", icon: "spray-can", verb: "Feito", done: "feito" },
   manutencao: { label: "Manutenção", icon: "wrench", verb: "Feito", done: "feita" },
-  voo: { label: "Voo", icon: "plane" },
 };
 
 // 1.114.0: the plural of each type (Alterar 3 rotinas, Apagar 2 manutenções)
@@ -1706,7 +1705,6 @@ export const ModelsMixin = (Base) =>
               if (current === k) return;
               const date = f.date ? fromYmd(f.date) : null;
               if (k === "tarefa") this._openTodoForm({ date });
-              else if (k === "voo") this._openVooForm({ date });
               else if (k) this._openKindForm({ kind: k, date });
               else this._openForm({ date });
             }}>${icon(ui.icon)}<span>${ui.label}</span></button>`,
@@ -2090,20 +2088,53 @@ export const ModelsMixin = (Base) =>
      *  o adicionar la em cima esse aqui some"): a janela Nova pessoa ou pet. Abre pelo + e pelo Adicionar do alto em
      *  Mais › Pessoas e férias (o _addHere) e pelo Adicionar pessoa ou pet do fim, que só aparece com a lista vazia. */
     _openPessoa(opts = {}) {
-      this._openSheet("pessoa", { name: "", pet: false, perfil: "", mode: "add", ...(opts && opts.fromAvisos ? { fromAvisos: true } : {}) });
+      if (opts && opts.fromAvisos) {
+        const a = this._away && this._away();
+        const vooDate = opts.date || (a && a.from) || ymd(new Date(this._now || Date.now()));
+        return this._openSheet("pessoa", {
+          name: "",
+          pet: false,
+          perfil: "",
+          mode: "add",
+          fromAvisos: true,
+          aba: opts.aba || "pessoa",
+          codigo: "",
+          date: vooDate,
+          nota: "",
+          saving: false,
+        });
+      }
+      this._openSheet("pessoa", { name: "", pet: false, perfil: "", mode: "add" });
     }
 
     _renderPessoaSheet() {
       const f = this._form || {};
+      const ehVoo = f.aba === "voo";
       const opts = perfilOpts(!!f.pet);
-      return html`${this._sheetHead("Nova pessoa ou pet")}
+      const stVoo = this._voos || { tem_chave: false };
+      return html`${this._sheetHead(ehVoo ? "Novo voo" : "Nova pessoa ou pet", null, ehVoo ? "plane" : "")}
         ${f.fromAvisos
           ? html`<div class="field"><span class="flabel">O que adicionar</span><div class="seg pessoa-tipo" role="tablist" aria-label="O que adicionar">
-              <button type="button" class="on" role="tab" aria-selected="true">${icon("user-round")}<span>Pessoa ou pet</span></button>
-              <button type="button" role="tab" aria-selected="false" @click=${() => this._openVooForm()}>${icon("plane")}<span>Voo</span></button>
+              <button type="button" class=${ehVoo ? "" : "on"} role="tab" aria-selected=${ehVoo ? "false" : "true"} @click=${() => this._setForm({ aba: "pessoa" })}>${icon("user-round")}<span>Pessoa ou pet</span></button>
+              <button type="button" class=${ehVoo ? "on" : ""} role="tab" aria-selected=${ehVoo ? "true" : "false"} @click=${() => this._setForm({ aba: "voo" })}>${icon("plane")}<span>Voo</span></button>
             </div></div>`
           : nothing}
-        <label class="field">
+        ${ehVoo
+          ? html`<div class="field">
+                <label class="flabel" for="voo-cod">Código do voo</label>
+                <input id="voo-cod" type="text" maxlength="10" data-obrigatorio="codigo" aria-required="true" aria-invalid=${this._falta === "codigo" ? "true" : "false"} placeholder="Ex.: LA3021" .value=${f.codigo || ""} @input=${(e) => this._setForm({ codigo: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
+              </div>
+              ${datePickField("Data do voo", f.date || ymd(new Date(this._now || Date.now())), (v) => v && this._setForm({ date: v }), { weekStart: this._app("week_start", 1), bid: "voo-data" })}
+              <div class="field">
+                <label class="flabel" for="voo-nota">Observação</label>
+                <input id="voo-nota" type="text" maxlength="80" placeholder="Opcional (Ida, Volta…)" .value=${f.nota || ""} @input=${(e) => this._setForm({ nota: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
+              </div>
+              ${stVoo.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para avisos automáticos de atraso e portão, cole a chave da AirLabs em Mais › Configurações › Integrações.</span></span>`}
+              <div class="sheet-actions">
+                <button type="button" class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveVooForm(true)}>${icon("plus")}Adicionar e abrir outro</button>
+                <button type="button" class="btn primary" ?disabled=${f.saving} @click=${() => this._saveVooForm()}>${icon("plus")}${f.saving ? "Salvando…" : "Adicionar"}</button>
+              </div>`
+          : html`<label class="field">
           <span class="flabel">Nome</span>
           <textarea class="ev-title-input grow" rows="1" maxlength="40" data-obrigatorio="name" aria-required="true" aria-invalid=${this._falta === "name" ? "true" : "false"} .value=${f.name || ""} placeholder=${f.pet ? "Ex.: Rex" : "Ex.: Ana"}
             @input=${(e) => this._setForm({ name: e.target.value })}
@@ -2125,7 +2156,7 @@ export const ModelsMixin = (Base) =>
         <div class="sheet-actions">
           <button class="btn outline outro" @click=${() => this._savePessoa(true)}>${icon("plus")}Adicionar e abrir outro</button>
           <button class="btn primary" @click=${() => this._savePessoa()}>${icon("plus")}Adicionar</button>
-        </div>`;
+        </div>`}`;
     }
 
     /** O Adicionar da janela: o nome (uma vez na lista: as pessoas do Home Assistant e as daqui), pessoa ou pet. */

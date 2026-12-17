@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.206.3
+
+- **Novo voo em Pessoas e férias**: **Voo** agora fica somente na janela de **+ Adicionar** de **Pessoas e férias**, alternando ali dentro entre **Pessoa ou pet** e **Voo** sem trocar de janela; removido do outro **Adicionar** (compromissos/rotinas).
+- **Informações médicas dos remédios**: na ficha do remédio a seção agora é somente leitura (mostra apenas as informações salvas, sem **Buscar com a IA**, sem **Perfil de quem toma** e sem repetir dose/horário); no cadastro e edição, usa o perfil cadastrado em **Mais › Pessoas e férias** sem repetir os seletores nem dose/horário.
+- **Configurações › Integrações › Voos (AirLabs)**: corrigido o ícone duplicado no rótulo **Chave da AirLabs**.
+
 ## 1.206.2
 
 - **Configurações › Integrações › Voos (AirLabs)**: removidos os textos repetitivos dizendo que a chave fica salva no Home Assistant.

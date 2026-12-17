@@ -144,13 +144,14 @@ describe("Integrações", () => {
     await app._testarAirLabs();
     assert.match(text(app.render()), /1 de 1\.000/);
 
-    // Adicionar voo pela janela padrão de Adicionar (e sem formulário inline em Férias)
+    // Adicionar voo na mesma janela de Pessoa ou pet (Pessoas e férias) e sem formulário inline em Férias
     const hoje = new Date(app._now).toISOString().slice(0, 10);
     await app._saveAppPrefs({ away: { from: hoje, to: hoje } });
     app._path = "/mais/avisos";
     assert.doesNotMatch(text(app.render()), /Adicionar voo/);
     app._openVooForm();
-    assert.match(text(app._renderVooForm()), /Código do voo.*Data do voo.*Observação.*Adicionar e abrir outro Adicionar/s);
+    assert.equal(app._sheet, "pessoa");
+    assert.match(text(app._renderPessoaSheet()), /Novo voo.*Pessoa ou pet.*Voo.*Código do voo.*Data do voo.*Observação.*Adicionar e abrir outro Adicionar/s);
     await app._saveVooForm(); // sem código
     assert.match(avisos.at(-1), /Escreva o código/);
     app._setForm({ codigo: "LA3021", date: hoje, nota: "Ida" });

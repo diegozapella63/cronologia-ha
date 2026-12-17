@@ -322,19 +322,13 @@ describe("frontend/src/medinfo-ui", () => {
     await app._savePersonPerfil("Ana", "mulher"); // igual: não grava de novo
     await app._savePersonPerfil("Ana", ""); // limpa perfil
 
-    // formulário: sem nome recusa; intervalo; busca ok; erro; salvar falha silenciosamente
+    // formulário: sem nome recusa; sem chips de perfil nem linha repetitiva; busca ok; erro; salvar falha silenciosamente
     app._form.title = "  ";
-    assert.match(text(app._renderMedInfoForm(app._form)), /Escreva o nome do remédio/);
+    assert.doesNotMatch(text(app._renderMedInfoForm(app._form)), /Perfil de quem toma|1x por dia/);
     await app._fetchMedInfoForForm();
     assert.ok(calls.some(([k, v]) => k === "recusar" && v === "title"));
 
-    app._form = { ...app._form, title: "Dipirona", freq: "intervalo", interval: 3, perfil: "" };
-    const vFormEmpty = app._renderMedInfoForm(app._form);
-    click(vFormEmpty, "Mulher");
-    assert.equal(app._form.perfil, "mulher");
-    click(app._renderMedInfoForm(app._form), "Mulher");
-    assert.equal(app._form.perfil, "");
-    app._form.perfil = "mulher";
+    app._form = { ...app._form, title: "Dipirona", freq: "intervalo", interval: 3, perfil: "mulher" };
     await click(app._renderMedInfoForm(app._form), "Buscar com a IA");
     assert.equal(app._form.medInfo.resumo, "Controla convulsões.");
 
@@ -372,33 +366,23 @@ describe("frontend/src/medinfo-ui", () => {
     failDelete = false;
     failFetch = false;
 
-    // ficha do evento: sem info -> escolhe perfil e busca; com info -> exibe, atualiza, apaga; pet usa "Como dar" / "veterinário"
+    // ficha do evento: somente leitura (sem info não mostra nada; com info exibe só o conteúdo sem Buscar/Apagar/Perfil)
     app._medInfo = {};
     app._form = { ev: null };
     const evPet = { summary: "Fenobarbital", kind: { kind: "remedio", who: "Rex", dose: "1 cp", notes: "com comida" }, rrule: "FREQ=DAILY", start: new Date(2026, 11, 16, 8, 0), allDay: false };
     assert.deepEqual(app._medHorariosDe(evPet), ["08:00"]);
-    const vEvEmpty = app._renderMedInfoSection(evPet);
-    assert.match(text(vEvEmpty), /Para cachorro/);
-    await click(vEvEmpty, "Buscar com a IA");
+    assert.equal(render(app._renderMedInfoSection(evPet)).html, "");
+    await app._fetchMedInfoForEvent(evPet);
     assert.equal(app._medInfoOf("Fenobarbital", "Rex").resumo, "Controla convulsões.");
     const vEvFull = app._renderMedInfoSection(evPet);
     assert.match(text(vEvFull), /Como dar/);
     assert.match(text(vEvFull), /veterinário/);
-    await click(vEvFull, "Atualizar com a IA");
-    await click(app._renderMedInfoSection(evPet), "Apagar informações médicas");
+    assert.doesNotMatch(text(vEvFull), /Buscar com a IA|Atualizar com a IA|Perfil de quem toma/);
+    await app._deleteMedInfo("Fenobarbital", "Rex");
     assert.equal(app._medInfoOf("Fenobarbital", "Rex"), null);
 
-    // ficha sem perfil salvo -> exibe chips de perfil e trata erro no fetch
-    const evAnon = { summary: "Vitamina", kind: { kind: "remedio", who: "", dose: "" }, start: new Date(2026, 11, 16, 8, 0), allDay: true };
-    click(app._renderMedInfoSection(evAnon), "Cachorro");
-    assert.equal(app._form.medPerfil, "cachorro");
-    failFetch = true;
-    await app._fetchMedInfoForEvent(evAnon);
-    assert.equal(app._medErr, "sem rede");
-    assert.match(text(app._renderMedInfoSection(evAnon)), /sem rede/);
-    failFetch = false;
-
     // IA desligada sem info salva -> não renderiza
+    const evAnon = { summary: "Vitamina", kind: { kind: "remedio", who: "", dose: "" }, start: new Date(2026, 11, 16, 8, 0), allDay: true };
     app._aiFlag = false;
     assert.equal(render(app._renderMedInfoSection(evAnon)).html, "");
     assert.equal(render(app._renderMedInfoForm({ kind: "remedio", title: "X", medInfo: null })).html, "");

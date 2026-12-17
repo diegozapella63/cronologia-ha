@@ -22,12 +22,12 @@ describe("1.151.0: os novos do correria.json", () => {
   it("na ordem do Tipo do Adicionar, com os nomes da tela", () => {
     assert.deepEqual(
       novosDaqui([LISTA]).map((n) => `${n.tipo}:${n.nome}`),
-      ["evento:Compromisso", "tarefa:Tarefa", "remedio:Remédio", "conta:Conta", "rotina:Rotina", "manutencao:Manutenção", "voo:Voo"],
+      ["evento:Compromisso", "tarefa:Tarefa", "remedio:Remédio", "conta:Conta", "rotina:Rotina", "manutencao:Manutenção"],
     );
   });
 
   it("a Tarefa só com uma lista do Home Assistant que aceita tarefas novas", () => {
-    const sem = ["evento", "remedio", "conta", "rotina", "manutencao", "voo"];
+    const sem = ["evento", "remedio", "conta", "rotina", "manutencao"];
     assert.deepEqual(novosDaqui().map((n) => n.tipo), sem, "sem o índice ainda");
     assert.deepEqual(novosDaqui([]).map((n) => n.tipo), sem, "o ResolvIA desligado: nenhuma lista");
     assert.deepEqual(novosDaqui([{ ...LISTA, features: 16 }]).map((n) => n.tipo), sem, "uma lista que não cria");
@@ -40,7 +40,7 @@ describe("1.151.0: os novos do correria.json", () => {
     a[0].nome = "Mudado";
     a.pop();
     assert.equal(novosDaqui([LISTA])[0].nome, "Compromisso");
-    assert.equal(novosDaqui([LISTA]).length, 7);
+    assert.equal(novosDaqui([LISTA]).length, 6);
     assert.equal(NOVOS[0].nome, "Compromisso");
   });
 });
