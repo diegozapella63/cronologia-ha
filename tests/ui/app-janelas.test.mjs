@@ -101,6 +101,19 @@ const simples = (app, evs, repete) =>
   });
 
 describe("the sheets and steps the other screen tests do not open", () => {
+  it("1.209.1 (o dono: «as cores devem mudar somente do botão … o tema é o que prevalece»): a janela fica com a cor do app; a cor do calendário só no que o mostra", async () => {
+    const { app, evs } = await abrir();
+    const e = simples(app, evs, false) || simples(app, evs, true);
+    const cor = app._cal(e.cal).color.fill;
+    const tagJanela = (h) => /<div class="sheet[^>]*>/.exec(h)[0];
+    app._openEvent(e);
+    let h = render(app._renderSheet()).html;
+    assert.doesNotMatch(tagJanela(h), /--rv-accent|--c:/, "a ficha do evento sem a cor do calendário");
+    assert.match(h, new RegExp(`class="ev-head" style="--c:${cor};`), "o quadradinho do calendário na cor dele");
+    app._openForm({ ev: e });
+    h = render(app._renderSheet()).html;
+    assert.doesNotMatch(tagJanela(h), /--rv-accent|--c:/, "o Editar sem a cor do calendário");
+  });
   it("what each one shows", async () => {
     const { app, evs } = await abrir();
     const pilates = simples(app, evs, true);

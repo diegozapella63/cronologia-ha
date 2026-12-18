@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.209.1
+
+- **Uso da IA**: saiu a frase «O CorrerIA estima o custo…» embaixo do custo. Cada tipo de pedido diz o que é e de onde vem: **Ler mensagem colada**, **Ler fotos e PDF**, **Ler anexo de conta, remédio ou manutenção**, **Ler arquivo pelo CorrerIA**, **Informações médicas** e **Conversa**.
+- **Uso da IA**: saiu a parte **Em 7 dias**, com os tipos de pedido.
+- **Uso da IA**: os pedidos à IA chegam ao Uso da IA do CorrerIA com o mesmo nome daqui, como **CronologIA: Ler fotos e PDF**.
+- **Uso da IA**: as notas de onde ver o consumo e o saldo ficam numa dobra fechada, **Onde ver o consumo e o saldo**.
+- **Janelas**: a cor do calendário, da tarefa ou da conta fica só no botão e no quadradinho do evento; a janela fica com a cor do app. Escolher **De quem** no Adicionar muda só o botão da pessoa, não a cor da janela.
+
 ## 1.209.0
 
 - **Adicionar do CorrerIA**: novas opções **Dias fora** (uma janela com De e Até), **Família** (abre a Nova pessoa ou pet) e **Demérito** (só com o placar ligado).

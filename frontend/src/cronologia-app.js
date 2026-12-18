@@ -5,6 +5,7 @@ import "./abanova.js"; // a tela numa aba nova pelo botão do meio (o mesmo arqu
 import "./dobrartudo.js"; // Abrir tudo e Fechar tudo (o mesmo arquivo em todos os apps)
 import "./semcorte.js"; // 1.174.0: o texto dos botões nunca é cortado (o mesmo arquivo em todos os apps)
 import { usagePanel, usageStyles, aiLabel } from "./usage-panel.js";
+import { USO_NOMES } from "./uso-nomes.js"; // o nome de cada tipo no Uso da IA
 import { equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
 import { datePickField } from "./datepick.js";
@@ -4679,6 +4680,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       app: "CronologIA",
       using: [ai.using && ai.using.id, ai.photos && ai.photos.id], // a de conversar e a de ler fotos: o consumo de cada uma
       names: Object.fromEntries((ai.entities || []).map((e) => [e.id, e.name])),
+      kinds: USO_NOMES,
     });
   }
 
@@ -4825,27 +4827,20 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
 
   _renderSheet() {
     if (!this._sheet) return nothing;
-    const f = this._form || {};
     let body = nothing;
-    let tint = null;
-    if (this._sheet === "event") {
-      body = this._renderEventSheet();
-      tint = f.ev && this._colorOfEvent(f.ev);
-    } else if (this._sheet === "form") {
-      body = this._renderFormSheet();
-      tint = this._cal(f.cal) && this._cal(f.cal).color;
-    } else if (this._sheet === "scope") body = this._renderScope();
+    // 1.209.1 (o dono: "as cores devem mudar somente do botão... o tema é o que prevalece, as cores das categorias, listas,
+    // etc.. serve somente para o botão e em lugares onde essa lista é visualizada como informação"): a janela fica com a cor
+    // do app; a cor do calendário, da tarefa ou da conta só no que mostra aquilo (os botões .pick.list, o .ev-head do
+    // evento, o .preview-tile do Personalizar, as amostras e os .tile de cada um, cada um com o seu style)
+    if (this._sheet === "event") body = this._renderEventSheet();
+    else if (this._sheet === "form") body = this._renderFormSheet();
+    else if (this._sheet === "scope") body = this._renderScope();
     else if (this._sheet === "confirm") body = this._renderConfirm();
     else if (this._sheet === "comprovante") body = this._renderComprovanteSheet();
     else if (this._sheet === "catbulk") body = this._renderCatBulkSheet();
-    else if (this._sheet === "import") {
-      body = this._renderImportSheet();
-      tint = this._cal(f.target) && this._cal(f.target).color;
-    } else if (this._sheet === "calendar") {
-      body = this._renderCalSheet();
-      const c = this._cal(f.id);
-      tint = colorById(f.color) || (c && c.color);
-    } else if (this._sheet === "export") body = this._renderExportSheet();
+    else if (this._sheet === "import") body = this._renderImportSheet();
+    else if (this._sheet === "calendar") body = this._renderCalSheet();
+    else if (this._sheet === "export") body = this._renderExportSheet();
     else if (this._sheet === "outlook") body = this._renderOutlookSheet();
     else if (this._sheet === "nocal") body = this._renderNoCalSheet();
     else if (this._sheet === "maint") body = this._renderMaintSheet();
@@ -4855,10 +4850,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     else if (this._sheet === "who") body = this._renderWhoSheet();
     else if (this._sheet === "parte") body = this._renderPartSheet();
     else if (this._sheet === "periodlog") body = this._renderPeriodLogSheet();
-    else if (this._sheet === "todo") {
-      body = this._renderTodoSheet();
-      tint = colorById(TODO_COLOR);
-    }
+    else if (this._sheet === "todo") body = this._renderTodoSheet();
     else if (this._sheet === "rvtodo") body = this._renderRvTarefa();
     else if (this._sheet === "bring") body = this._renderBringSheet();
     else if (this._sheet === "nowcards") body = this._renderNowCardsSheet();
@@ -4869,11 +4861,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     else if (this._sheet === "fora") body = this._renderForaSheet();
     else if (this._sheet === "pessoa") body = this._renderPessoaSheet();
     else if (this._sheet === "prize") body = this._renderPrizeSheet();
-    else if (this._sheet === "bill") {
-      body = this._renderBillSheet();
-      tint = colorById("ouro");
-    }
-    let style = tint ? `--rv-accent:${tint.fill};--rv-accent-ink:${this._dark ? tint.fill : tint.ink};--rv-accent-soft:${hexToRgba(tint.fill, this._dark ? 0.18 : 0.14)};${colorVars(tint, this._dark)}` : "";
+    else if (this._sheet === "bill") body = this._renderBillSheet();
+    let style = "";
     // 1.183.0 (o dono, com a janela de uma tarefa: "pq esse espaço gigante aqui?"): a janela do ResolvIA com a altura de
     // dentro dela (o _rvMedir)
     if (this._sheet === "rvtodo" && this._rvq && this._rvq.alt) style += `height:${this._rvq.alt}px;`;
@@ -4918,8 +4907,9 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       when = `${cap(dateShort(e.start, now))}, ${hm(e.start)} – ${dateShort(e.end, now)}, ${hm(e.end)}`;
     }
     const soon = e.start > now ? untilLabel(e.start - now) : e.end > now ? "acontecendo agora" : "";
+    // 1.209.1: a cor do calendário só no cabeçalho (o quadradinho e o «em 2 h»), não na janela toda
     return html`
-      <div class="ev-head">
+      <div class="ev-head" style=${colorVars(this._colorOfEvent(e), this._dark)}>
         <span class="ev-swatch"></span>
         <div class="ev-head-text">
           <h3 class="display">${e.summary}</h3>

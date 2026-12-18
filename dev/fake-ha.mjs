@@ -18,6 +18,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { acceptUpgrade } from "../cronologia/rootfs/app/lib/ws.js";
+import { TIPOS } from "../cronologia/rootfs/app/lib/ai.js";
 import { createCalendars, createTodos } from "../frontend/preview/fake-calendars.js";
 
 const PORT = Number(process.env.FAKE_HA_PORT || 8123);
@@ -101,7 +102,7 @@ function fakeAI(msg) {
   const d = msg.service_data || {};
   // Conversa: answers the last thing the person said; "marca X dia AAAA-MM-DD às HH:MM", "fiz X" and
   // "tomei X" become actions; "o que tem hoje" lists the agenda it got
-  if (/: conversa$/.test(d.task_name || "") && d.structure && d.structure.resposta) {
+  if (/: [Cc]onversa$/.test(d.task_name || "") && d.structure && d.structure.resposta) {
     // the clip of the Conversa: the files must be where Home Assistant looks for them
     const sent = (d.attachments || []).map((a) => {
       const p = path.join(MEDIA_DIR, String(a.media_content_id || "").replace("media-source://media_source/local/", ""));
@@ -153,8 +154,9 @@ function fakeAI(msg) {
   if (files.length && d.entity_id === "ai_task.ollama_ai_task") fail("home_assistant_error", "This entity does not support attachments");
   console.log("fake AI call", JSON.stringify({ entity_id: d.entity_id, files }));
   const text = ((d.instructions || "").split('"""')[1] || "").trim();
-  // 1.168.0: «CronologIA: ler conta» (o Trazer de mensagem ou foto do Novo de um tipo): um item só
-  const tipo = (/^CronologIA: ler (tarefa|remedio|conta|rotina|manutencao)$/.exec(d.task_name || "") || [])[1];
+  // 1.168.0: o Trazer de mensagem ou foto do Novo de um tipo: um item só. 1.209.1: o task_name é o nome do Uso da IA, sem o
+  // tipo; o tipo sai das instruções (itemInstructions: «encontre <o nome do tipo> para colocar no app»)
+  const tipo = Object.keys(TIPOS).find((k) => (d.instructions || "").includes(`encontre ${TIPOS[k].nome} para colocar no app`));
   if (tipo) {
     const item = model.aiItem({ tipo, text });
     // 1.193.0 (os Anexos): a foto ou o PDF de uma nota traz o número de série e o IMEI (o servidor tira) e a garantia;

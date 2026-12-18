@@ -95,7 +95,7 @@ describe("ai: um item de cada tipo", () => {
     const out = await ai.extract({ text: "Internet vence dia 10", tipo: "conta" });
     assert.deepEqual(out, { item: { title: "Internet", value: 99.9, date: "2026-11-10", repeat: "monthly", notes: "" }, provider: "Google AI", entity: "ai_task.google" });
     const call = ha.calls.find((c) => c.type === "call_service");
-    assert.equal(call.service_data.task_name, "CronologIA: ler conta");
+    assert.equal(call.service_data.task_name, "CronologIA: Ler mensagem colada");
     assert.match(call.service_data.instructions, /uma conta a pagar/);
     assert.equal(records[0].kind, "mensagem");
     assert.deepEqual(await ai.extract({ text: " ", tipo: "rotina" }), { item: null, provider: null });

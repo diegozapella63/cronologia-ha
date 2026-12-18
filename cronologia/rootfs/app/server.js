@@ -491,7 +491,7 @@ const ferramentas = new Ferramentas({
   // 1.110.0: the reading of a photo or a PDF by the AI of this app (the Leitura por IA of the screen), for cronologia_ler_arquivo
   ler: async ({ text, images }) => {
     if (store.data.app.ai_off) throw new Error("a IA está desligada no CronologIA (Mais › Configurações › Integrações › Usar IA).");
-    return ai.extract({ text, images });
+    return ai.extract({ text, images, kind: "arquivo" }); // Uso da IA: Ler arquivo pelo CorrerIA
   },
 });
 // sensor.cronologia_proximo (1.78.0): the next appointment, with Sensores no Home Assistant on
@@ -1237,7 +1237,7 @@ async function handleAnexos(req, res, url) {
     if (acao === "ler" && req.method === "POST") {
       if (store.data.app.ai_off) return sendJson(res, 409, { error: "A IA está desligada em Mais › Configurações › Integrações", code: "ai_off" });
       const { a, it, buf } = arquivos.abrir(hash, id);
-      const out = await ai.extract({ images: [{ data: buf.toString("base64"), mime: a.mime }], tipo: it.tipo });
+      const out = await ai.extract({ images: [{ data: buf.toString("base64"), mime: a.mime }], tipo: it.tipo, kind: "anexo" });
       log.info(`Anexo lido por IA via ${out.provider}: ${out.item ? "sugestões" : "nada"} (${it.tipo})`);
       return sendJson(res, 200, { item: out.item, tipo: it.tipo, provider: out.provider || null });
     }

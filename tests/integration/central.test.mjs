@@ -49,7 +49,7 @@ describe("Central do CorrerIA no servidor", () => {
     const out = await c.call("cronologia/ai/chat", { messages: [{ role: "user", text: "Oi" }], context });
     assert.equal(out.reply, "Oi, pelo CorrerIA.");
     const chave = JSON.parse(fs.readFileSync(path.join(stack.dirs.share, "cronologia", "correria.json"), "utf8")).chave;
-    assert.deepEqual([pedidos.length, pedidos[0].url, pedidos[0].headers.authorization, pedidos[0].headers["x-app"], pedidos[0].corpo.task_name], [1, "/api/central/gerar", `Bearer ${chave}`, "cronologia", "CronologIA: conversa"]);
+    assert.deepEqual([pedidos.length, pedidos[0].url, pedidos[0].headers.authorization, pedidos[0].headers["x-app"], pedidos[0].corpo.task_name], [1, "/api/central/gerar", `Bearer ${chave}`, "cronologia", "CronologIA: Conversa"]);
     const uso = await c.call("cronologia/ai/usage");
     assert.deepEqual([uso.ultimas[0].ia, uso.ultimas[0].tokens, uso.ultimas[0].custo_usd], ["correria.claude", 1000, 0.003]);
   });

@@ -73,10 +73,20 @@ async def run(app):
             check("Hoje: 3 pedidos." in await panel.locator(".uso-cap").inner_text(), f"{name}: caption for today")
             await panel.locator(".uso-bar").first.click(); await pg.wait_for_timeout(200)
             check("0 pedidos" in await panel.locator(".uso-cap").inner_text(), f"{name}: tapping a bar shows that day")
-            kinds = await panel.locator(".uso-kinds").inner_text()
-            check("Mensagens 2" in kinds.replace("\n", " ") and "Fotos 1" in kinds.replace("\n", " "), f"{name}: kinds of call ({kinds.strip()})")
-            await panel.locator(".uso-ult summary").click(); await pg.wait_for_timeout(200)
-            check(await panel.locator(".uso-ult li").count() == 3 and "Google AI Task" in await panel.locator(".uso-ult li").first.inner_text(), f"{name}: last calls listed")
+            # o dono: "tirar fora esse em 7 dias de todos os apps"
+            check(await panel.locator(".uso-kinds").count() == 0 and "Em 7 dias" not in await panel.inner_text(), f"{name}: no Em 7 dias")
+            # o dono: "coloca isso dentro de uma sessão de informação retrátil": a dobra fechada de início; aberta, o link
+            onde = panel.locator(".uso-onde")
+            check(await onde.count() == 1 and not await onde.evaluate("(d) => d.open") and "Google AI Studio" not in await panel.inner_text(), f"{name}: Onde ver o consumo e o saldo, closed at first")
+            await onde.locator("summary").click(); await pg.wait_for_timeout(200)
+            onde_txt = await onde.inner_text()
+            check(onde_txt.startswith("Onde ver o consumo e o saldo") and await onde.locator("a[href='https://aistudio.google.com/']").is_visible(), f"{name}: opened, the link of the provider ({onde_txt.strip()[:80]})")
+            ult_d = panel.locator(".uso-ult:not(.uso-onde)")
+            await ult_d.locator("summary").click(); await pg.wait_for_timeout(200)
+            check(await ult_d.locator("li").count() == 3 and "Google AI Task" in await ult_d.locator("li").first.inner_text(), f"{name}: last calls listed")
+            kinds = (await ult_d.inner_text()).replace("\n", " ")
+            # o dono: "tudo que chama a IA precisa ter um nome claro do que é": o nome de cada tipo é o do app (uso-nomes.js)
+            check("Ler mensagem colada" in kinds and "Ler fotos e PDF" in kinds and "Mensagens" not in kinds, f"{name}: kinds of call with the names of the app")
             # like the CorrerIA: the last thing in the card, after the notes; the arrow (turned, open) and the clock before the name
             ult = await panel.evaluate("(p) => { const d = p.lastElementChild, ic = [...d.querySelectorAll('summary > svg')], n = p.querySelector('.uso-note'); return [d.tagName, d.className, ic.length, !!n && !!(n.compareDocumentPosition(d) & 4), ic.length ? getComputedStyle(ic[0]).transform : ''] }")
             check(ult[:4] == ["DETAILS", "uso-ult", 2, True] and ", 1, -1," in ult[4], f"{name}: Últimos pedidos at the end of the card, the arrow turned when open ({ult})")
@@ -84,11 +94,9 @@ async def run(app):
             check("Google AI Studio" in note and "Cloud Console" not in note and f"sensor.{app}_ia_hoje" not in note, f"{name}: provider link (Gemini); the sensor is in Sensores, not here")
             # o dono: "organizar isso aqui, olha a zona" e "gostei, pode seguir assim no uso da ia para todos os apps": como no CorrerIA
             pos = await panel.evaluate("""(p) => { const y = (s) => { const e = p.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : -1; };
-                const k = p.querySelector('.uso-kinds'), n = k && k.nextElementSibling;
-                return { ordem: ['.uso-cap', '.uso-sub', '.uso-kinds', '.uso-note', '.uso-ult'].map(y), sub: (p.querySelector('.uso-sub') || {}).textContent || '',
-                  vao: k && n ? Math.round(n.getBoundingClientRect().top - k.getBoundingClientRect().bottom) : -1 }; }""")
-            check(pos["ordem"][0] >= 0 and all(a < b for a, b in zip(pos["ordem"], pos["ordem"][1:])) and pos["sub"].strip() == "Em 7 dias" and pos["vao"] >= 8,
-                  f"{name}: o dia, Em 7 dias com os tipos, as notas e os Últimos pedidos no fim, cada um com o seu vão ({pos})")
+                return { ordem: ['.uso-cap', '.uso-onde', '.uso-note', '.uso-ult:not(.uso-onde)'].map(y), sub: p.querySelectorAll('.uso-sub').length }; }""")
+            check(pos["ordem"][0] >= 0 and all(a < b for a, b in zip(pos["ordem"], pos["ordem"][1:])) and pos["sub"] == 0,
+                  f"{name}: o dia, a dobra Onde ver o consumo e o saldo com as notas e os Últimos pedidos no fim ({pos})")
             await panel.screenshot(path=f"{SP}/shots/uso-organizado-{app}-390.png")
             sens = await pg.locator("#sensores").inner_text() if await pg.locator("#sensores").count() else ""
             check(f"sensor.{app}_ia_hoje" in sens and "pedidos à IA hoje" in sens and "com erros, limite e tokens" not in sens, f"{name}: Sensores explains the AI sensor")

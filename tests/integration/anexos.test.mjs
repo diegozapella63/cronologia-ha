@@ -100,6 +100,9 @@ describe("1.193.0: os Anexos", () => {
     assert.deepEqual([out.item.every_n, out.item.every_unit, out.item.last], [6, "meses", day(-30)]);
     assert.match(out.item.warranty_until, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(stack.app.lines.some((l) => /fake AI call/.test(l) || /Anexo lido por IA/.test(l)));
+    // 1.209.1 (o dono: "tudo que chama a IA precisa ter um nome claro do que é"): no Uso da IA, o anexo à parte das fotos
+    const uso = await c.call("cronologia/ai/usage");
+    assert.equal(uso.hoje.tipos.anexo, 1, "Ler anexo, não Fotos");
     // nada mudou no item: a manutenção é a mesma
     const ix = h.latest.maint.find((m) => m.summary === "Trocar o filtro de água");
     assert.ok(ix && !/Refil/.test(ix.notes || ""));

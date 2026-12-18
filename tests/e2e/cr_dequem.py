@@ -22,6 +22,21 @@ async def main():
         label = (await field.locator(".flabel").inner_text()).strip()
         chips = [t.strip() for t in await field.locator(".pick").all_inner_texts()]
         check(label.startswith("De quem") and chips[0] == "Davi" and "Pessoal" not in chips and "Casa" in chips, f"Adicionar: De quem, Davi first (his calendar), then the calendars of no one ({label}: {chips})")
+        # 1.209.1 (o dono: "percebi que o cronologia de acordo com o 'de quem' fica mudando as cores de toda a tela... só deve
+        # mudar o botão, as telas devem mandar a cor do tema"): escolher De quem não muda a cor da tela nem da janela; a cor
+        # do calendário fica no botão da pessoa
+        COR = """(el) => { const r = el.shadowRoot, sh = r.querySelector('.sheet'), b = sh.querySelector('.btn.primary'),
+          v = (x, k) => getComputedStyle(x).getPropertyValue(k).trim();
+          return [v(r.querySelector('.root'), '--rv-accent'), v(sh, '--rv-accent'), getComputedStyle(b).backgroundColor, sh.getAttribute('style') || '',
+                  document.querySelector('meta[name=theme-color]') ? document.querySelector('meta[name=theme-color]').content : ''] }"""
+        antes = await a.evaluate(COR)
+        await field.locator(".pick", has_text="Davi").click(); await A.wait_for_timeout(200)
+        com_davi = await a.evaluate(COR)
+        await field.locator(".pick", has_text="Casa").click(); await A.wait_for_timeout(200)
+        com_casa = await a.evaluate(COR)
+        cores_chip = await field.evaluate("(f) => [...f.querySelectorAll('.pick')].map((b) => getComputedStyle(b).getPropertyValue('--c').trim())")
+        check(antes == com_davi == com_casa and "--rv-accent" not in antes[3], f"De quem não muda a cor da tela, da janela nem do Adicionar ({antes} {com_davi} {com_casa})")
+        check(len(set(c for c in cores_chip if c)) >= 2, f"cada botão do De quem com a cor do seu calendário ({cores_chip})")
         await field.locator(".pick", has_text="Davi").click(); await A.wait_for_timeout(200)
         on = await field.locator(".pick.on").inner_text()
         fl = await field.locator(".flabel .fl-val").text_content()

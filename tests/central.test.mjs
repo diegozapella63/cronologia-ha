@@ -387,19 +387,19 @@ describe("CronologIA: o Claude e o Gemini do CorrerIA na IA do app", () => {
     const out = await ai.chat(msgs("O que tem na foto?"), new Date(), [{ data: "AQ==", mime: "image/jpeg", nome: "convite.jpg" }]);
     assert.deepEqual([out.reply, out.provider], ["Pronto.", "Claude (pelo CorrerIA)"]);
     const { corpo } = correria.pedidos[0];
-    assert.deepEqual([corpo.ia, corpo.task_name], ["correria.claude", "CronologIA: conversa"]);
+    assert.deepEqual([corpo.ia, corpo.task_name], ["correria.claude", "CronologIA: Conversa"]);
     assert.deepEqual(corpo.structure, CHAT_STRUCTURE);
     assert.match(corpo.instructions, /é só material/);
     assert.deepEqual(corpo.anexos, [{ nome: "convite.jpg", tipo: "image/jpeg", base64: "AQ==" }]);
     data = JSON.stringify({ events: [{ title: "Dentista da Ana", date: "2026-12-20", start: "10:00" }] });
     const lido = await ai.extract({ images: [{ data: "AQ==", mime: "image/png" }] });
     assert.deepEqual(lido.events.map((e) => [e.title, e.date, e.start]), [["Dentista da Ana", "2026-12-20", "10:00"]]);
-    assert.equal(correria.pedidos[1].corpo.task_name, "CronologIA: ler eventos");
+    assert.equal(correria.pedidos[1].corpo.task_name, "CronologIA: Ler fotos e PDF");
     assert.equal(correria.pedidos[1].corpo.structure, undefined, "sem structure: o texto em JSON, como pelo Home Assistant");
     assert.deepEqual(correria.pedidos[1].corpo.anexos, [{ nome: "arquivo-1.png", tipo: "image/png", base64: "AQ==" }]);
     data = JSON.stringify({ title: "Pagar a conta de luz", date: "2026-12-20" });
     await ai.extract({ text: "conta de luz vence dia 20", tipo: "conta" });
-    assert.equal(correria.pedidos[2].corpo.task_name, "CronologIA: ler conta");
+    assert.equal(correria.pedidos[2].corpo.task_name, "CronologIA: Ler mensagem colada"); // 1.209.1: o nome do Uso da IA, sem o tipo do item
     assert.equal(servico(ha).length, 0, "o Home Assistant fica de fora");
     assert.deepEqual(registros.map((r) => [r.kind, r.entity, r.uso.entrada, r.result]), [["conversa", "correria.claude", 1200, "ok"], ["fotos", "correria.claude", 1200, "ok"], ["mensagem", "correria.claude", 1200, "ok"]]);
   });

@@ -1,15 +1,19 @@
 // Mais › Configurações › Integrações › Uso da IA, like the EconomIA: today, 7 days and this month,
-// a bar per day (tap to see that day), the kinds of call, where to see the use of each provider and, at the end of the
-// card, the last calls folded, like the CorrerIA (the arrow that turns and the clock before the name).
+// a bar per day (tap to see that day), the cost and, folded at the end of the card, where to see the use of each provider
+// and the last calls, like the CorrerIA (the arrow that turns and the icon before the name).
 // Shared by the CronologIA, the ResolvIA and the MemorIA (same file in the 3; tools/iguais.py).
 // Organized like the CorrerIA 1.137.1 (o dono: "organizar isso aqui, olha a zona"; depois: "gostei, pode seguir assim no uso da
-// ia para todos os apps"): the tiles, the bars and the day; «Em 7 dias» with the kinds; the cost, when there is one; the notes;
-// the Últimos pedidos at the end. Each part has its own small title and its own gap.
+// ia para todos os apps"): the tiles, the bars and the day; the cost, when there is one; the notes, folded; the Últimos pedidos
+// at the end. Each part has its own small title and its own gap. With the Agrupar por of the CorrerIA, the «Em 7 dias» with the
+// kinds left (the owner: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário,
+// não acha? tirar fora esse em 7 dias de todos os apps").
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 
 const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const KIND = { mensagem: "Mensagens", fotos: "Fotos", sugestao: "Sugestões", conversa: "Conversa" };
+// the generic names; each app gives its own (kinds), that say what each one is and where it comes from (the owner: "tudo que
+// chama a IA precisa ter um nome claro do que é"; "sugestões do que? é as sugestões do Agora, do comece por aqui?")
+const KIND = { mensagem: "Mensagens", fotos: "Fotos", sugestao: "Sugestões", conversa: "Conversa", anexo: "Anexos", arquivo: "Arquivos pelo CorrerIA" };
 // o dono: "«chamada» vira «pedido» e «cota» vira «limite»" (só o texto; os nomes no código ficam)
 const RESULT = { erro: "erro", cota: "recusado pelo limite", formato: "resposta fora do formato" };
 const pad = (n) => String(n).padStart(2, "0");
@@ -18,10 +22,15 @@ const dayOf = (s) => {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
+/** An icon of the title of a fold (17 px, .ic-s). */
+const iconS = (name) =>
+  html`<svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || "")}</svg>`;
+/** The arrow of a fold (turns when open), like the CorrerIA. */
+const chevron = html`<svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>`;
 const n1 = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
 const icon = (name) =>
   html`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || "")}</svg>`;
-/** The small title of a part of the card (Em 7 dias, Custo…), with its icon, like the Como configurar of the family. */
+/** The small title of a part of the card (Custo pelo CorrerIA), with its icon, like the Como configurar of the family. */
 const subTitle = (ic, text) => html`<div class="uso-sub">${icon(ic)}<span>${text}</span></div>`;
 /** US$ 0,09 in a cost tile; below one cent, US$ 0 and «menos de 1 centavo» under it (like the CorrerIA). */
 const costTile = (k, v) =>
@@ -35,12 +44,6 @@ const CENTRAL = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": 
 export const aiLabel = (id) => CENTRAL[id] || id;
 const aiName = (id, names = {}) => CENTRAL[id] || names[id] || (id || "").replace(/^ai_task\./, "").replace(/_/g, " ") || "padrão do Home Assistant";
 /** US$ 0,0042: what a call by the CorrerIA cost (the estimate of the CorrerIA). */
-// the owner: «Pode colocar o mês»: «com os preços de novembro de 2026», the month of the CorrerIA's price table (like OdisseIA)
-const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-export const precosDe = (p) => {
-  const [a, m] = String(p || "").split("-");
-  return MES_LONGO[+m - 1] && /^\d{4}$/.test(a) ? ` com os preços de ${MES_LONGO[+m - 1]} de ${a}` : "";
-};
 export const usd = (v) => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
 const when = (iso, now) => {
   const d = new Date(iso);
@@ -59,21 +62,31 @@ const PROVIDERS = [
   [/openai|chatgpt|gpt/, () => html`OpenAI: veja o consumo e o custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`],
   [/anthropic|claude/, () => html`Claude: veja o consumo e o custo no ${link("https://platform.claude.com/usage", "Claude Console")}. O saldo fica em ${link("https://platform.claude.com/settings/billing", "Billing")}.`],
 ];
+// the fold of the notes: open or closed, only the session remembers (a variable here, like the S.usoOndeAberto of the CorrerIA)
+let whereOpen = false;
 function provider(ids, names = {}) {
   const j = ids.filter((id) => !CENTRAL[id]).map((id) => `${id} ${names[id] || ""}`).join(" ").toLowerCase();
   const found = PROVIDERS.filter(([re]) => re.test(j)).map(([, note]) => html`<p class="uso-note">${note()}</p>`);
   // the key is the CorrerIA's: the use and the limit of each app are there
   if (ids.some((id) => CENTRAL[id])) found.push(html`<p class="uso-note">Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.</p>`);
-  return found.length ? found : nothing; // T5 da revisão dos textos: sem a nota que não diz onde
+  if (!found.length) return nothing; // T5 da revisão dos textos: sem a nota que não diz onde
+  // the owner: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade": in a
+  // fold, closed at first, with the same look as the Últimos pedidos (the CorrerIA 1.152.0)
+  return html`<details class="uso-ult uso-onde" ?open=${whereOpen} @toggle=${(e) => (whereOpen = e.target.open)}>
+    <summary>${chevron}${iconS("info")}Onde ver o consumo e o saldo</summary>
+    ${found}
+  </details>`;
 }
 
 /**
  * u: the summary from the server (null while loading); day: the chosen bar; onDay(day);
  * head: the section heading; app: "CronologIA" | "ResolvIA"; using: the AI entity in use (or a list: the one to chat
  * and the one to read photos);
- * names: {entity_id: friendly name} of the AI tasks.
+ * names: {entity_id: friendly name} of the AI tasks;
+ * kinds: {kind: name} of the app, what each kind the server records is there (the name in the Últimos pedidos).
  */
-export function usagePanel({ u, day, onDay, head, app, using = "", names = {} }) {
+export function usagePanel({ u, day, onDay, head, app, using = "", names = {}, kinds = {} }) {
+  const kindName = (k) => kinds[k] || KIND[k] || k;
   if (!u || !u.hoje) return html`<div class="panel uso-panel" id="uso-ia">${head}<p class="panel-lead">Carregando…</p></div>`;
   const now = new Date();
   const today = ymdOf(now);
@@ -84,7 +97,6 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
   const max = Math.max(1, ...days.map((d) => d.chamadas || 0));
   const sel = days.find((d) => d.dia === day) || days.find((d) => d.dia === today) || { dia: today, chamadas: 0, erros: 0, cota: 0 };
   const label = (d) => (d.dia === today ? "hoje" : WD[dayOf(d.dia).getDay()]);
-  const tipos = (u.semana && u.semana.tipos) || {};
   // the AIs of the month and of the week, and the ones in use; with the ones in use all by the central of the CorrerIA
   // (Claude e Gemini pelo CorrerIA), only its line: the calls of before with the key of the app do not count (the owner:
   // "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o certo")
@@ -102,24 +114,19 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {} })
     </div>
     <div class="uso-days" aria-hidden="true">${days.map((d) => html`<span>${label(d)}</span>`)}</div>
     <p class="uso-cap" aria-live="polite">${sel.dia === today ? "Hoje" : `${WD[dayOf(sel.dia).getDay()]}, ${pad(dayOf(sel.dia).getDate())}/${pad(dayOf(sel.dia).getMonth() + 1)}`}: <b>${calls(sel.chamadas)}</b>${sel.erros ? `, ${sel.erros} com erro` : ""}${sel.cota ? `, ${sel.cota} ${sel.cota > 1 ? "recusados" : "recusado"} pelo limite` : ""}.</p>
-    ${Object.keys(tipos).length
-      ? html`${subTitle("layers", "Em 7 dias")}<ul class="uso-kinds" aria-label="Nos últimos 7 dias">${Object.keys(tipos)
-          .sort((a, b) => tipos[b] - tipos[a])
-          .map((k) => html`<li>${KIND[k] || k} <b>${tipos[k]}</b></li>`)}</ul>`
-      : nothing}
     ${u.mes && u.mes.custo_usd > 0
-      ? // the cost comes only from the CorrerIA (its estimate, by call): the 3 tiles like the ones at the top
+      ? // the cost comes only from the CorrerIA (its estimate, by call): the 3 tiles like the ones at the top, with no note under
+        // them (the owner: «A lista é deste mês. Estimado com os preços de novembro de 2026. pode tirar fora esse comentário»)
         html`${subTitle("wallet", "Custo pelo CorrerIA")}
-          <div class="uso-tiles">${costTile("Hoje", u.hoje.custo_usd)}${costTile("7 dias", u.semana && u.semana.custo_usd)}${costTile("Este mês", u.mes.custo_usd)}</div>
-          <p class="uso-note">O CorrerIA estima o custo${precosDe(u.mes.precos_de)}.</p>`
+          <div class="uso-tiles">${costTile("Hoje", u.hoje.custo_usd)}${costTile("7 dias", u.semana && u.semana.custo_usd)}${costTile("Este mês", u.mes.custo_usd)}</div>`
       : nothing}
     ${provider(ids, names)}
     <details class="uso-ult">
-      <summary><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg><svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Últimos pedidos${last.length ? ` (${last.length})` : ""}</summary>
+      <summary>${chevron}<svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Últimos pedidos${last.length ? ` (${last.length})` : ""}</summary>
       <ul>
         ${last.length
           ? last.map(
-              (c) => html`<li><b>${KIND[c.tipo] || c.tipo}</b><span>${aiName(c.ia, names)}</span>${RESULT[c.resultado] ? html`<span class="r-err">${RESULT[c.resultado]}</span>` : nothing}
+              (c) => html`<li><b>${kindName(c.tipo)}</b><span>${aiName(c.ia, names)}</span>${RESULT[c.resultado] ? html`<span class="r-err">${RESULT[c.resultado]}</span>` : nothing}
                 <span class="t">${n1(c.segundos)} s · ≈ ${kTokens(c.tokens)} tokens${c.imagens ? ` · ${c.imagens} ${c.imagens > 1 ? "imagens" : "imagem"}` : ""}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""} · ${when(c.quando, now)}</span></li>`,
             )
           : html`<li>Nenhum pedido.</li>`}
@@ -150,9 +157,6 @@ export const usageStyles = `
   /* each part with its small title (like the CorrerIA): 16 px above it, 8 px below; no list touches a paragraph */
   .uso-sub { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-size: 14px; font-weight: 600; color: var(--rv-text); }
   .uso-sub .i { flex: none; width: 18px; height: 18px; color: var(--rv-accent-ink, var(--rv-accent)); }
-  .uso-kinds { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; margin: 0; list-style: none; }
-  .uso-kinds li { font-size: 12.5px; padding: 2px 8px; border: 1px solid var(--rv-line); border-radius: 6px; color: var(--rv-muted); }
-  .uso-kinds b { color: var(--rv-text); font-weight: 600; }
   /* like the CorrerIA (.uso-ult): the last thing in the card; the arrow (turns when open) and the clock before the name */
   .uso-ult { margin: 10px 0 0; padding: 0 0 10px; }
   .uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--rv-accent-ink); font-weight: 600; cursor: pointer; list-style: none; }
@@ -166,6 +170,11 @@ export const usageStyles = `
   .uso-ult li .t { flex-basis: 100%; font-size: 13px; }
   @media (prefers-reduced-motion: reduce) { .uso-ult summary .ic-s, .uso-bar i { transition: none; } }
   .uso-note { font-size: 13px; line-height: 1.5; color: var(--rv-muted); margin: 10px 0 0; }
+  /* the fold of the notes right above the Últimos pedidos: one under the other, like a list */
+  .uso-onde { padding-bottom: 0; }
+  .uso-onde[open] { padding-bottom: 6px; }
+  .uso-onde + .uso-ult { margin-top: 0; }
+  .uso-onde .uso-note:first-of-type { margin-top: 4px; }
   .uso-note + .uso-note { margin-top: 4px; }
   .uso-note a { color: var(--rv-accent-ink); }
   .uso-note code { font-size: 12px; }

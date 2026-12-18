@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { html } from "../frontend/vendor/lit-all.min.js";
 import { text, click, labels, controls, render, fakeApi, hostOf } from "./_lit.mjs";
 import { usagePanel, kTokens, usageStyles } from "../frontend/src/usage-panel.js";
+import { USO_NOMES } from "../frontend/src/uso-nomes.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "../frontend/src/look.js";
 import { swipeStart, swipeEnd, slideIn } from "../frontend/src/swipe.js";
 import { DataMixin } from "../frontend/src/datapanel.js";
@@ -66,9 +67,9 @@ describe("usage panel", () => {
     assert.match(text(usagePanel({ u: U(), day: "2026-10-28", head: "" })), /qua, 28\/10: 4 pedidos, 1 com erro\./);
     assert.match(text(usagePanel({ u: U(), day: "2026-10-29", head: "" })), /qui, 29\/10: 2 pedidos, 2 recusados pelo limite\./);
   });
-  it("the kinds, most used first (unknown kinds by their key)", () => {
-    assert.match(text(usagePanel({ u: U(), head: "" })), /Mensagens 10 Fotos 3 outra 2/);
-    assert.doesNotMatch(render(usagePanel({ u: U({ semana: { chamadas: 0 } }), head: "" })).html, /uso-kinds/, "no kinds this week: no row");
+  it("sem o Em 7 dias (o dono: «agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário … tirar fora esse em 7 dias de todos os apps»)", () => {
+    assert.doesNotMatch(render(usagePanel({ u: U(), head: "" })).html, /Em 7 dias|uso-kinds|Nos últimos 7 dias/);
+    assert.doesNotMatch(text(usagePanel({ u: U(), head: "" })), /Mensagens 10|Fotos 3|outra 2/, "nem os tipos da semana");
   });
   it("the last calls: kind, AI (friendly name or from the id), result, seconds, tokens, images, when", () => {
     const t = text(usagePanel({ u: U(), head: "", names: { "ai_task.google_ai_task": "Google AI Task" } }));
@@ -77,15 +78,15 @@ describe("usage panel", () => {
     assert.match(t, /Sugestões padrão do Home Assistant resposta fora do formato 1 s · ≈ 800 tokens · 1 imagem ·/);
     assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido\./);
   });
-  it("organized like the CorrerIA (o dono: \"organizar isso aqui, olha a zona\"): the day, Em 7 dias with the kinds, the cost, the notes and Últimos pedidos at the end", () => {
+  it("organized like the CorrerIA (o dono: \"organizar isso aqui, olha a zona\"): the day, the cost, the notes folded and Últimos pedidos at the end", () => {
     const u = U({ hoje: { chamadas: 8, tokens: 950, custo_usd: 0.004 }, semana: { ...U().semana, custo_usd: 0.09 }, mes: { ...U().mes, custo_usd: 1.234 } });
     const h = render(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })).html;
-    const at = ['class="uso-tiles"', 'class="uso-chart"', 'class="uso-days"', 'class="uso-cap"', "Em 7 dias", 'class="uso-kinds"', "Custo pelo CorrerIA", 'class="uso-tile din"', 'class="uso-note"', 'class="uso-ult"'].map((s) => h.indexOf(s));
+    const at = ['class="uso-tiles"', 'class="uso-chart"', 'class="uso-days"', 'class="uso-cap"', "Custo pelo CorrerIA", 'class="uso-tile din"', 'class="uso-ult uso-onde"', 'class="uso-note"', 'class="uso-ult"'].map((s) => h.indexOf(s));
     assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order (${at})`);
-    assert.match(text(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })), /Custo pelo CorrerIA Hoje US\$ 0 menos de 1 centavo 7 dias US\$ 0,09 Este mês US\$ 1,23 O CorrerIA estima o custo\. Gemini: /);
+    assert.match(text(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })), /Custo pelo CorrerIA Hoje US\$ 0 menos de 1 centavo 7 dias US\$ 0,09 Este mês US\$ 1,23 Onde ver o consumo e o saldo Gemini: /);
+    assert.doesNotMatch(text(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })), /estima o custo/, "o dono: «pode tirar fora esse comentário»");
     const sem = render(usagePanel({ u: U(), head: "" })).html;
-    assert.ok(!sem.includes("Custo") && sem.indexOf("Em 7 dias") < sem.indexOf('class="uso-ult"'), "no cost: no Custo");
-    assert.ok(!render(usagePanel({ u: U({ semana: { chamadas: 0 } }), head: "" })).html.includes("Em 7 dias"), "no kinds: no Em 7 dias");
+    assert.ok(!sem.includes("Custo") && !sem.includes("Em 7 dias") && sem.includes('class="uso-ult"'), "no cost: no Custo");
   });
   it("where to see the exact use and the balance: a line for each provider of the AIs in use", () => {
     const panel = (using, ias = {}, names = {}) => usagePanel({ u: U({ semana: { chamadas: 0, ias }, mes: { chamadas: 0 } }), head: "", using, names });
@@ -113,6 +114,34 @@ describe("usage panel", () => {
     assert.equal((render(panel("correria.gemini", { "ai_task.claude": 1 })).html.match(/class="uso-note"/g) || []).length, 1, "one, by the central");
     // one by the central and the other with the key of the app: its line and the CorrerIA's
     assert.match(note(["correria.claude", "ai_task.google_leitura"]), /Gemini: .*Claude e Gemini pelo CorrerIA/);
+  });
+  it("as notas de onde ver numa dobra fechada de início (o dono: «coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade»)", () => {
+    const v = () => usagePanel({ u: U(), head: "", using: ["ai_task.google_conversa", "ai_task.claude_leitura"] });
+    const dobra = (h) => /<details class="uso-ult uso-onde"([^>]*)>([\s\S]*?)<\/details>/.exec(h);
+    let d = dobra(render(v()).html);
+    assert.ok(d, "a dobra");
+    assert.doesNotMatch(d[1], /\bopen\b/, "fechada de início");
+    assert.match(text(d[0]), /^Onde ver o consumo e o saldo Gemini: .*Claude: /);
+    const abre = (open) => controls(v()).find((c) => c.on.toggle).on.toggle({ target: { open } });
+    abre(true);
+    d = dobra(render(v()).html);
+    assert.match(d[1], /\bopen\b/, "aberta, a sessão lembra");
+    for (const href of ["https://aistudio.google.com/", "https://platform.claude.com/usage"]) assert.ok(d[2].includes(`href="${href}"`), href);
+    abre(false);
+    assert.doesNotMatch(dobra(render(v()).html)[1], /\bopen\b/, "fechada de novo");
+    assert.doesNotMatch(render(usagePanel({ u: U({ semana: { chamadas: 0 }, mes: { chamadas: 0 } }), head: "", using: "ai_task.ollama" })).html, /uso-onde/, "sem nota, sem dobra");
+  });
+  it("o nome de cada tipo vem do app, o que é e de onde vem (o dono: «sugestões do que? … precisa indicar corretamente em todos os cenários e apps com uso de IA»)", () => {
+    const u = U({ semana: { ...U().semana, tipos: { sugestao: 2, anexo: 1, arquivo: 1, mensagem: 1 } }, ultimas: [{ tipo: "sugestao", ia: "", resultado: "ok", segundos: 1, tokens: 800, quando: "2026-11-02T14:05:00-03:00" }] });
+    const t = text(usagePanel({ u, head: "", kinds: USO_NOMES }));
+    assert.doesNotMatch(t, /Em 7 dias/);
+    assert.match(t, /Últimos pedidos \(1\) Informações médicas padrão do Home Assistant/);
+    assert.doesNotMatch(t, /(Sugestões|Mensagens|Fotos|Anexos|Arquivos pelo CorrerIA) (\d|padrão)|sugestao|\bmensagem \d|\bfotos \d/, "nem o nome genérico nem a chave crua");
+    // cada tipo que o servidor deste app grava tem o seu nome
+    assert.deepEqual(Object.keys(USO_NOMES).sort(), ["anexo", "arquivo", "conversa", "fotos", "mensagem", "sugestao"]);
+    // sem o mapa do app, o nome genérico (os testes de cima); com um tipo desconhecido, a chave
+    const novo = [{ tipo: "novo", ia: "", resultado: "ok", segundos: 1, tokens: 1, quando: "2026-11-02T14:05:00-03:00" }];
+    assert.match(text(usagePanel({ u: U({ ultimas: novo }), head: "", kinds: USO_NOMES })), /Últimos pedidos \(1\) novo /);
   });
   it("o dono: «chamada» vira «pedido» e «cota» vira «limite» (só o texto)", () => {
     const v = usagePanel({ u: U(), day: "2026-10-29", head: "" });
