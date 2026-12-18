@@ -44,7 +44,7 @@ describe("Central do CorrerIA no servidor", () => {
   it("ligada: o Claude do CorrerIA na caixa; escolhido, a Conversa vai por lá e o Uso da IA conta", async () => {
     await c.call("cronologia/prefs/set_app", { prefs: { correria_on: true, ai_entity: "correria.claude" } });
     const st = await c.call("cronologia/ai/status");
-    assert.deepEqual(st.entities.at(-1), { id: "correria.claude", name: "Claude (pelo CorrerIA)", images: true, available: true });
+    assert.deepEqual(st.entities.at(-1), { id: "correria.claude", name: "Claude (pelo CorrerIA)", images: true, available: true, central: true });
     assert.deepEqual(st.using, { id: "correria.claude", name: "Claude (pelo CorrerIA)" });
     const out = await c.call("cronologia/ai/chat", { messages: [{ role: "user", text: "Oi" }], context });
     assert.equal(out.reply, "Oi, pelo CorrerIA.");

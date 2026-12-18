@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { text, render, click, labels, controls } from "./_lit.mjs";
 import { DatePick, datePickField, otherLabel } from "../frontend/src/datepick.js";
 import { ymd } from "../frontend/src/util.js";
-import { quickPicks, longDate, monthTitle, monthOf } from "../frontend/src/calendar.js";
+import { quickPicks, longDate, monthTitle, monthOf, renderCalendar } from "../frontend/src/calendar.js";
 const dateText = (v) => otherLabel(v);
 
 // dates of this year (the label of a date of another year has the year: the tests do not depend on the clock)
@@ -143,5 +143,43 @@ describe("calendar.js: the shortcuts and the month (1.181.1, the paths)", () => 
     assert.equal(monthOf("2026-03-09"), "2026-03");
     assert.equal(monthOf("", new Date(2026, 0, 5)), "2026-01");
     assert.equal(monthOf(undefined, new Date(2026, 11, 31)), "2026-12");
+  });
+});
+
+describe("calendar.js: the first and the last day allowed, and the week of the shortcuts", () => {
+  const icon = (n) => n;
+  const no = () => {};
+  // the controls of the month: [text or aria-label, disabled]
+  const estado = (v) => controls(v).map((c) => [c.aria || c.text, /\sdisabled(\s|$)/.test(c.attrs)]);
+
+  it("on a Saturday the Sábado is the next one; on a Monday, the Próx. semana is the next Monday", () => {
+    assert.deepEqual(quickPicks("futuro", new Date(2026, 10, 14)).map((q) => [q.label, q.date]),
+      [["Hoje", "2026-11-14"], ["Amanhã", "2026-11-15"], ["Sábado", "2026-11-21"], ["Próx. semana", "2026-11-16"]]);
+    assert.deepEqual(quickPicks("futuro", new Date(2026, 10, 16)).map((q) => [q.label, q.date]),
+      [["Hoje", "2026-11-16"], ["Amanhã", "2026-11-17"], ["Sábado", "2026-11-21"], ["Próx. semana", "2026-11-23"]]);
+  });
+
+  it("the months of the year: only the ones between the first and the last day; no year before or after", () => {
+    const v = renderCalendar({ icon, month: "2027-06", value: "2027-06-10", today: "2027-06-01", onPick: no, onMonth: no, min: "2027-03-15", max: "2027-09-10", months: true, onMonths: no });
+    const e = estado(v);
+    assert.deepEqual(e.slice(0, 3), [["Ano anterior", true], ["Voltar aos dias", false], ["Próximo ano", true]]);
+    assert.deepEqual(e.slice(3).map(([, d]) => d), [true, true, false, false, false, false, false, false, false, true, true, true], "from March to September");
+    const sem = estado(renderCalendar({ icon, month: "2027-06", value: "", today: "", onPick: no, onMonth: no, months: true, onMonths: no }));
+    assert.ok(sem.every(([, d]) => !d), "without limits, all");
+    const longe = estado(renderCalendar({ icon, month: "2027-06", value: "", today: "", onPick: no, onMonth: no, min: "2026-01-01", max: "2028-12-31", months: true, onMonths: no }));
+    assert.deepEqual(longe.slice(0, 3).map(([, d]) => d), [false, false, false], "the years around are allowed");
+  });
+
+  it("the days: the month before and after only within the limits; the title opens the months", () => {
+    const meses = [];
+    const v = renderCalendar({ icon, month: "2027-03", value: "", today: "", onPick: no, onMonth: no, min: "2027-03-01", max: "2027-03-31", onMonths: (x) => meses.push(x) });
+    const e = estado(v);
+    assert.equal(e.find(([t]) => t === "Mês anterior")[1], true, "nothing before the first day");
+    assert.equal(e.find(([t]) => t === "Próximo mês")[1], true, "nothing after the last day");
+    click(v, /escolher o mês/);
+    assert.deepEqual(meses, [true]);
+    const livre = estado(renderCalendar({ icon, month: "2027-03", value: "", today: "", onPick: no, onMonth: no, min: "2027-02-10", max: "2027-04-02", onMonths: no }));
+    assert.equal(livre.find(([t]) => t === "Mês anterior")[1], false);
+    assert.equal(livre.find(([t]) => t === "Próximo mês")[1], false);
   });
 });

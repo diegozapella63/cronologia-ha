@@ -800,6 +800,12 @@ export const RewardsMixin = (Base) =>
         await this._saveDemerits(next);
         return this._abrirOutro(() => this._openSheet("demerit", { id: null, title: "", points, mode: "add" }));
       }
+      if (this._janela) {
+        // 1.209.0: na janela do CorrerIA, grava antes de fechar (ele fecha a moldura) e avisa salvo
+        await this._saveDemerits(next);
+        this._janelaSalvo = true;
+        return this._closeSheet();
+      }
       await this._closeSheet();
       await this._saveDemerits(next);
       this._showToast(f.id ? "Demérito salvo" : `Demérito criado: ${clip(title, 28)} · −${points}`);

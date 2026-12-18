@@ -389,6 +389,117 @@ describe("frontend/src/medinfo-ui", () => {
   });
 });
 
+describe("frontend/src/medinfo-ui: os casos de borda", () => {
+  it("sem os dados de sempre: sem kind, sem pessoa, sem horários, sem o mapa, erros sem mensagem e fora da janela", async () => {
+    const calls = [];
+    let falha = null;
+    class Base {
+      constructor() {
+        this._sheet = "outra";
+        this._form = null;
+        this.api = {
+          async medInfoFetch(p) {
+            calls.push(["fetch", p]);
+            if (falha) throw falha;
+            return { key: medInfoKey(p.nome, p.quem), info: { resumo: "Ajuda no sono.", perfil: p.perfil || "" } };
+          },
+          async medInfoSave(p) { calls.push(["save", p]); return { key: medInfoKey(p.nome, p.quem), info: p.info }; },
+          async medInfoDelete() { return { ok: true }; },
+        };
+      }
+      _ix() { return { catalog: [{ kind: "remedio", summary: "Melatonina", time: "22:00" }, { kind: "remedio", summary: "Melatonina", time: "tarde" }] }; }
+      _app() { return null; }
+      _setForm(ch) { this._form = { ...this._form, ...ch }; }
+      async _saveAppPrefs(ch) { calls.push(["prefs", ch]); throw new Error("sem gravar"); }
+      _showToast(m) { calls.push(["toast", m]); }
+      _haptic() {}
+      _recusar(c) { calls.push(["recusar", c]); }
+      requestUpdate() {}
+    }
+    const app = new (MedInfoMixin(Base))();
+    // sem o mapa ainda; com quem toma, cai no salvo sem pessoa
+    assert.equal(app._medInfoOf("Melatonina", "Beto"), null);
+    app._medInfo = { [medInfoKey("Melatonina", "")]: { resumo: "Geral" } };
+    assert.equal(app._medInfoOf("Melatonina", "Beto").resumo, "Geral", "a de todos, quando não há a da pessoa");
+    app._medInfo = undefined;
+    // sem pessoas no índice nem em Família
+    assert.deepEqual(app._personMeta("Beto"), { pet: false, perfil: "" });
+    // sem kind e o dia todo: só os horários válidos do catálogo
+    assert.deepEqual(app._medHorariosDe({ summary: "Melatonina", allDay: true }), ["22:00"]);
+    // o perfil novo de quem não está em Família (a gravação que falha não quebra)
+    await assert.rejects(app._savePersonPerfil("Beto", "homem"), /sem gravar/);
+    assert.deepEqual(calls.at(-1), ["prefs", { people: { Beto: { perfil: "homem" } } }]);
+
+    // a ficha: sem kind, o perfil escolhido no formulário (um pet), sem dose, repetição nem notas
+    app._form = { medPerfil: "gato" };
+    await app._fetchMedInfoForEvent({ summary: "Melatonina", allDay: true });
+    const pedido = calls.find(([k]) => k === "fetch")[1];
+    assert.deepEqual([pedido.quem, pedido.dose, pedido.frequencia, pedido.perfil, pedido.pet, pedido.observacoes], ["", "", "", "gato", true, ""]);
+    assert.equal(app._medInfoOf("Melatonina").resumo, "Ajuda no sono.");
+    // o perfil novo de quem toma vai para Família (e a falha fica quieta)
+    app._form = { medPerfil: "cachorro" };
+    await app._fetchMedInfoForEvent({ summary: "Melatonina", kind: { who: "Rex" }, start: new Date(2026, 11, 16, 9, 30), allDay: false });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.ok(calls.some(([k, v]) => k === "prefs" && v.people && v.people.Rex), "o perfil do Rex");
+    // erro sem mensagem: a frase de sempre
+    falha = new Error("");
+    await app._fetchMedInfoForEvent({ summary: "Melatonina", kind: { who: "" } });
+    assert.equal(app._medErr, "Não consegui buscar as informações.");
+
+    // apagar sem o mapa
+    app._medInfo = undefined;
+    await app._deleteMedInfo("Melatonina");
+    assert.deepEqual(app._medInfo, {});
+
+    // o formulário: sem formulário, nada; fora da janela do formulário, a resposta não muda o formulário
+    app._form = null;
+    await app._fetchMedInfoForForm();
+    falha = null;
+    app._form = { title: "Melatonina", freq: "intervalo", times: "22:00", mode: "edit" };
+    app._medInfo = undefined;
+    await app._fetchMedInfoForForm();
+    const p2 = calls.filter(([k]) => k === "fetch").at(-1)[1];
+    assert.deepEqual([p2.frequencia, p2.quem, p2.dose, p2.horarios, p2.observacoes, p2.salvar], ["A cada 2 dias", "", "", [], "", true]);
+    assert.equal(app._form.medInfo, undefined, "outra janela: o formulário fica como estava");
+    assert.equal(app._medInfoOf("Melatonina").resumo, "Ajuda no sono.", "na edição, já salva");
+    app._form = { title: "Melatonina", freq: "outra" };
+    falha = new Error("");
+    await app._fetchMedInfoForForm();
+    assert.equal(calls.filter(([k]) => k === "fetch").at(-1)[1].frequencia, "");
+    assert.equal(calls.at(-1)[1], "Não consegui buscar as informações.");
+    falha = null;
+
+    // salvar do formulário: sem formulário; sem nome e sem quem toma; o perfil da própria informação
+    await app._saveMedInfoFromForm(null);
+    await app._saveMedInfoFromForm({ kind: "remedio", medInfo: { resumo: "x" } });
+    app._medInfo = undefined;
+    await app._saveMedInfoFromForm({ kind: "remedio", title: "Melatonina", medInfo: { resumo: "x", perfil: "gato" } });
+    assert.equal(calls.filter(([k]) => k === "save").at(-1)[1].info.perfil, "gato");
+    await app._saveMedInfoFromForm({ kind: "remedio", title: "Melatonina", medInfo: { resumo: "x" } });
+    assert.equal(calls.filter(([k]) => k === "save").at(-1)[1].info.perfil, "");
+    await app._saveMedInfoFromForm({ kind: "remedio", title: "Melatonina", who: "Rex", perfil: "cachorro" });
+
+    // os perfis: sem quem toma, todos; com, só os de pessoa ou de pet; o toque escolhe e o toque de novo tira
+    const picks = [];
+    const todos = app._renderPerfilChips("", { onPick: (k) => picks.push(k) });
+    assert.match(text(todos), /Mulher.*Cachorro/s);
+    assert.doesNotMatch(text(app._renderPerfilChips("gato", { who: "Mia", pet: true, onPick: (k) => picks.push(k) })), /Mulher/);
+    click(app._renderPerfilChips("gato", { who: "Mia", pet: true, onPick: (k) => picks.push(k) }), "Gato");
+    click(app._renderPerfilChips("gato", { who: "Mia", pet: true, onPick: (k) => picks.push(k) }), "Cachorro");
+    assert.deepEqual(picks, ["", "cachorro"]);
+
+    // o corpo: data que não é data, listas vazias, sem o aviso de dose
+    const corpo = text(app._renderMedInfoBody({ resumo: "Ajuda no sono.", em: "ontem", como_tomar: [], confere: true, aviso_dose: "x" }, {}));
+    assert.match(corpo, /Gerado pela IA\. Não substitui o médico/);
+    assert.doesNotMatch(corpo, /Como tomar|Confira/);
+    // a ficha: o perfil da própria informação vale mais que o de Família
+    app._medInfo = { [medInfoKey("Melatonina", "")]: { resumo: "Ajuda no sono.", perfil: "gato" } };
+    assert.match(text(app._renderMedInfoSection({ summary: "Melatonina" })), /veterinário/);
+    app._medInfo = { [medInfoKey("Melatonina", "")]: { resumo: "Ajuda no sono." } };
+    assert.match(text(app._renderMedInfoSection({ summary: "Melatonina" })), /médico/);
+  });
+});
+
 describe("Ferramentas do CorrerIA: informacoes_medicas, resumo e cadastros", () => {
   it("expõe informações médicas salvas com filtro por remédio/quem e enriquece resumo e cadastros", async () => {
     const { Ferramentas, FERRAMENTAS } = await import("../cronologia/rootfs/app/lib/ferramentas.js");

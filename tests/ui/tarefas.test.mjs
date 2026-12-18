@@ -258,7 +258,8 @@ describe("tasks: the card of the Agora", () => {
     assert.match(t, /Amanhã cedo amanhã às 09:00 · a cada 2 semanas · Casa Sala TV/);
     assert.doesNotMatch(t, /Semana que vem|Feita ontem/);
     assert.doesNotMatch(t, /Feita hoje|Um dia/, "more than 6: the rest under Mais");
-    assert.match(t, /Mais 2 Das listas do ResolvIA\. Escolha quais aparecem em Mais › Configurações › Integrações\.$/);
+    assert.match(t, /Mais 2$/, "1.208.1 (o dono: \"pode tirar essa info\"): sem a nota das listas do ResolvIA no fim");
+    assert.doesNotMatch(t, /Das listas do ResolvIA/);
     const h = render(a._renderTodosPanel()).html;
     assert.equal((h.match(/class="due-tag late"/g) || []).length, 3);
     assert.equal((h.match(/class="due-tag today"/g) || []).length, 2);

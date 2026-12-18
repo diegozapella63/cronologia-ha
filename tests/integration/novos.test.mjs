@@ -12,7 +12,7 @@ import path from "node:path";
 import { tmpDir } from "../helpers.mjs";
 
 const TELA = "/api/hassio_ingress/Ana_Beto-123abc";
-const TODOS = ["evento", "tarefa", "remedio", "conta", "rotina", "manutencao"];
+const TODOS = ["evento", "tarefa", "remedio", "conta", "rotina", "manutencao", "fora", "pessoa"]; // 1.209.0: Dias fora e Família (o Demérito, com o placar)
 const SEM_TAREFA = TODOS.filter((t) => t !== "tarefa");
 
 describe("1.151.0: the tela and the novos of the correria.json", () => {

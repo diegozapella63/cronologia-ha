@@ -2615,6 +2615,11 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     else if (tipo === "tarefa") {
       if (!this._todoLists().length) return false;
       this._openTodoForm();
+    } else if (tipo === "fora") this._openFora(); // 1.209.0
+    else if (tipo === "pessoa") this._openPessoa();
+    else if (tipo === "demerito") {
+      if (!this._scoreOn()) return false;
+      this._openDemeritForm();
     } else if (NOVOS_TIPOS.has(tipo)) this._openKindForm({ kind: tipo });
     else return false;
     return true;
@@ -4360,6 +4365,48 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     </div>`;
   }
 
+  /** 1.209.0 (o dono: "no correria o adicionar do cronologia deve ter a opção de Dias fora"): a janela Dias fora, com as
+   *  mesmas datas de Mais › Pessoas e férias (o away das preferências). Já com dias fora, abre com eles e o Tirar. */
+  _openFora() {
+    const a = this._away();
+    const today = ymd(new Date(this._now));
+    this._openSheet("fora", { from: a ? a.from : today, to: a ? a.to : ymd(addDays(fromYmd(today), 4)), tinha: !!a });
+  }
+
+  _renderForaSheet() {
+    const f = this._form || {};
+    const ws = this._app("week_start", 1);
+    return html`${this._sheetHead("Dias fora", null, "plane")}
+      <div class="away-dates">
+        ${datePickField("De", f.from, (v) => this._foraDe(v), { weekStart: ws, bid: "fora-from" })}
+        ${datePickField("Até", f.to, (v) => this._foraAte(v), { min: f.from, weekStart: ws, bid: "fora-to" })}
+      </div>
+      <span class="field-hint away-cal">${icon("calendar-x")}<span>As rotinas, as tarefas e as manutenções voltam em ${dateShort(addDays(fromYmd(f.to), 1), new Date(this._now))}.</span></span>
+      <div class="sheet-actions">
+        ${f.tinha ? html`<button class="btn outline" data-fora="tirar" @click=${() => this._saveFora(null)}>${icon("x")}Tirar os dias fora</button>` : nothing}
+        <button class="btn primary" data-fora="salvar" @click=${() => this._saveFora({ from: f.from, to: f.to })}>${icon("check")}Salvar</button>
+      </div>`;
+  }
+
+  /** O De: o Até nunca fica antes dele. */
+  _foraDe(v) {
+    const f = this._form || {};
+    if (v) this._setForm({ from: v, to: f.to < v ? v : f.to });
+  }
+
+  /** O Até: nunca antes do De. */
+  _foraAte(v) {
+    const f = this._form || {};
+    if (v) this._setForm({ to: v < f.from ? f.from : v });
+  }
+
+  async _saveFora(away) {
+    await this._saveAppPrefs({ away });
+    if (this._janela) this._janelaSalvo = true;
+    await this._closeSheet();
+    this._showToast(away ? "Dias fora salvos" : "Dias fora tirados");
+  }
+
   async _loadVoos() {
     if (!this.api || !this.api.voosEstado) return;
     try {
@@ -4819,6 +4866,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "extra") body = this._renderExtraSheet();
     else if (this._sheet === "demerit") body = this._renderDemeritSheet();
+    else if (this._sheet === "fora") body = this._renderForaSheet();
     else if (this._sheet === "pessoa") body = this._renderPessoaSheet();
     else if (this._sheet === "prize") body = this._renderPrizeSheet();
     else if (this._sheet === "bill") {

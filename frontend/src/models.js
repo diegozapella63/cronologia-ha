@@ -2181,6 +2181,12 @@ export const ModelsMixin = (Base) =>
         await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
         return this._abrirOutro(() => this._openSheet("pessoa", { name: "", pet: !!f.pet, perfil: "", mode: "add" }));
       }
+      if (this._janela) {
+        // 1.209.0: na janela do CorrerIA, grava antes de fechar (ele fecha a moldura) e avisa salvo
+        await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
+        this._janelaSalvo = true;
+        return this._closeSheet();
+      }
       await this._closeSheet();
       await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
       this._showToast(f.pet ? `Pet adicionado: ${name}` : `Pessoa adicionada: ${name}`);

@@ -655,10 +655,17 @@ export const NOVOS = [
   { tipo: "conta", nome: "Conta", ic: "receipt" },
   { tipo: "rotina", nome: "Rotina", ic: "spray-can" },
   { tipo: "manutencao", nome: "Manutenção", ic: "wrench" },
+  // 1.209.0 (o dono: "no correria o adicionar do cronologia deve ter a opção de Dias fora, de Familia (que abre para
+  // adicionar alguém ou pet)"; "e no correria do cronologia também para adicionar Deméritos"): a janela Dias fora, a Nova
+  // pessoa ou pet e o Novo demérito (só com o placar ligado)
+  { tipo: "fora", nome: "Dias fora", ic: "plane" },
+  { tipo: "pessoa", nome: "Família", ic: "users" },
+  { tipo: "demerito", nome: "Demérito", ic: "thumbs-down" },
 ];
 
-/** O `novos` de agora: todos, menos a Tarefa sem uma lista que aceite (tarefas: o `todos.lists` do índice da Agora). */
-export function novosDaqui(tarefas) {
+/** O `novos` de agora: todos, menos a Tarefa sem uma lista que aceite (tarefas: o `todos.lists` do índice da Agora) e o
+ *  Demérito sem o placar ligado (recompensas: o `placarInfo().ativo`). */
+export function novosDaqui(tarefas, { recompensas = false } = {}) {
   const lista = (tarefas || []).some((l) => l && !l.unavailable && (Number(l.features) & 1) === 1);
-  return NOVOS.filter((n) => n.tipo !== "tarefa" || lista).map((n) => ({ ...n }));
+  return NOVOS.filter((n) => (n.tipo !== "tarefa" || lista) && (n.tipo !== "demerito" || recompensas)).map((n) => ({ ...n }));
 }

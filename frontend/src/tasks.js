@@ -260,7 +260,6 @@ export const TasksMixin = (Base) =>
               )}`
           : nothing}
         ${items.length > 6 && !full ? html`<button class="add-line" @click=${() => ((this._todosOpen = !this._todosOpen), this.requestUpdate())}>${icon(this._todosOpen ? "chevron-up" : "chevron-down")}${this._todosOpen ? "Mostrar menos" : `Mais ${items.length - 6}`}</button>` : nothing}
-        ${full ? nothing : html`<div class="panel-foot plain">${icon("list-checks")}<span>Das listas do ResolvIA. Escolha quais aparecem em Mais › Configurações › Integrações.</span></div>`}
       </div>`;
     }
 

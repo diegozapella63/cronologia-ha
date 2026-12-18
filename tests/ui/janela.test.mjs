@@ -405,3 +405,67 @@ describe("1.151.0: /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the 
     app.api = origApi;
   });
 });
+
+describe("1.209.0: the Dias fora, the Família and the Demérito in the Adicionar of the CorrerIA", () => {
+  it("Dias fora: the window with De and Até (the Até never before the De); Salvar keeps the away and says «salvo»", async () => {
+    const { app, cr } = await montar({ tipo: "fora" });
+    assert.equal(app._sheet, "fora");
+    assert.equal(app._form.tinha, false, "no days away yet");
+    let raiz = desenhar(app);
+    assert.match(raiz.querySelector(".sheet").textContent, /Dias fora/);
+    assert.ok(raiz.querySelector('[data-fora="salvar"]'));
+    assert.equal(raiz.querySelector('[data-fora="tirar"]'), null, "nothing to take out");
+    assert.deepEqual(cr.novos(), [{ novo: "pronto", tipo: "fora" }]);
+    app._foraDe("");
+    app._foraAte(null);
+    const antes = { ...app._form };
+    app._foraDe("2027-03-10");
+    assert.deepEqual([app._form.from, app._form.to], ["2027-03-10", "2027-03-10"], "the Até follows the De");
+    app._foraAte("2027-03-02");
+    assert.equal(app._form.to, "2027-03-10", "never before the De");
+    app._foraAte("2027-03-14");
+    app._foraDe("2027-03-12");
+    assert.deepEqual([app._form.from, app._form.to], ["2027-03-12", "2027-03-14"]);
+    assert.ok(antes.from && antes.to, "the empty pick changes nothing");
+    raiz = desenhar(app);
+    assert.match(raiz.querySelector(".sheet").textContent, /voltam em/);
+    await app._saveFora({ from: app._form.from, to: app._form.to });
+    assert.deepEqual(app._app("away", null), { from: "2027-03-12", to: "2027-03-14" });
+    assert.equal(app._sheet, null);
+    assert.deepEqual(cr.novos().at(-1), { novo: "salvo", tipo: "fora" });
+  });
+
+  it("Dias fora already set: the window opens with them and the Tirar takes them out", async () => {
+    const { app, cr } = await montar({ tipo: "fora" });
+    await app._saveAppPrefs({ away: { from: "2027-04-01", to: "2027-04-05" } });
+    app._openFora();
+    assert.deepEqual([app._form.from, app._form.to, app._form.tinha], ["2027-04-01", "2027-04-05", true]);
+    const raiz = desenhar(app);
+    assert.ok(raiz.querySelector('[data-fora="tirar"]'));
+    await app._saveFora(null);
+    assert.equal(app._app("away", null), null);
+    assert.deepEqual(cr.novos().at(-1), { novo: "salvo", tipo: "fora" });
+  });
+
+  it("Família: the Nova pessoa ou pet, saved before the window closes, «salvo»", async () => {
+    const { app, cr } = await montar({ tipo: "pessoa" });
+    assert.equal(app._sheet, "pessoa");
+    assert.deepEqual(cr.novos(), [{ novo: "pronto", tipo: "pessoa" }]);
+    app._setForm({ name: "Tia Zuleica" });
+    await app._savePessoa();
+    assert.ok("Tia Zuleica" in (app._app("people", null) || {}), "the person kept");
+    assert.equal(app._sheet, null);
+    assert.deepEqual(cr.novos().at(-1), { novo: "salvo", tipo: "pessoa" });
+  });
+
+  it("Demérito: with the placar on, the Novo demérito, saved before the window closes, «salvo» with the name; off, it does not open", async () => {
+    const { app, cr } = await montar({ tipo: "demerito" });
+    assert.equal(app._sheet, "demerit");
+    app._setForm({ title: "Toalha no chão do banheiro", points: 5 });
+    await app._saveDemeritForm();
+    assert.ok(app._demerits().some((d) => d.title === "Toalha no chão do banheiro"));
+    assert.deepEqual(cr.novos().at(-1), { novo: "salvo", tipo: "demerito", nome: "Toalha no chão do banheiro" });
+    app._scoreOn = () => false;
+    assert.equal(app._novoAbre("demerito"), false, "the placar off: no window");
+  });
+});

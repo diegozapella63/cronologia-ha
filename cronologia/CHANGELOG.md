@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.209.0
+
+- **Adicionar do CorrerIA**: novas opções **Dias fora** (uma janela com De e Até), **Família** (abre a Nova pessoa ou pet) e **Demérito** (só com o placar ligado).
+- **Tarefas**: saiu a nota «Das listas do ResolvIA. Escolha quais aparecem em Mais › Configurações › Integrações.»
+
 ## 1.208.0
 
 - **Painel da Tela cheia (bipar NF-e / NFC-e sem precisar focar campo)**: quando exibido dentro da Tela cheia do CorrerIA, o painel agora captura leituras rápidas de QR Code ou chave de 44 dígitos independente de onde esteja o foco e encaminha direto para abrir a tela de **Nota fiscal**.

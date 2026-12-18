@@ -156,7 +156,7 @@ function recursosAgora() {
   return { recompensas: !!home.placarInfo().ativo, remedios: true, manutencao: true, contas: true, feriados: feriadosOn(), resolvia: app.resolvia_on === true, ia: !app.ai_off, anexos: true };
 }
 /** The novos of now: the Tarefa only with a list of tasks that takes new ones (the ResolvIA on). */
-const novosAgora = () => novosDaqui(home.index && home.index.todos && home.index.todos.lists);
+const novosAgora = () => novosDaqui(home.index && home.index.todos && home.index.todos.lists, { recompensas: !!home.placarInfo().ativo });
 let correriaLast = "";
 /** 1.151.0: the correria.json written again when its tela or its novos change. */
 function correriaSync() {
