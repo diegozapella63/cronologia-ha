@@ -26,12 +26,14 @@ async def main():
         for i in (n - 1, n - 2):
             h = heads.nth(i)
             nome = (await h.inner_text()).strip().split("\n")[0]
-            await h.evaluate("(el) => el.scrollIntoView({block: 'end'})"); await A.wait_for_timeout(250)
+            # perto do fim, com 60 px de folga: fechado, o título fica mais alto, e o clique do Playwright rolaria o que passa da tela
+            await h.evaluate("(el) => { el.scrollIntoView({block: 'end'}); el.closest('main').scrollTop += 60; }"); await A.wait_for_timeout(250)
             rol0 = await a.evaluate("(el) => el.shadowRoot.querySelector('main').scrollTop")
             y0 = await h.evaluate(TOPO)
-            await h.click(); await A.wait_for_timeout(450)
+            # 1,1 s: o título fica preso por 1 s, e o desenho seguinte (o botão de voltar ao topo) refaz o mosaico
+            await h.click(); await A.wait_for_timeout(1100)
             y1 = await h.evaluate(TOPO)
-            await h.click(); await A.wait_for_timeout(450)
+            await h.click(); await A.wait_for_timeout(1100)
             y2 = await h.evaluate(TOPO)
             check(rol0 > 0 and abs(y1 - y0) < 2 and abs(y2 - y0) < 2, f"{nome}: fechar e abrir sem pular ({rol0}: {y0}, {y1}, {y2})")
         check(not errs, f"no page errors {errs}")

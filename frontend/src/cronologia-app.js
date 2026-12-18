@@ -643,8 +643,13 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     keep(field ? FIELD_KEY : FOLD_KEY, set);
     // 1.209.1 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo, pq?
     // parece um bug geral nos apps"): o título tocado fica no mesmo lugar da tela depois do mosaico (o semPular do
-    // CorrerIA 1.152.2). No Abrir tudo e no Fechar tudo, que tocam em todos de uma vez, vale o primeiro: o botão fica no lugar
-    if (!this._segura) this._segura = { el, y0: el.getBoundingClientRect().top };
+    // CorrerIA 1.152.2). No Abrir tudo e no Fechar tudo, que tocam em todos de uma vez, vale o primeiro: o botão fica no lugar.
+    // O título fica preso por 1 s: a rolagem mostra o botão de voltar ao topo, e o desenho seguinte refaz o mosaico
+    if (!this._seguraLote) {
+      this._segura = { el, y0: el.getBoundingClientRect().top, ate: performance.now() + 1000 };
+      this._seguraLote = true;
+      queueMicrotask(() => (this._seguraLote = false));
+    }
     this._applyFolds();
     this._mosaicoDepois(); // 1.155.0: um cartão fechado ou aberto muda o mosaico
   }
@@ -652,8 +657,11 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
   /** 1.209.1: rola a caixa que rola (o main, ou o corpo da janela) para o título tocado voltar a y0. */
   _semPular() {
     const s = this._segura;
-    this._segura = null;
-    if (!s || !s.el.isConnected) return;
+    if (!s) return;
+    if (!s.el.isConnected || performance.now() > s.ate) {
+      this._segura = null;
+      return;
+    }
     const d = Math.round(s.el.getBoundingClientRect().top - s.y0);
     if (Math.abs(d) < 2) return;
     for (let p = s.el.parentElement; p; p = p.parentElement) {
@@ -806,6 +814,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       e.preventDefault();
       this._toggleFold(t[0], t[1]);
     });
+    // 1.209.1: quem rola a tela solta o título preso pelo _toggleFold
+    const solta = () => (this._segura = null);
+    this.renderRoot.addEventListener("wheel", solta, { passive: true });
+    this.renderRoot.addEventListener("touchmove", solta, { passive: true });
   }
 
   updated(changed) {
