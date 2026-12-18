@@ -2628,16 +2628,16 @@ export const painelStyles = css`
     width: 2px;
     background: var(--rv-line);
   }
+  /* 1.211.0 (a skill padroes-tela: «Nunca maiúsculas espaçadas num título»; o título de grupo em 500 14px na cor secundária) */
   .pn-sep {
     display: flex;
     align-items: center;
     gap: 10px;
     margin: 8px 0 2px 92px;
-    color: var(--rv-muted);
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    color: var(--rv-text-2);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
   }
   .pn-sep::after {
     content: "";
@@ -2652,10 +2652,9 @@ export const painelStyles = css`
     gap: 8px;
     padding: 12px 2px 2px;
     color: var(--rv-text-2);
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
   }
   .pn-grp .i {
     width: 17px;
@@ -2675,8 +2674,6 @@ export const painelStyles = css`
     order: 2;
     font-size: 13px;
     font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
     color: var(--rv-muted);
   }
   .pn-grp.late,

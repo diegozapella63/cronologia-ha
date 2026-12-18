@@ -469,6 +469,25 @@ describe("tasks: Adicionar › Tarefa", () => {
     assert.equal(none._form.list, "", "no list at all, and a browser that keeps nothing: an empty choice");
   });
 
+  it("1.211.0: the color of each list of the ResolvIA on its button (the dot, the tint when marked) and on its tile; without one, the orange", () => {
+    const a = new App({ todos: { lists: [list("todo.casa", "Casa", { cor: "#62B5FF" }), list("todo.beto", "Beto"), list("todo.ana", "Ana", { cor: "#62b5ff" })], items: [] }, app: { todo_owner: { "todo.beto": "Beto" }, todo_create_any: true, resolvia_on: true } });
+    a._openTodoForm();
+    a._form.list = "todo.casa";
+    const h = render(a._renderTodoForm()).html;
+    const azul = PALETTE.find((c) => c.id === "azul");
+    const laranja = PALETTE.find((c) => c.id === "laranja");
+    const botoes = [...h.matchAll(/<button class="pick list ?(on)?" style="([^"]*)"[^>]*>(.*?)<\/button>/g)].map((m) => [!!m[1], m[2], m[3]]);
+    assert.equal(botoes.length, 3);
+    assert.ok(botoes[0][0] && botoes[0][1].startsWith(`--c:${azul.fill};`) && botoes[0][2].includes('<span class="dot"></span>'), "Casa: the blue of the ResolvIA, marked, with the dot");
+    assert.ok(!botoes[1][0] && botoes[1][1].startsWith(`--c:${laranja.fill};`) && /class="i dot-ic"/.test(botoes[1][2]) && !botoes[1][2].includes('class="dot"'), "Beto's list: no color there, the orange; the icon of the person in place of the dot");
+    assert.ok(botoes[2][1].startsWith(`--c:${azul.fill};`), "the hex in any case");
+    assert.equal(a._listColor(null), laranja, "no list: the orange");
+    const tiles = (v) => [...render(v).html.matchAll(/<span class="tile" style="--c:(#[0-9A-Fa-f]{6});/g)].map((m) => m[1]);
+    assert.deepEqual(tiles(a._renderTodosSettings()).slice(0, 3), [azul.fill, laranja.fill, azul.fill], "Mais › Integrações: each list with its color");
+    a._openBring();
+    assert.deepEqual(tiles(a._renderBringSheet()), [azul.fill, laranja.fill, azul.fill], "Trazer do ResolvIA: the same");
+  });
+
   it("the form: the name, the list (of whom, and its name in the Home Assistant), the deadline, the time, the notes", () => {
     const a = new App({ todos: { lists: [list("todo.tarefas_casa", "Tarefas de casa Geral"), list("todo.tarefas_beto", "Tarefas de casa Beto"), list("todo.simples", "Compras", { features: TF.CREATE })], items: [] }, app: { todo_owner: { "todo.tarefas_beto": "Beto" }, todo_create_any: true, event_details: true }, form: { title: "", list: "todo.tarefas_beto", date: "2026-11-06", noDue: false, timed: false, time: "09:00", notes: "" } });
     let v = a._renderTodoForm();

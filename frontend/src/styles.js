@@ -1095,6 +1095,10 @@ export const styles = css`
     background: var(--c);
     flex: none;
   }
+  /* 1.211.0: a lista de outra pessoa (Nova tarefa) leva o ícone dela no lugar do pontinho, na cor da lista */
+  .pick.list .i.dot-ic {
+    color: var(--c);
+  }
   .pick.list.on {
     background: var(--cs);
     border-color: var(--c);

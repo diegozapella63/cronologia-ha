@@ -8,7 +8,7 @@
 // Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, css } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { greeting, plural, ymd, hm, startOfDay, fromYmd, dayLabel, MONTHS, WEEKDAYS } from "./util.js";
+import { greeting, plural, ymd, hm, startOfDay, fromYmd, dayLabel, MONTHS, WEEKDAYS, cap } from "./util.js";
 import { formatMoney } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { routineLate } from "./models.js";
 import { proximos } from "../../cronologia/rootfs/app/lib/feriados.js";
@@ -72,7 +72,7 @@ export const AgoraResumoMixin = (Base) =>
       return html`<div class="folhinha now-hero">
         <div class="fl-topo"><span class="fl-argola" aria-hidden="true"></span><span class="fl-argola" aria-hidden="true"></span><span class="fl-mes">${MONTHS[now.getMonth()]}</span><span class="fl-ano">${now.getFullYear()}</span></div>
         <div class="fl-folha">
-          <div class="fl-dia"><b class="fl-num">${now.getDate()}</b><span class="fl-sem">${WEEKDAYS[now.getDay()]}</span></div>
+          <div class="fl-dia"><b class="fl-num">${now.getDate()}</b><span class="fl-sem">${cap(WEEKDAYS[now.getDay()])}</span></div>
           <div class="fl-info">
             <div class="fl-ola">${greeting(this._userName(), now)}</div>
             ${f.total
@@ -233,12 +233,11 @@ export const agoraResumoStyles = css`
     color: var(--rv-accent-ink);
     font-variant-numeric: tabular-nums;
   }
+  /* 1.211.0 (a skill padroes-tela: «Nunca maiúsculas espaçadas num título»): o dia da semana em frase normal («Sexta») */
   .fl-sem {
     margin-top: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    text-transform: uppercase;
+    font-size: 15px;
+    font-weight: 500;
     color: var(--rv-muted);
   }
   .fl-ola {

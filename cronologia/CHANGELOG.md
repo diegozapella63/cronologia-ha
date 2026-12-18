@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.211.0
+
+- **Nova tarefa › Lista do ResolvIA**: cada lista aparece na cor que ela tem no ResolvIA. Uma lista sem cor fica laranja, como antes.
+- As listas em **Integrações › Tarefas do ResolvIA** e em **Trazer do ResolvIA** também mostram a cor de cada uma.
+- **Tela cheia**: «O dia todo», «Amanhã cedo», «Manhã», «Tarde» e «Noite» ficam sem letras maiúsculas, no tamanho dos outros títulos de grupo. O dia da semana embaixo do número aparece como «Sexta».
+- No calendário, o dia da semana em cima do número aparece em minúsculas («seg»), um pouco maior.
+
 ## 1.210.0
 
 - **Campos de número** (A cada, Volta, Por N dias, a quantidade do Repete, os pontos e o Outro valor): o tamanho dos outros campos e sem as setinhas do navegador; letras não entram.

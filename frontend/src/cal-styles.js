@@ -370,12 +370,12 @@ export const calStyles = css`
     background: var(--rv-surface-2);
     text-align: center;
   }
+  /* 1.211.0 (a skill padroes-tela: «Nunca maiúsculas espaçadas», a escala das letras): «seg», em 12px */
   .dh-cal small {
     font-family: var(--rv-body);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
     padding: 2px 0 1px;
     background: var(--rv-accent-soft);
     color: var(--rv-accent-ink);

@@ -3,7 +3,7 @@
 // the settings in Mais. Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, repeat, live } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { colorById, colorVars, plural, clip, cap, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, dayLabel, dateShort, splitLinks, shortNames, alturaDentro } from "./util.js";
+import { colorById, colorVars, nearestColor, plural, clip, cap, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, dayLabel, dateShort, splitLinks, shortNames, alturaDentro } from "./util.js";
 import { foldText, mirrorLists } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { renderEquipPicker } from "./equip-picker.js";
 import { placeTags, roomsShown } from "./place-tags.js";
@@ -299,6 +299,16 @@ export const TasksMixin = (Base) =>
       return src.lists.filter((l) => !l.unavailable && l.features & TF.CREATE);
     }
 
+    /**
+     * 1.211.0 (o dono: "as categorias (e acho que até os bancos tem cores) porque não usar elas aqui igual fizemos nos outros
+     * apps?"; "as cores das categorias, listas, etc.. serve somente para o botão e em lugares onde essa lista é visualizada
+     * como informação"): the color of the list in the ResolvIA (its integracao.json, `cor`), as the nearest of the palette;
+     * without one (an older ResolvIA, or only Home Assistant), the orange of the tasks.
+     */
+    _listColor(l) {
+      return nearestColor(l && l.cor) || colorById(TODO_COLOR);
+    }
+
     /** The person a list belongs to when it isn't this one (null for theirs or everyone's). */
     _otherOwner(id) {
       const owner = this._listOwners()[id];
@@ -461,7 +471,7 @@ export const TasksMixin = (Base) =>
         </label>
         <div class="field">
           <span class="flabel">Lista do ResolvIA</span>
-          <div class="chip-row">${lists.map((x) => html`<button class="pick list ${f.list === x.id ? "on" : ""}" style=${colorVars(colorById(TODO_COLOR), this._dark)} title=${x.name} @click=${() => this._setForm({ list: x.id })}>${icon(this._otherOwner(x.id) ? "user-round" : "list-checks")}<span>${clip(names.get(x.id).short, 30)}</span></button>`)}</div>
+          <div class="chip-row">${lists.map((x) => html`<button class="pick list ${f.list === x.id ? "on" : ""}" style=${colorVars(this._listColor(x), this._dark)} title=${x.name} @click=${() => this._setForm({ list: x.id })}>${this._otherOwner(x.id) ? icon("user-round", "dot-ic") : html`<span class="dot"></span>`}<span>${clip(names.get(x.id).short, 30)}</span></button>`)}</div>
           ${l && names.get(l.id).short !== l.name ? html`<div class="field-hint">${icon("list-checks")}<span>No Home Assistant: <b>${l.name}</b></span></div>` : nothing}
           ${/* 1.202.0 (o dono: "Lista de …: a tarefa aparece no CronologIA de … pode tirar essa INFO") */ ""}
         </div>
@@ -596,7 +606,7 @@ export const TasksMixin = (Base) =>
           : { tone: "ok", title: "Lendo as listas de tarefas do Home Assistant", text: `${counts} Concluir aqui conclui lá.` };
       // the hidden ones last, folded under Ocultas
       const listRow = (l) => html`<div class="row switch-row ${l.hidden ? "off" : ""}">
-            <span class="tile" style=${colorVars(colorById(TODO_COLOR), this._dark)}>${icon("list-checks")}</span>
+            <span class="tile" style=${colorVars(this._listColor(l), this._dark)}>${icon("list-checks")}</span>
             <div class="grow"><div class="label">${l.name}</div><div class="hint">${l.info === "integracao" ? "não aceita prazo" : l.info === "resolvia" ? "prazos desligados no ResolvIA" : l.due ? `${plural(l.due, "tarefa com prazo", "tarefas com prazo")}${l.overdue ? ` · ${plural(l.overdue, "atrasada", "atrasadas")}` : ""}` : "nenhuma com prazo"}</div>
               ${fromResolvia
                 ? owners[l.id] && !l.hidden
@@ -742,7 +752,7 @@ export const TasksMixin = (Base) =>
         <div class="bring-lists">
           ${lists.map(
             (l) => html`<button class="row" @click=${() => this._bringLoad(l.id)}>
-              <span class="tile" style=${colorVars(colorById(TODO_COLOR), this._dark)}>${icon("list-checks")}</span>
+              <span class="tile" style=${colorVars(this._listColor(l), this._dark)}>${icon("list-checks")}</span>
               <span class="grow"><div class="label">${l.name}</div><div class="hint">${plural(l.open, "tarefa pendente", "tarefas pendentes")}</div></span>
               ${icon("chevron-right")}
             </button>`,

@@ -78,7 +78,11 @@ async def main():
         btn = await a.locator(".sheet .btn.primary").inner_text()
         check(f"Trazer {n} tarefas" in btn, f"button counts the marked ones ({btn.strip()})")
         await a.locator(".sheet .btn.primary").click()
-        async def finished(): return "rotinas criadas" in await a.locator(".toast").inner_text()
+        visto = {}  # 1.211.0: o aviso guardado quando aparece (depois das conferências abaixo, ele já pode ter saído da tela)
+        async def finished():
+            t = await a.locator(".toast").inner_text() if await a.locator(".toast").count() else ""
+            if "rotinas criadas" in t: visto["t"] = t
+            return "rotinas criadas" in t
         await wait_for(finished, "finished (toast)")
         await wait_for(lambda: len(events("Passar pano na casa")) == 1, "routines created in the calendar")
         e = events("Passar pano na casa")[0]
@@ -95,7 +99,7 @@ async def main():
         log = open(f"{data}/fake.log").read()
         check("fired resolvia_esquecer" in log and uid_present(log), "the ResolvIA is told to forget them")
         check('"status":"needs_action"' in log, "the done repeating one was reopened before deleting (old ResolvIA)")
-        toast = await a.locator(".toast").inner_text()
+        toast = visto.get("t", "")
         check("4 rotinas criadas em Casa · tiradas do ResolvIA" in toast, f"toast ({toast.strip()})")
         await a.locator(".tab", has_text="Agora").click(); await A.wait_for_timeout(800)
         chores = await a.locator(".panel.chores").inner_text()

@@ -83,6 +83,20 @@ describe("o alto do painel na Tela cheia", () => {
     assert.match(painel, /\n  \.pn-grp small \{\s*order: 2;/, "o horário depois da linha, na direita");
     assert.doesNotMatch(painel, /\n  \.pn-grp small \{[^}]*margin-left: auto/, "a linha ocupa o vão");
   });
+  it("1.211.0: sem maiúsculas espaçadas: o O dia todo, o Amanhã cedo e os períodos como título de grupo; «seg» e o dia da semana em frase normal", () => {
+    const regra = (src, sel) => (src.match(new RegExp("\\n  " + sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{([^}]*)\\}")) || [])[1] || "";
+    const resumo = readFileSync(new URL("../../frontend/src/agora-resumo.js", import.meta.url), "utf8");
+    const cal = readFileSync(new URL("../../frontend/src/cal-styles.js", import.meta.url), "utf8");
+    for (const [src, sel] of [[painel, ".pn-sep"], [painel, ".pn-grp"], [painel, ".pn-grp small"], [resumo, ".fl-sem"], [cal, ".dh-cal small"]]) {
+      const r = regra(src, sel);
+      assert.ok(r, sel);
+      assert.doesNotMatch(r, /text-transform|letter-spacing/, `${sel}: sem maiúsculas nem letras espaçadas`);
+    }
+    for (const sel of [".pn-sep", ".pn-grp"]) assert.match(regra(painel, sel), /color: var\(--rv-text-2\);\s*font-size: 14px;\s*font-weight: 500;\s*line-height: 1\.3;/, `${sel}: o título de grupo`);
+    assert.match(regra(resumo, ".fl-sem"), /font-size: 15px;\s*font-weight: 500;/);
+    assert.match(resumo, /<span class="fl-sem">\$\{cap\(WEEKDAYS\[now\.getDay\(\)\]\)\}<\/span>/, "«Sexta»");
+    assert.match(regra(cal, ".dh-cal small"), /font-size: 12px;/);
+  });
   it("1.140.1: a temperatura do tamanho da hora (o dono: \"deixar no mesmo tamanho os dois\"), os ícones também", () => {
     assert.match(painel, /\.full-clock > \.full-temp \{[^}]*font-size: 1em;/);
     const ic = (sel) => (painel.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{\\s*width: ([\\d.]+em);")) || [])[1];
