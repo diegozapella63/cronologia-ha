@@ -667,11 +667,38 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     for (let p = s.el.parentElement; p; p = p.parentElement) {
       const o = getComputedStyle(p).overflowY;
       if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) {
+        // 1.209.4: no fim da página, fechar um cartão encurta a página e a rolagem não passa do fim; a folga embaixo dá o
+        // espaço que falta para o título ficar no lugar
+        const falta = p.scrollTop + d - (p.scrollHeight - p.clientHeight);
+        if (falta > 0) this._folga(p, (p._folgaPx || 0) + falta);
         p.scrollTop += d;
         return;
       }
     }
     window.scrollBy(0, d);
+  }
+
+  /** 1.209.4: a folga embaixo da caixa que rola (o padding de baixo), px a mais; 0 tira. */
+  _folga(p, px) {
+    if (p._folgaBase == null) p._folgaBase = parseFloat(getComputedStyle(p).paddingBottom) || 0;
+    p._folgaPx = Math.max(0, Math.round(px));
+    if (p._folgaPx) {
+      p.style.paddingBottom = `${p._folgaBase + p._folgaPx}px`;
+      this._folgaEm = p;
+    } else {
+      p.style.removeProperty("padding-bottom");
+      p._folgaBase = null;
+      this._folgaEm = null;
+    }
+  }
+
+  /** 1.209.4: tira a parte da folga que ficou abaixo da tela (a pessoa rolou para cima, ou o cartão abriu de novo): o que
+   * está à vista não se mexe, e o fim da página não fica com um vazio. */
+  _aparaFolga() {
+    const p = this._folgaEm;
+    if (!p || !p._folgaPx) return;
+    const abaixo = Math.floor(p.scrollHeight - p.clientHeight - p.scrollTop);
+    if (abaixo > 0) this._folga(p, p._folgaPx - abaixo);
   }
 
   /**
@@ -750,6 +777,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       this._mosPede = false;
       this._mosaico();
       this._semPular();
+      this._aparaFolga();
       this._setas();
       this._placarCabe(); // 1.183.3: o placar completo da Tela cheia, grande ou mais baixo
     });
@@ -818,6 +846,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     const solta = () => (this._segura = null);
     this.renderRoot.addEventListener("wheel", solta, { passive: true });
     this.renderRoot.addEventListener("touchmove", solta, { passive: true });
+    // 1.209.4: rolar para cima tira a folga que ficou abaixo da tela (o scroll não sobe até aqui: a captura)
+    this.renderRoot.addEventListener("scroll", () => this._aparaFolga(), { capture: true, passive: true });
   }
 
   updated(changed) {

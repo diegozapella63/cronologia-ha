@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.209.4
+
+- **Cartões**: no fim da página, fechar um cartão também não mexe mais o título dele. Abrir de novo devolve a página como era.
+
 ## 1.209.3
 
 - **Uso da IA**: o custo da tela **Conversa** agora se chama **Conversa por chat**, nos Últimos pedidos e no Uso da IA do CorrerIA («CronologIA: Conversa por chat»).
