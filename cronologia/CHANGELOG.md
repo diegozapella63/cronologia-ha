@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.209.2
+
+- **Cartões**: o título do cartão que você abriu ou fechou fica no lugar também quando a tela se arruma de novo logo depois.
+
 ## 1.209.1
 
 - **Uso da IA**: saiu a frase «O CorrerIA estima o custo…» embaixo do custo. Cada tipo de pedido diz o que é e de onde vem: **Ler mensagem colada**, **Ler fotos e PDF**, **Ler anexo de conta, remédio ou manutenção**, **Ler arquivo pelo CorrerIA**, **Informações médicas** e **Conversa**.
