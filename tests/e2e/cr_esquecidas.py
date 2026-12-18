@@ -162,7 +162,9 @@ async def main():
             later = [await x.bounding_box() for x in await sh.locator(".kind-later > .btn").all()]
             check(len(later) >= 2 and max(x["width"] for x in later) - min(x["width"] for x in later) < 2 and len({round(x["y"]) for x in later}) == 1, f"Pular e Amanhã iguais, numa linha ({[round(x['width']) for x in later]})")
             pe = [await x.bounding_box() for x in await sh.locator(".sheet-actions > .btn").all()]
-            check(len(pe) == 3 and pe[0]["x"] < pe[1]["x"] and abs(pe[0]["width"] - 50) < 1.5 and abs(pe[1]["width"] - pe[2]["width"]) < 2, f"a lixeira quadrada à esquerda, Duplicar e Editar iguais ({[round(x['width']) for x in pe]})")
+            # 1.206.4: a divisão entre Duplicar e Editar alinha com a dos dois botões de cima (Pular e Amanhã)
+            check(len(pe) == 3 and len(later) >= 2 and pe[0]["x"] < pe[1]["x"] < pe[2]["x"] and abs(pe[0]["width"] - 50) < 1.5 and abs(pe[2]["x"] - later[1]["x"]) < 2,
+                  f"a lixeira quadrada à esquerda, Duplicar e Editar divididos como Pular e Amanhã ({[round(x['x']) for x in pe]}, {[round(x['x']) for x in later]})")
             await A.screenshot(path=f"{SP}/shots/cresq-ficha-conversa.png")
         await A.keyboard.press("Escape"); await A.wait_for_timeout(400)
         # sem a Conversa: no meio da tela, como sempre

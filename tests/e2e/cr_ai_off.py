@@ -63,7 +63,7 @@ async def main():
         # 1.85.0: the settings under Placar (so the card folds), then the deméritos
         check(heads["Pontuação"] == ["Deméritos", "Valem pontos"], f"Mais › Pontuação: the deméritos and what is worth points (1.155.0: the Placar went to Opções) ({heads['Pontuação']})")
         # 1.60.0: the CorrerIA with the apps of the family, before the AI; 1.61.0: the MemorIA before it
-        check(heads["Integrações"] == ["Contas do GerencIA", "Tarefas do ResolvIA", "MemorIA", "CorrerIA", "IA", "Memória da IA", "Falar", "Uso da IA", "Sensores no Home Assistant"], f"Integrações ({heads['Integrações']})")
+        check(heads["Integrações"] == ["Contas do GerencIA", "Tarefas do ResolvIA", "MemorIA", "CorrerIA", "Voos (AirLabs)", "IA", "Memória da IA", "Falar", "Uso da IA", "Sensores no Home Assistant"], f"Integrações ({heads['Integrações']})")
         check(await a.locator(".mais-head .mais-ic svg").count() == len(heads["Opções"]), "each heading has its icon")
         check(heads["Aparência"] == ["Tema", "Cor do app"] and heads["Opções"] == ["Adicionar", "Feriados", "Anexos", "Semana", "Avisos de remédio no celular", "Placar"], f"Aparência: Tema and Cor do app; Opções: Adicionar, Feriados (1.192.0), Anexos (1.193.0), Semana, the medicine alerts and the Placar ({heads['Opções']})")
         # AI on by default: Novo shows the import strip

@@ -103,11 +103,11 @@ async def main():
         sec = a.locator(".sheet .anexos")
         check(await sec.count() == 1 and "Escolher arquivo" in await sec.inner_text(), "o Editar da conta tem os Anexos")
         rot = [t.strip() for t in await sec.locator(".anx-rotulos button").all_inner_texts()]
-        check(rot == ["Boleto", "Fatura", "Comprovante"], f"o que é: Boleto, Fatura, Comprovante ({rot})")
+        check(rot == [], f"1.206.5: sem o seletor do que é ({rot})")
         await sec.locator("input[type=file][multiple]").set_input_files(PDF)
         await wait_for(lambda: a.locator(".sheet .anx", has_text="boleto teste.pdf").count(), "guardado: na lista")
         meta = " ".join((await a.locator(".sheet .anx .anx-meta").first.inner_text()).split())
-        check(meta.startswith("Boleto · PDF · 1 KB · "), f"o rótulo, o formato, o tamanho e a data ({meta})")
+        check(meta.startswith("PDF · 1 KB · "), f"o formato, o tamanho e a data ({meta})")
         check(any(i["tipo"] == "conta" and i["arquivos"][0]["nome"] == "boleto teste.pdf" for i in indice().values()), "no /data/anexos/indice.json")
         await sem_sobra(A, "390 px, a conta")
         await A.screenshot(path=f"{SP}/shots/cranx-390-conta.png", full_page=True)
@@ -166,7 +166,7 @@ async def main():
         await a.locator(".maint", has_text="Trocar o filtro de água").first.locator(".maint-main").click(); await A.wait_for_timeout(600)
         await editar(A, a)
         rot = [t.strip() for t in await a.locator(".sheet .anexos .anx-rotulos button").all_inner_texts()]
-        check(rot == ["Nota", "Laudo", "Garantia", "Manual"], f"a manutenção: Nota, Laudo, Garantia, Manual ({rot})")
+        check(rot == [], f"a manutenção: 1.206.5, sem o seletor do que é ({rot})")
         await a.locator(".sheet .anexos input[type=file][multiple]").set_input_files(PDF)
         await wait_for(lambda: a.locator(".sheet .anx", has_text="boleto teste.pdf").count(), "1280 px: guardado na manutenção")
         await a.locator(".sheet .anx button", has_text="Ler com a IA").first.click()

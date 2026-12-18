@@ -94,7 +94,8 @@ async def main():
                 await conta.first.click(); await A.wait_for_timeout(600)
                 await confere("Conta de luz")
                 await a.locator(".sheet .sheet-actions button", has_text="Editar").first.click(); await A.wait_for_timeout(600)
-                check(await a.locator(".sheet .anx-rotulos button > svg").count() == 3, f"{largura} px › Anexos: Boleto, Fatura e Comprovante com o ícone")
+                # 1.206.5: sem o seletor do que é; o Escolher arquivo e o Tirar foto com o ícone
+                check(await a.locator(".sheet .anx-rotulos").count() == 0 and await a.locator(".sheet .anx-add .anx-pick > svg").count() == 2, f"{largura} px › Anexos: Escolher arquivo e Tirar foto com o ícone")
                 await confere("Conta de luz (Anexos)")
                 await fechar()
             # os Gráficos: o período

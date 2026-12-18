@@ -267,7 +267,7 @@ async def main():
         def app_prefs(): return json.load(open(f"{data}/cronologia.json"))["app"]
         await wait_for(lambda: app_prefs().get("alerts") == {"meds": True, "late": 60, "caregivers": ["Davi"]}, "alerts saved, Quem cuida by person")
         await open_more(a, "Família"); await A.wait_for_timeout(400)
-        await a.locator("#pessoas .person-row", has_text="Mimi").locator("select:not(.p-cal)").select_option("Davi")
+        await a.locator("#pessoas .person-row", has_text="Mimi").locator("select:not(.p-cal):not(.p-perfil)").select_option("Davi")
         await wait_for(lambda: app_prefs().get("people") == {"Mimi": {"care": "Davi"}}, "the person who gets Mimi's alerts saved")
         await a.locator("#pessoas .person-row", has_text="Mimi").locator(".icon-btn[aria-label^='Testar']").click()
         await wait_for(lambda: any(x.get("data", {}).get("tag") == "cronologia-teste" and x["service"] == "mobile_app_pixel_8" for x in get("http://127.0.0.1:8123/dev/notifications")), "Testar sends a test alert")

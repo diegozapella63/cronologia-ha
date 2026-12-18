@@ -174,8 +174,8 @@ async def main():
                 box = a.locator(".sheet")
                 check((await box.locator("h3").first.inner_text()).strip() == "Ordem dos cartões" and "A ordem dos Gráficos e quais cartões aparecem, para todos da casa." in await box.inner_text(), "390 px › a janela da Agora: Ordem dos cartões e a frase")
                 nomes = [" ".join(t.split()) for t in await box.locator(".nc-row .label").all_inner_texts()]
-                check(nomes == ["Resumo", "Quem faz o quê", "Doses de remédio", "Feito × esperado por mês", "Pontos por pessoa", "Rotinas atrasadas por cômodo", "Remédios"]
-                      and await box.locator(".nc-row .grip").count() == 7 and await box.locator("input[aria-label='Mostrar Quem faz o quê']").count() == 1,
+                check(nomes == ["Resumo", "Quem faz o quê", "Doses de remédio", "Feito × esperado por mês", "Pontos por pessoa", "Rotinas atrasadas por cômodo", "Remédios", "Cotas das integrações"]
+                      and await box.locator(".nc-row .grip").count() == 8 and await box.locator("input[aria-label='Mostrar Quem faz o quê']").count() == 1,
                       f"390 px › Ordem dos cartões: cada cartão com a alça e a chave ({nomes})")
                 await box.locator(".nc-row").first.evaluate("(r) => r.scrollIntoView({ block: 'center' })"); await pg.wait_for_timeout(300)
                 alca = await box.locator(".nc-row[data-card=atrasadas] .grip").bounding_box()

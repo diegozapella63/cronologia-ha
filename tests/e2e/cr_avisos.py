@@ -61,7 +61,7 @@ async def main():
         txt = await av.inner_text()
         check("Pessoa do Home Assistant" in await row("Aurora").inner_text() and "Pet" in await row("Mimi").inner_text(), "people and the pet")
         check(not re.search(r"Pixel|Galaxy|mobile_app|Automático", txt), "no device anywhere: only people")
-        check(await row("Aurora").locator("select:not(.p-cal)").count() == 0, "a person with a phone in Home Assistant: nothing to pick")
+        check(await row("Aurora").locator("select:not(.p-cal):not(.p-perfil)").count() == 0, "a person with a phone in Home Assistant: nothing to pick")
         mimi_sel = row("Mimi").locator("select[aria-label='Quem recebe os avisos de Mimi']")
         opts = [o.strip() for o in await mimi_sel.locator("option").all_inner_texts()]
         check(opts == ["No celular de quem cuida", "No celular de Aurora", "No celular de Davi"] and await mimi_sel.locator("option:checked").inner_text() == "No celular de quem cuida", f"the pet: Quem cuida or a person with a phone ({opts})")
@@ -115,7 +115,7 @@ async def main():
         await wait_for(lambda: st.stored()["app"]["alerts"]["meds"] is False, "Avisar no celular off: saved")
         check(await av.locator(".aviso-test").count() == 0 and await av.locator(".field", has_text="Quem cuida").count() == 0 and await av.locator(".field", has_text="Avisar de novo").count() == 0, "no Testar, no Avisar de novo, no Quem cuida")
         await open_more(a, "Família"); await A.wait_for_timeout(500)
-        check(await people.locator(".icon-btn[aria-label^='Testar']").count() == 0 and await people.locator("select:not(.p-cal)").count() == 0, "Família: no sininho, no choice (1.99.0: the calendar of each person stays)")
+        check(await people.locator(".icon-btn[aria-label^='Testar']").count() == 0 and await people.locator("select:not(.p-cal):not(.p-perfil)").count() == 0, "Família: no sininho, no choice (1.99.0: the calendar of each person stays)")
         await open_more(a, "Opções"); await A.wait_for_timeout(500)
         await av.locator("input[aria-label='Avisar no celular']").check()
         await wait_for(lambda: st.stored()["app"]["alerts"] == {"meds": True, "late": 30, "caregivers": ["Aurora"]}, "on again, the choices kept")

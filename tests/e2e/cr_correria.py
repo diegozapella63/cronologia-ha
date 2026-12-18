@@ -36,7 +36,8 @@ async def main():
         card = a.locator("#correria")
         check(await card.count() == 1, "Integrações: the CorrerIA card")
         order = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.page .panel[id]')].map((x) => x.id)")
-        check(order.index("correria") == order.index("leitura-ia") - 1, f"after the apps of the family, before the AI ({order})")
+        # 1.203.0: o Voos (AirLabs) entre o CorrerIA e a IA
+        check(order.index("correria") == order.index("airlabs") - 1 == order.index("leitura-ia") - 2, f"after the apps of the family, before the AI ({order})")
         t = " ".join((await card.inner_text()).split())
         check("O CorrerIA junta os apps" not in t and "Usar com o CorrerIA" in t and "Desligado" not in t, f"off: what it is and the switch ({t})")
         sw = card.locator("input[aria-label='Usar com o CorrerIA']")
@@ -57,9 +58,9 @@ async def main():
         key = j["chave"]
         s, lst = call(key)
         # 1.192.0: a lista segue o que está ligado: o placar desligado aqui (sem as 6 dele); 1.193.0: mais a dos anexos;
-        # 1.194.0: e a dos indicadores
+        # 1.194.0: e a dos indicadores; 1.203.0: voos, gerenciar_voo e cotas; e a informacoes_medicas
         nomes = [f["nome"] for f in lst["ferramentas"]] if s == 200 else []
-        check(s == 200 and len(nomes) == 27 and "dar_pontos" not in nomes and "anexos" in nomes and "indicadores" in nomes, f"GET with the key: the tools ({s}, {len(nomes)})")
+        check(s == 200 and len(nomes) == 31 and "dar_pontos" not in nomes and "anexos" in nomes and "indicadores" in nomes and "voos" in nomes and "informacoes_medicas" in nomes, f"GET with the key: the tools ({s}, {len(nomes)})")
         s, r = call(key, {"nome": "resumo", "argumentos": {}, "pessoa": {"id": "person.ana", "nome": "Ana"}, "cliente": "WhatsApp"})
         lixo = next((x for x in json.loads(r["texto"])["rotinas_hoje"] if x["nome"] == "Tirar o lixo" and x["situacao"] == "a fazer"), None)
         check(s == 200 and lixo is not None, "resumo: today's chore with its id")

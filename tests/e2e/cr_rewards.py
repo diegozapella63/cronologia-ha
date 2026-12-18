@@ -63,8 +63,8 @@ async def main():
         a = A.locator("cronologia-app"); bb = B.locator("cronologia-app")
         await a.locator(".panel.meds").wait_for(timeout=10000)
         # 1.56.0: Recompensas off (as it starts): Rotinas is the tab in its place, and leaves the menu of Mais
-        tabs = await a.locator("nav .tab").all_inner_texts()
-        check([t.strip() for t in tabs] == ["Agora", "Calendário", "", "Rotinas", "Mais"], f"off: Rotinas in place of Recompensas ({tabs})")
+        tabs = await a.locator("nav .tab").all_inner_texts()  # o número do Agora (a bolinha) fica fora: o nome é a 1ª linha
+        check([t.strip().split("\n")[0].strip() for t in tabs] == ["Agora", "Calendário", "", "Rotinas", "Mais"], f"off: Rotinas in place of Recompensas ({tabs})")
         # 1.75.0: Adicionar only with the + (the name in the aria-label), in every app of the family
         fab = a.locator("nav .tab.fab")
         check(await fab.get_attribute("aria-label") == "Adicionar" and await fab.locator("svg").count() == 1, "Adicionar: only the +, its name for the screen reader")
@@ -93,7 +93,7 @@ async def main():
         check(sorted(sc["participants"]) == ["Aurora", "Davi"] and sc["period"] == "semana", f"the people of Home Assistant, weekly ({sc['participants']}, {sc['period']})")
         await A.wait_for_timeout(400)
         tabs = await a.locator("nav .tab").all_inner_texts()
-        check([t.strip() for t in tabs] == ["Agora", "Calendário", "", "Recompensas", "Mais"], f"on: Recompensas back in the bar ({tabs})")
+        check([t.strip().split("\n")[0].strip() for t in tabs] == ["Agora", "Calendário", "", "Recompensas", "Mais"], f"on: Recompensas back in the bar ({tabs})")
         await a.locator(".uplink").click(); await A.wait_for_timeout(400)
         mt = [t.strip() for t in await a.locator(".menu-row b").all_inner_texts()]
         check(mt == ["Calendários", "Rotinas", "Pontuação", "Família", "Gráficos", "Relatório", "Configurações", "Sobre"], f"on: Rotinas back in Mais ({mt})")
@@ -240,7 +240,7 @@ async def main():
         await open_more(a, "Integrações"); await A.wait_for_timeout(400)
         sens = await a.locator("#sensores").inner_text()
         check("cronologia_demerito" not in sens and "sensor.cronologia_placar" not in sens and "se vale pontos" not in sens, "off: no demérito, placar sensor nor points in the events")
-        tabs = [t.strip() for t in await a.locator("nav .tab").all_inner_texts()]
+        tabs = [t.strip().split("\n")[0].strip() for t in await a.locator("nav .tab").all_inner_texts()]
         check(tabs == ["Agora", "Calendário", "", "Rotinas", "Mais"], f"off: Rotinas in place of Recompensas ({tabs})")
         await open_more(a, "Opções"); await A.wait_for_timeout(400)
         await a.locator("#placar .switch input[aria-label='Usar recompensas']").check()
