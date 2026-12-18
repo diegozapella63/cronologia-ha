@@ -9,5 +9,5 @@ export const USO_NOMES = {
   anexo: "Ler anexo de conta, remédio ou manutenção", // Anexos › Ler com a IA (conta, manutenção, remédio)
   arquivo: "Ler arquivo pelo CorrerIA", // a ferramenta cronologia_ler_arquivo
   sugestao: "Informações médicas", // as Informações médicas do remédio (medInfo)
-  conversa: "Conversa",
+  conversa: "Conversa por chat", // a tela Conversa (o dono: "tudo é conversado por chat")
 };

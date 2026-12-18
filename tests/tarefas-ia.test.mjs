@@ -12,7 +12,7 @@ const src = readFileSync(new URL("../cronologia/rootfs/app/lib/ai.js", import.me
 describe("1.209.1: o nome de cada pedido à IA", () => {
   it("os nomes do servidor são os da tela", () => {
     assert.deepEqual(TAREFAS, USO_NOMES);
-    assert.equal(tarefa("conversa"), "CronologIA: Conversa");
+    assert.equal(tarefa("conversa"), "CronologIA: Conversa por chat");
     assert.equal(tarefa("outro"), "CronologIA: Ler mensagem colada", "um tipo sem nome: o da mensagem");
   });
 

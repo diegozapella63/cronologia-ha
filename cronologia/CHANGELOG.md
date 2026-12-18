@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.209.3
+
+- **Uso da IA**: o custo da tela **Conversa** agora se chama **Conversa por chat**, nos Últimos pedidos e no Uso da IA do CorrerIA («CronologIA: Conversa por chat»).
+
 ## 1.209.2
 
 - **Cartões**: o título do cartão que você abriu ou fechou fica no lugar também quando a tela se arruma de novo logo depois.

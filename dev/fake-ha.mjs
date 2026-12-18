@@ -102,7 +102,7 @@ function fakeAI(msg) {
   const d = msg.service_data || {};
   // Conversa: answers the last thing the person said; "marca X dia AAAA-MM-DD às HH:MM", "fiz X" and
   // "tomei X" become actions; "o que tem hoje" lists the agenda it got
-  if (/: [Cc]onversa$/.test(d.task_name || "") && d.structure && d.structure.resposta) {
+  if (/: [Cc]onversa por chat$/.test(d.task_name || "") && d.structure && d.structure.resposta) {
     // the clip of the Conversa: the files must be where Home Assistant looks for them
     const sent = (d.attachments || []).map((a) => {
       const p = path.join(MEDIA_DIR, String(a.media_content_id || "").replace("media-source://media_source/local/", ""));

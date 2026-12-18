@@ -13,7 +13,7 @@ import { ICONS } from "./icons.js";
 const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 // the generic names; each app gives its own (kinds), that say what each one is and where it comes from (the owner: "tudo que
 // chama a IA precisa ter um nome claro do que é"; "sugestões do que? é as sugestões do Agora, do comece por aqui?")
-const KIND = { mensagem: "Mensagens", fotos: "Fotos", sugestao: "Sugestões", conversa: "Conversa", anexo: "Anexos", arquivo: "Arquivos pelo CorrerIA" };
+const KIND = { mensagem: "Mensagens", fotos: "Fotos", sugestao: "Sugestões", conversa: "Conversa por chat", anexo: "Anexos", arquivo: "Arquivos pelo CorrerIA" };
 // o dono: "«chamada» vira «pedido» e «cota» vira «limite»" (só o texto; os nomes no código ficam)
 const RESULT = { erro: "erro", cota: "recusado pelo limite", formato: "resposta fora do formato" };
 const pad = (n) => String(n).padStart(2, "0");

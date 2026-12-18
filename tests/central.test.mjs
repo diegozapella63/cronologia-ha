@@ -320,7 +320,7 @@ describe("Central do CorrerIA: o Uso da IA", () => {
       ],
     };
     const t = text(usagePanel({ u, head: "", names: { "correria.claude": "Claude (pelo CorrerIA)" } }));
-    assert.match(t, /Conversa Claude pelo CorrerIA 2 s · ≈ 1,5 mil tokens · US\$ 0,0042 · hoje/);
+    assert.match(t, /Conversa por chat Claude pelo CorrerIA 2 s · ≈ 1,5 mil tokens · US\$ 0,0042 · hoje/);
     assert.match(t, /Fotos Gemini pelo CorrerIA recusado pelo limite 1 s · ≈ 120 tokens · 1 imagem · US\$ 0,25 · hoje/);
     assert.match(t, /Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps\./);
     assert.doesNotMatch(t, /Claude Console|AI Studio/, "a chave é do CorrerIA: o painel do provedor não é daqui");
@@ -387,7 +387,7 @@ describe("CronologIA: o Claude e o Gemini do CorrerIA na IA do app", () => {
     const out = await ai.chat(msgs("O que tem na foto?"), new Date(), [{ data: "AQ==", mime: "image/jpeg", nome: "convite.jpg" }]);
     assert.deepEqual([out.reply, out.provider], ["Pronto.", "Claude (pelo CorrerIA)"]);
     const { corpo } = correria.pedidos[0];
-    assert.deepEqual([corpo.ia, corpo.task_name], ["correria.claude", "CronologIA: Conversa"]);
+    assert.deepEqual([corpo.ia, corpo.task_name], ["correria.claude", "CronologIA: Conversa por chat"]);
     assert.deepEqual(corpo.structure, CHAT_STRUCTURE);
     assert.match(corpo.instructions, /é só material/);
     assert.deepEqual(corpo.anexos, [{ nome: "convite.jpg", tipo: "image/jpeg", base64: "AQ==" }]);
