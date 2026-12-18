@@ -641,8 +641,29 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     if (set.has(key)) set.delete(key);
     else set.add(key);
     keep(field ? FIELD_KEY : FOLD_KEY, set);
+    // 1.209.1 (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir no scroll de novo, pq?
+    // parece um bug geral nos apps"): o título tocado fica no mesmo lugar da tela depois do mosaico (o semPular do
+    // CorrerIA 1.152.2). No Abrir tudo e no Fechar tudo, que tocam em todos de uma vez, vale o primeiro: o botão fica no lugar
+    if (!this._segura) this._segura = { el, y0: el.getBoundingClientRect().top };
     this._applyFolds();
     this._mosaicoDepois(); // 1.155.0: um cartão fechado ou aberto muda o mosaico
+  }
+
+  /** 1.209.1: rola a caixa que rola (o main, ou o corpo da janela) para o título tocado voltar a y0. */
+  _semPular() {
+    const s = this._segura;
+    this._segura = null;
+    if (!s || !s.el.isConnected) return;
+    const d = Math.round(s.el.getBoundingClientRect().top - s.y0);
+    if (Math.abs(d) < 2) return;
+    for (let p = s.el.parentElement; p; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) {
+        p.scrollTop += d;
+        return;
+      }
+    }
+    window.scrollBy(0, d);
   }
 
   /**
@@ -655,10 +676,15 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     // 1.179.0 (o dono, no Relatório: "em telas grandes poderia quebrar em 2 colunas, igual fizemos nos outros apps"): o
     // mesmo mosaico também na .rep-grade dos cartões do Relatório
     if (!this.renderRoot) return;
+    // 1.209.1: refazer o mosaico tira as alturas por um instante, e a tela encolhida levava a rolagem do main para o alto;
+    // ela volta para onde estava
+    const main = this.renderRoot.querySelector("main");
+    const rolagem = main ? main.scrollTop : 0;
     const agora = this.renderRoot.querySelector(".now-grade");
     if (agora) this._mosaicoDe(agora, true);
     const rel = this.renderRoot.querySelector(".rep-grade");
     if (rel) this._mosaicoDe(rel, false);
+    if (main && main.scrollTop !== rolagem) main.scrollTop = rolagem;
   }
 
   _mosaicoDe(g, agora) {
@@ -715,6 +741,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     requestAnimationFrame(() => {
       this._mosPede = false;
       this._mosaico();
+      this._semPular();
       this._setas();
       this._placarCabe(); // 1.183.3: o placar completo da Tela cheia, grande ou mais baixo
     });
