@@ -4,7 +4,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { tmpDir, makeLog, at } from "./helpers.mjs";
-import { Voos, limparCodigo, limparData, horaDe, normalizarStatus, MAX_VOOS } from "../cronologia/rootfs/app/lib/voos.js";
+import { Voos, limparCodigo, limparData, horaDe, normalizarStatus, MAX_VOOS, SITUACOES, AIRLABS_BASE, LIMITE_MES_PADRAO } from "../cronologia/rootfs/app/lib/voos.js";
 import { Store } from "../cronologia/rootfs/app/lib/store.js";
 import { Home } from "../cronologia/rootfs/app/lib/home.js";
 import { Ferramentas } from "../cronologia/rootfs/app/lib/ferramentas.js";
@@ -342,5 +342,85 @@ describe("Ferramentas do CorrerIA + Home.notifyFlight", () => {
     vAuth.adicionar({ codigo: "G31234", data: "2026-12-20" });
     const rStop = await vAuth.atualizarTodos({ forcar: true, agora });
     assert.equal(rStop.atualizados, 0);
+  });
+});
+
+describe("lib/voos.js — os casos de borda", () => {
+  it("utilitários sem valor e o status com os outros nomes da AirLabs", () => {
+    assert.equal(limparData(undefined), "");
+    assert.equal(horaDe(undefined), "");
+    const s = normalizarStatus({ airline_icao: "tam", dep_icao: "sbgr", arr_icao: "sbrj", delayed: 12, dep_gate: null }, "2026-12-20T10:00:00.000Z");
+    assert.deepEqual([s.situacao, s.situacao_txt, s.companhia, s.origem, s.destino, s.atraso_min, s.portao_partida], ["unknown", SITUACOES.unknown, "TAM", "SBGR", "SBRJ", 12, ""]);
+  });
+
+  it("a classe: o endereço de sempre, os dados vazios, a cota de outro mês e o limite guardado", async () => {
+    const v = new Voos({ dir, base: "" });
+    assert.equal(v.base, AIRLABS_BASE.replace(/\/+$/, ""));
+    assert.equal(new Voos({ dir, base: "http://airlabs.test/api///" }).base, "http://airlabs.test/api");
+    await assert.rejects(v._pedir("ping"), { code: "no_key" });
+    v._gravarDados({});
+    assert.deepEqual(JSON.parse(fs.readFileSync(v.arq, "utf8")), { voos: [], cota: null });
+    v.salvarChave("chave-ana");
+    fs.writeFileSync(v.arq, JSON.stringify({ voos: [], cota: { mes: "2026-01", usadas: 5, limite: 0 } }));
+    assert.deepEqual(v.cota(new Date(2026, 11, 20)), { mes: "2026-12", usadas: 0, limite: LIMITE_MES_PADRAO, restam: LIMITE_MES_PADRAO, real: false });
+    fs.writeFileSync(v.arq, JSON.stringify({ voos: [], cota: { mes: "2026-12", usadas: "x", limite: 0 } }));
+    assert.equal(v.cota(new Date(2026, 11, 20)).usadas, 0, "usadas que não é número");
+    assert.equal(v._contar(null, new Date(2026, 11, 20)).limite, LIMITE_MES_PADRAO, "sem o limite guardado, o padrão");
+  });
+
+  it("os pedidos: erro sem mensagem, não achado sem o request, resposta vazia, a data em texto e a programação", async () => {
+    let resp;
+    const v = new Voos({
+      dir,
+      base: "http://airlabs.test/api/v9",
+      fetchFn: fakeFetch({
+        ping: () => resp,
+        flight: () => resp,
+        schedules: () => ({ response: [{ flight_iata: "LA3021", dep_iata: "GRU" }, { flight_iata: "LA3021", dep_iata: "GIG", dep_time: "2026-12-21 09:00" }] }),
+      }),
+    });
+    v.salvarChave("chave-ana");
+    resp = { status: 500, body: { error: { code: "boom" } } };
+    await assert.rejects(v._pedir("ping"), { code: "api", message: "A AirLabs respondeu 500." });
+    resp = { status: 404, body: { error: { code: "not_found", message: "Not found" } } };
+    assert.equal(await v._pedir("ping"), null, "não achado: conta e devolve nada");
+    resp = { body: {} };
+    assert.equal(await v._pedir("ping"), null, "sem response");
+    // o voo ao vivo que vem em lista: vai para a programação; sem a data (ou com outra), a primeira
+    resp = { response: [{ x: 1 }] };
+    assert.equal((await v.consultarCodigo("LA3021", { agora: "2026-12-20T10:00:00Z" })).origem, "GRU");
+    assert.equal((await v.consultarCodigo("LA3021", { data: "2026-12-30", agora: "2026-12-20T10:00:00Z" })).origem, "GRU", "a data que não bate: a primeira");
+    v._pedir = async () => {
+      throw new Error("");
+    };
+    assert.deepEqual(await v.testar(), { ok: false, msg: "Não deu para testar a AirLabs agora." });
+  });
+
+  it("os avisos: sem status novo, sem rota, sem horário e sem terminal; na janela sem status", async () => {
+    const v = new Voos({ dir });
+    assert.deepEqual(await v._avisarSeMudou({ id: "v1", codigo: "LA3021" }, null), []);
+    const voo = { id: "v1", codigo: "LA3021", avisado: "x" };
+    const av = await v._avisarSeMudou(voo, { situacao: "scheduled", atraso_min: 15, portao_partida: "B7" });
+    assert.deepEqual(av.map((a) => a.msg), ["LA3021 atrasou 15 min · Portão B7.", "LA3021: embarque no Portão B7."]);
+    assert.deepEqual(voo.avisado, { atraso: 15, portao: "B7" });
+    assert.equal(v._ativoNaJanela({ data: "2026-12-20" }, new Date(2026, 11, 20)), true, "sem status ainda: na janela");
+  });
+
+  it("atualizar todos: sem chave, nada; a chave recusada para; outro erro segue para o próximo", async () => {
+    const avisos = [];
+    const log = { info() {}, warn: (m) => avisos.push(m) };
+    const recusa = new Voos({ dir: `${dir}/a`, base: "http://airlabs.test/api/v9", log, fetchFn: fakeFetch({ flight: () => ({ status: 401, body: {} }) }) });
+    assert.equal((await recusa.atualizarTodos()).atualizados, 0, "sem chave");
+    recusa.salvarChave("chave-beto");
+    recusa.adicionar({ codigo: "G31234", data: "2026-12-20" });
+    recusa.adicionar({ codigo: "LA3021", data: "2026-12-21" });
+    await recusa.atualizarTodos({ agora: "2026-12-20T10:00:00Z" });
+    assert.equal(avisos.length, 1, "a chave recusada: para no primeiro");
+    const falha = new Voos({ dir: `${dir}/b`, base: "http://airlabs.test/api/v9", log, fetchFn: fakeFetch({ flight: () => ({ status: 500, body: { error: { message: "Falhou" } } }) }) });
+    falha.salvarChave("chave-beto");
+    falha.adicionar({ codigo: "G31234", data: "2026-12-20" });
+    falha.adicionar({ codigo: "LA3021", data: "2026-12-21" });
+    await falha.atualizarTodos({ agora: "2026-12-20T10:00:00Z" });
+    assert.equal(avisos.length, 3, "outro erro: tenta os dois");
   });
 });
