@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.212.0
+
+- **Gráficos › Filtros** e **Relatório**: a caixa Calendário virou **De quem é**, com todos os botões na tela: **Todos** e um para cada calendário.
+- O calendário ligado a uma pessoa aparece com o nome da pessoa, na cor do calendário dela. As pessoas vêm primeiro.
+- O nome da pessoa também aparece no Filtros fechado, no alto do relatório e no PDF.
+
 ## 1.211.0
 
 - **Nova tarefa › Lista do ResolvIA**: cada lista aparece na cor que ela tem no ResolvIA. Uma lista sem cor fica laranja, como antes.

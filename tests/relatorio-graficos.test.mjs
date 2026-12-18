@@ -200,8 +200,9 @@ test("pdf.js cobre glifos, quebra de palavra longa, paths e alinhamentos", () =>
   assert.equal(p2.build().subarray(0, 5).toString("ascii"), "%PDF-");
 });
 
-import { render } from "./_lit.mjs";
+import { render, click, controls, text } from "./_lit.mjs";
 import { renderCronologiaGraficos, renderCronologiaRelatorio } from "../frontend/src/graficos-relatorio.js";
+import { PALETTE } from "../frontend/src/util.js";
 
 test("routes.js reconhece /graficos e /relatorio", () => {
   assert.deepEqual(viewOf("/graficos"), { name: "graficos" });
@@ -621,7 +622,7 @@ test("1.194.0: a frase sem sinal, uma coluna só, a pessoa sem feito, um esqueci
   const fechado = { getItem: () => "true", setItem() {} };
   Object.defineProperty(globalThis, "localStorage", { value: fechado, configurable: true, writable: true });
   try {
-    assert.match(render(renderCronologiaGraficos(host({ _grafData: dados, _grafPeriodo: "estranho" }), ic)).html, /· 30 dias, Todos os calendários/);
+    assert.match(render(renderCronologiaGraficos(host({ _grafData: dados, _grafPeriodo: "estranho" }), ic)).html, /· 30 dias, Todos/);
     assert.match(render(renderCronologiaGraficos(host({ _grafData: dados, _grafPeriodo: "7d", _grafCal: "calendar.ana" }), ic)).html, /· 7 dias, Ana/);
   } finally {
     if (descr) Object.defineProperty(globalThis, "localStorage", descr);
@@ -713,4 +714,74 @@ test("1.195.0: Rotinas atrasadas por cômodo: as atrasadas de agora, por cômodo
   assert.equal(cronologiaReportData({ calendars: [{ entity_id: casa, name: "Casa", events: [] }], calId: "calendar.outro", startYmd: "2026-12-01", endYmd: "2026-12-08", ix, agora }).atrasadas, null);
   // o PDF do período vazio diz que está vazio
   assert.ok(cronologiaReportPdf(rep).includes(Buffer.from("Nada registrado nesse per")));
+});
+
+// 1.212.0 (o dono, com o print do Filtros dos Gráficos: "se o calendário tem pessoa vinculada, mostra a pessoa e não o
+// calendário..."; "e não deixa nesse modelo combobox, deixar tudo na tela mesmo as pessoas e 'quem é'")
+test("1.212.0: o De quem é em botões, com o nome e a cor da pessoa do calendário; o filtro continua o id do calendário", () => {
+  const ic = (name) => `<i data-ic="${name}"></i>`;
+  const azul = PALETTE.find((c) => c.id === "azul");
+  const verde = PALETTE.find((c) => c.id === "verde");
+  const calls = [];
+  const host = (extra) => ({
+    _desk: false,
+    _cals: () => [{ id: "calendar.familia", name: "Família", color: azul }, { id: "calendar.agenda_b", name: "Agenda do celular", color: verde }, { id: "calendar.oculto", name: "Oculto", color: azul, hidden: true }],
+    _donosCal: () => new Map([["calendar.agenda_b", "Beto"]]),
+    _secHead: (i, t, sub = "") => `<h3>${i}:${t}:${sub}</h3>`,
+    _renderHead: (t, st) => `<h1>${t}</h1><p>${st ? st.text : ""}</p>`,
+    _loadGrafRel: (k, f) => calls.push([k, f]),
+    _relQuery: () => "periodo=mes",
+    requestUpdate: () => {},
+    api: { reportPdfUrl: (qs) => `/api/relatorio.pdf?${qs}` },
+    _openSheet() {},
+    ...extra,
+  });
+  const descr = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null, setItem() {} }, configurable: true, writable: true });
+  try {
+    const h = host({});
+    const v = renderCronologiaGraficos(h, ic);
+    const html = render(v).html;
+    assert.doesNotMatch(html, /<select|Todos os calendários|>Calendário</, "sem a caixa Calendário");
+    assert.match(html, /<span class="flabel"><i data-ic="user-round"><\/i>De quem é<\/span>/, "o título De quem é, com o ícone");
+    const botoes = controls(v).filter((c) => /class="pick/.test(c.attrs)).map((c) => [c.text, /\bon\b/.test(c.attrs.match(/class="([^"]*)"/)[1]), (c.attrs.match(/--c:(#[0-9A-Fa-f]{6})/) || [])[1] || ""]);
+    assert.deepEqual(botoes, [["Todos", true, ""], ["Beto", false, verde.fill], ["Família", false, azul.fill]], "Todos marcado; a pessoa primeiro, com o nome dela e a cor do calendário dela; o calendário sem pessoa pelo nome; o oculto fica de fora");
+    click(v, "Beto");
+    assert.equal(h._grafCal, "calendar.agenda_b", "o filtro guarda o id do calendário");
+    assert.deepEqual(calls.at(-1), ["graf", true], "e os gráficos vêm de novo");
+    const v2 = renderCronologiaGraficos(h, ic);
+    assert.match(render(v2).html, /<button type="button" class="pick list on" style="--c:#/, "marcado: o fundo tingido do .pick.list.on");
+    click(v2, "Todos");
+    assert.equal(h._grafCal, "", "Todos tira o filtro");
+    // fechado, o resumo diz o nome da pessoa
+    globalThis.localStorage.getItem = () => "true";
+    assert.match(render(renderCronologiaGraficos(host({ _grafCal: "calendar.agenda_b" }), ic)).html, /· 30 dias, Beto/);
+    assert.match(render(renderCronologiaGraficos(host({ _grafCal: "calendar.familia" }), ic)).html, /· 30 dias, Família/);
+    // sem cor (um calendário de antes): o botão sem o --c
+    const semCor = render(renderCronologiaGraficos(host({ _cals: () => [{ id: "calendar.a", name: "A" }, { id: "calendar.b", name: "B" }], _donosCal: () => new Map() }), ic)).html;
+    assert.doesNotMatch(semCor, /--c:/);
+    globalThis.localStorage.getItem = () => null;
+    // o Relatório: o mesmo campo, e o nome da pessoa no alto
+    const dados = {
+      periodo: { startBr: "01/12/2026", endBr: "31/12/2026", startYmd: "2026-12-01", dias: 31 },
+      resumo: { total: 0, mediaDia: 0, eventos: 0, rotinasTotal: 0, rotinasFeitas: 0, rotinasPct: 0, remediosTotal: 0, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
+      remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [],
+    };
+    const r = host({ _relData: dados, _relFiltro: { periodo: "mes", inicio: "", fim: "", cal: "calendar.agenda_b" } });
+    const rv = renderCronologiaRelatorio(r, ic);
+    const rh = render(rv).html;
+    assert.doesNotMatch(rh, /aria-label="Calendário"|Todos os calendários/);
+    assert.match(rh, /<span class="flabel"><i data-ic="user-round"><\/i>De quem é<\/span>/);
+    assert.match(text(rv), /Beto · 0 registros/, "no alto do relatório, o nome da pessoa");
+    assert.match(rh, /href="\/api\/relatorio\.pdf\?periodo=mes&quem=Beto"/, "o PDF também diz a pessoa");
+    const rFam = render(renderCronologiaRelatorio(host({ _relData: dados, _relFiltro: { periodo: "mes", cal: "calendar.familia" } }), ic)).html;
+    assert.match(rFam, /href="\/api\/relatorio\.pdf\?periodo=mes"/, "sem pessoa: o servidor diz o nome do calendário");
+    const rVazio = render(renderCronologiaRelatorio(host({ _relData: dados, _relFiltro: { periodo: "mes", cal: "calendar.agenda_b" }, _relQuery: () => "" }), ic)).html;
+    assert.match(rVazio, /href="\/api\/relatorio\.pdf\?quem=Beto"/);
+    click(rv, "Família");
+    assert.equal(r._relFiltro.cal, "calendar.familia");
+  } finally {
+    if (descr) Object.defineProperty(globalThis, "localStorage", descr);
+    else delete globalThis.localStorage;
+  }
 });

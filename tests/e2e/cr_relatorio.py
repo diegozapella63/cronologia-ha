@@ -42,9 +42,36 @@ ATRASADAS = """(pre) => { const r = document.querySelector('cronologia-app').sha
           botao: b ? b.textContent.trim() : '', alt: b ? Math.round(b.getBoundingClientRect().height) : 0,
           larg: b && row ? Math.round(Math.abs(b.getBoundingClientRect().width - row.getBoundingClientRect().width)) : -1}; }"""
 
+# 1.212.0: a régua da skill padroes-tela (a mesma do cr_models): o elemento contra a referência do mesmo papel; [] quando iguais
+REGUA = """((novo, ref) => {
+  const acha = (s, r = document) => { const e = r.querySelector(s); if (e) return e;
+    for (const h of r.querySelectorAll('*')) if (h.shadowRoot) { const x = acha(s, h.shadowRoot); if (x) return x; }
+    return null; };
+  const P = ['font-size', 'font-weight', 'line-height', 'font-family', 'text-transform', 'letter-spacing', 'padding-top',
+    'padding-bottom', 'border-top-width', 'border-top-left-radius', 'column-gap', 'flex-direction'];
+  const med = (e) => { const c = getComputedStyle(e), o = {}; for (const p of P) o[p] = c.getPropertyValue(p);
+    o.altura = Math.round(e.getBoundingClientRect().height); const i = e.querySelector('svg');
+    o.icone = i ? Math.round(i.getBoundingClientRect().width) : 0; return o; };
+  const a = acha(novo), b = acha(ref);
+  if (!a || !b) return ['não achei ' + (a ? ref : novo)];
+  const A = med(a), B = med(b);
+  return Object.keys(A).filter(k => A[k] !== B[k]).map(k => `${k}: ${A[k]} ≠ ${B[k]} (referência)`);
+})"""
+# 1.212.0: o De quem é (os botões, o texto, se está marcado, a cor) e a cor do calendário de cada um
+QUEM = """(onde) => { const el = document.querySelector('cronologia-app'), r = el.shadowRoot, f = r.querySelector(onde + ' .quem-field');
+  if (!f) return null;
+  const fl = f.querySelector('.flabel'), row = f.querySelector('.chip-row');
+  const caixa = f.closest('.panel, .rep-tools'), c = caixa.getBoundingClientRect(), kids = [...f.parentElement.children].map((e) => e.getBoundingClientRect());
+  const per = f.parentElement.querySelector('.select, .agrupar-seg'), pdf = f.parentElement.querySelector('.rep-pdf'), fb = f.getBoundingClientRect();
+  return {respiro: [Math.round(Math.min(...kids.map((k) => k.top)) - c.top), Math.round(c.bottom - Math.max(...kids.map((k) => k.bottom)))],
+    vaos: [per ? Math.round(fb.top - per.getBoundingClientRect().bottom) : 0, pdf && pdf.getBoundingClientRect().top > fb.bottom ? Math.round(pdf.getBoundingClientRect().top - fb.bottom) : 18], titulo: fl.textContent.trim(), icone: !!fl.querySelector('svg'), vao: Math.round(row.getBoundingClientRect().top - fl.getBoundingClientRect().bottom),
+    caixa: !!r.querySelector(onde + ' select[aria-label="Calendário"]'),
+    botoes: [...row.querySelectorAll('button')].map((b) => [b.textContent.trim(), b.classList.contains('on'), getComputedStyle(b).getPropertyValue('--c').trim().toUpperCase()]),
+    corDavi: (el._cal('calendar.pessoal') || {color: {}}).color.fill.toUpperCase()}; }"""
+
 MEDIR = """() => { const r = document.querySelector('cronologia-app').shadowRoot, q = (s) => r.querySelector(s);
   const box = (e) => { const b = e.getBoundingClientRect(); return {x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height)}; };
-  const tools = [...r.querySelectorAll('.rep-tools > *')].map(box);
+  const tools = [...r.querySelectorAll('.rep-tools > :not(.quem-field)')].map(box);
   const cards = [...r.querySelectorAll('.rep-grade > .panel')].map(box);
   return {cab: !!q('.rep-cab'), titulo: (q('.rep-tit') || {}).textContent, app: (q('.rep-app') || {}).textContent,
           faixa: q('.rep-cab') ? getComputedStyle(q('.rep-cab')).borderLeftWidth : null,
@@ -69,6 +96,9 @@ async def main():
                 await a.evaluate("""(el) => { const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
                   return el.api.createEvent('calendar.casa', { summary: "Lavar a caixa d'água", start: d(-3), end: d(-2), description: '#manutenção\\nA cada: 6 meses\\nCômodo: Lavanderia' }); }""")
                 await pg.wait_for_function("() => (document.querySelector('cronologia-app')._ix().maint || []).some((m) => m.summary === \"Lavar a caixa d'água\")", timeout=15000)
+                # 1.212.0: o Davi vinculado ao Pessoal (Mais › Avisos › Pessoas e pets › Calendário)
+                await a.evaluate("(el) => { const m = el._app('people', null) || {}; return el._saveAppPrefs({ people: { ...m, Davi: { ...(m.Davi || {}), cal: 'calendar.pessoal' } } }); }")
+                await pg.wait_for_function("() => document.querySelector('cronologia-app')._calLabel('calendar.pessoal') === 'Davi'", timeout=8000)
             await a.evaluate("(el) => el._go('/relatorio')")
             await pg.wait_for_function("() => !!document.querySelector('cronologia-app').shadowRoot.querySelector('.rep-cab')", timeout=15000)
             await pg.wait_for_timeout(600)
@@ -115,6 +145,21 @@ async def main():
             href = await a.evaluate("(el) => el.shadowRoot.querySelector('.rep-pdf').getAttribute('href')")
             check("periodo=" in href and not any(f"{k}=" in href for k in ("eventos", "rotinas", "remedios", "pontos")), f"{w} px: o Baixar PDF sem as chaves ({href})")
             await pg.screenshot(path=f"{SP}/shots/crrel-{w}-{tema}.png")
+            # 1.212.0 (o dono: "se o calendário tem pessoa vinculada, mostra a pessoa e não o calendário..."; "e não deixa nesse
+            # modelo combobox, deixar tudo na tela mesmo as pessoas e 'quem é'"): o De quem é em botões, com o nome do Davi no
+            # lugar do Pessoal, na cor do calendário dele; o filtro continua o id do calendário
+            qr = await pg.evaluate(QUEM, ".rep-tools")
+            nomes = [b[0] for b in (qr or {}).get("botoes", [])]
+            check(qr and qr["titulo"] == "De quem é" and qr["icone"] and not qr["caixa"], f"{w} px › Relatório: o De quem é com o ícone, sem a caixa Calendário ({qr and qr['titulo']}, {qr and qr['caixa']})")
+            check(abs(qr["respiro"][0] - qr["respiro"][1]) <= 2 and abs(qr["vao"] - 8) <= 1 and all(abs(v - 18) <= 1 for v in qr["vaos"]),
+                  f"{w} px › Relatório: o cartão com o mesmo respiro em cima e embaixo, o De quem é a 18 px do Período e do Baixar PDF, o título a 8 px dos botões ({qr['respiro']}, {qr['vaos']}, {qr['vao']})")
+            check(nomes[:2] == ["Todos", "Davi"] and "Pessoal" not in nomes and "Casa" in nomes and qr["botoes"][0][1], f"{w} px › Relatório: Todos marcado, o Davi no lugar do calendário dele, os outros pelo nome ({nomes})")
+            check(qr["botoes"][1][2] == qr["corDavi"] and qr["corDavi"].startswith("#"), f"{w} px › Relatório: o botão do Davi na cor do calendário dele ({qr['botoes'][1]}, {qr['corDavi']})")
+            await a.locator(".rep-tools .quem-field button", has_text="Davi").click()
+            await pg.wait_for_function("() => /Davi/.test((document.querySelector('cronologia-app').shadowRoot.querySelector('.rep-cab') || {}).textContent || '')", timeout=8000)
+            href = await a.evaluate("(el) => el.shadowRoot.querySelector('.rep-pdf').getAttribute('href')")
+            check("cal=calendar.pessoal" in href, f"{w} px › Relatório: escolhido o Davi, o filtro é o calendário dele, também no PDF ({href})")
+            await a.locator(".rep-tools .quem-field button", has_text="Todos").click(); await pg.wait_for_timeout(400)
             # os gráficos no Relatório, nos últimos 30 dias (o Este mês, no dia 1, ainda não tem dia fechado): 29 dias fechados
             await a.locator(".rep-tools select[aria-label='Período']").select_option("30d")
             await pg.wait_for_function("() => document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#cr-doses .g-dosecal i:not(.fora)').length === 29", timeout=15000)
@@ -133,10 +178,32 @@ async def main():
             # lugares dos apps"): a linha de 40 px, o fim do que abre a 12 px da borda (8 + 4), o título do campo a 7 px da caixa
             f = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('#cg-filtros'),
               cb = c.getBoundingClientRect(), l = c.querySelector('.agrupar-l'), last = c.querySelector('.agrupar').lastElementChild.getBoundingClientRect(),
-              fl = c.querySelector('.field .flabel'), sel = c.querySelector('.field .select');
+              fl = c.querySelector('.field .flabel'), sel = c.querySelector('.field .chip-row');
               return {alto: c.classList.contains('alto-lista'), linha: Math.round(l.getBoundingClientRect().height), baixo: Math.round(cb.bottom - last.bottom),
                 titulo: fl && sel ? Math.round(sel.getBoundingClientRect().top - fl.getBoundingClientRect().bottom) : 7}; }""")
             check(f["alto"] and f["linha"] == 40 and abs(f["baixo"] - 12) <= 2 and abs(f["titulo"] - 7) <= 1, f"{w} px › Gráficos: o Filtros no cartão do alto das listas ({f})")
+            # 1.212.0: o De quem é dos Gráficos, igual ao do Relatório; a régua contra o De quem da janela de compromisso (o mesmo
+            # papel: .chip-row > .pick.list; o Período é o Agrupar por, outro papel)
+            qg = await pg.evaluate(QUEM, "#cg-filtros")
+            nomes = [b[0] for b in (qg or {}).get("botoes", [])]
+            check(qg and qg["titulo"] == "De quem é" and not qg["caixa"] and nomes[:2] == ["Todos", "Davi"] and "Pessoal" not in nomes and qg["botoes"][1][2] == qg["corDavi"],
+                  f"{w} px › Gráficos: o De quem é em botões, com o Davi na cor do calendário dele ({nomes}, {qg and qg['botoes'][1:2]})")
+            await a.evaluate("(el) => el._openForm()"); await pg.wait_for_timeout(600)
+            rg = await pg.evaluate(REGUA + "(%r, %r)" % ("#cg-filtros .quem-field .pick.list:not(.on)", ".sheet .whose-field .pick.list:not(.on)"))
+            check(rg == [], f"{w} px › Gráficos: o botão do De quem é com a medida do De quem da janela de compromisso ({rg})")
+            await pg.keyboard.press("Escape"); await pg.wait_for_timeout(500)
+            await a.locator("#cg-filtros .quem-field button", has_text="Davi").click()
+            await pg.wait_for_function("() => document.querySelector('cronologia-app')._grafCal === 'calendar.pessoal'", timeout=8000)
+            await pg.wait_for_timeout(600)
+            await a.evaluate("(el) => el.shadowRoot.querySelector('#cg-filtros-l').click()")
+            await pg.wait_for_timeout(300)
+            davi = await a.evaluate("(el) => (el.shadowRoot.querySelector('#cg-filtros .agrupar-val') || {}).textContent || ''")
+            check(davi.endswith("Davi"), f"{w} px › Gráficos: fechado, o Filtros diz o nome do Davi ({davi})")
+            await a.evaluate("(el) => el.shadowRoot.querySelector('#cg-filtros-l').click()")
+            await pg.wait_for_timeout(300)
+            await a.locator("#cg-filtros .quem-field button", has_text="Todos").click()
+            await pg.wait_for_function("() => document.querySelector('cronologia-app')._grafCal === ''", timeout=8000)
+            await pg.wait_for_timeout(600)
             await a.evaluate("(el) => el.shadowRoot.querySelector('#cg-filtros-l').click()")
             await pg.wait_for_timeout(300)
             fech = await pg.evaluate("""() => { const c = document.querySelector('cronologia-app').shadowRoot.querySelector('#cg-filtros');

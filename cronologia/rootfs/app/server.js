@@ -1416,7 +1416,9 @@ async function handleRelatorio(url, res, pdfMode) {
       ix: home.index || null, // 1.195.0: as Rotinas atrasadas por cômodo, do índice de agora
     });
     if (!pdfMode) return sendJson(res, 200, { ...data, periodoLabel: r.label });
-    const calLabel = calId ? (calendars[0] && calendars[0].name) || calId : "Todos os calendários";
+    // 1.212.0: a pessoa do calendário, quando a tela manda (quem), no lugar do nome do calendário
+    const quem = String(url.searchParams.get("quem") || "").trim().slice(0, 40);
+    const calLabel = calId ? quem || (calendars[0] && calendars[0].name) || calId : "Todos os calendários";
     const accent = url.searchParams.get("cor") || "#62B5FF";
     const body = cronologiaReportPdf(data, { periodLabel: r.label, calLabel, accent });
     download(res, body, "application/pdf", `cronologia-relatorio-${r.startYmd}.pdf`);

@@ -1,6 +1,7 @@
 // 1.176.1: Telas Gráficos e Relatório (com Baixar PDF) do CronologIA — padronizadas com ResolvIA, MemorIA e InventarIA.
 import { html, nothing, css } from "../vendor/lit-all.min.js";
-import { plural } from "./util.js";
+import { plural, colorVars, clip } from "./util.js";
+import { calLabel, calOpcoes } from "./donos.js";
 import { appIcon } from "./appicon.js";
 import { anelDe } from "./models.js";
 import { ordemJanela } from "./ordem-cartoes.js";
@@ -473,8 +474,13 @@ export const graficosRelatorioStyles = css`
     width: 100%;
   }
   .rep-tools .select.so,
-  .rep-tools .rep-pdf {
+  .rep-tools .rep-pdf,
+  .rep-tools > .quem-field {
     grid-column: 1 / -1;
+  }
+  /* 1.212.0: o De quem é a 18 px do Período e do Baixar PDF (os 10 do cartão e mais 8); no computador, o último do cartão */
+  .rep-tools > .quem-field {
+    margin: 8px 0;
   }
   /* até 420 px, uma coluna, como no ResolvIA */
   @media (max-width: 420px) {
@@ -503,6 +509,9 @@ export const graficosRelatorioStyles = css`
     }
     .rep-tools > .rep-pdf {
       grid-area: 1 / 9 / 2 / 13;
+    }
+    .rep-tools > .quem-field {
+      margin-bottom: 0;
     }
   }
   /* o cabeçalho dos apps: a faixa na cor do app, o ícone, Cronolog**IA** · o que é, o título, o período, a contagem e quando */
@@ -823,6 +832,25 @@ function gCotasCartao(host) {
   </div>`;
 }
 
+/**
+ * 1.212.0 (o dono, com o print do Filtros dos Gráficos: "se o calendário tem pessoa vinculada, mostra a pessoa e não o
+ * calendário..."; "e não deixa nesse modelo combobox, deixar tudo na tela mesmo as pessoas e 'quem é'"): o De quem é em
+ * botões na tela, no lugar da caixa Calendário: Todos e, depois, cada calendário, as pessoas primeiro, com o nome da
+ * pessoa vinculada (o mesmo do De quem da janela, o calOpcoes) e a cor do calendário dela (as pessoas ainda não têm cor
+ * própria na CronologIA: quando tiverem, a troca é aqui, no colorVars do botão). O filtro continua sendo o id do
+ * calendário; o PDF recebe o nome da pessoa no quem= do link.
+ */
+export function deQuemField(host, icon, cals, sel, set) {
+  const on = (x) => (x ? "true" : "false");
+  return html`<div class="field quem-field" role="group" aria-label="De quem é">
+    <span class="flabel">${icon("user-round", "lbl-ic")}De quem é</span>
+    <div class="chip-row">
+      <button type="button" class="pick ${sel ? "" : "on"}" aria-pressed=${on(!sel)} @click=${() => set("")}>${icon("users")}<span>Todos</span></button>
+      ${calOpcoes(host, cals).lista.map(({ c, label }) => html`<button type="button" class="pick list ${sel === c.id ? "on" : ""}" style=${c.color ? colorVars(c.color, host._dark) : ""} aria-pressed=${on(sel === c.id)} @click=${() => set(c.id)}><span class="dot"></span><span>${clip(label, 24)}</span></button>`)}
+    </div>
+  </div>`;
+}
+
 export function renderCronologiaGraficos(host, icon) {
   const periodo = host._grafPeriodo || "30d";
   const cal = host._grafCal || "";
@@ -841,7 +869,7 @@ export function renderCronologiaGraficos(host, icon) {
   const shut = grafFiltrosFechado();
   const nomePer = (GRAF_PERIODOS.find(([k]) => k === periodo) || GRAF_PERIODOS[1])[1];
   const calSel = cals.find((c) => c.id === cal);
-  const valFiltros = cals.length > 1 ? `${nomePer}, ${calSel ? calSel.name : "Todos os calendários"}` : nomePer;
+  const valFiltros = cals.length > 1 ? `${nomePer}, ${calSel ? calLabel(host, calSel) : "Todos"}` : nomePer; // 1.212.0: o nome da pessoa
 
   const status = st && !busy ? { text: `${plural(st.resumo.total, "registro", "registros")} · ${st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`}` } : null;
 
@@ -918,15 +946,7 @@ export function renderCronologiaGraficos(host, icon) {
           : html`<div class="seg agrupar-seg" role="group" aria-labelledby="cg-filtros-l" aria-label="Período" style="--n:${GRAF_PERIODOS.length}">
                 ${GRAF_PERIODOS.map(([k, lbl]) => html`<button type="button" class=${periodo === k ? "on" : ""} aria-pressed=${periodo === k ? "true" : "false"} @click=${() => setFiltro(k, cal)}>${icon("calendar-range")}<span>${lbl}</span></button>`)}
               </div>
-              ${cals.length > 1
-                ? html`<label class="field">
-                    <span class="flabel">Calendário</span>
-                    <select class="select" aria-label="Calendário" @change=${(e) => setFiltro(periodo, e.target.value)}>
-                      <option value="" ?selected=${!cal}>Todos os calendários</option>
-                      ${cals.map((c) => html`<option value=${c.id} ?selected=${cal === c.id}>${c.name}</option>`)}
-                    </select>
-                  </label>`
-                : nothing}`}
+              ${cals.length > 1 ? deQuemField(host, icon, cals, cal, (c) => setFiltro(periodo, c)) : nothing}`}
       </div>
     </div>
     ${body}
@@ -968,7 +988,11 @@ export function renderCronologiaRelatorio(host, icon) {
   };
 
   const qs = host._relQuery ? host._relQuery() : "";
-  const pdfUrl = host.api && host.api.reportPdfUrl ? host.api.reportPdfUrl(qs) : "#";
+  // 1.212.0: o PDF também diz a pessoa do calendário escolhido (o servidor só sabe o nome do calendário)
+  const calEsc = f.cal ? cals.find((c) => c.id === f.cal) : null;
+  const quem = calEsc ? calLabel(host, calEsc) : "";
+  const pdfQs = quem && quem !== calEsc.name ? `${qs}${qs ? "&" : ""}quem=${encodeURIComponent(quem)}` : qs;
+  const pdfUrl = host.api && host.api.reportPdfUrl ? host.api.reportPdfUrl(pdfQs) : "#";
 
   let body;
   if (err) {
@@ -985,7 +1009,7 @@ export function renderCronologiaRelatorio(host, icon) {
   } else {
     const r = st.resumo;
     const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
-    const calNome = f.cal ? (cals.find((c) => c.id === f.cal) || {}).name || "" : "";
+    const calNome = quem; // 1.212.0: o nome da pessoa do calendário, quando tem
     const meta = [st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`, calNome, plural(r.total, "registro", "registros"), quandoAgora(new Date(host._now || Date.now()))].filter(Boolean);
     const pctKpi = (pct, de) => (de ? `${pct}%` : "—");
     const lendo = busy ? " lendo" : "";
@@ -1079,15 +1103,10 @@ export function renderCronologiaRelatorio(host, icon) {
   return html`<section class="page relatorio-tela" aria-busy=${st && busy ? "true" : "false"}>
     ${host._renderHead("Relatório", null, nothing, !host._desk)}
     <div class="panel rep-tools">
-      <select class="select ${cals.length > 1 ? "" : "so"}" aria-label="Período" @change=${(e) => upd({ periodo: e.target.value })}>
+      <select class="select so" aria-label="Período" @change=${(e) => upd({ periodo: e.target.value })}>
         ${REL_PERIODOS.map(([k, lbl]) => html`<option value=${k} ?selected=${f.periodo === k}>${lbl}</option>`)}
       </select>
-      ${cals.length > 1
-        ? html`<select class="select" aria-label="Calendário" @change=${(e) => upd({ cal: e.target.value })}>
-            <option value="" ?selected=${!f.cal}>Todos os calendários</option>
-            ${cals.map((c) => html`<option value=${c.id} ?selected=${f.cal === c.id}>${c.name}</option>`)}
-          </select>`
-        : nothing}
+      ${cals.length > 1 ? deQuemField(host, icon, cals, f.cal, (c) => upd({ cal: c })) : nothing}
       <a class="btn primary rep-pdf" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>
     </div>
     ${body}
