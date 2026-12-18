@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.212.1
+
+- **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.
+
 ## 1.212.0
 
 - **Gráficos › Filtros** e **Relatório**: a caixa Calendário virou **De quem é**, com todos os botões na tela: **Todos** e um para cada calendário.

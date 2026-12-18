@@ -60,8 +60,7 @@
    "maiúsculas|uppercase": 4
   },
   "frontend/src/selectsheet.js": {
-   "letra|17px": 1,
-   "maiúsculas|uppercase": 1
+   "letra|17px": 1
   },
   "frontend/src/styles.js": {
    "letra|11px": 1,
