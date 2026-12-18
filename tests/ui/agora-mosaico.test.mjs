@@ -566,3 +566,21 @@ describe("1.160.0: a lista do dia do Mês em duas colunas", () => {
     assert.match(bloco, /\.mes-linhas > \.dia-grupo:has\(> :nth-child\(2\)\)::before \{[^}]*left: 50%;\s+width: 1px;\s+background: var\(--rv-line\);/);
   });
 });
+
+describe("1.209.5: no fim da página, a folga fica enquanto o título está preso", () => {
+  it("_aparaFolga não tira a folga com o título preso; passado o 1 s, o _semPular solta e tira o que ficou abaixo da tela", async () => {
+    const app = await novoApp();
+    const st = {};
+    const p = { scrollHeight: 2000, clientHeight: 900, scrollTop: 830, _folgaBase: 10, _folgaPx: 270,
+      style: { set paddingBottom(v) { st.pb = v; }, get paddingBottom() { return st.pb || ""; }, removeProperty: () => (st.pb = "") } };
+    app._folgaEm = p;
+    const el = { isConnected: true, getBoundingClientRect: () => ({ top: 416 }), parentElement: null };
+    app._segura = { el, y0: 416, ate: performance.now() + 1000 };
+    app._aparaFolga();
+    assert.equal(p._folgaPx, 270, "preso: a folga fica, mesmo com 270 px abaixo da tela");
+    app._segura.ate = performance.now() - 1;
+    app._semPular();
+    assert.equal(app._segura, null, "passou o 1 s: o título solto");
+    assert.deepEqual([p._folgaPx, app._folgaEm, st.pb], [0, null, ""], "e a folga que ficou abaixo da tela sai");
+  });
+});

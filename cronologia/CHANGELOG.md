@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.209.5
+
+- **Cartões**: no fim da página, o título do cartão fechado fica no lugar também quando a tela demora a se arrumar. Tocar em outro lugar ou rolar a tela solta o título na hora.
+
 ## 1.209.4
 
 - **Cartões**: no fim da página, fechar um cartão também não mexe mais o título dele. Abrir de novo devolve a página como era.

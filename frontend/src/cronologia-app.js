@@ -649,6 +649,9 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       this._segura = { el, y0: el.getBoundingClientRect().top, ate: performance.now() + 1000 };
       this._seguraLote = true;
       queueMicrotask(() => (this._seguraLote = false));
+      // 1.209.5: no fim do 1 s, solta o título e tira a folga que sobrou (o _aparaFolga espera o título ser solto)
+      clearTimeout(this._soltaT);
+      this._soltaT = setTimeout(() => this._semPular(), 1050);
     }
     this._applyFolds();
     this._mosaicoDepois(); // 1.155.0: um cartão fechado ou aberto muda o mosaico
@@ -660,6 +663,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     if (!s) return;
     if (!s.el.isConnected || performance.now() > s.ate) {
       this._segura = null;
+      this._aparaFolga();
       return;
     }
     const d = Math.round(s.el.getBoundingClientRect().top - s.y0);
@@ -697,6 +701,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
   _aparaFolga() {
     const p = this._folgaEm;
     if (!p || !p._folgaPx) return;
+    // 1.209.5 (o cr_sempular vermelho só no GitHub, com a folga vazia logo depois de fechar): com o título preso, a folga fica;
+    // um desenho no meio (o mosaico, os dados que chegam) não a tira antes da hora. Ela sai quando o título é solto
+    const s = this._segura;
+    if (s && s.el.isConnected && performance.now() <= s.ate) return;
     const abaixo = Math.floor(p.scrollHeight - p.clientHeight - p.scrollTop);
     if (abaixo > 0) this._folga(p, p._folgaPx - abaixo);
   }
@@ -843,11 +851,25 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       this._toggleFold(t[0], t[1]);
     });
     // 1.209.1: quem rola a tela solta o título preso pelo _toggleFold
-    const solta = () => (this._segura = null);
+    const solta = () => {
+      if (!this._segura) return;
+      this._segura = null;
+      this._aparaFolga();
+    };
     this.renderRoot.addEventListener("wheel", solta, { passive: true });
     this.renderRoot.addEventListener("touchmove", solta, { passive: true });
-    // 1.209.4: rolar para cima tira a folga que ficou abaixo da tela (o scroll não sobe até aqui: a captura)
-    this.renderRoot.addEventListener("scroll", () => this._aparaFolga(), { capture: true, passive: true });
+    // 1.209.5: tocar em outro lugar (a barra de rolagem, outro botão) também solta; o toque no título prende de novo no click
+    this.renderRoot.addEventListener("pointerdown", solta, { passive: true });
+    // 1.209.4: rolar para cima tira a folga que ficou abaixo da tela (o scroll não sobe até aqui: a captura). 1.209.5: com o
+    // título preso, a rolagem que o navegador corta quando a página encurta depois do desenho (o fim da página) também volta
+    this.renderRoot.addEventListener(
+      "scroll",
+      () => {
+        this._semPular();
+        this._aparaFolga();
+      },
+      { capture: true, passive: true },
+    );
   }
 
   updated(changed) {
