@@ -233,7 +233,7 @@ export const graficosRelatorioStyles = css`
     flex: 0 1 auto;
     max-width: 100%;
     min-width: 0;
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 600;
     line-height: 20px;
     white-space: nowrap;
@@ -266,7 +266,7 @@ export const graficosRelatorioStyles = css`
   .vis-bar { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 12px; }
   .vis-bar li { display: grid; gap: 4px; min-width: 0; }
   .vis-b-l { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
-  .vis-b-l > span { overflow-wrap: anywhere; font-size: 15.5px; font-weight: 600; color: var(--rv-text); }
+  .vis-b-l > span { overflow-wrap: anywhere; font-size: 15px; font-weight: 600; color: var(--rv-text); }
   .vis-b-l b { flex: none; font-family: var(--rv-display); font-weight: 700; font-size: 18px; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--rv-text); }
   .vis-bar small { color: var(--rv-muted); font-size: 13.5px; }
   .vis-b-t { position: relative; display: block; height: 10px; border-radius: 5px; background: var(--rv-surface-2); overflow: hidden; }
@@ -289,7 +289,7 @@ export const graficosRelatorioStyles = css`
     background: var(--c, var(--rv-accent));
   }
   .g-pct {
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1;
     color: var(--rv-muted);
     text-align: right;
@@ -333,7 +333,7 @@ export const graficosRelatorioStyles = css`
     background: var(--rv-accent);
   }
   .g-col span {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--rv-muted);
     text-transform: uppercase;
   }
@@ -345,7 +345,7 @@ export const graficosRelatorioStyles = css`
     align-items: flex-start;
     gap: 8px;
     margin: 2px 0 12px;
-    font-size: 14.5px;
+    font-size: 15px;
     line-height: 1.4;
   }
   .g-frase .i {
@@ -431,7 +431,7 @@ export const graficosRelatorioStyles = css`
     display: flex;
     flex-wrap: wrap;
     gap: 6px 14px;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--rv-muted);
   }
   .g-legenda span {
@@ -448,7 +448,7 @@ export const graficosRelatorioStyles = css`
   .g-empty {
     margin: 4px 0 6px;
     color: var(--rv-muted);
-    font-size: 14.5px;
+    font-size: 15px;
   }
   .g-kpis + .g-empty {
     margin-top: 12px;
@@ -594,7 +594,7 @@ export const graficosRelatorioStyles = css`
   .rep-marca small {
     display: block;
     margin-top: 4px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;

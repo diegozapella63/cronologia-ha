@@ -716,7 +716,7 @@ export const calStyles = css`
     margin: 2px 0 12px;
   }
   .ad-chip small {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 500;
     color: var(--rv-muted);
   }
@@ -1059,7 +1059,7 @@ export const calStyles = css`
     max-width: 100%;
     padding: 3px 6px;
     border-radius: 999px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--rv-accent-ink);
@@ -2031,7 +2031,7 @@ export const calStyles = css`
     font-variant-numeric: tabular-nums;
   }
   .bills-sum small {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--rv-muted);
   }
   .panel.bills.alert .bills-sum small {
@@ -2301,7 +2301,7 @@ export const calStyles = css`
     gap: 4px;
     padding: 1px 7px;
     border-radius: 7px;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 700;
     white-space: nowrap;
     vertical-align: 1px;
@@ -2659,7 +2659,7 @@ export const calStyles = css`
   .aw-voo-st {
     padding: 2px 9px;
     border-radius: 99px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.4;
   }
@@ -2709,7 +2709,7 @@ export const calStyles = css`
     color: var(--rv-text);
   }
   .aw-voo-pt small {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--rv-muted);
@@ -3294,7 +3294,7 @@ export const calStyles = css`
   @media (min-width: 1000px) {
     .wdp {
       padding-inline: 2px;
-      font-size: 14.5px;
+      font-size: 14px;
     }
     .wdp-l {
       display: none;
@@ -3308,19 +3308,12 @@ export const calStyles = css`
     border-color: var(--rv-accent);
     color: var(--rv-on-accent);
   }
-  .field input[type="number"] {
-    border: 1.5px solid var(--rv-line-strong);
-    background: var(--rv-bg);
-    border-radius: 14px;
-    padding: 10px 12px;
-    font-size: 17px;
-    outline: 0;
-    color: var(--rv-text);
-  }
+  /* 1.210.0 (a skill padroes-tela, «Proibido» 5; o dono: "campo de parcelas totalmente fora do padrão dos apps"): o campo
+     de número é um campo de texto com inputmode="numeric", sem as setas do navegador, com a medida dos outros campos
+     (o .field input[type="text"]); só mais estreito */
   .num-input {
     width: 78px !important;
     text-align: center;
-    font-weight: 600;
   }
   .money {
     display: flex;
@@ -3425,7 +3418,7 @@ export const calStyles = css`
     border-top: 1px solid var(--rv-line);
   }
   .person-row small {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--rv-muted);
   }
   .select.sm {
@@ -3443,7 +3436,7 @@ export const calStyles = css`
   }
   .steps-box .data-note code,
   .panel-lead code {
-    font-size: 12.5px;
+    font-size: 13px;
     word-break: break-all;
   }
 
@@ -3555,7 +3548,7 @@ export const calStyles = css`
     margin: 0 -16px;
     padding: 11px 16px 12px;
     color: var(--rv-text-2);
-    font-size: 14.5px;
+    font-size: 15px;
   }
   .board-foot .i {
     width: 18px;
@@ -3806,7 +3799,7 @@ export const calStyles = css`
     flex-direction: column;
   }
   .pp-tx small {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--rv-text-2);
   }
   .pp-tx b {
@@ -3836,7 +3829,7 @@ export const calStyles = css`
     margin: 12px 16px 0;
     padding: 10px 0 6px;
     border-top: 1px solid var(--rv-line);
-    font-size: 14.5px;
+    font-size: 15px;
     color: var(--rv-text-2);
   }
   .prize-next > span:first-child {
@@ -4066,7 +4059,7 @@ export const calStyles = css`
     background: none;
     border: 0;
     font: inherit;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-align: left;
@@ -4269,7 +4262,7 @@ export const calStyles = css`
     min-width: 0;
     min-height: 50px;
     padding: 0 10px;
-    font-size: 15.5px;
+    font-size: 15px;
   }
   .who-btn {
     display: flex;
@@ -4334,11 +4327,10 @@ export const calStyles = css`
     margin: 10px 0 2px;
     padding-top: 12px;
     border-top: 1px dashed var(--rv-line);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--rv-muted);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--rv-text-2);
   }
   .day-sep.first {
     margin-top: 2px;
@@ -4372,7 +4364,7 @@ export const calStyles = css`
   }
   .owner-pick .op-l {
     flex-basis: 100%;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--rv-muted);
   }
   .owner-pick button {
@@ -4486,7 +4478,7 @@ export const calStyles = css`
   /* 320 px: the five (with Recompensas, 1.55.0) still fit */
   @media (max-width: 360px) {
     .seg.compact.more-tabs button {
-      font-size: 11.5px;
+      font-size: 12px;
       padding-left: 1px;
       padding-right: 1px;
       letter-spacing: -0.1px;
@@ -4501,11 +4493,10 @@ export const calStyles = css`
 
   .sub-overline {
     margin: 16px 0 2px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--rv-muted);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--rv-text-2);
   }
 
   /* ---------- Recompensas: deméritos ---------- */
@@ -4582,7 +4573,7 @@ export const calStyles = css`
   .pick.quem-p small {
     width: 100%;
     color: var(--rv-muted);
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.2;
     white-space: nowrap;
   }
@@ -4641,7 +4632,7 @@ export const calStyles = css`
     line-height: 1.25;
   }
   .dm-tx small {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--rv-muted);
   }
   .dm-btn {
@@ -4959,12 +4950,6 @@ export const calStyles = css`
     padding-top: 6px;
     padding-bottom: 6px;
   }
-  /* a seg in a grid (Repete, Mostrar antes): each line as tall as the inside of a seg of one line */
-  .seg.seg-grid button {
-    min-height: 42px;
-    padding-top: 4px;
-    padding-bottom: 4px;
-  }
   /* the times of a medicine: the pill is the box of 50 */
   .time-pill {
     min-height: 50px;
@@ -5140,7 +5125,7 @@ export const calStyles = css`
   @media (max-width: 400px) {
     .tabs-wrap > .seg.compact.more-tabs > button {
       padding: 0 6px;
-      font-size: 14.5px;
+      font-size: 14px;
     }
   }
   @media (max-width: 360px) {

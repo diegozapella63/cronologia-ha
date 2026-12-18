@@ -10,7 +10,7 @@ import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { datePickField } from "./datepick.js";
 import { offFold } from "./offfold.js";
-import { colorVars, nearestColor, colorById, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
+import { colorVars, nearestColor, colorById, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
 import { calLabel, emCal, calOpcoes } from "./donos.js";
 import { perfilOpts, PERFIL_LABEL } from "./medinfo-ui.js";
 
@@ -948,7 +948,7 @@ export const ModelsMixin = (Base) =>
         <label class="search-box cat-search">
           ${icon("search")}
           <input type="search" placeholder="Procurar" .value=${q} @input=${(e) => ((this._catQ = e.target.value), this.requestUpdate())} enterkeyhint="search" aria-label="Procurar nas rotinas, remédios e manutenções" />
-          ${q ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => ((this._catQ = ""), this.requestUpdate())} aria-label="Limpar">${icon("x")}</button>` : nothing}
+          ${q ? html`<button class="icon-btn" @click=${() => ((this._catQ = ""), this.requestUpdate())} aria-label="Limpar">${icon("x")}</button>` : nothing}
         </label>
         ${sel ? nothing : html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button>`}
         </div>
@@ -1773,10 +1773,10 @@ export const ModelsMixin = (Base) =>
             </div>`
           : nothing}
         ${f.freq === "intervalo"
-          ? html`<div class="time-row"><span class="tl">A cada</span><input type="number" class="num-input" min="2" max="365" .value=${String(f.interval)} @input=${(e) => this._setForm({ interval: e.target.value })} /><span class="tl">dias</span></div>`
+          ? html`<div class="time-row"><span class="tl">A cada</span><input type="text" inputmode="numeric" maxlength="3" class="num-input" .value=${String(f.interval)} @input=${(e) => this._setForm({ interval: soNumero(e) })} /><span class="tl">dias</span></div>`
           : nothing}
         ${f.freq === "depois"
-          ? html`<div class="time-row"><span class="tl">Volta</span><input type="number" class="num-input" min="1" max="365" aria-label="Dias depois de feita" .value=${String(f.afterN)} @input=${(e) => this._setForm({ afterN: e.target.value })} /><span class="tl">${Number(f.afterN) === 1 ? "dia" : "dias"} depois de feita</span></div>`
+          ? html`<div class="time-row"><span class="tl">Volta</span><input type="text" inputmode="numeric" maxlength="3" class="num-input" aria-label="Dias depois de feita" .value=${String(f.afterN)} @input=${(e) => this._setForm({ afterN: soNumero(e) })} /><span class="tl">${Number(f.afterN) === 1 ? "dia" : "dias"} depois de feita</span></div>`
           : nothing}
       </div>`;
     }
@@ -1789,7 +1789,7 @@ export const ModelsMixin = (Base) =>
         <span class="flabel">Pontos para quem fizer</span>
         <div class="chip-row c4 pts-row">
           ${[0, 5, 10, 20, 30, 50].map((v) => html`<button class="pick ${n === v ? "on" : ""}" @click=${() => this._setForm({ points: v })}>${icon(v ? "trophy" : "x")}<span>${v ? `+${v}` : "Sem pontos"}</span></button>`)}
-          <input type="number" class="num-input" min="0" max="1000" .value=${String(n)} aria-label="Outro valor de pontos" @input=${(e) => this._setForm({ points: e.target.value })} />
+          <input type="text" inputmode="numeric" maxlength="4" class="num-input" .value=${String(n)} aria-label="Outro valor de pontos" @input=${(e) => this._setForm({ points: soNumero(e) })} />
         </div>
         ${n > 0 && !this._scoreOn() ? html`<span class="field-hint">${icon("trophy")}<span>O placar está desligado (aba <b>Recompensas</b>).</span></span>` : nothing}
       </div>`;
@@ -1802,7 +1802,7 @@ export const ModelsMixin = (Base) =>
       return html`<div class="field">
         <span class="flabel">${label}</span>
         <div class="chip-row dur-op" data-n=${opts.length}>${opts.map(([k, l]) => html`<button class="pick ${f.dur === k ? "on" : ""}" @click=${() => this._setForm({ dur: k })}>${icon(DUR_IC[k])}<span>${l}</span></button>`)}</div>
-        ${f.dur === "dias" ? html`<div class="time-row"><span class="tl">Por</span><input type="number" class="num-input" min="1" max="365" .value=${String(f.days)} @input=${(e) => this._setForm({ days: e.target.value })} /><span class="tl">dias</span></div>` : nothing}
+        ${f.dur === "dias" ? html`<div class="time-row"><span class="tl">Por</span><input type="text" inputmode="numeric" maxlength="3" class="num-input" .value=${String(f.days)} @input=${(e) => this._setForm({ days: soNumero(e) })} /><span class="tl">dias</span></div>` : nothing}
         ${f.dur === "ate" ? html`<date-pick class="dp-until" .value=${f.until || ""} kind="nenhum" .min=${f.date} .weekStart=${this._app("week_start", 1)} .bid=${"kf-until"} .label=${"Até"} @pick=${(e) => e.detail.value && this._setForm({ until: e.detail.value })}></date-pick>` : nothing}
       </div>`;
     }
@@ -1911,7 +1911,7 @@ export const ModelsMixin = (Base) =>
           <div class="field"><span class="flabel">A cada<span class="fl-val">· ${everyLabel(f.every)}</span></span>
             <div class="chip-row c4 com-baixo">${EVERY_PRESETS.map((p) => html`<button class="pick ${f.every.n === p.n && f.every.unit === p.unit ? "on" : ""}" @click=${() => this._setForm({ every: { ...p } })}>${icon("repeat")}<span>${everyLabel(p)}</span></button>`)}</div>
             <div class="time-row">
-              <input type="number" class="num-input" min="1" max="999" .value=${String(f.every.n)} @input=${(e) => this._setForm({ every: { ...f.every, n: Math.max(1, Number(e.target.value) || 1) } })} aria-label="Quantidade" />
+              <input type="text" inputmode="numeric" maxlength="3" class="num-input" .value=${String(f.every.n)} @input=${(e) => this._setForm({ every: { ...f.every, n: Math.max(1, Number(soNumero(e)) || 1) } })} aria-label="Quantidade" />
               <div class="seg compact">${Object.keys(UNITS).map((u) => html`<button class=${f.every.unit === u ? "on" : ""} @click=${() => this._setForm({ every: { ...f.every, unit: u } })}>${icon("calendar")}<span>${u}</span></button>`)}</div>
             </div>
           </div>

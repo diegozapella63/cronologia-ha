@@ -301,7 +301,7 @@ export const chatStyles = `
   .chat-msg { display: flex; flex-direction: column; gap: 6px; max-width: 88%; }
   .chat-msg.me { align-self: flex-end; align-items: flex-end; }
   .chat-msg.ia { align-self: flex-start; }
-  .chat-bubble { padding: 10px 14px; border-radius: 18px; font-size: 15.5px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .chat-bubble { padding: 10px 14px; border-radius: 18px; font-size: 16px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
   .chat-msg.me .chat-bubble { background: var(--rv-accent); color: var(--rv-on-accent, #fff); border-bottom-right-radius: 6px; }
   .chat-msg.ia .chat-bubble { background: color-mix(in srgb, var(--rv-muted) 14%, transparent); color: var(--rv-text); border-bottom-left-radius: 6px; }
   .chat-bubble.typing { display: inline-flex; gap: 5px; padding: 14px 16px; }
@@ -315,8 +315,8 @@ export const chatStyles = `
   .chat-act.failed { border-color: var(--rv-late, #e5484d); }
   .chat-act-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--rv-accent-soft); color: var(--rv-accent-ink, var(--rv-accent)); }
   .chat-act-ic .i { width: 16px; height: 16px; }
-  .chat-act-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14.5px; font-weight: 600; }
-  .chat-act-tx small { font-weight: 400; font-size: 12.5px; color: var(--rv-muted); }
+  .chat-act-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; font-weight: 600; }
+  .chat-act-tx small { font-weight: 400; font-size: 13px; color: var(--rv-muted); }
   .chat-act-ok { font-size: 13px; font-weight: 600; color: var(--rv-muted); padding: 0 8px; }
   .chat-act .btn.sm { min-height: 36px; padding: 0 14px; gap: 6px; }
   .chat-act .btn.sm .i, .chat-all .i { width: 16px; height: 16px; }
@@ -366,15 +366,15 @@ export const chatStyles = `
   .chat-ed-dobra .chat-ed-seta .i { width: 20px; height: 20px; color: var(--rv-muted); }
   .chat-ed-dobra[aria-expanded="false"] .chat-ed-seta { transform: rotate(-90deg); }
   .chat-ed-dobra:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 4px; border-radius: 12px; }
-  .chat-ed-row { display: flex; align-items: center; gap: 8px; padding: 4px 0 4px 12px; border-radius: 12px; border: 1.5px solid var(--rv-line); font-size: 14.5px; }
+  .chat-ed-row { display: flex; align-items: center; gap: 8px; padding: 4px 0 4px 12px; border-radius: 12px; border: 1.5px solid var(--rv-line); font-size: 15px; }
   .chat-ed-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .chat-ed-txt { flex: 1; min-width: 0; min-height: 24px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14.5px; line-height: 1.35; resize: none; field-sizing: content; overflow-wrap: anywhere; }
+  .chat-ed-txt { flex: 1; min-width: 0; min-height: 24px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1.35; resize: none; field-sizing: content; overflow-wrap: anywhere; }
   .chat-ed-txt:focus { outline: none; }
   .chat-ed-row:has(.chat-ed-txt:focus) { border-color: var(--rv-accent); }
   .chat-ed-row .icon-btn { width: 40px; height: 40px; flex: none; }
   .chat-ed-new { display: flex; gap: 8px; }
   .chat-ed-mais { margin-top: 6px; }
-  .chat-ed-modelo { width: 100%; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; border-style: dashed; padding-right: 0; }
+  .chat-ed-modelo { width: 100%; background: none; color: inherit; font: inherit; font-size: 16px; text-align: left; cursor: pointer; border-style: dashed; padding-right: 0; }
   .chat-ed-mais-ic { width: 40px; height: 40px; flex: none !important; display: grid; place-items: center; color: var(--rv-accent-ink, var(--rv-accent)); }
   .chat-ed-mais-ic .i { width: 20px; height: 20px; }
   .chat-ed-new input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--rv-line-strong, var(--rv-line)); background: var(--rv-input-bg, transparent); color: var(--rv-text); font: inherit; font-size: 15px; }

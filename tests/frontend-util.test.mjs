@@ -294,3 +294,19 @@ describe("util.js: os caminhos que faltavam", () => {
     assert.equal(curtos.size, 2);
   });
 });
+
+describe("util: soNumero (o campo de número é texto com inputmode=\"numeric\", sem as setas do navegador)", () => {
+  it("o que não é número sai ao digitar, e o campo mostra o que ficou", () => {
+    const e = { target: { value: "1a2b" } };
+    assert.equal(U.soNumero(e), "12");
+    assert.equal(e.target.value, "12");
+    const ok = { target: { value: "30" } };
+    assert.equal(U.soNumero(ok), "30");
+    assert.equal(ok.target.value, "30");
+  });
+  it("negativo: o menos na frente fica (o Outro valor do prêmio)", () => {
+    const e = { target: { value: " -1a2" } };
+    assert.equal(U.soNumero(e, true), "-12");
+    assert.equal(U.soNumero({ target: { value: "-5" } }), "5", "sem o negativo, o menos sai");
+  });
+});

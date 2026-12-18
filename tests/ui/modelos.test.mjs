@@ -1122,7 +1122,10 @@ describe("models: the fields of the form", () => {
     controls(view()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "2026-12-01" } });
     controls(view()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "" } });
     click(view(), "Por alguns dias");
-    controls(view()).find((c) => c.tag === "input" && /min="1" max="365"/.test(c.attrs)).on.input({ target: { value: "10" } });
+    // 1.210.0: o número é texto com inputmode="numeric" (sem as setas do navegador); o .num-input do Por N dias
+    const dias = controls(view()).filter((c) => c.tag === "input" && /inputmode="numeric"/.test(c.attrs) && !/type="number"/.test(c.attrs));
+    assert.ok(dias.length >= 1, "o Por N dias é um campo de texto com inputmode numeric");
+    dias[dias.length - 1].on.input({ target: { value: "10" } });
     assert.deepEqual([a._form.cal, a._form.date, a._form.dur, a._form.days], ["calendar.casa", "2026-12-01", "dias", "10"]);
     click(view(), "Até uma data");
     const until = controls(view()).filter((c) => c.tag === "date-pick")[1];

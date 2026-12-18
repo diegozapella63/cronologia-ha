@@ -101,6 +101,15 @@ export function alturaDentro(quadro) {
   return Math.ceil(fundo - r.top + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0));
 }
 
+/** O campo de número (o PADROES.md: nada de type="number", que traz as setas do navegador): um campo de texto com
+ * inputmode="numeric"; o que não é número sai ao digitar (negativo: aceita o menos na frente). Devolve o que ficou. */
+export const soNumero = (e, negativo = false) => {
+  const t = e.target.value;
+  const v = (negativo && t.trim().startsWith("-") ? "-" : "") + t.replace(/\D/g, "");
+  if (v !== t) e.target.value = v;
+  return v;
+};
+
 export const clip = (s, n = 38) => (s && s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s || "");
 export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 

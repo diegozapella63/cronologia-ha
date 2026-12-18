@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.210.0
+
+- **Campos de número** (A cada, Volta, Por N dias, a quantidade do Repete, os pontos e o Outro valor): o tamanho dos outros campos e sem as setinhas do navegador; letras não entram.
+- **Títulos pequenos** (Sem prazo, o dia na lista, o estado do prêmio): sem letras maiúsculas, no tamanho dos outros títulos.
+- **Repete** e **Mostrar antes**: os botões com a mesma altura e a mesma letra dos outros botões de escolha.
+- O título de uma tela de detalhe tem sempre o mesmo tamanho.
+- **Uso da IA**: o nome de cada quadro aparece sem letras maiúsculas.
+- **Conversa**, **Gráficos**, **Calendário** e **Remédios**: os textos com tamanhos fora da escala do app agora usam a escala.
+
 ## 1.209.5
 
 - **Cartões**: no fim da página, o título do cartão fechado fica no lugar também quando a tela demora a se arrumar. Tocar em outro lugar ou rolar a tela solta o título na hora.

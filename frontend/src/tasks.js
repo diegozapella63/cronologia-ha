@@ -470,14 +470,14 @@ export const TasksMixin = (Base) =>
                  deixa sempre visivel o prazo"): o Prazo fica à vista, sem dia marcado com o Sem prazo; escolher um dia tira o Sem prazo */ ""}
               ${this._dateField("Prazo", f.noDue ? "" : f.date, (v) => this._setForm({ date: v, noDue: false }), "td-date")}
               ${/* 1.202.0 (o dono: "Guardado no ResolvIA: a lista não aceita data. pode tirar essa info") */ ""}
-              <div class="chip-row com-prev" style="margin:-8px 0 18px">
+              <div class="chip-row com-prev">
                 <button class="pick ${f.noDue ? "on" : ""}" @click=${() => this._setForm({ noDue: !f.noDue })}>${icon("x")}<span>Sem prazo</span></button>
                 ${canTime && !f.noDue
                   ? html`<button class="pick ${f.timed ? "on" : ""}" @click=${() => this._setForm({ timed: !f.timed })}>${icon("clock")}<span>Com horário</span></button>
                       ${f.timed ? timeField(f.time, (v) => this._setForm({ time: v }), { label: "Horário", cls: "inline-time" }) : nothing}`
                   : nothing}
               </div>`
-          : html`<p class="field-hint" style="margin:-6px 0 18px">${icon("info")}<span>${dueOk
+          : html`<p class="field-hint prazo-dica">${icon("info")}<span>${dueOk
               ? "Essa lista não aceita prazo."
               : "Os prazos estão desligados no ResolvIA."}</span></p>`}
         ${this._renderRoomEquipFields(f, { multiRoom: true })}

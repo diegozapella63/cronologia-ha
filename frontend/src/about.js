@@ -126,7 +126,7 @@ export const aboutStyles = css`
   .about-why p {
     margin: 0 0 16px;
     color: var(--rv-text);
-    font-size: 15.5px;
+    font-size: 15px;
     line-height: 1.55;
   }
   .about-apps {

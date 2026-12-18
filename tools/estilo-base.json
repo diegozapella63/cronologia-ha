@@ -3,7 +3,6 @@
  "arquivos": {
   "frontend/src/about.js": {
    "letra|11px": 1,
-   "letra|15.5px": 1,
    "letra|18px": 1,
    "maiúsculas|uppercase": 1
   },
@@ -16,55 +15,32 @@
   },
   "frontend/src/cal-styles.js": {
    "letra|10px": 3,
-   "letra|11.5px": 3,
    "letra|11px": 3,
-   "letra|12.5px": 10,
-   "letra|14.5px": 4,
-   "letra|15.5px": 1,
-   "letra|17px": 5,
+   "letra|17px": 4,
    "letra|18px": 3,
    "letra|19px": 5,
    "letra|21px": 3,
    "letra|22px": 4,
    "letra|24px": 3,
    "letra|25px": 1,
-   "maiúsculas|uppercase": 6
+   "maiúsculas|uppercase": 4
   },
   "frontend/src/chat.js": {
-   "letra|12.5px": 1,
-   "letra|14.5px": 4,
-   "letra|15.5px": 1,
    "letra|18px": 1
   },
   "frontend/src/cronologia-app.js": {
-   "espaço|style=…px": 7
-  },
-  "frontend/src/equip-picker.js": {
-   "letra|12.5px": 1,
-   "maiúsculas|uppercase": 1
+   "espaço|style=…px": 1
   },
   "frontend/src/graficos-relatorio.js": {
-   "letra|10.5px": 1,
    "letra|11px": 1,
-   "letra|12.5px": 2,
-   "letra|14.5px": 2,
-   "letra|15.5px": 2,
    "letra|19px": 1,
    "letra|30px": 1,
    "maiúsculas|uppercase": 2
-  },
-  "frontend/src/medinfo-ui.js": {
-   "letra|12.5px": 1,
-   "letra|14.5px": 1
   },
   "frontend/src/memoria-card.js": {
    "letra|1.35em": 1,
    "letra|19px": 1,
    "letra|22px": 1
-  },
-  "frontend/src/models.js": {
-   "espaço|style=…px": 1,
-   "número|type=\"number\"": 5
   },
   "frontend/src/painel.js": {
    "letra|11.5px": 1,
@@ -83,19 +59,12 @@
    "letra|clamp(24px,": 1,
    "maiúsculas|uppercase": 6
   },
-  "frontend/src/rewards.js": {
-   "espaço|style=…px": 1,
-   "número|type=\"number\"": 2
-  },
   "frontend/src/selectsheet.js": {
    "letra|17px": 1,
    "maiúsculas|uppercase": 1
   },
   "frontend/src/styles.js": {
-   "letra|11.5px": 1,
    "letra|11px": 1,
-   "letra|12.5px": 2,
-   "letra|14.5px": 1,
    "letra|17px": 4,
    "letra|19px": 2,
    "letra|21px": 5,
@@ -103,14 +72,6 @@
    "letra|24px": 1,
    "letra|25px": 4,
    "letra|28px": 2,
-   "letra|clamp(34px,": 1,
-   "maiúsculas|uppercase": 2
-  },
-  "frontend/src/tasks.js": {
-   "espaço|style=…px": 2
-  },
-  "frontend/src/usage-panel.js": {
-   "letra|12.5px": 1,
    "maiúsculas|uppercase": 1
   },
   "frontend/src/whenpick.js": {

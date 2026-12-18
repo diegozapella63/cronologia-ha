@@ -323,7 +323,7 @@ export const medInfoStyles = `
   }
   .med-block > p {
     margin: 0;
-    font-size: 14.5px;
+    font-size: 15px;
     line-height: 1.45;
     color: var(--rv-text);
   }
@@ -342,7 +342,7 @@ export const medInfoStyles = `
     align-items: flex-start;
     gap: 6px;
     margin: 0;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--rv-muted);
     line-height: 1.4;
   }

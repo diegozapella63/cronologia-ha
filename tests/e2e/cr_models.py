@@ -7,6 +7,21 @@ FIX = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "fixtures")
 import asyncio, json, os, subprocess, time, shutil, urllib.request, re, datetime
 from playwright.async_api import async_playwright
 from mais_lib import open_more
+# 1.210.0: a régua da skill padroes-tela (medidas.md): o elemento contra a referência do mesmo papel; [] quando iguais
+REGUA = """((novo, ref) => {
+  const acha = (s, r = document) => { const e = r.querySelector(s); if (e) return e;
+    for (const h of r.querySelectorAll('*')) if (h.shadowRoot) { const x = acha(s, h.shadowRoot); if (x) return x; }
+    return null; };
+  const P = ['font-size', 'font-weight', 'line-height', 'font-family', 'text-transform', 'letter-spacing', 'padding-top',
+    'padding-bottom', 'border-top-width', 'border-top-left-radius', 'column-gap', 'flex-direction'];
+  const med = (e) => { const c = getComputedStyle(e), o = {}; for (const p of P) o[p] = c.getPropertyValue(p);
+    o.altura = Math.round(e.getBoundingClientRect().height); const i = e.querySelector('svg');
+    o.icone = i ? Math.round(i.getBoundingClientRect().width) : 0; return o; };
+  const a = acha(novo), b = acha(ref);
+  if (!a || !b) return ['não achei ' + (a ? ref : novo)];
+  const A = med(a), B = med(b);
+  return Object.keys(A).filter(k => A[k] !== B[k]).map(k => `${k}: ${A[k]} ≠ ${B[k]} (referência)`);
+})"""
 from pick_lib import pick_time, pick_date
 SP = _os.environ["E2E_TMP"]
 REPO = CRONOLOGIA
@@ -141,7 +156,14 @@ async def main():
         r_tr = await a.locator(".sheet .chip-row.dur-op + .time-row").bounding_box()
         check(abs(r_ate["y"] - r_tr["y"]) < 2 and r_tr["x"] >= r_ate["x"] + r_ate["width"] and abs(r_tr["height"] - r_ate["height"]) < 2,
               f"390 px: o Por N dias ao lado do Até uma data, da mesma altura ({r_ate} {r_tr})")
-        await a.locator(".sheet .num-input").fill("10")
+        # 1.210.0 (a skill padroes-tela, «Proibido» 5): o número é texto com inputmode="numeric", sem as setas do navegador; o que
+        # não é número sai ao digitar; a medida do campo de texto (só mais estreito)
+        num = a.locator(".sheet .num-input")
+        check([await num.get_attribute("type"), await num.get_attribute("inputmode")] == ["text", "numeric"], "Por N dias: texto com inputmode numeric")
+        await num.fill(""); await num.press_sequentially("1a0"); await A.wait_for_timeout(200)
+        check(await num.input_value() == "10", f"só os números ficam ({await num.input_value()})")
+        r = await A.evaluate(REGUA + "(%r, %r)" % (".sheet .num-input", ".sheet .field input[type='text']"))
+        check([x for x in r if not x.startswith("altura")] == [], f"Por N dias: a medida do campo de texto ({r})")
         await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: fake_log(data).count("Amoxicilina") >= 2, "two events created, one per time")
         made = [l for l in fake_log(data).splitlines() if "Amoxicilina" in l and "event created" in l]

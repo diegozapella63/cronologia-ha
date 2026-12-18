@@ -2135,7 +2135,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       ${this._secHead("mic", "Falar", "Quem transforma a sua fala em texto, na Conversa.")}
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
       ${opts.length || sel
-        ? html`<label class="field" style="margin:14px 0 0">
+        ? html`<label class="field">
             <span class="flabel">Fala para texto</span>
             <select class="select" aria-label="Fala para texto" @change=${(e) => this._chooseVoice(e.target.value)}>
               <option value="" ?selected=${!sel}>Automático${v && v.auto ? `: ${v.auto.name}` : ""}</option>
@@ -4084,7 +4084,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       <label class="search-box">
         ${icon("search")}
         <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todos os eventos" />
-        ${this._query ? html`<button class="icon-btn" style="width:40px;height:40px" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
+        ${this._query ? html`<button class="icon-btn" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
       </label>
       ${needle ? html`<p class="page-sub" style="margin-top:0">${loading ? "Buscando…" : plural(events.length, "evento encontrado", "eventos encontrados")} · ${BUSCA_LISTA}</p>` : nothing}
       ${byDay.length
@@ -4133,7 +4133,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       <div class="panel" id="novos-eventos">
         ${this._secHead("calendar-plus", "Novos eventos")}
         ${writable.length
-          ? html`<label class="field" style="margin:4px 0 14px">
+          ? html`<label class="field">
               <span class="flabel">Calendário padrão</span>
               <select class="select" @change=${(e) => this._saveAppPrefs({ default_calendar: e.target.value })}>
                 ${writable.map((c) => html`<option value=${c.id} ?selected=${c.id === def}>${this._calLabel(c)}</option>`)}
@@ -4857,7 +4857,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       <div class="sub-op"><div class="sub-box">
       <div class="ai-state ${tone}"><span class="dot"></span><div><b>${title}</b>${detail ? html`<span>${detail}</span>` : nothing}</div></div>
       ${ents.length || agents.length || sel || selPhotos || selSearch
-        ? html`<label class="field" style="margin:14px 0 0">
+        ? html`<label class="field">
               <span class="flabel">Para conversar</span>
               <select class="select" aria-label="IA para conversar" @change=${(e) => this._chooseAi(e.target.value)}>
                 <option value="" ?selected=${!sel}>Padrão do Home Assistant</option>
@@ -4866,7 +4866,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
                 ${sel && !ents.some((e) => e.id === sel) ? html`<option value=${sel} selected>${aiLabel(sel)}</option>` : nothing}
               </select>
             </label>
-            <label class="field" style="margin:14px 0 0">
+            <label class="field">
               <span class="flabel">Para ler fotos e PDFs</span>
               <select class="select" aria-label="IA para ler fotos e PDFs" @change=${(e) => this._chooseAi(e.target.value, "ai_photos")}>
                 <option value="" ?selected=${!selPhotos}>Igual à de conversar</option>
@@ -4874,7 +4874,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
                 ${selPhotos && !ents.some((e) => e.id === selPhotos) ? html`<option value=${selPhotos} selected>${aiLabel(selPhotos)}</option>` : nothing}
               </select>
             </label>
-            <label class="field" style="margin:14px 0 0">
+            <label class="field">
               <span class="flabel">Para pesquisar na internet</span>
               <select class="select" aria-label="IA para pesquisar na internet" @change=${(e) => this._chooseAi(e.target.value, "ai_search")}>
                 <option value="" ?selected=${!selSearch}>Igual à de conversar</option>

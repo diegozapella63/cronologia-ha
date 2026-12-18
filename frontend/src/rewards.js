@@ -4,7 +4,7 @@ import { html, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { foldText, everyLabel, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { PERIODS, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
-import { colorById, colorVars, plural, clip, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, WEEKDAYS } from "./util.js";
+import { colorById, colorVars, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, WEEKDAYS } from "./util.js";
 import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI, anelDe } from "./models.js";
 import { pathOf } from "./routes.js";
 import { timeField } from "./whenpick.js";
@@ -598,14 +598,14 @@ export const RewardsMixin = (Base) =>
       const examples = ["Ex.: jantar fora", "Ex.: massagem", "Ex.: escolher o filme", "Ex.: folga da louça"];
       return html`${this._sheetHead(`Prêmio ${f.which === "next" ? NEXT[s.period] : THIS[s.period]}`)}
         <p class="sheet-note top">${cap(f.label || "")}</p>
-        <div class="seg" role="radiogroup" aria-label="Tipo de prêmio">
+        <div class="seg tipo-premio" role="radiogroup" aria-label="Tipo de prêmio">
           ${[
             ["todos", "O mesmo para todos"],
             ["cada", "Um para cada pessoa"],
           ].map(([k, l]) => html`<button class=${f.mode === k ? "on" : ""} role="radio" aria-checked=${f.mode === k ? "true" : "false"} @click=${() => this._setForm({ mode: k })}>${icon(k === "todos" ? "users" : "user-round")}<span>${l}</span></button>`)}
         </div>
         ${f.mode === "todos"
-          ? html`<label class="field" style="margin-top:14px">
+          ? html`<label class="field">
               <span class="flabel">Quem fizer mais pontos ganha</span>
               <textarea class="grow" rows="1" .value=${f.shared || ""} placeholder="Ex.: escolher o restaurante de domingo" maxlength="200" @keydown=${oneLine} @input=${(e) => this._setForm({ shared: e.target.value })}></textarea>
             </label>`
@@ -914,7 +914,7 @@ export const RewardsMixin = (Base) =>
             <button class="pick ${custom ? "on" : ""}" @click=${() => this._setForm({ custom: true })}>${icon("pencil")}<span>Outro</span></button>
           </div>
           ${custom
-            ? html`<div class="time-row"><input type="number" inputmode="numeric" min="1" max="1000" class="num" .value=${String(n || "")} @input=${(e) => this._setForm({ points: Math.max(0, Math.min(1000, parseInt(e.target.value, 10) || 0)) })} /><span class="tl">pontos</span></div>`
+            ? html`<div class="time-row"><input type="text" inputmode="numeric" maxlength="4" class="num" .value=${String(n || "")} @input=${(e) => this._setForm({ points: Math.max(0, Math.min(1000, parseInt(soNumero(e), 10) || 0)) })} /><span class="tl">pontos</span></div>`
             : nothing}
         </div>
         <div class="sheet-actions">
@@ -950,7 +950,7 @@ export const RewardsMixin = (Base) =>
         <div class="field"><span class="flabel">Pontos</span>
           <div class="chip-row c3">
             ${[5, 10, 20, 30, 50].map((n) => html`<button class="pick ${Number(f.points) === n ? "on" : ""}" @click=${() => this._setForm({ points: n })}>${icon("trophy")}<span>+${n}</span></button>`)}
-            <input type="number" class="num-input" min="-100" max="1000" .value=${String(f.points)} aria-label="Outro valor" @input=${(e) => this._setForm({ points: e.target.value })} />
+            <input type="text" inputmode="numeric" maxlength="4" class="num-input" .value=${String(f.points)} aria-label="Outro valor" @input=${(e) => this._setForm({ points: soNumero(e, true) })} />
           </div>
         </div>
         <div class="sheet-actions">

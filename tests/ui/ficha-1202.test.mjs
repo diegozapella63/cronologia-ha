@@ -116,7 +116,7 @@ describe("o Editar", () => {
     const h = render(app._freqField("Repete")).html;
     assert.match(h, /<span class="wdp-l">D<\/span><span class="wdp-n">Domingo<\/span>/);
     assert.match(h, /<span class="wdp-l">S<\/span><span class="wdp-n">Sábado<\/span>/);
-    assert.match(css, /\.wdp-n \{ display: none; \} @media \(min-width: 1000px\) \{ \.wdp \{ padding-inline: 2px; font-size: 14\.5px; \} \.wdp-l \{ display: none; \} \.wdp-n \{ display: inline; \} \}/);
+    assert.match(css, /\.wdp-n \{ display: none; \} @media \(min-width: 1000px\) \{ \.wdp \{ padding-inline: 2px; font-size: 14px; \} \.wdp-l \{ display: none; \} \.wdp-n \{ display: inline; \} \}/);
   });
 });
 

@@ -221,12 +221,13 @@ export const styles = css`
     line-height: 1.5;
     margin: -8px 2px 20px;
   }
+  /* 1.210.0 (a skill padroes-tela, «Proibido» 1; o dono: "titulos fora de padrão esse periodo do caixa horrivel"): o
+     título pequeno de um grupo («Sem prazo», o estado do prêmio) tem a medida do título de campo, sem maiúsculas */
   .overline {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--rv-muted);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--rv-text-2);
   }
 
   /* ---------- cards / panels ---------- */
@@ -305,7 +306,7 @@ export const styles = css`
     color: var(--rv-muted);
   }
   .sensor-row span code {
-    font-size: 12.5px;
+    font-size: 13px;
     padding: 0 4px;
   }
   .sensor-row code {
@@ -411,10 +412,11 @@ export const styles = css`
   .seg.seg-grid {
     display: grid;
   }
+  /* 1.210.0 (a skill padroes-tela: o botão de escolha tem 50 px e 500 14px/1.2, em qualquer grade) */
   .seg.seg-grid button {
-    padding: 8px 4px;
-    min-height: 46px;
-    font-size: 13.5px;
+    padding: 0 6px;
+    min-height: 50px;
+    font-size: 14px;
     line-height: 1.2;
     text-align: center;
     text-wrap: balance;
@@ -627,19 +629,6 @@ export const styles = css`
     margin-top: 1px;
     color: var(--rv-accent-ink);
   }
-  .field input.num {
-    width: 84px;
-    border: 1.5px solid var(--rv-line-strong);
-    background: var(--rv-bg);
-    border-radius: 12px;
-    padding: 9px 12px;
-    font-size: 16px;
-    outline: 0;
-    text-align: center;
-  }
-  .field input.num:focus {
-    border-color: var(--rv-accent);
-  }
   .offline {
     flex: none;
     display: flex;
@@ -675,7 +664,7 @@ export const styles = css`
     padding-top: 6px;
   }
   .detail-head h1 {
-    font-size: clamp(34px, 9vw, 46px);
+    font-size: 34px;
     overflow-wrap: anywhere;
     font-weight: 700;
     line-height: 1;
@@ -1160,7 +1149,7 @@ export const styles = css`
   .chip-row > .num-input,
   .chip-row > .inline-time {
     width: 100% !important;
-    min-height: 44px;
+    min-height: 50px;
   }
   .chip-row > .pickf.inline-time {
     border-radius: 12px;
@@ -1653,6 +1642,40 @@ export const styles = css`
     resize: none;
     line-height: 1.4;
   }
+  /* 1.210.0 (a skill padroes-tela, «Proibido» 4: o vão vem da classe, não do style="…px") */
+  /* o campo logo depois do estado da IA (Falar e IA): 14 px abaixo do estado, 18 px entre um campo e outro */
+  .ai-state ~ .field {
+    margin: 18px 0 0;
+  }
+  .ai-state + .field {
+    margin: 14px 0 0;
+  }
+  /* Novos eventos: a caixa da agenda logo abaixo do título do cartão */
+  #novos-eventos > .field {
+    margin: 4px 0 14px;
+  }
+  /* o X que limpa o Procurar, 40 px */
+  .search-box > .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  /* o prêmio: o campo depois do O mesmo para todos / Um para cada pessoa */
+  .seg.tipo-premio + .field {
+    margin-top: 14px;
+  }
+  /* o Prazo da tarefa: o Sem prazo e o aviso colados no campo de data */
+  .chip-row.com-prev {
+    margin: -8px 0 18px;
+  }
+  .field-hint.prazo-dica {
+    margin: -6px 0 18px;
+  }
+
+  /* 1.210.0: o campo de número (Pontos › Outro) com a medida do campo de texto, só mais estreito */
+  .field input.num {
+    width: 84px;
+    text-align: center;
+  }
   .field textarea:focus,
   .field input:focus {
     border-color: var(--rv-accent);
@@ -1688,6 +1711,16 @@ export const styles = css`
     width: auto;
     padding: 9px 12px;
     font-size: 16px;
+  }
+  /* 1.210.0: o campo de número na linha (A cada, Volta, Por N dias) com o padding do campo de texto */
+  .field .time-row input.num-input,
+  .field .time-row input.num {
+    padding: 12px 14px;
+  }
+  /* 1.210.0: o campo de número na linha (A cada, Volta, Por N dias) com o padding do campo de texto */
+  .field .time-row input.num-input,
+  .field .time-row input.num {
+    padding: 12px 14px;
   }
   /* from and until: the two times share the width */
   .field .time-row .pickf.t {
@@ -1946,7 +1979,7 @@ export const styles = css`
     color: var(--rv-muted);
   }
   .imp-tile.no-cam small {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--rv-late, var(--rv-muted));
   }
@@ -2021,7 +2054,7 @@ export const styles = css`
   .aviso-det > summary::-webkit-details-marker { display: none; }
   .aviso-det > summary .av-t { flex: 1 1 auto; min-width: 0; }
   .aviso-det > summary .av-n {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
@@ -3935,7 +3968,7 @@ export const extraStyles = css`
     padding: 10px 12px;
     border-radius: 12px;
     background: var(--rv-surface-2);
-    font-size: 14.5px;
+    font-size: 15px;
     line-height: 1.4;
   }
   .heard .i {

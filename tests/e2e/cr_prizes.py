@@ -42,7 +42,7 @@ async def main():
         a = A.locator("cronologia-app"); sheet = a.locator(".sheet")
         async def toast(): return (await a.locator(".toast").inner_text()) if await a.locator(".toast").count() else ""
         # 1.133.0: the line under the title (the period and when it closes) only shows offline; the period is in the prize card
-        async def status(): return (await a.locator(".panel.prize .overline").first.inner_text()).lower()  # the overline is uppercased by the CSS
+        async def status(): return (await a.locator(".panel.prize .overline").first.inner_text()).lower()
         await a.locator(".tab", has_text="Recompensas").click()
 
         # the week that ended closed when the app started: the result on top
@@ -145,6 +145,10 @@ async def main():
         await wait_for(lambda: st.stored()["app"]["score"]["period"] == "quinzena", "Quinzenal saved")
         await a.locator(".tab", has_text="Recompensas").click(); await A.wait_for_timeout(600)
         s1 = await status()
+        # 1.210.0 (a skill padroes-tela, «Proibido» 1): o título pequeno sem maiúsculas, com a medida do título de campo
+        # (o estado do prêmio é a linha de cima do resultado, «Última quinzena · …»; o .overline do cabeçalho do cartão é o título)
+        ov = await a.locator(".result-card .result-tx > .overline").first.evaluate("(e) => { const c = getComputedStyle(e); return [c.textTransform, c.letterSpacing, c.fontSize, c.fontWeight]; }")
+        check(ov == ["none", "normal", "14px", "500"], f"o estado do prêmio: sem maiúsculas, 500 14px ({ov})")
         check("desta quinzena" in s1, f"Recompensas: the two weeks ({s1})")
         q = st.stored()["score"]["current"]
         check((datetime.date.fromisoformat(q["end"]) - datetime.date.fromisoformat(q["start"])).days == 14 and jsday(datetime.date.fromisoformat(q["start"])) == 1, f"14 days from a Monday ({q})")
