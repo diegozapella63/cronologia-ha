@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { parseICS } from "../../frontend/src/ics.js";
+import { CORES } from "../../cronologia/rootfs/app/lib/cores.js";
 
 let stack;
 let c;
@@ -74,6 +75,30 @@ describe("HTTP", () => {
     }, { what: "the address in the integration file" });
     assert.equal(j.tela, "/api/hassio_ingress/AbC123_-xyz");
     assert.equal(fs.readFileSync(path.join(stack.dirs.data, "tela.txt"), "utf8"), "/api/hassio_ingress/AbC123_-xyz", "kept for the restarts");
+  });
+  it("1.213.0: as pessoas e os pets com a cor no pessoas do integracao.json (e no índice); a cor de Mais › Família vale", async () => {
+    const file = path.join(stack.dirs.share, "cronologia", "integracao.json");
+    const ler = () => JSON.parse(fs.readFileSync(file, "utf8"));
+    const h = await stack.home(c);
+    const j = await waitFor(() => {
+      const x = ler();
+      return (x.pessoas || []).some((p) => p.nome === "Davi") && x;
+    }, { what: "as pessoas no integracao.json" });
+    for (const p of j.pessoas) {
+      assert.ok(CORES.includes(p.cor), `${p.nome}: a cor sempre preenchida, da paleta`);
+      assert.deepEqual(Object.keys(p).sort(), ["cor", "nome", "pet"]);
+    }
+    await c.call("cronologia/prefs/set_app", { prefs: { people: { Rex: { pet: true, cor: "coral" }, Davi: { cor: "grafite" } } } });
+    const k = await waitFor(() => {
+      const x = ler();
+      return (x.pessoas || []).some((p) => p.nome === "Rex" && p.cor === "coral") && x;
+    }, { what: "o Rex em coral" });
+    assert.deepEqual(k.pessoas.find((p) => p.nome === "Rex"), { nome: "Rex", pet: true, cor: "coral" });
+    assert.deepEqual(k.pessoas.find((p) => p.nome === "Davi"), { nome: "Davi", pet: false, cor: "grafite" });
+    assert.ok("placar" in k && "remedios" in k, "o resto do arquivo continua");
+    const ix = await h.wait((x) => (x.people || []).some((p) => p.name === "Rex" && p.cor === "coral"), "o Rex em coral no índice");
+    assert.equal(ix.people.find((p) => p.name === "Davi").cor, "grafite", "a tela recebe a mesma cor");
+    await c.call("cronologia/prefs/set_app", { prefs: { people: null } });
   });
   it("the WebSocket only on /ws", async () => {
     const ws = new WebSocket(`ws://127.0.0.1:${stack.appPort}/outro`);

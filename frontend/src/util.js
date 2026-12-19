@@ -1,4 +1,5 @@
 // Pure helpers shared by the CronologIA screens.
+import { CAL_AUTO } from "../../cronologia/rootfs/app/lib/cores.js";
 
 export const PALETTE = [
   { id: "vermelho", label: "Vermelho", fill: "#FF5A4F", ink: "#C42A1F" },
@@ -14,8 +15,9 @@ export const PALETTE = [
   { id: "rosa", label: "Rosa", fill: "#FF77A9", ink: "#BE185D" },
   { id: "grafite", label: "Grafite", fill: "#B5B9C2", ink: "#4E5560" },
 ];
-// Calendars without a chosen color get these, in order.
-const AUTO = ["turquesa", "lilas", "laranja", "verde", "rosa", "azul", "ouro", "coral", "menta", "indigo", "vermelho", "grafite"];
+// Calendars without a chosen color get these, in order (1.213.0: from lib/cores.js, the same order on the server, which
+// gives a person the color of their calendar)
+const AUTO = CAL_AUTO;
 
 export const colorById = (id) => PALETTE.find((c) => c.id === id);
 

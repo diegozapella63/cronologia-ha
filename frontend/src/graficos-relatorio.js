@@ -1,7 +1,7 @@
 // 1.176.1: Telas Gráficos e Relatório (com Baixar PDF) do CronologIA — padronizadas com ResolvIA, MemorIA e InventarIA.
 import { html, nothing, css } from "../vendor/lit-all.min.js";
 import { plural, colorVars, clip } from "./util.js";
-import { calLabel, calOpcoes } from "./donos.js";
+import { calLabel, calOpcoes, corCal } from "./donos.js";
 import { appIcon } from "./appicon.js";
 import { anelDe } from "./models.js";
 import { ordemJanela } from "./ordem-cartoes.js";
@@ -846,7 +846,7 @@ export function deQuemField(host, icon, cals, sel, set) {
     <span class="flabel">${icon("user-round", "lbl-ic")}De quem é</span>
     <div class="chip-row">
       <button type="button" class="pick ${sel ? "" : "on"}" aria-pressed=${on(!sel)} @click=${() => set("")}>${icon("users")}<span>Todos</span></button>
-      ${calOpcoes(host, cals).lista.map(({ c, label }) => html`<button type="button" class="pick list ${sel === c.id ? "on" : ""}" style=${c.color ? colorVars(c.color, host._dark) : ""} aria-pressed=${on(sel === c.id)} @click=${() => set(c.id)}><span class="dot"></span><span>${clip(label, 24)}</span></button>`)}
+      ${calOpcoes(host, cals).lista.map(({ c, label }) => html`<button type="button" class="pick list ${sel === c.id ? "on" : ""}" style=${corCal(host, c)} aria-pressed=${on(sel === c.id)} @click=${() => set(c.id)}><span class="dot"></span><span>${clip(label, 24)}</span></button>`)}
     </div>
   </div>`;
 }

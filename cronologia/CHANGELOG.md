@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.213.0
+
+- **Mais › Família**: cada pessoa e cada pet tem a sua cor. O botão da paleta, no fim da linha, abre a janela **Cor de Ana**, com as 12 cores do app. Quem não escolheu fica com a cor do calendário dela, como antes.
+- A janela **Nova pessoa ou pet** ganhou o campo **Cor**, já marcado na cor menos usada.
+- Os botões de pessoa ficam na cor de cada uma: Quem toma, Quem faz, Quem cuida, o De quem do compromisso, dos Gráficos e do Relatório, o De quem de um calendário e os botões do placar. Marcado, o botão fica com o fundo clarinho na cor da pessoa; o resto da tela continua na cor do app.
+- O ResolvIA e o MemorIA passam a usar as mesmas cores nos botões de pessoa.
+
 ## 1.212.1
 
 - **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.

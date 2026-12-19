@@ -5,13 +5,14 @@ import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js"
 import { ICONS } from "./icons.js";
 import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, personCalendar } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
+import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
 import { toEvent } from "./events.js";
 import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { datePickField } from "./datepick.js";
 import { offFold } from "./offfold.js";
-import { colorVars, nearestColor, colorById, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
-import { calLabel, emCal, calOpcoes } from "./donos.js";
+import { PALETTE, colorVars, nearestColor, colorById, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
+import { calLabel, emCal, calOpcoes, corPessoa } from "./donos.js";
 import { perfilOpts, PERFIL_LABEL } from "./medinfo-ui.js";
 
 const CAT_AGRUPAR = "cronologia-rotinas-agrupar"; // 1.116.0: Mais › Rotinas › Agrupar por (o aparelho lembra)
@@ -584,7 +585,7 @@ export const ModelsMixin = (Base) =>
       if (full && !shown.length) return nothing;
       const whoHead = (g) =>
         groups.length > 1 || g.who
-          ? html`<div class="meds-who"><span class="avatar">${pet(g.who) ? icon("paw-print") : initial(g.who)}</span><b>${g.who || "Sem pessoa"}</b>${g.list.some((m) => m.state !== "pulado") ? html`<small>${g.list.filter((m) => m.state === "tomado").length} de ${g.list.filter((m) => m.state !== "pulado").length}</small>` : nothing}${g.phone ? html`<span class="who-bell" title="Aviso no celular de ${this._phoneOwner(g.who)}">${icon("bell-ring")}</span>` : nothing}</div>`
+          ? html`<div class="meds-who"><span class="avatar ${g.who ? "pc" : ""}" style=${g.who ? corPessoa(this, g.who) : ""}>${pet(g.who) ? icon("paw-print") : initial(g.who)}</span><b>${g.who || "Sem pessoa"}</b>${g.list.some((m) => m.state !== "pulado") ? html`<small>${g.list.filter((m) => m.state === "tomado").length} de ${g.list.filter((m) => m.state !== "pulado").length}</small>` : nothing}${g.phone ? html`<span class="who-bell" title="Aviso no celular de ${this._phoneOwner(g.who)}">${icon("bell-ring")}</span>` : nothing}</div>`
           : nothing;
       return html`<div class="panel meds ${late.length ? "alert" : ""} ${all ? "all" : ""}" id="remedios-hoje">
         <div class="meds-head">
@@ -1120,7 +1121,7 @@ export const ModelsMixin = (Base) =>
           <div class="chip-row">
             ${keep(f.quem === undefined, () => this._setForm({ quem: undefined }))}
             ${casa ? html`<button class="pick ${f.quem === "" ? "on" : ""}" @click=${() => this._setForm({ quem: "" })}>${icon("x")}<span>Ninguém</span></button>` : nothing}
-            ${people.map((p) => html`<button class="pick person ${f.quem === p.name ? "on" : ""}" @click=${() => this._setForm({ quem: p.name })}><span class="avatar sm">${p.pet ? icon("paw-print") : initial(p.name)}</span><span>${p.name}</span></button>`)}
+            ${people.map((p) => html`<button class="pick person list ${f.quem === p.name ? "on" : ""}" style=${corPessoa(this, p.name)} @click=${() => this._setForm({ quem: p.name })}><span class="avatar sm">${p.pet ? icon("paw-print") : initial(p.name)}</span><span>${p.name}</span></button>`)}
           </div>
         </div>
         ${casa && this._scoreOn()
@@ -1735,7 +1736,7 @@ export const ModelsMixin = (Base) =>
       return html`<div class="field">
         <span class="flabel">${label}</span>
         <div class="chip-row">
-          ${names.map((n) => html`<button class="pick person ${f.who === n ? "on" : ""}" @click=${() => pickWho(n)}><span class="avatar sm">${isPet(n) ? icon("paw-print") : initial(n)}</span><span>${n}</span></button>`)}
+          ${names.map((n) => html`<button class="pick person list ${f.who === n ? "on" : ""}" style=${corPessoa(this, n)} @click=${() => pickWho(n)}><span class="avatar sm">${isPet(n) ? icon("paw-print") : initial(n)}</span><span>${n}</span></button>`)}
         </div>
       </div>`; // 1.154.0 (o dono: "tira essa info de outra pessoa, é desnecessário para o dia a dia"): sem o «Outra pessoa: adicione em Mais › Avisos»
     }
@@ -2045,7 +2046,7 @@ export const ModelsMixin = (Base) =>
                     <span class="flabel">Quem cuida</span>
                     <div class="chip-row care-pick">${phoned.map((p) => {
                       const sel = care.some((n) => foldText(n) === foldText(p.name));
-                      return html`<button class="pick quem-p ${sel ? "on" : ""}" aria-pressed=${sel ? "true" : "false"} @click=${() => setAlerts({ caregivers: sel ? care.filter((n) => foldText(n) !== foldText(p.name)) : [...care, p.name] })}>${icon("user-round")}<b>${p.name}</b></button>`;
+                      return html`<button class="pick quem-p list ${sel ? "on" : ""}" style=${corPessoa(this, p.name)} aria-pressed=${sel ? "true" : "false"} @click=${() => setAlerts({ caregivers: sel ? care.filter((n) => foldText(n) !== foldText(p.name)) : [...care, p.name] })}>${icon("user-round", "dot-ic")}<b>${p.name}</b></button>`;
                     })}</div>
                   </div>`
                 : nothing}
@@ -2059,12 +2060,13 @@ export const ModelsMixin = (Base) =>
             ? people.map((p) => {
                 const own = !p.person && !!manual[p.name];
                 return html`<div class="person-row ${p.pet ? "is-pet" : ""}">
-                  <span class="avatar">${p.pet ? icon("paw-print") : initial(p.name)}</span>
+                  <span class="avatar pc" style=${corPessoa(this, p.name)}>${p.pet ? icon("paw-print") : initial(p.name)}</span>
                   <span class="grow"><b>${p.name}</b><small>${sub(p)}${p.perfil && PERFIL_LABEL[p.perfil] ? ` · ${PERFIL_LABEL[p.perfil]}` : ""}</small></span>
                   ${perfilSelect(p)}
                   ${on && !p.phone && phoned.length ? careSelect(p) : nothing}
                   ${!p.pet && writable.length ? calSelect(p) : nothing}
                   <span class="p-acts">
+                    <button class="icon-btn p-cor" style=${corPessoa(this, p.name)} aria-label="Cor de ${p.name}" @click=${() => this._openPessoaCor(p)}>${icon("palette")}</button>
                     ${!p.person
                       ? html`<button class="icon-btn pet-btn ${p.pet ? "on" : ""}" aria-pressed=${p.pet ? "true" : "false"} aria-label="${p.name} é um pet" title=${p.pet ? "Pet" : "Marcar como pet"} @click=${() => setPet(p.name, !p.pet)}>${icon("paw-print")}</button>`
                       : nothing}
@@ -2101,17 +2103,45 @@ export const ModelsMixin = (Base) =>
           mode: "add",
           fromAvisos: true,
           aba: opts.aba || "pessoa",
+          cor: this._corNova(),
           codigo: "",
           date: vooDate,
           nota: "",
           saving: false,
         });
       }
-      this._openSheet("pessoa", { name: "", pet: false, perfil: "", mode: "add" });
+      this._openSheet("pessoa", { name: "", pet: false, perfil: "", cor: this._corNova(), mode: "add" });
+    }
+
+    /** 1.213.0: a cor de quem entra agora, a menos usada entre as pessoas e os pets (o PADROES.md, «Categorias com cor»). */
+    _corNova() {
+      return corMenosUsada(((this._ix && this._ix().people) || []).map((p) => p.cor));
+    }
+
+    /** 1.213.0: a janela Cor de Ana, pelo botão da paleta na linha de Mais › Família; marcada, a cor de hoje. */
+    _openPessoaCor(p) {
+      const cor = (this._pColor ? this._pColor(p.name) : colorById(p.cor)) || {};
+      this._openSheet("pessoa", { name: p.name, pet: !!p.pet, cor: cor.id || "", mode: "cor" });
+    }
+
+    /** 1.213.0: o campo Cor (as 12 da paleta, como no Personalizar de um calendário); solto: o único da janela, não fecha. */
+    _corField(value, pick, solto = false) {
+      return html`<div class="field p-cor-f" ?data-sem-dobrar=${solto}>
+        <span class="flabel">Cor</span>
+        <div class="swatches" role="radiogroup" aria-label="Cor">${PALETTE.map(
+          (c) => html`<button type="button" class="sw ${value === c.id ? "on" : ""}" style="--c:${c.fill}" role="radio" aria-checked=${value === c.id ? "true" : "false"} aria-label=${c.label} @click=${() => pick(c.id)}>${value === c.id ? icon("check") : nothing}</button>`,
+        )}</div>
+      </div>`;
     }
 
     _renderPessoaSheet() {
       const f = this._form || {};
+      if (f.mode === "cor")
+        return html`${this._sheetHead(`Cor de ${f.name}`, null, "palette")}
+          ${this._corField(f.cor, (id) => this._setForm({ cor: id }), true)}
+          <div class="sheet-actions">
+            <button class="btn primary" @click=${() => this._savePessoa()}>${icon("check")}Salvar</button>
+          </div>`;
       const ehVoo = f.aba === "voo";
       const opts = perfilOpts(!!f.pet);
       const stVoo = this._voos || { tem_chave: false };
@@ -2156,6 +2186,7 @@ export const ModelsMixin = (Base) =>
             ([k, l, ic]) => html`<button type="button" class="pick ${f.perfil === k ? "on" : ""}" aria-pressed=${f.perfil === k ? "true" : "false"} @click=${() => this._setForm({ perfil: f.perfil === k ? "" : k })}>${icon(ic)}<span>${l}</span></button>`,
           )}</div>
         </div>
+        ${this._corField(f.cor, (id) => this._setForm({ cor: id }))}
         <div class="sheet-actions">
           <button class="btn outline outro" @click=${() => this._savePessoa(true)}>${icon("plus")}Adicionar e abrir outro</button>
           <button class="btn primary" @click=${() => this._savePessoa()}>${icon("plus")}Adicionar</button>
@@ -2165,6 +2196,7 @@ export const ModelsMixin = (Base) =>
     /** O Adicionar da janela: o nome (uma vez na lista: as pessoas do Home Assistant e as daqui), pessoa ou pet. */
     async _savePessoa(outro = false) {
       const f = this._form || {};
+      if (f.mode === "cor") return this._savePessoaCor(f);
       const name = (f.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
       if (!name) {
         this._showToast("Escreva o nome");
@@ -2175,11 +2207,11 @@ export const ModelsMixin = (Base) =>
         return this._recusar("name");
       }
       const manual = this._app("people", null) || {};
-      const rec = { ...(f.pet ? { pet: true } : {}), ...(f.perfil ? { perfil: f.perfil } : {}) };
+      const rec = { ...(f.pet ? { pet: true } : {}), ...(f.perfil ? { perfil: f.perfil } : {}), ...(f.cor ? { cor: f.cor } : {}) };
       if (outro) {
         // 1.188.0: a janela fica, limpa, com o mesmo tipo (pessoa ou pet)
         await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
-        return this._abrirOutro(() => this._openSheet("pessoa", { name: "", pet: !!f.pet, perfil: "", mode: "add" }));
+        return this._abrirOutro(() => this._openSheet("pessoa", { name: "", pet: !!f.pet, perfil: "", cor: this._corNova(), mode: "add" }));
       }
       if (this._janela) {
         // 1.209.0: na janela do CorrerIA, grava antes de fechar (ele fecha a moldura) e avisa salvo
@@ -2190,6 +2222,15 @@ export const ModelsMixin = (Base) =>
       await this._closeSheet();
       await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
       this._showToast(f.pet ? `Pet adicionado: ${name}` : `Pessoa adicionada: ${name}`);
+    }
+
+    /** 1.213.0: o Salvar da janela Cor de Ana: a cor em `app.people[nome].cor` (as outras escolhas dela ficam). */
+    async _savePessoaCor(f) {
+      const manual = this._app("people", null) || {};
+      const key = Object.keys(manual).find((k) => foldText(k) === foldText(f.name)) || f.name;
+      await this._closeSheet();
+      await this._saveAppPrefs({ people: { ...manual, [key]: { ...(manual[key] || {}), cor: f.cor } } });
+      this._showToast(`Cor salva: ${f.name}`);
     }
 
     /**

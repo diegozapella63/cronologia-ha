@@ -1332,10 +1332,10 @@ describe("Mais › Avisos", () => {
     const vazia = new App({ home: { people: [] } });
     assert.match(text(vazia._renderAlertsPanel()), /As pessoas do Home Assistant aparecem aqui\. Adicionar pessoa ou pet/);
     click(vazia._renderAlertsPanel(), "Adicionar pessoa ou pet");
-    assert.deepEqual([vazia._sheet, vazia._form], ["pessoa", { name: "", pet: false, perfil: "", mode: "add" }]);
+    assert.deepEqual([vazia._sheet, vazia._form], ["pessoa", { name: "", pet: false, perfil: "", cor: "turquesa", mode: "add" }]);
     a._openPessoa();
     const view = () => a._renderPessoaSheet();
-    assert.equal(text(view()), "Nova pessoa ou pet Nome Tipo Pessoa Pet Perfil Mulher Homem Criança Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Nova pessoa ou pet Nome Tipo Pessoa Pet Perfil Mulher Homem Criança Cor Adicionar e abrir outro Adicionar");
     assert.match(render(view()).html, /class="ev-title-input grow"[^>]*data-obrigatorio="name" aria-required="true" aria-invalid="false"[^>]*placeholder="Ex\.: Ana"/);
     assert.match(render(view()).html, /<button class="on" aria-pressed="true"[^>]*>.*Pessoa/);
     click(view(), "Adicionar");
@@ -1356,12 +1356,12 @@ describe("Mais › Avisos", () => {
     click(view(), "Pet");
     click(view(), "Adicionar");
     await tick();
-    assert.deepEqual([a.prefs[0].people["Mel da Silva"], a.prefs[0].people.Tio, a._sheet, a.toasts.at(-1)], [{ pet: true }, {}, null, "Pet adicionado: Mel da Silva"]);
+    assert.deepEqual([a.prefs[0].people["Mel da Silva"], a.prefs[0].people.Tio, a._sheet, a.toasts.at(-1)], [{ pet: true, cor: "turquesa" }, {}, null, "Pet adicionado: Mel da Silva"]);
     a._openPessoa();
     nome().on.input({ target: { value: "Caio" } });
     nome().on.keydown({ key: "Enter", preventDefault() {} });
     await tick();
-    assert.deepEqual([a.prefs[1].people.Caio, a.toasts.at(-1)], [{}, "Pessoa adicionada: Caio"]);
+    assert.deepEqual([a.prefs[1].people.Caio, a.toasts.at(-1)], [{ cor: "turquesa" }, "Pessoa adicionada: Caio"]);
     a._form = null;
     assert.match(text(a._renderPessoaSheet()), /^Nova pessoa ou pet Nome/);
   });

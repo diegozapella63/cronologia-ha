@@ -7,6 +7,8 @@ import { PERIODS, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
 import { colorById, colorVars, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, WEEKDAYS } from "./util.js";
 import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI, anelDe } from "./models.js";
 import { pathOf } from "./routes.js";
+import { pessoaPorNome } from "../../cronologia/rootfs/app/lib/cores.js";
+import { corPessoa } from "./donos.js";
 import { timeField } from "./whenpick.js";
 import { dobra } from "./busca.js";
 import { quandoBusca } from "./painel.js";
@@ -100,10 +102,15 @@ export const RewardsMixin = (Base) =>
     }
 
     /**
-     * The color of a person: the color of their calendar when one calendar has their name
+     * The color of a person: 1.213.0, the one of Mais › Família (the server gives it to each person of the list: the one
+     * chosen there or, without it, the color of their calendar or the next free one; lib/cores.js), found by the name
+     * like the other apps find it. Not in the list: the color of their calendar when one calendar has their name
      * ("Pessoal (Aurora)", "Agenda do Davi"); the others get the next free color.
      */
     _pColor(name) {
+      const p = pessoaPorNome((this._ix && this._ix().people) || [], name);
+      const cor = p && colorById(p.cor);
+      if (cor) return cor;
       const key = foldText(name || "");
       const map = this._pColors();
       if (map.has(key)) return map.get(key);
@@ -112,7 +119,7 @@ export const RewardsMixin = (Base) =>
     }
 
     _pColors() {
-      const s = this._score();
+      const s = typeof this._score === "function" ? this._score() : null;
       const parts = (s && s.participants) || [];
       const cals = this._cals ? this._cals() : [];
       const c = this._pColorCache;
@@ -942,7 +949,7 @@ export const RewardsMixin = (Base) =>
         <p class="sheet-note top">Para o que não está na agenda.</p>
         <label class="field"><span class="flabel">O que foi feito</span><textarea class="grow" rows="1" id="ex-title" aria-required="true" .value=${f.title} placeholder="Ex.: Lavou o carro" maxlength="120" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea></label>
         <div class="field"><span class="flabel">Quem fez</span>
-          <div class="chip-row">${s.participants.map((p) => html`<button class="pick person ${f.who === p ? "on" : ""}" @click=${() => this._setForm({ who: p })}><span class="avatar sm">${initial(p)}</span><span>${p}</span></button>`)}${
+          <div class="chip-row">${s.participants.map((p) => html`<button class="pick person list ${f.who === p ? "on" : ""}" style=${corPessoa(this, p)} @click=${() => this._setForm({ who: p })}><span class="avatar sm">${initial(p)}</span><span>${p}</span></button>`)}${
             // 1.166.0 (o dono: "opção de Todos aqui para todos ganharem pontos"): cada pessoa do placar ganha os pontos
             s.participants.length > 1 ? html`<button class="pick person todos ${f.who === TODOS ? "on" : ""}" @click=${() => this._setForm({ who: TODOS })}><span class="avatar sm">${icon("users")}</span><span>Todos</span></button>` : nothing
           }</div>
@@ -1309,7 +1316,7 @@ export const RewardsMixin = (Base) =>
         <div class="field"><span class="flabel">Quem participa</span>
           <div class="chip-row">${names.map((n) => {
             const on = s.participants.includes(n);
-            return html`<button class="pick person ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${() => this._scorePrefs({ participants: on ? s.participants.filter((x) => x !== n) : [...s.participants, n] })}><span class="avatar sm">${initial(n)}</span><span>${n}</span></button>`;
+            return html`<button class="pick person list ${on ? "on" : ""}" style=${corPessoa(this, n)} aria-pressed=${on ? "true" : "false"} @click=${() => this._scorePrefs({ participants: on ? s.participants.filter((x) => x !== n) : [...s.participants, n] })}><span class="avatar sm">${initial(n)}</span><span>${n}</span></button>`;
           })}</div>
         </div>
         <div class="field"><span class="flabel">O placar fecha</span>
@@ -1368,7 +1375,7 @@ export const RewardsMixin = (Base) =>
         <span class="flabel quem-l">Quem recebe</span>
         <div class="chip-row quem" role="group" aria-label="Quem recebe o lembrete">${s.participants.map((n) => {
           const on = to.includes(n);
-          return html`<button class="pick quem-p ${on ? "on" : ""} ${reach(n) ? "" : "sem"}" aria-pressed=${on ? "true" : "false"} @click=${() => toggle(n)}>${icon("user-round")}<b>${n}</b>${reach(n) ? nothing : html`<small>sem celular</small>`}</button>`;
+          return html`<button class="pick quem-p list ${on ? "on" : ""} ${reach(n) ? "" : "sem"}" style=${corPessoa(this, n)} aria-pressed=${on ? "true" : "false"} @click=${() => toggle(n)}>${icon("user-round", "dot-ic")}<b>${n}</b>${reach(n) ? nothing : html`<small>sem celular</small>`}</button>`;
         })}</div>
         ${to.length && without.length
             ? html`<span class="field-hint">${icon("info")}<span>Sem celular para ${list(without)}: ligue o celular à pessoa no Home Assistant.</span></span>`

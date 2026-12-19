@@ -27,6 +27,7 @@ import { ModelsMixin, byPeriod, partLeft } from "./models.js";
 import { ChatMixin } from "./chat-panel.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { plataforma, ordemCalendarios } from "../../cronologia/rootfs/app/lib/cores.js";
 import { RewardsMixin } from "./rewards.js";
 import { definir as definirFeriados, feriado as feriadoNacional } from "../../cronologia/rootfs/app/lib/feriados.js"; // 1.190.0
 // 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): Opções › Feriados desligado, nenhum feriado na tela nem
@@ -48,7 +49,7 @@ import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório r
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
 import { renderCronologiaGraficos, renderCronologiaRelatorio, renderGraficosOrdem, graficosRelatorioStyles, relFiltroInicial } from "./graficos-relatorio.js";
 import { ordemJanela } from "./ordem-cartoes.js";
-import { calLabel, emCal, calOpcoes } from "./donos.js";
+import { calLabel, emCal, calOpcoes, corCal, corPessoa } from "./donos.js";
 import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
 import { TIPOS_LIDOS, camposLidos } from "./lidos.js";
 import {
@@ -131,19 +132,10 @@ const NOVOS_TIPOS = new Set(NOVOS.map((n) => n.tipo));
    (.sheet.larga, até 1280 px a partir de 1000 px); a ficha, as confirmações, as listas curtas e a Conversa ficam como estão */
 export const JANELAS_LARGAS = new Set(["form", "todo", "pessoa", "demerit", "calendar", "catbulk", "extra", "prize", "import", "rvtodo"]);
 
-const PLATFORMS = {
-  local_calendar: { label: "Calendário local", icon: "calendar" },
-  google: { label: "Google Agenda", icon: "calendar-days" },
-  caldav: { label: "CalDAV", icon: "server" },
-  ms365_calendar: { label: "Outlook (Microsoft 365)", icon: "briefcase" },
-  o365: { label: "Outlook (Office 365)", icon: "briefcase" },
-  remote_calendar: { label: "Calendário remoto (.ics)", icon: "link" },
-  ics_calendar: { label: "Calendário .ics", icon: "link" },
-  holiday: { label: "Feriados", icon: "party-popper" },
-  workday: { label: "Dias úteis", icon: "briefcase" },
-  todo: { label: "Tarefas", icon: "list-checks" },
-};
-const platformOf = (pl) => PLATFORMS[pl] || { label: pl ? cap(pl.replace(/_/g, " ")) : "Outros", icon: "calendar" };
+// the name of the group comes from lib/cores.js (1.213.0: the server sorts the calendars the same way, for the colors of
+// the people); here, the icon of each
+const PLATFORM_IC = { google: "calendar-days", caldav: "server", ms365_calendar: "briefcase", o365: "briefcase", remote_calendar: "link", ics_calendar: "link", holiday: "party-popper", workday: "briefcase", todo: "list-checks" };
+const platformOf = (pl) => ({ label: plataforma(pl), icon: PLATFORM_IC[pl] || "calendar" });
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
@@ -1079,8 +1071,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       const orig = (st.attributes && st.attributes.friendly_name) || id;
       return { id, st, reg, dev, plat, orig };
     });
-    rows.sort((a, b) => a.plat.label.localeCompare(b.plat.label, "pt-BR") || a.orig.localeCompare(b.orig, "pt-BR"));
-    const list = rows.map(({ id, st, reg, dev, plat, orig }, i) => {
+    const list = ordemCalendarios(rows.map((r) => ({ ...r, grupo: r.plat.label }))).map(({ id, st, reg, dev, plat, orig }, i) => {
       const p = (this._prefs.calendars || {})[id] || {};
       const features = Number(st.attributes && st.attributes.supported_features) || 0;
       return {
@@ -5059,7 +5050,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     const owned = new Set(people.map((x) => x.cal));
     const chip = (id, label) => {
       const c = this._cal(id);
-      return html`<button class="pick list ${f.cal === id ? "on" : ""}" style=${c ? colorVars(c.color, this._dark) : ""} @click=${() => this._setForm({ cal: id })}><span class="dot"></span><span>${clip(label, 24)}</span></button>`;
+      // 1.213.0: o calendário de uma pessoa leva a cor dela (Mais › Família); o de ninguém, a cor dele
+      return html`<button class="pick list ${f.cal === id ? "on" : ""}" style=${corCal(this, c)} @click=${() => this._setForm({ cal: id })}><span class="dot"></span><span>${clip(label, 24)}</span></button>`;
     };
     const label = people.length ? "De quem" : "Calendário"; // 1.154.0 (o dono: "tira esse comentário mover")
     return html`<div class="field whose-field">
@@ -5353,7 +5345,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     const pessoas = ((this._ix && this._ix().people) || []).filter((p) => !p.pet);
     if (!c.canCreate || !pessoas.length) return nothing;
     const f = this._form;
-    const bt = (nome, label, av) => html`<button class="pick person ${foldText(f.dono || "") === foldText(nome) ? "on" : ""}" @click=${() => this._setForm({ dono: nome })}><span class="avatar sm">${av}</span><span>${label}</span></button>`;
+    const bt = (nome, label, av) => html`<button class="pick person ${nome ? "list" : ""} ${foldText(f.dono || "") === foldText(nome) ? "on" : ""}" style=${corPessoa(this, nome)} @click=${() => this._setForm({ dono: nome })}><span class="avatar sm">${av}</span><span>${label}</span></button>`;
     return html`<div class="field cal-dono">
       <span class="flabel">De quem</span>
       <div class="chip-row">${pessoas.map((p) => bt(p.name, p.name, p.name.trim().charAt(0).toUpperCase()))}${bt("", "Ninguém", icon("users"))}</div>

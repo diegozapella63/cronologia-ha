@@ -117,11 +117,11 @@ describe("Home: people", () => {
     assert.equal(home.isPet("Davi"), false);
     const info = home.peopleInfo(["Aurora", "Zeca", ""]);
     assert.deepEqual(info, [
-      { name: "Aurora", person: "person.aurora", pet: false, perfil: null, phone: true, care: null, reach: true },
-      { name: "Davi Souza", person: "person.davi", pet: false, perfil: null, phone: true, care: null, reach: true },
-      { name: "Mimi", person: null, pet: true, perfil: null, phone: false, care: "Aurora", reach: true },
-      { name: "Vó", person: null, pet: false, perfil: null, phone: false, care: null, reach: false },
-      { name: "Zeca", person: null, pet: false, perfil: null, phone: false, care: null, reach: false },
+      { name: "Aurora", person: "person.aurora", pet: false, perfil: null, phone: true, care: null, reach: true, cor: "turquesa" },
+      { name: "Davi Souza", person: "person.davi", pet: false, perfil: null, phone: true, care: null, reach: true, cor: "rosa" },
+      { name: "Mimi", person: null, pet: true, perfil: null, phone: false, care: "Aurora", reach: true, cor: "laranja" },
+      { name: "Vó", person: null, pet: false, perfil: null, phone: false, care: null, reach: false, cor: "lilas" },
+      { name: "Zeca", person: null, pet: false, perfil: null, phone: false, care: null, reach: false, cor: "verde" },
     ]);
     assert.doesNotMatch(JSON.stringify(info), /mobile_app/);
   });

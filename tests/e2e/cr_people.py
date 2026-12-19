@@ -61,13 +61,14 @@ async def main():
         await box.locator(".btn.primary", has_text="Adicionar").click(); await pg.wait_for_timeout(700)
         check(await a.locator(".sheet").count() == 0, "Adicionar closes the window")
         pp = prefs().get("people") or {}
-        check(pp.get("Thor") == {}, f"saved ({pp})")
+        cor = (pp.get("Thor") or {}).get("cor")  # 1.213.0: a nova vem com a cor menos usada (o campo Cor da janela)
+        check(set(pp.get("Thor") or {"x": 1}) == {"cor"} and cor, f"saved ({pp})")
         row = av.locator(".person-row", has_text="Thor")
         check(await row.count() == 1 and "Só no CronologIA" in await row.inner_text(), "Thor in the list")
         opts = [o.strip() for o in await row.locator("select:not(.p-cal):not(.p-perfil) option").all_inner_texts()]
         check(opts == ["No celular de quem cuida", "No celular de Aurora", "No celular de Davi"], f"who gets his alerts: Quem cuida or a person ({opts})")
         await row.locator("select:not(.p-cal):not(.p-perfil)").select_option("Aurora"); await pg.wait_for_timeout(600)
-        check((prefs().get("people") or {}).get("Thor") == {"care": "Aurora"}, f"on the phone of Aurora ({prefs().get('people')})")
+        check((prefs().get("people") or {}).get("Thor") == {"care": "Aurora", "cor": cor}, f"on the phone of Aurora ({prefs().get('people')})")
         check(await row.locator("select:not(.p-cal):not(.p-perfil)").evaluate("(s) => s.value") == "Aurora", "his alerts: Aurora")
         check(await row.locator(".icon-btn[aria-label^='Testar']").count() == 1 and await row.locator(".icon-btn[aria-label='Tirar Thor']").count() == 1, "Testar and Tirar")
         check(await av.locator(".person-row:has(b:text-is('Aurora'))").count() == 1 and await av.locator(".person-row:has(b:text-is('Aurora'))").locator(".icon-btn[aria-label^='Tirar']").count() == 0, "a person of Home Assistant cannot be taken out")
@@ -83,7 +84,7 @@ async def main():
         check(await a.locator(".sheet").count() == 0, "the X closes it (Descartar)")
         # back to Quem cuida, it stays
         await row.locator("select:not(.p-cal):not(.p-perfil)").select_option(""); await pg.wait_for_timeout(600)
-        check((prefs().get("people") or {}).get("Thor") == {}, f"back to Quem cuida, Thor stays ({prefs().get('people')})")
+        check((prefs().get("people") or {}).get("Thor") == {"cor": cor}, f"back to Quem cuida, Thor stays ({prefs().get('people')})")
         check(await av.locator(".person-row", has_text="Thor").count() == 1, "still in the list")
         # in the form
         await a.evaluate("(el) => el._openKindForm({ kind: 'remedio' })"); await pg.wait_for_timeout(500)
@@ -115,7 +116,7 @@ async def main():
         await box.get_by_role("button", name="Pet", exact=True).click(); await pg.wait_for_timeout(150)
         await pg.screenshot(path=f"{SP}/shots/crp-pet-add.png")
         await box.locator(".btn.primary", has_text="Adicionar").click(); await pg.wait_for_timeout(700)
-        check((prefs().get("people") or {}).get("Mel") == {"pet": True}, f"Mel saved as a pet ({prefs().get('people')})")
+        check(((prefs().get("people") or {}).get("Mel") or {}).get("pet") is True and ((prefs().get("people") or {}).get("Mel") or {}).get("cor"), f"Mel saved as a pet, with a color ({prefs().get('people')})")
         mel = av.locator(".person-row:has(b:text-is('Mel'))")
         check("Pet" in await mel.inner_text() and await mel.locator(".avatar svg").count() == 1, "the row says Pet, with a paw")
         check(await mel.locator(".pet-btn").get_attribute("aria-pressed") == "true", "the paw button on")

@@ -116,7 +116,7 @@ describe("1.188.0: Adicionar e abrir outro também no Duplicar (não), na Nova p
     assert.match(text(app._renderPessoaSheet()), /Adicionar e abrir outro Adicionar$/);
     app._setForm({ name: "Mimi", pet: true });
     await app._savePessoa(true);
-    assert.deepEqual((app._app("people", null) || {}).Mimi, { pet: true }, "a Mimi na lista, como pet");
+    assert.deepEqual((app._app("people", null) || {}).Mimi, { pet: true, cor: "turquesa" }, "a Mimi na lista, como pet, com a cor menos usada (1.213.0)");
     assert.deepEqual([app._sheet, app._form.name, app._form.pet], ["pessoa", "", true]);
     assert.equal(avisos.at(-1), "Adicionado. Pode adicionar o próximo.");
   });

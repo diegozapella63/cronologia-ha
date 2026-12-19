@@ -2,7 +2,7 @@
 // cronologia ao invés de mostrar o calendário, mostrar o nome da pessoa, igual nos outros apps"): o nome da pessoa no
 // lugar do calendário dela. O dono vem do `_donosCal()` do app (Map id → nome); fora do app (os mixins nos testes, sem
 // ele), ninguém é dono e fica o nome do calendário.
-import { clip } from "./util.js";
+import { clip, colorVars } from "./util.js";
 
 const donos = (app) => (app && typeof app._donosCal === "function" ? app._donosCal() : new Map());
 
@@ -24,4 +24,19 @@ export function calOpcoes(app, cals) {
   const d = donos(app);
   const com = cals.filter((c) => d.has(c.id));
   return { pessoas: com.length > 0, lista: [...com, ...cals.filter((c) => !d.has(c.id))].map((c) => ({ c, label: d.get(c.id) || c.name })) };
+}
+
+/**
+ * 1.213.0 (o dono: "também termos cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"):
+ * a cor da pessoa ou do pet (o `_pColor` do app: a de Mais › Família) no style de um botão; fora do app, nenhuma (neutro).
+ */
+export function corPessoa(app, nome) {
+  return app && nome && typeof app._pColor === "function" ? colorVars(app._pColor(nome), app._dark) : "";
+}
+
+/** 1.213.0: a cor de um calendário num botão: a da pessoa dele (o mesmo nome do botão); sem dono, a do calendário. */
+export function corCal(app, c) {
+  const d = c && donos(app).get(c.id);
+  if (d && app && typeof app._pColor === "function") return corPessoa(app, d);
+  return c && c.color ? colorVars(c.color, app && app._dark) : "";
 }

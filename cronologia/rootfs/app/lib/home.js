@@ -14,6 +14,7 @@ import { toHAEvent } from "./events.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
 import { asActor } from "./actor.js";
 import { appTitle, trackerDevices, trackerPhones } from "./phones.js";
+import { calendariosComCor, coresDasPessoas } from "./cores.js";
 
 // Every alert says which app sent it (on the phone they all arrive as Home Assistant), as in every app of the family:
 // the name of the app in front of the title ("CronologIA · 💊 Cálcio") and the icon of the app (the small one, on
@@ -72,13 +73,14 @@ function partsRest(points, pc) {
 }
 
 export class Home {
-  constructor({ ha, store, log, rest, token, calState, gerencia, todos, onChange }) {
+  constructor({ ha, store, log, rest, token, calState, calReg, gerencia, todos, onChange }) {
     this.ha = ha;
     this.store = store;
     this.log = log;
     this.rest = rest;
     this.token = token;
     this.calState = calState; // id -> HA state (features, name)
+    this.calReg = calReg || (() => ({})); // 1.213.0: id -> {platform} (the registry), for the order of the calendars
     this.gerencia = gerencia;
     this.todos = todos;
     this.onChange = onChange;
@@ -295,9 +297,25 @@ export class Home {
     for (const p of this.persons.values()) all.set(foldText(p.name), { name: p.name, person: p.id });
     for (const n of Object.keys(this.store.data.app.people || {})) if (!all.has(foldText(n))) all.set(foldText(n), { name: n, person: null });
     for (const n of names) if (n && !all.has(foldText(n))) all.set(foldText(n), { name: n, person: null });
-    return [...all.values()]
+    const list = [...all.values()]
       .map((p) => ({ ...p, pet: !p.person && this.isPet(p.name), perfil: this.perfilOf(p.name) || null, phone: this.ownPhones(p.name).length > 0, care: this.careOf(p.name) || null, reach: this.phonesOf(p.name).length > 0 }))
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    // 1.213.0: a cor de cada um (a escolhida em Mais › Família; sem ela, a do calendário; sem calendário, a livre)
+    const cores = this.coresDasPessoas(list.map((p) => p.name));
+    return list.map((p) => ({ ...p, cor: cores.get(foldText(p.name)) }));
+  }
+
+  /** 1.213.0: Map nome dobrado → id da paleta (lib/cores.js), com os calendários visíveis e quem joga o placar primeiro. */
+  coresDasPessoas(nomes) {
+    const app = this.store.data.app;
+    const states = typeof this.calState === "function" ? this.calState() : null;
+    const cals = calendariosComCor(states || new Map(), this.calReg() || {}, this.store.data.calendars).filter((c) => !c.hidden);
+    return coresDasPessoas({ nomes, people: app.people || {}, cals, primeiro: scoreSettings(app).participants });
+  }
+
+  /** 1.213.0: as pessoas e os pets de Mais › Família com a cor, para o `pessoas` do share/cronologia/integracao.json. */
+  pessoasComCor() {
+    return ((this.index && this.index.people) || []).map((p) => ({ nome: p.name, pet: !!p.pet, cor: p.cor }));
   }
 
   // ---------------------------------------------------------------- index

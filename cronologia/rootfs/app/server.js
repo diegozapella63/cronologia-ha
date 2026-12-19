@@ -100,6 +100,8 @@ const calWatchers = new Set(); // {session, id}
 const prefWatchers = new Set();
 const homeWatchers = new Set();
 let registryCache = null;
+// 1.213.0: the last registry read (id -> {platform}), kept: the order of the calendars gives the color of a person
+let regKnown = {};
 
 const pushHome = (index) => {
   for (const w of homeWatchers) w.session.event(w.id, index);
@@ -119,7 +121,7 @@ const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia") });
 const arquivos = new Arquivos({ dir: path.join(DATA_DIR, "anexos"), log });
 // 1.194.0 (o dono, sobre os gráficos: «Gostei de todas as sugestões, faça todas»): o histórico dos gráficos que importam
 const historico = new Historico({ arquivo: path.join(DATA_DIR, "historico.json"), log });
-const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, gerencia, todos, onChange: pushHome });
+const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, calReg: () => regKnown, gerencia, todos, onChange: pushHome });
 // Levar para o ResolvIA: maintenance and routines as tasks in a to-do list
 const mirror = new Mirror({ ha, store, todos, home, log, onChange: () => home.changed(), enabled: resolviaOn, scored: () => home.placarInfo().ativo });
 home.mirror = mirror;
@@ -241,6 +243,8 @@ ha.on("ready", async () => {
   try {
     await loadStates();
     log.info(`${calStates.size} calendários encontrados`);
+    // 1.213.0: the groups of the calendars, for the colors of the people (share/cronologia/integracao.json, pessoas)
+    registry().catch(() => {});
     nextSensor.schedule();
     home.discover().catch((err) => log.warn(`Procurando modelos: ${err.message}`));
   } catch (err) {
@@ -262,6 +266,10 @@ async function registry() {
       if (e.di) need.add(e.di);
     }
     for (const d of devs || []) if (need.has(d.id)) devices[d.id] = { id: d.id, name: d.name, name_by_user: d.name_by_user || null };
+    // 1.213.0: a new group of a calendar may change the color of a person (the one of their calendar)
+    const antes = JSON.stringify(regKnown);
+    regKnown = entities;
+    if (JSON.stringify(entities) !== antes) home.changed();
   } catch (err) {
     log.warn(`Registro de entidades indisponível: ${err.message}`);
   }
@@ -894,6 +902,8 @@ class Session {
       case "cronologia/prefs/set_calendar": {
         const prefs = store.setCalendar(msg.entity_id, msg.prefs);
         this.result(id, prefs);
+        // 1.213.0: the color of a calendar is the one of its person (without a color chosen in Mais › Família)
+        home.changed();
         return pushPrefs();
       }
 
@@ -1597,7 +1607,10 @@ function publishPresence() {
   const tela = telaPath || null;
   // remedios (1.106.0): the medicines registered (name, dose, how many times), for the Reposição of the EconomIA
   const remedios = medsList(home.index && home.index.catalog);
-  const body = JSON.stringify({ placar, espelho, resolvia, donos_listas, tela, remedios });
+  // pessoas (1.213.0): every person and pet of Mais › Família with the color (a palette id, always filled), for the buttons
+  // of the other apps, which find a person by the name
+  const pessoas = home.pessoasComCor();
+  const body = JSON.stringify({ placar, espelho, resolvia, donos_listas, tela, remedios, pessoas });
   if (body === presenceLast && Date.now() - presenceAt < 15 * 60 * 1000) return;
   try {
     const dir = path.join(SHARE_DIR, "cronologia");
@@ -1606,7 +1619,7 @@ function publishPresence() {
     // espelho: the maintenance and routines taken to a ResolvIA list ({list: {uid: {pontos, tipo, cal, ev}}}; 1.183.0: cal and ev)
     // the start is the same in every app of the family (app, nome, versao, gravado_em); app is still the name here, for the
     // ResolvIA of before 2.55 (it checks it): the id ("cronologia") comes in a next version, the readers already take both
-    fs.writeFileSync(tmp, JSON.stringify({ app: "CronologIA", nome: "CronologIA", versao: VERSION, gravado_em: new Date().toISOString(), resolvia, placar, espelho, donos_listas, tela, remedios }, null, 1));
+    fs.writeFileSync(tmp, JSON.stringify({ app: "CronologIA", nome: "CronologIA", versao: VERSION, gravado_em: new Date().toISOString(), resolvia, placar, espelho, donos_listas, tela, remedios, pessoas }, null, 1));
     fs.renameSync(tmp, path.join(dir, "integracao.json"));
     presenceLast = body;
     presenceAt = Date.now();

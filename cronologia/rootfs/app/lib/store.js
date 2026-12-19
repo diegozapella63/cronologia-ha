@@ -169,6 +169,8 @@ function cleanApp(raw) {
       // 1.99.0: the calendar of the person (a new appointment of theirs goes there); false: none (not the one by name)
       if (v && typeof v.cal === "string" && /^calendar\.[a-z0-9_]{1,120}$/.test(v.cal)) people[n].cal = v.cal;
       else if (v && v.cal === false) people[n].cal = false;
+      // 1.213.0: a cor da pessoa ou do pet (Mais › Família), um id da paleta; sem ela, a do calendário (lib/cores.js)
+      if (v && COLORS.includes(v.cor)) people[n].cor = v.cor;
     }
     out.people = Object.keys(people).length ? people : null;
   }

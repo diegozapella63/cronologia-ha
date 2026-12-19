@@ -1767,6 +1767,18 @@ export const calStyles = css`
     background: rgba(255, 255, 255, 0.4);
     color: inherit;
   }
+  /* 1.213.0 (o dono: "também termos cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"):
+     a pessoa ou o pet com a cor de Mais › Família. O botão é o .pick.list (marcado, o fundo tingido e a borda na cor), e o
+     avatar fica na cor dela, no lugar do pontinho; o avatar da linha de Mais › Família e dos Remédios de hoje também */
+  .pick.list .avatar.sm,
+  .pick.list.on .avatar.sm,
+  .avatar.pc {
+    background: var(--cs, var(--rv-accent-soft));
+    color: var(--ci, var(--rv-accent-ink));
+  }
+  .person-row .p-cor {
+    color: var(--ci, var(--rv-muted));
+  }
 
   /* Remédios de hoje: the critical card */
   .panel.meds {
