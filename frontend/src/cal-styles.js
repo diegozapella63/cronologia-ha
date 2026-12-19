@@ -3735,6 +3735,11 @@ export const calStyles = css`
     background: var(--rv-accent-soft);
     color: var(--rv-accent-ink);
   }
+  /* 1.214.0: o ícone de um grupo na cor do cômodo ou da pessoa (Mais › Rotinas › Agrupar por) */
+  .sec-ic.cor {
+    background: var(--cs);
+    color: var(--ci);
+  }
   .sec-ic.muted {
     background: var(--rv-surface-2);
     color: var(--rv-muted);

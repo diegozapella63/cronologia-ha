@@ -304,6 +304,12 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rGraf.html, /<span class="g-tile"><i data-ic="door-open"><\/i><\/span>\s*<span class="g-name"><b>Cozinha<\/b><small>1 rotina · 1 manutenção<\/small>/);
   assert.match(rGraf.html, /<span class="g-tile"><i data-ic="house"><\/i><\/span>\s*<span class="g-name"><b>Sem cômodo<\/b><small>1 rotina<\/small>/);
   assert.match(rGraf.html, /--c:#FF5A4F/, "as barras em vermelho");
+  // 1.214.0: o ícone do cômodo na cor dele (a do InventarIA); a barra segue no vermelho das atrasadas; Sem cômodo, na do app
+  const laranja = "--c:#FFA23E;--ci:#B45309;--cs:rgba(255,162,62,0.15)";
+  const hCor = makeHost({ _grafData: cheio, _desk: true, _grafFiltro: { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-31", cal: "calendar.casa" }, _comodoCor: (n) => (n === "Cozinha" ? laranja : "") });
+  const rCor = render(renderCronologiaGraficos(hCor, ic)).html;
+  assert.ok(rCor.includes(`<span class="g-tile" style="${laranja}"><i data-ic="door-open"></i></span>`), "a Cozinha com o ícone laranja");
+  assert.match(rCor, /<span class="g-tile"><i data-ic="house"><\/i><\/span>\s*<span class="g-name"><b>Sem cômodo/, "Sem cômodo, na cor do app");
   assert.doesNotMatch(rGraf.html, /Ver no Agora|g-acao/, "1.199.4 (o dono: «Tirar o botão ver no agora»)");
   assert.match(rGraf.html, /trophy:Pontos por pessoa:30 pontos no período\./);
   // 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): sem os que só contavam; os do histórico, cada um com a frase

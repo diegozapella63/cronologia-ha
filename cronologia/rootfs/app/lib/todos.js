@@ -4,6 +4,7 @@
 // does on completion (repeating tasks) keeps working.
 
 import { foldText } from "./kinds.js";
+import { CORES } from "./cores.js";
 
 const DAY = 86400000;
 /** How the ResolvIA keys its points: the task name, folded. */
@@ -35,8 +36,9 @@ function cleanRooms(raw) {
   const lista = raw.lista
     .filter((c) => c && typeof c.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(c.id))
     .slice(0, 2000)
-    // tipo "bens" (ResolvIA 2.62.0): the area Bens of the InventarIA (house, car: outside the house), not a room of the house
-    .map((c) => ({ id: c.id, nome: String(c.nome || c.id).slice(0, 120), ...(typeof c.comodo === "string" ? { comodo: c.comodo.slice(0, 60) } : {}), ...(c.tipo === "bens" ? { tipo: "bens" } : {}) }));
+    // tipo "bens" (ResolvIA 2.62.0): the area Bens of the InventarIA (house, car: outside the house), not a room of the house;
+    // cor (ResolvIA 2.169.0, 1.214.0 here): the color of the room in the InventarIA (an id of the palette of 12)
+    .map((c) => ({ id: c.id, nome: String(c.nome || c.id).slice(0, 120), ...(typeof c.comodo === "string" ? { comodo: c.comodo.slice(0, 60) } : {}), ...(c.tipo === "bens" ? { tipo: "bens" } : {}), ...(CORES.includes(c.cor) ? { cor: c.cor } : {}) }));
   if (!lista.length) return null;
   const tarefas = {};
   for (const [list, map] of Object.entries(raw.tarefas && typeof raw.tarefas === "object" ? raw.tarefas : {})) {
@@ -183,7 +185,7 @@ export class Todos {
           pontos: j.pontos && typeof j.pontos === "object" ? j.pontos : {},
           // repete: how often each task comes back in the ResolvIA ({list: {uid: days}}), 2.9.1 or newer
           repete: j.repete && typeof j.repete === "object" ? j.repete : {},
-          // comodos: the rooms of the InventarIA, when the ResolvIA uses them (2.28.0+): {lista: [{id, nome}], tarefas: {list: {task key: id}}}
+          // comodos: the rooms of the InventarIA, when the ResolvIA uses them (2.28.0+): {lista: [{id, nome, cor?}], tarefas: {list: {task key: id}}}
           comodos: cleanRooms(j.comodos),
           // equipamentos: the items of the InventarIA (2.29.0+): {lista: [{id, nome, comodo}], tarefas: {list: {task key: id}}}
           equipamentos: cleanRooms(j.equipamentos),

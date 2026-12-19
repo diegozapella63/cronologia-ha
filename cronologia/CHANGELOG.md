@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.214.0
+
+- **Cômodos com cor**: cada cômodo aparece na cor que ele tem no InventarIA. A cor vem pelo ResolvIA, então ele precisa estar atualizado.
+- No **Cômodo** da nova rotina, da manutenção e da tarefa, cada cômodo ganha uma bolinha na cor dele. Marcado, o botão fica com o fundo clarinho e a borda na cor do cômodo. O mesmo vale para o **Cômodos** do **Alterar**, em Mais › Rotinas.
+- A etiqueta do cômodo, embaixo da tarefa no Agora e da rotina em Mais › Rotinas, fica na cor dele.
+- Em Mais › Rotinas, no **Agrupar por › Cômodo**, o ícone de cada grupo fica na cor do cômodo. No **Agrupar por › Quem faz**, fica na cor da pessoa.
+- Em **Rotinas atrasadas por cômodo**, nos Gráficos e no Relatório, o ícone de cada cômodo fica na cor dele. As barras continuam vermelhas.
+- Cômodo sem cor fica como antes, e o resto da tela continua na cor do app.
+
 ## 1.213.0
 
 - **Mais › Família**: cada pessoa e cada pet tem a sua cor. O botão da paleta, no fim da linha, abre a janela **Cor de Ana**, com as 12 cores do app. Quem não escolheu fica com a cor do calendário dela, como antes.

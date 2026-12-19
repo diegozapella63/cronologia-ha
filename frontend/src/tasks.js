@@ -235,7 +235,7 @@ export const TasksMixin = (Base) =>
           : [t.undated ? "" : dueText(t, now), rest].filter(Boolean).join(" · ");
         return html`<div class="chore todo ${t.done ? "done" : ""} ${t.overdue ? "late" : ""} ${t.undated ? "sem" : ""}">
           <button class="chk sq ${t.done ? "on" : ""}" @click=${() => this._todoDone(t, !t.done)} aria-label="${t.done ? "Reabrir" : "Concluir"} ${t.summary}">${t.done ? icon("check") : nothing}</button>
-          <button class="chore-tx" @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small>${quick ? html`<span class="pts-inline">+${t.points}</span> · ${sub}` : sub}</small>${placeTags(rms.map((r) => r.nome), eqs.map((e) => e.nome), this._roomNamesAll())}</button>
+          <button class="chore-tx" @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small>${quick ? html`<span class="pts-inline">+${t.points}</span> · ${sub}` : sub}</small>${placeTags(rms.map((r) => r.nome), eqs.map((e) => e.nome), this._roomNamesAll(), (n) => this._comodoCor(n))}</button>
           ${quick
             ? // 1.167.0 (o dono: "ali no AD faltou a opção TODOS também"): os botões das rotinas, com o Todos
               this._renderQuickWho(t.summary, t.points, (p) => this._todoDone(t, true, p))
@@ -357,6 +357,18 @@ export const TasksMixin = (Base) =>
     }
 
     /**
+     * 1.214.0 (o dono: "no cadastro de comodos também temos que ter o recurso de informar uma cor, igual as categorias, e essa
+     * cor deve refletir nos botões dos comodos em todos os apps"): a cor de um cômodo, a do InventarIA (que o ResolvIA passa),
+     * pelo id ou pelo nome, como as variáveis de uma lista (--c, --ci, --cs); sem ela, "" (o botão neutro, com a porta).
+     */
+    _comodoCor(idOuNome) {
+      const k = foldText(idOuNome || "");
+      const c = k ? this._invLists().rooms.find((x) => x.id === idOuNome || foldText(x.nome) === k) : null;
+      const cor = c && colorById(c.cor);
+      return cor ? colorVars(cor, this._dark) : "";
+    }
+
+    /**
      * Cômodo and Equipamento (Novo › Tarefa, Manutenção): f.room is an id and f.equips the ids of the
      * items (several); with items, the rooms are theirs and locked.
      */
@@ -417,7 +429,10 @@ export const TasksMixin = (Base) =>
                 ${multiRoom && rooms.length > 1
                   ? html`<button class="pick all-rooms ${all ? "on" : ""}" aria-pressed=${all ? "true" : "false"} ?disabled=${locked} @click=${() => this._setForm(all ? { room: null, rooms: [] } : { rooms: allIds, room: allIds[0] })}>${icon("house")}<span>Todos</span></button>`
                   : nothing}
-                ${rooms.map((c) => html`<button class="pick ${marked.includes(c.id) ? "on" : ""}" aria-pressed=${marked.includes(c.id) ? "true" : "false"} ?disabled=${locked} @click=${() => toggle(c.id)}>${icon("door-open")}<span>${clip(c.nome, 22)}</span></button>`)}
+                ${rooms.map((c) => {
+                  const cor = this._comodoCor(c.id); // 1.214.0: o cômodo na cor dele, com o pontinho; marcado, tingido
+                  return html`<button class="pick ${cor ? "list" : ""} ${marked.includes(c.id) ? "on" : ""}" style=${cor} aria-pressed=${marked.includes(c.id) ? "true" : "false"} ?disabled=${locked} @click=${() => toggle(c.id)}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${clip(c.nome, 22)}</span></button>`;
+                })}
               </div>
               ${locked ? html`<span class="field-hint">${icon("lock")}<span>Vem ${ids.length > 1 ? "dos equipamentos" : "do equipamento"}.</span></span>` : nothing}
             </div>`

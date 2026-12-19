@@ -181,11 +181,13 @@ export const RewardsMixin = (Base) =>
     }
 
     /** Header of a Recompensas section: an icon tile like the Prêmios one, the name and a count. */
-    _panelHead(ic, tone, title, small = "", { cls = "", smallCls = "", extra = nothing, anel = null } = {}) {
+    _panelHead(ic, tone, title, small = "", { cls = "", smallCls = "", extra = nothing, anel = null, cor = "" } = {}) {
       // 1.180.0 (o dono, com a Rotina da casa: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para todos esses
       // cards que tem quantidade X de X"): `anel` [feitos, total, atrasado] no lugar do «X de Y»
       const ring = anel && anel[1] ? html`<span class="head-anel" aria-label="${anel[0]} de ${anel[1]}">${anelDe(...anel)}</span>` : nothing;
-      return html`<div class="chores-head sec-head ${cls}"><span class="sec-ic ${tone}">${icon(ic)}</span><span class="overline">${title}</span>${small ? html`<small class=${smallCls}>${small}</small>` : nothing}${ring}${extra}</div>`;
+      // 1.214.0: cor, o ícone na cor de quem o grupo é (o cômodo, a pessoa), como o de uma lista; o resto na cor do app
+      const sic = cor ? html`<span class="sec-ic cor" style=${cor}>${icon(ic)}</span>` : html`<span class="sec-ic ${tone}">${icon(ic)}</span>`;
+      return html`<div class="chores-head sec-head ${cls}">${sic}<span class="overline">${title}</span>${small ? html`<small class=${smallCls}>${small}</small>` : nothing}${ring}${extra}</div>`;
     }
 
     /**

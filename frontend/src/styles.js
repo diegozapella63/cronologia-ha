@@ -845,6 +845,12 @@ export const styles = css`
     background: color-mix(in srgb, var(--rv-muted) 14%, transparent);
     color: var(--rv-text-2);
   }
+  /* 1.214.0 (o dono: "colocar tipo em lugares assim a cor do comodo, igual a lista ao lado"): o cômodo na cor do InventarIA */
+  .tag.room.cor {
+    border-color: transparent;
+    background: var(--cs);
+    color: var(--ci);
+  }
   /* a grid of tags of the same width (1.60.3): side by side and aligned; a long name ends in "…" (1.181.1: 7em, so two
      still fit beside the pencil of Mais › Rotinas on a phone) */
   .place-tags {

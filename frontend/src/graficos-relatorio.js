@@ -690,10 +690,11 @@ const curtoBR = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
 const share = (n, of) => (n && of ? Math.max(1, Math.round((n / of) * 100)) : 0);
 
-function gRow(icon, { name, sub = "", n, max, pct = null, tile = "", color = "var(--rv-accent)" }) {
+function gRow(icon, { name, sub = "", n, max, pct = null, tile = "", color = "var(--rv-accent)", tileStyle = "" }) {
   const style = `--c:${color};--ci:${color};--cs:color-mix(in srgb, ${color} 15%, transparent)`;
+  // 1.214.0: tileStyle, o ícone na cor de quem a linha é (o cômodo), a barra com o sinal (o vermelho das atrasadas)
   return html`<div class="g-row ${tile ? "" : "bare"} ${pct != null ? "with-pct" : ""}" style=${style}>
-    ${tile ? html`<span class="g-tile">${icon(tile)}</span>` : nothing}
+    ${tile ? (tileStyle ? html`<span class="g-tile" style=${tileStyle}>${icon(tile)}</span>` : html`<span class="g-tile">${icon(tile)}</span>`) : nothing}
     <span class="g-name"><b>${name}</b>${sub ? html`<small>${sub}</small>` : nothing}</span>
     <span class="g-n">${n}</span>
     <span class="g-bar"><i style="width:${share(n, max)}%"></i></span>
@@ -805,7 +806,7 @@ function gAtrasadas(host, icon, st, pre) {
   return html`<div class="panel g-panel" id="${pre}-atrasadas">
     ${host._secHead("door-open", "Rotinas atrasadas por cômodo", "Agora: as rotinas atrasadas e as manutenções vencidas.")}
     ${gFrase(icon, a)}
-    ${a.comodos.map((c) => gRow(icon, { name: c.nome, sub: qual(c), n: c.total, max, tile: c.sem ? "house" : "door-open", color: "#FF5A4F" }))}
+    ${a.comodos.map((c) => gRow(icon, { name: c.nome, sub: qual(c), n: c.total, max, tile: c.sem ? "house" : "door-open", color: "#FF5A4F", tileStyle: !c.sem && typeof host._comodoCor === "function" ? host._comodoCor(c.nome) : "" }))}
   </div>`;
 }
 

@@ -754,7 +754,7 @@ export const ModelsMixin = (Base) =>
       return html`<div class="maint ${m.state}">
         <button class="maint-main" @click=${() => this._openIndexItem(m)}>
           ${this._ring(m.progress, tone, null, icon("wrench"))}
-          <span class="maint-tx"><b>${m.summary}</b><small>${maintLabel(m, now)} · a cada ${everyLabel(m.every)}${m.who ? ` · ${m.who}` : ""}${m.points > 0 && this._scoreOn() ? ` · +${m.points}` : ""}</small>${placeTags(namesOf(m.rooms, m.room), namesOf(m.equips, m.equip))}</span>
+          <span class="maint-tx"><b>${m.summary}</b><small>${maintLabel(m, now)} · a cada ${everyLabel(m.every)}${m.who ? ` · ${m.who}` : ""}${m.points > 0 && this._scoreOn() ? ` · +${m.points}` : ""}</small>${placeTags(namesOf(m.rooms, m.room), namesOf(m.equips, m.equip), undefined, (n) => this._comodoCor(n))}</span>
         </button>
         ${m.canMove
           ? this._pickWho()
@@ -863,9 +863,9 @@ export const ModelsMixin = (Base) =>
             const t = times.toSorted();
             return row(c, [c.dose, c.who, t.length ? t.join(", ") : "", freq(c), c.alert === false ? "sem aviso" : ""].filter(Boolean).join(" · "), null, nothing, id, keys);
           });
-        if (sec.kind === "rotina") return list.map((c) => line(c, [c.who, freq(c), c.time || (periodInfo(c.period) || {}).when, pts(c)], placeTags(namesOf(c.rooms, c.room), namesOf(c.equips, c.equip), allRooms)));
+        if (sec.kind === "rotina") return list.map((c) => line(c, [c.who, freq(c), c.time || (periodInfo(c.period) || {}).when, pts(c)], placeTags(namesOf(c.rooms, c.room), namesOf(c.equips, c.equip), allRooms, (n) => this._comodoCor(n))));
         // the rooms and the equipments as tags under the line, like the ResolvIA
-        if (sec.kind === "manutencao") return list.map((c) => line(c, [freq(c), c.who, pts(c)], placeTags(namesOf(c.rooms, c.room), namesOf(c.equips, c.equip), allRooms)));
+        if (sec.kind === "manutencao") return list.map((c) => line(c, [freq(c), c.who, pts(c)], placeTags(namesOf(c.rooms, c.room), namesOf(c.equips, c.equip), allRooms, (n) => this._comodoCor(n))));
         return list.map((c) => line(c, [c.value != null ? formatMoney(c.value) : "", freq(c)]));
       };
       const secs = SECS.map((sec) => {
@@ -909,7 +909,9 @@ export const ModelsMixin = (Base) =>
         for (const c of ativos) for (const k of de(c)) if (by.has(k)) by.get(k).push(c);
         return ordem.map(([k, nome, ic]) => {
           const list = by.get(k);
-          return { k, nome, ic, rows: SECS.flatMap((sec) => body(sec, list.filter((c) => c.kind === sec.kind))) };
+          // 1.214.0: o grupo de um cômodo ou de uma pessoa com o ícone na cor dela (Sem cômodo, Sem quem faz: a do app)
+          const cor = !k ? "" : como === "comodo" ? this._comodoCor(k) : como === "quem" ? corPessoa(this, k) : "";
+          return { k, nome, ic, cor, rows: SECS.flatMap((sec) => body(sec, list.filter((c) => c.kind === sec.kind))) };
         }).filter((g) => g.rows.length);
       };
       const offAll = found.filter(paused);
@@ -958,7 +960,7 @@ export const ModelsMixin = (Base) =>
         ${head}
         ${como !== "tipo"
           ? html`${grupos().map((g) => html`<div class="panel cat-sec cat-grp" data-card="agrupar-${como}-${g.k || "sem"}">
-                ${this._panelHead(g.ic, "accent", g.nome, String(g.rows.length))}
+                ${this._panelHead(g.ic, "accent", g.nome, String(g.rows.length), { cor: g.cor })}
                 ${g.rows}
               </div>`)}
               ${offAll.length ? html`<div class="panel cat-sec cat-grp">${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}
@@ -1142,7 +1144,8 @@ export const ModelsMixin = (Base) =>
                 ${rooms.length > 1 ? html`<button class="pick ${todosCom ? "on" : ""}" @click=${() => this._setForm({ comodos: todosCom ? [] : [...rooms] })}>${icon("house")}<span>Todos</span></button>` : nothing}
                 ${rooms.map((r) => {
                   const on = f.comodos !== undefined && cs.some((x) => foldText(x) === foldText(r));
-                  return html`<button class="pick ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${() => toggleRoom(r)}>${icon("door-open")}<span>${clip(r, 22)}</span></button>`;
+                  const cor = this._comodoCor(r); // 1.214.0: o cômodo na cor dele, com o pontinho
+                  return html`<button class="pick ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} aria-pressed=${on ? "true" : "false"} @click=${() => toggleRoom(r)}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${clip(r, 22)}</span></button>`;
                 })}
               </div>
             </div>`

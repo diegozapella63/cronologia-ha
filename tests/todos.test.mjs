@@ -513,6 +513,12 @@ describe("todos: Casa ou Bens (1.76.0)", () => {
     const { t } = make({ app: appFile({ comodos: { lista: [{ id: "sala", nome: "Sala", tipo: "x" }, { id: "bens", nome: "Bens", tipo: "bens" }], tarefas: {} } }) });
     assert.deepEqual(t.app(NOW).comodos.lista, [{ id: "sala", nome: "Sala" }, { id: "bens", nome: "Bens", tipo: "bens" }]);
   });
+
+  it("1.214.0: a cor do cômodo (a do InventarIA, pelo ResolvIA 2.169.0) fica, se for uma da paleta", () => {
+    const lista = [{ id: "coz", nome: "Cozinha", cor: "laranja" }, { id: "qto", nome: "Quarto", cor: "#ff0000" }, { id: "esc", nome: "Escritório", cor: 3 }];
+    const { t } = make({ app: appFile({ comodos: { lista, tarefas: {} } }) });
+    assert.deepEqual(t.app(NOW).comodos.lista, [{ id: "coz", nome: "Cozinha", cor: "laranja" }, { id: "qto", nome: "Quarto" }, { id: "esc", nome: "Escritório" }]);
+  });
 });
 
 describe("Todos: an old Home Assistant that does not answer the reading", () => {
