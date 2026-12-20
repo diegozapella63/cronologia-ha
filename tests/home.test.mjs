@@ -1298,10 +1298,10 @@ describe("Home: extra points, demerits, removing and restoring", () => {
   });
   it("on vacation (Modo férias) the deméritos are paused: from the app and from an automation", () => {
     const { home, store, log } = setup({ app: { score: SCORE, demerits: [{ id: "toalha", title: "Toalha molhada na cama", points: 5 }], away: { from: "2026-11-01", to: "2026-11-05" } } });
-    assert.throws(() => home.demerit("toalha", "Aurora"), { code: "away", message: /De férias/ });
+    assert.throws(() => home.demerit("toalha", "Aurora"), { code: "away", message: /Ninguém em casa/ }); // 1.215.0: sem o De férias marcado
     home.onDemerit({ nome: "Toalha molhada na cama", quem: "Davi" });
     assert.equal(store.data.score.entries.length, 0);
-    assert.match(log.lines.at(-1)[1], /De férias/);
+    assert.match(log.lines.at(-1)[1], /Ninguém em casa/);
     assert.throws(() => home.extraPoints("Davi", 10, "Lavou o carro"), { code: "away" }, "no points by hand either");
     // after the vacation, again
     store.setApp({ away: { from: "2026-10-20", to: "2026-11-01" } });

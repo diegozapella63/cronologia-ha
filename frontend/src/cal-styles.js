@@ -784,7 +784,15 @@ export const calStyles = css`
   }
   .cal-nav {
     display: flex;
+    align-items: center;
     margin-right: -8px;
+  }
+  .cal-nav > .hoje-btn {
+    flex: none;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 14px;
+    margin-right: 6px;
   }
   .cal-tools {
     display: flex;
@@ -805,30 +813,8 @@ export const calStyles = css`
     width: 16px;
     height: 16px;
   }
-  /* phones: the five views fit in one line as words (Mês · Semana · 3 dias · Dia · Lista); são abas (o .cal-modo). 1.201.0
-     (PADROES.md, «Todo botão com texto tem o ícone»): só nelas; as outras escolhas .seg.compact (o que é o anexo, a unidade
-     do A cada) ficam com o ícone, que só o semcorte.js tira, e só no fim */
-  @media (max-width: 480px) {
-    .cal-tools .seg.compact .i {
-      display: none;
-    }
-    .cal-tools .seg.compact {
-      gap: 4px;
-    }
-    .cal-tools .seg.compact button {
-      font-size: 13.5px;
-      padding-left: 2px;
-      padding-right: 2px;
-      white-space: nowrap;
-    }
-    .cal-tools > .pick {
-      padding-left: 12px;
-      padding-right: 12px;
-    }
-  }
-  .cal-tools > .pick {
-    flex: none;
-  }
+  /* 1.215.0 (o dono, com o print do Calendário: "Faltou ícone nos botões"): no celular, as cinco abas com o ícone em cima
+     do nome (cabem as cinco na largura toda, agora que o Hoje subiu para a linha do mês) */
   .month {
     background: var(--rv-surface);
     border: 1px solid var(--rv-line);
@@ -1796,11 +1782,12 @@ export const calStyles = css`
     gap: 12px;
     padding: 14px 16px 12px;
   }
+  /* 1.215.0: o quadrado do PADROES.md e dos outros cartões, 38 px, cantos 11 (antes, 42 e 14) */
   .meds-ic {
-    width: 42px;
-    height: 42px;
+    width: 38px;
+    height: 38px;
     flex: none;
-    border-radius: 14px;
+    border-radius: 11px;
     display: grid;
     place-items: center;
     background: var(--rv-accent-soft);
@@ -4971,6 +4958,25 @@ export const calStyles = css`
   .time-pill {
     min-height: 50px;
   }
+  /* 1.215.0 (o dono, com o print do Novo remédio: "Mais horário fora do padrão, os botoes devem ter harmonia"): os
+     horários e o + Horário na mesma grade de 2 colunas das frequências de cima, cada um na largura da coluna */
+  .times:not(.med-dose-row > .times) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .times:not(.med-dose-row > .times) > .time-pill {
+    display: flex;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .times:not(.med-dose-row > .times) > .pick {
+    min-height: 50px;
+    width: 100%;
+  }
+  .time-pill .pickf.t .pf-v {
+    font-size: 16px;
+    font-weight: 500;
+  }
   .time-pill .pickf {
     min-height: 42px;
   }
@@ -5198,8 +5204,13 @@ export const calStyles = css`
       padding: 3px;
     }
     .cal-tools > .seg.compact.cal-modo > button {
-      padding: 0 3px;
-      font-size: 13.5px;
+      flex: 1 1 0;
+      flex-direction: column;
+      height: 52px;
+      gap: 3px;
+      padding: 0 2px;
+      font-size: 14px;
+      line-height: 1.1;
     }
   }
   /* every title of an option or a field with its icon; no line between the options of a section (the lists with the
@@ -5525,5 +5536,22 @@ export const calStyles = css`
   .month,
   .day-busca {
     margin-bottom: 18px;
+  }
+  /* 1.215.0 (o dono, com os prints do Recompensas e do Rotinas: "Cards fora do tamanho padrão, revisar todos os apps, os
+     cards devem ter uma altura padrão em TODOS os APPS"): fechado, todo cartão com título tem a mesma altura, 78 px por
+     dentro (o respiro de 20 px, o quadrado de 38 px e o respiro de 20 px), com o título no meio; antes, de 64 a 89 px */
+  .panel.dobra.fechada {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  .panel.dobra.fechada > .fold-head {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-height: 78px;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
   }
 `;

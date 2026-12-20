@@ -284,7 +284,7 @@ export const AnexosMixin = (Base) =>
           <a class="btn outline sm" href=${this.api.anexoUrl(a)} download=${a.nome}>${icon("download")}<span>Baixar</span></a>
           ${ia ? html`<button class="btn outline sm" ?disabled=${!!s.lendo} @click=${() => this._anxLer(a, ctx, f)}>${icon("sparkles")}<span>${s.lendo === a.id ? "Lendo…" : "Ler com a IA"}</span></button>` : nothing}
           ${mandar ? html`<button class="btn outline sm" ?disabled=${s.mandando === a.id} @click=${() => this._anxMandar(a)}>${icon("notebook-pen")}<span>Mandar ao Gemini Notebook</span></button>` : nothing}
-          <button class="icon-btn anx-apagar" aria-label=${`Apagar ${a.nome}`} @click=${() => ((s.apagar = a.id), this.requestUpdate())}>${icon("trash")}</button>
+          <button class="btn outline sm anx-apagar" aria-label=${`Apagar ${a.nome}`} @click=${() => ((s.apagar = a.id), this.requestUpdate())}>${icon("trash")}<span>Apagar</span></button>
         </div>
         ${s.sug && s.sug.id === a.id ? this._renderAnxSug(ctx, s, f) : nothing}
       </li>`;
@@ -482,9 +482,29 @@ export const anexosStyles = css`
     gap: 6px;
   }
   .anx .btn.sm {
-    min-height: 34px;
+    min-height: 38px;
     padding: 4px 10px;
     font-size: 0.88em;
+  }
+  /* 1.215.0 (o dono, com o cartão de Anexos do InventarIA: "padronizar os botões dentro do card de anexos, deixar eles
+     harmonizados"; conferir nos outros apps): abaixo de 720 px, os botões embaixo do nome em 2 colunas iguais, como no
+     InventarIA; o último, sozinho, ocupa a linha; o Apagar com o nome, como os outros */
+  @container anexos (max-width: 719.98px) {
+    .anx > .anx-acts:has(> .btn) {
+      flex: 1 1 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .anx > .anx-acts:has(> .btn) > * {
+      min-width: 0;
+      height: auto;
+      justify-content: center;
+      text-align: center;
+    }
+    .anx > .anx-acts:has(> .btn) > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
   }
   /* a pergunta do Apagar numa linha de texto só («Apagar boleto.pdf? Não volta.»), não uma palavra embaixo da outra */
   .anx.confirma > .anx-txt {
@@ -499,17 +519,8 @@ export const anexosStyles = css`
     container: anexos / inline-size;
   }
   @container anexos (min-width: 480px) and (max-width: 719.98px) {
-    .anx > .anx-acts:has(> :nth-child(2)) {
-      flex: 1 1 100%;
-    }
-    .anx > .anx-acts:has(> :nth-child(2)) > * {
-      flex: 0 0 calc(50% - 3.5px);
-      min-width: max-content;
+    .anx > .anx-acts:has(> .btn) > * {
       white-space: nowrap;
-    }
-    .anx > .anx-acts > .icon-btn {
-      flex: none;
-      min-width: 0;
     }
   }
   @container anexos (min-width: 720px) {

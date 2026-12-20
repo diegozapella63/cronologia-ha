@@ -61,8 +61,11 @@ async def main():
         panel = a.locator("#ferias")
         check(await panel.count() == 1 and "Pausa" in await panel.inner_text() and (await a.locator(".page-title").first.inner_text()).strip() == "Família", "Mais › Família: the days away, saying what it does")
         check(await panel.locator(".mais-head h2").inner_text() == "Dias fora", "its heading: Dias fora")
-        await panel.locator("input[aria-label='De férias']").check(); await pg.wait_for_timeout(800)
+        # 1.215.0 (o dono: "Trocar de férias por ninguem em casa nas opções e dai sim dentro do ninguém em casa a opção de férias")
+        await panel.locator("input[aria-label='Ninguém em casa']").check(); await pg.wait_for_timeout(800)
         await wait_for(lambda: stored()["app"].get("away") == {"from": D(0), "to": D(4)}, "on: from today, 5 days")
+        await panel.locator(".away-ferias input[aria-label='De férias']").check(); await pg.wait_for_timeout(800)
+        await wait_for(lambda: stored()["app"].get("away") == {"from": D(0), "to": D(4), "ferias": True}, "1.215.0: De férias, inside Ninguém em casa")
         check(await value(panel.locator("#away-to")) == D(4), "the dates to change (1.67.0: in the date field of the family)")
         hint = await panel.locator(".away-cal").inner_text() if await panel.locator(".away-cal").count() else ""
         check("As rotinas e as manutenções voltam em" in hint and "O Google Agenda também não avisa nesses dias." in hint, f"1.199.1: when they come back, and the Google calendar ({hint!r})")
@@ -156,7 +159,7 @@ async def main():
         await pg.evaluate("""(away) => new Promise((res) => { const ws = new WebSocket(location.origin.replace('http','ws') + '/ws'); ws.onopen = () => ws.send(JSON.stringify({id: 1, type: 'cronologia/prefs/set_app', prefs: {away}})); ws.onmessage = (e) => { if (JSON.parse(e.data).type === 'result') { ws.close(); res(); } }; })""", {"from": D(3), "to": D(6)})
         await pg.wait_for_timeout(1500)
         txt = (await a.locator(".away-card").text_content()) if await a.locator(".away-card").count() else ""
-        check("Férias marcadas" in txt and "a partir de" in txt and "4 dias, até" in txt and "Cancelar" in txt and await a.locator(".away-card .aw-bar").count() == 0, f"ahead: when it starts, for how long, with Cancelar ({txt[:80]!r})")
+        check("Ninguém em casa a partir de" in txt and "Férias" not in txt and "4 dias, até" in txt and "Cancelar" in txt and await a.locator(".away-card .aw-bar").count() == 0, f"ahead: when it starts, for how long, with Cancelar ({txt[:80]!r})")
         check(await a.locator(".panel.chores#casa").count() == 1, "ahead: today as usual")
         check(not errs, f"no page errors {errs[:2]}")
         await b.close()

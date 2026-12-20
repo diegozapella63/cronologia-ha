@@ -383,7 +383,8 @@ export function mirrorLists(m) {
   return { maint_list: m.maint ? ok(m.list) : null, routine_list: m.routine ? ok(m.list) : null };
 }
 
-/** Modo férias: {from, to} as real days YYYY-MM-DD (from <= to, at most a year), or null. */
+/** Ninguém em casa: {from, to} as real days YYYY-MM-DD (from <= to, at most a year), or null; ferias: true when it is a
+ *  vacation (1.215.0, the switch De férias inside Ninguém em casa). */
 export function cleanAway(v) {
   if (!v || typeof v !== "object") return null;
   const real = (s) => {
@@ -394,7 +395,7 @@ export function cleanAway(v) {
   };
   if (!real(v.from) || !real(v.to) || v.to < v.from) return null;
   if ((dateOf(v.to) - dateOf(v.from)) / 86400000 > 366) return null;
-  return { from: v.from, to: v.to };
+  return v.ferias === true ? { from: v.from, to: v.to, ferias: true } : { from: v.from, to: v.to };
 }
 
 /**

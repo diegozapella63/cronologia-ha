@@ -208,6 +208,6 @@ describe("1.201.0: o ícone em todo botão e escolha", () => {
         const s = sel.replace(/\/\*[\s\S]*?\*\//g, "").trim();
         if (/(^|[\s>])(\.i|svg)(\s*,|$)|> \.i$|\s\.i$/.test(s)) escondem.push(s);
       }
-    assert.deepEqual(escondem.sort(), [".cal-tools .seg.compact .i", ".more-tabs .i"]);
+    assert.deepEqual(escondem.sort(), [".more-tabs .i"]); // 1.215.0: as abas do Calendário com o ícone no celular (o dono: "Faltou ícone nos botões")
   });
 });

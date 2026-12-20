@@ -1044,7 +1044,7 @@ describe("dar_pontos", () => {
     await s.refused("dar_pontos", { quem: "Ana", demerito: "grito" }, /Demérito não encontrado: grito\. Os deméritos: Toalha molhada \(5 pontos\)/);
   });
   it("on vacation the points rest (the rule of the app, said as a wrong call)", async () => {
-    const s = setup({ app: { away: { from: "2026-11-01", to: "2026-11-05" } } });
+    const s = setup({ app: { away: { from: "2026-11-01", to: "2026-11-05", ferias: true } } }); // 1.215.0: com o De férias marcado
     await s.refused("dar_pontos", { quem: "Ana", pontos: 5, motivo: "x" }, /De férias: os pontos estão pausados/);
     await s.refused("dar_pontos", { quem: "Ana", demerito: "Toalha" }, /De férias: os deméritos estão pausados/);
   });

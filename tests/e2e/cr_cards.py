@@ -43,17 +43,26 @@ async def main():
         a = pg.locator("cronologia-app")
         before = await pg.evaluate(ORDER)
         check(before[:2] == ["search", "meds"] and "home" in before, f"Agora in the order of always ({before})")
+        # 1.215.0 (o dono: "Cards fora do tamanho padrão, revisar todos os apps, os cards devem ter uma altura padrão em TODOS
+        # os APPS"): fechados, todos os cartões com título da mesma altura (78 px por dentro, mais a borda)
+        await a.locator("button", has_text="Fechar tudo").first.click()
+        await pg.wait_for_timeout(400)
+        alt = await pg.evaluate("""() => [...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.panel.dobra.fechada')]
+          .filter(e => e.offsetParent).map(e => [e.classList[1], Math.round(e.getBoundingClientRect().height)])""")
+        check(len(alt) >= 4 and all(78 <= h <= 80 for _, h in alt), f"closed cards with the same height ({alt})")
+        await a.locator("button", has_text="Abrir tudo").first.click()
+        await pg.wait_for_timeout(400)
         btn = a.locator("button.now-order")
         check(await btn.count() == 1 and (await btn.inner_text()).strip() == "Ordem dos cartões", "at the end of Agora: Ordem dos cartões")
         await btn.click()
         await pg.wait_for_timeout(400)
         rows = await sheet_rows(a)
         names = [r.split(" ")[0] for r in rows]
-        check([r.split(" Sem")[0].split(" Integração")[0].split(" Só")[0].split(" Nada")[0] for r in rows] == ["Férias", "Busca", "Remédios de hoje", "Contas do GerencIA", "Avisos do GerencIA", "Agora ou a seguir", "Hoje", "MemorIA", "Rotina da casa", "Tarefas do ResolvIA"],
+        check([r.split(" Sem")[0].split(" Integração")[0].split(" Só")[0].split(" Nada")[0] for r in rows] == ["Ninguém em casa", "Busca", "Remédios de hoje", "Contas do GerencIA", "Avisos do GerencIA", "Agora ou a seguir", "Hoje", "MemorIA", "Rotina da casa", "Tarefas do ResolvIA"],
               f"every card, also the ones not on Agora now ({rows})")
         por = dict(zip(["away", "search", "meds", "bills", "gavisos", "now", "day", "memoria", "home", "todos"], rows))
         fora = [k for k in por if k not in before and k != "bills"]
-        check(fora and all(por[k].split(" ", 1)[-1] in ("Só com férias marcadas", "Integração desligada", "Sem nada agora", "Nada mais hoje") or por[k].endswith(("Só com férias marcadas", "Integração desligada", "Sem nada agora", "Nada mais hoje")) for k in fora),
+        check(fora and all(por[k].split(" ", 1)[-1] in ("Só com dias marcados", "Integração desligada", "Sem nada agora", "Nada mais hoje") or por[k].endswith(("Só com dias marcados", "Integração desligada", "Sem nada agora", "Nada mais hoje")) for k in fora),
               f"the ones not on Agora now are there too, saying why ({[por[k] for k in fora]})")
         # 1.139.0 (o dono: "essa opção de subir e descer é muito ruim… arrastar e soltar"): a alça em cada card, sem Subir e Descer
         check(await a.locator('.sheet .now-cards li[data-card="away"] .grip').count() == 1 and await a.locator('.sheet .now-cards button[aria-label^="Subir"]').count() == 0, "the handle, no Subir")
@@ -101,7 +110,7 @@ async def main():
         await pg.wait_for_timeout(500)
         rows = await sheet_rows(a)
         # 1.199.3 (o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»): it stays, disabled
-        check(rows[0].startswith("Férias") and await a.locator(".sheet .now-reset:disabled").count() == 1, "Voltar à ordem de sempre: the order of always, the button disabled")
+        check(rows[0].startswith("Ninguém em casa") and await a.locator(".sheet .now-reset:disabled").count() == 1, "Voltar à ordem de sempre: the order of always, the button disabled")
         # 1.199.3 (o dono, no ResolvIA: «No resolvia também opção de inativar um card»): the switch Mostrar on each card
         check(await a.locator(".sheet .nc-row input[aria-label^='Mostrar ']").count() == len(rows), "each card with the switch Mostrar")
         await a.locator(".sheet input[aria-label='Mostrar Remédios de hoje']").uncheck()

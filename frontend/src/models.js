@@ -2163,7 +2163,8 @@ export const ModelsMixin = (Base) =>
               ${datePickField("Data do voo", f.date || ymd(new Date(this._now || Date.now())), (v) => v && this._setForm({ date: v }), { weekStart: this._app("week_start", 1), bid: "voo-data" })}
               <div class="field">
                 <label class="flabel" for="voo-nota">Observação</label>
-                <input id="voo-nota" type="text" maxlength="80" placeholder="Opcional (Ida, Volta…)" .value=${f.nota || ""} @input=${(e) => this._setForm({ nota: e.target.value })} @keydown=${(e) => e.key === "Enter" && (e.preventDefault(), this._saveVooForm())} />
+                ${/* 1.215.0 (o dono, com o print do Novo voo: "campo observação sem recurso de expandir, revisar todos os apps") */ ""}
+                <textarea id="voo-nota" class="grow" rows="1" maxlength="200" placeholder="Ex.: Ida, Volta" .value=${f.nota || ""} @input=${(e) => this._setForm({ nota: e.target.value })}></textarea>
               </div>
               ${stVoo.tem_chave ? nothing : html`<span class="field-hint">${icon("info")}<span>Para receber avisos de atraso e portão, ligue Voos (AirLabs) em Mais › Configurações › Integrações.</span></span>`}
               <div class="sheet-actions">

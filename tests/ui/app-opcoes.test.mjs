@@ -71,16 +71,16 @@ describe("each screen with the options of Configurações changed", () => {
 });
 
 describe("Ordem dos cartões: what each card says under its name", () => {
-  it("an integration off; on with nothing now; Agora and Hoje with nothing; Férias only when marked", async () => {
+  it("an integration off; on with nothing now; Agora and Hoje with nothing; Ninguém em casa only when marked", async () => {
     const app = await abrir();
     const linhas = () => {
       const t = text(app._renderNowCardsSheet()).replace(/\s+/g, " ");
-      return Object.fromEntries(["Contas do GerencIA", "Avisos do GerencIA", "MemorIA", "Tarefas do ResolvIA", "Férias", "Agora ou a seguir", "Hoje"].map((n) => [n, (t.split(` ${n} `)[1] || "").split(" ").slice(0, 3).join(" ")]));
+      return Object.fromEntries(["Contas do GerencIA", "Avisos do GerencIA", "MemorIA", "Tarefas do ResolvIA", "Ninguém em casa", "Agora ou a seguir", "Hoje"].map((n) => [n, (t.split(` ${n} `)[1] || "").split(" ").slice(0, 3).join(" ")]));
     };
     await app._saveAppPrefs({ gerencia_on: false, memoria_on: false, resolvia_on: false, away: null });
     let l = linhas();
     for (const n of ["Contas do GerencIA", "Avisos do GerencIA", "MemorIA", "Tarefas do ResolvIA"]) assert.match(l[n], /^Integração desligada/, n);
-    assert.match(l["Férias"], /^Só com férias/);
+    assert.match(l["Ninguém em casa"], /^Só com dias/); // 1.215.0: o Férias virou Ninguém em casa
     app._nowShown = { now: false, day: false };
     await app._saveAppPrefs({ gerencia_on: true, memoria_on: true, resolvia_on: true });
     app._renderGerenciaAvisos = () => nothing;

@@ -77,13 +77,16 @@ async def linha_anexo(A, a, larg, faixa, nome_print, confirma=False):
         check(len(tops) == 1 and g["acts"]["y"] < g["txt"]["b"] and g["acts"]["b"] > g["txt"]["y"] and abs(g["acts"]["r"] - g["dentro"]) <= 2,
               f"{tag}: os botões na linha do nome, alinhados na direita ({tops}, {g['acts']['r']:.0f}/{g['dentro']:.0f})")
     elif L >= 480:
-        lab = [b for b in bts if not b["ic"]]
+        lab = [b for b in bts if not b["ic"]] if len(bts) % 2 == 0 else [b for b in bts[:-1] if not b["ic"]]
         col2 = [b["x"] for i, b in enumerate(bts) if i % 2 == 1]
         check(len(tops) == (len(bts) + 1) // 2 and g["acts"]["y"] >= g["txt"]["b"] - 1 and max(b["w"] for b in lab) - min(b["w"] for b in lab) <= 2
               and max(col2) - min(col2) <= 2 and abs(bts[0]["w"] - (g["acts"]["w"] - 6) / 2) <= 2 and not g["quebra"],
               f"{tag}: embaixo do nome, dois por linha, da mesma largura ({tops}, {[round(b['w']) for b in bts]})")
     else:
-        check(g["acts"]["y"] >= g["txt"]["b"] - 1, f"{tag}: os botões embaixo do nome, como era ({g['acts']['y']:.0f}/{g['txt']['b']:.0f})")
+        # 1.215.0 (o dono: "padronizar os botões dentro do card de anexos"): também no celular, dois por linha, da mesma largura
+        par = bts if len(bts) % 2 == 0 else bts[:-1]
+        check(g["acts"]["y"] >= g["txt"]["b"] - 1 and len(tops) == (len(bts) + 1) // 2 and max(b["w"] for b in par) - min(b["w"] for b in par) <= 2
+              and all(b["h"] >= 38 for b in bts), f"{tag}: os botões embaixo do nome, dois por linha, da mesma largura ({tops}, {[round(b['w']) for b in bts]})")
     if confirma:
         check(g["txt"]["h"] <= (28 if L >= 480 else 50), f"{tag}: «Apagar …? Não volta.» numa linha de texto, não uma palavra embaixo da outra ({g['txt']['h']:.0f})")
     await a.locator(".sheet .anexos").screenshot(path=f"{SP}/shots/{nome_print}")

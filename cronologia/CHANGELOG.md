@@ -1,5 +1,16 @@
 # Mudanças
 
+## 1.215.0
+
+- **Anexos**: no celular, os botões de cada anexo ficam em duas colunas da mesma largura, como no InventarIA, e o **Apagar** tem o nome, como os outros.
+- **Cartões fechados**: todos com a mesma altura, com o título no meio. Antes, uns eram mais baixos que outros.
+- **Calendário**: o **Hoje** subiu para a linha do mês, ao lado do < e do >. No celular, as abas **Mês**, **Semana**, **3 dias**, **Dia** e **Lista** mostram o ícone em cima do nome.
+- **Novo evento**: o **Até** fica embaixo do **Horário**.
+- **Novo remédio**: os horários e o **+ Horário** ficam na mesma grade de duas colunas das frequências, da mesma largura.
+- **Ninguém em casa**: a opção **De férias** passou a se chamar **Ninguém em casa**. Dentro dela, com as datas, fica a chave **De férias**: ligada, o Agora mostra «De férias».
+- **Novo voo**: a **Observação** é uma caixa de texto que dá para aumentar.
+- **Botões de escolha no celular**: quando quatro ou mais opções não cabem numa linha, elas vão para duas colunas, com o ícone e a letra de sempre. Antes, a letra ficava pequena e o ícone sumia (como nos períodos dos **Gráficos**).
+
 ## 1.214.0
 
 - **Cômodos com cor**: cada cômodo aparece na cor que ele tem no InventarIA. A cor vem pelo ResolvIA, então ele precisa estar atualizado.

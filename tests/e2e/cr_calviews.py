@@ -34,11 +34,16 @@ async def main():
         title = lambda: a.locator(".cal-mes").first.inner_text()  # 1.161.0: the month below the title Calendário
         mode = lambda m: a.locator(".seg.compact button", has_text=re.compile(r"^\s*" + m + r"\s*$"))
         nav = lambda which: a.locator(f".cal-nav .icon-btn[aria-label='{which}']")
-        hoje = a.locator(".cal-tools .pick", has_text="Hoje")
+        hoje = a.locator(".cal-nav .hoje-btn", has_text="Hoje")  # 1.215.0: na linha do mês, ao lado do < >
         await a.locator(".tab", has_text="Calendário").click(); await A.wait_for_timeout(500)
 
         # Mês: the grid from Monday (the default, the same as the placar), a tap on a day lists it, the arrows change the month, Hoje comes back
         await mode("Mês").click(); await A.wait_for_timeout(700)
+        # 1.215.0 (o dono: "Faltou ícone nos botões e o hoje pode ficar na linha de cima do mês ao lado dos botões de <>")
+        abas = await a.locator(".cal-tools .cal-modo > button").evaluate_all("""(bs) => bs.map((b) => { const i = b.querySelector('svg'), r = i && i.getBoundingClientRect();
+            return [!!(r && r.width > 0), getComputedStyle(b).fontSize, b.scrollWidth <= b.clientWidth + 1]; })""")
+        check(len(abas) == 5 and all(x[0] and x[2] for x in abas), f"1.215.0: at 390 px the five tabs with the icon, nothing cut ({abas})")
+        check(await a.locator(".cal-top .cal-nav .hoje-btn").count() == 1 and await a.locator(".cal-tools .pick").count() == 0, "1.215.0: Hoje on the month's line, next to < >")
         check((await a.locator("h1.page-title").first.inner_text()).strip() == "Calendário" and await a.locator("h1.page-title svg").count() >= 1, "1.161.0: the title Calendário, with its icon, like the other screens")
         check(await title() == month_title(today), f"Mês: the month's name ({await title()})")
         check([t.strip() for t in await a.locator(".month .wd span").all_inner_texts()] == ["S", "T", "Q", "Q", "S", "S", "D"], "the week starts on Monday (default, like the placar)")

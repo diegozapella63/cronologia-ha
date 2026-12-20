@@ -117,6 +117,12 @@ async def main():
                     await fits(pg, a, f"{k} Novo › {m}")
                 await sheet.locator(".model", has_text="Remédio").click(); await pg.wait_for_timeout(300)
                 await sheet.locator(".pick", has_text="2x").click(); await pg.wait_for_timeout(200)
+                # 1.215.0 (o dono: "Mais horário fora do padrão, os botoes devem ter harmonia"): os horários e o + Horário na
+                # grade de 2 colunas das frequências, da mesma largura e altura
+                # (em 320 px, os botões de dose ficam um embaixo do outro: lá, só os horários entre si)
+                caixas = await sheet.locator(".times > .time-pill, .times > .pick" + (", .pick:has-text('2x')" if w > 320 else "")).evaluate_all(
+                    "(es) => es.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })")
+                check(max(c[0] for c in caixas) - min(c[0] for c in caixas) <= 1 and all(c[1] >= 50 for c in caixas), f"{k}: Remédio: the times in the grid of the frequencies ({caixas})")
                 await pick_time(sheet.locator(".time-pill .pickf").nth(1), "21:30")
                 check([await value(f) for f in await sheet.locator(".time-pill .pickf").all()][1] == "21:30", f"{k}: Remédio: a time of the list")
                 await sheet.locator(".time-pill").first.scroll_into_view_if_needed()

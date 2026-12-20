@@ -1227,7 +1227,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       <div class="aw-top">
         <span class="aw-ic" aria-hidden="true">${icon("plane")}</span>
         <span class="aw-tx">
-          <span class="aw-over">${on ? "De férias" : "Férias marcadas"}</span>
+          <span class="aw-over">${a.ferias ? (on ? "De férias" : "Férias marcadas") : on ? "Ninguém em casa" : "Ninguém em casa a partir de"}</span>
           <b class="aw-title">${on ? `até ${label(to)}` : `a partir de ${label(from)}`}</b>
           <small>${sub}</small>
         </span>
@@ -1237,7 +1237,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
         <span class="aw-chip">${icon("circle-pause")}Rotinas, tarefas e manutenção pausadas</span>
       </div>
       ${this._renderVoosBanner()}
-      <button class="text-btn aw-end" @click=${() => this._saveAppPrefs({ away: null })}>${icon("x")}${on ? "Encerrar férias" : "Cancelar férias"}</button>
+      <button class="text-btn aw-end" @click=${() => this._saveAppPrefs({ away: null })}>${icon("x")}${a.ferias ? (on ? "Encerrar férias" : "Cancelar férias") : on ? "Encerrar" : "Cancelar"}</button>
     </div>`;
   }
 
@@ -3329,7 +3329,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     const rest = list.filter((e) => !isEvent(e)).sort(order);
     const todo = rest.filter((e) => !this._rowDone(e));
     rest.splice(0, rest.length, ...this._byPeriod(todo, day), ...rest.filter((e) => this._rowDone(e)));
-    const away = this._awayDay(day) ? html`<div class="away-day">${icon("plane")}<span>Férias: rotinas, tarefas e manutenção pausadas</span></div>` : nothing;
+    const away = this._awayDay(day) ? html`<div class="away-day">${icon("plane")}<span>${(this._away() || {}).ferias ? "Férias" : "Ninguém em casa"}: rotinas, tarefas e manutenção pausadas</span></div>` : nothing;
     const parte = (l) => {
       const rows = l.map((e) => this._renderRow(e, day));
       return grupos ? html`<div class="dia-grupo">${rows}</div>` : rows;
@@ -3685,7 +3685,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     const off = (flag) => this._app(flag, false) !== true;
     const shown = this._nowShown || {};
     const meta = {
-      away: ["plane", "Férias", () => (this._renderAwayBanner() === nothing ? "Só com férias marcadas" : "")],
+      away: ["plane", "Ninguém em casa", () => (this._renderAwayBanner() === nothing ? "Só com dias marcados" : "")],
       search: ["search", "Busca", () => ""],
       meds: ["pill", "Remédios de hoje", () => (this._renderMedsPanel() === nothing ? "Sem nada agora" : "")],
       bills: ["receipt", "Contas do GerencIA", () => (off("gerencia_on") ? "Integração desligada" : this._renderBillsPanel() === nothing ? "Sem nada agora" : "")],
@@ -3874,6 +3874,11 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
           <h2 class="cal-mes">${title}</h2>
         </div>
         <div class="cal-nav">
+          ${/* 1.215.0 (o dono, com o print do Calendário: "o hoje pode ficar na linha de cima do mês ao lado dos botões de <>") */ ""}
+          <button class="pick hoje-btn ${isToday ? "on" : ""}" @click=${() => {
+            this._cursor = startOfDay(new Date());
+            this._scrollWeek = true;
+          }}>${icon("sun")}<span>Hoje</span></button>
           <button class="icon-btn" aria-label="Anterior" @click=${() => {
             prev();
             this._scrollWeek = true;
@@ -3888,10 +3893,6 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
         <div class="seg compact cal-modo" role="tablist" aria-label="Modo">
           ${modes.map(([k, label, ic]) => html`<button class=${mode === k ? "on" : ""} role="tab" aria-selected=${mode === k ? "true" : "false"} @click=${() => this._setMode(k)}>${icon(ic)}<span>${label}</span></button>`)}
         </div>
-        <button class="pick ${isToday ? "on" : ""}" @click=${() => {
-          this._cursor = startOfDay(new Date());
-          this._scrollWeek = true;
-        }}>${icon("sun")}<span>Hoje</span></button>
       </div>
       ${body}
     </section>`;
@@ -4429,10 +4430,12 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     const today = ymd(new Date(this._now));
     const set = (from, to) => this._saveAppPrefs({ away: { from, to: to < from ? from : to } });
     return html`<div class="panel" id="ferias">
-      ${head === "tela" ? this._secHead("plane", "Dias fora") : head ? this._secHead("plane", "Férias") : nothing}
+      ${/* 1.215.0 (o dono: "Trocar de férias por ninguem em casa nas opções e dai sim dentro do ninguém em casa a opção de
+         férias"): a chave é o Ninguém em casa; dentro dela, com as datas, a de férias */ ""}
+      ${head === "tela" ? this._secHead("plane", "Dias fora") : head ? this._secHead("plane", "Ninguém em casa") : nothing}
       <div class="row switch-row">
-        <div class="grow"><div class="label">De férias</div><div class="hint">Pausa as rotinas, as tarefas e as manutenções nos dias fora.</div></div>
-        <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!a} @change=${(e) => this._saveAppPrefs({ away: e.target.checked ? { from: today, to: ymd(addDays(fromYmd(today), 4)) } : null })} aria-label="De férias" /><span class="track"></span></label>
+        <div class="grow"><div class="label">Ninguém em casa</div><div class="hint">Pausa as rotinas, as tarefas e as manutenções nesses dias.</div></div>
+        <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!a} @change=${(e) => this._saveAppPrefs({ away: e.target.checked ? { from: today, to: ymd(addDays(fromYmd(today), 4)) } : null })} aria-label="Ninguém em casa" /><span class="track"></span></label>
       </div>
       ${a
         ? html`<div class="sub-op"><div class="sub-box"><div class="away-dates">
@@ -4440,6 +4443,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
             ${datePickField("Até", a.to, (v) => v && set(a.from, v), { min: a.from, weekStart: this._app("week_start", 1), bid: "away-to" })}
           </div>
           <span class="field-hint away-cal">${icon("calendar-x")}<span>As rotinas e as manutenções voltam em ${dateShort(addDays(fromYmd(a.to), 1), new Date(this._now))}. O Google Agenda também não avisa nesses dias.</span></span>
+          <div class="row switch-row away-ferias">
+            <div class="grow"><div class="label">De férias</div><div class="hint">No Agora, aparece «De férias» no lugar de «Ninguém em casa».</div></div>
+            <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!a.ferias} @change=${(e) => this._saveAppPrefs({ away: { ...a, ferias: e.target.checked || undefined } })} aria-label="De férias" /><span class="track"></span></label>
+          </div>
           ${this._renderVoosBox(a.from)}
         </div></div>`
         : this._voos && this._voos.voos && this._voos.voos.length
@@ -5103,12 +5110,6 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       <div class="field">
         <span class="flabel">Quando</span>
         <date-pick .value=${f.date} kind="futuro" .weekStart=${weekStart} .bid=${"cr-date"} .label=${"Data"} @pick=${(e) => e.detail.value && setDate(e.detail.value)}></date-pick>
-        ${f.allDay
-          ? html`<div class="field dp-field dp-ate">
-              <span class="flabel">Até${f.endDate ? html` <span class="tl">· ${plural(dayDiff(fromYmd(f.endDate), fromYmd(f.date)) + 1, "dia", "dias")}</span>` : nothing}</span>
-              <date-pick .value=${f.endDate || ""} kind="nenhum" .none=${"Um dia"} .min=${f.date} .weekStart=${weekStart} .bid=${"cr-ate"} .label=${"Até"} @pick=${(e) => this._setForm({ endDate: e.detail.value > f.date ? e.detail.value : "" })}></date-pick>
-            </div>`
-          : nothing}
       </div>
       <div class="field ev-hours">
         <!-- 1.86.2: Quando is the day; Horário, the hours: the parts of the day and the lengths first, then from and until -->
@@ -5132,6 +5133,13 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
               </div>
               ${overnight ? html`<div class="field-hint">${icon("info")}<span>Termina no dia seguinte.</span></div>` : nothing}`}
       </div>
+      ${/* 1.215.0 (o dono, com o print do Novo evento: "Até deve ficar abaixo do horário"): Quando › Horário › Até › Repetir */ ""}
+      ${f.allDay
+        ? html`<div class="field dp-field dp-ate">
+              <span class="flabel">Até${f.endDate ? html` <span class="tl">· ${plural(dayDiff(fromYmd(f.endDate), fromYmd(f.date)) + 1, "dia", "dias")}</span>` : nothing}</span>
+              <date-pick .value=${f.endDate || ""} kind="nenhum" .none=${"Um dia"} .min=${f.date} .weekStart=${weekStart} .bid=${"cr-ate"} .label=${"Até"} @pick=${(e) => this._setForm({ endDate: e.detail.value > f.date ? e.detail.value : "" })}></date-pick>
+            </div>`
+          : nothing}
       <div class="field">
         <span class="flabel">Repetir<span class="fl-val">· ${(REPEATS.find((r) => r.id === f.repeat) || REPEATS[0]).short}</span></span>
         <div class="seg rep-seg" role="radiogroup" aria-label="Repetir">${REPEATS.map(

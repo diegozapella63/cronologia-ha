@@ -77,6 +77,10 @@ async def main():
         check("Até" in await sheet.inner_text() and await sheet.locator("#cr-ate").count() == 1 and (await sheet.locator(".dp-ate .pick.on").inner_text()).strip() == "Um dia" and await field_of(sheet, "Começa").count() == 0, "Dia todo: no hours, until (Um dia)")
         await pick_date(sheet.locator("#cr-ate"), D(12))
         check("3 dias" in await sheet.inner_text(), "until 2 days later: 3 dias")
+        # 1.215.0 (o dono: "Até deve ficar abaixo do horário"): Quando › Horário › Até › Repetir
+        ordem = await sheet.evaluate("""(s) => { const els = [...s.querySelectorAll('.field')]; const i = (sel) => els.findIndex((e) => e.matches(sel));
+            return [i('.ev-hours'), i('.dp-ate'), els.findIndex((e) => e.querySelector('.rep-seg'))]; }""")
+        check(ordem[0] >= 0 and ordem[0] < ordem[1] < ordem[2], f"1.215.0: Horário, then Até, then Repetir ({ordem})")
         await sheet.locator(".dp-ate").scroll_into_view_if_needed(); await A.wait_for_timeout(300)
         await A.screenshot(path=f"{SP}/shots/crnf-diatodo.png")
         await sheet.locator(".btn.primary", has_text="Adicionar").click()

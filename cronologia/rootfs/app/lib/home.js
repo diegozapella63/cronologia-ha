@@ -1011,7 +1011,7 @@ export class Home {
   /** Points for something that is not in the calendar ("lavou o carro"). */
   extraPoints(who, points, title) {
     // Modo férias: no points by hand either (the buttons are off there)
-    if (awayOn(this.store.data.app.away, ymdOf(new Date()))) throw coded("away", "De férias: os pontos estão pausados");
+    if (awayOn(this.store.data.app.away, ymdOf(new Date()))) throw coded("away", `${this.store.data.app.away.ferias ? "De férias" : "Ninguém em casa"}: os pontos estão pausados`);
     // 1.166.0 (o dono, nos Pontos avulsos: "opção de Todos aqui para todos ganharem pontos"): Todos dá os pontos
     // inteiros a cada pessoa do placar (a primeira na chave, as outras em "chave|+N", como o darPontos e o demerit)
     const quem = this.quemGanha(who);
@@ -1029,7 +1029,7 @@ export class Home {
   demerit(id, who) {
     const d = (this.store.data.app.demerits || []).find((x) => x.id === id);
     if (!d) throw coded("not_found", "Esse demérito não existe mais");
-    if (awayOn(this.store.data.app.away, ymdOf(new Date()))) throw coded("away", "De férias: os deméritos estão pausados");
+    if (awayOn(this.store.data.app.away, ymdOf(new Date()))) throw coded("away", `${this.store.data.app.away.ferias ? "De férias" : "Ninguém em casa"}: os deméritos estão pausados`);
     // 1.159.0 (o dono: "coloca a opção todos, que indica que os 2 passaram pelo demérito"): Todos desconta de cada pessoa
     // do placar, os pontos inteiros cada (a primeira na chave, as outras em "chave|+N", como o darPontos; o
     // removePoints da chave tira todas, e o Desfazer volta tudo)
