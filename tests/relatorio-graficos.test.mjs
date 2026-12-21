@@ -367,6 +367,10 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rRel.html, /btn primary rep-pdf"/);
   // o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria que ficou top"
   assert.match(rRel.html, /<div class="panel rep-tools">/, "num cartão");
+  // 1.216.0: o Período em botões (sem a caixa de seleção), um por período, o escolhido marcado
+  assert.doesNotMatch(rRel.html, /<select[^>]*aria-label="Período"/);
+  assert.match(rRel.html, /class="field per-field" role="group" aria-label="Período"/);
+  assert.equal((rRel.html.match(/per-field[\s\S]*?<\/div>/)[0].match(/class="pick/g) || []).length, 6);
   // 1.194.0: o Relatório com os mesmos gráficos dos Gráficos, e sem o Por calendário
   const idsRel = [...rRel.html.matchAll(/id="(cr-[a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(idsRel, ["cr-resumo", "cr-quem", "cr-doses", "cr-mensal", "cr-pontos", "cr-atrasadas", "cr-eventos", "cr-rotinas", "cr-remedios"]);

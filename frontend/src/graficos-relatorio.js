@@ -475,8 +475,16 @@ export const graficosRelatorioStyles = css`
   }
   .rep-tools .select.so,
   .rep-tools .rep-pdf,
+  .rep-tools > .per-field,
   .rep-tools > .quem-field {
     grid-column: 1 / -1;
+  }
+  /* 1.216.0: o Período em botões, a 18 px do De quem é e do Baixar PDF (os 10 do cartão e mais 8) */
+  .rep-tools > .per-field {
+    margin: 0 0 8px;
+  }
+  .rep-tools > .per-field + .quem-field {
+    margin-top: 0;
   }
   /* 1.212.0: o De quem é a 18 px do Período e do Baixar PDF (os 10 do cartão e mais 8); no computador, o último do cartão */
   .rep-tools > .quem-field {
@@ -507,11 +515,9 @@ export const graficosRelatorioStyles = css`
     .rep-tools > .select.so {
       grid-column: span 8;
     }
+    /* 1.216.0: o Período e o De quem é na largura toda, cada um numa linha; o Baixar PDF no fim, à direita, a 18 px */
     .rep-tools > .rep-pdf {
-      grid-area: 1 / 9 / 2 / 13;
-    }
-    .rep-tools > .quem-field {
-      margin-bottom: 0;
+      grid-column: 9 / 13;
     }
   }
   /* o cabeçalho dos apps: a faixa na cor do app, o ícone, Cronolog**IA** · o que é, o título, o período, a contagem e quando */
@@ -1104,9 +1110,14 @@ export function renderCronologiaRelatorio(host, icon) {
   return html`<section class="page relatorio-tela" aria-busy=${st && busy ? "true" : "false"}>
     ${host._renderHead("Relatório", null, nothing, !host._desk)}
     <div class="panel rep-tools">
-      <select class="select so" aria-label="Período" @change=${(e) => upd({ periodo: e.target.value })}>
-        ${REL_PERIODOS.map(([k, lbl]) => html`<option value=${k} ?selected=${f.periodo === k}>${lbl}</option>`)}
-      </select>
+      ${/* 1.216.0 (o dono, na lista das sobras: "pode ajustar"; a regra das Escolhas em botões): o Período em botões, como o
+        De quem é logo embaixo, no lugar da caixa de seleção */ ""}
+      <div class="field per-field" role="group" aria-label="Período">
+        <span class="flabel">${icon("calendar-range", "lbl-ic")}Período</span>
+        <div class="chip-row">
+          ${REL_PERIODOS.map(([k, lbl]) => html`<button type="button" class="pick ${f.periodo === k ? "on" : ""}" aria-pressed=${f.periodo === k ? "true" : "false"} @click=${() => upd({ periodo: k })}>${icon("calendar-range")}<span>${lbl}</span></button>`)}
+        </div>
+      </div>
       ${cals.length > 1 ? deQuemField(host, icon, cals, f.cal, (c) => upd({ cal: c })) : nothing}
       <a class="btn primary rep-pdf" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>
     </div>

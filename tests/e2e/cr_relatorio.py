@@ -62,7 +62,7 @@ QUEM = """(onde) => { const el = document.querySelector('cronologia-app'), r = e
   if (!f) return null;
   const fl = f.querySelector('.flabel'), row = f.querySelector('.chip-row');
   const caixa = f.closest('.panel, .rep-tools'), c = caixa.getBoundingClientRect(), kids = [...f.parentElement.children].map((e) => e.getBoundingClientRect());
-  const per = f.parentElement.querySelector('.select, .agrupar-seg'), pdf = f.parentElement.querySelector('.rep-pdf'), fb = f.getBoundingClientRect();
+  const per = f.parentElement.querySelector('.select, .agrupar-seg, .per-field'), pdf = f.parentElement.querySelector('.rep-pdf'), fb = f.getBoundingClientRect();
   return {respiro: [Math.round(Math.min(...kids.map((k) => k.top)) - c.top), Math.round(c.bottom - Math.max(...kids.map((k) => k.bottom)))],
     vaos: [per ? Math.round(fb.top - per.getBoundingClientRect().bottom) : 0, pdf && pdf.getBoundingClientRect().top > fb.bottom ? Math.round(pdf.getBoundingClientRect().top - fb.bottom) : 18], titulo: fl.textContent.trim(), icone: !!fl.querySelector('svg'), vao: Math.round(row.getBoundingClientRect().top - fl.getBoundingClientRect().bottom),
     caixa: !!r.querySelector(onde + ' select[aria-label="Calendário"]'),
@@ -75,6 +75,8 @@ MEDIR = """() => { const r = document.querySelector('cronologia-app').shadowRoot
   const cards = [...r.querySelectorAll('.rep-grade > .panel')].map(box);
   return {cab: !!q('.rep-cab'), titulo: (q('.rep-tit') || {}).textContent, app: (q('.rep-app') || {}).textContent,
           faixa: q('.rep-cab') ? getComputedStyle(q('.rep-cab')).borderLeftWidth : null,
+          alturas: [...r.querySelectorAll('.rep-tools .per-field .pick, .rep-tools .rep-pdf')].map((e) => Math.round(e.getBoundingClientRect().height)),
+          periodo: !!q('.rep-tools select'), pers: [...r.querySelectorAll('.rep-tools .per-field .pick')].map((e) => [e.textContent.trim(), e.classList.contains('on')]),
           resumo: !!q('#cr-resumo .g-kpis'), sw: r.querySelectorAll('.rep-tools .rep-sw').length, tools, cards, cartao: box(q('.rep-tools')),
           colunas: new Set(cards.map((c) => c.x)).size, mosaico: !!q('.rep-grade.mosaico'),
           dobrar: r.querySelectorAll('.dobrar-tudo').length, opcoes: !!q('#cr-opcoes'), marca: !!q('.rep-marca'),
@@ -126,15 +128,17 @@ async def main():
                   f"{w} px: os cartões do Relatório não fecham, sem a seta ({nf}, fechou={fechou})")
             # 1.180.0 (o dono: "pode tirar fora essas opções"): sem as chaves Compromissos, Rotinas, Remédios e Pontos
             check(m["sw"] == 0 and not m["opcoes"] and m["dobrar"] == 0, f"{w} px: sem as chaves, sem o cartão de opções e sem o Abrir tudo ({m['sw']}, {m['opcoes']}, {m['dobrar']})")
-            alt = {t["h"] for t in m["tools"]}
-            check(max(alt) - min(alt) <= 2, f"{w} px: as caixas e o Baixar PDF da mesma altura ({alt})")
+            alt = set(m["alturas"])
+            check(max(alt) - min(alt) <= 2, f"{w} px: os botões do Período e o Baixar PDF da mesma altura ({alt})")
+            # 1.216.0 (o dono, na lista das sobras: "pode ajustar"): o Período em botões, sem a caixa de seleção; Este mês marcado
+            check(not m["periodo"] and [p[0] for p in m["pers"]] == ["Esta semana", "Este mês", "Mês passado", "Últimos 30 dias", "Últimos 3 meses", "Último ano"]
+                  and [p[0] for p in m["pers"] if p[1]] == ["Este mês"], f"{w} px: o Período em botões, um marcado ({m['periodo']}, {m['pers']})")
             if w >= 1000:
-                # o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria": num
-                # cartão, na largura toda dele, as caixas e o Baixar PDF numa linha
-                tops = sorted({round(t["y"]) for t in m["tools"]})
-                linhas = [[t for t in m["tools"] if abs(t["y"] - y) <= 2] for y in tops]
-                cheias = all(abs(sum(t["w"] for t in ln) + 10 * (len(ln) - 1) - m["cartao"]["w"] + 30) <= 3 for ln in linhas)
-                check(len(linhas) == 1 and cheias, f"{w} px: uma linha, na largura toda do cartão ({[[t['w'] for t in ln] for ln in linhas]}, {m['cartao']})")
+                # 1.216.0: o Período em botões numa linha só, na largura toda do cartão; o Baixar PDF no fim, à direita
+                pl = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('.rep-tools').getBoundingClientRect();
+                  const ks = [...r.querySelectorAll('.rep-tools .per-field .pick')].map((k) => k.getBoundingClientRect()), p = r.querySelector('.rep-pdf').getBoundingClientRect();
+                  return {linhas: new Set(ks.map((k) => Math.round(k.top))).size, dir: Math.round(c.right - ks[ks.length - 1].right), pdf: Math.round(c.right - p.right), esq: Math.round(ks[0].left - c.left)}; }""")
+                check(pl["linhas"] == 1 and pl["dir"] == pl["esq"] and pl["pdf"] == pl["esq"], f"{w} px: o Período numa linha, na largura do cartão; o Baixar PDF à direita ({pl})")
                 check(m["colunas"] == 2 and m["mosaico"], f"{w} px: os cartões em duas colunas, em mosaico ({m['colunas']}, {m['mosaico']})")
             else:
                 check(m["colunas"] <= 1, f"{w} px: uma coluna no celular ({m['colunas']})")
@@ -161,7 +165,7 @@ async def main():
             check("cal=calendar.pessoal" in href, f"{w} px › Relatório: escolhido o Davi, o filtro é o calendário dele, também no PDF ({href})")
             await a.locator(".rep-tools .quem-field button", has_text="Todos").click(); await pg.wait_for_timeout(400)
             # os gráficos no Relatório, nos últimos 30 dias (o Este mês, no dia 1, ainda não tem dia fechado): 29 dias fechados
-            await a.locator(".rep-tools select[aria-label='Período']").select_option("30d")
+            await a.locator(".rep-tools .per-field button", has_text="Últimos 30 dias").click()
             await pg.wait_for_function("() => document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#cr-doses .g-dosecal i:not(.fora)').length === 29", timeout=15000)
             gr = await pg.evaluate(GRAF, "cr")
             check(gr["ids"][:5] == ["cr-resumo", "cr-quem", "cr-doses", "cr-mensal", "cr-atrasadas"] and not gr["contas"], f"{w} px › Relatório: quem faz o quê, as doses, o mês e as atrasadas por cômodo, sem os que só contavam ({gr['ids']})")

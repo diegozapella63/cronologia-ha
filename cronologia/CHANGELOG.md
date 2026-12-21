@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.216.0
+
+- **Relatório**: o **Período** em botões, como o **De quem é** logo embaixo, no lugar da caixa de seleção. No computador, o **Baixar PDF** fica ao lado, na altura dos botões.
+
 ## 1.215.0
 
 - **Anexos**: no celular, os botões de cada anexo ficam em duas colunas da mesma largura, como no InventarIA, e o **Apagar** tem o nome, como os outros.

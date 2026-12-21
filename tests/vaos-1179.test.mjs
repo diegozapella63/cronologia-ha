@@ -52,7 +52,7 @@ describe("1.179.0: os vãos", () => {
     const g = ler("graficos-relatorio.js");
     assert.match(g, /\.panel\.rep-tools \{ padding: 14px; margin: 0 0 18px; gap: 10px; \}/);
     assert.match(g, /\.rep-tools \{ grid-template-columns: repeat\(12, minmax\(0, 1fr\)\); \}/);
-    assert.match(g, /\.rep-tools > \.rep-pdf \{ grid-area: 1 \/ 9 \/ 2 \/ 13; \}/);
+    assert.match(g, /\.rep-tools > \.rep-pdf \{ grid-column: 9 \/ 13; \}/, "1.216.0: o Baixar PDF no fim, à direita");
     assert.doesNotMatch(g, /rep-sw|\.sw3|rep-pdf\.par/, "1.180.0: sem as chaves");
     assert.doesNotMatch(g, /minmax\(200px, 280px\)/, "sem o limite de 280 px");
   });

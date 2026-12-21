@@ -15214,8 +15214,16 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .rep-tools .select.so,
   .rep-tools .rep-pdf,
+  .rep-tools > .per-field,
   .rep-tools > .quem-field {
     grid-column: 1 / -1;
+  }
+  /* 1.216.0: o Período em botões, a 18 px do De quem é e do Baixar PDF (os 10 do cartão e mais 8) */
+  .rep-tools > .per-field {
+    margin: 0 0 8px;
+  }
+  .rep-tools > .per-field + .quem-field {
+    margin-top: 0;
   }
   /* 1.212.0: o De quem é a 18 px do Período e do Baixar PDF (os 10 do cartão e mais 8); no computador, o último do cartão */
   .rep-tools > .quem-field {
@@ -15246,11 +15254,9 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     .rep-tools > .select.so {
       grid-column: span 8;
     }
+    /* 1.216.0: o Período e o De quem é na largura toda, cada um numa linha; o Baixar PDF no fim, à direita, a 18 px */
     .rep-tools > .rep-pdf {
-      grid-area: 1 / 9 / 2 / 13;
-    }
-    .rep-tools > .quem-field {
-      margin-bottom: 0;
+      grid-column: 9 / 13;
     }
   }
   /* o cabeçalho dos apps: a faixa na cor do app, o ícone, Cronolog**IA** · o que é, o título, o período, a contagem e quando */
@@ -15558,9 +15564,13 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     `}return l`<section class="page relatorio-tela" aria-busy=${o&&s?"true":"false"}>
     ${i._renderHead("Relat\xF3rio",null,u,!i._desk)}
     <div class="panel rep-tools">
-      <select class="select so" aria-label="Período" @change=${g=>n({periodo:g.target.value})}>
-        ${lu.map(([g,v])=>l`<option value=${g} ?selected=${t.periodo===g}>${v}</option>`)}
-      </select>
+      ${""}
+      <div class="field per-field" role="group" aria-label="Período">
+        <span class="flabel">${e("calendar-range","lbl-ic")}Período</span>
+        <div class="chip-row">
+          ${lu.map(([g,v])=>l`<button type="button" class="pick ${t.periodo===g?"on":""}" aria-pressed=${t.periodo===g?"true":"false"} @click=${()=>n({periodo:g})}>${e("calendar-range")}<span>${v}</span></button>`)}
+        </div>
+      </div>
       ${a.length>1?Rc(i,e,a,t.cal,g=>n({cal:g})):u}
       <a class="btn primary rep-pdf" href=${m} download=${`cronologia-relatorio-${o&&o.periodo&&o.periodo.startYmd||"periodo"}.pdf`}>${e("download")}Baixar PDF</a>
     </div>
