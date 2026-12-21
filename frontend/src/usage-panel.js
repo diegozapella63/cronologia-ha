@@ -64,6 +64,11 @@ const PROVIDERS = [
 ];
 // the fold of the notes: open or closed, only the session remembers (a variable here, like the S.usoOndeAberto of the CorrerIA)
 let whereOpen = false;
+// o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2 colunas para
+// melhor organização, vale para todos os apps": no computador, os Últimos pedidos ficam na coluna da direita, abertos de
+// início; depois, como a pessoa deixou (só a sessão lembra)
+let lastOpen = null;
+const DESK = "(min-width: 1000px)";
 function provider(ids, names = {}) {
   const j = ids.filter((id) => !CENTRAL[id]).map((id) => `${id} ${names[id] || ""}`).join(" ").toLowerCase();
   const found = PROVIDERS.filter(([re]) => re.test(j)).map(([, note]) => html`<p class="uso-note">${note()}</p>`);
@@ -105,6 +110,7 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {}, k
   const last = u.ultimas || [];
   return html`<div class="panel uso-panel" id="uso-ia">
     ${head}
+    <div class="uso-cols"><div class="uso-hist">
     <div class="uso-tiles">${tile("Hoje", u.hoje)}${tile("7 dias", u.semana)}${tile("Este mês", u.mes)}</div>
     <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">
       ${days.map((d) => {
@@ -121,7 +127,8 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {}, k
           <div class="uso-tiles">${costTile("Hoje", u.hoje.custo_usd)}${costTile("7 dias", u.semana && u.semana.custo_usd)}${costTile("Este mês", u.mes.custo_usd)}</div>`
       : nothing}
     ${provider(ids, names)}
-    <details class="uso-ult">
+    </div><div class="uso-cons">
+    <details class="uso-ult" ?open=${lastOpen ?? (typeof matchMedia === "function" && matchMedia(DESK).matches)} @toggle=${(e) => (lastOpen = e.target.open)}>
       <summary>${chevron}<svg class="ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Últimos pedidos${last.length ? ` (${last.length})` : ""}</summary>
       <ul>
         ${last.length
@@ -132,6 +139,7 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {}, k
           : html`<li>Nenhum pedido.</li>`}
       </ul>
     </details>
+    </div></div>
   </div>`;
 }
 
@@ -173,7 +181,17 @@ export const usageStyles = `
   /* the fold of the notes right above the Últimos pedidos: one under the other, like a list */
   .uso-onde { padding-bottom: 0; }
   .uso-onde[open] { padding-bottom: 6px; }
-  .uso-onde + .uso-ult { margin-top: 0; }
+  .uso-hist:has(> .uso-onde) + .uso-cons > .uso-ult { margin-top: 0; }
+  /* the owner: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas": on the computer, the card
+     takes the whole width of the Configurações (.cfg-pares) and, inside, the history on the left and the Últimos pedidos on
+     the right, 18 px apart */
+  @media (min-width: 1000px) {
+    .cfg-pares .uso-panel { grid-column: 1 / -1; }
+    .uso-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+    .uso-hist, .uso-cons { min-width: 0; }
+    .uso-cons > .uso-ult, .uso-hist:has(> .uso-onde) + .uso-cons > .uso-ult { margin-top: 0; }
+    .uso-cons > .uso-ult > summary { padding-top: 0; }
+  }
   .uso-onde .uso-note:first-of-type { margin-top: 4px; }
   .uso-note + .uso-note { margin-top: 4px; }
   .uso-note a { color: var(--rv-accent-ink); }

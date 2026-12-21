@@ -82,13 +82,18 @@ async def run(app):
             onde_txt = await onde.inner_text()
             check(onde_txt.startswith("Onde ver o consumo e o saldo") and await onde.locator("a[href='https://aistudio.google.com/']").is_visible(), f"{name}: opened, the link of the provider ({onde_txt.strip()[:80]})")
             ult_d = panel.locator(".uso-ult:not(.uso-onde)")
-            await ult_d.locator("summary").click(); await pg.wait_for_timeout(200)
+            # o dono: "separando histórico e consultas em 2 colunas": no computador, os Últimos pedidos já abertos, à direita
+            lay = await panel.evaluate("""(p) => { const g = p.parentElement.closest('.cfg-pares') || p.parentElement, h = p.querySelector('.uso-hist').getBoundingClientRect(), u = p.querySelector('.uso-cons').getBoundingClientRect();
+  return [innerWidth >= 1000, Math.round(g.getBoundingClientRect().width - p.getBoundingClientRect().width), Math.round(u.left - h.right), Math.round(h.top - u.top), u.top > h.bottom - 1]; }""")
+            check((lay[1:4] == [0, 18, 0]) if lay[0] else lay[4], f"{name}: no computador, o Uso da IA na largura toda e o histórico e os Últimos pedidos lado a lado; no celular, um embaixo do outro ({lay})")
+            if not await ult_d.evaluate("(d) => d.open"):
+                await ult_d.locator("summary").click(); await pg.wait_for_timeout(200)
             check(await ult_d.locator("li").count() == 3 and "Google AI Task" in await ult_d.locator("li").first.inner_text(), f"{name}: last calls listed")
             kinds = (await ult_d.inner_text()).replace("\n", " ")
             # o dono: "tudo que chama a IA precisa ter um nome claro do que é": o nome de cada tipo é o do app (uso-nomes.js)
             check("Ler mensagem colada" in kinds and "Ler fotos e PDF" in kinds and "Mensagens" not in kinds, f"{name}: kinds of call with the names of the app")
             # like the CorrerIA: the last thing in the card, after the notes; the arrow (turned, open) and the clock before the name
-            ult = await panel.evaluate("(p) => { const d = p.lastElementChild, ic = [...d.querySelectorAll('summary > svg')], n = p.querySelector('.uso-note'); return [d.tagName, d.className, ic.length, !!n && !!(n.compareDocumentPosition(d) & 4), ic.length ? getComputedStyle(ic[0]).transform : ''] }")
+            ult = await panel.evaluate("(p) => { const d = p.querySelector('.uso-cons').lastElementChild, ic = [...d.querySelectorAll('summary > svg')], n = p.querySelector('.uso-note'); return [d.tagName, d.className, ic.length, !!n && !!(n.compareDocumentPosition(d) & 4), ic.length ? getComputedStyle(ic[0]).transform : ''] }")
             check(ult[:4] == ["DETAILS", "uso-ult", 2, True] and ", 1, -1," in ult[4], f"{name}: Últimos pedidos at the end of the card, the arrow turned when open ({ult})")
             note = await panel.inner_text()
             check("Google AI Studio" in note and "Cloud Console" not in note and f"sensor.{app}_ia_hoje" not in note, f"{name}: provider link (Gemini); the sensor is in Sensores, not here")

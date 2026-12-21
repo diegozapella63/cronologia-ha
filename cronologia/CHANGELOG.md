@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.217.0
+
+- **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.
+
 ## 1.216.0
 
 - **Relatório**: o **Período** em botões, como o **De quem é** logo embaixo, no lugar da caixa de seleção. No computador, o **Baixar PDF** fica ao lado, na altura dos botões.

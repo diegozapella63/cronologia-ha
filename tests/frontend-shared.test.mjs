@@ -156,10 +156,10 @@ describe("usage panel", () => {
 
   it("Últimos pedidos: the last thing in the card, after the notes; the arrow then the clock, like the CorrerIA", () => {
     const h = render(usagePanel({ u: U(), head: "", using: "ai_task.claude" })).html;
-    const det = h.indexOf('<details class="uso-ult">');
+    const det = h.search(/<details class="uso-ult"[\s>]/); // the owner: "separando histórico e consultas em 2 colunas": in the .uso-cons
     assert.ok(det > h.lastIndexOf('class="uso-note"') && h.lastIndexOf('class="uso-note"') > 0, "after the last note");
-    assert.match(h.slice(det), /^<details class="uso-ult">\s*<summary><svg class="ic-s"[^>]*><path d="m9 18 6-6-6-6" \/><\/svg><svg class="ic-s"[^>]*><circle cx="12" cy="12" r="9" \/><path d="M12 7v5l3 2" \/><\/svg>Últimos pedidos \(3\)<\/summary>/);
-    assert.match(h.slice(det), /<\/details>\s*<\/div>\s*$/, "nothing after it in the card");
+    assert.match(h.slice(det), /^<details class="uso-ult"[^>]*>\s*<summary><svg class="ic-s"[^>]*><path d="m9 18 6-6-6-6" \/><\/svg><svg class="ic-s"[^>]*><circle cx="12" cy="12" r="9" \/><path d="M12 7v5l3 2" \/><\/svg>Últimos pedidos \(3\)<\/summary>/);
+    assert.match(h.slice(det), /<\/details>\s*<\/div><\/div>\s*<\/div>\s*$/, "nothing after it in the card");
     assert.equal((h.slice(det).match(/<svg/g) || []).length, 2, "no arrow at the end");
     assert.match(render(usagePanel({ u: U({ ultimas: [] }), head: "" })).html, /<\/svg>Últimos pedidos<\/summary>/, "none: no count");
     assert.match(usageStyles, /\.uso-ult\[open\] summary > \.ic-s:first-child \{ transform: rotate\(90deg\); \}/, "the arrow turns when open");
