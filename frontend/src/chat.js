@@ -338,7 +338,7 @@ export const chatStyles = `
   }
   .chat-send { background: var(--rv-accent); color: var(--rv-on-accent, #fff); }
   .chat-send:disabled { opacity: 0.4; }
-  .chat-mic.on { background: var(--rv-late, #e5484d); color: #fff; }
+  .chat-mic.on { background: var(--rv-late, #e5484d); color: var(--rv-on-late, #fff); }
   .chat-qbtn.on, .chat-clip.on { background: var(--rv-accent-soft); color: var(--rv-accent-ink, var(--rv-accent)); }
   .chat-input textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chat-menu { display: grid; gap: 2px; margin-top: 8px; padding: 6px; border-radius: 16px; border: 1.5px solid var(--rv-line); }

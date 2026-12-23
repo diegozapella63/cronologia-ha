@@ -82,7 +82,7 @@ describe("cleanChat", () => {
 describe("chatInstructions", () => {
   const ins = chatInstructions({ messages: [{ role: "user", text: "O que tenho hoje?" }, { role: "ia", text: "Arrumar a cama." }, { role: "user", text: "E amanhã?" }], context: ctx() }, NOW);
   it("says who the AI is, the day and the screen", () => {
-    assert.match(ins, /Você é a IA da CronologIA/);
+    assert.match(ins, /Você é a IA do CronologIA/);
     // 1.101.0: some AIs answered without the accents: asked for them in words
     assert.match(ins, /com todos os acentos e o ç \(você, às, não, alimentação\)/);
     assert.match(ins, /Hoje é terça-feira, 3 de novembro de 2026, 08:30 \(2026-11-03\)\./);

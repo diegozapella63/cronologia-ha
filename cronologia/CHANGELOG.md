@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.218.1
+
+- **IA**: sem nenhuma IA no Home Assistant, o cartão manda aos passos logo abaixo. Antes, mandava para a própria tela.
+- **Apagar**: na pergunta antes de apagar, os dois botões têm a mesma largura.
+- **Tema escuro**: o número vermelho do **Agora** e o microfone ligado ficam mais fáceis de ler.
+- **CorrerIA**: quando a IA pede algo que o app não tem, o app responde o que vale, e ela tenta de novo. Antes, essa parte do pedido sumia sem aviso.
+- **Trazer eventos**: num celular estreito, os botões cabem na janela, todos da mesma altura.
+
 ## 1.218.0
 
 - **Dados**: se o arquivo dos dados estragar, um cartão no **Agora** diz de quando é a versão que voltou, com o **Ver versões**. Antes, o app voltava a uma versão antiga sem avisar. Se nenhuma abrir, nada é apagado, e o cartão leva ao **Ver backups**.

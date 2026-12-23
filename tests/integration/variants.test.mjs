@@ -124,7 +124,8 @@ describe("a Home Assistant without speech-to-text nor AI", () => {
   it("Ler com IA is not ready; /api/extract is 409 no_ai", async () => {
     const b = await c.call("cronologia/bootstrap");
     assert.equal(b.ai.ready, false);
-    assert.match(b.ai.reason, /Nenhuma IA/);
+    assert.equal(b.ai.sem_ia, true);
+    assert.equal(b.ai.reason, "Sem IA configurada.");
     const res = await fetch(`${stack.url}/api/extract`, { method: "POST", body: JSON.stringify({ text: "Dentista amanhã" }) });
     assert.equal(res.status, 409);
     assert.equal((await res.json()).code, "no_ai");

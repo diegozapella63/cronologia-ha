@@ -19,6 +19,16 @@ import { resultOf } from "./usage.js";
 
 export const ROTA = "/api/integracao/ferramentas";
 
+/**
+ * Um campo que a ferramenta não tem: a frase que diz à IA quais valem, e ela chama de novo (a mesma do InventarIA e do
+ * OdisseIA). Sem isto, o campo sumia e a IA dizia à pessoa que tinha gravado. campos: todos os da ferramenta, também os de
+ * uma opção desligada (a ferramenta diz qual opção); valem: os que ela tem agora. "" quando está tudo certo.
+ */
+export function argumentoDesconhecido(args, campos, valem = campos) {
+  const sobra = Object.keys(args).filter((k) => !campos.includes(k)).sort();
+  return sobra.length ? `Argumento desconhecido: ${sobra.join(", ")}. Valem: ${valem.join(", ") || "nenhum"}.` : "";
+}
+
 const pad = (n) => String(n).padStart(2, "0");
 /** "2026-11-08T09:41:00": the local time (the time of the house), as the other apps write it. */
 export const localIso = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;

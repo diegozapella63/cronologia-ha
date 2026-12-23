@@ -447,7 +447,8 @@ export class AI {
     try {
       text = await this.resolve(false, ents);
     } catch (err) {
-      return { ...out, reason: err.message };
+      // sem_ia: o cartão IA mostra os passos embaixo; as outras telas têm o Ver IA
+      return { ...out, ...(err.code === "no_ai" ? { sem_ia: true, reason: "Sem IA configurada." } : { reason: err.message }) };
     }
     out.ready = true;
     out.using = { id: text.id, name: text.name };

@@ -67,6 +67,11 @@ describe("the card IA", () => {
     r = t(app._renderAiPanel());
     assert.match(r, /Não configurada Nenhuma tarefa de IA\./);
     assert.doesNotMatch(r, /Para conversar/);
+    // 1.218.1: sem IA nenhuma, os passos estão embaixo; com o Claude ou o Gemini do CorrerIA, a lista
+    app._ai = { ready: false, sem_ia: true, reason: "Sem IA configurada.", entities: [] };
+    assert.match(t(app._renderAiPanel()), /Não configurada Nenhuma IA no Home Assistant\. Siga os passos abaixo\. .*Como configurar/);
+    app._ai.entities = [{ id: "correria.claude", name: "Claude (pelo CorrerIA)", available: true, images: true }];
+    assert.match(t(app._renderAiPanel()), /Não configurada Nenhuma IA no Home Assistant\. Escolha uma na lista abaixo\. .*Para conversar/);
   });
 });
 

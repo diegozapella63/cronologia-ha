@@ -4640,7 +4640,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     this.requestUpdate();
     try {
       this._voos = await this.api.voosRemover(id);
-      this._showToast("Voo removido.");
+      this._showToast("Voo apagado.");
     } catch (e) {
       this._showToast(e.message);
     } finally {
@@ -4687,7 +4687,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
                 </div>
                 <div class="voo-acts">
                   ${st.tem_chave ? html`<button type="button" class="icon-btn" title="Atualizar voo" aria-label="Atualizar voo ${v.codigo}" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos(v.id)}>${icon("rotate-ccw")}</button>` : nothing}
-                  <button type="button" class="icon-btn danger" title="Remover voo" aria-label="Remover voo ${v.codigo}" ?disabled=${!!this._voosBusy} @click=${() => this._removerVoo(v.id)}>${icon("trash")}</button>
+                  <button type="button" class="icon-btn danger" title="Apagar voo" aria-label="Apagar voo ${v.codigo}" ?disabled=${!!this._voosBusy} @click=${() => this._removerVoo(v.id)}>${icon("trash")}</button>
                 </div>
               </div>`;
             })}
@@ -4869,7 +4869,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       if (ai.photos) detail += ` Para fotos, ${ai.photos.name}.`;
       if (ai.search) detail += ` Para pesquisar, ${ai.search.name}.`;
     }
-    if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
+    if (ai.sem_ia) detail = `Nenhuma IA no Home Assistant. ${ents.length ? "Escolha uma na lista abaixo." : "Siga os passos abaixo."}`;
+    else if (ai.reason) detail = `${detail} ${ai.reason}`.trim();
     return html`<div class="panel" id="leitura-ia">
       ${this._secHead("sparkles", "IA", "Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.")}
       ${sw}
@@ -5279,7 +5280,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
               <div class="rv-top">
                 <button class="check ${it.on ? "on" : ""}" role="checkbox" aria-checked=${it.on ? "true" : "false"} aria-label="Incluir" @click=${() => this._setItem(i, { on: !it.on })}>${icon("check")}</button>
                 <textarea class="rv-title" rows="1" data-size="off" .value=${it.title} aria-label="Título" @keydown=${(e) => e.key === "Enter" && !e.shiftKey && e.preventDefault()} @input=${(e) => this._setItem(i, { title: e.target.value })}></textarea>
-                <button class="icon-btn mini" aria-label="Remover" @click=${() => this._setForm({ items: f.items.filter((_, j) => j !== i) })}>${icon("x")}</button>
+                <button class="icon-btn mini" aria-label="Tirar item" @click=${() => this._setForm({ items: f.items.filter((_, j) => j !== i) })}>${icon("x")}</button>
               </div>
               <div class="rv-when">
                 ${dateField(it.date, (v) => this._setItem(i, { date: v }), { label: "Data", cls: "sm", weekStart: this._app("week_start", 1) })}

@@ -308,7 +308,7 @@ describe("Ferramentas do CorrerIA + Home.notifyFlight", () => {
     assert.ok(cotas.apis[0].usadas >= 1);
 
     const rem = await ferr.chamar("gerenciar_voo", { acao: "remover", codigo: "LA3021" }, {}, agora);
-    assert.match(rem.texto, /removido/);
+    assert.match(rem.texto, /apagado/);
     await assert.rejects(() => ferr.chamar("gerenciar_voo", { acao: "remover", codigo: "LA3021" }, {}, agora));
     await assert.rejects(() => ferr.chamar("gerenciar_voo", { acao: "outra" }, {}, agora));
     await assert.rejects(() => ferr.chamar("voos", { codigo: "xx" }, {}, agora));

@@ -13,6 +13,7 @@ import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados
 import { feitaTexto, JANELA, MIN_PULOS, MIN_TAXA, RAZAO } from "./esquecidas.js";
 import { ROTULOS } from "./arquivos.js";
 import { medKey, PERFIS } from "./medinfo.js";
+import { argumentoDesconhecido } from "./correria.js";
 
 const DAY = 86400000;
 const MAX_DIAS = 400; // a busca da agenda: até 400 dias
@@ -483,7 +484,7 @@ export const FERRAMENTAS = [
     nome: "cotas",
     titulo: "Cotas das integrações",
     grava: false,
-    descricao: "Quanto da cota gratuita das APIs configuradas na CronologIA já foi usado (AirLabs).",
+    descricao: "Quanto da cota gratuita das APIs configuradas no CronologIA já foi usado (AirLabs).",
     entrada: obj({}),
   },
   {
@@ -491,7 +492,7 @@ export const FERRAMENTAS = [
     titulo: "Informações médicas dos remédios",
     grava: false,
     descricao:
-      "As informações médicas salvas nos remédios cadastrados na CronologIA (para que serve, como tomar, efeitos colaterais, cuidados, interações e aviso quando a dose foge do comum). Sem filtro, lista todos os remédios com informações salvas. Use remedio e/ou quem para filtrar.",
+      "As informações médicas salvas nos remédios cadastrados no CronologIA (para que serve, como tomar, efeitos colaterais, cuidados, interações e aviso quando a dose foge do comum). Sem filtro, lista todos os remédios com informações salvas. Use remedio e/ou quem para filtrar.",
     entrada: obj({
       remedio: { type: "string", description: "Nome (ou parte do nome) do remédio." },
       quem: { type: "string", description: "Quem toma (nome da pessoa ou do pet)." },
@@ -1096,6 +1097,9 @@ export class Ferramentas {
     const f = POR_NOME.get(String(nome || ""));
     if (!f) throw Object.assign(new Error(`Ferramenta desconhecida: ${nome}.`), { status: 404 });
     const a = argumentos && typeof argumentos === "object" && !Array.isArray(argumentos) ? argumentos : {};
+    const campos = (x) => Object.keys((x || f).entrada.properties);
+    const sobra = argumentoDesconhecido(a, campos(f), campos(this.listar().find((x) => x.nome === f.nome)));
+    if (sobra) throw erro(sobra);
     const p = pessoa && typeof pessoa === "object" ? pessoa : {};
     // who connected (approved in the panel): the person of Home Assistant by the id, else the name sent
     const known = typeof p.id === "string" && this.home.persons ? this.home.persons.get(p.id) : null;
@@ -2178,7 +2182,7 @@ export class Ferramentas {
     if (a.acao === "remover") {
       const ok = this.voos.remover(a.id || a.codigo);
       if (!ok) throw erro("Voo não encontrado na lista das férias.");
-      return `Voo ${a.codigo || a.id} removido das férias.`;
+      return `Voo ${a.codigo || a.id} apagado das férias.`;
     }
     throw erro("acao: adicionar ou remover.");
   }
@@ -2209,7 +2213,7 @@ export class Ferramentas {
       return { chave, cn, cq, item };
     });
     if (!entradas.length) {
-      return "Nenhuma informação médica salva nos remédios ainda (busque ao cadastrar ou editar o remédio na CronologIA).";
+      return "Nenhuma informação médica salva nos remédios ainda (busque ao cadastrar ou editar o remédio no CronologIA).";
     }
     const qRem = foldText(linha(a.remedio, 120));
     const qQuem = foldText(linha(a.quem, 40));
