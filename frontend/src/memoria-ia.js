@@ -87,7 +87,7 @@ export const MemoriaIaMixin = (Base) =>
           <textarea id="mem-ia-texto" rows="1" maxlength="240" placeholder="O café é sempre o da marca azul" aria-label="O que lembrar"></textarea>
         </div>
         <div class="ai-actions"><button class="btn nova" id="mem-ia-salvar" @click=${() => this._memoriaIaAdd()}>${icon("plus")}Adicionar na memória</button></div>
-        ${lista.length > 1 && this._buscaCampo ? this._buscaCampo("mem", "Procurar na memória", !vistas.length, "Nenhuma frase com isso.") : nothing}
+        ${lista.length > 1 && this._buscaCampo ? this._buscaCampo("mem", "Procurar na memória", !vistas.length) : nothing}
         ${vistas.length
           ? html`<ul class="mem-lista">${vistas.map(
               (x) => html`<li><span><b>${x.texto}</b><small>${memoriaIaDe(x)}</small></span><button class="mem-del" tabindex="-1" aria-label="Apagar" @click=${() => this._memoriaIaDel(x.id)}>${icon("trash")}</button></li>`

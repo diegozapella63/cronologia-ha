@@ -4,6 +4,7 @@
 // uma chave; aqui só lemos esse arquivo e chamamos /api/integracao/*.
 import fs from "node:fs";
 import path from "node:path";
+import { deNovo } from "./de-novo.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -22,6 +23,7 @@ export class Gerencia {
     this.timer = null;
     this.busy = null;
     this.lastLog = "";
+    this.deNovo = deNovo(() => this.refresh().catch(() => {}));
   }
 
   /** The connection file, or null when the GerencIA is not installed (or turned the connection off). */
@@ -64,6 +66,7 @@ export class Gerencia {
     if (this.busy) return this.busy;
     this.busy = (async () => {
       const before = JSON.stringify(this.state);
+      let semResposta = false; // it did not answer (still opening, after a power cut): soon again
       if (!this.enabled()) {
         // turned off here: nothing is read; desligado tells the screen why, encontrado whether it is installed
         this.state = { ligado: false, desligado: true, encontrado: !!this.info(), contas: [], categorias: [], erro: null, versao: null, at: null };
@@ -78,6 +81,7 @@ export class Gerencia {
           this.state = { ligado: true, contas: out.contas || [], categorias: out.categorias || [], avisos: Array.isArray(out.avisos) ? out.avisos.slice(0, 20) : [], painel: typeof out.painel === "string" && /^\/app\/[a-z0-9_]+$/.test(out.painel) ? out.painel : null, erro: null, versao: out.versao || null, at: new Date().toISOString() };
         } catch (err) {
           this.state = { ...this.state, ligado: true, erro: err.message };
+          semResposta = !err.http;
           if (this.lastLog !== err.message) this.log.warn(`GerencIA: ${err.message}`);
           this.lastLog = err.message;
         }
@@ -86,6 +90,7 @@ export class Gerencia {
         this.log.info(`GerencIA ${this.state.versao || ""} conectado: ${this.state.contas.length} contas`);
         this.lastLog = "ok";
       }
+      this.deNovo(semResposta);
       const now = JSON.stringify({ ...this.state, at: null });
       if (now !== JSON.stringify({ ...JSON.parse(before), at: null })) this.onChange();
     })().finally(() => {

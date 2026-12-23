@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { actor } from "./actor.js";
+import { DadosAviso, TENTAR_DE_NOVO, tirar } from "./dados-aviso.js";
 import { cleanAway, mirrorLists, NOW_CARDS, nowOrder } from "./kinds.js";
 import { VERSION_RE } from "./data.js";
 import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
@@ -339,53 +340,60 @@ export class Store {
     this.timer = null;
     this.lastVersion = 0;
     this.data = empty();
+    this.arquivo = new DadosAviso(this.file, log); // o arquivo que não abre, a gravação que falha e o recado na tela
     fs.mkdirSync(dir, { recursive: true });
+    let porque = "";
     try {
-      this.data = normalize(JSON.parse(fs.readFileSync(this.file, "utf8")));
-      this.prune();
+      const raw = JSON.parse(fs.readFileSync(this.file, "utf8"));
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) this.data = normalize(raw);
+      else porque = "não é um arquivo do CronologIA";
     } catch (err) {
       // 1.130.2 (PADROES.md, «De início, o básico»): sem o arquivo, é uma instalação nova (o server.js desliga o aviso
       // dos remédios nela; uma casa que já usava, com o arquivo, fica como estava)
       if (err.code === "ENOENT") this.nova = true;
-      else this.abrirRuim(err);
+      else porque = err.message;
     }
+    // O arquivo que não abre fica guardado ao lado, e o app abre com a versão anterior mais nova que abre; sem nenhuma,
+    // vazio e sem gravar nada por cima. Antes, a próxima gravação punha a casa vazia no lugar dele e, em meia hora, das
+    // 3 versões também.
+    if (porque) {
+      const v = this._lastGoodVersion();
+      if (v) this.data = v.data;
+      if (this.arquivo.estragou(porque, v)) this.flush({ version: false });
+    }
+    this.prune();
   }
 
-  /** A revisão: o arquivo existe e não abre. Antes, o app começava vazio e a próxima gravação punha a casa vazia por
-   * cima (e, em meia hora, as 3 versões anteriores também). Agora o arquivo fica guardado ao lado (cronologia.json.ruim-…,
-   * que nada apaga) e o app abre com a versão anterior mais nova que abre. */
-  abrirRuim(err) {
-    this.log.warn(`Não consegui ler ${this.file}: ${err.message}`);
-    try {
-      fs.copyFileSync(this.file, `${this.file}.ruim-${stamp()}`);
-    } catch (e) {
-      this.log.warn(`Não consegui guardar a cópia de ${this.file}: ${e.message}`);
-    }
+  /** A versão anterior mais nova (/data/versoes) que abre: {name, data}, ou null. */
+  _lastGoodVersion() {
     let nomes = [];
     try {
       nomes = fs.readdirSync(this.versionsDir).filter((f) => /^cronologia-.*\.json$/.test(f)).sort().reverse();
     } catch {
       /* sem versões anteriores */
     }
-    for (const nome of nomes) {
+    for (const name of nomes) {
       try {
-        this.data = normalize(JSON.parse(fs.readFileSync(path.join(this.versionsDir, nome), "utf8")));
-        this.prune();
-        this.log.warn(`Abri a versão anterior ${nome}`);
-        return;
+        const raw = JSON.parse(fs.readFileSync(path.join(this.versionsDir, name), "utf8"));
+        if (raw && typeof raw === "object" && raw.app && raw.calendars) return { name, data: normalize(raw) };
       } catch {
-        this.data = empty();
+        /* esta também não abre: a de antes */
       }
     }
+    return null;
   }
 
   /** Swaps everything for `raw` (import, restore), keeping a copy of what was there. */
   replaceAll(raw, reason, extra = null) {
     const next = normalize(raw, true);
-    next.sent = this.data.sent; // alerts already sent today stay sent
-    next.mirror = this.data.mirror; // the tasks already in the ResolvIA list stay linked
+    // the house that did not open has neither: they come from the file
+    if (!this.arquivo.naoAbriu) {
+      next.sent = this.data.sent; // alerts already sent today stay sent
+      next.mirror = this.data.mirror; // the tasks already in the ResolvIA list stay linked
+    }
     if (this.timer) this.flush({ version: false });
     this.version(reason, true, extra);
+    this.arquivo.trocados();
     this.data = next;
     this.prune();
     this.flush({ version: false });
@@ -420,10 +428,11 @@ export class Store {
   /** Copies the file as it is now to /data/versoes (at most every 10 min unless forced). */
   version(reason = "auto", force = false, extra = null) {
     if (!force && Date.now() - this.lastVersion < VERSION_EVERY) return null;
-    if (!fs.existsSync(this.file)) return null;
+    // o arquivo que não abre não vira versão (ele já está guardado ao lado e tiraria uma boa das 3)
+    if (this.arquivo.ruim || !fs.existsSync(this.file)) return null;
+    const name = `cronologia-${stamp()}-${reason}.json`;
     try {
       fs.mkdirSync(this.versionsDir, { recursive: true });
-      const name = `cronologia-${stamp()}-${reason}.json`;
       if (extra) {
         const full = path.join(this.versionsDir, name);
         fs.writeFileSync(full, JSON.stringify({ ...JSON.parse(fs.readFileSync(this.file, "utf8")), ...extra }), { mode: 0o600 });
@@ -433,6 +442,7 @@ export class Store {
       return name;
     } catch (err) {
       this.log.warn(`Não consegui guardar uma versão: ${err.message}`);
+      tirar(path.join(this.versionsDir, name)); // cortada no meio, tiraria uma boa das 3
       return null;
     }
   }
@@ -709,13 +719,10 @@ export class Store {
   flush({ version = true } = {}) {
     clearTimeout(this.timer);
     this.timer = null;
-    if (version) this.version("auto");
-    const tmp = `${this.file}.tmp`;
-    try {
-      fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1));
-      fs.renameSync(tmp, this.file);
-    } catch (err) {
-      this.log.error(`Não consegui salvar ${this.file}: ${err.message}`);
-    }
+    if (version && !this.arquivo.falha) this.version("auto");
+    // não gravou (o disco cheio): a tela diz, e o app tenta de novo; as versões boas ficam como estão até lá
+    if (this.arquivo.gravar(JSON.stringify(this.data, null, 1)) || this.arquivo.naoAbriu) return;
+    this.timer = setTimeout(() => this.flush(), TENTAR_DE_NOVO);
+    if (this.timer.unref) this.timer.unref();
   }
 }

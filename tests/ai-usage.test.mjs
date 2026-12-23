@@ -267,7 +267,7 @@ describe("ai: AI (with a fake Home Assistant)", () => {
     assert.equal(await errCode(off.extract({ text: "x" })), "no_ai");
     const records = [];
     const failing = new AI({ ha: fakeHA({ answer: Object.assign(new Error("429 Too Many Requests"), { code: "home_assistant_error" }) }), log: makeLog(), mediaDir: newDir(), usage: { record: (r) => records.push(r) } });
-    await assert.rejects(failing.extract({ text: "x" }), /429/);
+    await assert.rejects(failing.extract({ text: "x" }), { code: "cota", message: "A IA chegou ao limite de uso por agora. Tente de novo mais tarde." });
     assert.equal(records[0].result, "cota");
     assert.equal(records[0].output, 0);
   });

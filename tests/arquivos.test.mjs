@@ -110,6 +110,40 @@ describe("a faxina dos órfãos (30 dias, como o sweepPhotos do ResolvIA)", () =
   });
 });
 
+describe("revisão: o índice dos anexos que estraga (antes, a faxina apagava todos os arquivos)", () => {
+  const now = Date.parse("2026-12-13T12:00:00Z");
+  const luz = { [CONTA]: { dia: "2026-12-10", tipo: "conta", titulo: "Conta de luz" } };
+  const indice = () => path.join(dir, "anexos", "indice.json");
+  it("as séries que estão no calendário voltam para o índice; de quem não se sabe, a pasta fica", () => {
+    const a = arq.adicionar(CONTA, { tipo: "conta", rotulo: "boleto", titulo: "Conta de luz", nome: "boleto.pdf", buf: PDF });
+    const b = arq.adicionar("calendar.fora|receita", { tipo: "remedio", nome: "receita.png", buf: PNG });
+    fs.writeFileSync(path.join(dir, "anexos", a.hash, "leia.txt"), "outra coisa, que não é um anexo");
+    const avisos = [];
+    arq.log = { info() {}, warn: (m) => avisos.push(m) };
+    for (const ruim of ['{"versao": 1, "itens": {"cort', "null"]) {
+      fs.writeFileSync(indice(), ruim);
+      assert.equal(arq.varrer({ vistas: luz, lidos: (cal) => cal === "calendar.casa", desde: "2026-05-27", now }), 0);
+      const [volta, ...mais] = arq.lista(CONTA);
+      assert.deepEqual([volta.id, volta.nome, volta.mime, volta.tamanho, mais.length], [a.id, "arquivo.pdf", "application/pdf", PDF.length, 0]);
+      assert.ok(arq.abrir(a.hash, a.id).buf.equals(PDF));
+      assert.ok(fs.existsSync(path.join(dir, "anexos", b.hash, b.arquivo)), "o calendário dela não foi lido");
+    }
+    assert.equal(avisos.length, 2);
+    assert.match(avisos[0], /^Anexos: o índice não abre e ficou guardado em indice\.json\.ilegivel-\d+\. Os arquivos continuam lá\.$/);
+    // o calendário de fora voltou, dois meses depois: a série dele também
+    const receita = { "calendar.fora|receita": { dia: "2026-12-11", tipo: "remedio", titulo: "Receita" } };
+    assert.equal(arq.varrer({ vistas: { ...luz, ...receita }, lidos: () => true, desde: "2026-05-27", now: now + 60 * DIA }), 0);
+    assert.deepEqual(arq.contagens(), { [CONTA]: 1, "calendar.fora|receita": 1 });
+  });
+  it("o índice está lá e não dá para ler: nada sai", () => {
+    const a = arq.adicionar(CONTA, { tipo: "conta", buf: PDF });
+    fs.rmSync(indice());
+    fs.mkdirSync(indice());
+    assert.throws(() => arq.varrer({ vistas: {}, lidos: () => true, desde: "2026-05-27", now }));
+    assert.ok(fs.existsSync(path.join(dir, "anexos", a.hash, a.arquivo)));
+  });
+});
+
 describe("o evento recriado e a mudança de calendário", () => {
   it("o Feito no Google apaga e cria: os anexos seguem a série nova do mesmo tipo e nome, no mesmo calendário", () => {
     const now = Date.parse("2026-12-13T12:00:00Z");

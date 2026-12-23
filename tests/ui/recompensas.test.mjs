@@ -929,7 +929,7 @@ describe("Recompensas: the Extrato of this period", () => {
     assert.equal(buscaRecompensas(raiz, "zzz"), false);
     assert.equal(buscaRecompensas(raiz, ""), true, "no search: everything back");
     assert.deepEqual([l1, d1, l2, d2, extrato, placar, premio].map((x) => x.fora()), [false, false, false, false, false, false, false]);
-    // o _buscaRecompensas da aba: o «Nada com isso.» só quando nada casa
+    // o _buscaRecompensas da aba: a frase da busca vazia só quando nada casa
     const nada = { hidden: true };
     const pagina = { querySelectorAll: raiz.querySelectorAll, querySelector: (s) => (s === "#rec-nada" ? nada : null) };
     const a = new App();
@@ -958,12 +958,12 @@ describe("Recompensas: the Extrato of this period", () => {
     a._busca = { plog: "louca" };
     let t = text(a._renderPeriodLogSheet());
     assert.match(t, /Quarta, 11 nov 1 B Beto ganhou 5 pontos Lavar a louça/);
-    assert.doesNotMatch(t, /Regar|Quinta|Nada com isso/);
+    assert.doesNotMatch(t, /Regar|Quinta|Nada com esse nome/);
     a._busca = { plog: "pizza" };
     assert.match(text(a._renderPeriodLogSheet()), /Quarta, 11 nov 1 Ana venceu · 30 Fechou: 2 a 7 de nov · Pizza/, "the closed period by its prize");
     a._busca = { plog: "zzz" };
     t = text(a._renderPeriodLogSheet());
-    assert.match(t, /Nada com isso\./);
+    assert.match(t, /Nada com esse nome\. Tente outra palavra\./);
     assert.doesNotMatch(t, /Lavar|Regar/);
     // fechar um dia vale também na janela
     a._busca = {};

@@ -83,8 +83,11 @@ class App extends hostOf(TasksMixin) {
   _panelHead(ic, color, title, small) {
     return html`<div class="panel-head"><h2>${title}</h2><small>${small}</small></div>`;
   }
-  _sheetHead(t) {
-    return html`<h3>${t}</h3>`;
+  _sheetHead(t, back) {
+    return html`${back ? html`<button aria-label="Voltar" @click=${back}></button>` : ""}<h3>${t}</h3><button aria-label="Fechar" @click=${() => this._closeSheet()}></button>`;
+  }
+  _fichaHead(ic, nome, sub) {
+    return html`<h3>${nome}</h3><p>${sub}</p><button aria-label="Fechar" @click=${() => this._closeSheet()}></button>`;
   }
   _renderModelChips(kind) {
     return html`<div class="models" data-kind=${kind}></div>`;

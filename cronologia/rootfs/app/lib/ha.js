@@ -1,7 +1,31 @@
 // Connection to Home Assistant Core's websocket API (through the Supervisor
 // proxy when running as an app). Reconnects forever and re-creates
 // subscriptions after each reconnect.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
+
+/** What the person reads when Home Assistant does not answer. */
+export const HA_FORA = "O Home Assistant não respondeu. Espere um pouco e tente de novo.";
+/** How long a request of a screen waits for the connection: a short drop is not noticed; a long one is said. */
+export const ESPERA_DA_TELA = 8000;
+const semHA = (code) => Object.assign(new Error(HA_FORA), { code });
+const daTela = new AsyncLocalStorage();
+/**
+ * Runs a request of a screen: while it has no answer, the wait for the connection has a limit. Before, a task marked done
+ * with Home Assistant away vanished from the list and nothing was said. What goes on after the answer (a job it started)
+ * waits for as long as it takes, like the jobs of the app.
+ */
+export const pedidoDaTela = (fn) => {
+  const pedido = { esperando: true };
+  return daTela.run(pedido, async () => {
+    try {
+      return await fn();
+    } finally {
+      pedido.esperando = false;
+    }
+  });
+};
+const limiteDaTela = () => ((daTela.getStore() || {}).esperando ? ESPERA_DA_TELA : 0);
 
 export class HAClient extends EventEmitter {
   constructor(url, token, log) {
@@ -16,6 +40,7 @@ export class HAClient extends EventEmitter {
     this.subs = new Set(); // active subscription records
     this.subsById = new Map(); // upstream id -> record
     this.waiters = [];
+    this.telas = new Set(); // the screens open, that hear when Home Assistant goes away and comes back
     this.backoff = 1000;
     this.stopped = false;
   }
@@ -82,6 +107,7 @@ export class HAClient extends EventEmitter {
         this.log.info(`Connected to Home Assistant ${msg.ha_version || ""}`.trim());
         for (const sub of this.subs) this._startSub(sub);
         for (const w of this.waiters.splice(0)) w();
+        for (const ws of this.telas) this._dizer(ws);
         this.emit("ready");
         return;
       case "auth_invalid":
@@ -117,13 +143,12 @@ export class HAClient extends EventEmitter {
     this.subsById.clear();
     for (const [, p] of this.pending) {
       clearTimeout(p.timer);
-      const err = new Error("Lost connection to Home Assistant");
-      err.code = "disconnected";
-      p.reject(err);
+      p.reject(semHA("disconnected"));
     }
     this.pending.clear();
     if (wasReady) {
       this.log.warn("Disconnected from Home Assistant, retrying…");
+      for (const ws of this.telas) this._dizer(ws);
       this.emit("disconnected");
     }
     this._scheduleReconnect();
@@ -135,9 +160,36 @@ export class HAClient extends EventEmitter {
     this.backoff = Math.min(this.backoff * 2, 30000);
   }
 
-  whenReady() {
+  /**
+   * A screen (its websocket) hears when the app loses Home Assistant and gets it back ({type: "ha", up}), to show «Sem
+   * conexão com o Home Assistant»; one that opens while it is away hears it at once.
+   */
+  avisar(ws) {
+    this.telas.add(ws);
+    ws.on("close", () => this.telas.delete(ws));
+    if (!this.ready) this._dizer(ws);
+  }
+
+  _dizer(ws) {
+    ws.send(JSON.stringify({ type: "ha", up: this.ready }));
+  }
+
+  /** Waits for the connection; limite (ms): it fails after that (0: for ever, unless a screen asked: pedidoDaTela). */
+  whenReady(limite = limiteDaTela()) {
     if (this.ready) return Promise.resolve();
-    return new Promise((resolve) => this.waiters.push(resolve));
+    return new Promise((resolve, reject) => {
+      let timer = null;
+      const pronto = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      this.waiters.push(pronto);
+      if (!limite) return;
+      timer = setTimeout(() => {
+        this.waiters = this.waiters.filter((w) => w !== pronto);
+        reject(semHA("ha_fora"));
+      }, limite);
+    });
   }
 
   _raw(msg, timeout = 30000) {
@@ -147,9 +199,8 @@ export class HAClient extends EventEmitter {
       promise: new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           this.pending.delete(id);
-          const err = new Error("Home Assistant did not answer in time");
-          err.code = "timeout";
-          reject(err);
+          this.log.warn(`Home Assistant did not answer in time (${msg.type})`);
+          reject(semHA("timeout"));
         }, timeout);
         this.pending.set(id, { resolve, reject, timer });
         this.ws.send(JSON.stringify({ ...msg, id }));
@@ -157,7 +208,7 @@ export class HAClient extends EventEmitter {
     };
   }
 
-  /** Send a command and wait for its result. Waits for the connection if needed. */
+  /** Send a command and wait for its result. Waits for the connection if needed (whenReady). */
   async send(msg, timeout) {
     await this.whenReady();
     return this._raw(msg, timeout).promise;
@@ -165,11 +216,7 @@ export class HAClient extends EventEmitter {
 
   /** Same as send() but fails immediately when disconnected. */
   sendNow(msg, timeout) {
-    if (!this.ready) {
-      const err = new Error("Not connected to Home Assistant");
-      err.code = "disconnected";
-      return Promise.reject(err);
-    }
+    if (!this.ready) return Promise.reject(semHA("disconnected"));
     return this._raw(msg, timeout).promise;
   }
 

@@ -4,6 +4,7 @@
 // Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, css, unsafeCSS } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
+import { BUSCA_NADA } from "./busca.js";
 import { colorById, colorVars } from "./util.js";
 // the handwriting of the MemorIA (Caveat; the file is loaded by fonts.js, which the tests outside the browser can't import)
 const FONT_HAND = `"CR Caveat", "Segoe Print", "Bradley Hand", cursive`;
@@ -400,7 +401,7 @@ export const MemoriaMixin = (Base) =>
                     ${ativo ? icon("check", "memo-pick-ok") : nothing}
                   </button>`;
                 })
-              : html`<p class="memo-pick-empty">Nenhum bloco com esse nome.</p>`}
+              : html`<p class="memo-pick-empty">${BUSCA_NADA}</p>`}
           </div>`
         : nothing;
       // like the sheet of the Agora of the MemorIA: the cover in the color of the block, the spiral, its paper and letters

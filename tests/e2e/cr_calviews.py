@@ -147,7 +147,7 @@ async def main():
         sub, n = await find("Formatura")
         check(n == 1, "12 days back: found")
         sub, n = await find("bodas")
-        check(n == 0 and "Nenhum evento com “bodas”." in await a.locator(".page").first.inner_text(), "more than 90 days ahead: not found, and it says so")
+        check(n == 0 and "Nada com esse nome. Tente outra palavra." in await a.locator(".page").first.inner_text(), "more than 90 days ahead: not found, and it says so")
         sub, n = await find("Mudança antiga")
         check(n == 0, "more than 14 days back: not found")
         sub, n = await find("pilates")

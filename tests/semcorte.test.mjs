@@ -322,6 +322,23 @@ describe("semcorte: observar", () => {
     delete globalThis.ResizeObserver;
   });
 
+  it("a conta que dá erro: nada escapa, e a próxima mudança confere do começo", async () => {
+    pagina();
+    window.requestAnimationFrame = globalThis.requestAnimationFrame;
+    const raiz = p.html("<app-teste></app-teste>").attachShadow({ mode: "open" });
+    p.html(fileira(["Lançamentos", "Fluxo"], { w: 120 }), raiz);
+    const certa = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = () => { throw new Error("não"); };
+    semCorte.observar(raiz, { botoes: ".seg > button" });
+    assert.doesNotThrow(() => p.quadros());
+    assert.ok(botoes(raiz).every((b) => b.style.getPropertyValue("font-size") !== "15.20px"), "a letra não chegou a mudar");
+    globalThis.getComputedStyle = certa;
+    p.html("<p>mudou</p>", raiz);
+    await Promise.resolve();
+    p.quadros();
+    assert.ok(botoes(raiz).every((b) => b.style.getPropertyValue("font-size") === "15.20px"), "agora ajudados");
+  });
+
   it("no documento: as folhas de estilo de construir, as letras carregadas e sem o requestAnimationFrame", async () => {
     pagina();
     delete window.requestAnimationFrame;

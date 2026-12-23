@@ -102,6 +102,64 @@ describe("Gerencia", () => {
     assert.deepEqual(g.state.contas, [{ id: "velha" }]);
     assert.equal(g.log.lines.filter((l) => l[0] === "warn").length, 1);
   });
+  it("no answer (the apps open together after a power cut): again in 5, 15 and 30 s, then the usual pace; an answer stops it", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    writeInfo({ url: "http://g", chave: "k" });
+    let fora = true;
+    const f = mock.method(globalThis, "fetch", async () => {
+      if (fora) throw new Error("fetch failed");
+      return reply(200, { contas: [{ id: "c1" }] });
+    });
+    const { g } = make();
+    const depois = async (ms) => {
+      mock.timers.tick(ms);
+      await g.busy;
+      return f.mock.callCount();
+    };
+    await g.refresh();
+    assert.deepEqual([await depois(4999), await depois(1), await depois(15000), await depois(30000), await depois(600000)], [1, 2, 3, 4, 4]);
+    fora = false;
+    await g.refresh();
+    assert.deepEqual([g.state.erro, g.state.contas.length], [null, 1]);
+    fora = true;
+    await g.refresh();
+    assert.equal(await depois(5000), 7, "a new fall: the count starts again");
+    fora = false;
+    assert.equal(await depois(15000), 8);
+    assert.equal(await depois(600000), 8, "it answered: nothing more is asked");
+    assert.equal(g.state.erro, null);
+  });
+  it("a screen that opens meanwhile asks too, without using up the tries", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    writeInfo({ url: "http://g", chave: "k" });
+    let fora = true;
+    const f = mock.method(globalThis, "fetch", async () => {
+      if (fora) throw new Error("fetch failed");
+      return reply(200, { contas: [{ id: "c1" }] });
+    });
+    const { g } = make();
+    await g.refresh();
+    await g.refresh();
+    await g.refresh();
+    assert.equal(f.mock.callCount(), 3);
+    mock.timers.tick(5000);
+    await g.busy;
+    assert.equal(f.mock.callCount(), 4, "the one of 5 s");
+    fora = false;
+    mock.timers.tick(15000);
+    await g.busy;
+    assert.deepEqual([f.mock.callCount(), g.state.contas.length], [5, 1], "the one of 15 s, not of 30");
+  });
+  it("an answer with an error is not asked again soon", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    writeInfo({ url: "http://g", chave: "k" });
+    const f = mock.method(globalThis, "fetch", async () => reply(500, {}));
+    const { g } = make();
+    await g.refresh();
+    mock.timers.tick(60000);
+    await g.busy;
+    assert.equal(f.mock.callCount(), 1);
+  });
   it("turned off here: nothing is read; desligado and encontrado tell the screen why", async () => {
     writeInfo({ url: "http://g", chave: "k" });
     const f = mock.method(globalThis, "fetch", async () => reply(200, {}));

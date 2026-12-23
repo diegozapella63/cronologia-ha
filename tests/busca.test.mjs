@@ -1,5 +1,5 @@
 // frontend/src/busca.js (igual nos três apps em Lit): a busca rápida no alto das listas e das Configurações (o PADROES.md,
-// «O alto das listas»): o campo com «Procurar» dentro, o X só com algo escrito, o Esc que limpa, o «Nada encontrado» e
+// «O alto das listas»): o campo com «Procurar» dentro, o X só com algo escrito, o Esc que limpa, a frase da busca vazia e
 // os cartões das Configurações que não casam escondidos. Os cartões numa página de mentira (tests/_pagina.mjs).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -71,15 +71,25 @@ describe("busca: o campo", () => {
     assert.deepEqual([p._busca, parou], [{ itens: "x" }, 1]);
   });
 
-  it("o que vai ao lado fica na mesma linha; o «Nada encontrado» só procurando e quando pedido", () => {
+  it("o que vai ao lado fica na mesma linha; a busca sem resultado diz o que fazer, só procurando e quando pedido", () => {
     const p = new Painel();
     const lado = html`<button class="dobrar-tudo"></button>`;
-    assert.match(marcas(p._buscaCampo("config", "Procurar nas configurações", true, "Nada aqui.", lado)), /<div class="busca-linha"><div class="busca-rapida">.*<button class="dobrar-tudo"><\/button><\/div>/s);
-    assert.doesNotMatch(marcas(p._buscaCampo("config", "x", true, "Nada aqui.")), /busca-nada/, "sem nada escrito, sem o aviso");
-    p._busca = { config: "tema" };
-    assert.match(marcas(p._buscaCampo("config", "x", true, "Nada aqui.")), /<p class="busca-nada" role="status">Nada aqui\.<\/p>/);
-    assert.match(marcas(p._buscaCampo("config", "x", true)), /Nada encontrado\./, "o texto de sempre");
+    assert.match(marcas(p._buscaCampo("config", "Procurar nas configurações", true, lado)), /<div class="busca-linha"><div class="busca-rapida">.*<button class="dobrar-tudo"><\/button><\/div>/s);
+    assert.doesNotMatch(marcas(p._buscaCampo("config", "x", true)), /busca-nada/, "sem nada escrito, sem o aviso");
+    p._busca = { config: "tema", itens: "pão" };
+    assert.match(marcas(p._buscaCampo("config", "x", true)), /class="busca-nada" role="status"[^>]*><p>Nada com esse nome\. Tente outra palavra\.<\/p>/);
     assert.doesNotMatch(marcas(p._buscaCampo("config", "x")), /busca-nada/, "sem o nada, sem o aviso");
+  });
+
+  it("o Limpar embaixo da frase: tira só a busca dela, ou o que a tela pedir", () => {
+    const p = new Painel();
+    p._busca = { config: "tema", itens: "pão" };
+    botoesDe(p._buscaNada("config")).find((b) => /Limpar/.test(b.texto || b.text || "")).fn();
+    assert.deepEqual(p._busca, { itens: "pão" });
+    let limpou = 0;
+    botoesDe(p._buscaNada("", "", () => limpou++)).find((b) => /Limpar/.test(b.texto || b.text || "")).fn();
+    assert.equal(limpou, 1);
+    assert.match(marcas(p._buscaNada("config", "config-nada")), /id="config-nada"[^>]* hidden/, "a das Configurações começa escondida: quem mostra é a tela");
   });
 
   it("ao sair da tela, a busca acaba; sem busca, nada muda", () => {

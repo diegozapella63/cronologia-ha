@@ -955,7 +955,7 @@ export const ModelsMixin = (Base) =>
         </label>
         ${sel ? nothing : html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button>`}
         </div>
-        ${needle && !found.length ? html`<div class="panel"><div class="empty"><div class="em-icon">${icon("search")}</div><h3>Nada encontrado</h3><p>Nenhum cadastro com “${clip(q, 30)}”.</p></div></div>` : nothing}
+        ${needle && !found.length ? this._buscaNada("", "", () => ((this._catQ = ""), this.requestUpdate())) : nothing}
         ${total && found.length ? agrupar : nothing}
         ${head}
         ${como !== "tipo"
@@ -1346,11 +1346,7 @@ export const ModelsMixin = (Base) =>
       const now = new Date(this._now);
       const due = fromYmd(c.vencimento);
       return html`
-        <div class="ev-head">
-          <span class="ev-swatch"></span>
-          <div class="ev-head-text"><h3 class="display">${c.descricao}</h3><p class="ev-cal">GerencIA · <b>${dueLabel(c.vencimento, now, c.pago)}</b></p></div>
-          <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
-        </div>
+        ${this._fichaHead("receipt", c.descricao, html`GerencIA · <b>${dueLabel(c.vencimento, now, c.pago)}</b>`)}
         <div class="ev-facts">
           <div class="fact">${icon("receipt")}<span><b>${formatMoney(c.valor)}</b>${c.tipo === "fatura" ? ` · ${plural(c.itens || 0, "compra", "compras")} na fatura` : c.tipo === "fixo" ? " · fixo do mês" : ""}</span></div>
           <div class="fact">${icon("calendar")}<span>${dayDiff(due, now) < 0 ? "Venceu" : "Vence"} ${dayLabel(due, now, { cap: false })}</span></div>

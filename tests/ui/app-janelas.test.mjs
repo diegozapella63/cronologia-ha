@@ -109,7 +109,8 @@ describe("the sheets and steps the other screen tests do not open", () => {
     app._openEvent(e);
     let h = render(app._renderSheet()).html;
     assert.doesNotMatch(tagJanela(h), /--rv-accent|--c:/, "a ficha do evento sem a cor do calendário");
-    assert.match(h, new RegExp(`class="ev-head" style="--c:${cor};`), "o quadradinho do calendário na cor dele");
+    assert.match(h, new RegExp(`class="sheet-head ev-head" style="--c:${cor};`), "o pontinho do calendário na cor dele");
+    assert.match(h, /<svg class="i sh-ic"[^]*?<h3 class="display">[^]*?<p class="ev-cal"><span class="ev-swatch"><\/span>/, "o ícone no quadrado, como nas outras janelas");
     app._openForm({ ev: e });
     h = render(app._renderSheet()).html;
     assert.doesNotMatch(tagJanela(h), /--rv-accent|--c:/, "o Editar sem a cor do calendário");

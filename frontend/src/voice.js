@@ -100,5 +100,7 @@ export function micError(err) {
     return window.isSecureContext === false
       ? "O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud."
       : "Este navegador não deixa usar o microfone aqui.";
-  return `Não consegui abrir o microfone (${(err && err.message) || n || "erro"}).`;
+  // what the browser said, in English, goes to its console
+  console.warn("microfone:", err);
+  return "Não consegui abrir o microfone. Tente de novo.";
 }

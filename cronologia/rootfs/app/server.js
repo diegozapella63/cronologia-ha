@@ -14,7 +14,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { acceptUpgrade } from "./lib/ws.js";
-import { HAClient } from "./lib/ha.js";
+import { HAClient, HA_FORA, pedidoDaTela } from "./lib/ha.js";
 import { Store } from "./lib/store.js";
 import { AI, comLembrancas } from "./lib/ai.js";
 import { medKey, cleanMedCtx } from "./lib/medinfo.js";
@@ -75,7 +75,8 @@ if (!TOKEN) log.error("Sem SUPERVISOR_TOKEN. O homeassistant_api está ligado no
 const store = new Store(DATA_DIR, log);
 // 1.130.2 (PADROES.md, «De início, o básico»; o dono: o aviso dos remédios "desligado"): numa instalação nova, o aviso no
 // celular começa desligado; uma casa que já usava (com o arquivo) fica como estava
-if (store.nova) store.setApp({ alerts: { meds: false, late: 30, caregivers: [] } });
+// (e a que não abriu: sem saber o que já foi tomado, o aviso tocaria à toa até alguém restaurar)
+if (store.nova || store.arquivo.naoAbriu) store.setApp({ alerts: { meds: false, late: 30, caregivers: [] } });
 store.trimVersions(); // Versões anteriores: the 3 newest automatic and the 3 newest of before (older installs kept up to 60)
 // Mais › Configurações › Integrações: the ResolvIA and the GerencIA are off until turned on there
 const resolviaOn = () => store.data.app.resolvia_on === true;
@@ -280,9 +281,21 @@ async function registry() {
 /** Events through the REST API (older Home Assistant, and the .ics export). */
 async function fetchEvents(entityId, start, end) {
   const url = `${HA_REST}/calendars/${entityId}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
-  const res = await fetch(url, { headers: { authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(30000) });
+  // away (it restarts, no answer in 30 s): the person reads it in plain words, and what happened goes to the log
+  const fora = (motivo) => {
+    log.warn(`Home Assistant: os eventos de ${entityId} não vieram (${motivo})`);
+    return coded("ha_error", HA_FORA);
+  };
+  let res;
+  let list;
+  try {
+    res = await fetch(url, { headers: { authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(30000) });
+    if (res.ok) list = await res.json();
+  } catch (err) {
+    throw fora(err.message);
+  }
+  if (res.status >= 500) throw fora(`respondeu ${res.status}`);
   if (!res.ok) throw coded("ha_error", `O Home Assistant respondeu ${res.status} para ${entityId}`);
-  const list = await res.json();
   return (Array.isArray(list) ? list : []).map(normalizeApiEvent);
 }
 
@@ -415,6 +428,7 @@ async function restoreEvents(cals) {
 }
 
 async function makeBackup() {
+  store.arquivo.conferir(); // never an empty house in the place of the one that did not open
   const { cals, range } = await allEvents();
   const out = backups.save(backupZip(appData(store, VERSION), cals, VERSION, range, arquivos.paraZip()));
   log.info(`Backup criado em ${out.folder}/${out.name} (${cals.length} calendários)`);
@@ -538,6 +552,8 @@ class Session {
     if (DEV && !this.user.id && process.env.CRONOLOGIA_DEV_USER_ID) this.user = { id: process.env.CRONOLOGIA_DEV_USER_ID, name: process.env.CRONOLOGIA_DEV_USER_NAME || "" };
     ws.on("message", (text) => this.onMessage(text));
     ws.on("close", () => this.dispose());
+    ha.avisar(ws); // without Home Assistant, the screen says so
+    store.arquivo.avisar(ws); // the data that did not open or is not being saved (a full disk), too
   }
 
   send(obj) {
@@ -577,7 +593,7 @@ class Session {
     try {
       // the Extrato of the placar says who did it: the person of this Home Assistant user
       const person = home.personOfUser(this.user.id, this.user.name) || this.user.name || "";
-      await asActor({ by: home.participant(person) || person }, () => this.handle(id, type, msg));
+      await asActor({ by: home.participant(person) || person }, () => pedidoDaTela(() => this.handle(id, type, msg)));
     } catch (err) {
       this.error(id, err.code || "failed", err.message || String(err));
     }
@@ -589,7 +605,7 @@ class Session {
         return this.send({ id, type: "pong" });
 
       case "cronologia/bootstrap": {
-        await ha.whenReady();
+        await ha.whenReady(0); // for as long as it takes: the screen says what it waits for
         if (!calStates.size) await loadStates().catch(() => {});
         const [reg, aiStatus] = await Promise.all([registry(), ai.status().catch((err) => ({ ready: false, images: false, entities: [], reason: err.message }))]);
         return this.result(id, {
@@ -763,6 +779,11 @@ class Session {
       }
 
       // ---- Dados: versions, backups in share/cronologia
+      // the card «Os dados não abriram» of Agora, read: it goes away for the whole house
+      case "cronologia/dados/entendi":
+        store.arquivo.entendi();
+        return this.result(id);
+
       case "cronologia/versions/list":
         return this.result(id, listVersions(store.versionsDir));
 
@@ -1295,7 +1316,9 @@ function download(res, body, type, name) {
 async function handleData(fmt, res) {
   const name = `cronologia-${fileStamp()}`;
   try {
+    store.arquivo.conferir();
     if (fmt === "json") return download(res, Buffer.from(JSON.stringify(appData(store, VERSION), null, 1)), "application/json; charset=utf-8", `${name}.json`);
+    await ha.whenReady(); // the file never comes without the events
     const { cals, range } = await allEvents();
     if (fmt === "csv") return download(res, eventsCSV(cals), "text/csv; charset=utf-8", `${name}.csv`);
     return download(res, backupZip(appData(store, VERSION), cals, VERSION, range, arquivos.paraZip()), "application/zip", `${name}.zip`);
@@ -1388,6 +1411,7 @@ function indicadoresAgora({ graficos = false, compromissos = null, semResposta =
 
 async function handleRelatorio(url, res, pdfMode) {
   try {
+    await ha.whenReady();
     const periodo = url.searchParams.get("periodo") || "30d";
     const inicio = url.searchParams.get("inicio") || "";
     const fim = url.searchParams.get("fim") || "";
@@ -1501,9 +1525,9 @@ async function handleTools(req, res) {
 }
 
 const server = http.createServer((req, res) => {
-  const safeAsync = (p) => Promise.resolve(p).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { erro: "Erro interno." }); });
+  const safeAsync = (fn) => pedidoDaTela(fn).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { erro: "Erro interno." }); });
   // the CorrerIA reaches this app through the network of the apps, with its key (not through ingress)
-  if (req.url && req.url.split("?")[0] === FERRAMENTAS_ROTA) return safeAsync(handleTools(req, res));
+  if (req.url && req.url.split("?")[0] === FERRAMENTAS_ROTA) return safeAsync(() => handleTools(req, res));
   if (!allowed(req)) {
     res.writeHead(403).end("Forbidden");
     return;
@@ -1514,13 +1538,13 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/extract" && req.method === "POST") return handleExtract(req, res);
   if (url.pathname === "/api/chat" && req.method === "POST") return handleChat(req, res);
   if (url.pathname === "/api/voice" && req.method === "POST") return handleVoice(req, res);
-  if (url.pathname === "/api/export/ics" && req.method === "GET") return safeAsync(handleExport(url, res));
-  if (url.pathname === "/api/relatorio" && req.method === "GET") return safeAsync(handleRelatorio(url, res, false));
-  if (url.pathname === "/api/relatorio.pdf" && req.method === "GET") return safeAsync(handleRelatorio(url, res, true));
+  if (url.pathname === "/api/export/ics" && req.method === "GET") return safeAsync(() => handleExport(url, res));
+  if (url.pathname === "/api/relatorio" && req.method === "GET") return safeAsync(() => handleRelatorio(url, res, false));
+  if (url.pathname === "/api/relatorio.pdf" && req.method === "GET") return safeAsync(() => handleRelatorio(url, res, true));
   const exp = url.pathname.match(/^\/api\/export\/(json|csv|zip)$/);
-  if (exp && req.method === "GET") return safeAsync(handleData(exp[1], res));
+  if (exp && req.method === "GET") return safeAsync(() => handleData(exp[1], res));
   if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, res);
-  if (url.pathname === "/api/anexos" || url.pathname.startsWith("/api/anexos/")) return safeAsync(handleAnexos(req, res, url));
+  if (url.pathname === "/api/anexos" || url.pathname.startsWith("/api/anexos/")) return safeAsync(() => handleAnexos(req, res, url));
   const font = url.pathname.match(/^\/fonts\/([a-z0-9-]+\.woff2)$/);
   const file = font ? [`fonts/${font[1]}`, "font/woff2", true] : FILES[url.pathname];
   if (!file || (req.method !== "GET" && req.method !== "HEAD")) {

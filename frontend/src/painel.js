@@ -1369,13 +1369,6 @@ export const painelStyles = css`
     width: 19px;
     height: 19px;
   }
-  .painel > .brand-head > .status {
-    order: 2;
-    flex: 1;
-    min-width: 0;
-    margin: 4px 0 0;
-    font-size: 15px;
-  }
   .painel > .brand-head .full-clock {
     order: 3;
     margin: 0;

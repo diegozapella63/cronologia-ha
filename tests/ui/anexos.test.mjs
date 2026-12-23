@@ -80,7 +80,7 @@ describe("os Anexos: as peças", () => {
   });
   it("as sugestões: os campos do tipo, sem as observações; no Editar, a próxima vez; os lembretes da garantia e da receita", () => {
     const conta = sugestoesDe("conta", { title: "Luz", value: 187.4, date: "2026-12-10", repeat: "monthly", notes: "Código 123" }, { titulo: "Luz" }, { mode: "edit", title: "Luz" });
-    assert.deepEqual(conta.map((x) => [x.label, x.texto]), [["Valor", "R$ 187,40"], ["Vencimento", "10/12/2026"], ["Repete", "Todo mês"]]);
+    assert.deepEqual(conta.map((x) => [x.label, x.texto]), [["Valor", "R$\u00a0187,40"], ["Vencimento", "10/12/2026"], ["Repete", "Todo mês"]]);
     assert.ok(!conta.some((x) => x.muda && "notes" in x.muda), "o que está escrito no arquivo não vai para as observações");
     const m = sugestoesDe("manutencao", { title: "Trocar o filtro", every_n: 6, every_unit: "meses", last: "2026-06-01", warranty_until: "2028-01-10" }, { titulo: "Trocar o filtro" }, { mode: "edit", title: "Trocar o filtro", every: { n: 6, unit: "meses" } }, "2026-12-13");
     assert.deepEqual(m.map((x) => x.label), ["A cada", "Próxima vez", "Garantia até"]);

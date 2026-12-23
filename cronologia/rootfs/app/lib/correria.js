@@ -15,6 +15,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { writeAttachments } from "./anexos.js";
+import { resultOf } from "./usage.js";
 
 export const ROTA = "/api/integracao/ferramentas";
 
@@ -369,6 +370,20 @@ const usoDe = (u) => {
   return out;
 };
 
+/** What the person reads when the AI of Home Assistant fails. */
+export const IA_LIMITE = "A IA chegou ao limite de uso por agora. Tente de novo mais tarde.";
+export const IA_FORA = "A IA não respondeu. Tente de novo.";
+/**
+ * The error of the AI of Home Assistant in plain words. What it said («Error generating content due to: 429
+ * RESOURCE_EXHAUSTED…») goes to the log; the code tells Uso da IA what happened. Home Assistant away has its own words.
+ */
+export function erroDaIa(err, log = null) {
+  if (err && ["ha_fora", "disconnected"].includes(err.code)) return err;
+  const como = resultOf(err || new Error("erro"));
+  if (log) log.warn(`IA do Home Assistant: ${String((err && err.message) || err).replace(/\s+/g, " ").trim().slice(0, 400)}`);
+  return coded(como === "erro" ? "ha_error" : como, como === "cota" ? IA_LIMITE : IA_FORA);
+}
+
 /**
  * The one way to the AI: the AI task of Home Assistant (ai_task.generate_data; the files written in the media folder `dir`,
  * at `rel`, for it to read, and removed after) or, for correria.claude and correria.gemini, the central of the CorrerIA
@@ -382,14 +397,15 @@ export async function gerarDados({ ha, correria, entity, pedido, arquivos = [], 
     return { data: r.data, uso: r.uso };
   }
   if (typeof entity === "string" && entity.startsWith("conversation.")) {
-    const res = await ha.send(
-      { type: "call_service", domain: "conversation", service: "process", service_data: { text: pedido.instructions, agent_id: entity }, return_response: true },
-      timeout,
-    );
+    const res = await ha
+      .send({ type: "call_service", domain: "conversation", service: "process", service_data: { text: pedido.instructions, agent_id: entity }, return_response: true }, timeout)
+      .catch((err) => {
+        throw erroDaIa(err, ha.log);
+      });
     const resp = res && res.response && res.response.response ? res.response.response : {};
     const speech = (resp.speech && resp.speech.plain && resp.speech.plain.speech) || "";
     if (resp.response_type === "error") {
-      throw coded("ha_error", `O assistente de conversa respondeu com erro: ${String(speech).replace(/\s+/g, " ").trim().slice(0, 160)}`);
+      throw erroDaIa(new Error(speech || "o assistente de conversa respondeu com erro"), ha.log);
     }
     return { data: speech, uso: null };
   }
@@ -400,6 +416,8 @@ export async function gerarDados({ ha, correria, entity, pedido, arquivos = [], 
     if (att) data.attachments = att.attachments;
     const res = await ha.send({ type: "call_service", domain: "ai_task", service: "generate_data", service_data: data, return_response: true }, timeout);
     return { data: res && res.response ? res.response.data : null, uso: null };
+  } catch (err) {
+    throw erroDaIa(err, ha.log);
   } finally {
     if (att) att.done();
   }

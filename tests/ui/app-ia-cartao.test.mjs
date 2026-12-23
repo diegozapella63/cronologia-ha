@@ -116,6 +116,11 @@ describe("small helpers", () => {
     app._buscaCartoes = () => true;
     app._buscaConfig();
     assert.equal(nada.hidden, true);
+    // cleared: the box of the results goes away, and the phrase with it
+    nada.hidden = false;
+    Object.defineProperty(app, "renderRoot", { value: { querySelector: (s) => (s === "#config-nada" ? nada : null), querySelectorAll: () => [] }, configurable: true });
+    app._buscaConfig();
+    assert.equal(nada.hidden, true);
   });
   it("Agora without calendars: how to begin one", async () => {
     const app = await abrir();
@@ -225,13 +230,33 @@ describe("the clock of a ticket, the order of the cards and the app offline", ()
     assert.equal(app._app("now_hidden", null), null);
     assert.match(render(app._renderNow()).html, /now-busca/);
   });
-  it("offline: the warning on top and the head says it is reconnecting", async () => {
+  it("offline: the warning on top, once, with who is away: the app or Home Assistant", async () => {
     const app = await abrir();
-    app._online = false;
     app._path = "";
-    const r = t(app.render());
-    assert.match(r, /Sem conexão com o CronologIA\. Reconectando…/);
-    assert.match(r, /Reconectando ao CronologIA…/);
+    assert.doesNotMatch(t(app.render()), /Reconectando/);
+    app._onHa(false);
+    assert.equal(t(app.render()).match(/Reconectando/g).length, 1);
+    assert.match(t(app.render()), /Sem conexão com o Home Assistant\. Reconectando…/);
+    app._online = false;
+    assert.equal(t(app.render()).match(/Reconectando/g).length, 1);
+    assert.match(t(app.render()), /Sem conexão com o CronologIA\. Reconectando…/);
+  });
+  it("Home Assistant is back: the AI, the Falar and the events are read again; before the app opens, the message of the loading", async () => {
+    const app = await abrir();
+    const feito = [];
+    app._refreshAi = () => feito.push("ia");
+    app._loadVoice = (fresh) => feito.push(`falar ${fresh}`);
+    app._store = { ...app._store, reloadAll: () => feito.push("eventos") };
+    app._onHa(false);
+    assert.deepEqual(feito, []);
+    app._onHa(true);
+    assert.deepEqual(feito, ["ia", "falar true", "eventos"]);
+    app._ready = false;
+    app._onHa(false);
+    assert.match(t(app.render()), /Sem conexão com o Home Assistant\. Reconectando…/);
+    app._onHa(true);
+    assert.match(t(app.render()), /Abrindo a agenda…/);
+    assert.equal(feito.length, 3, "not open yet: the boot reads it all");
   });
 });
 

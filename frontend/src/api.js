@@ -1,10 +1,16 @@
 // Connection to the MemorIA app server (/ws) plus helpers to talk to the
 // Home Assistant frontend around us (theme, user, haptics, navigation).
 
+/** Home Assistant away from the app for this long, the screen says so (a short drop is not noticed). */
+const HA_FORA_MS = 3000;
+
 class AppConnection {
-  constructor(url, onStatus) {
+  constructor(url, onStatus, onHa, onDados) {
     this.url = url;
     this.onStatus = onStatus;
+    this.onHa = onHa;
+    this.onDados = onDados; // the data that did not open or is not being saved (dados-aviso.js)
+    this.haUp = true; // the app has Home Assistant (the server says when it goes away and comes back)
     this.nextId = 1;
     this.pending = new Map();
     this.subs = new Set();
@@ -27,6 +33,9 @@ class AppConnection {
       this.everOpened = true;
       for (const sub of this.subs) this._startSub(sub);
       for (const q of this.queue.splice(0)) ws.send(q.text);
+      // the server says right away when Home Assistant is still away: a second without that, it is back
+      if (!this.haUp) this._haT = setTimeout(() => this._ha(true), 1000);
+      if (this.onDados) this.onDados(null); // the server says it again, if there still is something to say
       if (this.onStatus) this.onStatus(true);
       if (again) for (const f of this.reconnectHandlers) f();
     };
@@ -51,11 +60,13 @@ class AppConnection {
       } else if (msg.type === "event") {
         const sub = this.byId.get(msg.id);
         if (sub) sub.cb(msg.event);
-      }
+      } else if (msg.type === "ha") this._ha(msg.up !== false);
+      else if (msg.type === "dados" && this.onDados) this.onDados({ voltou: msg.voltou, nao_abriu: msg.nao_abriu, falha: msg.falha });
     };
     ws.onclose = () => {
       const was = this.open;
       this.open = false;
+      clearTimeout(this._haT);
       this.byId.clear();
       // a revisão: o que esperava na fila e a tela já ouviu como falha («Sem conexão») nunca vai depois, quando a conexão volta
       // (o Começar do zero ou o Apagar minutos depois; tentar de novo criava em dobro)
@@ -74,6 +85,18 @@ class AppConnection {
 
   onReconnect(fn) {
     this.reconnectHandlers.push(fn);
+  }
+
+  /** {type: "ha", up}: back is told at once; away, only when it lasts. */
+  _ha(up) {
+    clearTimeout(this._haT);
+    if (up === this.haUp) return;
+    const dizer = () => {
+      this.haUp = up;
+      if (this.onHa) this.onHa(up);
+    };
+    if (up) dizer();
+    else this._haT = setTimeout(dizer, HA_FORA_MS);
   }
 
   _send(obj) {
@@ -200,11 +223,28 @@ export class Api {
     const url = new URL("ws", location.href);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     this.statusHandlers = [];
-    this.conn = new AppConnection(url.href, (up) => this.statusHandlers.forEach((f) => f(up)));
+    this.haHandlers = [];
+    this.dadosHandlers = [];
+    this.conn = new AppConnection(url.href, (up) => this.statusHandlers.forEach((f) => f(up)), (up) => this.haHandlers.forEach((f) => f(up)), (d) => this.dadosHandlers.forEach((f) => f(d)));
   }
 
   onStatus(fn) {
     this.statusHandlers.push(fn);
+  }
+
+  /** The app without Home Assistant (false, after 3 s) and with it again (true). */
+  onHa(fn) {
+    this.haHandlers.push(fn);
+  }
+
+  /** What happened to the data file ({voltou, nao_abriu, falha}); null: nothing to say (dados-aviso.js). */
+  onDados(fn) {
+    this.dadosHandlers.push(fn);
+  }
+
+  /** The card «Os dados não abriram», read: it goes away for the whole house. */
+  dadosEntendi() {
+    return this.call("cronologia/dados/entendi");
   }
 
   onReconnect(fn) {

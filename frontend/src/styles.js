@@ -1560,6 +1560,7 @@ export const styles = css`
     background: var(--rv-surface);
     border-radius: 28px 28px 0 0;
     padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-top: 76px;
     box-shadow: var(--rv-shadow);
     animation: rv-up 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   }
@@ -1569,9 +1570,6 @@ export const styles = css`
     max-height: 94dvh;
     padding: 0;
     overflow: hidden;
-  }
-  .sheet.sheet-rv > .grab {
-    display: none;
   }
   .sheet-rv > iframe {
     display: block;
@@ -1601,19 +1599,24 @@ export const styles = css`
       transform: translateY(100%);
     }
   }
-  .grab {
-    width: 42px;
-    height: 5px;
-    border-radius: 3px;
-    background: var(--rv-line-strong);
-    margin: 0 auto 12px;
-  }
   .sheet-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     margin-bottom: 14px;
+  }
+  /* a janela com o acabamento dos outros apps (a revisão da primeira versão; o dono: "Tudo que é big e padrão pode ajustar"):
+     a linha embaixo do título, de borda a borda, e nenhuma alça (a janela não arrasta); o título e o X ficam à vista
+     enquanto ela rola */
+  .sheet > .sheet-head {
+    position: sticky;
+    top: -10px; /* o respiro de cima da janela: o grudado conta a partir dele */
+    z-index: 3;
+    margin: -10px -20px 18px;
+    padding: 14px 20px 12px;
+    background: var(--rv-surface);
+    border-bottom: 1px solid var(--rv-line);
   }
   .sheet-head h3 {
     font-size: 22px;
@@ -2325,35 +2328,6 @@ export const styles = css`
     margin: 4px 0 0;
     text-wrap: balance;
   }
-  .status {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    margin: 12px 0 0;
-    color: var(--rv-muted);
-    font-size: 14px;
-  }
-  .status > .dot + span:last-child {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  .status .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex: none;
-    background: var(--rv-accent);
-    box-shadow: 0 0 0 3px var(--rv-accent-soft);
-  }
-  .status .dot.late {
-    background: var(--rv-late);
-    box-shadow: 0 0 0 3px var(--rv-late-soft);
-  }
-  .status .dot.off {
-    background: var(--rv-faint);
-    box-shadow: 0 0 0 3px rgba(127, 127, 127, 0.18);
-  }
 
   /* ---------- camera ("Digitalizar com IA") ---------- */
   .cam {
@@ -2829,9 +2803,6 @@ export const extraStyles = css`
   .result .r-title,
   .result .r-meta {
     display: block;
-  }
-  .status .now-btn {
-    padding: 0 2px;
   }
   .hint-card {
     display: flex;
@@ -3450,9 +3421,6 @@ export const extraStyles = css`
       border-radius: 24px;
       padding-bottom: 22px;
       animation-name: rv-pop;
-    }
-    .sheet .grab {
-      display: none;
     }
     /* 1.180.0: as janelas de adicionar e de editar com o dobro da largura (até 1280 px), 24 px de folga de cada lado */
     .sheet.larga {
@@ -4282,7 +4250,7 @@ export const extraStyles = css`
     border-radius: 0;
     box-shadow: none;
     animation: none;
-    padding-top: 16px;
+    padding-top: 10px;
   }
   :host([janela]) .toast,
   :host([janela]) .toast.has-sheet {

@@ -34,7 +34,7 @@ const icon = (name) =>
 const subTitle = (ic, text) => html`<div class="uso-sub">${icon(ic)}<span>${text}</span></div>`;
 /** US$ 0,09 in a cost tile; below one cent, US$ 0 and «menos de 1 centavo» under it (like the CorrerIA). */
 const costTile = (k, v) =>
-  html`<div class="uso-tile din"><span class="k">${k}</span>${v > 0 && v < 0.01 ? html`<span class="v">US$ 0</span><span class="s">menos de 1 centavo</span>` : html`<span class="v">US$ ${(Math.round((v || 0) * 100) / 100).toFixed(2).replace(".", ",")}</span>`}</div>`;
+  html`<div class="uso-tile din"><span class="k">${k}</span>${v > 0 && v < 0.01 ? html`<span class="v">US$\u00a00</span><span class="s">menos de 1 centavo</span>` : html`<span class="v">US$\u00a0${(Math.round((v || 0) * 100) / 100).toFixed(2).replace(".", ",")}</span>`}</div>`;
 /** 850 tokens, 1,2 mil tokens. */
 export const kTokens = (n) => (n >= 1000 ? `${n1(n / 1000)} mil` : String(Math.round(n || 0)));
 const calls = (n) => `${n} ${n === 1 ? "pedido" : "pedidos"}`;
@@ -43,8 +43,8 @@ const CENTRAL = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": 
 /** The id of the AI chosen, in words, when it is not in the list any more (correria.claude: Claude pelo CorrerIA). */
 export const aiLabel = (id) => CENTRAL[id] || id;
 const aiName = (id, names = {}) => CENTRAL[id] || names[id] || (id || "").replace(/^ai_task\./, "").replace(/_/g, " ") || "padrão do Home Assistant";
-/** US$ 0,0042: what a call by the CorrerIA cost (the estimate of the CorrerIA). */
-export const usd = (v) => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
+/** US$ 0,0042: what a call by the CorrerIA cost (the estimate of the CorrerIA); the sign and the number never apart. */
+export const usd = (v) => `US$\u00a0${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
 const when = (iso, now) => {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";

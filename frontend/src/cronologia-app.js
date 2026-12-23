@@ -14,6 +14,7 @@ import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
 import { BuscaMixin, buscaStyles } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
+import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
@@ -23,7 +24,7 @@ import { parentHass, detectDark } from "./api.js";
 import { EventStore, eventsOfDay, layoutDay, onDay, atSameStart } from "./events.js";
 import { parseICS } from "./ics.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
-import { ModelsMixin, byPeriod, partLeft } from "./models.js";
+import { KIND_UI, ModelsMixin, byPeriod, partLeft } from "./models.js";
 import { ChatMixin } from "./chat-panel.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
@@ -143,7 +144,7 @@ const icon = (name, cls = "") =>
 // 1.82.0 (padrão da família): an icon on every title (of each screen, each window, each option and each field), every
 // section folds with a tap on its heading and each field of choices of a window with a tap on its title (the device
 // keeps the closed ones)
-const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontuação": "award", Rotinas: "repeat", "Gráficos": "chart-column", "Relatório": "clipboard-list", Mais: "ellipsis", "Calendários": "layers", "Calendário": "calendar-days", Avisos: "bell-ring", "Férias": "plane", "Família": "users", "Configurações": "sliders-horizontal", Sobre: "info" };
+const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontuação": "award", Rotinas: "repeat", "Gráficos": "chart-column", "Relatório": "clipboard-list", Mais: "ellipsis", "Calendários": "layers", "Calendário": "calendar-days", Avisos: "bell-ring", "Férias": "plane", "Família": "users", "Configurações": "settings-2", Sobre: "info" };
 /** The icon of a window, by its title. */
 export const sheetIc = (t = "") =>
   /^Apagar/.test(t) ? "trash" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
@@ -223,7 +224,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))) {
+class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))) {
   static properties = {
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
     _sair: { state: true }, // 1.131.0: «Salvar as mudanças?»
@@ -242,6 +243,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     _ready: { state: true },
     _bootError: { state: true },
     _online: { state: true },
+    _haFora: { state: true },
     _path: { state: true },
     _sheet: { state: true },
     _form: { state: true },
@@ -258,7 +260,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     _home: { state: true },
   };
 
-  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), agoraResumoStyles, anexosStyles, unsafeCSS(medInfoStyles)];
+  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), agoraResumoStyles, anexosStyles, unsafeCSS(medInfoStyles)];
 
   constructor() {
     super();
@@ -268,6 +270,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     this._ready = false;
     this._bootError = null;
     this._online = true;
+    this._haFora = false; // o app sem o Home Assistant
     // an old address (kept in the history by an earlier version) becomes the new one
     this._path = canonPath((history.state && history.state.rvPath) || "");
     if (history.state && history.state.rvPath != null && history.state.rvPath !== this._path) history.replaceState({ ...history.state, rvPath: this._path }, "");
@@ -970,6 +973,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     this._started = true;
     this._store = new EventStore(this.api, () => this._ver++);
     this.api.onStatus((up) => (this._online = up));
+    if (this.api.onHa) this.api.onHa((up) => this._onHa(up));
+    if (this.api.onDados) this.api.onDados((d) => this._dadosMudou(d));
     this.api.onReconnect(() => this._boot(true));
     await this._boot(false);
     this.api.subscribeCalendars((ev) => this._onCalendar(ev)).catch(() => {});
@@ -988,6 +993,20 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
           this._home = ix;
         })
         .catch(() => {});
+  }
+
+  /** O app perdeu o Home Assistant (a faixa do alto diz) ou voltou a ter: o que foi lido sem ele, de novo. */
+  _onHa(up) {
+    this._haFora = !up;
+    if (!up || !this._ready) return;
+    this._refreshAi();
+    this._loadVoice(true);
+    this._store.reloadAll();
+  }
+
+  /** Com quem a tela está sem conexão ("": com ninguém). */
+  _semConexao() {
+    return !this._online ? "o CronologIA" : this._haFora ? "o Home Assistant" : "";
   }
 
   async _boot(again) {
@@ -2647,7 +2666,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     this._donosMemo = null;
     feriadosOn = this._app("feriados", true) !== false;
     if (!this._ready) {
-      return html`<div class="root"><div class="app"><main><div class="boot-msg">${this._bootError ? html`${icon("circle-alert")}<span>Não consegui abrir o CronologIA: ${this._bootError}. Tentando de novo…</span>` : html`<span class="spin">${icon("loader-circle")}</span><span>Abrindo a agenda…</span>`}</div></main></div></div>`;
+      return html`<div class="root"><div class="app"><main><div class="boot-msg">${this._haFora ? html`${icon("wifi-off")}<span>Sem conexão com o Home Assistant. Reconectando…</span>` : this._bootError ? html`${icon("circle-alert")}<span>Não consegui abrir o CronologIA: ${this._bootError}. Tentando de novo…</span>` : html`<span class="spin">${icon("loader-circle")}</span><span>Abrindo a agenda…</span>`}</div></main></div></div>`;
     }
     const view = this._shownView();
     const accent = this._accent();
@@ -2666,13 +2685,13 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     } else if (view.name === "more") page = this._renderMore();
     else if (view.name === "rewards") page = this._renderRewards();
     else if (view.name === "routines") page = this._renderRoutinesTab();
-    else page = this._renderNow();
+    else page = this._dadosNaoAbriu() ? html`<section class="page">${this._renderHead("Agora", null)}</section>` : this._renderNow();
     if (view.name !== "now") this._medsHold = this._choresHold = false;
     return html`
       <div class="root" style=${style}>
         <div class="app">
           ${!this.env || this.env.topbar ? html`<header class="topbar"><div class="title">Cronolog<b>IA</b></div></header>` : nothing}
-          ${!this._online ? html`<div class="offline">${icon("wifi-off")}<span>Sem conexão com o CronologIA. Reconectando…</span></div>` : nothing}
+          ${this._semConexao() ? html`<div class="offline" role="status">${icon("wifi-off")}<span>Sem conexão com ${this._semConexao()}. Reconectando…</span></div>` : this._dadosFaixa()}
           ${this._renderSide(view)}
           <main @touchstart=${(e) => this._onSwipeStart(e)} @touchend=${(e) => this._onSwipeEnd(e)}>${page}</main>
           ${this._renderNav(view)}
@@ -2987,16 +3006,14 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
   /** The top of every screen; up: the "‹ Mais" link of the screens of Mais, back to the menu. */
   _renderHead(title, status, extra = nothing, up = false) {
     const name = this._userName();
-    // 1.133.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): embaixo do
-    // título, só o aviso de que a conexão caiu
-    const st = !this._online ? { text: "Reconectando ao CronologIA…", tone: "off" } : null;
+    // 1.133.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): nada embaixo
+    // do título; sem conexão, quem diz é a faixa do alto (a .offline)
     return html`<header class="brand-head">
       <div class="head-row"><p class="eyebrow">${this._marca("brand")}${name ? html`<span class="sep"> · </span>Olá, ${name}` : ""}</p>${this._renderChatBtn()}${this._renderMicBtn()}${this._renderTopActs()}</div>
       ${up ? html`<button class="uplink" @click=${() => this._goMenu()}>${icon("chevron-left")}<span>Mais</span></button>` : nothing}
       ${this._withFullBtn(html`<h1 class="page-title">${PAGE_IC[title] ? html`<span class="mais-ic page-ic" aria-hidden="true">${icon(PAGE_IC[title])}</span>` : nothing}${title}</h1>`)}
-      ${st ? html`<p class="status"><span class="dot ${st.tone || ""}" aria-hidden="true"></span><span>${st.text}</span></p>` : nothing}
       ${extra}
-    </header>`;
+    </header>${title === "Agora" ? this._dadosCard() : nothing}`;
   }
 
   /** Computador: the actions at the top right (Conversar, Falar, Adicionar). 1.153.0 (o dono: "se o ler com IA já aparece no
@@ -3213,7 +3230,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     const rows = todas.filter((e) => this._casa("qhora", e.summary, (e.kind && e.kind.who) || "", (e.todo && e.todo.listName) || "", this._calLabel(this._cal(e.cal) || {}) || ""));
     return html`${this._sheetHead("Qualquer hora")}
       <p class="sheet-note top">${cap(dayLabel(d, now))} · ${done} de ${plural(list.length, "feita", "feitas")}</p>
-      ${todas.length ? this._buscaCampo("qhora", "Procurar no Qualquer hora", !rows.length, "Nada com isso.") : nothing}
+      ${todas.length ? this._buscaCampo("qhora", "Procurar no Qualquer hora", !rows.length) : nothing}
       <div class="any-list">
         ${this._partPickFor(rows, d)}
         ${rows.length ? rows.map((e) => this._renderAnyRow(e, d)) : todas.length ? nothing : html`<p class="empty-line">Nada sem horário neste dia.</p>`}
@@ -3939,7 +3956,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
         </div>
       </div>
       ${'' /* 1.161.0 (o dono: "procurar deve estar acima do hoje, igual o modo lista"): fora do cartão do dia, em cima dele */}
-      ${dayAll.length ? html`<div class="day-busca">${this._buscaCampo("mesdia", "Procurar neste dia", !dayEvents.length, "Nada com isso.")}</div>` : nothing}
+      ${dayAll.length ? html`<div class="day-busca">${this._buscaCampo("mesdia", "Procurar neste dia", !dayEvents.length)}</div>` : nothing}
       <div class="panel agenda day-panel">
         <div class="day-title ${sameDay(cur, now) ? "today" : ""}">
           <span class="dh-cal" aria-hidden="true"><small>${WEEKDAYS_SHORT[cur.getDay()].slice(0, 3)}</small><b>${cur.getDate()}</b></span>
@@ -4083,7 +4100,11 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
         ? html`<div class="panel agenda lista">
             ${byDay.map(({ d, list }) => html`<div class="ag-dia">${this._dayHead(d, list.length, () => this._openDay(d, "dia"))}${this._renderDayRows(list, d)}</div>`)}
           </div>`
-        : html`<div class="panel"><div class="empty"><div class="em-icon">${icon(needle ? "search" : "calendar-check")}</div><h3>${needle ? "Nada encontrado" : loading ? "Carregando…" : "Nada marcado"}</h3><p>${needle ? `Nenhum evento com “${clip(q, 30)}”.` : "Nenhum evento nos próximos 30 dias."}</p></div></div>`}
+        : needle
+          ? loading
+            ? nothing
+            : this._buscaNada("", "", () => (this._query = ""))
+          : html`<div class="panel"><div class="empty"><div class="em-icon">${icon("calendar-check")}</div><h3>${loading ? "Carregando…" : "Nada marcado"}</h3><p>Nenhum evento nos próximos 30 dias.</p></div></div>`}
     `;
   }
 
@@ -4114,7 +4135,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       <span class="abre-sep" aria-hidden="true"></span><label class="switch"><input type="checkbox" switch role="switch" .checked=${live(!c.hidden)} @change=${(e) => this._saveCalPrefs(c.id, { hidden: e.target.checked ? null : true })} aria-label="Mostrar ${c.name}" /><span class="track"></span></label>
     </div>`;
     return html`
-      ${todos.length ? this._buscaCampo("cals", "Procurar nos calendários", !cals.length, "Nenhum calendário com isso.", lado) : nothing}
+      ${todos.length ? this._buscaCampo("cals", "Procurar nos calendários", !cals.length, lado) : nothing}
       ${groups.map(
         (g) => html`<div class="panel">
           ${this._secHead("calendar-days", g.label)}
@@ -4296,7 +4317,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     };
     return html`<section class="page more-page config-page">
       ${this._renderHead("Configurações", status, nothing, true)}
-      ${this._buscaCampo("config", "Procurar", false, "", html`<button type="button" class="dobrar-tudo" data-cabecas=".panel > .fold-head" data-escopo=".page" data-todas hidden></button>`)}<p class="busca-nada" id="config-nada" hidden>Nenhuma configuração com isso.</p>
+      ${this._buscaCampo("config", "Procurar", false, html`<button type="button" class="dobrar-tudo" data-cabecas=".panel > .fold-head" data-escopo=".page" data-todas hidden></button>`)}${this._buscaNada("config", "config-nada")}
       ${busca
         ? html`<div class="config-tudo cfg-pares">${body}</div>`
         : html`<div class="tabs-wrap"><div class="seg compact more-tabs" role="tablist" aria-label="Seções de Configurações" @scroll=${() => this._markTabs()}>
@@ -4309,9 +4330,9 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
   /** 1.131.0: a busca nas Configurações esconde os cartões que não casam (e diz quando nenhum casou). */
   _buscaConfig() {
     const raiz = this.renderRoot && this.renderRoot.querySelector(".config-page .config-tudo");
-    if (!raiz) return;
-    const algum = this._buscaCartoes(raiz, "config");
-    const nada = this.renderRoot.querySelector("#config-nada");
+    const nada = this.renderRoot && this.renderRoot.querySelector("#config-nada");
+    // sem nada escrito não há a caixa dos resultados: a frase do que não achou sai junto
+    const algum = !raiz || this._buscaCartoes(raiz, "config");
     if (nada) nada.hidden = algum || !this._buscando("config");
   }
 
@@ -4959,7 +4980,6 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     return html`
       ${this._janela ? nothing : html`<div class="scrim ${this._sheet === "chat" ? "chat-scrim" : ""}" @click=${() => this._fechar()}></div>`}
       <div class="sheet ${JANELAS_LARGAS.has(this._sheet) && !falar ? "larga" : ""} ${falar ? "falar" : ""} ${this._sheet === "chat" ? "sheet-chat" : ""} ${this._sheet === "rvtodo" ? `sheet-rv ${this._rvq && this._rvq.pronto ? "pronto" : ""}` : ""}" tabindex="-1" role="dialog" aria-modal="true" style=${style} @keydown=${(e) => e.key === "Escape" && this._fechar()}>
-        ${this._janela ? nothing : html`<div class="grab"></div>`}
         ${body}
       </div>
       ${this._renderSair()}
@@ -4982,6 +5002,19 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
     </div>`;
   }
 
+  /** O alto da ficha de uma coisa (o compromisso, a conta, a tarefa), igual ao das outras janelas: o ícone dela, o nome e,
+      embaixo, de onde ela é. */
+  _fichaHead(ic, nome, sub, cor = "") {
+    return html`<div class="sheet-head ev-head" style=${cor || nothing}>
+      ${icon(ic, "sh-ic")}
+      <div class="ev-head-text">
+        <h3 class="display">${nome}</h3>
+        <p class="ev-cal">${sub}</p>
+      </div>
+      <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
+    </div>`;
+  }
+
   _renderEventSheet() {
     const e = this._form.ev;
     const now = new Date(this._now);
@@ -4996,16 +5029,9 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(GuardaMixi
       when = `${cap(dateShort(e.start, now))}, ${hm(e.start)} – ${dateShort(e.end, now)}, ${hm(e.end)}`;
     }
     const soon = e.start > now ? untilLabel(e.start - now) : e.end > now ? "acontecendo agora" : "";
-    // 1.209.1: a cor do calendário só no cabeçalho (o quadradinho e o «em 2 h»), não na janela toda
+    // 1.209.1: a cor do calendário só no cabeçalho (o pontinho antes do nome dele e o «em 2 h»), não na janela toda
     return html`
-      <div class="ev-head" style=${colorVars(this._colorOfEvent(e), this._dark)}>
-        <span class="ev-swatch"></span>
-        <div class="ev-head-text">
-          <h3 class="display">${e.summary}</h3>
-          <p class="ev-cal">${cal ? this._calLabel(cal) : e.cal}${soon ? html` · <b>${soon}</b>` : nothing}</p>
-        </div>
-        <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
-      </div>
+      ${this._fichaHead((KIND_UI[e.kind ? e.kind.kind : ""] || KIND_UI[""]).icon, e.summary, html`<span class="ev-swatch"></span>${cal ? this._calLabel(cal) : e.cal}${soon ? html` · <b>${soon}</b>` : nothing}`, colorVars(this._colorOfEvent(e), this._dark))}
       ${/* 1.202.0 (o dono, com a janela de uma rotina e a de um remédio: "essas informações deixa dentro de uma sessão
            retraivel tbm"; "mesma coisa aqui"): a hora, o Repete, o local e o resto numa seção Detalhes, que fecha como as
            outras; os botões (Feito, Quem fez?, Pular) embaixo dela. E (o dono: "os anexos devem aparecer somente no editar

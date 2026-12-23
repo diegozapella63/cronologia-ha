@@ -3,6 +3,7 @@ import { at } from "../helpers.mjs";
 import "../_lit.mjs";
 import { html } from "../../frontend/vendor/lit-all.min.js";
 import { fakeApi, hostOf } from "../_lit.mjs";
+import { BuscaMixin } from "../../frontend/src/busca.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -17,7 +18,7 @@ export const DAVI = { name: "Davi", person: "person.davi", pet: false, phone: fa
 export const REX = { name: "Rex", pet: true, phone: false, reach: true, care: "Ana" };
 export const SCORE = { enabled: true, period: "semana", participants: ["Ana", "Davi"], leader: "Ana", current: { key: "k", label: "16 a 22/11", start: "2026-11-16", end: "2026-11-22" }, rows: [], entries: [] };
 
-export class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
+export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixin) {
   constructor({ home = {}, app = {}, api = fakeApi(), me = "Ana", cals = [CASA, SAUDE], away = null, full = false, form = {}, now = NOW, def = null } = {}) {
     super(api);
     this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [ANA, DAVI], caregivers: [], gerencia: { ligado: false, contas: [] }, catalog: [], todos: { lists: [], items: [] }, score: null, ...home };
@@ -81,6 +82,9 @@ export class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
   }
   _sheetHead(t) {
     return html`<h3>${t}</h3>`;
+  }
+  _fichaHead(ic, nome, sub) {
+    return html`<h3>${nome}</h3><p>${sub}</p><button aria-label="Fechar" @click=${() => this._closeSheet()}></button>`;
   }
   _openEvent(e) {
     this.opened.push(e);

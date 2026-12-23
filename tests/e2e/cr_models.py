@@ -4,7 +4,7 @@ RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
 GERENCIA = _os.environ.get("E2E_GERENCIA", "")
 INVENTARIA = _os.environ.get("E2E_INVENTARIA", "")
 FIX = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "fixtures")
-import asyncio, json, os, subprocess, time, shutil, urllib.request, re, datetime
+import asyncio, json, os, subprocess, time, shutil, urllib.error, urllib.request, re, datetime
 from playwright.async_api import async_playwright
 from mais_lib import open_more
 # 1.210.0: a régua da skill padroes-tela (medidas.md): o elemento contra a referência do mesmo papel; [] quando iguais
@@ -42,6 +42,12 @@ def start():
     subprocess.run(["python3", f"{FIX}/gerencia_dados.py", f"{data}/gdata/gerencia.json"], check=True)
     genv = dict(os.environ, TZ="America/Sao_Paulo", GERENCIA_DEV="1", GERENCIA_PORTA="8191", GERENCIA_DATA=f"{data}/gdata", GERENCIA_SHARE=f"{data}/share/gerencia", GERENCIA_URL_INTERNA="http://127.0.0.1:8191", GERENCIA_HA_API="http://127.0.0.1:1/api")
     procs.append(subprocess.Popen(["python3", f"{GREPO}/gerencia/app/server.py"], env=genv, stdout=open(f"{data}/g.log", "w"), stderr=subprocess.STDOUT))
+    # o GerencIA demora mais para abrir do que o CronologIA numa máquina lenta: sem ele, as contas não chegam a tempo
+    for _ in range(120):
+        try:
+            urllib.request.urlopen("http://127.0.0.1:8191/", timeout=2).read(); break
+        except urllib.error.HTTPError: break
+        except Exception: time.sleep(0.25)
     env = dict(os.environ, TZ="America/Sao_Paulo", FAKE_MEDIA_DIR=f"{data}/media")
     procs.append(subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=env, stdout=open(f"{data}/fake.log", "w"), stderr=subprocess.STDOUT))
     time.sleep(0.7)

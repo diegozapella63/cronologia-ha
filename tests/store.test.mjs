@@ -50,34 +50,47 @@ describe("Store: loading and saving", () => {
     assert.equal(s.data.score.current, null);
     assert.equal(log.lines.length, 0, "a missing file is not a warning");
   });
-  it("a broken file is a warning, and the app starts empty", () => {
-    fs.writeFileSync(file(), "{not json");
-    const s = fresh();
-    assert.deepEqual(s.data.app, {});
-    assert.equal(log.lines[0][0], "warn");
-  });
   it("revisão: a broken file stays saved beside it, and the app opens the newest previous version that opens", () => {
     fs.writeFileSync(file(), "{not json");
     const vers = path.join(dir, "versoes");
     fs.mkdirSync(vers);
-    fs.writeFileSync(path.join(vers, "cronologia-2026-11-01-auto.json"), JSON.stringify({ app: { accent: "verde" } }));
-    fs.writeFileSync(path.join(vers, "cronologia-2026-11-02-auto.json"), "{também ruim");
+    fs.writeFileSync(path.join(vers, "cronologia-20261101-100000-auto.json"), JSON.stringify({ app: { accent: "verde" }, calendars: {} }));
+    fs.writeFileSync(path.join(vers, "cronologia-20261102-100000-auto.json"), "{também ruim");
+    fs.writeFileSync(path.join(vers, "cronologia-20261102-110000-auto.json"), "{}"); // not a house
     const s = fresh();
     assert.equal(s.data.app.accent, "verde");
     assert.equal(s.nova, undefined, "not a new install");
-    const ruins = fs.readdirSync(dir).filter((f) => f.startsWith("cronologia.json.ruim-"));
-    assert.equal(ruins.length, 1);
+    const ruins = fs.readdirSync(dir).filter((f) => f.startsWith("cronologia.json.ilegivel-"));
+    assert.deepEqual(ruins, ["cronologia.json.ilegivel-20261102-140000"]);
     assert.equal(fs.readFileSync(path.join(dir, ruins[0]), "utf8"), "{not json");
-    assert.ok(log.lines.some((l) => /cronologia-2026-11-01-auto\.json/.test(l[1])));
+    assert.ok(log.lines.some((l) => /cronologia-20261101-100000-auto\.json/.test(l[1])));
+    assert.equal(onDisk().app.accent, "verde", "written at once in its place");
     s.setApp({ view: "semana" });
     mock.timers.tick(400);
-    assert.equal(onDisk().app.accent, "verde", "what is written is the house, not an empty one");
+    assert.deepEqual(onDisk().app, { accent: "verde", view: "semana" }, "what is written is the house, not an empty one");
   });
-  it("revisão: a broken file and no copy it can save: a warning, and the app starts empty", () => {
-    fs.mkdirSync(file());
-    const s = fresh();
-    assert.deepEqual(s.data.app, {});
-    assert.ok(log.lines.filter((l) => l[0] === "warn").length >= 2);
+  it("revisão: a broken file and no version that opens: the app starts empty and writes nothing over it until someone restores", () => {
+    for (const ruim of ["{not json", "null", "[]", null]) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(dir);
+      if (ruim == null) fs.mkdirSync(file()); // a folder in its place: it can't even be copied
+      else fs.writeFileSync(file(), ruim);
+      log.lines.length = 0;
+      const s = fresh();
+      assert.deepEqual(s.data.app, {});
+      assert.equal(s.nova, undefined, "not a new install");
+      assert.deepEqual(log.lines.map((l) => l[0]), ["warn"]);
+      assert.match(log.lines[0][1], /Nenhuma versão anterior abre: nada é gravado por cima/);
+      s.setApp({ view: "semana" });
+      mock.timers.tick(60000);
+      assert.deepEqual(fs.readdirSync(dir), ["cronologia.json"]);
+      if (ruim != null) assert.equal(fs.readFileSync(file(), "utf8"), ruim);
+      // the backup brings the alerts already sent and the tasks linked with the ResolvIA: this house has none
+      s.replaceAll({ app: { accent: "verde" }, calendars: {}, sent: { dose: { targets: [], on: new Date(NOW).toISOString() } }, mirror: { "maint|calendar.casa|u1": { list: "todo.casa", uid: "t1" } } }, "antes-de-restaurar");
+      assert.equal(onDisk().app.accent, "verde");
+      assert.deepEqual([Object.keys(onDisk().sent), Object.keys(onDisk().mirror)], [["dose"], ["maint|calendar.casa|u1"]]);
+      assert.equal(fs.readdirSync(dir).filter((f) => f.startsWith("cronologia.json.ilegivel-")).length, 1);
+    }
   });
   it("save() writes 400 ms later, once, atomically; a new Store reads it back", () => {
     const s = fresh();

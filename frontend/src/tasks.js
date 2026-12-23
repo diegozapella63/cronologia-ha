@@ -269,11 +269,7 @@ export const TasksMixin = (Base) =>
       if (!t) return html`${this._sheetHead("Tarefa")}<p class="sheet-note top">Essa tarefa não está mais na lista.</p>`;
       const d = t.undated ? null : dueDate(t);
       return html`
-        <div class="ev-head">
-          <span class="ev-swatch"></span>
-          <div class="ev-head-text"><h3 class="display">${t.summary}</h3><p class="ev-cal">${t.listName} · <b>${dueText(t, now)}</b></p></div>
-          <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
-        </div>
+        ${this._fichaHead("list-checks", t.summary, html`${t.listName} · <b>${dueText(t, now)}</b>`)}
         <div class="ev-facts">
           <div class="fact">${icon("calendar-clock")}<span>${d ? html`Prazo: ${cap(dayLabel(d, now))}${t.allDay ? "" : ` às ${hm(d)}`}` : "Sem prazo"}</span></div>
           <div class="fact">${icon("list-checks")}<span>Lista ${t.listName} (ResolvIA)</span></div>
@@ -717,13 +713,8 @@ export const TasksMixin = (Base) =>
     _renderBringSheet() {
       const f = this._form;
       const now = new Date(this._now);
-      const head = (title, back) => html`<div class="sheet-head">
-        ${back ? html`<button class="icon-btn back" @click=${back} aria-label="Voltar">${icon("chevron-left")}</button>` : nothing}
-        <h3 class="display">${title}</h3>
-        <button class="icon-btn" tabindex="-1" @click=${() => this._closeSheet()} aria-label="Fechar">${icon("x")}</button>
-      </div>`;
       const error = f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing;
-      if (f.step === "loading") return html`${head("Trazer do ResolvIA")}<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Lendo a lista…</span></div>`;
+      if (f.step === "loading") return html`${this._sheetHead("Trazer do ResolvIA")}<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Lendo a lista…</span></div>`;
       if (f.step === "review" && f.preview) {
         const p = f.preview;
         const on = new Set(f.chosen);
@@ -735,7 +726,7 @@ export const TasksMixin = (Base) =>
           return `${it.every ? `a partir de ${day}` : day}${it.time ? ` às ${it.time}` : ""}`;
         };
         return html`
-          ${head(p.name, () => this._setForm({ step: "pick", preview: null, error: null }))}
+          ${this._sheetHead(p.name, () => this._setForm({ step: "pick", preview: null, error: null }), "list-checks")}
           <p class="sheet-note top">Cada tarefa marcada vira uma <b>Rotina da casa</b>.${p.canDelete ? " Depois, ela sai do ResolvIA." : ""}</p>
           ${p.items.length
             ? html`<div class="bring-list">
@@ -762,7 +753,7 @@ export const TasksMixin = (Base) =>
       }
       const lists = this._todosAll().lists.filter((l) => !l.unavailable);
       return html`
-        ${head("Trazer do ResolvIA")}
+        ${this._sheetHead("Trazer do ResolvIA")}
         <p class="sheet-note top">Escolha a lista.</p>
         <div class="bring-lists">
           ${lists.map(

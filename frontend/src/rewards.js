@@ -408,7 +408,7 @@ export const RewardsMixin = (Base) =>
       const lado = html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`;
       return html`<section class="page rewards">
         ${this._renderHead("Recompensas", { text: `${cap(NOUN[s.period])} de ${cur.label} · ${closes}` })}
-        ${this._buscaCampo("recompensas", "Procurar nas recompensas", false, "", lado)}${this._buscando("recompensas") ? html`<p class="busca-nada" id="rec-nada" hidden>Nada com isso.</p>` : nothing}
+        ${this._buscaCampo("recompensas", "Procurar nas recompensas", false, lado)}${this._buscando("recompensas") ? this._buscaNada("recompensas", "rec-nada") : nothing}
         ${this._renderLastResult(s)}
         <div class="panel board">
           ${s.rows.length === 2 ? this._renderDuel(s, total) : this._renderRanking(s)}
@@ -1150,7 +1150,6 @@ export const RewardsMixin = (Base) =>
               "plog",
               "Procurar no extrato",
               !f.lines.some((l) => this._casa("plog", ...this._extBusca(l))),
-              "Nada com isso.",
               html`<button type="button" class="dobrar-tudo" data-cabecas=".ext-dia > .ext-day" data-escopo="^.sheet" data-min="1" hidden></button>`,
             )
           : nothing}
@@ -1257,13 +1256,13 @@ export const RewardsMixin = (Base) =>
       if (!(s && s.enabled && s.participants.length))
         return html`<div class="panel score-off" id="recompensas-off">
           ${this._secHead("trophy", "Placar desligado", "Ligue o Usar recompensas em Configurações › Opções.")}
-          <div class="cat-nova"><button class="btn outline" @click=${() => this._go(pathOf({ name: "more", tab: "opcoes", config: true }))}>${icon("sliders-horizontal")}Abrir as Opções</button></div>
+          <div class="cat-nova"><button class="btn outline" @click=${() => this._go(pathOf({ name: "more", tab: "opcoes", config: true }))}>${icon("settings-2")}Abrir as Opções</button></div>
         </div>`;
       // 1.159.0 (o dono: "na aba recompensas coloca o procurar lá no topo, igual nos outros, ele deve procurar nas duas
       // sessões"): um Procurar só, no alto, como nos Calendários (o Abrir tudo na mesma linha, `lado`), que procura nos
       // Deméritos e no Valem pontos
       const achou = this._demerits().some((d) => this._casa("rec", d.title)) || this._valemLista().some((c) => this._casa("rec", c.summary, c.who || ""));
-      return html`${this._buscaCampo("rec", "Procurar nos deméritos e no que vale pontos", !achou, "Nada com isso.", lado)}
+      return html`${this._buscaCampo("rec", "Procurar nos deméritos e no que vale pontos", !achou, lado)}
         ${this._renderDemeritsSettings()} ${this._renderValemPontos()}`;
     }
 

@@ -53,13 +53,39 @@ export class Arquivos {
   }
 
   ler() {
+    const novo = { versao: 1, itens: {} };
+    let texto = "";
     try {
-      const c = JSON.parse(fs.readFileSync(this.arq, "utf8"));
+      texto = fs.readFileSync(this.arq, "utf8");
+    } catch (err) {
+      if (err.code === "ENOENT") return novo; // sem índice ainda
+      throw err; // está lá e não deu para ler: a faxina não pode achar que não há anexos
+    }
+    try {
+      const c = JSON.parse(texto);
       if (c && typeof c === "object" && c.itens && typeof c.itens === "object") return c;
     } catch {
-      /* sem índice ainda */
+      /* cortado no meio da gravação */
     }
-    return { versao: 1, itens: {} };
+    // o índice que não abre sai do lugar, guardado ao lado, e a faxina o refaz pelas pastas (antes, ela apagava todas)
+    const ruim = `${this.arq}.ilegivel-${Date.now()}`;
+    fs.renameSync(this.arq, ruim);
+    this.log.warn(`Anexos: o índice não abre e ficou guardado em ${path.basename(ruim)}. Os arquivos continuam lá.`);
+    return novo;
+  }
+
+  /** Os arquivos de uma pasta sem índice, pelos nomes e pelos bytes (o nome que cada um tinha se perdeu com o índice). */
+  _daPasta(h) {
+    const out = [];
+    for (const f of fs.readdirSync(path.join(this.dir, h))) {
+      const id = f.split(".")[0];
+      const cheio = path.join(this.dir, h, f);
+      const mime = ID_RE.test(id) ? tipoDoArquivo(fs.readFileSync(cheio)) : null;
+      if (!mime) continue;
+      const st = fs.statSync(cheio);
+      out.push({ id, arquivo: f, nome: nomeLimpo("", mime), mime, tamanho: st.size, em: st.mtime.toISOString() });
+    }
+    return out;
   }
 
   gravar(c) {
@@ -187,6 +213,20 @@ export class Arquivos {
     const c = this.ler();
     let mudou = false;
     let saiu = 0;
+    // as pastas sem índice: a de uma série que está no calendário volta para o índice (ele estragou, ou a gravação caiu no
+    // meio); as outras são lixo, menos quando o índice já estragou uma vez: aí ninguém sabe de quem são, e ficam
+    const pastas = fs.existsSync(this.dir) ? fs.readdirSync(this.dir) : [];
+    const estragou = pastas.some((f) => f.startsWith("indice.json.ilegivel-"));
+    const porHash = new Map(Object.keys(vistas).map((k) => [hashDe(k), k]));
+    for (const d of pastas) {
+      if (!HASH_RE.test(d) || c.itens[d]) continue;
+      const chave = porHash.get(d);
+      const arquivos = chave ? this._daPasta(d) : [];
+      if (arquivos.length) {
+        c.itens[d] = { chave, tipo: vistas[chave].tipo, titulo: vistas[chave].titulo, arquivos };
+        mudou = true;
+      } else if (!estragou) fs.rmSync(path.join(this.dir, d), { recursive: true, force: true });
+    }
     const dobra = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const comAnexos = new Set(Object.values(c.itens).map((it) => it.chave));
     for (const [h, it] of Object.entries(c.itens)) {
@@ -222,10 +262,6 @@ export class Arquivos {
         mudou = true;
         saiu++;
       }
-    }
-    // as pastas sem índice (uma gravação que caiu no meio)
-    for (const d of fs.existsSync(this.dir) ? fs.readdirSync(this.dir) : []) {
-      if (HASH_RE.test(d) && !c.itens[d]) fs.rmSync(path.join(this.dir, d), { recursive: true, force: true });
     }
     if (mudou) this.gravar(c);
     if (saiu) this.log.info(`Anexos: ${saiu} ${saiu === 1 ? "item apagado fora do app saiu" : "itens apagados fora do app saíram"}`);

@@ -338,7 +338,7 @@ describe("1.155.0: Mais › Calendários e a janela do calendário", () => {
     app._busca = { cals: um.name };
     assert.match(text(app._renderCalendarsTab()), new RegExp(um.name));
     app._busca = { cals: "nada assim zz" };
-    assert.match(text(app._renderCalendarsTab()), /Nenhum calendário com isso\./);
+    assert.match(text(app._renderCalendarsTab()), /Nada com esse nome\. Tente outra palavra\. Limpar/);
   });
 
   it("the window: Mostrar na agenda and Abrir na tela padrão do HA inside the field Opções", async () => {
@@ -416,7 +416,7 @@ describe("1.155.0: o Placar nas Opções e Mais › Recompensas", () => {
     assert.doesNotMatch(text(app._renderValemPontos()), /Lavar a louça/);
     app._busca = { rec: "zz nada" };
     assert.equal(render(app._renderValemPontos()).html.trim(), "", "nothing found: the card goes away");
-    assert.match(text(app._renderRewardsMais()), /Nada com isso\./);
+    assert.match(text(app._renderRewardsMais()), /Nada com esse nome\. Tente outra palavra\. Limpar/);
     app._busca = {};
     click(app._renderValemPontos(), /Tirar o lixo/);
     assert.equal(aberto, "Tirar o lixo", "a tap opens the item");

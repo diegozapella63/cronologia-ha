@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 
 const app = ["resolvia", "cronologia", "memoria"].find((a) => existsSync(new URL(`../${a}/rootfs/app/lib/pdf.js`, import.meta.url)));
-const { Pdf, formasSvg, caminhoSvg } = await import(new URL(`../${app}/rootfs/app/lib/pdf.js`, import.meta.url));
+const { Pdf, formasSvg, caminhoSvg, plain, winAnsi, textWidth, glyphChar } = await import(new URL(`../${app}/rootfs/app/lib/pdf.js`, import.meta.url));
 
 // arredondados, sem o -0 de uma conta que chega no zero por baixo
 const pontos = (ops) => ops.filter(([op]) => op !== "h").map(([, v]) => [+v.at(-2).toFixed(3) + 0, +v.at(-1).toFixed(3) + 0]);
@@ -95,4 +95,36 @@ test("o quadrado", () => {
   assert.ok(s.includes("0 0 1 RG"), "o ícone na cor");
   assert.ok(s.includes("0.5000 0 0 -0.5000 14.00"), "o ícone com 60% do lado, no meio");
   assert.ok(s.includes("2.20 w"), "o traço um pouco mais grosso");
+});
+
+// O que a letra do PDF não tem, e que antes virava «?»: a seta e os sinais de conta saem na Symbol, um parecido entra no
+// lugar do que não há, e o emoji sai com o espaço dele (o mesmo no pdf.py dos apps em Python)
+test("o emoji sai do texto com o espaço dele", () => {
+  for (const [antes, depois] of [["Comprar 🎂 para a Ana", "Comprar para a Ana"], ["Casa 🏠", "Casa"], ["🏠 Casa", "Casa"], ["a🎂b", "ab"], ["a 🎂🎉 🎂 b", "a b"],
+    [" 🎂 meio", " meio"], ["1️⃣ Leite 🇧🇷 👨‍👩‍👧 fim", "1 Leite fim"], ["🎂", ""]]) {
+    assert.equal(plain(antes), depois);
+    assert.equal(plain(depois), depois, "já legível, fica como está");
+    assert.equal(textWidth(antes, 10), textWidth(depois, 10), "a medida é a do que sai no papel");
+  }
+  assert.equal(plain(`x${glyphChar(3)} 🎂 y`), `x${glyphChar(3)} y`, "a letra que é uma figura fica");
+  const pdf = new Pdf();
+  pdf.text(10, 20, "🎂");
+  assert.ok(pagina(pdf).endsWith("Td () Tj ET"), "só um emoji: nada escrito");
+});
+
+test("um parecido no lugar do que a letra não tem", () => {
+  assert.equal(plain("−2 ≈ 3 · ◦ item · ⅓ · ș · a\tb · re\u00adal · Ana\u0301"), "–2 ~ 3 · • item · 1/3 · s · a b · real · Aná");
+  assert.equal(plain("Привет"), "??????", "a letra de outro alfabeto");
+  assert.deepEqual([...winAnsi("‹Š›")], [0x8b, 0x8a, 0x9b], "os outros sinais da WinAnsi");
+  assert.equal(plain(null), "");
+});
+
+test("a seta sai na Symbol", () => {
+  const pdf = new Pdf();
+  pdf.text(10, 20, "Ana → sábado", { size: 10 });
+  assert.ok(pagina(pdf).endsWith("Td (Ana ) Tj /F3 10 Tf (\\256) Tj /F1 10 Tf ( s\\341bado) Tj ET"), pagina(pdf));
+  assert.equal(+textWidth("→", 10).toFixed(2), 9.87);
+  pdf.text(10, 40, "≥≤", { size: 10, bold: true });
+  assert.ok(pagina(pdf).endsWith("Td /F3 10 Tf (\\263\\243) Tj /F2 10 Tf ET"), "a letra volta para o negrito");
+  assert.ok(pdf.build().toString("latin1").includes("/BaseFont /Symbol"));
 });

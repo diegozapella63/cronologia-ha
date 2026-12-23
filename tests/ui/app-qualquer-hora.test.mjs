@@ -98,7 +98,7 @@ describe("Qualquer hora", () => {
     assert.ok(achadas.length >= 1 && achadas.length < todas.length + 1 && achadas.every((l) => text(app.render()).includes(l)), `${alvo}: ${achadas}`);
     app._busca = { qhora: "zzzz nada" };
     assert.equal(linhas().length, 0);
-    assert.match(text(app.render()), /Nada com isso\./);
+    assert.match(text(app.render()), /Nada com esse nome\. Tente outra palavra\./);
     assert.doesNotMatch(text(app.render()), /Nada sem horário/);
     app._openAnyDay(new Date());
     assert.equal(linhas().length, todas.length, "a new opening, no search");
@@ -123,7 +123,7 @@ describe("Qualquer hora", () => {
     app._busca = { mesdia: "zzzz nada" };
     assert.equal(linhas(), 0);
     const t = text(app._renderMonth());
-    assert.match(t, /Nada com isso\./);
+    assert.match(t, /Nada com esse nome\. Tente outra palavra\./);
     assert.doesNotMatch(t, /Nada marcado/);
     app._busca = {};
     const longe = new Date();

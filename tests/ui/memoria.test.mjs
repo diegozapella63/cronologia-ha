@@ -176,7 +176,7 @@ describe("Agora › MemorIA", () => {
       assert.match(text(view), /Compras\s*Lista da semana/, "another one, its title");
       assert.doesNotMatch(text(view), /Voltar para o horário/, "on the time: no way back");
       fire(view, "Procurar bloco", "input", { target: { value: "zzz" } });
-      assert.match(text(app._renderMemoriaPanel(true)), /Nenhum bloco com esse nome/);
+      assert.match(text(app._renderMemoriaPanel(true)), /Nada com esse nome\. Tente outra palavra\./);
       fire(app._renderMemoriaPanel(true), "Procurar bloco", "input", { target: { value: "compr" } });
       view = app._renderMemoriaPanel(true);
       assert.doesNotMatch(text(view), /Ideias/);

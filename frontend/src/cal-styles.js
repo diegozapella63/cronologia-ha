@@ -1272,19 +1272,14 @@ export const calStyles = css`
   }
 
   /* ---------- event sheet ---------- */
-  .ev-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
+  /* o alto da ficha: o mesmo das outras janelas (.sheet-head), com o pontinho do calendário antes do nome dele */
   .ev-swatch {
-    width: 14px;
-    height: 14px;
-    border-radius: 5px;
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 50%;
     background: var(--c);
-    margin-top: 10px;
-    flex: none;
   }
   .ev-head-text {
     flex: 1;
@@ -5314,9 +5309,9 @@ export const calStyles = css`
   }
   .sh-ic {
     flex: none;
-    width: 30px;
-    height: 30px;
-    padding: 6px;
+    width: 32px;
+    height: 32px;
+    padding: 7px;
     border-radius: 9px;
     background: var(--rv-accent-soft);
     color: var(--rv-accent-ink, var(--rv-accent));

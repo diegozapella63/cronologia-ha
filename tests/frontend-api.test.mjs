@@ -131,6 +131,50 @@ describe("api: connection", () => {
     assert.deepEqual(ws3.sent.map((m) => m.type), ["depois"], "only what is still waiting for an answer");
   });
 
+  it("the app without Home Assistant: the screens hear it after 3 s, and right away when it is back", () => {
+    const { api, ws } = up();
+    const ha = [];
+    api.onHa((v) => ha.push(v));
+    ws.reply({ type: "ha", up: false });
+    mock.timers.tick(2999);
+    ws.reply({ type: "ha", up: true });
+    mock.timers.tick(10000);
+    assert.deepEqual(ha, [], "a short drop is not noticed");
+    ws.reply({ type: "ha", up: false });
+    mock.timers.tick(3000);
+    assert.deepEqual(ha, [false]);
+    // the app came back too, still without it: nothing new; with it: said after a second
+    ws.drop();
+    mock.timers.tick(1000);
+    const ws2 = FakeWS.all.at(-1);
+    ws2.open();
+    ws2.reply({ type: "ha", up: false });
+    mock.timers.tick(5000);
+    assert.deepEqual(ha, [false]);
+    ws2.drop();
+    mock.timers.tick(1000);
+    FakeWS.all.at(-1).open();
+    mock.timers.tick(1000);
+    assert.deepEqual(ha, [false, true]);
+  });
+
+  it("what happened to the data file (it did not open, a full disk): the screens hear it, and each connection starts clean", async () => {
+    const api = new Api();
+    const ouviu = [];
+    api.onDados((d) => ouviu.push(d));
+    const ws = FakeWS.all.at(-1);
+    ws.open();
+    const recado = { voltou: "", nao_abriu: true, falha: "" };
+    ws.reply({ type: "dados", ...recado });
+    const semResposta = assert.rejects(api.dadosEntendi()); // the connection drops before the answer
+    assert.ok(ws.last("cronologia/dados/entendi"));
+    ws.drop();
+    mock.timers.tick(1000);
+    FakeWS.all.at(-1).open();
+    assert.deepEqual(ouviu, [null, recado, null]);
+    await semResposta;
+  });
+
   it("the wait between tries stops growing at 15 s", () => {
     up().ws.drop();
     const waits = [];

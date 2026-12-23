@@ -398,10 +398,12 @@ describe("models: Mais › Rotinas", () => {
     assert.equal(text(a._renderCatalog()), "Agrupar por Tipo Quem faz Cômodo Frequência 1 cadastro Selecionar Remédios 1 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia");
     a._catQ = "purific";
     assert.equal(text(a._renderCatalog()), "Agrupar por Tipo Quem faz Cômodo Frequência 1 cadastro Selecionar Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador");
-    a._catQ = "zzz";
-    assert.equal(text(a._renderCatalog()), "Nada encontrado Nenhum cadastro com “zzz”.");
     click(a._renderCatalog(), "Limpar");
-    assert.deepEqual([a._catQ, a.updates > 1], ["", true]);
+    assert.deepEqual([a._catQ, a.updates > 1], ["", true], "the X of the field");
+    a._catQ = "zzz";
+    assert.equal(text(a._renderCatalog()), "Nada com esse nome. Tente outra palavra. Limpar");
+    click(a._buscaNada("", "", () => (a._catQ = "")), "Limpar");
+    assert.equal(controls(a._renderCatalog()).filter((c) => (c.aria || c.text) === "Limpar").length, 0, "nothing to clear any more");
   });
 
   it("on vacation, the routines and the maintenance that fall in it rest: Pausadas (n), folded, at the end", () => {

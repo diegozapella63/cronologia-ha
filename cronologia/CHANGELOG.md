@@ -1,5 +1,19 @@
 # Mudanças
 
+## 1.218.0
+
+- **Dados**: se o arquivo dos dados estragar, um cartão no **Agora** diz de quando é a versão que voltou, com o **Ver versões**. Antes, o app voltava a uma versão antiga sem avisar. Se nenhuma abrir, nada é apagado, e o cartão leva ao **Ver backups**.
+- **Disco cheio**: uma faixa no alto avisa que o que você mudar não fica guardado, e o app tenta de novo sozinho. Antes, a mudança parecia guardada e sumia ao reiniciar.
+- **Sem o Home Assistant**: uma faixa no alto diz, e a tela se completa sozinha quando a conexão volta. Antes, o app ficava em «Abrindo a agenda…».
+- **Contas do GerencIA**: quando os apps abrem juntos, depois de uma queda de luz, as contas aparecem em segundos. Antes, podia levar 1 minuto.
+- **Anexos**: se a lista dos anexos estragar, ela se refaz sozinha, e nenhum arquivo é apagado.
+- **Buscas**: quando nada aparece, a frase é a mesma em todo lugar, com o **Limpar** embaixo. Nas Configurações, dá para ler a palavra procurada também dentro de um botão verde.
+- **IA**: quando o limite de uso acaba, o app diz em português o que houve e o que fazer. Antes, vinha um erro em inglês.
+- **PDF do Relatório**: as setas e os sinais de conta saem certos.
+- **Janelas**: o título é do mesmo tamanho em todas, com o ícone, e fica à vista enquanto a janela rola. A do compromisso, a da conta e a da tarefa também.
+- **Ícones**: cada coisa tem o mesmo ícone nos apps da casa.
+- O app precisa do **Home Assistant 2025.8** ou mais novo.
+
 ## 1.217.0
 
 - **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.

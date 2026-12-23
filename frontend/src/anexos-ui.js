@@ -70,7 +70,7 @@ export function sugestoesDe(tipo, item, ctx = {}, f = null, hoje = ymd(new Date(
   const sug = (label, texto, muda) => texto && out.push({ label, texto, muda });
   if (ch.title && ch.title !== (f ? f.title : ctx.titulo)) sug("Nome", ch.title, { title: ch.title });
   if (tipo === "conta") {
-    if (ch.value) sug("Valor", `R$ ${ch.value}`, { value: ch.value });
+    if (ch.value) sug("Valor", `R$\u00a0${ch.value}`, { value: ch.value });
     if (ch.date) sug("Vencimento", dataBR(ch.date), { date: ch.date });
     if (item.repeat === "monthly" || item.repeat === "yearly") sug("Repete", item.repeat === "monthly" ? "Todo mês" : "Todo ano", { repeat: ch.repeat });
   }

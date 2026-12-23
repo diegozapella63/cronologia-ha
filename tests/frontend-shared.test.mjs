@@ -10,6 +10,7 @@ import { USO_NOMES } from "../frontend/src/uso-nomes.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "../frontend/src/look.js";
 import { swipeStart, swipeEnd, slideIn } from "../frontend/src/swipe.js";
 import { DataMixin } from "../frontend/src/datapanel.js";
+import { DadosAvisoMixin } from "../frontend/src/dados-aviso.js";
 import { at as local } from "./helpers.mjs";
 
 const NOW = local(2026, 11, 2, 15, 30); // a Monday
@@ -304,7 +305,7 @@ describe("swipe", () => {
 // ------------------------------------------------------------------ datapanel.js
 
 describe("data panel: Mais › Dados", () => {
-  class Base extends hostOf(DataMixin) {
+  class Base extends DadosAvisoMixin(hostOf(DataMixin)) {
     constructor(api) {
       super(api);
       this.input = { value: "x", clicks: 0, click() { this.clicks++; } };
@@ -371,6 +372,15 @@ describe("data panel: Mais › Dados", () => {
     p.writable = ["calendar.casa"];
     click(p._renderDataPanel(), "Escolher .ics");
     assert.deepEqual(p.opened, ["export", "ics"]);
+  });
+  it("the data did not open: Exportar and Criar backup are off, with the reason on top; the .ics and the rest work", () => {
+    const p = P();
+    p._dados = { voltou: "", nao_abriu: true, falha: "" };
+    const v = p._renderDataPanel();
+    assert.match(text(v), /^Os dados não abriram .*Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma casa vazia\. Exportar /);
+    assert.doesNotMatch(render(v).html, /href="/, "no file to download");
+    assert.match(controls(v).find((c) => c.text === "Criar backup").attrs, /disabled/);
+    for (const b of ["Escolher", "Ver backups", "Ver versões"]) assert.doesNotMatch(controls(v).find((c) => c.text === b).attrs, /disabled/);
   });
   it("a download in the app says it is gathering the events (except the JSON); in the preview, that it doesn't download", () => {
     const p = P();

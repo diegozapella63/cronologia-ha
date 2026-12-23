@@ -371,7 +371,7 @@ describe("equip-picker: renderEquipPicker (with a tiny fake of lit)", () => {
     assert.match(render({}), /Escolha o cômodo ou busque entre 7 equipamentos\./);
     assert.match(render({ items: [ITEMS[0]], query: "" }).replace(/\s+/g, " "), /entre 1 equipamento\./);
     assert.match(render({ room: "garagem", roomName: "Garagem" }), /Nenhum equipamento em Garagem\./);
-    assert.match(render({ query: "piano" }), /Nada com “piano”\./);
+    assert.match(render({ query: "piano" }), /Nada com esse nome\. Tente outra palavra\./);
   });
   it("a chosen item becomes a card with its zone and room", () => {
     const out = render({ value: "fogao" });
@@ -554,8 +554,17 @@ describe("voice (frontend): micError", () => {
     assert.match(micError({ name: "NotFoundError" }), /Não achei um microfone/);
     assert.match(micError({ name: "OverconstrainedError" }), /Não achei um microfone/);
     assert.match(micError({ name: "NotReadableError" }), /outro app/);
-    assert.equal(micError({ name: "AbortError", message: "x" }), "Não consegui abrir o microfone (x).");
-    assert.equal(micError(null), "Não consegui abrir o microfone (erro).");
+    // the message of the browser is in English: it goes to the console, the screen says what to do
+    const avisos = [];
+    const era = console.warn;
+    console.warn = (...a) => avisos.push(a);
+    try {
+      assert.equal(micError({ name: "AbortError", message: "x" }), "Não consegui abrir o microfone. Tente de novo.");
+      assert.equal(micError(null), "Não consegui abrir o microfone. Tente de novo.");
+    } finally {
+      console.warn = era;
+    }
+    assert.equal(avisos.length, 2);
   });
   it("no API: https is needed on an insecure page", () => {
     globalThis.window = { isSecureContext: false };

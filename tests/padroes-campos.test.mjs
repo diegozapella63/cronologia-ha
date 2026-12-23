@@ -104,14 +104,14 @@ test("1.146.0: o X da janela, a alça de arrastar e a lixeira de uma linha ficam
   let x = 0;
   for (const f of SRC) {
     const s = ler(`frontend/src/${f}`);
-    // o X de toda janela (o Esc fecha): o _sheetHead, o alto do evento, da conta e da tarefa, os horários e as datas
+    // o X de toda janela (o Esc fecha): o _sheetHead, o _fichaHead (o evento, a conta e a tarefa), os horários e as datas
     for (const m of s.matchAll(TAG('<button(?=(?:=>|[^>])*aria-label="Fechar")(?=(?:=>|[^>])*(?:_fechar|_closeSheet|close\\(null\\)|onClose))'))) {
       x++;
       assert.match(m[0], /tabindex="-1"/, `${f}: ${m[0]}`);
     }
     for (const g of s.matchAll(TAG('<button class="(?:icon-btn )?grip"'))) assert.match(g[0], /tabindex="-1"/, `${f}: ${g[0]}`);
   }
-  assert.ok(x >= 7, `os X das janelas (${x})`);
+  assert.ok(x >= 4, `os X das janelas (${x})`);
   assert.match(app, /_sheetHead\(title, back, ic = ""\) \{[\s\S]{0,400}<button class="icon-btn" tabindex="-1" @click=\$\{\(\) => this\._fechar\(\)\} aria-label="Fechar">/);
   // 1.199.2: a janela da Ordem dos cartões (a da Agora e a dos Gráficos) foi para o ordem-cartoes.js
   assert.match(ler("frontend/src/ordem-cartoes.js"), /<button class="icon-btn grip" tabindex="-1"/, "a Ordem dos cartões");
@@ -129,6 +129,6 @@ test("1.172.0: o Procurar nas caixas de seleção longas", () => {
   assert.match(s, /<input type="search" placeholder="Procurar" aria-label="\$\{nome\}"/);
   assert.match(s, /const nome = \(title \? `Procurar em \$\{title\}` : "Procurar"\)/);
   assert.match(s, /class="ss-limpa" tabindex="-1" aria-label="Limpar a busca" hidden/);
-  assert.match(s, /Nada encontrado\./);
+  assert.match(s, /"Nada com esse nome\. Tente outra palavra\."/);
   assert.match(s, /normalize\("NFD"\)\.replace\(\/\[\\u0300-\\u036f\]\/g, ""\)\.toLowerCase\(\)/);
 });

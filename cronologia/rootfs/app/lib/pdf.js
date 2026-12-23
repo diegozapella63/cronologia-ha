@@ -1,7 +1,10 @@
 // A small PDF writer (no dependencies): A4 pages with text in Helvetica (regular and bold, WinAnsi, the accents of
 // Portuguese), lines, rectangles (rounded too) and paths. Coordinates from the top-left, in points. It makes the
 // report of the app a file to download, since the app Home Assistant on the phone doesn't print a page.
-// The same file in the ResolvIA and the MemorIA (tools/iguais.py): the name of the app goes in `producer`.
+// The same file in the ResolvIA, the CronologIA and the MemorIA (tools/iguais.py): the name of the app goes in `producer`.
+//
+// The arrows and the signs Helvetica has not (→ ≥ ≤) come from Symbol; what neither has becomes something similar, and
+// an emoji is left out with its space (plain). As the pdf.py of the apps in Python.
 //
 // Small pictures in the middle of a text (the emojis, which Helvetica has not): setGlyph(ch, {w, h, rgba}) gives a
 // character of the Private Use Area (U+E000..U+F8FF) a picture (RGBA, 8 bits); in a text, that character is drawn as the
@@ -13,15 +16,22 @@ const REGULAR = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278
 const BOLD = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,350,556,350,278,556,500,1000,556,556,333,1000,667,333,1000,350,611,350,350,278,278,500,500,350,556,1000,333,1000,556,333,944,350,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
 
 // the characters of WinAnsi outside Latin-1 (0x80..0x9F)
-const EXTRA = { "€": 0x80, "‚": 0x82, "„": 0x84, "…": 0x85, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97, "™": 0x99 };
+const EXTRA = {
+  "€": 0x80, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "ˆ": 0x88, "‰": 0x89, "Š": 0x8a, "‹": 0x8b, "Œ": 0x8c, "Ž": 0x8e,
+  "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97, "˜": 0x98, "™": 0x99, "š": 0x9a, "›": 0x9b, "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f,
+};
+// the signs Helvetica has not and Symbol has (another font every PDF reader brings): the code and the width of each one
+const SYMBOL = { "→": [174, 987], "←": [172, 987], "↑": [173, 603], "↓": [175, 603], "↔": [171, 1042], "≥": [179, 549], "≤": [163, 549], "≠": [185, 549], "∞": [165, 713] };
+const PIECES = /[→←↑↓↔≥≤≠∞]+|[^→←↑↓↔≥≤≠∞]+/g;
+// what neither has, as something similar (the minus sign and the "about" of the labels of the apps)
+const SWAP = { "−": "–", "≈": "~", "‐": "-", "‑": "-", "⁄": "/", "′": "'", "″": '"', "⋯": "…", "‣": "•", "◦": "•", "▪": "•", "●": "•", "\u00ad": "" };
 
-/** The byte of a character in WinAnsi ("?" when it has none). */
-function byteOf(ch) {
+/** The byte of a character in WinAnsi (0 when it has none). */
+function codeOf(ch) {
   const c = ch.codePointAt(0);
-  if (EXTRA[ch]) return EXTRA[ch];
-  if ((c >= 32 && c < 127) || (c >= 0xa0 && c <= 0xff)) return c;
-  return 63;
+  return EXTRA[ch] || ((c >= 32 && c < 127) || (c >= 0xa0 && c <= 0xff) ? c : 0);
 }
+const byteOf = (ch) => codeOf(ch) || 63; // "?"
 
 /** A character that stands for a picture (see setGlyph). */
 export const isGlyph = (ch) => {
@@ -33,17 +43,41 @@ export const glyphChar = (n) => String.fromCodePoint(0xe000 + n);
 const GLYPH_W = 1000; // one em
 const HAS_GLYPH = /[\ue000-\uf8ff]/;
 
+const LATIN = /^[\x20-\x7e\xa0-\xac\xae-\xff]*$/;
+const NO_LETTER = /[\p{So}\p{Sk}\p{M}\p{Cf}\p{Cc}\p{Cs}\p{Cn}]/u; // an emoji, a drawing or a mark nobody sees
+const writes = (ch) => codeOf(ch) > 0 || !!SYMBOL[ch] || isGlyph(ch);
+
+/** The text as the PDF can write it: a sign without a letter becomes a similar one, a letter from outside loses its
+ * ornament ("ș" becomes "s") and an emoji is left out with its space. "?" is only for a letter with nothing similar (of
+ * another alphabet). A character that stands for a picture stays. */
+export function plain(s) {
+  const t = String(s ?? "").normalize("NFC");
+  if (LATIN.test(t)) return t;
+  let out = "";
+  for (const c of t) {
+    const ch = c < " " ? " " : SWAP[c] ?? c;
+    if (!ch || writes(ch)) {
+      out += ch;
+      continue;
+    }
+    const similar = [...ch.normalize("NFKD")].filter((x) => !/\p{M}/u.test(x)).map((x) => SWAP[x] ?? x);
+    out += similar.length && similar.every(writes) ? similar.join("") : NO_LETTER.test(ch) ? "\0" : "?"; // "\0": the place of what goes
+  }
+  // between two words one space stays; at the start and at the end of the text, none
+  return out.replace(/( ?)\0(?:[\0 ]*\0)?( ?)/g, (m, a, b, at, all) => ((a && b) || ((a || b) && at > 0 && at + m.length < all.length) ? " " : ""));
+}
+
 /** Text as WinAnsi bytes (the characters that stand for pictures are left out). */
 export function winAnsi(s) {
-  return Buffer.from([...String(s ?? "").normalize("NFC")].filter((ch) => !isGlyph(ch)).map(byteOf));
+  return Buffer.from([...plain(s)].filter((ch) => !isGlyph(ch)).map(byteOf));
 }
 
 /** The width of a text in points (spacing: points between the letters). */
 export function textWidth(s, size, bold = false, spacing = 0) {
   const t = bold ? BOLD : REGULAR;
-  const chars = [...String(s ?? "").normalize("NFC")];
+  const chars = [...plain(s)];
   let w = 0;
-  for (const ch of chars) w += isGlyph(ch) ? GLYPH_W : t[byteOf(ch) - 32] || 0;
+  for (const ch of chars) w += isGlyph(ch) ? GLYPH_W : SYMBOL[ch] ? SYMBOL[ch][1] : t[byteOf(ch) - 32] || 0;
   return (w * size) / 1000 + spacing * Math.max(0, chars.length - 1);
 }
 
@@ -243,10 +277,11 @@ export class Pdf {
 
   /** Text at x, with its baseline at y (from the top). align: left | right | center (x is that edge); spacing: points
    * between the letters (like letter-spacing). */
-  text(x, y, s, { size = 11, bold = false, color = "#141a22", align = "left", spacing = 0 } = {}) {
+  text(x, y, text, { size = 11, bold = false, color = "#141a22", align = "left", spacing = 0 } = {}) {
+    const s = plain(text);
     const w = align === "left" ? 0 : textWidth(s, size, bold, spacing);
     const left = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
-    if (HAS_GLYPH.test(String(s ?? ""))) {
+    if (HAS_GLYPH.test(s)) {
       // the text in pieces: the letters as text, each picture in its place (one em wide, a little under the baseline)
       let cx = left;
       let run = "";
@@ -256,7 +291,7 @@ export class Pdf {
         cx += textWidth(run, size, bold, spacing) + spacing;
         run = "";
       };
-      for (const ch of [...String(s).normalize("NFC")]) {
+      for (const ch of s) {
         if (!isGlyph(ch)) {
           run += ch;
           continue;
@@ -269,8 +304,11 @@ export class Pdf {
       flush();
       return this;
     }
+    // a sign of Symbol in the middle of the text: the font changes and comes back
+    const font = `/${bold ? "F2" : "F1"} ${size} Tf`;
+    const show = (s.match(PIECES) || [""]).map((p) => (SYMBOL[p[0]] ? `/F3 ${size} Tf ${lit(Buffer.from([...p].map((c) => SYMBOL[c][0])))} Tj ${font}` : `${lit(winAnsi(p))} Tj`));
     // the spacing is kept by the graphics state: q … Q gives it back to the next texts
-    const t = `BT /${bold ? "F2" : "F1"} ${size} Tf ${spacing ? `${n(spacing)} Tc ` : ""}${rgb(color)} rg ${n(left)} ${n(this.H - y)} Td ${lit(winAnsi(s))} Tj ET`;
+    const t = `BT ${font} ${spacing ? `${n(spacing)} Tc ` : ""}${rgb(color)} rg ${n(left)} ${n(this.H - y)} Td ${show.join(" ")} ET`;
     this.ops.push(spacing ? `q ${t} Q` : t);
     return this;
   }
@@ -338,6 +376,7 @@ export class Pdf {
     const pagesId = add(null);
     const f1 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     const f2 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    const f3 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>");
     // the pictures (the emojis): each one with its transparency
     const stream = (dict, data) => Buffer.concat([Buffer.from(`<< ${dict} /Filter /FlateDecode /Length ${data.length} >>\nstream\n`), data, Buffer.from("\nendstream")]);
     const xobjs = [];
@@ -350,7 +389,7 @@ export class Pdf {
     for (const ops of this.pages) {
       const content = Buffer.from(ops.join("\n"), "latin1");
       const c = add(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\nstream\n`), content, Buffer.from("\nendstream")]));
-      kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xres} >> /Contents ${c} 0 R >>`));
+      kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R /F3 ${f3} 0 R >>${xres} >> /Contents ${c} 0 R >>`));
     }
     objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
     objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;

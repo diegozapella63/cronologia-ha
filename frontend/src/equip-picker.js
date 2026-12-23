@@ -95,7 +95,7 @@ export function renderEquipPicker({ lit, icon, items, room = null, roomName = ""
   let hint = nothing;
   if (!query && !room) hint = html`<p class="eq-hint">Escolha o cômodo ou busque entre ${items.length} ${items.length === 1 ? "equipamento" : "equipamentos"}.</p>`;
   else if (!query && room && !inRoom.length) hint = html`<p class="eq-hint">${bens ? "Nenhum bem no InventarIA." : `Nenhum equipamento em ${roomName}. Busque nos outros cômodos.`}</p>`;
-  else if (query && !inRoom.length && !others.length) hint = html`<p class="eq-hint">Nada com “${query}”.</p>`;
+  else if (query && !inRoom.length && !others.length) hint = html`<p class="eq-hint">Nada com esse nome. Tente outra palavra.</p>`;
   return html`<div class="eq-pick">
     <label class="eq-search">${icon("search")}<input type="search" .value=${query} placeholder="Procurar" aria-label=${room ? `Procurar em ${roomName}` : "Procurar equipamento"} ?autofocus=${autofocus} @input=${(e) => onQuery(e.target.value)} /></label>
     <div class="eq-res" data-resultados>

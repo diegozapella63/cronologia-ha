@@ -73,7 +73,7 @@ async def main():
         labels = await a.locator(".cat-row .label").all_inner_texts()
         check("Tirar o lixo" in labels and "Cálcio" in labels and "Regar as plantas" not in labels, "Buscar by person too")
         await box.fill("xyzw"); await A.wait_for_timeout(300)
-        check("Nada encontrado" in await a.locator(".page").first.inner_text(), "nothing found: says so")
+        check("Nada com esse nome. Tente outra palavra." in await a.locator(".page").first.inner_text(), "nothing found: says so")
         check(await a.locator(".esq-card").count() == 0, "and the Esquecidas hides too (the Procurar is for the whole screen)")
         await a.locator(".cat-search button[aria-label='Limpar']").click(); await A.wait_for_timeout(300)
         check(await a.locator(SECS).count() == 4 and await a.locator("#cat-esquecidas").count() == 1, "Limpar: all sections back, and the Esquecidas")

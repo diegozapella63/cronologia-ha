@@ -12,7 +12,9 @@ const dateText = (v) => otherLabel(v);
 
 // dates of this year (the label of a date of another year has the year: the tests do not depend on the clock)
 const Y = new Date().getFullYear();
-const XMAS = `${Y}-12-24`;
+// a date that is none of the shortcuts today: from 17 to 24 December, the 24th is the Sábado, the Amanhã or the Hoje
+const XMAS = Math.abs(new Date(Y, 11, 24) - Date.now()) > 15 * 864e5 ? `${Y}-12-24` : `${Y}-07-24`;
+const NOME = XMAS.slice(5, 7) === "12" ? "Dezembro" : "Julho";
 
 /** A <date-pick> without the DOM: its properties, and what it sends (pick). */
 function field(props = {}) {
@@ -60,9 +62,9 @@ describe("<date-pick>: the shortcuts and Outra data", () => {
     assert.match(other.attrs, new RegExp(`data-value="${XMAS}"`));
     assert.match(other.attrs, /aria-expanded="false"/);
     click(view(), dateText(XMAS));
-    assert.equal(dp._month, `${Y}-12`);
-    assert.match(text(view()), new RegExp(`Dezembro de ${Y} S T Q Q S S D`), "the week from Monday (weekStart 1)");
-    click(view(), longDate(`${Y}-12-31`));
+    assert.equal(dp._month, XMAS.slice(0, 7));
+    assert.match(text(view()), new RegExp(`${NOME} de ${Y} S T Q Q S S D`), "the week from Monday (weekStart 1)");
+    click(view(), longDate(`${XMAS.slice(0, 7)}-31`));
     assert.equal(dp._month, null, "a day picks it and closes");
   });
   it("Outra data with no date opens on the month of the min (a date that can not be before it)", () => {
@@ -120,14 +122,14 @@ describe("<date-pick>: the shortcuts and Outra data", () => {
     const el = made({ value: XMAS, min: "", max: "", _month: null, _months: true, querySelector: (q) => (q === ".cal" ? cal : null) });
     el._toggle();
     await el.updateComplete;
-    assert.deepEqual([el._month, el._months, seen], [`${Y}-12`, false, [{ block: "nearest", behavior: "smooth" }]]);
+    assert.deepEqual([el._month, el._months, seen], [XMAS.slice(0, 7), false, [{ block: "nearest", behavior: "smooth" }]]);
     el._toggle();
     await el.updateComplete;
     assert.deepEqual([el._month, seen.length], [null, 1]);
     const gone = made({ value: XMAS, min: "", max: "", _month: null, querySelector: () => null });
     gone._toggle(); // the month is not on the page yet (or a browser without scrollIntoView): no error
     await gone.updateComplete;
-    assert.equal(gone._month, `${Y}-12`);
+    assert.equal(gone._month, XMAS.slice(0, 7));
   });
 });
 

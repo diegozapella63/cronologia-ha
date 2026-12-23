@@ -32,6 +32,10 @@ export const buscaStyles = `
     -webkit-tap-highlight-color: transparent; }
   .busca-rapida .busca-x .i { width: 18px; height: 18px; }
   .busca-nada { color: var(--rv-muted); margin: 0 0 18px; }
+  .busca-nada[hidden] { display: none; }
+  .busca-nada > p { margin: 0 0 12px; }
+  .busca-nada > .btn { width: 100%; }
+  @media (min-width: 700px) { .busca-nada > .btn { width: 280px; } }
   .busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; }
   .busca-linha > .busca-rapida { flex: 1; min-width: 0; margin: 0; }
   .busca-linha > .dobrar-tudo { flex: none; }
@@ -49,12 +53,15 @@ export const buscaStyles = `
     .cfg-pares > .fechada, .cfg-pares > .cfg-junto > .fechada { align-self: start; }
     .cfg-pares.mos-um > *, .cfg-pares.mos-um > .cfg-junto > * { grid-column: 1 / -1; }
   }
-  ::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--rv-accent) 26%, var(--rv-surface)); color: inherit; text-decoration: underline 2px var(--rv-accent); text-underline-offset: 2px; }
+  ::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--rv-accent) 26%, var(--rv-surface)); color: var(--rv-text); text-decoration: underline 2px var(--rv-accent); text-underline-offset: 2px; }
 `;
 
 /** Marca o termo na tela, sem mexer no texto: o realce do teclas.js (window.realcarBusca, o mesmo em todos os apps). */
 export const realcarBusca = (raiz, termo, nome) =>
   typeof window !== "undefined" && typeof window.realcarBusca === "function" ? window.realcarBusca(raiz, termo, nome) : 0;
+
+/** A busca que não achou nada: a mesma frase em todos os apps (o PADROES.md, «Vazio, espera e erro com as mesmas frases»). */
+export const BUSCA_NADA = "Nada com esse nome. Tente outra palavra.";
 
 // espera a tela parar de mudar antes de marcar: cada render com a busca refaz uma vez, não a cada tecla
 export const REALCE_MS = 150;
@@ -83,9 +90,9 @@ export const BuscaMixin = (Base) =>
 
     /** O campo, no alto da lista; ph: o nome dele para o leitor de tela («Procurar item»); dentro, só «Procurar» (o
      *  PADROES.md, «Toda busca igual»; o dono: "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"); nada:
-     *  quando nada casou (o «Nada encontrado»); lado: o que vai na mesma linha, à direita do campo (o Abrir tudo e o
-     *  Fechar tudo; o dono: "Deixa o abrir e o fechar ao lado da busca"). */
-    _buscaCampo(k, ph, nada = false, vazio = "Nada encontrado.", lado = nothing) {
+     *  quando nada casou (o _buscaNada); lado: o que vai na mesma linha, à direita do campo (o Abrir tudo e o Fechar tudo;
+     *  o dono: "Deixa o abrir e o fechar ao lado da busca"). */
+    _buscaCampo(k, ph, nada = false, lado = nothing) {
       const v = (this._busca && this._busca[k]) || "";
       const campo = html`<div class="busca-rapida">${icon("search")}<input id=${`busca-${k}`} type="search" autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label=${ph}
           .value=${v} @input=${(e) => (this._busca = { ...(this._busca || {}), [k]: e.target.value })}
@@ -97,7 +104,13 @@ export const BuscaMixin = (Base) =>
           }} />
         ${v ? html`<button type="button" class="busca-x" aria-label="Limpar a busca" @click=${() => this._buscaLimpar(k)}>${icon("x")}</button>` : nothing}</div>`;
       return html`${lado === nothing ? campo : html`<div class="busca-linha">${campo}${lado}</div>`}
-        ${nada && this._buscando(k) ? html`<p class="busca-nada" role="status">${vazio}</p>` : nothing}`;
+        ${nada && this._buscando(k) ? this._buscaNada(k) : nothing}`;
+    }
+
+    /** A frase da busca que não achou, com o Limpar. id: a que a tela mostra e esconde sozinha (a das Configurações);
+     *  limpar: o da tela que guarda a busca noutro lugar (a de Buscar). */
+    _buscaNada(k, id = "", limpar = () => this._buscaLimpar(k)) {
+      return html`<div class="busca-nada" role="status" id=${id || nothing} ?hidden=${!!id}><p>${BUSCA_NADA}</p><button type="button" class="btn outline" @click=${limpar}>${icon("x")}Limpar</button></div>`;
     }
 
     _buscaLimpar(k) {
