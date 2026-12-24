@@ -5,6 +5,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { milhar } from "./kinds.js";
 
 export const AIRLABS_BASE = process.env.AIRLABS_URL || "https://airlabs.co/api/v9";
 export const LIMITE_MES_PADRAO = 1000;
@@ -254,7 +255,7 @@ export class Voos {
     try {
       await this._pedir("ping", {}, agora);
       const c = this.cota(agora);
-      return { ok: true, msg: `Pronta: ${c.usadas} de ${c.limite.toLocaleString("pt-BR")} consultas usadas neste mês (restam ${c.restam.toLocaleString("pt-BR")}).`, cota: c };
+      return { ok: true, msg: `Pronta: ${milhar(c.usadas)} de ${milhar(c.limite)} consultas usadas neste mês (restam ${milhar(c.restam)}).`, cota: c };
     } catch (e) {
       return { ok: false, msg: e.message || "Não deu para testar a AirLabs agora." };
     }

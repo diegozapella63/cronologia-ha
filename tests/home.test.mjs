@@ -1002,6 +1002,85 @@ describe("Home: maintenance", () => {
       ["calendar/event/delete", "calendar/event/create"],
     );
   });
+  // 1.221.0 (o Relatório e os gráficos não contavam a manutenção feita: o evento já tinha ido para a próxima data)
+  it("1.221.0: done leaves a mark with the day it was due; Desfazer takes it away, by the button and by the key", async () => {
+    const raw = filtro();
+    const day = "2026-11-02";
+    const key = `maint|${CAL}|filtro|${day}`;
+    const s = setup({ events: { [CAL]: [raw] } });
+    await s.home.maintDone(CAL, "filtro", "App", "Davi");
+    const { at: quando, ...marca } = s.store.data.checks[key];
+    assert.equal(quando, new Date(NOW).toISOString());
+    assert.deepEqual(marca, { by: "Davi", kind: "manutencao", moved: { cal: CAL, uid: "filtro", start: "2026-11-07", end: "2026-11-08", day, summary: "Trocar o filtro" } });
+    await s.home.maintUndo(CAL, "filtro");
+    assert.deepEqual(s.store.data.checks, {});
+    // pela chave (o CorrerIA, meia hora depois): o evento volta para o dia dele, sem o «Feito em» de hoje
+    const outra = setup({ events: { [CAL]: [raw] } });
+    await outra.home.maintDone(CAL, "filtro", "App", "Davi");
+    const foi = sentOf(outra.ha, "calendar/event/update")[0].event;
+    outra.home.tracked.get(CAL).events = [{ ...raw, start: foi.dtstart, end: foi.dtend, description: foi.description }];
+    await outra.home.check(key, false, "App", "manutencao");
+    const volta = sentOf(outra.ha, "calendar/event/update")[1].event;
+    assert.deepEqual([volta.dtstart, volta.dtend, parseKind(volta.description).history], ["2026-11-07", "2026-11-08", ["2026-05-07"]]);
+    assert.deepEqual([outra.store.data.checks, outra.store.pointsByKey(key)], [{}, null]);
+    // sem participante: o nome de quem fez, sem pontos; no Google, que recria o evento, ele é achado pelo nome
+    const g = setup({ events: { [CAL]: [raw] }, features: 3 });
+    await g.home.maintDone(CAL, "filtro", "App", "Visita");
+    assert.deepEqual([g.store.data.checks[key].by, g.store.data.checks[key].moved.recreated], ["Visita", true]);
+    const nova = { ...raw, uid: "novo", start: "2027-05-02", end: "2027-05-03" };
+    const cama = { uid: "c", summary: "Trocar o filtro", start: "2026-11-04", end: "2026-11-05", description: "#rotina\nVolta: 2 dias depois de feita" };
+    g.home.tracked.get(CAL).events = [cama, nova];
+    assert.equal(g.home.movedRaw(g.store.data.checks[key].moved, "manutencao"), nova, "the maintenance, not the routine of the same name");
+  });
+  it("1.221.0: who did it, answered later, goes to the mark too; the routines' ghosts and repairs do not see it", async () => {
+    const raw = filtro();
+    const key = `maint|${CAL}|filtro|2026-11-02`;
+    const { home, store, ha } = setup({ events: { [CAL]: [raw] } });
+    await home.maintDone(CAL, "filtro", "ResolvIA");
+    assert.deepEqual([store.data.checks[key].by, store.pointsByKey(key)], ["ResolvIA", null]);
+    home.lateMaintPoints(key, CAL, "filtro", "", "Aurora");
+    assert.deepEqual([store.data.checks[key].by, store.pointsByKey(key).who], ["Aurora", "Aurora"]);
+    home.lateMaintPoints(key, CAL, "filtro", "", "Visita");
+    assert.equal(store.data.checks[key].by, "Visita", "someone out of the placar: only the name");
+    // pela chave (Quem fez?): o nome e os pontos trocam juntos
+    home.check(key, true, "App", "manutencao", "Davi");
+    assert.deepEqual([store.data.checks[key].by, store.pointsByKey(key).who, store.pointsByKey(key).kind], ["Davi", "Davi", "manutencao"]);
+    store.removePoints(key);
+    home.check(key, true, "App", "manutencao", "Aurora");
+    assert.deepEqual([store.pointsByKey(key).who, store.pointsByKey(key).kind], ["Aurora", "manutencao"]);
+    // o conserto da rotina que ficou no lugar (healAfter) não mexe na manutenção
+    const antes = ha.sent.length;
+    home.lastMove = 0;
+    const presa = { ...raw, start: "2026-11-02", end: "2026-11-03", description: "#rotina\nVolta: 2 dias depois de feita\nFeito em: 02/11/2026" };
+    await home.healAfter([{ cal: CAL, raw: presa, k: parseKind(presa.description), key: "x" }]);
+    assert.equal(ha.sent.length, antes);
+  });
+  // 1.221.0 com a 1.220.1: num calendário que não muda eventos (o do Google), a manutenção recriada é achada pelo cômodo e
+  // pelo dia dela, e não só pelo nome
+  it("1.221.0: two maintenances of the same name in two rooms: Desfazer brings back only the one done", async () => {
+    const cozinha = filtro();
+    const sala = { ...cozinha, uid: "sala", description: cozinha.description.replace("Cozinha", "Sala") };
+    const key = `maint|${CAL}|filtro|2026-11-02`;
+    const { home, store, ha } = setup({ events: { [CAL]: [sala, cozinha] }, features: 3 });
+    await home.maintDone(CAL, "filtro", "App", "Davi");
+    const foi = sentOf(ha, "calendar/event/create")[0].event;
+    assert.deepEqual([store.data.checks[key].moved.next, store.data.checks[key].moved.who], [foi.dtstart, "Davi"]);
+    home.tracked.get(CAL).events = [sala, { uid: "nova", summary: foi.summary, start: foi.dtstart, end: foi.dtend, description: foi.description }];
+    await home.check(key, false, "App", "manutencao");
+    assert.deepEqual(sentOf(ha, "calendar/event/delete").map((m) => m.uid), ["filtro", "nova"], "the one of the other room stays");
+    assert.deepEqual([sentOf(ha, "calendar/event/create")[1].event.dtstart, store.data.checks], ["2026-11-07", {}]);
+  });
+  it("1.221.0: a routine with the name of a maintenance done today is still to do", async () => {
+    const rotina = { uid: "r", summary: "Trocar o filtro", start: "2026-11-02", end: "2026-11-03", description: "#rotina\nQuem faz: Davi\nPontos: 10\nVolta: 2 dias depois de feita" };
+    const { home, store, ha } = setup({ events: { [CAL]: [filtro(), rotina] }, features: 3 });
+    await home.maintDone(CAL, "filtro", "App", "Davi");
+    const foi = sentOf(ha, "calendar/event/create")[0].event;
+    home.tracked.get(CAL).events = [rotina, { uid: "nova", summary: foi.summary, start: foi.dtstart, end: foi.dtend, description: foi.description }];
+    home.rebuild();
+    assert.deepEqual(home.index.routines.map((r) => [r.summary, r.done]), [["Trocar o filtro", null]]);
+    const r = await home.check(`${CAL}|r|2026-11-02`, true, "App", "rotina", "Aurora");
+    assert.deepEqual([r.moved, r.ja, store.data.checks[`${CAL}|r|2026-11-02`].by], [true, undefined, "Aurora"]);
+  });
   it(
     "points of a maintenance done on two different days are two entries (late evening, then next morning)",
     async () => {

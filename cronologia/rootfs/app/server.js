@@ -22,9 +22,9 @@ import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
 import { normalizeApiEvent, toICS, toHAEvent } from "./lib/events.js";
-import { parseKind, medsList, novosDaqui, foldText, KINDS } from "./lib/kinds.js";
+import { parseKind, medsList, novosDaqui, foldText, KINDS, cleanAway } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
-import { Historico, resumoDosDias, somaDias, ymdDe, indicadores } from "./lib/historico.js";
+import { Historico, resumoDosDias, somaDias, ymdDe, indicadores, DIAS_MARCAS } from "./lib/historico.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { FeriadosApi } from "./lib/feriados-api.js";
 import { Voos } from "./lib/voos.js";
@@ -1373,10 +1373,14 @@ function handleImport(req, res) {
   });
 }
 
+/** 1.221.0: como as doses e as rotinas contam (o Agora, os gráficos e o Relatório): a tolerância da dose e os dias que não contam. */
+const comoConta = () => ({ late: home.settings().atraso, ferias: cleanAway(store.data.app.away), feriados: store.data.app.feriados !== false });
+
 /**
  * 1.194.0: fecha no histórico os dias que faltam (ontem; na primeira vez, os 90 de antes), pelos eventos e as marcações.
  * Roda sozinho (30 s depois de começar e a cada hora), nunca dentro de um pedido; um calendário que não respondeu deixa
- * para a próxima vez, para não contar como esquecido o que não foi lido.
+ * para a próxima vez, para não contar como esquecido o que não foi lido. 1.221.0: ao fechar um dia, relê os que ainda têm
+ * as marcações e acerta os já fechados (a rotina de anteontem marcada ontem).
  */
 let fechando = null;
 function fecharHistorico() {
@@ -1388,12 +1392,15 @@ function fecharHistorico() {
       const ids = [...calStates.keys()];
       if (!falta || !ids.length) return;
       const [desde, ate] = falta;
-      const inicio = new Date(`${desde}T00:00:00`).toISOString();
+      const marcas = somaDias(hoje, 1 - DIAS_MARCAS);
+      const inicio = new Date(`${marcas}T00:00:00`).toISOString();
       const fim = new Date(`${somaDias(ate, 1)}T00:00:00`).toISOString();
       const calendars = [];
       for (const id of ids) calendars.push({ entity_id: id, events: await fetchEvents(id, inicio, fim) });
-      historico.fechar(resumoDosDias({ calendars, checks: store.data.checks || {}, desde, ate, late: home.settings().atraso, copias: (home.index || {}).copias }), desde, ate);
-      log.info(`Histórico dos gráficos: ${desde === ate ? `o dia ${desde}` : `de ${desde} a ${ate}`} fechado`);
+      const dias = resumoDosDias({ calendars, checks: store.data.checks || {}, desde: marcas, ate, copias: (home.index || {}).copias, ...comoConta() });
+      historico.fechar(dias, desde, ate);
+      const acertados = historico.acertar(dias);
+      log.info(`Histórico dos gráficos: ${desde === ate ? `o dia ${desde}` : `de ${desde} a ${ate}`} fechado${acertados ? `; dias acertados: ${acertados}` : ""}`);
     } catch (err) {
       log.warn(`Histórico dos gráficos: ${err.message} (tento de novo daqui a uma hora)`);
     } finally {
@@ -1421,7 +1428,8 @@ async function handleRelatorio(url, res, pdfMode) {
     const inicio = url.searchParams.get("inicio") || "";
     const fim = url.searchParams.get("fim") || "";
     const calId = url.searchParams.get("cal") || "";
-    const r = rangeFromKey(periodo, new Date(), { inicio, fim, semana: store.data.app && store.data.app.week_start === 0 ? 0 : 1 });
+    const semana = store.data.app && store.data.app.week_start === 0 ? 0 : 1;
+    const r = rangeFromKey(periodo, new Date(), { inicio, fim, semana });
     const prefs = store.data.calendars || {};
     const ids = [...calStates.keys()].filter((id) => {
       if (calId && id !== calId) return false;
@@ -1433,14 +1441,16 @@ async function handleRelatorio(url, res, pdfMode) {
       const st = calStates.get(id);
       const p = prefs[id] || {};
       const name = p.name || (st && st.attributes && st.attributes.friendly_name) || id;
-      let evs = [];
+      let evs = null;
       try {
         evs = await fetchEvents(id, r.startIso, r.endIso);
       } catch (e) {
         log.warn(`Relatório: não li ${id}: ${e.message}`);
       }
-      calendars.push({ entity_id: id, name, color: p.color || "", events: evs });
+      calendars.push({ entity_id: id, name, color: p.color || "", events: evs || [], semResposta: !evs });
     }
+    // 1.221.0: nenhum calendário respondeu: o erro com o Tentar de novo, e não um relatório vazio
+    if (calendars.length && calendars.every((c) => c.semResposta)) throw coded("ha_error", HA_FORA);
     const scoreOn = !!(store.data.app && store.data.app.score && store.data.app.score.enabled);
     const data = cronologiaReportData({
       calendars,
@@ -1453,6 +1463,10 @@ async function handleRelatorio(url, res, pdfMode) {
       calId,
       historico: historico.ler(),
       ix: home.index || null, // 1.195.0: as Rotinas atrasadas por cômodo, do índice de agora
+      ...comoConta(),
+      ocultos: Object.keys(prefs).filter((id) => prefs[id] && prefs[id].hidden),
+      pessoas: (home.index && home.index.people) || [],
+      semana,
     });
     if (!pdfMode) return sendJson(res, 200, { ...data, periodoLabel: r.label });
     // 1.219.0 (o dono: "tirar o de quem é do filtro de relatórios"): o PDF é da casa toda; só com o cal ele diz de qual

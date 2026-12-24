@@ -4334,7 +4334,7 @@ export const extraStyles = css`
     animation: skel-shimmer 1.4s ease-in-out infinite;
   }
   .skeleton[aria-busy="true"] .skel-bar { height: 14px; margin: 10px 0; }
-  .skeleton[aria-busy="true"] .skel-kpi { height: 74px; }
+  .skeleton[aria-busy="true"] .skel-kpi { height: 132px; }
   @keyframes skel-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   /* 1.180.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela"): ao filtrar, os Gráficos e o
      Relatório de antes ficam à vista, um pouco apagados, até os novos chegarem; a resposta rápida (menos de 150 ms)

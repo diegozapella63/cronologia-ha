@@ -40,18 +40,31 @@ export const occurrenceKey = (cal, raw) => `${cal}|${raw.uid || raw.summary}|${r
 
 // ------------------------------------------------------------------ values
 
-/** "R$ 1.234,56", "1234.5", "89,90" -> number (or null). */
+/**
+ * "R$ 1.234,56", "1234.5", "89,90" -> number (or null). 1.221.0: o ponto depois da vírgula é o dos centavos: «R$1,234.56»,
+ * como o app gravava pelo CorrerIA (ver milhar).
+ */
 export function parseMoney(text) {
   let s = String(text || "").replace(/[^\d.,-]/g, "");
   if (!s) return null;
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  if (s.includes(",")) s = s.lastIndexOf(".") > s.lastIndexOf(",") ? s.replace(/,/g, "") : s.replace(/\./g, "").replace(",", ".");
   else if (/\.\d{3}$/.test(s) && !/\.\d{1,2}$/.test(s)) s = s.replace(/\./g, "");
   const n = Number(s);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
-export const formatMoney = (n, cents = true) =>
-  n == null ? "" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+/**
+ * 1234567 -> "1.234.567" (só inteiros). 1.221.0: sem o toLocaleString de pt-BR: no Home Assistant, o Node do app (Alpine) só
+ * tem o inglês, e a conta mudada pelo CorrerIA ficava «R$1,234.56» no evento, que o app lia como R$ 1,23.
+ */
+export const milhar = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+/** 1234.56 -> "R$ 1.234,56"; sem os centavos (cents: false), "R$ 1.235". */
+export function formatMoney(n, cents = true) {
+  if (n == null) return "";
+  const [reais, centavos] = Math.abs(n).toFixed(cents ? 2 : 0).split(".");
+  return `${n < 0 ? "-" : ""}R$\u00a0${milhar(reais)}${centavos ? `,${centavos}` : ""}`;
+}
 
 /** "6 meses", "1 ano", "90 dias" -> {n, unit} (unit is a key of UNITS). */
 export function parseEvery(text) {
@@ -474,11 +487,13 @@ export function afterCopies(occurrences) {
 
 /**
  * 1.220.1: this event is the one a mark (`c`) created again on another date (a calendar that can't change events, as the
- * Google one): the same name and the same person, with that day in its "Feito em" or on the date it went to.
+ * Google one): the same name and the same person, with that day in its "Feito em" or on the date it went to. 1.221.0: the
+ * mark of a maintenance, only for a maintenance.
  */
 export function recriadaDe(c, cal, raw, k) {
   const m = c && c.moved;
-  if (!m || !m.recreated || !m.summary || m.cal !== cal || m.summary !== raw.summary || !k || !k.after || raw.rrule) return false;
+  if (!m || !m.recreated || !m.summary || m.cal !== cal || m.summary !== raw.summary || !k || raw.rrule) return false;
+  if (c.kind === "manutencao" ? k.kind !== "manutencao" : !k.after) return false;
   if (m.who !== undefined && m.who !== (k.who || "")) return false;
   if (!c.skipped && !c.part && (k.history || []).includes(m.day)) return true;
   // (a mark from before 1.220.1 doesn't say the date it went to: by its name)
@@ -550,7 +565,8 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
   const movedToday = new Map();
   const recriadas = [];
   const copies = afterCopies(occurrences);
-  const deHoje = Object.entries(checks).filter(([, v]) => v && v.moved && Date.parse(v.at) >= t0);
+  // (1.221.0: a marcação da manutenção também leva o moved; ela não é de uma rotina)
+  const deHoje = Object.entries(checks).filter(([, v]) => v && v.moved && v.kind !== "manutencao" && Date.parse(v.at) >= t0);
   for (const [ck, v] of deHoje.sort((a, b) => Date.parse(a[1].at) - Date.parse(b[1].at))) {
     movedToday.set(`${v.moved.cal}|${v.moved.uid}`, [ck, v]);
     // recreated on a calendar that can't change events (Google): the new event has another uid

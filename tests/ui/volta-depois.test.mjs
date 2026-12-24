@@ -82,6 +82,12 @@ describe("Calendário › a routine done here, before the calendar shows it move
     assert.equal(app._movedStale(roupa({ start: at(2026, 11, 24), raw: { start: "2026-11-24", summary: "Estender roupa" } })), false, "moved");
     assert.equal(app._movedStale(roupa({ kind: { kind: "rotina", after: { n: 7, unit: "dias" }, history: ["2026-11-17"], points: 20 } })), false, "stuck: the event shows it");
     assert.equal(app._movedStale(roupa({ rrule: "FREQ=WEEKLY" })), false, "fixed days");
+    // 1.221.0: a manutenção feita também deixa a marcação; ela não é uma rotina feita no calendário nem esconde a rotina
+    const [chave, marca] = Object.entries(app._ix().checks)[0];
+    app._ix().checks = { [chave]: { ...marca, kind: "manutencao" } };
+    assert.equal(app._movedStale(roupa()), false);
+    assert.deepEqual(app._movedDoneEvents(...day(17)), []);
+    app._ix().checks = { [chave]: marca };
     app._home.checks = {};
     assert.equal(app._movedStale(roupa()), false, "not done");
   });

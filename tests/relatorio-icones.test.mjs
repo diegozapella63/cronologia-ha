@@ -17,7 +17,7 @@ const historico = { versao: 1, desde: "2026-11-01", fechado: "2026-12-07", dias:
 const ix = { catalog: [{ kind: "rotina", cal: "calendar.casa", rooms: ["Varanda"] }], routines: [{ kind: "rotina", cal: "calendar.casa", rooms: ["Varanda"], yesterday: true, done: null }], maint: [] };
 const dados = (scoreOn, comHistorico = false, comIndice = false) => cronologiaReportData({
   calendars: [{ entity_id: "calendar.casa", name: "Casa", color: "azul", events: [evMed, evRot, evComp] }],
-  checks: {}, score: { entries: [{ date: "2026-12-06", by: "Beto", points: 10, title: "Lavar varanda" }] }, scoreOn,
+  checks: {}, score: { entries: [{ key: "x", at: "2026-12-06T12:00:00-03:00", who: "Beto", points: 10, title: "Lavar varanda", kind: "rotina" }] }, scoreOn,
   startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8, ...(comHistorico ? { historico, hoje: "2026-12-08" } : {}), ...(comIndice ? { ix } : {}),
 });
 

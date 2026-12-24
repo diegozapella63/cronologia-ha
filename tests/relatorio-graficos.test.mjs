@@ -5,6 +5,10 @@ import { Pdf, wrap, textWidth, glyphChar, isGlyph } from "../cronologia/rootfs/a
 import { occurrenceKey } from "../cronologia/rootfs/app/lib/kinds.js";
 import { viewOf, pathOf, underMore, watchHaPath } from "../frontend/src/routes.js";
 
+// 1.221.0: os pontos como o store.js guarda ({key, at, who, points, title, kind}); com date e by, os testes passavam e os
+// pontos nunca apareciam nos Gráficos nem no Relatório
+const ponto = (dia, who, points, title = "") => ({ key: `x|${dia}|${who}|${title}`, at: new Date(`${dia}T12:00:00`).toISOString(), who, points, title, kind: "rotina" });
+
 test("rangeFromKey calcula períodos padrão e customizados", () => {
   const ref = new Date(2026, 11, 8, 12, 0);
   const r7 = rangeFromKey("7d", ref);
@@ -51,11 +55,11 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
   };
   const score = {
     entries: [
-      { date: "2026-12-06", by: "Beto", points: 10, title: "Lavar varanda" },
-      { date: "2026-12-07", by: "Ana", points: 15, title: "Organizar sala" },
-      { date: "2026-12-07", by: "Beto", points: -5, title: "Esqueceu luz" },
-      { date: "2026-11-01", by: "Ana", points: 99, title: "Fora do período" },
-      { date: "2026-12-30", by: "Ana", points: 99, title: "Depois do período" },
+      ponto("2026-12-06", "Beto", 10, "Lavar varanda"),
+      ponto("2026-12-07", "Ana", 15, "Organizar sala"),
+      ponto("2026-12-07", "Beto", -5, "Esqueceu luz"),
+      ponto("2026-11-01", "Ana", 99, "Fora do período"),
+      ponto("2026-12-30", "Ana", 99, "Depois do período"),
     ],
   };
 
@@ -116,7 +120,7 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
       { entity_id: "calendar.b", name: "B", color: "rosa", events: [{ uid: "b1", start: "2026-12-06T09:00:00-03:00", summary: "B" }] },
     ],
     checks: { [occurrenceKey("calendar.a", evMedOk)]: { at: 1 }, [occurrenceKey("calendar.a", evMedOk2)]: { at: 1 } },
-    score: { entries: [{ date: "2026-12-06", points: 0 }, { date: "2026-12-06", by: "Ana", points: -2 }] },
+    score: { entries: [ponto("2026-12-06", "", 0), ponto("2026-12-06", "Ana", -2)] },
     scoreOn: true, startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
   });
   const pdfEdge = cronologiaReportPdf(repEdge, { calLabel: "Casa" });
@@ -159,12 +163,12 @@ test("cronologiaReportData agrega compromissos, rotinas, remédios, cômodos e p
   const repBig = cronologiaReportData({
     calendars: [{ entity_id: "calendar.a", name: "Casa", color: "azul", events: muitos }],
     score: { entries: [
-      { date: "2026-11-15", by: "Ana", points: 5 },
-      { date: "2026-12-20", by: "Ana", points: 5 },
-      { date: "2026-12-05", by: "Ana", points: -3, title: "Atraso" },
-      { date: "2026-12-06", by: "Ana", points: -1, title: "Atraso" },
-      { date: "2026-12-06", by: "Beto", points: -2, summary: "Esqueceu" },
-      { date: "2026-12-06", by: "Beto", points: 10 },
+      ponto("2026-11-15", "Ana", 5),
+      ponto("2026-12-20", "Ana", 5),
+      ponto("2026-12-05", "Ana", -3, "Atraso"),
+      ponto("2026-12-06", "Ana", -1, "Atraso"),
+      ponto("2026-12-06", "Beto", -2, "Esqueceu"),
+      ponto("2026-12-06", "Beto", 10),
     ] },
     scoreOn: true, startYmd: "2026-12-01", endYmd: "2026-12-08", dias: 8,
   });
@@ -329,9 +333,9 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rGraf.html, /<b>Ana<\/b><small>6 rotinas · 1 manutenção<\/small>/);
   assert.match(rGraf.html, /aria-label="Feitos ao longo do período: 1\/12 4, 8\/12 9, 15\/12 0"/);
   assert.match(rGraf.html, /title="Todos: 2"/);
-  // o calendário: começa na terça (1/12/2026), dois quadrados fora antes
+  // o calendário: começa na terça (1/12/2026): 1.221.0, com a semana de segunda, um quadrado fora antes e um depois
   assert.equal((rGraf.html.match(/<i class="fora"><\/i>/g) || []).length, 2);
-  assert.match(rGraf.html, /<i class="ok" title="01\/12: 2 no horário, 0 com atraso, 0 esquecidas"><\/i>\s*<i class="atraso"[^>]*><\/i>\s*<i class="esquecida" title="03\/12: 1 no horário, 0 com atraso, 1 esquecida"><\/i>\s*<i class="nada"[^>]*><\/i>\s*<i class="sem" title="05\/12: sem registro"><\/i>/);
+  assert.match(rGraf.html, /<i class="fora"><\/i><i class="ok" data-dia="2026-12-01" title="01\/12: 2 no horário"><\/i><i class="atraso"[^>]*><\/i><i class="esquecida" data-dia="2026-12-03" title="03\/12: 1 esquecida, 1 no horário"><\/i><i class="nada"[^>]*><\/i><i class="sem" data-dia="2026-12-05" title="05\/12: sem registro"><\/i><i class="fora">/);
   assert.match(rGraf.html, /aria-label="Feito × esperado: nov 80%, dez —"/);
   assert.match(rGraf.html, /style="height:95%" title="Remédios: 95%"/);
   // ainda juntando: só a frase
@@ -418,7 +422,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
       ] },
     ],
     checks: {},
-    score: { entries: [{ date: "2026-12-06", by: "Ana", points: -3, summary: "Atraso" }, { date: "2026-12-06", by: "Ana", points: -1 }] },
+    score: { entries: [ponto("2026-12-06", "Ana", -3, "Atraso"), ponto("2026-12-06", "Ana", -1)] },
     scoreOn: true,
     startYmd: "2026-12-01",
     endYmd: "2026-12-08",
@@ -431,14 +435,14 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   // ramos extras de graficos-relatorio.js e relatorio.js (1 calendário, sem _cals/_relQuery/api, _scoreOn ligado, ids desconhecidos, 1 item em gSplit, sub vazio no PDF)
   const umItem = {
     periodoLabel: "",
-    periodo: { startYmd: "2026-12-01", startBr: "01/12/2026", endBr: "08/12/2026", dias: 8 },
-    resumo: { total: 1, mediaDia: 0.1, eventos: 1, rotinasTotal: 0, rotinasFeitas: 0, rotinasPct: null, remediosTotal: 0, remediosTomados: 0, remediosPct: null, pontosTotal: 0 },
+    periodo: { startYmd: "2026-12-01", startBr: "01/12/2026", endBr: "08/12/2026", dias: 8, ate: "até o dia 8" },
+    resumo: { total: 1, mediaDia: 0.1, eventos: 1, eventosRealizados: 0, eventosPorVir: 1, eventosPct: null, rotinasTotal: 0, rotinasFeitas: 0, rotinasPct: null, remediosTotal: 0, remediosTomados: 0, remediosPct: null, pontosTotal: 0 },
     porCal: [{ nome: "Casa", total: 1, cor: "#62B5FF" }],
     porDiaSemana: [{ label: "Seg", total: 0 }],
     porPeriodo: [{ id: "outro", label: "Outro", total: 1 }],
     remedios: [{ nome: "Vitamina", quem: "", dose: "", horarios: [], tomadas: 0, previstas: 1, pct: 0 }],
     rotinas: [{ nome: "Regar", tipo: "rotina", quem: "", comodos: [], feitas: 0, previstas: 1, pct: 0 }],
-    compromissos: [{ nome: "Consulta", calendario: "", local: "", quando: "05/12 · 10:00", realizados: 0, total: 1, pct: 0 }],
+    compromissos: [{ nome: "Consulta", calendario: "", local: "", quando: "05/12 · 10:00", realizados: 0, total: 1, porVir: 1, pct: null }],
     compromissosTotal: 1,
     pontos: [],
   };
@@ -458,7 +462,9 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rGMin.html, /Vitamina/);
   const rRMin = render(renderCronologiaRelatorio(hMin, ic));
   assert.doesNotMatch(rRMin.html, /aria-label="Pontos"/, "1.180.0: com o placar, também sem a chave Pontos");
-  assert.match(rRMin.html, /<b>0%<\/b><span class="g-kpi-t">Compromissos<\/span><span class="g-kpi-anel" role="img" aria-label="0 de 1">[\s\S]*?<b class="">0\/1<\/b>[\s\S]*?<small>realizados/);
+  // 1.221.0: o que ainda não chegou não é «0%»
+  assert.match(rRMin.html, /<b>—<\/b><span class="g-kpi-t">Compromissos<\/span><small>1 por vir até o dia 8<\/small>/);
+  assert.match(rRMin.html, /<b>Consulta<\/b>[\s\S]*?<span class="rep-right">por vir<\/span>/);
   for (const fn of rRMin.fns) fn({ target: { value: "7d", checked: true } });
 
   // _cals com 1 visível e 1 oculto + score nulo + PDF com sub vazio e sem calendario
@@ -519,15 +525,16 @@ test("1.179.0: os compromissos por nome, com os realizados de quantos; as chaves
   const por = Object.fromEntries(rep.compromissos.map((c) => [`${c.calendario}|${c.nome}`, c]));
   assert.deepEqual(
     [por["Ana|Aula de inglês"].realizados, por["Ana|Aula de inglês"].total, por["Ana|Aula de inglês"].pct, por["Ana|Aula de inglês"].quando, por["Ana|Aula de inglês"].local],
-    [2, 4, 50, "de 01/12 a 22/12", "Escola"],
+    [2, 4, 100, "de 01/12 a 22/12", "Escola"], // 1.221.0: a porcentagem conta até agora; as duas que faltam vêm à parte
   );
+  assert.equal(por["Ana|Aula de inglês"].porVir, 2);
   assert.equal(rep.compromissos[0].nome, "Aula de inglês", "o que mais se repete primeiro");
   assert.deepEqual([por["Beto|Aula de inglês"].total, por["Beto|Aula de inglês"].quando], [1, "02/12 · 10:00"], "o mesmo nome em outro calendário é outra linha");
   assert.equal(por["Ana|Feriado"].realizados, 1, "o dia todo já passou");
   assert.equal(por["Ana|Hoje o dia todo"].realizados, 0, "sem o fim, o dia todo vai até a meia-noite");
   assert.equal(por["Ana|Viagem"].realizados, 0);
   assert.equal(por["Ana|Fim estranho"].realizados, 0, "um fim que não se lê não conta como feito");
-  assert.deepEqual([rep.resumo.eventos, rep.resumo.eventosRealizados, rep.resumo.eventosPct, rep.compromissosTotal], [9, 4, 44, 9]);
+  assert.deepEqual([rep.resumo.eventos, rep.resumo.eventosRealizados, rep.resumo.eventosPorVir, rep.resumo.eventosPct, rep.compromissosTotal], [9, 4, 5, 100, 9]);
   const pdf = cronologiaReportPdf(rep, { periodLabel: "Este mês", calLabel: "Ana" });
   assert.equal(pdf.subarray(0, 5).toString("ascii"), "%PDF-");
   // o cabeçalho dos apps e, no pé, a marca da CorrerIA Code (o dono: "e o rodapé do relatório tá fora do padrão")
@@ -633,9 +640,9 @@ test("1.194.0: a frase sem sinal, uma coluna só, a pessoa sem feito, um esqueci
   assert.match(html, /<p class="g-frase neutro"><i data-ic="info"><\/i><span>Só Ana marcou feito no período\.<\/span>/, "sem o sinal: neutro");
   assert.match(html, /<p class="g-frase estranho"><i data-ic="info"><\/i><span>1 dose esquecida/, "um sinal que não existe: o ícone de informação");
   assert.doesNotMatch(html, /g-tempo/, "uma coluna só: sem o gráfico no tempo");
-  assert.match(html, /aria-label="Doses: 0 no horário, 0 com atraso, 1 esquecida"/);
+  assert.match(html, /aria-label="Doses: 0 no horário, 0 com atraso, 1 esquecida\. Esquecidas em 06\/12\."/);
   const tres = render(renderCronologiaGraficos(host({ _grafData: { ...dados, doses: { ...dados.doses, p: 3, total: 3 } } }), ic)).html;
-  assert.match(tres, /aria-label="Doses: 0 no horário, 0 com atraso, 3 esquecidas"/);
+  assert.match(tres, /aria-label="Doses: 0 no horário, 0 com atraso, 3 esquecidas\. /);
   assert.doesNotMatch(html, /id="cg-mensal"[^]*g-frase/, "a frase vazia não aparece");
   // o Filtros fechado diz o escolhido: o período que não existe vira os 30 dias; o calendário pelo nome
   const fechado = { getItem: () => "true", setItem() {} };
@@ -659,7 +666,7 @@ test("1.194.0: o PDF com todos os estados das doses, o mês sem porcentagem, sem
   const rep = cronologiaReportData({
     calendars: [{ entity_id: "calendar.casa", name: "Casa", color: "azul", events: evs }],
     checks: {},
-    score: { entries: [{ date: "2026-12-06", by: "Beto", points: 10 }, { date: "2026-12-06", by: "Ana", points: 10 }] },
+    score: { entries: [ponto("2026-12-06", "Beto", 10), ponto("2026-12-06", "Ana", 10)] },
     scoreOn: true,
     startYmd: "2026-12-01",
     endYmd: "2026-12-08",

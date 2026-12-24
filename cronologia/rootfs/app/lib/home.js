@@ -388,7 +388,7 @@ export class Home {
     if (this.healing || Date.now() - (this.lastMove || 0) < 30000) return;
     const today = new Date();
     const recent = [ymd(today), ymd(addDays(today, -1))];
-    const done = Object.values(this.store.data.checks).filter((v) => v && v.moved && !v.skipped && recent.includes(v.moved.day));
+    const done = Object.values(this.store.data.checks).filter((v) => v && v.moved && v.kind !== "manutencao" && !v.skipped && recent.includes(v.moved.day));
     if (!done.length) return;
     const copies = afterCopies(occs);
     this.healed = this.healed || new Set();
@@ -806,7 +806,7 @@ export class Home {
    */
   feitaHoje({ cal, raw, k }) {
     const hoje = ymd(new Date());
-    return Object.values(this.store.data.checks).find((v) => v && v.moved && !v.skipped && !v.part && v.moved.day === hoje && v.moved.cal === cal && (v.moved.uid === raw.uid || recriadaDe(v, cal, raw, k)));
+    return Object.values(this.store.data.checks).find((v) => v && v.moved && v.kind !== "manutencao" && !v.skipped && !v.part && v.moved.day === hoje && v.moved.cal === cal && (v.moved.uid === raw.uid || recriadaDe(v, cal, raw, k)));
   }
 
   /** 1.220.1: before a new mark on that key: the one of another time stays, with its points, under a key with its day. */
@@ -997,7 +997,7 @@ export class Home {
     return { skipped: true, moved: true, next: event.start.slice(0, 10) };
   }
 
-  /** Where a routine that comes back N days after done was before it moved to `event`, for its mark. */
+  /** Where a routine that comes back N days after done (or a maintenance) was before it moved to `event`, for its mark. */
   movedMark({ cal, raw, k }, event, recreated) {
     return { cal, uid: raw.uid, start: raw.start, end: raw.end, day: ymd(new Date()), summary: raw.summary || "", ...(recreated ? { recreated: true, next: event.start.slice(0, 10), who: k.who || "" } : {}) };
   }
@@ -1231,7 +1231,10 @@ export class Home {
     // points: one entry per maintenance done (the event moves, so the key carries the day)
     const person = this.quemFez(who);
     // the local day (after 21:00 here the UTC date is already tomorrow)
-    const key = `maint|${cal}|${uid}|${ymd(new Date())}`;
+    const day = ymd(new Date());
+    const key = `maint|${cal}|${uid}|${day}`;
+    // 1.221.0: e a marcação, como a da rotina que volta depois de feita: sem ela, os Gráficos e o Relatório não sabiam que foi feita
+    this.store.setCheck(key, { by: person || who || by, kind: "manutencao", moved: this.movedMark({ cal, raw, k }, event, !(feat & F.UPDATE)) });
     const deu = k.points > 0 && this.quemGanha(who).length > 0 && this.darPontos({ key, points: k.points, title: raw.summary, kind: "manutencao" }, who);
     if (feat & F.UPDATE) this.undo.set(`${cal}|${uid}`, { ...this.undo.get(`${cal}|${uid}`), key });
     this.log.info(`Manutenção feita: ${raw.summary} (${person || who || by}); próxima em ${event.start.slice(0, 10)}`);
@@ -1384,29 +1387,30 @@ export class Home {
   }
 
   /**
-   * The event of a routine that moved (a recreated one has a new uid: found by its name; 1.220.1: and its person, first the
-   * one with that day or on the date it went to). The old one, only when the new one is not there yet.
+   * The event of a routine (1.221.0: or a maintenance) that moved (a recreated one has a new uid: found by its name;
+   * 1.220.1: and its person, first the one with that day or on the date it went to). The old one, only when the new one is
+   * not there yet.
    */
-  movedRaw(m) {
+  movedRaw(m, kind = "rotina") {
     const raw = this.findRaw(m.cal, m.uid);
     const t = this.tracked.get(m.cal);
     if (!m.recreated || !t) return raw;
-    const list = t.events.filter((e) => e.uid !== m.uid && e.summary === m.summary && !e.rrule).map((e) => [e, parseKind(e.description)]).filter(([, k]) => k && k.after && (m.who === undefined || m.who === (k.who || "")));
-    const achado = list.find(([e, k]) => recriadaDe({ moved: m }, m.cal, e, k)) || (raw ? null : list[0]);
+    const mesma = (k) => !!k && (kind === "manutencao" ? k.kind === kind : !!k.after) && (m.who === undefined || m.who === (k.who || ""));
+    const list = t.events.filter((e) => e.uid !== m.uid && e.summary === m.summary && !e.rrule).map((e) => [e, parseKind(e.description)]).filter(([, k]) => mesma(k));
+    const achado = list.find(([e, k]) => recriadaDe({ kind, moved: m }, m.cal, e, k)) || (raw ? null : list[0]);
     return achado ? achado[0] : raw || null;
   }
 
-  /** Desfazer of a routine that moved: back to where it was, without today in its history. */
+  /** Desfazer of a routine (or a maintenance) that moved: back to where it was, without today in its history. */
   async afterUndo(key, c) {
     this.lastMove = Date.now();
     const m = c.moved;
     // (a copy left behind only left the calendar: the routine, ahead in another event, stays where it is)
-    const raw = m.copy ? null : this.movedRaw(m);
+    const raw = m.copy ? null : this.movedRaw(m, c.kind);
     if (raw) {
       const k = parseKind(raw.description);
-      // (a skipped one did not touch its history)
       // (a skipped one and a part did not touch its history)
-      const description = k && k.kind === "rotina" && !c.skipped && !c.part ? buildDescription({ ...k, history: (k.history || []).filter((d) => d !== m.day) }) : raw.description || "";
+      const description = k && ["rotina", "manutencao"].includes(k.kind) && !c.skipped && !c.part ? buildDescription({ ...k, history: (k.history || []).filter((d) => d !== m.day) }) : raw.description || "";
       const event = { summary: raw.summary, start: m.start, end: m.end, description, ...(raw.location ? { location: raw.location } : {}) };
       if (m.recreated) {
         await this.recreate(m.cal, raw, event);
@@ -1429,11 +1433,11 @@ export class Home {
     const c = this.store.data.checks[key];
     if (!c || !person) return null;
     this.store.setCheck(key, { ...c, by: person });
-    const raw = this.movedRaw(c.moved);
+    const raw = this.movedRaw(c.moved, c.kind);
     const k = raw && parseKind(raw.description);
     const e = this.store.pointsByKey(key);
     if (e) this.store.addPoints({ ...e, who: person });
-    else if (k && k.points > 0) this.store.addPoints({ key, who: person, points: k.points, title: raw.summary, kind: "rotina" });
+    else if (k && k.points > 0) this.store.addPoints({ key, who: person, points: k.points, title: raw.summary, kind: k.kind });
     this.changed();
     return null;
   }
@@ -1534,9 +1538,14 @@ export class Home {
     return { created: created.length, removed, calendar };
   }
 
-  /** Points of a maintenance done from the ResolvIA when the name came late (Quem fez?). */
+  /** Points of a maintenance done from the ResolvIA when the name came late (Quem fez?); 1.221.0: and the name on its mark. */
   lateMaintPoints(key, cal, uid, title, who) {
     const person = this.participant(who);
+    const c = key && who ? this.store.data.checks[key] : null;
+    if (c) {
+      this.store.setCheck(key, { ...c, by: person || who });
+      this.changed();
+    }
     if (!person || !key || this.store.pointsByKey(key)) return;
     const raw = this.findRaw(cal, uid);
     const k = raw && parseKind(raw.description);
@@ -1550,7 +1559,10 @@ export class Home {
     if (!u || Date.now() - u.at > 30 * 60000) throw coded("not_found", "Não dá mais para desfazer");
     await this.ha.send({ type: "calendar/event/update", entity_id: cal, uid, event: toHAEvent(u.before) });
     this.undo.delete(`${cal}|${uid}`);
-    if (u.key) this.store.removePoints(u.key);
+    if (u.key) {
+      this.store.removePoints(u.key);
+      this.store.setCheck(u.key, null);
+    }
     this.changed();
     this.refreshCalendar(cal);
   }

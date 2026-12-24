@@ -64,17 +64,19 @@ describe("1.180.0: a tela", () => {
     const { render } = await import("./_lit.mjs");
     const { kpiCartao } = await import("../frontend/src/graficos-relatorio.js");
     const ic = (n) => `[${n}]`;
-    const com = render(kpiCartao(ic, "pill", "80%", "Remédios", "tomados", [4, 5])).html;
+    const com = render(kpiCartao(ic, "pill", "80%", "Remédios", ["4 de 5 tomados", "mais 3 hoje"], [4, 5])).html;
     assert.match(com, /class="g-kpi com-anel"><span class="g-kpi-ic">\[pill\]<\/span><b>80%<\/b><span class="g-kpi-t">Remédios<\/span>/);
-    assert.match(com, /aria-label="4 de 5"><span class="ring2 acc">[\s\S]*<b class="">4\/5<\/b>/);
-    assert.match(com, /<small>tomados<\/small>/);
+    // 1.221.0 (CR-T19: a conta não cabia no anel): o anel só com o desenho, e a conta embaixo, em palavras
+    assert.match(com, /<span class="g-kpi-anel"><span class="ring2 acc">[\s\S]*<\/svg>\s*<\/span><\/span><small>4 de 5 tomados<\/small><small>mais 3 hoje<\/small><\/div>/);
     const sem = render(kpiCartao(ic, "calendar-range", 12, "No período")).html;
     assert.doesNotMatch(sem, /com-anel|ring2|<small>/, "sem quantos de quantos, sem o anel");
     assert.doesNotMatch(render(kpiCartao(ic, "pill", "—", "Remédios", "Nenhum", [0, 0])).html, /ring2/, "sem nenhum, sem o anel");
-    assert.match(render(kpiCartao(ic, "pill", "90%", "Remédios", "", [120, 133])).html, /<b class="longo">120\/133<\/b>/, "o número comprido, menor");
+    assert.doesNotMatch(render(kpiCartao(ic, "pill", "90%", "Remédios", "120 de 133 tomados", [120, 133])).html, /120\/133|class="longo"/, "nenhum número dentro do anel");
     assert.match(render(kpiCartao(ic, "pill", "100%", "Remédios", "", [5, 5])).html, /ring2 ok/);
-    const g = ler("graficos-relatorio.js");
-    assert.equal((g.match(/kpiCartao\(icon, /g) || []).length, 8, "os 4 dos Gráficos e os 4 do Relatório");
+    // 1.221.0: os mesmos quatro nos Gráficos, no Relatório e no PDF
+    const { cartoesDoResumo } = await import("../cronologia/rootfs/app/lib/relatorio-textos.js");
+    assert.deepEqual(cartoesDoResumo({ total: 0, mediaDia: 0 }).map((c) => c.nome), ["No período", "Compromissos", "Rotinas", "Remédios"]);
+    assert.equal((ler("graficos-relatorio.js").match(/\$\{gResumo\(icon, st\)\}/g) || []).length, 2, "os Gráficos e o Relatório com os mesmos cartões");
   });
   // o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro maior, até
   // para ter mais espaço para os botões"; "em telas maiores, onde esses botões cabem em uma linha só"

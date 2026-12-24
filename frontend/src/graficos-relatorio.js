@@ -1,22 +1,29 @@
 // 1.176.1: Telas Gráficos e Relatório (com Baixar PDF) do CronologIA — padronizadas com ResolvIA, MemorIA e InventarIA.
 import { html, nothing, css } from "../vendor/lit-all.min.js";
-import { plural, colorVars, ymd, addDays } from "./util.js";
+import { contaDe, restoDe, cartoesDoResumo, letrasDaSemana, semanasDasDoses, datasDoTopo, estadoDoDia, textoDoDia, diasEsquecidos, umMuitos } from "../../cronologia/rootfs/app/lib/relatorio-textos.js";
+import { milhar } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { plural, colorById, ymd, addDays } from "./util.js";
 import { altoFechado, deNovo } from "./busca.js";
 import { calLabel, calOpcoes, corCal } from "./donos.js";
 import { appIcon } from "./appicon.js";
-import { anelDe } from "./models.js";
+import { anel } from "./models.js";
 import { ordemJanela } from "./ordem-cartoes.js";
 import { outroBotao, datasLinha, datasTexto } from "./outro.js";
 
 /**
  * Um cartão do Resumo (os Gráficos e o Relatório): o ícone num quadrado e o nome em cima, o número grande embaixo e,
  * num que conta quantos de quantos (o dono: "isso vale para todos esses cards que tem quantidade X de X"), o anel dos
- * Remédios de hoje à direita («3/5»; o PADROES.md, «Quantos de quantos»). A ordem no HTML é a de antes (o número, o nome).
+ * Remédios de hoje à direita (o PADROES.md, «Quantos de quantos»). 1.221.0: o anel só com o desenho e a conta embaixo, em
+ * palavras («87 de 111 tomados»): «87/111» encostava no traço. sub: uma linha ou uma lista delas. A ordem no HTML é a de
+ * antes (o número, o nome).
  */
 export const kpiCartao = (icon, ic, valor, rotulo, sub = "", de = null) => {
-  const anel = de && de[1] > 0;
-  return html`<div class="g-kpi${anel ? " com-anel" : ""}"><span class="g-kpi-ic">${icon(ic)}</span><b>${valor}</b><span class="g-kpi-t">${rotulo}</span>${anel ? html`<span class="g-kpi-anel" role="img" aria-label="${de[0]} de ${de[1]}">${anelDe(de[0], de[1])}</span>` : nothing}${sub ? html`<small>${sub}</small>` : nothing}</div>`;
+  const conta = de && de[1] > 0;
+  return html`<div class="g-kpi${conta ? " com-anel" : ""}"><span class="g-kpi-ic">${icon(ic)}</span><b>${valor}</b><span class="g-kpi-t">${rotulo}</span>${conta ? html`<span class="g-kpi-anel">${anel(de[0] / de[1], de[0] >= de[1] ? "ok" : "acc")}</span>` : nothing}${[sub].flat().filter(Boolean).map((s) => html`<small>${s}</small>`)}</div>`;
 };
+// 1.221.0: os mesmos quatro cartões nos Gráficos, no Relatório e no PDF (lib/relatorio-textos.js)
+const gResumo = (icon, st) => html`<div class="g-kpis">${cartoesDoResumo(st.resumo, st.periodo).map((c) => kpiCartao(icon, c.ic, c.valor, c.nome, c.linhas, c.anel))}</div>
+  ${st.resumo.total ? nothing : html`<p class="g-empty">Nada registrado nesse período.</p>`}`;
 
 /**
  * 1.199.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do agora do
@@ -129,6 +136,7 @@ export const graficosRelatorioStyles = css`
     }
   }
   .g-kpis {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -137,6 +145,12 @@ export const graficosRelatorioStyles = css`
   @media (min-width: 640px) {
     .g-kpis {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* 1.221.0: numa tela estreita o número e o anel não cabem em meia largura: um cartão por linha */
+  @media (max-width: 357px) {
+    .g-kpis {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   /* 1.180.0: o ícone e o nome em cima, o número embaixo; o anel à direita num que conta (o kpiCartao) */
@@ -177,10 +191,9 @@ export const graficosRelatorioStyles = css`
     min-width: 0;
     font-size: 14px;
     font-weight: 600;
+    line-height: 1.25;
     color: var(--rv-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .g-kpi > b {
     grid-column: 1 / 3;
@@ -192,6 +205,10 @@ export const graficosRelatorioStyles = css`
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
   }
+  /* 1.221.0: o número na mesma altura nos quatro, com o anel ao lado ou sem ele */
+  .g-kpis:has(.com-anel) .g-kpi > b {
+    line-height: 44px;
+  }
   /* na linha do número, à direita: o nome fica com a linha de cima inteira (no celular, duas colunas estreitas) */
   .g-kpi > .g-kpi-anel {
     grid-column: 3;
@@ -200,10 +217,32 @@ export const graficosRelatorioStyles = css`
   }
   .g-kpi > small {
     grid-column: 1 / -1;
-    grid-row: 3;
     margin-top: -4px;
-    font-size: 12px;
+    font-size: 13px;
+    line-height: 1.3;
     color: var(--rv-muted);
+  }
+  /* 1.221.0: num cartão estreito «Compromissos» não cabe ao lado do ícone: em todos, o ícone em cima e o nome embaixo dele */
+  @container ((min-width: 284px) and (max-width: 336px)) or ((min-width: 560px) and (max-width: 684px)) {
+    .g-kpi {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 12px;
+    }
+    .g-kpi.com-anel {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .g-kpi > .g-kpi-t {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .g-kpi > b {
+      grid-column: 1;
+      grid-row: 3;
+    }
+    .g-kpi > .g-kpi-anel {
+      grid-column: 2;
+      grid-row: 3;
+    }
   }
   .g-row {
     display: grid;
@@ -350,8 +389,7 @@ export const graficosRelatorioStyles = css`
     text-transform: uppercase;
   }
   /* 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): a frase de cada gráfico (bom, ruim ou neutro), as
-     colunas do tempo empilhadas por pessoa, o calendário das doses (as semanas em colunas, de domingo a sábado) e os meses
-     com as duas barras (rotinas e manutenções; remédios) */
+     colunas do tempo empilhadas por pessoa, o calendário das doses (as semanas em colunas) e os meses com as duas barras (rotinas e manutenções; remédios) */
   .g-frase {
     display: flex;
     align-items: flex-start;
@@ -388,6 +426,32 @@ export const graficosRelatorioStyles = css`
   .g-meses .g-col b {
     font-size: 12px;
   }
+  .g-col b i {
+    font-style: normal;
+  }
+  /* 1.221.0: num cartão estreito as datas e os meses encostavam um no outro: um sim, um não (o último, sempre), e as
+     porcentagens dos meses só com o número. O nome não alarga a coluna dele */
+  .g-cols.g-tempo,
+  .g-cols.g-meses {
+    container-type: inline-size;
+  }
+  .g-tempo .g-col,
+  .g-meses .g-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @container (max-width: 400px) {
+    .g-cols.muitas.datas .g-col:nth-last-child(even) > span {
+      visibility: hidden;
+    }
+  }
+  @container (max-width: 300px) {
+    .g-cols.muitas .g-col:nth-last-child(even) > span {
+      visibility: hidden;
+    }
+    .g-meses .g-col b i {
+      display: none;
+    }
+  }
   .g-col-track.pilha {
     flex-direction: column-reverse;
     align-items: stretch;
@@ -406,13 +470,44 @@ export const graficosRelatorioStyles = css`
   .g-legenda i.rem {
     background: #4ed3a6;
   }
+  /* 1.221.0: as letras dos dias à esquerda e as datas em cima; mais de meio ano, em dois pedaços, um embaixo do outro */
   .g-dosecal {
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(7, auto);
-    grid-template-columns: repeat(var(--sem), minmax(0, 26px));
+    grid-template-rows: repeat(8, auto);
+    grid-template-columns: 14px repeat(var(--sem), minmax(0, 26px));
     gap: 3px;
+    align-items: center;
     margin: 4px 0 10px;
+  }
+  .g-dosecal b,
+  .g-dosecal span {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--rv-muted);
+    white-space: nowrap;
+  }
+  .g-dosecal b {
+    line-height: 0;
+  }
+  .g-dosecal span {
+    width: 0;
+  }
+  .g-dosecal span.fim {
+    justify-self: end;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .g-dosecal.longo b:nth-of-type(even) {
+    visibility: hidden;
+  }
+  .g-dosecal i[data-dia] {
+    cursor: pointer;
+  }
+  .g-dosecal i.sel {
+    outline: 2px solid var(--rv-text);
+    outline-offset: 1px;
   }
   .g-dosecal i,
   .g-legenda i {
@@ -435,9 +530,13 @@ export const graficosRelatorioStyles = css`
   .g-legenda i.atraso {
     background: #ffa23e;
   }
+  /* 1.221.0: um traço na esquecida, para quem não separa o vermelho do verde */
   .g-dosecal i.esquecida,
   .g-legenda i.esquecida {
-    background: #ff5a4f;
+    background: linear-gradient(#fff, #fff) center / 56% 16% no-repeat #ff5a4f;
+  }
+  .g-legenda.g-dia {
+    margin: 0 0 8px;
   }
   .g-legenda {
     display: flex;
@@ -717,19 +816,23 @@ export function grafFiltrosFechar(fechado, host, store = aparelho()) {
 }
 
 const SINAL_IC = { bom: "circle-check", ruim: "triangle-alert", neutro: "info" };
-const PESSOA_CORES = ["var(--rv-accent)", "#4ED3A6", "#FFA23E", "#9B8CFF", "#FF5A4F", "#62B5FF"];
-const curtoBR = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+// 1.221.0 (FA-X09): a cor da pessoa em Mais › Família, que o servidor põe em cada uma (coresDosNomes do lib/cores.js)
+const corPessoa = (p) => (colorById(p.cor) || { fill: "var(--rv-accent)" }).fill;
+
+// 1.221.0: com muitas colunas, num cartão estreito só cabe o nome de uma sim, uma não (o CSS de .muitas); as datas, antes
+const colunas = (nomes) => `${nomes.length > 8 ? " muitas" : ""}${nomes[0].includes("/") ? " datas" : ""}`;
 
 const share = (n, of) => (n && of ? Math.max(1, Math.round((n / of) * 100)) : 0);
 
-function gRow(icon, { name, sub = "", n, max, pct = null, tile = "", color = "var(--rv-accent)", tileStyle = "" }) {
+// parte (1.221.0): a barra na porcentagem dada (a de cada remédio), no lugar de n sobre o maior da lista
+function gRow(icon, { name, sub = "", n, max, parte = null, pct = null, tile = "", color = "var(--rv-accent)", tileStyle = "" }) {
   const style = `--c:${color};--ci:${color};--cs:color-mix(in srgb, ${color} 15%, transparent)`;
   // 1.214.0: tileStyle, o ícone na cor de quem a linha é (o cômodo), a barra com o sinal (o vermelho das atrasadas)
   return html`<div class="g-row ${tile ? "" : "bare"} ${pct != null ? "with-pct" : ""}" style=${style}>
     ${tile ? (tileStyle ? html`<span class="g-tile" style=${tileStyle}>${icon(tile)}</span>` : html`<span class="g-tile">${icon(tile)}</span>`) : nothing}
     <span class="g-name"><b>${name}</b>${sub ? html`<small>${sub}</small>` : nothing}</span>
     <span class="g-n">${n}</span>
-    <span class="g-bar"><i style="width:${share(n, max)}%"></i></span>
+    <span class="g-bar"><i style="width:${parte ?? share(n, max)}%"></i></span>
     ${pct != null ? html`<span class="g-pct">${pct}%</span>` : nothing}
   </div>`;
 }
@@ -743,20 +846,19 @@ function gFrase(icon, x) {
 /** 1.194.0: Quem faz o quê: cada pessoa (as rotinas e as manutenções) e, embaixo, o período em colunas, por pessoa. */
 function gQuemFaz(icon, q) {
   if (q.ainda || !q.pessoas.length) return gFrase(icon, q);
-  const cor = new Map(q.pessoas.map((p, i) => [p.nome, PESSOA_CORES[i % PESSOA_CORES.length]]));
   const max = Math.max(1, ...q.pessoas.map((p) => p.total));
   const somaDe = (b) => Object.values(b.valores).reduce((s, n) => s + n, 0);
   const maxCol = Math.max(1, ...q.serie.map(somaDe));
   const sub = (p) => [p.rotinas ? plural(p.rotinas, "rotina", "rotinas") : "", p.manutencoes ? plural(p.manutencoes, "manutenção", "manutenções") : ""].filter(Boolean).join(" · ");
   return html`${gFrase(icon, q)}
-    ${q.pessoas.map((p) => gRow(icon, { name: p.nome, sub: sub(p), n: p.total, max, pct: p.pct, color: cor.get(p.nome) }))}
+    ${q.pessoas.map((p) => gRow(icon, { name: p.nome, sub: sub(p), n: p.total, max, pct: p.pct, color: corPessoa(p) }))}
     ${q.serie.length > 1
-      ? html`<div class="g-cols g-tempo" style="--n:${q.serie.length}" role="img" aria-label="Feitos ao longo do período: ${q.serie.map((b) => `${b.rotulo} ${somaDe(b)}`).join(", ")}">
+      ? html`<div class="g-cols g-tempo${colunas(q.serie.map((b) => b.rotulo))}" style="--n:${q.serie.length}" role="img" aria-label="Feitos ao longo do período: ${q.serie.map((b) => `${b.rotulo} ${somaDe(b)}`).join(", ")}">
           ${q.serie.map(
             (b) => html`<div class="g-col">
               <b>${somaDe(b) || ""}</b>
               <div class="g-col-track pilha">
-                ${q.pessoas.map((p) => (b.valores[p.nome] ? html`<span class="g-col-bar" style="height:${(b.valores[p.nome] / maxCol) * 100}%;background:${cor.get(p.nome)}" title="${p.nome}: ${b.valores[p.nome]}"></span>` : nothing))}
+                ${q.pessoas.map((p) => (b.valores[p.nome] ? html`<span class="g-col-bar" style="height:${(b.valores[p.nome] / maxCol) * 100}%;background:${corPessoa(p)}" title="${p.nome}: ${b.valores[p.nome]}"></span>` : nothing))}
               </div>
               <span>${b.rotulo}</span>
             </div>`,
@@ -765,17 +867,36 @@ function gQuemFaz(icon, q) {
       : nothing}`;
 }
 
-/** 1.194.0: o calendário das doses: cada dia um quadrado (no horário, com atraso, esquecida), as semanas em colunas. */
-function gDoses(icon, d) {
+const MEIO_ANO = 27; // semanas num pedaço do calendário das doses: com mais, os quadrados somem no celular, e ele se divide
+/**
+ * 1.194.0: o calendário das doses: cada dia um quadrado (no horário, com atraso, esquecida), as semanas em colunas. 1.221.0:
+ * diz que dia é cada um: as letras à esquerda, na ordem da opção Semana, a primeira e a última data em cima, e o toque num
+ * dia escreve embaixo as doses dele (no celular, o `title` não aparece).
+ */
+function gDoses(host, icon, d, semana) {
   if (d.ainda || !d.total) return gFrase(icon, d);
-  const vazios = new Date(`${d.dias[0].dia}T12:00:00`).getDay();
-  const cel = [...Array(vazios).fill(null), ...d.dias];
-  const estado = (c) => (c.sem ? "sem" : c.p ? "esquecida" : c.a ? "atraso" : c.t ? "ok" : "nada");
-  const titulo = (c) => (c.sem ? `${curtoBR(c.dia)}: sem registro` : `${curtoBR(c.dia)}: ${c.t} no horário, ${c.a} com atraso, ${c.p} ${c.p === 1 ? "esquecida" : "esquecidas"}`);
+  const semanas = semanasDasDoses(d.dias, semana);
+  // em partes iguais, para os quadrados terem o mesmo tamanho em todas
+  const cada = Math.ceil(semanas.length / Math.ceil(semanas.length / MEIO_ANO));
+  const pedacos = [];
+  for (let i = 0; i < semanas.length; i += cada) pedacos.push(semanas.slice(i, i + cada));
+  const dia = d.dias.find((c) => c.dia === host._doseDia);
+  const toque = (e) => {
+    const { dia: tocado } = e.target.dataset || {};
+    if (!tocado) return;
+    host._doseDia = tocado === host._doseDia ? "" : tocado;
+    host.requestUpdate();
+  };
+  const pedaco = (ws) => {
+    const datas = datasDoTopo(ws);
+    return html`<div class="g-dosecal${cada > 20 ? " longo" : ""}" style="--sem:${cada}">
+      <span></span>${letrasDaSemana(semana).map((l) => html`<b>${l}</b>`)}
+      ${ws.map((w, i) => html`<span class=${i && i === ws.length - 1 ? "fim" : ""}>${datas[i]}</span>${w.map((c) => (c ? html`<i class="${estadoDoDia(c)}${c === dia ? " sel" : ""}" data-dia=${c.dia} title=${textoDoDia(c)}></i>` : html`<i class="fora"></i>`))}`)}
+    </div>`;
+  };
   return html`${gFrase(icon, d)}
-    <div class="g-dosecal" style="--sem:${Math.ceil(cel.length / 7)}" role="img" aria-label="Doses: ${d.t} no horário, ${d.a} com atraso, ${d.p} ${d.p === 1 ? "esquecida" : "esquecidas"}">
-      ${cel.map((c) => (c ? html`<i class=${estado(c)} title=${titulo(c)}></i>` : html`<i class="fora"></i>`))}
-    </div>
+    <div role="img" aria-label="Doses: ${d.t} no horário, ${d.a} com atraso, ${d.p} ${d.p === 1 ? "esquecida" : "esquecidas"}. ${diasEsquecidos(d.dias)}" @click=${toque}>${pedacos.map(pedaco)}</div>
+    <p class="g-legenda g-dia" aria-live="polite">${dia ? textoDoDia(dia) : "Toque num dia para ver as doses."}</p>
     <div class="g-legenda"><span><i class="ok"></i>No horário</span><span><i class="atraso"></i>Com atraso</span><span><i class="esquecida"></i>Esquecida</span></div>`;
 }
 
@@ -784,10 +905,10 @@ function gMensal(icon, m) {
   if (m.ainda) return gFrase(icon, m);
   const pc = (v) => (v == null ? "—" : `${v}%`);
   return html`${gFrase(icon, m)}
-    <div class="g-cols g-meses" style="--n:${m.meses.length}" role="img" aria-label="Feito × esperado: ${m.meses.map((x) => `${x.rotulo} ${pc(x.pct)}`).join(", ")}">
+    <div class="g-cols g-meses${colunas(m.meses.map((x) => x.rotulo))}" style="--n:${m.meses.length}" role="img" aria-label="Feito × esperado: ${m.meses.map((x) => `${x.rotulo} ${pc(x.pct)}`).join(", ")}">
       ${m.meses.map(
         (x) => html`<div class="g-col">
-          <b>${pc(x.pct)}</b>
+          <b>${x.pct == null ? "—" : html`${x.pct}<i>%</i>`}</b>
           <div class="g-col-track duas"><span class="g-col-bar" style="height:${x.pct || 0}%" title="Rotinas e manutenções: ${pc(x.pct)}"></span><span class="g-col-bar rem" style="height:${x.dosesPct || 0}%" title="Remédios: ${pc(x.dosesPct)}"></span></div>
           <span>${x.rotulo}</span>
         </div>`,
@@ -813,7 +934,7 @@ function gDosesCartao(host, icon, st, pre) {
   if (!st.quemFaz || !(st.doses.total || st.doses.ainda)) return nothing;
   return html`<div class="panel g-panel" id="${pre}-doses">
           ${host._secHead("pill", "Doses de remédio", "Cada dia, até ontem: no horário, com atraso ou esquecida.")}
-          ${gDoses(icon, st.doses)}
+          ${gDoses(host, icon, st.doses, st.periodo.semana)}
         </div>`;
 }
 function gMensalCartao(host, icon, st, pre) {
@@ -822,6 +943,17 @@ function gMensalCartao(host, icon, st, pre) {
       ${host._secHead("chart-column", "Feito × esperado por mês", "Os 12 últimos meses.")}
       ${gMensal(icon, st.mensal)}
     </div>`;
+}
+
+/** Pontos por pessoa, igual nos Gráficos e no Relatório (id: cg- ou cr-), cada uma na cor dela (1.221.0). */
+function gPontosCartao(host, icon, st, pre) {
+  if (!st.pontos.length) return nothing;
+  const max = Math.max(1, ...st.pontos.map((p) => p.pontos));
+  return html`<div class="panel g-panel" id="${pre}-pontos">
+    ${host._secHead("trophy", "Pontos por pessoa", `${umMuitos(st.resumo.pontosTotal, "ponto", "pontos")} no período.`)}
+    ${gFrase(icon, st.pontosFrase)}
+    ${st.pontos.map((p) => gRow(icon, { name: p.nome, n: milhar(p.pontos), parte: share(p.pontos, max), tile: "trophy", color: corPessoa(p) }))}
+  </div>`;
 }
 
 /**
@@ -910,7 +1042,7 @@ export function renderCronologiaGraficos(host, icon) {
   const calSel = cals.find((c) => c.id === cal);
   const valFiltros = cals.length > 1 ? `${nomePer}, ${calSel ? calLabel(host, calSel) : "Todos"}` : nomePer; // 1.212.0: o nome da pessoa
 
-  const status = st && !busy ? { text: `${plural(st.resumo.total, "registro", "registros")} · ${st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`}` } : null;
+  const status = st && !busy ? { text: `${umMuitos(st.resumo.total, "registro", "registros")} · ${st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`}` } : null;
 
   let body;
   if (err) {
@@ -925,41 +1057,26 @@ export function renderCronologiaGraficos(host, icon) {
         <div class="panel g-panel"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:88%"></div><div class="skel-bar" style="width:66%"></div></div>
       </div>`;
   } else {
-    const r = st.resumo;
-    const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
-
     // 1.199.0: na ordem e sem os escondidos da Ordem dos cartões (cada um segue a regra dele quando não
     // tem o que mostrar no período)
     const ajuste = (k) => (host._app ? host._app(k, null) : null);
     const ocultos = new Set(ajuste("charts_hidden") || []);
     const cartao = {
       resumo: () => html`<div class="panel g-panel g-full" id="cg-resumo">
-        ${host._secHead("chart-column", "Resumo", `${st.periodo.startBr} a ${st.periodo.endBr}`)}
-        <div class="g-kpis">
-          ${kpiCartao(icon, "calendar-range", r.total, "No período", `${String(r.mediaDia).replace(".", ",")} por dia`)}
-          ${kpiCartao(icon, "calendar-days", r.eventos, "Compromissos", plural(st.periodo.dias, "dia", "dias"))}
-          ${kpiCartao(icon, "spray-can", r.rotinasTotal ? `${r.rotinasPct}%` : "—", "Rotinas feitas", r.rotinasTotal ? "" : "Nenhuma", [r.rotinasFeitas, r.rotinasTotal])}
-          ${kpiCartao(icon, "pill", r.remediosTotal ? `${r.remediosPct}%` : "—", "Remédios", r.remediosTotal ? "tomados" : "Nenhum", [r.remediosTomados, r.remediosTotal])}
-        </div>
-        ${r.total ? nothing : html`<p class="g-empty">Nada registrado nesse período.</p>`}
+        ${host._secHead("chart-column", "Resumo", [`${st.periodo.startBr} a ${st.periodo.endBr}${(st.notas || []).length ? "." : ""}`, ...(st.notas || [])].join(" "))}
+        ${gResumo(icon, st)}
       </div>`,
       quem: () => gQuemCartao(host, icon, st, "cg"),
       doses: () => gDosesCartao(host, icon, st, "cg"),
       mensal: () => gMensalCartao(host, icon, st, "cg"),
       pontos: () =>
-        st.pontos.length
-        ? html`<div class="panel g-panel" id="cg-pontos">
-            ${host._secHead("trophy", "Pontos por pessoa", `${r.pontosTotal} pontos no período.`)}
-            ${gFrase(icon, st.pontosFrase)}
-            ${st.pontos.map((p) => gRow(icon, { name: p.nome, n: p.pontos, max: maxPts, tile: "trophy", color: "var(--rv-accent)" }))}
-          </div>`
-        : nothing,
+        gPontosCartao(host, icon, st, "cg"),
       atrasadas: () => gAtrasadas(host, icon, st, "cg"),
       remedios: () =>
         st.remedios.length
         ? html`<div class="panel g-panel" id="cg-remedios">
-            ${host._secHead("pill", "Remédios", "Doses tomadas sobre as previstas no período.")}
-            ${st.remedios.map((m) => gRow(icon, { name: m.nome, sub: m.quem || m.dose, n: `${m.tomadas}/${m.previstas}`, max: m.previstas, pct: m.pct, tile: "pill", color: m.pct >= 80 ? "#4ED3A6" : "#FF5A4F" }))}
+            ${host._secHead("pill", "Remédios", `Doses tomadas sobre as previstas${st.periodo.listas ? `, desde ${st.periodo.listas}` : ""}.`)}
+            ${st.remedios.map((m) => gRow(icon, { name: m.nome, sub: m.quem || m.dose, n: m.previstas ? `${m.tomadas}/${m.previstas}` : contaDe(0, 0, 0, m.porVir), parte: m.pct || 0, pct: m.pct, tile: "pill", color: m.pct == null ? "var(--rv-muted)" : m.pct >= 80 ? "#4ED3A6" : "#FF5A4F" }))}
           </div>`
         : nothing,
       cotas: () => gCotasCartao(host),
@@ -1039,11 +1156,15 @@ export function renderCronologiaRelatorio(host, icon) {
         <div class="skel-bar" style="width:68%"></div>
       </div>`;
   } else {
-    const r = st.resumo;
-    const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
-    const meta = [st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`, plural(r.total, "registro", "registros"), quandoAgora(new Date(host._now || Date.now()))];
-    const pctKpi = (pct, de) => (de ? `${pct}%` : "—");
+    const { ate, listas } = st.periodo;
+    const meta = [st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`, umMuitos(st.resumo.total, "registro", "registros"), quandoAgora(new Date(host._now || Date.now()))];
     const lendo = busy ? " lendo" : "";
+    // uma linha das três listas: o nome e a conta (1.221.0: até agora; o que falta do período vai embaixo, com os detalhes)
+    const linhaDe = (nome, detalhes, conta) => html`<li>
+      <span class="rep-main"><b>${nome}</b><small>${detalhes.filter(Boolean).join(" · ")}</small></span>
+      <span class="rep-right">${conta}</span>
+    </li>`;
+    const quantos = (n, um, muitos) => `${umMuitos(n, um, muitos)}${listas ? `, desde ${listas}` : ""}.`;
 
     body = html`
       <header class="rep-cab${lendo}">
@@ -1056,67 +1177,40 @@ export function renderCronologiaRelatorio(host, icon) {
       </header>
 
       <div class="panel g-panel${lendo}" id="cr-resumo">
-        ${host._secHead("chart-column", "Resumo")}
-        <div class="g-kpis">
-          ${kpiCartao(icon, "calendar-range", r.total, "Total", `${String(r.mediaDia).replace(".", ",")}/dia`)}
-          ${kpiCartao(icon, "calendar-days", pctKpi(r.eventosPct ?? 0, r.eventos), "Compromissos", r.eventos ? "realizados" : "Nenhum", [r.eventosRealizados || 0, r.eventos])}
-          ${kpiCartao(icon, "spray-can", pctKpi(r.rotinasPct, r.rotinasTotal), "Rotinas", r.rotinasTotal ? "feitas" : "Nenhuma", [r.rotinasFeitas, r.rotinasTotal])}
-          ${kpiCartao(icon, "pill", pctKpi(r.remediosPct, r.remediosTotal), "Remédios", r.remediosTotal ? "tomados" : "Nenhum", [r.remediosTomados, r.remediosTotal])}
-        </div>
-        ${r.total ? nothing : html`<p class="g-empty">Nada registrado nesse período.</p>`}
+        ${host._secHead("chart-column", "Resumo", (st.notas || []).join(" "))}
+        ${gResumo(icon, st)}
       </div>
 
       <div class="rep-grade${lendo}">
         ${gHistorico(host, icon, st, "cr")}
 
-        ${st.pontos.length
-          ? html`<div class="panel g-panel" id="cr-pontos">
-              ${host._secHead("trophy", "Pontos por pessoa", `${r.pontosTotal} pontos no período.`)}
-              ${gFrase(icon, st.pontosFrase)}
-              ${st.pontos.map((p) => gRow(icon, { name: p.nome, n: p.pontos, max: maxPts, tile: "trophy", color: "var(--rv-accent)" }))}
-            </div>`
-          : nothing}
+        ${gPontosCartao(host, icon, st, "cr")}
 
         ${gAtrasadas(host, icon, st, "cr")}
 
         ${st.compromissos.length
           ? html`<div class="panel" id="cr-eventos">
-              ${host._secHead("calendar-days", "Compromissos", `${plural(st.compromissosTotal, "compromisso", "compromissos")}.`)}
+              ${host._secHead("calendar-days", "Compromissos", `${umMuitos(st.compromissosTotal, "compromisso", "compromissos")}.`)}
               <ul class="rep-list">
-                ${st.compromissos.map(
-                  (c) => html`<li>
-                    <span class="rep-main"><b>${c.nome}</b><small>${[c.calendario, c.quando, c.local].filter(Boolean).join(" · ")}</small></span>
-                    <span class="rep-right">${c.realizados}/${c.total} (${c.pct}%)</span>
-                  </li>`,
-                )}
+                ${st.compromissos.map((c) => linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir)))}
               </ul>
             </div>`
           : nothing}
 
         ${st.rotinas.length
           ? html`<div class="panel" id="cr-rotinas">
-              ${host._secHead("repeat", "Rotinas e manutenções", `${plural(st.rotinas.length, "item", "itens")}.`)}
+              ${host._secHead("repeat", "Rotinas e manutenções", quantos(st.rotinas.length, "item", "itens"))}
               <ul class="rep-list">
-                ${st.rotinas.map(
-                  (rt) => html`<li>
-                    <span class="rep-main"><b>${rt.nome}</b><small>${[rt.tipo === "manutencao" ? "Manutenção" : "Rotina", rt.quem, rt.comodos.join(", ")].filter(Boolean).join(" · ")}</small></span>
-                    <span class="rep-right">${rt.feitas}/${rt.previstas} (${rt.pct}%)</span>
-                  </li>`,
-                )}
+                ${st.rotinas.map((rt) => linhaDe(rt.nome, [rt.tipo === "manutencao" ? "Manutenção" : "Rotina", rt.quem, rt.comodos.join(", "), restoDe(rt.previstas, rt.porVir, ate)], contaDe(rt.feitas, rt.previstas, rt.pct, rt.porVir)))}
               </ul>
             </div>`
           : nothing}
 
         ${st.remedios.length
           ? html`<div class="panel" id="cr-remedios">
-              ${host._secHead("pill", "Remédios", `${plural(st.remedios.length, "remédio", "remédios")}.`)}
+              ${host._secHead("pill", "Remédios", quantos(st.remedios.length, "remédio", "remédios"))}
               <ul class="rep-list">
-                ${st.remedios.map(
-                  (m) => html`<li>
-                    <span class="rep-main"><b>${m.nome}</b><small>${[m.quem, m.dose, m.horarios.join(", ")].filter(Boolean).join(" · ")}</small></span>
-                    <span class="rep-right">${m.tomadas}/${m.previstas} (${m.pct}%)</span>
-                  </li>`,
-                )}
+                ${st.remedios.map((m) => linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir)))}
               </ul>
             </div>`
           : nothing}

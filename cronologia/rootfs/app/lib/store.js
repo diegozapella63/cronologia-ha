@@ -20,7 +20,7 @@ const VIEWS = ["mes", "semana", "lista"];
 const NOTIFY_RE = /^mobile_app_[a-z0-9_]+$/;
 export const LATE_MAX = 720; // 1.219.0: Avisar de novo se não tomar, em minutos: 0 (não) a 12 horas
 const MEMO_BACK_MAX = 120; // 1.219.0: Voltar para a folha de agora, em minutos
-const KEEP_CHECKS_DAYS = 120;
+export const KEEP_CHECKS_DAYS = 120; // as marcações de Feito e de Pular; o Relatório conta por elas e, antes disso, pelo histórico
 // Versões anteriores (PADROES.md): the 3 newest automatic copies and, apart, the 3 newest of before (importar,
 // restaurar, começar do zero)
 const MAX_VERSIONS = 3;

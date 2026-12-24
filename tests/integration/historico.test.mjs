@@ -119,3 +119,73 @@ describe("1.194.0: o histórico dos gráficos", () => {
     assert.ok(pdf.includes(Buffer.from("Rotinas atrasadas por c")) && pdf.includes(Buffer.from("Lavanderia")));
   });
 });
+
+describe("1.221.0: o que foi feito depois do dia, e o calendário que não responde", () => {
+  let stack;
+  let c;
+  let arq;
+  const pick = (v) => (v && typeof v === "object" ? v.dateTime || v.date : v);
+  const relatorio = async (qs = "periodo=30d") => (await fetch(`${stack.url}/api/relatorio?${qs}`)).json();
+
+  before(async () => {
+    stack = await startStack({ env: { CRONOLOGIA_HISTORICO_MS: "6000" } });
+    c = await stack.client();
+    arq = path.join(stack.dirs.data, "historico.json");
+    // o histórico de antes: fechado até anteontem, com o Regar as plantas de quatro dias atrás por fazer
+    const dia = day(-4);
+    const cal = () => ({ e: 2, f: 0, pes: {}, d: { t: 0, a: 0, p: 0, min: 0 } });
+    fs.writeFileSync(arq, JSON.stringify({ versao: 1, desde: day(-30), fechado: day(-2), dias: { [dia]: { "calendar.casa": cal() } }, meses: { [dia.slice(0, 7)]: { "calendar.casa": cal() } } }));
+    // marcado só hoje
+    const evs = await (await fetch(`${stack.ha}/api/calendars/calendar.casa?start=${dia}T00:00:00-03:00&end=${day(-3)}T00:00:00-03:00`, { headers: { authorization: "Bearer dev" } })).json();
+    const regar = evs.find((e) => e.summary === "Regar as plantas");
+    await c.call("cronologia/check/set", { key: `calendar.casa|${regar.uid}|${regar.recurrence_id || pick(regar.start)}`, done: true, kind: "rotina", who: "Beto" });
+  });
+  after(async () => {
+    if (stack) await stack.stop();
+  });
+
+  it("ao fechar o dia, o histórico acerta os outros pelas marcações, no dia e no mês", async () => {
+    await waitFor(() => JSON.parse(fs.readFileSync(arq, "utf8")).fechado === day(-1), { timeout: 20000, what: "o dia fechado" });
+    await waitFor(() => /Histórico dos gráficos: o dia .* fechado; dias acertados: 1/.test(stack.logs()), { what: "a linha do acerto no log" });
+    const h = JSON.parse(fs.readFileSync(arq, "utf8"));
+    const d = h.dias[day(-4)]["calendar.casa"];
+    assert.deepEqual([d.f, Object.values(d.pes)], [1, [{ r: 1, m: 0 }]]);
+    assert.ok(h.meses[day(-4).slice(0, 7)]["calendar.casa"].f >= 1);
+  });
+
+  it("a manutenção feita conta no Relatório, com quem fez, e o Desfazer tira", async () => {
+    const antes = await relatorio();
+    const evs = await stack.events("calendar.casa");
+    const m = evs.find((e) => /#manutenção/.test(e.description || "") && !e.rrule);
+    await c.call("cronologia/maint/done", { entity_id: "calendar.casa", uid: m.uid, who: "Beto" });
+    const depois = await relatorio();
+    assert.equal(depois.resumo.rotinasFeitas, antes.resumo.rotinasFeitas + 1);
+    assert.deepEqual(depois.rotinas.filter((x) => x.nome === m.summary).map((x) => [x.tipo, x.feitas, x.previstas]), [["manutencao", 1, 1]]);
+    await c.call("cronologia/maint/undo", { entity_id: "calendar.casa", uid: m.uid });
+    assert.equal((await relatorio()).resumo.rotinasFeitas, antes.resumo.rotinasFeitas);
+  });
+
+  it("um calendário que não responde: a nota no relatório e no PDF; sem nenhum, o erro, e não um relatório vazio", async () => {
+    const s = await startStack({ fakeEnv: { FAKE_FAIL_REST: "calendar.giveaways" } });
+    try {
+      const r = await (await fetch(`${s.url}/api/relatorio?periodo=30d`)).json();
+      assert.equal(r.notas.length, 1);
+      assert.match(r.notas[0], /: o calendário não respondeu e ficou de fora\.$/);
+      const pdf = Buffer.from(await (await fetch(`${s.url}/api/relatorio.pdf?periodo=30d`)).arrayBuffer());
+      assert.ok(pdf.includes(Buffer.from("rio n\\343o respondeu e ficou de fora")));
+      const so = await fetch(`${s.url}/api/relatorio?periodo=30d&cal=calendar.giveaways`);
+      assert.equal(so.status, 500);
+      assert.match((await so.json()).error, /Home Assistant/);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  it("o relatório na ordem da semana escolhida e com a cor de cada pessoa", async () => {
+    assert.equal((await relatorio()).periodo.semana, 1);
+    await c.call("cronologia/prefs/set_app", { prefs: { week_start: 0 } });
+    const r = await relatorio();
+    assert.equal(r.periodo.semana, 0);
+    assert.ok(r.quemFaz.pessoas.every((p) => /^[a-z]+$/.test(p.cor)), JSON.stringify(r.quemFaz.pessoas));
+  });
+});

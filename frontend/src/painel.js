@@ -346,6 +346,7 @@ export const CARTAO_IC = {
   oportunidade: "trending-up", saldo: "wallet", bloco: "notebook-pen", serie: "tv", filme: "clapperboard", jogo: "gamepad-2", livro: "book-open",
   horas: "clock-3", // 1.186.0: o Horas do mês do CorrerIA 1.117.0
   voo: "plane", // 1.205.0: o Próximo voo do CorrerIA 1.144.0
+  nota: "receipt", novidade: "sparkles", recall: "triangle-alert", // 1.221.0: o que é novo no InventarIA 1.215.0, pelo CorrerIA 1.159.1
 };
 
 /**

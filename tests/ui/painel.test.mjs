@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf, controls, click, fire } from "../_lit.mjs";
 import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, buscaPainel, quandoPainel, BUSCA_MAX, BUSCA_GRUPOS, BUSCA_POR_GRUPO, BUSCA_DIAS, PARTE_IC, CARTAO_IC, VIS_TIPOS, VIS_ALERTA, VIS_OK, visSegs, visCor, visIniciais, visGrande, painelStyles } from "../../frontend/src/painel.js";
+import { ICONS } from "../../frontend/src/icons.js";
 import { MemoriaMixin, memoKey, MEMO_BACK_MS } from "../../frontend/src/memoria-card.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
@@ -562,6 +563,12 @@ describe("the panel on the screen", () => {
     assert.match(h, /class="pn-card ic-ligado\s*"[\s\S]*?Ar da sala/, "without its icon: the one of the quadro");
     assert.equal(CARTAO_IC.frio, "snowflake");
     assert.equal(CARTAO_IC.horas, "clock-3", "1.186.0: o Horas do mês do CorrerIA 1.117.0");
+    // 1.221.0: a nota por lançar, a novidade para ler e o recall do InventarIA, que o CorrerIA 1.159.1 manda nas linhas
+    for (const [ic, desenho] of [["nota", "receipt"], ["novidade", "sparkles"], ["recall", "triangle-alert"]]) {
+      assert.equal(CARTAO_IC[ic], desenho);
+      assert.ok(ICONS[desenho], `${desenho}: o desenho está no app`);
+      assert.equal(cleanQuadro({ titulo: "Atenção agora", linhas: [{ nome: "Aspirador", valor: "Recall da bateria", cartao: { ic } }] }).linhas[0].cartao.ic, ic);
+    }
     assert.equal(cleanQuadro({ titulo: "Horas do mês", ic: "horas", estilo: "proprio", vis: "numeros", linhas: [{ nome: "Horas lançadas", valor: "52,5 h" }] }).ic, "horas");
     // the lines of always, in 2 columns; a short valor is the big one in a card
     app._quadro = cleanQuadro({ titulo: "Luzes", colunas: 2, linhas: [{ nome: "Luz da sala", valor: "Sala" }, { nome: "Luz do quarto", valor: "Quarto" }] });

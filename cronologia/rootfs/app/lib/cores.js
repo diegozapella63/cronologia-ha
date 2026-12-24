@@ -4,6 +4,7 @@
 // `personCalendar`); sem calendário, a próxima livre. O servidor põe a cor no índice (as pessoas da tela) e no `pessoas`
 // do share/cronologia/integracao.json, que os outros apps leem; a tela usa as mesmas regras para ordenar os calendários.
 import { foldText, personCalendar } from "./kinds.js";
+import { corDaPessoa } from "./cor-pessoas.js";
 
 export const CORES = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
 // os calendários sem cor escolhida, nesta ordem (o autoColor do frontend/src/util.js)
@@ -76,6 +77,24 @@ export function coresDasPessoas({ nomes = [], people = {}, cals = [], primeiro =
     if (mapa.has(foldText(n))) continue;
     const livre = ORDEM.find((c) => !usadas.has(c));
     dar(n, livre || ORDEM[i++ % ORDEM.length]);
+  }
+  return mapa;
+}
+
+/**
+ * 1.221.0 (FA-X09): a cor de cada nome de um gráfico (Quem faz o quê, Pontos por pessoa), a mesma da pessoa em Mais ›
+ * Família (pessoas: [{nome ou name, cor}]). Quem não está lá («Todos», quem saiu da casa) fica com a primeira livre, que
+ * ninguém da casa usa. Map nome → id da paleta.
+ */
+export function coresDosNomes(nomes, pessoas = []) {
+  const mapa = new Map();
+  for (const n of nomes) if (corDaPessoa(pessoas, n)) mapa.set(n, corDaPessoa(pessoas, n));
+  const usadas = new Set([...(pessoas || []).map((p) => p && p.cor), ...mapa.values()]);
+  let i = 0;
+  for (const n of nomes) {
+    if (mapa.has(n)) continue;
+    mapa.set(n, ORDEM.find((c) => !usadas.has(c)) || ORDEM[i++ % ORDEM.length]);
+    usadas.add(mapa.get(n));
   }
   return mapa;
 }

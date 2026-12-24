@@ -266,7 +266,7 @@ export const ModelsMixin = (Base) =>
       // 1.220.1: with that day in its "Feito em", the calendar did show the move (done early, it is on the same date again);
       // and the one of the same name of another person is not it
       return Object.values(this._ix().checks || {}).some((c) => {
-        const m = c && c.moved;
+        const m = c && c.kind !== "manutencao" && c.moved;
         if (!m || m.cal !== e.cal || m.start !== e.raw.start || (k.history || []).includes(m.day)) return false;
         return m.uid === e.uid || (!!m.recreated && m.summary === e.summary && (m.who === undefined || m.who === (k.who || "")));
       });
@@ -366,7 +366,7 @@ export const ModelsMixin = (Base) =>
       const today = ymd(new Date(this._now));
       const out = [];
       for (const [key, c] of Object.entries(ix.checks || {})) {
-        const m = c && c.moved;
+        const m = c && c.kind !== "manutencao" && c.moved;
         if (!m || !m.day) continue;
         // 1.220.1: done in part, and more of it on that same day: one line, the last one
         if (c.part && Object.values(ix.checks).some((x) => (x.part || x.parts) && x.moved && x.moved.cal === m.cal && x.moved.summary === m.summary && x.moved.day === m.day && Date.parse(x.at) > Date.parse(c.at))) continue;

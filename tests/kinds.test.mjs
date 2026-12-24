@@ -3,6 +3,7 @@
 import { at, ymd, isoLocal } from "./helpers.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
   personCalendar,
   NOW_CARDS,
@@ -13,6 +14,7 @@ import {
   occurrenceKey,
   parseMoney,
   formatMoney,
+  milhar,
   parseEvery,
   everyLabel,
   addEvery,
@@ -79,6 +81,8 @@ describe("parseMoney", () => {
     ["1.234.567,89", 1234567.89],
     ["R$ 231,40 (débito)", 231.4],
     ["10,999", 11], // rounded to cents
+    ["R$1,234.56", 1234.56], // 1.221.0: como o app gravava pelo CorrerIA (o Node dele só tem o inglês)
+    ["R$1,234,567.89", 1234567.89],
   ];
   for (const [text, value] of cases) {
     it(`"${text}" -> ${value}`, () => assert.equal(parseMoney(text), value));
@@ -102,6 +106,27 @@ describe("formatMoney", () => {
   });
   it("is read back by parseMoney", () => {
     for (const n of [0.01, 1, 89.9, 1234.56, 1000000]) assert.equal(parseMoney(formatMoney(n)), n);
+  });
+  // 1.221.0: no Home Assistant o Node do app só tem o inglês, e o toLocaleString de pt-BR sai «R$1,234.56»
+  it("the same with a Node that only speaks English: the bill keeps its value", () => {
+    const de = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function (_, o) {
+      return de.call(this, "en-US", o);
+    };
+    try {
+      assert.equal((1234.56).toLocaleString("pt-BR"), "1,234.56");
+      assert.equal(formatMoney(1234.56), "R$\u00a01.234,56");
+      assert.equal(parseKind(buildDescription({ kind: "conta", value: 1234.56 })).value, 1234.56);
+      assert.deepEqual([milhar(0), milhar(999), milhar(1000), milhar(-1234567), formatMoney(-5.5)], ["0", "999", "1.000", "-1.234.567", "-R$\u00a05,50"]);
+    } finally {
+      Number.prototype.toLocaleString = de;
+    }
+  });
+  it("nothing on the server asks the language of Node", () => {
+    const app = new URL("../cronologia/rootfs/app/", import.meta.url);
+    const arqs = ["server.js", ...fs.readdirSync(new URL("lib/", app)).filter((f) => f.endsWith(".js")).map((f) => `lib/${f}`)];
+    assert.ok(arqs.length > 20);
+    for (const f of arqs) assert.doesNotMatch(fs.readFileSync(new URL(f, app), "utf8"), /\.toLocale\w*\(|\bIntl\./, f);
   });
 });
 

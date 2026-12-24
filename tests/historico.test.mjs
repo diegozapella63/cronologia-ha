@@ -13,6 +13,8 @@ import { tmpDir } from "./helpers.mjs";
 
 const HOJE = "2026-12-13";
 const rotina = (uid, start, extra = {}) => ({ uid, summary: "Regar as plantas", start, end: start, description: "#rotina\nQuem faz: Ana", ...extra });
+// 1.221.0: os pontos como o store.js guarda (o exemplo de antes, com date e by, escondia que eles nunca apareciam)
+const ponto = (dia, who, points) => ({ key: `x|${dia}|${who}`, at: new Date(`${dia}T12:00:00`).toISOString(), who, points, title: "Lavar", kind: "rotina" });
 const remedio = (uid, start) => ({ uid, summary: "Cálcio", start, end: start, description: "#remédio\nDose: 1 comprimido\nQuem toma: Ana" });
 
 let dir;
@@ -277,7 +279,7 @@ describe("a ferramenta indicadores", () => {
   });
 
   it("com graficos: as séries curtas de cada gráfico, com a frase; com o placar, os pontos; pequeno", () => {
-    const pontos = cronologiaReportData({ score: { entries: [{ date: "2026-12-10", by: "Ana", points: 20 }, { date: "2026-12-11", by: "Beto", points: 5 }, { date: "2026-12-12", by: "Carla", points: 3 }] }, scoreOn: true, startYmd: somaDias(HOJE, -29), endYmd: HOJE });
+    const pontos = cronologiaReportData({ score: { entries: [ponto("2026-12-10", "Ana", 20), ponto("2026-12-11", "Beto", 5), ponto("2026-12-12", "Carla", 3)] }, scoreOn: true, startYmd: somaDias(HOJE, -29), endYmd: HOJE });
     const r = indicadores({ hoje: HOJE, h, ix, pontos, comGraficos: true });
     assert.deepEqual(r.graficos.map((g) => g.id), ["quem_faz", "doses", "feito_esperado", "pontos"]);
     const [quem, doses, mes, pts] = r.graficos;
@@ -322,7 +324,7 @@ describe("os Pontos por pessoa e o PDF", () => {
   it("o relatório leva os do histórico e o PDF desenha os mesmos (e só a frase quando ainda junta dados)", () => {
     const h = { versao: 1, desde: "2026-09-01", fechado: "2026-12-12", dias: {}, meses: { "2026-10": { "calendar.casa": { e: 10, f: 7, pes: {}, d: { t: 9, a: 0, p: 1, min: 0 } } }, "2026-11": { "calendar.casa": { e: 10, f: 9, pes: {}, d: { t: 10, a: 0, p: 0, min: 0 } } } } };
     for (let x = "2026-11-13"; x <= "2026-12-12"; x = somaDias(x, 1)) h.dias[x] = { "calendar.casa": { e: 2, f: 2, pes: { Ana: { r: 1, m: 0 }, Beto: { r: 0, m: 1 } }, d: { t: 1, a: x.endsWith("5") ? 1 : 0, p: x.endsWith("7") ? 1 : 0, min: 35 } } };
-    const rep = cronologiaReportData({ calendars: [], score: { entries: [{ date: "2026-12-01", by: "Ana", points: 10 }] }, scoreOn: true, startYmd: "2026-11-13", endYmd: HOJE, dias: 31, historico: h, hoje: HOJE });
+    const rep = cronologiaReportData({ calendars: [], score: { entries: [ponto("2026-12-01", "Ana", 10)] }, scoreOn: true, startYmd: "2026-11-13", endYmd: HOJE, dias: 31, historico: h, hoje: HOJE });
     assert.equal(rep.porCal, undefined);
     assert.equal(rep.porDiaSemana, undefined);
     assert.equal(rep.porPeriodo, undefined);

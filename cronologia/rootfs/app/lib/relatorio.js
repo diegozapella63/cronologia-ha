@@ -1,6 +1,8 @@
 // 1.176.0: Estatísticas de Gráficos, dados do Relatório e gerador de PDF do CronologIA.
-import { parseKind, occurrenceKey, foldText, namesOf, periodPassed } from "./kinds.js";
-import { graficosDoHistorico } from "./historico.js";
+import { parseKind, occurrenceKey, foldText, namesOf, periodPassed, afterStuck, milhar } from "./kinds.js";
+import { graficosDoHistorico, resumoDosDias, acertado, somaDosDias, somaDias, diaDaMarca, deOutraVez, voltou, foraDoDia, DIAS_MARCAS } from "./historico.js";
+import { contaDe, restoDe, cartoesDoResumo, letrasDaSemana, semanasDasDoses, datasDoTopo, estadoDoDia, diasEsquecidos, umMuitos } from "./relatorio-textos.js";
+import { coresDosNomes } from "./cores.js";
 import { Pdf, wrap, textWidth } from "./pdf.js";
 
 const DAY_MS = 86400000;
@@ -125,8 +127,34 @@ function fimMs(ev) {
   return Number.isFinite(t) ? t : Infinity;
 }
 
+/** «até o dia 31», «até 05/01» ou, com o período acabando hoje, «hoje»: até quando vai o que falta dele (1.221.0). */
+const ateQuando = (fim, hoje) => (fim <= hoje ? "hoje" : fim.slice(0, 7) === hoje.slice(0, 7) ? `até o dia ${Number(fim.slice(8, 10))}` : `até ${brOf(fim).slice(0, 5)}`);
+const ehYmd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
+const pctDe = (n, de) => (de ? Math.round((n / de) * 100) : null);
+
 /**
- * Calcula todos os dados para Gráficos e Relatório do CronologIA.
+ * 1.221.0 (o relatório do mês contava como não feito o que ainda não chegou): a dose, a rotina ou a manutenção sem marcação
+ * já venceu? A de outro dia, quando o dia passou; a dose de hoje, com a hora e a tolerância dela passadas (late, o
+ * «atrasado» do Agora); a rotina de hoje, com o período do dia dela passado (o número vermelho do Agora).
+ */
+function venceu(ev, parsed, { agora, hoje, late }) {
+  const ymd = String(ev.start).slice(0, 10);
+  if (ymd !== hoje) return ymd < hoje;
+  if (parsed.kind === "remedio") return /T/.test(String(ev.start)) && agora >= Date.parse(ev.start) + late * 60000;
+  return parsed.kind === "rotina" && !!parsed.period && periodPassed(parsed.period, new Date(agora));
+}
+
+/**
+ * Calcula todos os dados para Gráficos e Relatório do CronologIA (a tela, o Relatório e o PDF usam os mesmos).
+ *
+ * 1.221.0: as porcentagens contam até agora, e o que falta do período vem à parte (porVir; periodo.ate diz até quando); a
+ * pulada não conta em nada, como no Agora, nem a rotina num dia que não conta (foraDoDia: ferias e feriados); a rotina que
+ * volta depois de feita e a manutenção contam pela marcação delas (o evento já mudou de data); e as marcações ficam 120
+ * dias: antes delas (o corte), as rotinas e os remédios do Resumo vêm do histórico, e cada linha conta do corte em diante
+ * (periodo.listas). As notas dizem desde quando o Resumo conta e o calendário que não respondeu (semResposta: as marcações
+ * dele não contam sozinhas).
+ * late: com quantos minutos a dose fica atrasada (o settings().atraso); ocultos: os calendários que o relatório não lê (saem
+ * também dos gráficos do histórico); pessoas: [{name, cor}], a cor de cada uma; semana: o dia em que ela começa.
  */
 export function cronologiaReportData({
   calendars = [],
@@ -141,8 +169,18 @@ export function cronologiaReportData({
   historico = null,
   hoje = "",
   ix = null,
+  late = 30,
+  ocultos = [],
+  pessoas = [],
+  semana = 1,
+  ferias = null,
+  feriados = true,
 }) {
   const scopedCals = calId ? calendars.filter((c) => c.entity_id === calId) : calendars;
+  const lidos = scopedCals.filter((c) => !c.semResposta);
+  const dia0 = hoje || ymdOf(new Date(agora));
+  const corte = somaDias(dia0, 1 - DIAS_MARCAS);
+  const noPeriodo = (d) => ehYmd(d) && (!startYmd || d >= startYmd) && (!endYmd || d <= endYmd);
 
   // 1.194.0 (o dono: «Gostei de todas as sugestões, faça todas»): sem Por calendário, Por dia da semana e Por período do
   // dia, que só contavam; os gráficos que dizem se vai bem ou mal vêm do histórico (lib/historico.js). 1.195.0: sem Por
@@ -151,62 +189,49 @@ export function cronologiaReportData({
   const medMap = new Map();
   const rotMap = new Map();
   // 1.179.0 (o dono: "compromisso deve ser igual o modelo de cima de percentual de realizados/concluídos"): um compromisso
-  // por nome e calendário, com quantas vezes ele já aconteceu (o fim antes de agora) de quantas no período
+  // por nome e calendário, com quantas vezes ele já aconteceu (o fim antes de agora) e quantas ainda vêm no período
   const compMap = new Map();
   let eventosRealizados = 0;
 
   let total = 0;
-  let rotinasFeitas = 0;
-  let rotinasTotal = 0;
-  let remediosTomados = 0;
-  let remediosTotal = 0;
+  const rot = { feitos: 0, de: 0, porVir: 0 }; // as rotinas e as manutenções
+  const med = { feitos: 0, de: 0, porVir: 0 }; // as doses
+  const linhaRot = (kind, nome, quem, comodos) => {
+    const rKey = `${kind}|${foldText(nome)}`;
+    if (!rotMap.has(rKey)) rotMap.set(rKey, { nome: nome || "Rotina", tipo: kind, quem: quem || "", feitos: 0, de: 0, porVir: 0, comodos: new Set() });
+    const row = rotMap.get(rKey);
+    for (const c of comodos) row.comodos.add(c);
+    return row;
+  };
+  const conta = (feito, valendo, ...linhas) => {
+    for (const x of linhas) {
+      if (!valendo) x.porVir += 1;
+      else x.de += 1;
+      if (feito) x.feitos += 1;
+    }
+  };
 
   // 1.220.1: a cópia antiga de uma rotina que ficou no calendário não é uma vez que faltou fazer
   const copias = new Set((ix && ix.copias) || []);
+  const vistas = new Set();
   for (const cal of scopedCals) {
     const hex = okHex(PALETTE_HEX[cal.color] || cal.color, "#62B5FF");
     const calNome = cal.name || cal.entity_id;
 
     for (const ev of cal.events || []) {
       const ymd = String(ev.start || "").slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) continue;
-      if (startYmd && ymd < startYmd) continue;
-      if (endYmd && ymd > endYmd) continue;
+      if (!noPeriodo(ymd)) continue;
 
       const parsed = parseKind(ev.description);
       const kind = parsed ? parsed.kind : "evento";
-
       const key = occurrenceKey(cal.entity_id, ev);
-      const chk = checks[key];
-      const feito = !!(chk && !chk.skipped);
-      if (!chk && copias.has(key)) continue;
+      const outra = deOutraVez(key, checks[key], ymd);
+      const chk = outra ? null : checks[key];
+      if (!chk && (copias.has(key) || (outra && afterStuck(ev, parsed)))) continue;
 
       total += 1;
 
-      if (kind === "remedio") {
-        remediosTotal += 1;
-        if (feito) remediosTomados += 1;
-        const mKey = `${foldText(ev.summary)}|${foldText(parsed.who)}|${foldText(parsed.dose)}`;
-        if (!medMap.has(mKey)) {
-          medMap.set(mKey, { nome: ev.summary || "Remédio", quem: parsed.who || calNome, dose: parsed.dose || "", tomadas: 0, previstas: 0, horarios: new Set() });
-        }
-        const mRow = medMap.get(mKey);
-        mRow.previstas += 1;
-        if (feito) mRow.tomadas += 1;
-        const tl = timeLabel(ev);
-        if (tl && tl !== "Dia inteiro") mRow.horarios.add(tl);
-      } else if (kind === "rotina" || kind === "manutencao") {
-        rotinasTotal += 1;
-        if (feito) rotinasFeitas += 1;
-        const rKey = `${kind}|${foldText(ev.summary)}`;
-        if (!rotMap.has(rKey)) {
-          rotMap.set(rKey, { nome: ev.summary || "Rotina", tipo: kind, quem: parsed.who || "", feitas: 0, previstas: 0, comodos: new Set() });
-        }
-        const rRow = rotMap.get(rKey);
-        rRow.previstas += 1;
-        if (feito) rRow.feitas += 1;
-        for (const rm of parsed.rooms || (parsed.room ? [parsed.room] : [])) rRow.comodos.add(rm);
-      } else if (kind === "evento") {
+      if (kind === "evento") {
         eventosTotal += 1;
         const feitoEv = fimMs(ev) <= agora;
         if (feitoEv) eventosRealizados += 1;
@@ -220,9 +245,77 @@ export function cronologiaReportData({
         if (ymd < cRow.primeiro) [cRow.primeiro, cRow.hora] = [ymd, timeLabel(ev)];
         if (ymd > cRow.ultimo) cRow.ultimo = ymd;
         if (!cRow.local && ev.location) cRow.local = ev.location;
+        continue;
       }
+      if (kind !== "remedio" && kind !== "rotina" && kind !== "manutencao") continue;
+
+      if (!outra) vistas.add(key);
+      if ((chk && chk.skipped) || (!chk && foraDoDia(parsed, ymd, { ferias, feriados })) || ymd < corte) continue;
+      const feito = !!chk;
+      const valendo = feito || venceu(ev, parsed, { agora, hoje: dia0, late });
+
+      if (kind === "remedio") {
+        const mKey = `${foldText(ev.summary)}|${foldText(parsed.who)}|${foldText(parsed.dose)}`;
+        if (!medMap.has(mKey)) {
+          medMap.set(mKey, { nome: ev.summary || "Remédio", quem: parsed.who || calNome, dose: parsed.dose || "", feitos: 0, de: 0, porVir: 0, horarios: new Set() });
+        }
+        const mRow = medMap.get(mKey);
+        conta(feito, valendo, med, mRow);
+        const tl = timeLabel(ev);
+        if (tl && tl !== "Dia inteiro") mRow.horarios.add(tl);
+      } else conta(feito, valendo, rot, linhaRot(kind, ev.summary, parsed.who, namesOf(parsed.rooms, parsed.room)));
     }
   }
+
+  // 1.221.0: o que mudou de data ao ficar pronto (a rotina que volta depois de feita, a manutenção) conta pela marcação, uma
+  // vez: no dia em que vencia ou, se ele é de antes do período, no dia em que foi feito
+  const daqui = new Set(lidos.map((c) => c.entity_id));
+  const feitaFora = (kind, cal, uid, nome) => {
+    // (o próprio evento; o recriado noutro calendário, pelo nome)
+    const l = ((ix && ix.catalog) || []).filter((x) => x.kind === kind && x.cal === cal);
+    const c = l.find((x) => x.uid === uid) || l.find((x) => foldText(x.summary) === foldText(nome)) || {};
+    total += 1;
+    conta(true, true, rot, linhaRot(kind, nome, c.who, namesOf(c.rooms, c.room)));
+  };
+  const jaContei = new Set();
+  for (const [key, chk] of Object.entries(checks)) {
+    const m = chk && chk.moved;
+    if (!m || chk.skipped || (chk.kind !== "rotina" && chk.kind !== "manutencao") || !daqui.has(m.cal)) continue;
+    jaContei.add(`${m.cal}|${m.uid}|${m.day}`).add(`${m.cal}|${foldText(m.summary)}|${m.day}`);
+    const vencia = diaDaMarca(key, chk);
+    const dia = noPeriodo(vencia) ? vencia : m.day;
+    if (vistas.has(key) || voltou(chk, vistas) || !noPeriodo(dia) || dia < corte) continue;
+    feitaFora(chk.kind, m.cal, m.uid, m.summary);
+  }
+  // a manutenção feita antes da 1.221.0 não tem marcação: contam os dias do «Feito em» dela
+  for (const m of (ix && ix.maint) || []) {
+    if (!daqui.has(m.cal) || m.repeating) continue;
+    for (const d of m.history || []) {
+      if (!noPeriodo(d) || d < corte || d > dia0 || jaContei.has(`${m.cal}|${m.uid}|${d}`) || jaContei.has(`${m.cal}|${foldText(m.summary)}|${d}`)) continue;
+      feitaFora("manutencao", m.cal, m.uid, m.summary);
+    }
+  }
+
+  // 1.221.0 (um remédio tomado todo dia dava 61% no Último ano): os dias de antes das marcações, pelo histórico
+  const fora = new Set(ocultos);
+  let desde = "";
+  if (ehYmd(startYmd) && startYmd < corte) {
+    const vespera = somaDias(corte, -1);
+    const antes = historico ? somaDosDias(historico, { de: startYmd, ate: endYmd < vespera ? endYmd : vespera, cal: calId, fora }) : { e: 0, f: 0, d: { t: 0, a: 0, p: 0 }, desde: "" };
+    rot.de += antes.e;
+    rot.feitos += antes.f;
+    med.de += antes.d.t + antes.d.a + antes.d.p;
+    med.feitos += antes.d.t + antes.d.a;
+    const primeiro = antes.desde || corte;
+    if (primeiro > startYmd) desde = primeiro;
+  }
+  const semMarcas = !!desde && desde > endYmd; // nenhum dia do período tem marcação nem histórico
+  const mudos = scopedCals.filter((c) => c.semResposta).map((c) => c.name || c.entity_id);
+  const notas = [
+    semMarcas ? "O app não tem as marcas das rotinas e dos remédios desse período." : desde ? `Rotinas e remédios contam desde ${brOf(desde)}: antes disso, o app não tem as marcas.` : "",
+    mudos.length ? `${mudos.join(", ")}: ${mudos.length === 1 ? "o calendário não respondeu e ficou de fora" : "os calendários não responderam e ficaram de fora"}.` : "",
+  ].filter(Boolean);
+  const listas = ehYmd(startYmd) && startYmd < corte && !(endYmd < corte) ? brOf(corte) : "";
 
   const compromissos = [...compMap.values()]
     .map((c) => ({
@@ -232,54 +325,56 @@ export function cronologiaReportData({
       local: c.local,
       realizados: c.realizados,
       total: c.total,
-      pct: Math.round((c.realizados / c.total) * 100),
+      porVir: c.total - c.realizados,
+      pct: pctDe(c.realizados, c.realizados),
       // uma vez: o dia e a hora; mais vezes: de quando a quando
       quando: c.total === 1 ? `${brOf(c.primeiro).slice(0, 5)} · ${c.hora}` : `de ${brOf(c.primeiro).slice(0, 5)} a ${brOf(c.ultimo).slice(0, 5)}`,
       primeiro: c.primeiro,
     }))
     .sort((a, b) => b.total - a.total || a.primeiro.localeCompare(b.primeiro) || a.nome.localeCompare(b.nome, "pt-BR"));
 
+  // o que só vem mais para a frente no período fica no fim
   const remedios = [...medMap.values()]
     .map((m) => ({
       nome: m.nome,
       quem: m.quem,
       dose: m.dose,
-      tomadas: m.tomadas,
-      previstas: m.previstas,
-      pct: m.previstas ? Math.round((m.tomadas / m.previstas) * 100) : 0,
+      tomadas: m.feitos,
+      previstas: m.de,
+      porVir: m.porVir,
+      pct: pctDe(m.feitos, m.de),
       horarios: [...m.horarios].sort(),
     }))
-    .sort((a, b) => a.pct - b.pct || b.previstas - a.previstas || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => (a.pct ?? 101) - (b.pct ?? 101) || b.previstas - a.previstas || a.nome.localeCompare(b.nome, "pt-BR"));
 
   const rotinas = [...rotMap.values()]
     .map((r) => ({
       nome: r.nome,
       tipo: r.tipo,
       quem: r.quem,
-      feitas: r.feitas,
-      previstas: r.previstas,
-      pct: r.previstas ? Math.round((r.feitas / r.previstas) * 100) : 0,
+      feitas: r.feitos,
+      previstas: r.de,
+      porVir: r.porVir,
+      pct: pctDe(r.feitos, r.de),
       comodos: [...r.comodos],
     }))
-    .sort((a, b) => b.previstas - a.previstas || a.nome.localeCompare(b.nome, "pt-BR"));
+    .sort((a, b) => b.previstas - a.previstas || b.porVir - a.porVir || a.nome.localeCompare(b.nome, "pt-BR"));
 
-  // Recompensas / pontos no período
+  // Recompensas / pontos no período: o dia (na hora da casa) e quem, como o placar guarda (o addPoints do store.js: at, who)
   const pontosPorPessoa = new Map();
   const demeritosMap = new Map();
   let pontosTotal = 0;
   let demeritosTotal = 0;
   if (scoreOn && score && Array.isArray(score.entries)) {
     for (const e of score.entries) {
-      const ymd = String(e.date || "").slice(0, 10);
-      if (startYmd && ymd < startYmd) continue;
-      if (endYmd && ymd > endYmd) continue;
+      if (!noPeriodo(ymdOf(new Date(e.at)))) continue;
       const pts = Number(e.points) || 0;
-      const who = e.by || "Sem nome";
+      const who = e.who || "Sem nome";
       pontosPorPessoa.set(who, (pontosPorPessoa.get(who) || 0) + pts);
       pontosTotal += pts;
       if (pts < 0) {
         demeritosTotal += 1;
-        const titulo = e.title || e.summary || "Demérito";
+        const titulo = e.title || "Demérito";
         demeritosMap.set(titulo, (demeritosMap.get(titulo) || 0) + 1);
       }
     }
@@ -288,20 +383,38 @@ export function cronologiaReportData({
   const pontosFrase = fraseDosPontos(pontos);
   const demeritos = [...demeritosMap.entries()].map(([nome, vezes]) => ({ nome, vezes })).sort((a, b) => b.vezes - a.vezes).slice(0, 6);
 
+  // os gráficos do histórico, com os dias do período acertados pelas marcações de agora (a rotina de ontem marcada hoje)
+  let graficos = {};
+  if (historico) {
+    const de = startYmd > corte ? startYmd : corte;
+    const ontem = somaDias(dia0, -1);
+    const h = acertado(historico, resumoDosDias({ calendars: lidos, checks, desde: de, ate: endYmd < ontem ? endYmd : ontem, late, ferias, feriados, copias: [...copias] }));
+    graficos = graficosDoHistorico(h, { inicio: startYmd, fim: endYmd, cal: calId, hoje: dia0, fora });
+  }
+  // FA-X09: a cor de cada pessoa, a mesma de Mais › Família
+  const comCor = [...(graficos.quemFaz ? graficos.quemFaz.pessoas : []), ...pontos];
+  const cores = coresDosNomes([...new Set(comCor.map((p) => p.nome))], pessoas);
+  for (const p of comCor) p.cor = cores.get(p.nome);
+
   return {
-    periodo: { startYmd, endYmd, startBr: brOf(startYmd), endBr: brOf(endYmd), dias },
+    periodo: { startYmd, endYmd, startBr: brOf(startYmd), endBr: brOf(endYmd), dias, semana, ate: ehYmd(endYmd) ? ateQuando(endYmd, dia0) : "", listas },
+    notas,
     resumo: {
       total,
       mediaDia: Math.round((total / Math.max(1, dias)) * 10) / 10,
       eventos: eventosTotal,
       eventosRealizados,
-      eventosPct: eventosTotal ? Math.round((eventosRealizados / eventosTotal) * 100) : null,
-      rotinasTotal,
-      rotinasFeitas,
-      rotinasPct: rotinasTotal ? Math.round((rotinasFeitas / rotinasTotal) * 100) : null,
-      remediosTotal,
-      remediosTomados,
-      remediosPct: remediosTotal ? Math.round((remediosTomados / remediosTotal) * 100) : null,
+      eventosPorVir: eventosTotal - eventosRealizados,
+      eventosPct: pctDe(eventosRealizados, eventosRealizados),
+      rotinasTotal: rot.de,
+      rotinasFeitas: rot.feitos,
+      rotinasPorVir: rot.porVir,
+      rotinasPct: pctDe(rot.feitos, rot.de),
+      remediosTotal: med.de,
+      remediosTomados: med.feitos,
+      remediosPorVir: med.porVir,
+      remediosPct: pctDe(med.feitos, med.de),
+      semMarcas,
       pontosTotal,
       demeritosTotal,
     },
@@ -313,7 +426,7 @@ export function cronologiaReportData({
     pontos,
     pontosFrase,
     demeritos,
-    ...(historico ? graficosDoHistorico(historico, { inicio: startYmd, fim: endYmd, cal: calId, hoje: hoje || ymdOf(new Date(agora)) }) : {}),
+    ...graficos,
   };
 }
 
@@ -364,11 +477,11 @@ export function atrasadasPorComodo(ix, { cals = null, agora = Date.now() } = {})
 export function fraseDosPontos(pontos) {
   if (!pontos.length) return { frase: "Ninguém fez pontos no período.", sinal: "neutro" };
   const neg = pontos.filter((p) => p.pontos < 0);
-  if (neg.length) return { frase: `${neg[0].nome} ficou negativo (${neg[0].pontos}): os deméritos pesaram mais que o feito.`, sinal: "ruim" };
-  if (pontos.length === 1) return { frase: `Só ${pontos[0].nome} fez pontos: ${pontos[0].pontos}.`, sinal: "neutro" };
+  if (neg.length) return { frase: `${neg[0].nome} ficou negativo (${milhar(neg[0].pontos)}): os deméritos pesaram mais que o feito.`, sinal: "ruim" };
+  if (pontos.length === 1) return { frase: `Só ${pontos[0].nome} fez pontos: ${milhar(pontos[0].pontos)}.`, sinal: "neutro" };
   const [a, b] = pontos;
-  if (a.pontos - b.pontos <= Math.max(5, Math.round(a.pontos * 0.1))) return { frase: `Disputa apertada: ${a.nome} com ${a.pontos} e ${b.nome} com ${b.pontos}.`, sinal: "bom" };
-  return { frase: `${a.nome} está na frente, com ${a.pontos} pontos; ${b.nome} tem ${b.pontos}.`, sinal: "neutro" };
+  if (a.pontos - b.pontos <= Math.max(5, Math.round(a.pontos * 0.1))) return { frase: `Disputa apertada: ${a.nome} com ${milhar(a.pontos)} e ${b.nome} com ${milhar(b.pontos)}.`, sinal: "bom" };
+  return { frase: `${a.nome} está na frente, com ${milhar(a.pontos)} pontos; ${b.nome} tem ${milhar(b.pontos)}.`, sinal: "neutro" };
 }
 
 /** Gera o PDF A4 do relatório do CronologIA (zero dependências, usando pdf.js). */
@@ -400,37 +513,37 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   pdf.text(M + 18, y + 42, "Relatório", { // 1.202.0 (o dono: "deve se chamar Relatório só.")
     size: 19, bold: true, color: "#151922" });
   const quando = `${brOf(ymdOf(now))} às ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, `${rep.resumo.total} ${rep.resumo.total === 1 ? "registro" : "registros"}`, quando].filter(Boolean);
+  const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, umMuitos(rep.resumo.total, "registro", "registros"), quando].filter(Boolean);
   pdf.text(M + 18, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });
   y += 90;
 
-  // KPIs
+  // KPIs: os mesmos cartões da tela (1.221.0: cartoesDoResumo), com a conta e o que falta do período em duas linhas
   const r = rep.resumo;
-  const kpis = [
-    ["calendar-range", "Total no período", String(r.total), `${String(r.mediaDia).replace(".", ",")} por dia`],
-    ["calendar-days", "Compromissos", r.eventos ? `${r.eventosPct}%` : "-", r.eventos ? `${r.eventosRealizados} de ${r.eventos}` : "Nenhum"],
-    ["spray-can", "Rotinas", r.rotinasTotal ? `${r.rotinasPct}%` : "-", r.rotinasTotal ? `${r.rotinasFeitas} de ${r.rotinasTotal}` : "Nenhuma"],
-    ["pill", "Remédios", r.remediosTotal ? `${r.remediosPct}%` : "-", r.remediosTotal ? `${r.remediosTomados} de ${r.remediosTotal}` : "Nenhum"],
-  ];
   const kw = (W - 24) / 4;
   const claro = mixWhite(cor, 0.16);
-  kpis.forEach(([ic, lbl, val, sub], i) => {
+  cartoesDoResumo(r, rep.periodo).forEach((c, i) => {
     const x = M + i * (kw + 8);
-    pdf.rect(x, y, kw, 66, { fill: "#FFFFFF", stroke: "#E2E6EC", width: 0.7, r: 8 });
-    pdf.iconBox(x + 10, y + 9, 17, IC[ic], { color: cor, fill: claro });
-    pdf.text(x + 33, y + 21, lbl, { size: 8.5, color: "#667085" });
-    pdf.text(x + 10, y + 46, val, { size: 16, bold: true, color: "#151922" });
-    pdf.text(x + 10, y + 58, cleanTxt(sub), { size: 8, color: "#667085" });
+    pdf.rect(x, y, kw, 76, { fill: "#FFFFFF", stroke: "#E2E6EC", width: 0.7, r: 8 });
+    pdf.iconBox(x + 10, y + 9, 17, IC[c.ic], { color: cor, fill: claro });
+    pdf.text(x + 33, y + 21, c.nome, { size: 8.5, color: "#667085" });
+    pdf.text(x + 10, y + 46, c.valor, { size: 16, bold: true, color: "#151922" });
+    c.linhas.forEach((l, k) => pdf.text(x + 10, y + 58 + k * 10, cleanTxt(l), { size: 8, color: "#667085" }));
   });
-  y += 82;
+  y += 92;
+  for (const nota of rep.notas || []) {
+    const linhas = wrap(cleanTxt(nota), W, 9.5, false);
+    linhas.forEach((l, i) => pdf.text(M, y + 4 + i * 13, l, { size: 9.5, color: "#667085" }));
+    y += linhas.length * 13 + 7;
+  }
   // 1.195.0: o período vazio diz que está vazio (como a tela)
   if (!r.total) {
     pdf.text(M, y + 4, "Nada registrado nesse período.", { size: 10, color: "#667085" });
     y += 22;
   }
 
-  const secao = (titulo, ic) => {
-    cabe(40);
+  // corpo: a altura do que vem logo depois da frase (uma linha ou o gráfico): o título nunca fica sozinho no pé da página
+  const secao = (titulo, ic, corpo = 25) => {
+    cabe(72 + corpo);
     y += 4;
     pdf.iconBox(M, y, 18, IC[ic], { color: cor, fill: claro });
     pdf.text(M + 25, y + 13, cleanTxt(titulo), { size: 12.5, bold: true, color: "#151922" });
@@ -438,19 +551,19 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
     y += 33;
   };
 
-  // 1.195.0: as barras de uma lista ({nome, sub, total}; o sub em cinza depois do nome), na cor dada (sem o Por tipo, só as das Rotinas atrasadas por cômodo)
-  const barras = (lista, corBarra) => {
+  // 1.195.0: as barras de uma lista ({nome, sub, total, valor, cor}; o sub em cinza depois do nome): as pessoas, cada uma na
+  // cor dela (1.221.0, FA-X09), e as Rotinas atrasadas por cômodo
+  const barras = (lista) => {
     const mx = Math.max(1, ...lista.map((x) => x.total));
     for (const item of lista) {
       cabe(24);
       pdf.text(M, y + 9, cleanTxt(item.nome), { size: 9.5, bold: true, color: "#151922" });
-      pdf.text(M + textWidth(cleanTxt(item.nome), 9.5, true) + 8, y + 9, cleanTxt(item.sub), { size: 8.5, color: "#667085" });
-      pdf.text(M + W, y + 9, String(item.total), { size: 9.5, bold: true, color: "#151922", align: "right" });
+      if (item.sub) pdf.text(M + textWidth(cleanTxt(item.nome), 9.5, true) + 8, y + 9, cleanTxt(item.sub), { size: 8.5, color: "#667085" });
+      pdf.text(M + W, y + 9, item.valor || String(item.total), { size: 9.5, bold: true, color: "#151922", align: "right" });
       pdf.rect(M, y + 13, W, 5, { fill: "#EEF1F6", r: 2.5 });
-      pdf.rect(M, y + 13, Math.max(4, Math.round((item.total / mx) * W)), 5, { fill: corBarra, r: 2.5 });
+      if (item.total) pdf.rect(M, y + 13, Math.max(4, Math.round((item.total / mx) * W)), 5, { fill: item.cor, r: 2.5 });
       y += 24;
     }
-    y += 6;
   };
 
   // 1.194.0: a frase de cada gráfico (o ponto na cor do sinal), e os três do histórico, iguais aos da tela
@@ -463,24 +576,13 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
     linhas.forEach((l, i) => pdf.text(M + 14, y + 10 + i * 13, l, { size: 9.5, color: "#151922" }));
     y += linhas.length * 13 + 8;
   };
-  const PESSOA_CORES = [cor, "#4ED3A6", "#FFA23E", "#9B8CFF", "#FF5A4F", "#62B5FF"];
+  const rotMan = (x) => [x.rotinas ? `${x.rotinas} ${x.rotinas === 1 ? "rotina" : "rotinas"}` : "", x.manutencoes ? `${x.manutencoes} ${x.manutencoes === 1 ? "manutenção" : "manutenções"}` : ""].filter(Boolean).join(" · ");
   if (rep.quemFaz) {
     const q = rep.quemFaz;
     secao("Quem faz o quê", "users");
     frase(q);
     if (!q.ainda && q.pessoas.length) {
-      const corDe = new Map(q.pessoas.map((p, i) => [p.nome, PESSOA_CORES[i % PESSOA_CORES.length]]));
-      const mx = Math.max(1, ...q.pessoas.map((p) => p.total));
-      for (const p of q.pessoas) {
-        cabe(24);
-        const sub = [p.rotinas ? `${p.rotinas} ${p.rotinas === 1 ? "rotina" : "rotinas"}` : "", p.manutencoes ? `${p.manutencoes} ${p.manutencoes === 1 ? "manutenção" : "manutenções"}` : ""].filter(Boolean).join(" · ");
-        pdf.text(M, y + 9, cleanTxt(p.nome), { size: 9.5, bold: true, color: "#151922" });
-        if (sub) pdf.text(M + textWidth(cleanTxt(p.nome), 9.5, true) + 8, y + 9, sub, { size: 8.5, color: "#667085" });
-        pdf.text(M + W, y + 9, p.pct != null ? `${p.total} (${p.pct}%)` : String(p.total), { size: 9.5, bold: true, color: "#151922", align: "right" });
-        pdf.rect(M, y + 13, W, 5, { fill: "#EEF1F6", r: 2.5 });
-        pdf.rect(M, y + 13, Math.max(4, Math.round((p.total / mx) * W)), 5, { fill: corDe.get(p.nome), r: 2.5 });
-        y += 24;
-      }
+      barras(q.pessoas.map((p) => ({ nome: p.nome, sub: rotMan(p), total: p.total, valor: p.pct != null ? `${p.total} (${p.pct}%)` : "", cor: PALETTE_HEX[p.cor] })));
       if (q.serie.length > 1) {
         cabe(96);
         const soma = (b) => Object.values(b.valores).reduce((s, n) => s + n, 0);
@@ -494,7 +596,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
             const v = b.valores[p.nome] || 0;
             if (!v) continue;
             const hh = (v / mxc) * H;
-            pdf.rect(x, base - hh, cw * 0.6, hh, { fill: corDe.get(p.nome) });
+            pdf.rect(x, base - hh, cw * 0.6, hh, { fill: PALETTE_HEX[p.cor] });
             base -= hh;
           }
           if (soma(b)) pdf.text(x + cw * 0.3, base - 3, String(soma(b)), { size: 7.5, bold: true, color: "#151922", align: "center" });
@@ -507,33 +609,47 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   }
   if (rep.doses && (rep.doses.total || rep.doses.ainda)) {
     const d = rep.doses;
-    secao("Doses de remédio", "pill");
+    secao("Doses de remédio", "pill", d.ainda ? 0 : 172);
     frase(d);
     if (!d.ainda) {
-      const vazios = parseYmd(d.dias[0].dia).getDay();
-      const sem = Math.ceil((vazios + d.dias.length) / 7);
-      const lado = Math.min(14, (W - (sem - 1) * 2) / sem);
-      cabe(7 * (lado + 2) + 26);
+      // 1.221.0: os dias da semana à esquerda (na ordem da opção Semana), as datas em cima, um traço na esquecida e, embaixo,
+      // que dias foram
+      const semanas = semanasDasDoses(d.dias, rep.periodo.semana);
+      const x0 = M + 12;
+      const lado = Math.min(14, (W - 12 - (semanas.length - 1) * 2) / semanas.length);
+      const passo = lado + 2;
+      cabe(7 * passo + 60);
       const COR = { ok: "#4ED3A6", atraso: "#FFA23E", esquecida: "#FF5A4F", nada: "#EEF1F6", sem: "#F7F8FA" };
-      d.dias.forEach((c, i) => {
-        const k = vazios + i;
-        const est = c.sem ? "sem" : c.p ? "esquecida" : c.a ? "atraso" : c.t ? "ok" : "nada";
-        pdf.rect(M + Math.floor(k / 7) * (lado + 2), y + (k % 7) * (lado + 2), lado, lado, { fill: COR[est], r: 2 });
+      const quadrado = (x, yy, s, est) => {
+        pdf.rect(x, yy, s, s, { fill: COR[est], r: 2 });
+        if (est === "esquecida") pdf.line(x + s * 0.22, yy + s / 2, x + s * 0.78, yy + s / 2, { color: "#FFFFFF", width: s * 0.16 });
+      };
+      datasDoTopo(semanas).forEach((t, i) => {
+        if (t) pdf.text(i ? x0 + i * passo + lado : x0, y + 6, t, { size: 7.5, color: "#667085", align: i ? "right" : "left" });
       });
-      y += 7 * (lado + 2) + 8;
+      y += 11;
+      letrasDaSemana(rep.periodo.semana).forEach((l, i) => pdf.text(M + 4, y + i * passo + lado / 2 + 2.4, l, { size: Math.min(7, lado), color: "#667085", align: "center" }));
+      semanas.forEach((s, i) => s.forEach((c, k) => c && quadrado(x0 + i * passo, y + k * passo, lado, estadoDoDia(c))));
+      y += 7 * passo + 8;
       let lx = M;
       for (const [k, t] of [["ok", "No horário"], ["atraso", "Com atraso"], ["esquecida", "Esquecida"]]) {
-        pdf.rect(lx, y, 8, 8, { fill: COR[k], r: 2 });
+        quadrado(lx, y, 8, k);
         pdf.text(lx + 12, y + 7, t, { size: 8.5, color: "#667085" });
         lx += 12 + textWidth(t, 8.5, false) + 16;
       }
       y += 18;
+      const quais = diasEsquecidos(d.dias);
+      if (quais) for (const l of wrap(quais, W, 9, false)) {
+        cabe(13);
+        pdf.text(M, y + 6, l, { size: 9, color: "#667085" });
+        y += 13;
+      }
     }
     y += 6;
   }
   if (rep.mensal) {
     const m = rep.mensal;
-    secao("Feito × esperado por mês", "chart-column");
+    secao("Feito × esperado por mês", "chart-column", m.ainda ? 0 : 110);
     frase(m);
     if (!m.ainda && m.meses.length) {
       cabe(110);
@@ -563,13 +679,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   if (rep.pontos.length) {
     secao("Pontos por pessoa", "trophy");
     frase(rep.pontosFrase);
-    for (const p of rep.pontos) {
-      cabe(18);
-      const v = `${p.pontos} pts`;
-      pdf.text(M, y + 10, cleanTxt(p.nome), { size: 10, bold: true, color: "#151922" });
-      pdf.text(M + W, y + 10, v, { size: 10, bold: true, color: cor, align: "right" });
-      y += 18;
-    }
+    barras(rep.pontos.map((p) => ({ nome: p.nome, total: Math.max(0, p.pontos), valor: `${milhar(p.pontos)} ${Math.abs(p.pontos) === 1 ? "ponto" : "pontos"}`, cor: PALETTE_HEX[p.cor] })));
     y += 6;
   }
 
@@ -577,52 +687,44 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   if (rep.atrasadas) {
     secao("Rotinas atrasadas por cômodo", "door-open");
     frase(rep.atrasadas);
-    const qual = (c) => [c.rotinas ? `${c.rotinas} ${c.rotinas === 1 ? "rotina" : "rotinas"}` : "", c.manutencoes ? `${c.manutencoes} ${c.manutencoes === 1 ? "manutenção" : "manutenções"}` : ""].filter(Boolean).join(" · ");
-    barras(rep.atrasadas.comodos.map((c) => ({ nome: c.nome, sub: qual(c), total: c.total })), "#E5484D");
+    barras(rep.atrasadas.comodos.map((c) => ({ nome: c.nome, sub: rotMan(c), total: c.total, cor: "#E5484D" })));
+    y += 6;
   }
 
+  // uma linha das três listas: o nome e a conta (1.221.0: até agora; o que falta do período vai embaixo, com os detalhes)
+  const linhaDe = (nome, detalhes, conta, corConta = "#151922") => {
+    cabe(26);
+    const curto = wrap(cleanTxt(nome), W - textWidth(conta, 9, true) - 12, 9.5, true)[0];
+    pdf.text(M, y + 9, curto, { size: 9.5, bold: true, color: "#151922" });
+    pdf.text(M + W, y + 9, conta, { size: 9, bold: true, color: corConta, align: "right" });
+    const sub = detalhes.filter(Boolean).join(" · ");
+    if (sub) pdf.text(M, y + 19, wrap(cleanTxt(sub), W, 8, false)[0], { size: 8, color: "#667085" });
+    y += sub ? 25 : 16;
+  };
+  const { ate, listas } = rep.periodo;
+  const desdeQuando = () => {
+    if (!listas) return;
+    pdf.text(M, y + 4, `Desde ${listas}.`, { size: 8.5, color: "#667085" });
+    y += 14;
+  };
   if (rep.remedios.length) {
-    secao("Remédios e adesão", "pill");
-    for (const m of rep.remedios) {
-      cabe(28);
-      const sub = [m.quem, m.dose, m.horarios.join(", ")].filter(Boolean).join(" · ");
-      const st = `${m.tomadas}/${m.previstas} (${m.pct}%)`;
-      pdf.text(M, y + 10, cleanTxt(m.nome), { size: 10, bold: true, color: "#151922" });
-      pdf.text(M + W, y + 10, st, { size: 9.5, bold: true, color: m.pct >= 80 ? "#2E7D32" : "#C62828", align: "right" });
-      if (sub) pdf.text(M, y + 21, cleanTxt(sub), { size: 8.5, color: "#667085" });
-      y += sub ? 28 : 18;
-    }
+    secao("Remédios", "pill");
+    desdeQuando();
+    for (const m of rep.remedios) linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir), m.pct == null ? "#667085" : m.pct >= 80 ? "#2E7D32" : "#C62828");
     y += 6;
   }
 
   if (rep.rotinas.length) {
     secao("Rotinas e manutenções", "repeat");
-    for (const rt of rep.rotinas.slice(0, 30)) {
-      cabe(22);
-      const tag = rt.tipo === "manutencao" ? "Manutenção" : "Rotina";
-      const sub = [tag, rt.quem, rt.comodos.join(", ")].filter(Boolean).join(" · ");
-      const st = `${rt.feitas}/${rt.previstas} (${rt.pct}%)`;
-      pdf.text(M, y + 9, cleanTxt(rt.nome), { size: 9.5, bold: true, color: "#151922" });
-      pdf.text(M + W, y + 9, st, { size: 9, bold: true, color: "#151922", align: "right" });
-      if (sub) pdf.text(M, y + 19, cleanTxt(sub), { size: 8, color: "#667085" });
-      y += sub ? 25 : 16;
-    }
+    desdeQuando();
+    for (const rt of rep.rotinas.slice(0, 30)) linhaDe(rt.nome, [rt.tipo === "manutencao" ? "Manutenção" : "Rotina", rt.quem, rt.comodos.join(", "), restoDe(rt.previstas, rt.porVir, ate)], contaDe(rt.feitas, rt.previstas, rt.pct, rt.porVir), rt.pct == null ? "#667085" : "#151922");
     y += 6;
   }
 
   if (rep.compromissos.length) {
-    // 1.179.0: como as rotinas, quantas vezes já aconteceu de quantas no período
+    // 1.179.0: como as rotinas, quantas vezes já aconteceu
     secao("Compromissos", "calendar-days");
-    for (const c of rep.compromissos) {
-      cabe(26);
-      const sub = [c.calendario, c.quando, c.local].filter(Boolean).join(" · ");
-      const st = `${c.realizados}/${c.total} (${c.pct}%)`;
-      const nome = wrap(cleanTxt(c.nome), W - textWidth(st, 9, true) - 12, 9.5, true)[0];
-      pdf.text(M, y + 9, nome, { size: 9.5, bold: true, color: "#151922" });
-      pdf.text(M + W, y + 9, st, { size: 9, bold: true, color: "#151922", align: "right" });
-      pdf.text(M, y + 19, cleanTxt(sub), { size: 8, color: "#667085" });
-      y += 25;
-    }
+    for (const c of rep.compromissos) linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir), c.pct == null ? "#667085" : "#151922");
     y += 6;
   }
 
