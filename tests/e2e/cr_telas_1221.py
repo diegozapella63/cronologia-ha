@@ -1,4 +1,4 @@
-# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
+# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the names in the hours of the Calendario in whole lines (CR-T18), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
 import os, sys, asyncio, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stack_lib import Stack, URL, SP, check, wait_for, summary
@@ -15,6 +15,15 @@ st = Stack("crt21", data={
     "score": {"entries": [{"key": f"extra|t{i}", "at": agora, "who": w, "points": p, "title": t, "kind": "extra"} for i, (w, p, t) in enumerate([("Davi", 20, "Lavou o carro"), (ANA, 30, "Faxina da sala"), ("Davi", 5, "Levou o lixo")])]}})
 st.create("calendar.casa", {"summary": "Guardar os brinquedos da sala e do quarto", "dtstart": D(-3), "dtend": D(-2), "rrule": "FREQ=DAILY", "description": "#rotina\nPontos: 10"})
 st.create("calendar.casa", {"summary": "Trocar o filtro do ar-condicionado da sala", "dtstart": D(-2), "dtend": D(-1), "description": f"#manutenção\nA cada: 6 meses\nAvisar: 7 dias antes\nFeito em: {(today - datetime.timedelta(days=190)).strftime('%d/%m/%Y')}"})
+
+for nome, de, ate in (("Reuniao do condominio", "09:00", "10:00"), ("Chamada com o contador", "09:00", "10:00"), ("Aula de natacao", "09:00", "10:30"), ("Consulta com o cardiologista do Beto", "13:00", "14:00"), ("Almoco com a equipe do projeto novo", "14:30", "16:00"), ("Ligar para o banco", "17:00", "17:45")):
+    st.create("calendar.casa", {"summary": nome, "dtstart": f"{D(1)}T{de}:00-03:00", "dtend": f"{D(1)}T{ate}:00-03:00"})
+
+# in the hours of the Calendario: the names in whole lines, the time under them, all inside the block; how many blocks, how many with the time
+BLOCOS = """(e) => { const ruins = [], bs = [...e.renderRoot.querySelectorAll('.tg-ev')]; let horas = 0; for (const b of bs) { const r = b.getBoundingClientRect(), n = b.querySelector('b'), s = b.querySelector('small'), nr = n.getBoundingClientRect(), sr = s && s.getClientRects().length ? s.getBoundingClientRect() : null;
+  if (sr) horas++; if (getComputedStyle(n).fontSize === '0px') continue; const l = nr.height / 14.4;
+  if (Math.abs(l - Math.round(l)) > 0.06 || nr.bottom > r.bottom + 1 || (sr && (sr.top < nr.bottom - 1 || sr.bottom > r.bottom + 1))) ruins.push([n.textContent.trim(), Math.round(r.width), Math.round(r.height)]); }
+  return { blocos: bs.length, horas, ruins }; }"""
 
 # the texts of a title (the letters, not the box) and what comes after it in the head of a card: one over the other?
 BATE = """(e) => { const r = e.renderRoot, out = [];
@@ -63,6 +72,14 @@ async def main():
                 check(len(nomes) > 0 and not ruins, f"{w}px {tela}: the {len(nomes)} names beside the buttons of who did it have 140 px ({ruins})")
                 await cabe(tela)
                 await pg.screenshot(path=f"{SP}/shots/crt21-{w}-{tela}.png", full_page=True)
+            # CR-T18
+            await vai("/calendario")
+            for modo in ("semana", "3dias", "dia"):
+                await a.evaluate("(e, [m, d]) => { e._setMode(m); e._cursor = new Date(d + 'T00:00:00'); }", [modo, D(1)]); await pg.wait_for_timeout(500)
+                bl = await a.evaluate(BLOCOS)
+                check(bl["blocos"] >= 6 and not bl["ruins"] and (bl["horas"] >= 4 if modo == "dia" else bl["horas"] == 0 if modo == "semana" and w < 700 else True), f"{w}px Calendário, {modo}: the names in whole lines, the time under them, only the name where it is narrow ({bl})")
+                await cabe(f"Calendário, {modo}")
+            await a.evaluate("(e) => { e._setMode('mes'); e._cursor = new Date(); }")
             # CR-T06
             await vai("/config/integracoes"); await a.evaluate(VOOS, [D(0), D(4)]); await pg.wait_for_timeout(300)
             bot = await a.evaluate("""(e) => { const c = e.renderRoot.querySelector('#airlabs').getBoundingClientRect(); return [...e.renderRoot.querySelectorAll('#airlabs .btn')].map((x) => { const r = x.getBoundingClientRect(); return [x.textContent.trim(), Math.round(r.left - c.left), Math.round(c.right - r.right), Math.round(r.height), Math.round(r.width)]; }); }""")

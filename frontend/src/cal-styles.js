@@ -1187,9 +1187,10 @@ export const calStyles = css`
     position: absolute;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     overflow: hidden;
-    padding: 3px 5px;
+    padding: 3px 0;
+    container-type: inline-size;
     border-radius: 7px;
     background: var(--cs);
     border-left: 3px solid var(--c);
@@ -1199,35 +1200,23 @@ export const calStyles = css`
     background-color: var(--rv-surface);
     background-image: linear-gradient(var(--cs), var(--cs));
   }
+  /* 1.221.0 (CR-T18): o nome nas linhas inteiras que cabem (linhasDoBloco, no events.js), e a hora embaixo, nunca por cima */
   .tg-ev b {
+    flex: none;
+    margin: 0 5px;
     font-size: 12px;
     font-weight: 600;
     line-height: 1.2;
     overflow: hidden;
     display: -webkit-box;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: var(--ln, 1);
     -webkit-box-orient: vertical;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
-  /* 3 dias: up to two lines, whole words (a narrow side-by-side block cuts the word instead of breaking it) */
-  .tgrid.three .tg-ev b {
-    -webkit-line-clamp: 2;
-    overflow-wrap: normal;
-    word-break: normal;
-  }
-  .tgrid.week .tg-ev b {
+  .tg-ev.uma b {
     display: block;
     white-space: nowrap;
-    overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 100%;
-  }
-  .tg-ev.short b {
-    -webkit-line-clamp: 1;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    display: block;
-    max-width: 100%;
   }
   /* a medicine dose: pill icon, dashed border all around and stripes, so it doesn't look like an event */
   .tg-ev.med {
@@ -1249,10 +1238,42 @@ export const calStyles = css`
     background-image: linear-gradient(var(--cs), var(--cs));
   }
   .tg-ev small {
+    flex: none;
+    margin: 0 5px;
     font-size: 12px;
+    line-height: 1.1;
     color: var(--rv-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* num bloco estreito (vários lado a lado, a Semana no celular), só o nome, em todas as linhas que cabem: a altura já diz a
+     hora, e o tracejado diz que é remédio */
+  @container (max-width: 52px) {
+    .tg-ev b,
+    .tg-ev.uma b {
+      display: block;
+      max-height: calc(var(--ls, 1) * 14.4px);
+      margin: 0 2px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .tg-ev small,
+    .tg-ev.med b .i {
+      display: none;
+    }
+  }
+  /* mais estreito ainda, da dose só o desenho */
+  @container (max-width: 26px) {
+    .tg-ev.med b {
+      font-size: 0;
+      text-align: center;
+    }
+    .tg-ev.med b .i {
+      display: inline-block;
+      margin: 0;
+    }
   }
   .tg-now {
     position: absolute;

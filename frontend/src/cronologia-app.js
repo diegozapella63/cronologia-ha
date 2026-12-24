@@ -21,7 +21,7 @@ import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
 import { styles, extraStyles } from "./styles.js";
 import { calStyles } from "./cal-styles.js";
 import { parentHass, detectDark } from "./api.js";
-import { EventStore, eventsOfDay, layoutDay, onDay, atSameStart } from "./events.js";
+import { EventStore, eventsOfDay, layoutDay, linhasDoBloco, onDay, atSameStart } from "./events.js";
 import { parseICS } from "./ics.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import { KIND_UI, ModelsMixin, byPeriod, partLeft } from "./models.js";
@@ -4150,8 +4150,9 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
                 // a medicine dose looks different from an event: pill icon, dashed border, stripes
                 const med = !!(e.kind && e.kind.kind === "remedio");
                 const done = !!this._checkOf(e);
-                return html`<button class="tg-ev ${h < 34 ? "short" : ""} ${med ? "med" : ""} ${done ? "done" : ""}" style="${colorVars(done ? okColor : this._colorOfEvent(e), this._dark)}top:${top * HOUR_H}px;height:${h}px;left:calc(${(lane / lanes) * 100}% + 1px);width:calc(${100 / lanes}% - 2px)" @click=${() => this._openEvent(e)}>
-                  <b>${med ? icon(done ? "check" : "pill") : done ? "✓ " : ""}${e.summary}</b>${h >= 34 ? html`<small>${hm(e.start)}${n === 1 && e.location ? ` · ${e.location}` : ""}${n === 1 && med && e.kind.dose ? ` · ${e.kind.dose}` : ""}</small>` : nothing}
+                const cabe = linhasDoBloco(h);
+                return html`<button class="tg-ev ${cabe.nome === 1 ? "uma" : ""} ${med ? "med" : ""} ${done ? "done" : ""}" title=${e.summary} style="${colorVars(done ? okColor : this._colorOfEvent(e), this._dark)}--ln:${cabe.nome};--ls:${cabe.so};top:${top * HOUR_H}px;height:${h}px;left:calc(${(lane / lanes) * 100}% + 1px);width:calc(${100 / lanes}% - 2px)" @click=${() => this._openEvent(e)}>
+                  <b>${med ? icon(done ? "check" : "pill") : done ? "✓ " : ""}${e.summary}</b>${cabe.hora ? html`<small>${hm(e.start)}${n === 1 && e.location ? ` · ${e.location}` : ""}${n === 1 && med && e.kind.dose ? ` · ${e.kind.dose}` : ""}</small>` : nothing}
                 </button>`;
               })}
               ${isToday ? html`<i class="tg-now" style="top:${nowTop}px"></i>` : nothing}

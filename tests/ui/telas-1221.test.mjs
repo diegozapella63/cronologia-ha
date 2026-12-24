@@ -123,6 +123,28 @@ describe("1.221.0: os consertos das telas", () => {
     assert.match(CAL, /\.voos-head \.label \{ display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500;/);
   });
 
+  it("CR-T18: na grade de horas, o nome em linhas inteiras e a hora embaixo; num bloco estreito, só o nome", async () => {
+    const app = await novoApp();
+    app._go("/calendario");
+    app._setMode("dia");
+    const dia = new Date(app._cursor);
+    const ev = (summary, h, min) => {
+      const start = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), h);
+      return { cal: "calendar.casa", uid: summary, key: summary, summary, start, end: new Date(start.getTime() + min * 60000), allDay: false, description: "", location: "" };
+    };
+    app._events = () => [ev("Buscar o Davi", 8, 30), ev("Ligar para o banco", 9, 45), ev("Reunião do condomínio", 10, 60), ev("Almoço com a equipe do projeto", 12, 90)];
+    const blocos = [...render(app.render()).html.matchAll(/<button class="tg-ev ([^"]*)"[^>]*title="([^"]*)"[^>]*style="[^"]*--ln:(\d);--ls:(\d);[^>]*>([\s\S]*?)<\/button>/g)].map(([, classe, nome, ln, ls, dentro]) => [nome, /\buma\b/.test(classe), ln, ls, /<small>\d\d:\d\d<\/small>/.test(dentro)]);
+    assert.deepEqual(blocos, [
+      ["Buscar o Davi", true, "1", "1", false],
+      ["Ligar para o banco", true, "1", "1", true],
+      ["Reunião do condomínio", true, "1", "2", true],
+      ["Almoço com a equipe do projeto", false, "2", "4", true],
+    ]);
+    assert.match(CAL, /\.tg-ev b \{ flex: none;[^}]*-webkit-line-clamp: var\(--ln, 1\);/, "o nome não encolhe embaixo da hora");
+    assert.match(CAL, /\.tg-ev \{[^}]*container-type: inline-size;/);
+    assert.match(CAL, /@container \(max-width: 52px\) \{ \.tg-ev b, \.tg-ev\.uma b \{ display: block; max-height: calc\(var\(--ls, 1\) \* 14\.4px\);[^}]*\} \.tg-ev small, \.tg-ev\.med b \.i \{ display: none; \} \}/);
+  });
+
   it("o X de toda busca diz «Limpar a busca», e o título que abre uma lista (Tomados, Pausadas, Ver mais) fica fora do Tab", () => {
     const src = (f) => readFileSync(new URL(`../../frontend/src/${f}`, import.meta.url), "utf8");
     let xis = 0;

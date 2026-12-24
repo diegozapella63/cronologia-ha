@@ -3,7 +3,7 @@
 import { at, isoLocal, flushPromises } from "./helpers.mjs";
 import { describe, it, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { toEvent, EventStore, eventsOfDay, layoutDay, multiDay, onDay, atSameStart, BACK_DAYS } from "../frontend/src/events.js";
+import { toEvent, EventStore, eventsOfDay, layoutDay, linhasDoBloco, multiDay, onDay, atSameStart, BACK_DAYS } from "../frontend/src/events.js";
 import { addDays } from "../frontend/src/util.js";
 import { searchEquips, renderEquipPicker } from "../frontend/src/equip-picker.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "../frontend/src/voice.js";
@@ -61,6 +61,20 @@ describe("events: eventsOfDay / layoutDay", () => {
     assert.equal(d3[0].start, hotel.start, "still the whole stay (Dia 3/6)");
     assert.equal(onDay(one, at(2026, 11, 2)), one, "one day: the event itself");
     assert.equal(eventsOfDay([night], at(2026, 11, 3))[0].key, "calendar.x|n1|night");
+  });
+  it("1.221.0 linhasDoBloco: up to one hour, one line for the name and one for the time; taller, the name in two; alone (a narrow block), all the whole lines that fit", () => {
+    const de = (min) => linhasDoBloco((min / 60) * 48 - 2); // 48 px an hour
+    assert.deepEqual(de(30), { hora: false, nome: 1, so: 1 });
+    assert.deepEqual(de(45), { hora: true, nome: 1, so: 1 });
+    assert.deepEqual(de(60), { hora: true, nome: 1, so: 2 });
+    assert.deepEqual(de(75), { hora: true, nome: 2, so: 3 });
+    assert.deepEqual(de(180), { hora: true, nome: 2, so: 6 });
+    // what it says fits, with the time under the name
+    for (let min = 45; min <= 240; min += 5) {
+      const h = (min / 60) * 48 - 2;
+      const { nome, so } = linhasDoBloco(h);
+      assert.ok(6 + nome * 14.4 + 13.2 <= h && 6 + so * 14.4 <= h, `${min} min`);
+    }
   });
   it("layoutDay: overlapping events side by side, short ones at least half an hour, clipped to the day", () => {
     const day = at(2026, 11, 2);

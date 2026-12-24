@@ -239,6 +239,17 @@ export function onDay(e, d) {
   return { ...e, key: `${e.key}|${day}`, day };
 }
 
+/**
+ * 1.221.0 (CR-T18: a segunda linha do nome saía cortada pela metade, com a hora por cima): o que cabe num bloco da grade de
+ * horas com h px de altura. hora: a hora embaixo do nome; nome: as linhas do nome com ela (uma até uma hora, duas num bloco
+ * mais alto); so: as do nome sozinho, num bloco estreito (vários lado a lado, a Semana no celular). Letra de 12 px, em linhas
+ * de 14,4; 9 px são do respiro e da borda.
+ */
+export function linhasDoBloco(h) {
+  const linhas = (resto, max) => Math.max(1, Math.min(max, Math.floor((h - 9 - resto) / 14.4)));
+  return { hora: h >= 34, nome: linhas(13.2, 2), so: linhas(0, 6) };
+}
+
 /** Side-by-side columns for overlapping timed events of one day. */
 export function layoutDay(events, day) {
   const a = startOfDay(day).getTime();

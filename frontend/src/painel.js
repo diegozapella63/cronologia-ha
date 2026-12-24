@@ -3193,7 +3193,7 @@ export const painelStyles = css`
       height: 64px;
     }
     .pn-time > .hero-ev .pn-big b {
-      font-size: 44px;
+      font-size: 34px;
     }
     .painel .pn-time > .pn-later:not(.fechada) > .chores-head.sec-head,
     .painel .pn-time > .pn-quadro:not(.fechada) > .chores-head.sec-head,
@@ -3220,9 +3220,6 @@ export const painelStyles = css`
     .pn-time > .hero-ev .tk-main {
       padding-top: 8px;
       padding-bottom: 6px;
-    }
-    .pn-time > .hero-ev .pn-big b {
-      font-size: 36px;
     }
     .painel #placar-agora[data-apertado] {
       padding-bottom: 14px;
