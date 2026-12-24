@@ -1,4 +1,4 @@
-# CronologIA: Novo › Evento choices (calendário padrão, Hoje/Amanhã/Outra data, duration chips, ends after midnight, Dia todo until a date, Repetir, Enter, Cancelar) and a Home Assistant without a calendar that takes events, or without any calendar.
+# CronologIA: Novo › Evento choices (calendário padrão, Hoje/Amanhã/Outra data, duration chips, ends after midnight, Dia todo until a date, Repete, Enter, Cancelar) and a Home Assistant without a calendar that takes events, or without any calendar.
 import os, sys, asyncio, datetime, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stack_lib import Stack, URL, SP, check, wait_for, summary
@@ -77,29 +77,29 @@ async def main():
         check("Até" in await sheet.inner_text() and await sheet.locator("#cr-ate").count() == 1 and (await sheet.locator(".dp-ate .pick.on").inner_text()).strip() == "Um dia" and await field_of(sheet, "Começa").count() == 0, "Dia todo: no hours, until (Um dia)")
         await pick_date(sheet.locator("#cr-ate"), D(12))
         check("3 dias" in await sheet.inner_text(), "until 2 days later: 3 dias")
-        # 1.215.0 (o dono: "Até deve ficar abaixo do horário"): Quando › Horário › Até › Repetir
+        # 1.215.0 (o dono: "Até deve ficar abaixo do horário"): Começa › Horário › Até › Repete
         ordem = await sheet.evaluate("""(s) => { const els = [...s.querySelectorAll('.field')]; const i = (sel) => els.findIndex((e) => e.matches(sel));
             return [i('.ev-hours'), i('.dp-ate'), els.findIndex((e) => e.querySelector('.rep-seg'))]; }""")
-        check(ordem[0] >= 0 and ordem[0] < ordem[1] < ordem[2], f"1.215.0: Horário, then Até, then Repetir ({ordem})")
+        check(ordem[0] >= 0 and ordem[0] < ordem[1] < ordem[2], f"1.215.0: Horário, then Até, then Repete ({ordem})")
         await sheet.locator(".dp-ate").scroll_into_view_if_needed(); await A.wait_for_timeout(300)
         await A.screenshot(path=f"{SP}/shots/crnf-diatodo.png")
         await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: [(e["start"], e["end"], e["all_day"]) for e in evs("Congresso")] == [(D(10), D(13), True)], "created all day, 3 days (the end the day after, as Home Assistant keeps it)")
-        # Repetir and Enter to save
+        # Repete and Enter to save
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
         await sheet.locator(".ev-title-input").fill("Fechamento do mês")
-        await sheet.locator(".seg.rep-seg button", has_text="Mensal").click(); await A.wait_for_timeout(200)
+        await sheet.locator(".seg.rep-seg button", has_text="Todo mês").click(); await A.wait_for_timeout(200)
         await sheet.locator(".ev-title-input").press("Enter")
         # (1.221.0: in the last days of the month the rule also says the day: the short months use their last one)
-        await wait_for(lambda: evs("Fechamento do mês") and (evs("Fechamento do mês")[0].get("rrule") or "").startswith("FREQ=MONTHLY"), "Mensal, saved with Enter")
-        # 1.103.0: Semanal with the days of the week (every Tuesday and Thursday): starts with the day of the date, and the
+        await wait_for(lambda: evs("Fechamento do mês") and (evs("Fechamento do mês")[0].get("rrule") or "").startswith("FREQ=MONTHLY"), "Todo mês, saved with Enter")
+        # 1.103.0: Toda semana with the days of the week (every Tuesday and Thursday): starts with the day of the date, and the
         # event starts on the first chosen day from the date
         await A.wait_for_timeout(600)
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
         await sheet.locator(".ev-title-input").fill("Pilates")
-        await sheet.locator(".seg.rep-seg button", has_text="Semanal").click(); await A.wait_for_timeout(200)
+        await sheet.locator(".seg.rep-seg button", has_text="Toda semana").click(); await A.wait_for_timeout(200)
         on = await sheet.locator(".wdp-row .wdp.on").count()
-        check(await sheet.locator(".wdp-row .wdp").count() == 7 and on == 1, f"Semanal: the 7 days, the one of the date marked ({on})")
+        check(await sheet.locator(".wdp-row .wdp").count() == 7 and on == 1, f"Toda semana: the 7 days, the one of the date marked ({on})")
         for d in (2, 4):  # terça e quinta
             if not await sheet.locator(".wdp-row .wdp").nth(d).get_attribute("class") or "on" not in await sheet.locator(".wdp-row .wdp").nth(d).get_attribute("class"):
                 await sheet.locator(".wdp-row .wdp").nth(d).click(); await A.wait_for_timeout(120)

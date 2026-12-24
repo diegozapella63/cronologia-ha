@@ -1,5 +1,5 @@
-# CronologIA 1.86.0: Adicionar › Tipo, Repetir, Local e Notas fecham pelo título (fechados, o escolhido ou o escrito
-# depois do título); Quando › Manhã, Tarde e Noite põem a parte do dia inteira (1.86.1), junto com as durações.
+# CronologIA 1.86.0: Adicionar › Tipo, Repete, Local e Observações fecham pelo título (fechados, o escolhido ou o escrito
+# depois do título); Horário › Manhã, Tarde e Noite põem a parte do dia inteira (1.86.1), junto com as durações.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 import asyncio, json, os, subprocess, time, shutil
@@ -33,10 +33,10 @@ async def main():
         await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(1500)
         a = A.locator("cronologia-app")
         sheet = a.locator(".sheet")
-        # Local e notas on (Mais › Configurações › Opções)
+        # Local e observações on (Mais › Configurações › Opções)
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Opções"); await A.wait_for_timeout(400)
-        await a.locator("input[aria-label='Local e notas']").check(); await A.wait_for_timeout(500)
+        await a.locator("input[aria-label='Local e observações']").check(); await A.wait_for_timeout(500)
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
 
         def field(title):
@@ -52,23 +52,23 @@ async def main():
         check((await tipo.locator(".fl-val").inner_text()).strip() == "· Evento", "Tipo closed: · Evento after the title")
         await A.screenshot(path=f"{SP}/shots/crcampos-tipo.png")
 
-        # Quando › Manhã, Tarde, Noite: the whole part of the day (1.86.1), in one group with the lengths
+        # Horário › Manhã, Tarde, Noite: the whole part of the day (1.86.1), in one group with the lengths
         group = sheet.locator(".chip-row.dur .pick")
-        check([t.strip() for t in await group.all_inner_texts()] == ["Manhã", "Tarde", "Noite", "15 min", "30 min", "1 h"], "Quando: Manhã, Tarde, Noite and the lengths, one group (no 2 h, 1.86.2)")
+        check([t.strip() for t in await group.all_inner_texts()] == ["Manhã", "Tarde", "Noite", "15 min", "30 min", "1 h"], "Horário: Manhã, Tarde, Noite and the lengths, one group (no 2 h, 1.86.2)")
         parts = sheet.locator(".chip-row.dur .pick.part")
         tops = [round((await group.nth(k).bounding_box())["y"]) for k in range(6)]
         check(len(set(tops[:3])) == 1 and len(set(tops[3:])) == 1 and tops[3] > tops[0], f"three in a row, then three ({tops})")
         boxes = [await group.nth(k).bounding_box() for k in range(6)]
         check(all(abs(boxes[k]["x"] - boxes[k + 3]["x"]) <= 1 and abs(boxes[k]["width"] - boxes[k + 3]["width"]) <= 1 for k in range(3)), "the same width, one under the other")
         check(all(abs(b["height"] - boxes[0]["height"]) <= 1 for b in boxes), "the same height")
-        # 1.86.2: Quando is the day; Horário (with Dia todo) the hours: the choices first, then from and until
+        # 1.86.2: Começa (Quando until 1.221.0) is the day; Horário (with Dia todo) the hours: the choices first, then from and until
         hrs = sheet.locator(".field.ev-hours")
         check(await hrs.locator(".flabel", has_text="Horário").count() == 1 and await hrs.locator("input[aria-label='Dia todo']").count() == 1, "Horário: its own title, with Dia todo")
-        quando = sheet.locator(".field").filter(has=A.locator(":scope > .flabel", has_text="Quando"))
-        check(await quando.locator("date-pick").count() >= 1 and await quando.locator(".time-row").count() == 0, "Quando: only the day")
+        quando = sheet.locator(".field").filter(has=A.locator(":scope > .flabel", has_text="Começa"))
+        check(await quando.locator("date-pick").count() >= 1 and await quando.locator(".time-row").count() == 0, "Começa: only the day")
         chips_y = (await hrs.locator(".chip-row.dur").bounding_box())["y"]
         row_y = (await hrs.locator(".time-row").bounding_box())["y"]
-        check(chips_y < row_y and (await quando.bounding_box())["y"] < chips_y, "the parts and the lengths come before from and until, under Quando")
+        check(chips_y < row_y and (await quando.bounding_box())["y"] < chips_y, "the parts and the lengths come before from and until, under Começa")
         times = sheet.locator(".time-row .pickf.t")
         async def hours():
             return [await times.nth(k).get_attribute("data-value") for k in range(2)]
@@ -86,14 +86,14 @@ async def main():
         check(await sheet.locator(".chip-row.dur").count() == 0, "Dia todo: no Manhã, Tarde, Noite")
         await sheet.locator("input[aria-label='Dia todo']").uncheck(); await A.wait_for_timeout(250)
 
-        # Repetir folds; closed, the chosen one
-        rep = field("Repetir")
-        check(await rep.count() == 1, "Repetir folds")
-        await rep.locator(".seg button", has_text="Semanal").click(); await A.wait_for_timeout(200)
+        # Repete folds; closed, the chosen one
+        rep = field("Repete")
+        check(await rep.count() == 1, "Repete folds")
+        await rep.locator(".seg button", has_text="Toda semana").click(); await A.wait_for_timeout(200)
         await rep.locator(":scope > .flabel").click(); await A.wait_for_timeout(250)
-        check(not await rep.locator(".seg").is_visible() and (await rep.locator(".fl-val").inner_text()).strip() == "· Semanal", "Repetir closed: · Semanal")
+        check(not await rep.locator(".seg").is_visible() and (await rep.locator(".fl-val").inner_text()).strip() == "· Toda semana", "Repete closed: · Toda semana")
 
-        # 1.115.0: Título, Quando and Horário fold too; closed, what is written or chosen after the title
+        # 1.115.0: Título, Começa and Horário fold too; closed, what is written or chosen after the title
         shut = lambda f: f.evaluate("(e) => e.classList.contains('shut')")
         val = lambda f: f.locator(":scope > .flabel, :scope > .flabel-row > .flabel").first.get_attribute("data-val")
         tit = sheet.locator(".field", has=A.locator(".ev-title-input"))
@@ -101,10 +101,10 @@ async def main():
         # 1.117.2 (o dono: "títulos principais não retraem"): o Título não fecha
         await tit.locator(":scope > .flabel").click(); await A.wait_for_timeout(250)
         check(not await shut(tit) and await tit.locator("textarea").is_visible() and "dobravel" not in (await tit.get_attribute("class") or ""), "Título does not fold (1.117.2)")
-        qd = field("Quando")
+        qd = field("Começa")
         await qd.locator(":scope > .flabel").click(); await A.wait_for_timeout(250)
-        check(await shut(qd) and not await qd.locator("date-pick").is_visible(), "Quando folds")
-        check(await val(qd) == "Hoje", f"Quando closed: · Hoje ({await val(qd)})")
+        check(await shut(qd) and not await qd.locator("date-pick").is_visible(), "Começa folds")
+        check(await val(qd) == "Hoje", f"Começa closed: · Hoje ({await val(qd)})")
         hr = sheet.locator(".field.ev-hours")
         await hr.locator(".mini-switch .track").click(); await A.wait_for_timeout(250)
         check(not await shut(hr) and await sheet.locator("input[aria-label='Dia todo']").is_checked(), "the Dia todo beside the title is the switch, it does not fold")
@@ -118,21 +118,21 @@ async def main():
         await hr.locator(":scope > .flabel-row > .flabel").click(); await A.wait_for_timeout(150)
         check(not await shut(qd) and not await shut(hr), "and they open again")
 
-        # Local and Notas fold; closed, what was written
+        # Local and Observações fold; closed, what was written
         loc = field("Local")
-        notas = field("Notas")
-        check(await loc.count() == 1 and await notas.count() == 1, "Local and Notas fold")
+        notas = field("Observações")
+        check(await loc.count() == 1 and await notas.count() == 1, "Local and Observações fold")
         await loc.locator("textarea").fill("Salão de festas")
         await notas.locator("textarea").fill("Levar o bolo\nE as velas")
         await loc.locator(":scope > .flabel").click(); await A.wait_for_timeout(250)
         await notas.locator(":scope > .flabel").click(); await A.wait_for_timeout(250)
         check(not await loc.locator("textarea").is_visible() and (await loc.locator(".fl-val").inner_text()).strip() == "· Salão de festas", "Local closed: what was written")
-        check(not await notas.locator("textarea").is_visible() and (await notas.locator(".fl-val").inner_text()).strip() == "· Levar o bolo", "Notas closed: its first line")
+        check(not await notas.locator("textarea").is_visible() and (await notas.locator(".fl-val").inner_text()).strip() == "· Levar o bolo", "Observações closed: its first line")
         over = await A.evaluate("() => document.documentElement.scrollWidth > innerWidth")
         check(not over, "nothing past the width")
         await A.screenshot(path=f"{SP}/shots/crcampos-fechados.png", full_page=False)
 
-        # remembered on this device: closed when the window opens again (o PADROES.md: com o Local e as Notas escritos, o
+        # remembered on this device: closed when the window opens again (o PADROES.md: com o Local e as Observações escritos, o
         # Cancelar pergunta «Salvar as mudanças?»; Descartar fecha)
         await sheet.locator('.sheet-head [aria-label="Fechar"]').click()
         await a.locator(".sair-descartar").click(); await A.wait_for_timeout(300)

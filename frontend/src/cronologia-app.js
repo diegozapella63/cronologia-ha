@@ -93,6 +93,7 @@ import {
   untilLabel,
   durationLabel,
   REPEATS,
+  repeteNome,
   rruleLabel,
   freqOf,
   abriuNaVez,
@@ -163,9 +164,9 @@ export const sheetIc = (t = "") =>
 const LABEL_IC = [
   [/^Tipo/, "layout-grid"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
   [/Trechos no Agora/, "notebook-pen"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
-  [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local e notas|^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
+  [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
   [/recompensas|^Marcar|pontos|^Pontos|placar|ganha|^Quantos pontos/i, "trophy"], [/^Se .* vencer/, "crown"], [/^Resultado|^Lembrete|^Avisar|^Aviso/, "bell"],
-  [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Para pesquisar/, "search"], [/^Chave/, "key"], [/^O que adicionar/, "layout-grid"], [/^Código do voo/, "plane"], [/^Data do voo/, "calendar-days"], [/^Observação/, "notebook-pen"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Notas|^Observações|^O que foi feito/, "notebook-pen"],
+  [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Para pesquisar/, "search"], [/^Chave/, "key"], [/^O que adicionar/, "layout-grid"], [/^Código do voo/, "plane"], [/^Data do voo/, "calendar-days"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Observações|^O que foi feito/, "notebook-pen"],
   [/^Título|^Nome|^O que f/, "pencil"], [/^Quando|^Começa|^Primeir|^Próxima vez|^Data$|^Vence|^Feito pela/, "calendar-clock"], [/^Horário/, "clock"], [/^De$|^Até|^Período/, "calendar-range"], [/^Repet|^A cada/, "repeat"],
   [/^Dose/, "pill"], [/^Informações médicas/, "stethoscope"], [/^Perfil/, "user-round"], [/^Valor/, "wallet"], [/^Categoria/, "layers"], [/^Caminho/, "smartphone"], [/^Mensagem/, "message-square-text"],
   [/^Cômodo/, "door-open"], [/^Conta$/, "receipt"], [/^Anexos/, "paperclip"], [/^Detalhes/, "info"], [/feriados/i, "party-popper"], [/^Ninguém em casa/, "plane"], [/Notebook/, "notebook-pen"], [/tela cheia/i, "maximize"], [/^Manutenções/, "wrench"], [/^Rotina/, "spray-can"], [/lista|tarefas/i, "list-checks"], [/^Equipamento|^Bem/, "package"], [/^Calendários/, "layers"], [/^Opções$/, "toggle-right"],
@@ -181,6 +182,8 @@ const MOSAICO_LINHA = 2; // 1.155.0: a linha da grade do mosaico do Agora, em px
 const MOSAICO_VAO = 18; // o vão entre os cartões (a margem de baixo de cada um)
 const SETA_BORDA = 19; // 1.155.0: a seta de um cartão que fecha, da borda direita dele (a borda e o respiro de 18 px)
 const FIELD_KEY = "cronologia-campos";
+// 1.221.0: o campo que mudou de nome (a chave dele, pela fieldKeyOf) continua fechado em quem o fechou
+const CAMPO_ERA = { Repetir: "Repete", "Frequência": "Repete", Nota: "Observaçõe", "Observação": "Observaçõe", Quando: "Começa", Data: "Começa" };
 /** The heading of a card (Mais and the cards of the Agora): its first child, one of these. */
 const HEAD = ".mais-head, .meds-head, .bills-head, .chores-head, .prize-head, .sec-head";
 export const foldKeyOf = (card) => {
@@ -588,14 +591,14 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   }
 
   /**
-   * Each card with a heading folds; each field of choices of a window too, and Local and Notas (closed: the title
+   * Each card with a heading folds; each field of choices of a window too, and Local and Observações (closed: the title
    * and, after it, what is chosen or written, the .fl-val).
    */
   _applyFolds() {
     const root = this.renderRoot;
     if (!root || !root.querySelectorAll) return;
     this._fechadas = this._fechadas || keptSet(FOLD_KEY);
-    this._camposFechados = this._camposFechados || keptSet(FIELD_KEY);
+    this._camposFechados = this._camposFechados || new Set([...keptSet(FIELD_KEY)].map((k) => CAMPO_ERA[k] || k));
     for (const card of root.querySelectorAll(".panel")) {
       // 1.200.0 (o dono, com o print do Relatório do CorrerIA: "Tirar opção de retrair, relatório não deve ter essa
       // opção"): os cartões do Relatório ficam sempre abertos, sem a seta
@@ -1883,7 +1886,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         end: ev.allDay ? "10:00" : hm(ev.end),
         repeat: freqOf(ev.rrule),
         rrule: ev.rrule || "",
-        cada: ((c) => (c && c.n > 1 ? c : null))(cadaDaRegra(ev.rrule)), // 1.219.0: de N em N, o Outro do Repetir
+        cada: ((c) => (c && c.n > 1 ? c : null))(cadaDaRegra(ev.rrule)), // 1.219.0: de N em N, o Outro do Repete
         location: ev.location,
         notes: ev.description,
         ...abriuNaVez(ev.rrule, ymd(ev.start)),
@@ -1909,7 +1912,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         notes: "",
       };
     }
-    // an event that already has a place or notes shows those fields even with Local e notas off
+    // an event that already has a place or notes shows those fields even with Local e observações off
     f.details = !!(String(f.location || "").trim() || String(f.notes || "").trim());
     // editing on a calendar that can't change events: how it was, to put back if saving fails
     if (f.mode === "edit") {
@@ -1928,7 +1931,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     }
   }
 
-  /** 1.103.0: Repetir › Semanal: os dias da semana (toda terça e quinta); começa com o dia da data, e fica pelo menos um. */
+  /** 1.103.0: Repete › Toda semana: os dias da semana (toda terça e quinta); começa com o dia da data, e fica pelo menos um. */
   _renderWeekDays(f) {
     const rule = f.rrule && freqOf(f.rrule) === "WEEKLY" ? f.rrule : "FREQ=WEEKLY";
     const on = weekDaysOf(rule, f.date);
@@ -1944,13 +1947,13 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       ${f.cada && !cadaVale(f.cada) ? nothing : html`<div class="field-hint">${icon("repeat")}<span>${rruleLabel(rule.includes("BYDAY") ? rule : withWeekDays(rule, on))}</span></div>`}`;
   }
 
-  /** 1.219.0: uma das prontas do Repetir: o «a cada N» sai da regra; os dias da semana e o fim dela ficam. */
+  /** 1.219.0: uma das prontas do Repete: o «a cada N» sai da regra; os dias da semana e o fim dela ficam. */
   _repetePronta(f, repeat) {
     const antes = f.rrule && freqOf(f.rrule) === repeat ? cadaDaRegra(f.rrule) : null;
     return { repeat, cada: null, ...(antes && antes.n > 1 ? { rrule: comCada(f.rrule, { n: 1, unit: antes.unit }) } : {}) };
   }
 
-  /** 1.219.0: o Outro do Repetir, {n, unit}: a regra acompanha o número; com um que não vale, fica a de antes (o Salvar recusa). */
+  /** 1.219.0: o Outro do Repete, {n, unit}: a regra acompanha o número; com um que não vale, fica a de antes (o Salvar recusa). */
   _repeteCada(f, cada) {
     const c = cadaVale(cada);
     return { cada, repeat: freqOf(rruleDe({ n: 1, unit: cada.unit })), rrule: c ? comCada(f.rrule, c) : f.rrule };
@@ -1962,7 +1965,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const title = (f.title || "").trim();
     if (!title) throw Object.assign(new Error("Dê um nome ao evento"), { campo: "title" });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || "")) throw new Error("Escolha a data");
-    if (keepRrule && f.cada && !cadaVale(f.cada)) throw new Error(`Repetir a cada: ${faixa(f.cada, CADA_MAX).toLowerCase()}`);
+    if (keepRrule && f.cada && !cadaVale(f.cada)) throw new Error(`Repete a cada: ${faixa(f.cada, CADA_MAX).toLowerCase()}`);
     const ev = { summary: title };
     // 1.103.0: Semanal com os dias da semana: o evento começa no primeiro dia escolhido (a partir da data), para a
     // primeira vez ser um dos dias (o calendário conta o começo como uma das vezes)
@@ -4489,8 +4492,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       <div class="panel">
         ${this._secHead("calendar-plus", "Adicionar")}
         <div class="row switch-row">
-          <div class="grow"><div class="label">Local e notas</div><div class="hint" style="white-space:normal">Mostra os campos Local e Notas ao adicionar um evento.</div></div>
-          <label class="switch"><input type="checkbox" switch role="switch" .checked=${details} @change=${(e) => this._saveAppPrefs({ event_details: e.target.checked ? true : null })} aria-label="Local e notas" /><span class="track"></span></label>
+          <div class="grow"><div class="label">Local e observações</div><div class="hint" style="white-space:normal">Mostra os campos Local e Observações ao adicionar um evento.</div></div>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${details} @change=${(e) => this._saveAppPrefs({ event_details: e.target.checked ? true : null })} aria-label="Local e observações" /><span class="track"></span></label>
         </div>
       </div>
       ${'' /* 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): ligado de início; desligado, nenhum pedido à
@@ -5266,11 +5269,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       ${f.mode === "add" && this._aiOn() ? this._renderImportTiles() : nothing}
       ${targets.length > 1 ? this._renderWhoseField(f, targets) : nothing}
       <div class="field">
-        <span class="flabel">Quando</span>
-        <date-pick .value=${f.date} kind="futuro" .weekStart=${weekStart} .bid=${"cr-date"} .label=${"Data"} @pick=${(e) => e.detail.value && setDate(e.detail.value)}></date-pick>
+        <span class="flabel">Começa</span>
+        <date-pick .value=${f.date} kind="futuro" .weekStart=${weekStart} .bid=${"cr-date"} .label=${"Começa"} @pick=${(e) => e.detail.value && setDate(e.detail.value)}></date-pick>
       </div>
       <div class="field ev-hours">
-        <!-- 1.86.2: Quando is the day; Horário, the hours: the parts of the day and the lengths first, then from and until -->
+        <!-- 1.86.2: Começa is the day; Horário, the hours: the parts of the day and the lengths first, then from and until -->
         <div class="flabel-row"><span class="flabel">Horário<span class="fl-val">· ${f.allDay ? "Dia todo" : f.endDate ? `${f.start} até ${f.end}, ${dateText(f.endDate)}` : part ? part.label : `${f.start} até ${f.end}`}</span></span>
           <label class="mini-switch"><span>Dia todo</span><span class="switch"><input type="checkbox" switch role="switch" .checked=${f.allDay} @change=${(e) => this._setForm({ allDay: e.target.checked })} aria-label="Dia todo" /><span class="track"></span></span></label>
         </div>
@@ -5291,7 +5294,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
               </div>
               ${overnight ? html`<div class="field-hint">${icon("info")}<span>Termina no dia seguinte.</span></div>` : nothing}`}
       </div>
-      ${/* 1.215.0 (o dono, com o print do Novo evento: "Até deve ficar abaixo do horário"): Quando › Horário › Até › Repetir */ ""}
+      ${/* 1.215.0 (o dono, com o print do Novo evento: "Até deve ficar abaixo do horário"): Começa › Horário › Até › Repete */ ""}
       ${f.allDay
         ? html`<div class="field dp-field dp-ate">
               <span class="flabel">Até${f.endDate ? html` <span class="tl">· ${plural(dayDiff(fromYmd(f.endDate), fromYmd(f.date)) + 1, "dia", "dias")}</span>` : nothing}</span>
@@ -5299,11 +5302,12 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
             </div>`
           : nothing}
       <div class="field">
-        <span class="flabel">Repetir<span class="fl-val">· ${f.cada ? `A cada ${quanto(f.cada)}` : (REPEATS.find((r) => r.id === f.repeat) || REPEATS[0]).short}</span></span>
-        <div class="seg rep-seg" role="radiogroup" aria-label="Repetir">${REPEATS.map((r) => {
+        ${/* 1.221.0 (um nome para cada coisa, como na rotina, no remédio e na conta): Repete, Todo dia, Toda semana… */ ""}
+        <span class="flabel">Repete<span class="fl-val">· ${f.cada ? `A cada ${quanto(f.cada)}` : repeteNome(f.repeat)}</span></span>
+        <div class="seg seg-grid rep-seg" role="radiogroup" aria-label="Repete">${REPEATS.map((r) => {
           const on = !f.cada && f.repeat === r.id;
-          return html`<button type="button" class=${on ? "on" : ""} role="radio" aria-checked=${on ? "true" : "false"} title=${r.label} @click=${() => this._setForm(this._repetePronta(f, r.id))}>${icon(r.id ? "repeat" : "x")}<span>${r.short}</span></button>`;
-        })}${/* 1.219.0: o Outro abre com a unidade da que estava marcada (o Semanal, a cada 2 semanas) */ ""}${outroBotao({ seg: true, on: !!f.cada, abre: () => !f.cada && this._setForm(this._repeteCada(f, { n: 2, unit: cadaDaRegra(`FREQ=${f.repeat || "WEEKLY"}`).unit })) })}</div>
+          return html`<button type="button" class=${on ? "on" : ""} role="radio" aria-checked=${on ? "true" : "false"} @click=${() => this._setForm(this._repetePronta(f, r.id))}>${icon(r.id ? "repeat" : "x")}<span>${repeteNome(r.id)}</span></button>`;
+        })}${/* 1.219.0: o Outro abre com a unidade da que estava marcada (o Toda semana, a cada 2 semanas) */ ""}${outroBotao({ seg: true, on: !!f.cada, abre: () => !f.cada && this._setForm(this._repeteCada(f, { n: 2, unit: cadaDaRegra(`FREQ=${f.repeat || "WEEKLY"}`).unit })) })}</div>
         ${f.cada ? outroLinha({ e: f.cada, max: CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo se repete", muda: (e) => this._setForm(this._repeteCada(f, e)) }) : nothing}
         ${f.repeat === "WEEKLY" ? this._renderWeekDays(f) : nothing}
         ${f.rrule && freqOf(f.rrule) === f.repeat && f.repeat !== "WEEKLY" && (!f.cada || cadaVale(f.cada)) && rruleLabel(f.rrule) !== (f.cada ? `A cada ${quanto(f.cada)}` : (REPEATS.find((r) => r.id === f.repeat) || {}).label) ? html`<div class="field-hint">${icon("repeat")}<span>${rruleLabel(f.rrule)}</span></div>` : nothing}
@@ -5315,8 +5319,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
               <textarea class="grow" rows="1" aria-label="Local" .value=${f.location} placeholder="Endereço, sala ou link" @keydown=${(e) => e.key === "Enter" && !e.shiftKey && e.preventDefault()} @input=${(e) => this._setForm({ location: e.target.value })}></textarea>
             </div>
             <div class="field fold-txt">
-              <span class="flabel">Notas${(f.notes || "").trim() ? html`<span class="fl-val">· ${f.notes.trim().split("\n")[0]}</span>` : nothing}</span>
-              <textarea rows="3" aria-label="Notas" .value=${f.notes} placeholder="Detalhes, o que levar…" @input=${(e) => this._setForm({ notes: e.target.value })}></textarea>
+              <span class="flabel">Observações${(f.notes || "").trim() ? html`<span class="fl-val">· ${f.notes.trim().split("\n")[0]}</span>` : nothing}</span>
+              <textarea rows="3" aria-label="Observações" .value=${f.notes} placeholder="Detalhes, o que levar…" @input=${(e) => this._setForm({ notes: e.target.value })}></textarea>
             </div>`
         : nothing}
       <div class="sheet-actions">

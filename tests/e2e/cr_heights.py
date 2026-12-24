@@ -10,7 +10,7 @@ SP = _os.environ.get("E2E_TMP", "/tmp")
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 URL = "file://" + _os.path.join(ROOT, "preview", "cronologia-preview.html")
 H = 50
-# 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): o Repetir em duas linhas no celular; mede cada botão
+# 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): o Repete em duas linhas no celular; mede cada botão
 # (1.219.0: também o O placar fecha, que com o Outro tem quatro, dois por linha no celular)
 CONTROLS = ".btn, .select, .seg:not(.seg-grid):not(.rep-seg):not(.quatro), .seg:is(.rep-seg, .quatro) > button, .pick, .model, .pickf:not(.sm), .dose-btn, .field input[type=text], .search-box, .money, .owner-pick button"
 MEASURE = """(sel) => { const out = [];

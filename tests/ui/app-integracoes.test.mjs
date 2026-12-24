@@ -151,7 +151,7 @@ describe("Integrações", () => {
     assert.doesNotMatch(text(app.render()), /Adicionar voo/);
     app._openVooForm();
     assert.equal(app._sheet, "pessoa");
-    assert.match(text(app._renderPessoaSheet()), /Novo voo.*Pessoa ou pet.*Voo.*Código do voo.*Data do voo.*Observação.*Adicionar e abrir outro Adicionar/s);
+    assert.match(text(app._renderPessoaSheet()), /Novo voo.*Pessoa ou pet.*Voo.*Código do voo.*Data do voo.*Observações.*Adicionar e abrir outro Adicionar/s);
     await app._saveVooForm(); // sem código
     assert.match(avisos.at(-1), /Escreva o código/);
     app._setForm({ codigo: "LA3021", date: hoje, nota: "Ida" });

@@ -213,7 +213,7 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
     };
     const out = await f.chamar("ler_arquivo", { dica: "o convite" }, { anexo: arq() });
     assert.equal(out.grava, false);
-    assert.equal(out.texto, "No arquivo (lido pela IA do CronologIA, IA de teste) há 2 compromissos:\n- Festa da Lia · 2026-12-05 15:00–18:00 · Buffet Alegria · notas: Levar presente\n- Vacina · 2026-12-10 · repete todo ano\nNada foi criado. Mostre à pessoa e crie com cronologia_criar_compromisso os que ela quiser.");
+    assert.equal(out.texto, "No arquivo (lido pela IA do CronologIA, IA de teste) há 2 compromissos:\n- Festa da Lia · 2026-12-05 15:00–18:00 · Buffet Alegria · observações: Levar presente\n- Vacina · 2026-12-10 · repete todo ano\nNada foi criado. Mostre à pessoa e crie com cronologia_criar_compromisso os que ela quiser.");
     assert.deepEqual(got, { text: "o convite", images: [{ data: "/9j/AAAA", mime: "image/jpeg" }] });
     assert.equal(calls.length, 0);
     f.ler = async () => ({ events: [] });
@@ -1394,7 +1394,7 @@ describe("1.123.0: what only the screen did", () => {
     assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [] });
     assert.deepEqual(r.pessoas, [{ nome: "Ana" }]);
     const t = (await s.call("mudar_opcoes", { semana_comeca: "domingo", local_e_notas: true, placar_na_tela_cheia: false, listas_de_fora: ["mercado"], calendario_padrao: "casa", resolvia: true, marcar_por_outros: true })).texto;
-    assert.equal(t, "Opções mudadas: a semana começa no domingo; Local e notas nos compromissos; o Feito pergunta quem fez; o placar sai da Tela cheia; integração com o ResolvIA ligada; de fora da agenda: Mercado; calendário padrão: Casa.");
+    assert.equal(t, "Opções mudadas: a semana começa no domingo; Local e observações nos compromissos; o Feito pergunta quem fez; o placar sai da Tela cheia; integração com o ResolvIA ligada; de fora da agenda: Mercado; calendário padrão: Casa.");
     const app = s.store.data.app;
     assert.deepEqual([app.week_start, app.event_details, app.placar_cheia, app.todo_hidden, app.default_calendar, app.resolvia_on, app.who_pick], [0, true, false, ["todo.mercado"], "calendar.casa", true, true]);
     r = await s.read("opcoes");

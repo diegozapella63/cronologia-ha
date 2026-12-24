@@ -44,7 +44,7 @@ const when = (s, allDay) => {
 
 /** Events for Excel: ";" separated, with BOM, one row per occurrence. */
 export function eventsCSV(calendars) {
-  const rows = [["Calendário", "Título", "Início", "Fim", "Dia todo", "Local", "Repete", "Modelo", "Notas"]];
+  const rows = [["Calendário", "Título", "Início", "Fim", "Dia todo", "Local", "Repete", "Modelo", "Observações"]];
   for (const cal of calendars) {
     for (const e of cal.events) {
       const k = parseKind(e.description);

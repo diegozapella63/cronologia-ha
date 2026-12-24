@@ -131,7 +131,7 @@ describe("chatInstructions", () => {
     } });
     const t = chatInstructions(c, NOW);
     assert.match(t, /Quem está usando o app agora: Beto\. "Você" é essa pessoa/);
-    assert.match(t, /2026-11-03 07:00–08:00: Pilates \[Ana\], de Ana, em Studio \(notas: levar tapete\)/);
+    assert.match(t, /2026-11-03 07:00–08:00: Pilates \[Ana\], de Ana, em Studio \(observações: levar tapete\)/);
     assert.match(t, /2026-11-04 \(dia todo\): Feira, da casa/);
     assert.match(t, /Bolinha \(pet\)/);
     assert.match(t, /Regar \(rotina\), Ana, manhã, toda segunda, próxima 2026-11-09/);
@@ -226,7 +226,7 @@ describe("chat: each line of what the AI reads", () => {
     });
     const t = chatInstructions(context, new Date(2026, 10, 2, 14, 0));
     for (const linha of [
-      "2026-11-02 15:00–16:00: Dentista [Pessoal], de Ana, em Clínica (notas: levar o cartão)",
+      "2026-11-02 15:00–16:00: Dentista [Pessoal], de Ana, em Clínica (observações: levar o cartão)",
       "2026-11-02 18:00: Pilates, da casa",
       "2026-11-03 (dia todo): Feriado, da casa",
       "Regar às 08:00, Ana, 10 pontos: pulada",

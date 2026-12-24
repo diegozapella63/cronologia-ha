@@ -382,7 +382,7 @@ describe("models: Mais › Rotinas", () => {
     assert.equal(a._catalogCount(), 8);
     assert.equal(new App({ home: { catalog: undefined } })._catalogCount(), 0);
     const v = a._renderCatalog();
-    assert.equal(text(v), "Agrupar por Tipo Quem faz Cômodo Frequência 8 cadastros Selecionar Rotina da casa 3 Regar Ana · todo dia · de manhã · +5 Varanda Varrer volta 3 dias depois de feita · 19:00 · atrasada há 2 dias Lavar o carro uma vez · próxima sexta, 20 de nov Remédios 2 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia Vitamina Rex · toda semana (seg) Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador Contas a pagar 2 Condomínio R$ 450,00 · todo mês · vence amanhã Seguro uma vez · venceu há 8 dias", "1.180.0: sem os + Nova no fim de cada cartão");
+    assert.equal(text(v), "Agrupar por Tipo Quem faz Cômodo Repete 8 cadastros Selecionar Rotina da casa 3 Regar Ana · todo dia · de manhã · +5 Varanda Varrer volta 3 dias depois de feita · 19:00 · atrasada há 2 dias Lavar o carro uma vez · próxima sexta, 20 de nov Remédios 2 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia Vitamina Rex · toda semana (seg) Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador Contas a pagar 2 Condomínio R$ 450,00 · todo mês · vence amanhã Seguro uma vez · venceu há 8 dias", "1.180.0: sem os + Nova no fim de cada cartão");
     click(v, /^Varrer/);
     assert.equal(a.opened[0].summary, "Varrer");
     // 1.180.0: o lápis no fim de cada linha abre o Editar direto (sem ele no Selecionar e num calendário que não muda)
@@ -400,9 +400,9 @@ describe("models: Mais › Rotinas", () => {
   it("the search by the name, who, the dose or the place; nothing found says so; the X clears", () => {
     const a = new App({ home: { catalog: catalog(), score: SCORE } });
     fire(a._renderCatalog(), "Procurar nas rotinas, remédios e manutenções", "input", { target: { value: " losar " } });
-    assert.equal(text(a._renderCatalog()), "Agrupar por Tipo Quem faz Cômodo Frequência 1 cadastro Selecionar Remédios 1 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia");
+    assert.equal(text(a._renderCatalog()), "Agrupar por Tipo Quem faz Cômodo Repete 1 cadastro Selecionar Remédios 1 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia");
     a._catQ = "purific";
-    assert.equal(text(a._renderCatalog()), "Agrupar por Tipo Quem faz Cômodo Frequência 1 cadastro Selecionar Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador");
+    assert.equal(text(a._renderCatalog()), "Agrupar por Tipo Quem faz Cômodo Repete 1 cadastro Selecionar Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador");
     click(a._renderCatalog(), "Limpar a busca");
     assert.deepEqual([a._catQ, a.updates > 1], ["", true], "the X of the field");
     a._catQ = "zzz";
@@ -415,27 +415,27 @@ describe("models: Mais › Rotinas", () => {
     globalThis.localStorage = { getItem: () => null, setItem() {} };
     const a = new App({ home: { catalog: [...catalog(), cat("rotina", "Depois das férias", { next: "2026-11-30" })], score: SCORE }, away: { from: "2026-11-17", to: "2026-11-22" } });
     const t = text(a._renderCatalog());
-    assert.match(t, /^Agrupar por Tipo Quem faz Cômodo Frequência 9 cadastros Selecionar Rotina da casa 4 Depois das férias uma vez · próxima segunda, 30 de nov Pausadas \(3\) Remédios 2 Losartana/);
+    assert.match(t, /^Agrupar por Tipo Quem faz Cômodo Repete 9 cadastros Selecionar Rotina da casa 4 Depois das férias uma vez · próxima segunda, 30 de nov Pausadas \(3\) Remédios 2 Losartana/);
     assert.match(t, /Manutenção da casa 1 Pausadas \(1\) Contas a pagar 2 Condomínio/);
   });
 
-  it("1.116.0: Agrupar por Quem faz, Cômodo e Frequência; as pausadas no fim; o título fecha o bloco; o aparelho lembra", () => {
+  it("1.116.0: Agrupar por Quem faz, Cômodo e Repete; as pausadas no fim; o título fecha o bloco; o aparelho lembra", () => {
     const kept = {};
     globalThis.localStorage = { getItem: (k) => (k in kept ? kept[k] : null), setItem: (k, v) => (kept[k] = v) };
     const a = new App({ home: { catalog: catalog(), score: SCORE } });
     click(a._renderCatalog(), "Quem faz");
     assert.equal(kept["cronologia-rotinas-agrupar"], '"quem"');
     let t = text(a._renderCatalog());
-    assert.match(t, /^Agrupar por Tipo Quem faz Cômodo Frequência 8 cadastros Selecionar Ana 2 Regar .* Losartana .* Davi 1 Filtro .* Rex 1 Vitamina .* Sem quem faz 4 Varrer .* Lavar o carro .* Condomínio .* Seguro /);
+    assert.match(t, /^Agrupar por Tipo Quem faz Cômodo Repete 8 cadastros Selecionar Ana 2 Regar .* Losartana .* Davi 1 Filtro .* Rex 1 Vitamina .* Sem quem faz 4 Varrer .* Lavar o carro .* Condomínio .* Seguro /);
     click(a._renderCatalog(), "Cômodo");
     t = text(a._renderCatalog());
     assert.match(t, /Selecionar Varanda 1 Regar .* Sem cômodo 7 Varrer/);
-    click(a._renderCatalog(), "Frequência");
+    click(a._renderCatalog(), "Repete");
     t = text(a._renderCatalog());
     assert.match(t, /Selecionar Todo dia 2 Regar .* Losartana .* Até uma semana 2 Varrer .* Vitamina .* Até um mês 1 Condomínio .* Mais de um mês 1 Filtro .* Uma vez 2 Lavar o carro .* Seguro /);
     click(a._renderCatalog(), "Agrupar por");
     assert.equal(kept["cronologia-rotinas-agrupar-fechado"], "true");
-    assert.match(text(a._renderCatalog()), /^Agrupar por · Frequência \d+ cadastros? Selecionar Todo dia 2/);
+    assert.match(text(a._renderCatalog()), /^Agrupar por · Repete \d+ cadastros? Selecionar Todo dia 2/);
     // de férias: as pausadas num cartão só, no fim, recolhidas
     const f = new App({ home: { catalog: catalog(), score: SCORE }, away: { from: "2026-11-17", to: "2026-11-22" } });
     // agrupado por outra coisa: sem os Nova… (1.133.1)
@@ -454,7 +454,7 @@ describe("models: Mais › Rotinas", () => {
     assert.match(text(s._renderCatalog()), /^Agrupar por · Tipo \d+ cadastros? Selecionar Rotina da casa 1 Varrer/);
     globalThis.localStorage = { getItem() { throw new Error("private"); }, setItem() { throw new Error("private"); } };
     const p = new App({ home: { catalog: catalog(), score: SCORE } });
-    assert.match(text(p._renderCatalog()), /^Agrupar por Tipo Quem faz Cômodo Frequência \d+ cadastros? Selecionar Rotina da casa 3/);
+    assert.match(text(p._renderCatalog()), /^Agrupar por Tipo Quem faz Cômodo Repete \d+ cadastros? Selecionar Rotina da casa 3/);
     click(p._renderCatalog(), "Quem faz");
     assert.ok(p.updates > 0);
   });
@@ -1188,7 +1188,7 @@ describe("models: the fields of the form", () => {
   it("a medicine: the dose, who takes it (pets too), the times, how often, until when, the calendar and the alert", () => {
     const a = open("remedio", {}, { home: { people: [ANA, DAVI, REX] } });
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose e horários · 08:00 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Quem toma A Ana D Davi Rex Frequência Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose e horários · 08:00 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Quem toma A Ana D Davi Rex Repete Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
     // 1.146.0 (o PADROES.md, «Campo obrigatório»): o Criar não espera o nome; o nome tem a borda do obrigatório e o Criar
     // sem ele recusa e mostra o campo
     assert.doesNotMatch(render(view()).html, /<button class="btn primary" disabled /, "no name yet: Criar refuses and shows the field");
@@ -1325,7 +1325,7 @@ describe("models: the fields of the form", () => {
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
     const a = open("rotina");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Tarefa Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
+    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Rotina Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
     click(view(), "Tarde");
     assert.deepEqual([a._form.allDay, a._form.period], [true, "tarde"]);
     click(view(), "Num horário");
@@ -1353,7 +1353,7 @@ describe("models: the fields of the form", () => {
     assert.match(text(edit._pointsField()), /O placar está desligado \(aba Recompensas ?\)\./);
     const daily = new App();
     daily._openKindForm({ ev: ROT({ description: "#rotina", rrule: "FREQ=DAILY" }) });
-    assert.match(text(daily._renderKindForm()), / Data Até quando /);
+    assert.match(text(daily._renderKindForm()), / Começa Até quando /);
   });
 
   it("a maintenance: how often, the last time (or the next), the points and how long before it shows", () => {

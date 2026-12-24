@@ -407,7 +407,7 @@ describe("tasks: the sheet of a task", () => {
     assert.match(s, /^Trocar o filtro Casa · domingo, 8 de nov às 14:00 /);
     assert.match(s, /Prazo: Domingo, 8 de novembro às 14:00 Lista Casa \(ResolvIA\) Cozinha Purificador \(Cozinha\) Volta todo mês depois de concluída 4 pontos para quem concluir Modelo em https:\/\/exemplo\.com\/filtro e no manual/);
     assert.match(render(v).html, /<a href="https:\/\/exemplo\.com\/filtro" target="_blank" rel="noopener noreferrer">/);
-    assert.match(s, /O prazo, as notas e a repetição se mudam no ResolvIA\. Concluir · \+4$/);
+    assert.match(s, /O prazo, as observações e a repetição se mudam no ResolvIA\. Concluir · \+4$/);
   });
   it("Concluir and Reabrir close the sheet and do it; the X only closes; a task that left the list says so", async () => {
     const got = [];
@@ -508,8 +508,8 @@ describe("tasks: Adicionar › Tarefa", () => {
     assert.equal(a._form.timed, true);
     v = a._renderTodoForm();
     assert.ok(controls(v).some((c) => c.aria === "Horário: 09:00"), "with a time: the field of the app");
-    fire(v, "Notas", "input", { target: { value: "trocar o óleo\ne o filtro" } });
-    assert.match(text(a._renderTodoForm()), /Notas · trocar o óleo/, "the first line of the notes beside the title");
+    fire(v, "Observações", "input", { target: { value: "trocar o óleo\ne o filtro" } });
+    assert.match(text(a._renderTodoForm()), /Observações · trocar o óleo/, "the first line of the notes beside the title");
     click(a._renderTodoForm(), "Sem prazo");
     v = a._renderTodoForm();
     // 1.202.0 (o dono: "deixa sempre visivel o prazo"): com o Sem prazo, o Prazo continua à vista, sem dia marcado; escolher
@@ -524,7 +524,7 @@ describe("tasks: Adicionar › Tarefa", () => {
     controls(v).find((c) => c.tag === "button" && / title="Compras"/.test(c.attrs)).on.click();
     assert.equal(a._form.list, "todo.simples");
     assert.match(text(a._renderTodoForm()), /Essa lista não aceita prazo\./);
-    assert.doesNotMatch(text(a._renderTodoForm()), /Notas/, "a list without notes: no field");
+    assert.doesNotMatch(text(a._renderTodoForm()), /Observações/, "a list without notes: no field");
     assert.doesNotMatch(text(a._renderTodoForm()), /Cancelar/, "1.165.2: sem o Cancelar no pé (o X, o toque fora e o Voltar fecham)");
   });
 

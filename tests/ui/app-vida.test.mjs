@@ -148,6 +148,20 @@ describe("the app in a page: what it does after drawing", () => {
     assert.equal(campos[0].classList.contains("shut"), false, "open again");
   });
 
+  it("1.221.0: a field that changed its name stays closed in the device that closed it (Repetir, Notas, Quando)", async () => {
+    guardado["cronologia-campos"] = JSON.stringify(["Repetir", "Nota", "Quando", "Horário"]);
+    const app = await montar();
+    app._openForm({});
+    app._setForm({ details: true });
+    const fechados = () => desenhar(app).querySelectorAll(".sheet .field.dobravel.shut").map((c) => c.querySelector(".flabel").textContent.trim().replace(/\s*[·].*$/, ""));
+    assert.deepEqual(fechados(), ["Começa", "Horário", "Repete", "Observações"]);
+    // aberto de novo, o aparelho guarda só os nomes novos
+    app._toggleFold(app.renderRoot.querySelectorAll(".sheet .field.dobravel.shut")[0].querySelector(".flabel"), true);
+    assert.deepEqual(JSON.parse(guardado["cronologia-campos"]).sort(), ["Horário", "Observaçõe", "Repete"]);
+    delete guardado["cronologia-campos"];
+    app._closeSheet();
+  });
+
   it("F2 opens the Adicionar (the + of the bar)", async () => {
     const app = await montar();
     assert.equal(app._sheet, null);

@@ -166,6 +166,8 @@ describe("util: recurrence", () => {
       U.REPEATS.map((r) => r.id),
       ["", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"],
     );
+    // 1.221.0 (CR-T24): no botão, as palavras da rotina, do remédio e da conta; o Não, curto; uma que não existe, o Não
+    assert.deepEqual([...U.REPEATS.map((r) => r.id), "HOURLY"].map(U.repeteNome), ["Não", "Todo dia", "Toda semana", "Todo mês", "Todo ano", "Não"]);
   });
 });
 
@@ -266,7 +268,7 @@ describe("util: prepareImage (a photo shrunk before it goes to the AI)", () => {
   });
 });
 
-describe("util: comCada (1.219.0, o Outro do Repetir)", () => {
+describe("util: comCada (1.219.0, o Outro do Repete)", () => {
   it("troca o «a cada»; os dias da semana ficam na mesma unidade, e o fim da repetição sempre", () => {
     assert.equal(U.comCada("", { n: 2, unit: "semanas" }), "FREQ=WEEKLY;INTERVAL=2");
     assert.equal(U.comCada("RRULE:FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,WE;UNTIL=20261231", { n: 2, unit: "semanas" }), "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20261231");
@@ -276,7 +278,7 @@ describe("util: comCada (1.219.0, o Outro do Repetir)", () => {
   });
 });
 
-describe("util: Repetir › Semanal com os dias da semana (1.103.0)", () => {
+describe("util: Repete › Toda semana com os dias da semana (1.103.0)", () => {
   it("the days of a rule; without BYDAY, the weekday of the date (2026-11-19 is a Thursday)", () => {
     assert.deepEqual(U.weekDaysOf("FREQ=WEEKLY;BYDAY=TU,TH", "2026-11-19"), [2, 4]);
     assert.deepEqual(U.weekDaysOf("RRULE:FREQ=WEEKLY;BYDAY=TH,TU,TU", ""), [2, 4], "in order, once each");

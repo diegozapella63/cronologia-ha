@@ -1,5 +1,5 @@
 // tests/ui: cada tela do app inteiro (com a MockApi da prévia) com as opções de Mais › Configurações trocadas, no celular
-// e no computador: a IA desligada (o Conversar some), a semana a partir do domingo, o Local e notas, o Quem fez nos
+// e no computador: a IA desligada (o Conversar some), a semana a partir do domingo, o Local e observações, o Quem fez nos
 // Feitos, as integrações (ResolvIA, GerencIA, MemorIA, CorrerIA, os sensores) ligadas, as contas do GerencIA
 // escondidas, as tarefas sem prazo e fora do calendário, a cor do dia, as férias agora. Cada tela desenha, duas vezes,
 // sem quebrar nem voltar ao «Abrindo a agenda…».
@@ -42,7 +42,7 @@ const hoje = () => {
 
 const VARIANTES = [
   ["the AI off", { ai_off: true }],
-  ["the week from Sunday, Local e notas, Quem fez", { week_start: 0, event_details: true, who_pick: true }],
+  ["the week from Sunday, Local e observações, Quem fez", { week_start: 0, event_details: true, who_pick: true }],
   ["the integrations on", { resolvia_on: true, gerencia_on: true, memoria_on: true, correria_on: true, sensors_on: true }],
   ["the bills of the GerencIA hidden; the tasks without a deadline and out of the calendar", { gerencia_on: true, gerencia_hidden: true, todo_undated: true, todo_off_calendar: true, resolvia_on: true }],
   ["the colour of the day; on vacation now", { accent_daily: true, away: { from: hoje(), to: hoje() } }],

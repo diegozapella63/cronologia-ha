@@ -1,7 +1,7 @@
 // CronologIA 1.219.0, o Outro em toda escolha de tempo (o dono: "todos esses casos deve ter uma opção 'Outros' para que a
 // pessoa tenha a liberdade total de indicar a cada quantos dias ela quer fazer/ quantas horas"; "filtros por data também
 // precisam de um Outro"): o botão, a linha com o número e a unidade, o que grava na hora (o placar, o Avisar de novo), as
-// datas de um período, o Repetir do compromisso e o período do Exportar. Tudo inventado.
+// datas de um período, o Repete do compromisso e o período do Exportar. Tudo inventado.
 import { registerHooks } from "node:module";
 import { describe, it, mock, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -250,9 +250,9 @@ async function novoApp() {
   return app;
 }
 
-describe("o Repetir do compromisso com o Outro", () => {
+describe("o Repete do compromisso com o Outro", () => {
   const REPETE = "De quanto em quanto tempo se repete";
-  const repetir = (app) => /<div class="seg rep-seg"[\s\S]*?<\/div>/.exec(render(app._renderFormSheet()).html)[0];
+  const repetir = (app) => /<div class="seg seg-grid rep-seg"[\s\S]*?<\/div>/.exec(render(app._renderFormSheet()).html)[0];
 
   it("abre com a unidade da que estava, guarda os dias da semana e volta a uma pronta sem o «a cada»", async () => {
     const app = await novoApp();
@@ -262,7 +262,7 @@ describe("o Repetir do compromisso com o Outro", () => {
     click(v(), "Outro");
     assert.deepEqual([app._form.cada, app._form.repeat, app._form.rrule], [{ n: 2, unit: "semanas" }, "WEEKLY", "FREQ=WEEKLY;INTERVAL=2"], "do Não: a cada 2 semanas");
     assert.match(repetir(app), /class="on" role="radio" aria-checked="true" data-valor=""[\s\S]*<span>Outro<\/span>/);
-    assert.match(text(v()), /Repetir · A cada 2 semanas Não Diário Semanal Mensal Anual Outro A cada dias semanas meses anos/);
+    assert.match(text(v()), /Repete · A cada 2 semanas Não Todo dia Toda semana Todo mês Todo ano Outro A cada dias semanas meses anos/);
     click(v(), "Outro"); // já aberto: fica como está
     // os dias da semana, com o a cada 2
     const dom = controls(v()).find((c) => c.aria === "ter" || c.aria === "Ter" || /^T Terça$/.test(c.text));
@@ -275,12 +275,12 @@ describe("o Repetir do compromisso com o Outro", () => {
     escreve(v(), "99", REPETE);
     assert.equal(app._form.rrule, `FREQ=WEEKLY;INTERVAL=3;${dias}`);
     assert.match(text(v()), /De 1 a 52 semanas\./);
-    assert.throws(() => app._eventFromForm({ ...app._form, title: "Jantar" }), /^Error: Repetir a cada: de 1 a 52 semanas$/);
+    assert.throws(() => app._eventFromForm({ ...app._form, title: "Jantar" }), /^Error: Repete a cada: de 1 a 52 semanas$/);
     escreve(v(), "2", REPETE);
-    click(v(), "Semanal");
+    click(v(), "Toda semana");
     assert.deepEqual([app._form.cada, app._form.repeat, app._form.rrule], [null, "WEEKLY", `FREQ=WEEKLY;${dias}`]);
     // de outra pronta, a unidade dela
-    click(v(), "Mensal");
+    click(v(), "Todo mês");
     click(v(), "Outro");
     assert.deepEqual([app._form.cada, app._form.repeat, app._form.rrule], [{ n: 2, unit: "meses" }, "MONTHLY", "FREQ=MONTHLY;INTERVAL=2"], "os dias da semana saem com a unidade");
     const ev = app._eventFromForm({ ...app._form, title: "Jantar" });
@@ -294,13 +294,13 @@ describe("o Repetir do compromisso com o Outro", () => {
     app._openForm({ date: new Date(2026, 11, 31) });
     await espera(0);
     assert.equal(salva(), undefined);
-    click(app._renderFormSheet(), "Mensal");
+    click(app._renderFormSheet(), "Todo mês");
     assert.equal(salva(), `FREQ=MONTHLY${FIM31}`);
     assert.match(text(app._renderFormSheet()), /Outro Nos meses curtos, no último dia\./);
-    click(app._renderFormSheet(), "Anual");
+    click(app._renderFormSheet(), "Todo ano");
     assert.equal(salva(), "FREQ=YEARLY");
     assert.doesNotMatch(text(app._renderFormSheet()), /meses curtos/);
-    // a vez de 28 de fevereiro de um compromisso do dia 31: abre no Mensal e continua dele; noutra data, é do dia novo
+    // a vez de 28 de fevereiro de um compromisso do dia 31: abre no Todo mês e continua dele; noutra data, é do dia novo
     app._openForm({ ev: toEvent("calendar.casa", { start: "2027-02-28", end: "2027-03-01", summary: "Fechamento", uid: "f", recurrence_id: "20270228", rrule: `FREQ=MONTHLY${FIM31}` }) });
     await espera(0);
     assert.deepEqual([app._form.repeat, app._form.cada, salva()], ["MONTHLY", null, `FREQ=MONTHLY${FIM31}`]);
@@ -324,14 +324,14 @@ describe("o Repetir do compromisso com o Outro", () => {
     app._openForm({ date: new Date(2026, 11, 20) });
     await espera(0);
     const v = () => text(app._renderFormSheet());
-    click(app._renderFormSheet(), "Semanal");
-    assert.match(v(), /Toda semana \(/, "o Semanal diz os dias");
+    click(app._renderFormSheet(), "Toda semana");
+    assert.match(v(), /Toda semana \(/, "o Toda semana diz os dias");
     click(app._renderFormSheet(), "Outro");
     assert.match(v(), /A cada 2 semanas \(/, "o Outro das semanas, também");
     for (const n of ["", "0", "99"]) {
       escreve(app._renderFormSheet(), n, REPETE);
       assert.match(v(), /De 1 a 52 semanas\./, `«${n}»`);
-      assert.doesNotMatch(v(), /Toda semana|A cada \d+ semanas \(/, `«${n}»: sem a frase da regra de antes`);
+      assert.doesNotMatch(v(), /Toda semana \(|A cada \d+ semanas \(/, `«${n}»: sem a frase da regra de antes`);
     }
     // das outras unidades: a frase só aparece quando diz mais do que os botões (o fim da repetição)
     app._setForm({ cada: { n: "3", unit: "dias" }, repeat: "DAILY", rrule: "FREQ=DAILY;INTERVAL=3;UNTIL=20270131" });

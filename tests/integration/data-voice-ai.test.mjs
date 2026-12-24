@@ -52,7 +52,7 @@ describe("Mais › Dados: export", () => {
     const text = Buffer.from(await res.arrayBuffer()).toString("utf8");
     assert.equal(text.charCodeAt(0), 0xfeff);
     const lines = text.slice(1).split("\r\n");
-    assert.equal(lines[0], "Calendário;Título;Início;Fim;Dia todo;Local;Repete;Modelo;Notas");
+    assert.equal(lines[0], "Calendário;Título;Início;Fim;Dia todo;Local;Repete;Modelo;Observações");
     assert.ok(lines.some((l) => l.startsWith("Nossa casa;Trocar o filtro de água;") && l.includes(";Manutenção;")), "the calendar's own name and the model");
     assert.ok(lines.some((l) => l.startsWith("Trabalho;Reunião de planejamento;")));
   });

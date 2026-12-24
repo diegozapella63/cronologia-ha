@@ -3160,7 +3160,7 @@ export const calStyles = css`
     color: var(--rv-muted);
   }
   /* 1.191.0: as Mais puladas e as Esquecidas, no fim de Mais › Rotinas: a linha (o anel à direita, nas Esquecidas) e
-     embaixo dela o Fazer hoje e o Mudar a frequência, do mesmo tamanho; a linha fina entre uma rotina e outra */
+     embaixo dela o Fazer hoje e o Mudar a repetição, do mesmo tamanho; a linha fina entre uma rotina e outra */
   .esq-linha {
     border-top: 1px solid var(--rv-line);
     padding-bottom: 12px;
@@ -4862,7 +4862,7 @@ export const calStyles = css`
   @media (min-width: 1000px) {
     /* 1.191.1 (o dono, com o print do computador: «deixar uma linha para cada card e deixar em 2 colunas»; antes, 1.191.0, os
        dois lado a lado): as Mais puladas e as Esquecidas, cada uma na largura toda, uma embaixo da outra, e as rotinas
-       delas em duas colunas, como as seções de cima (o .g-duas do GerencIA 1.165.1): o Fazer hoje e o Mudar a frequência
+       delas em duas colunas, como as seções de cima (o .g-duas do GerencIA 1.165.1): o Fazer hoje e o Mudar a repetição
        embaixo de cada uma; com um número ímpar, a última fica sozinha à esquerda e a linha em pé vai até embaixo */
     .panel.cat-sec.esq-card > .esq-linha {
       grid-column: auto;
@@ -5033,7 +5033,7 @@ export const calStyles = css`
     margin-top: 2px;
   }
   /* ---------- one height, the same in every app of the family (50 px): buttons, fields, boxes of choice and the
-     choices in buttons (the tabs of Configurações, Tema, Semana, Repetir, the dates and De quem é). Out of it: the
+     choices in buttons (the tabs of Configurações, Tema, Semana, Repete, the dates and De quem é). Out of it: the
      buttons with only an icon, the tiles of the AI, the rows of the lists and of the calendar, the switches and the colors. */
   .btn,
   .btn.sm,

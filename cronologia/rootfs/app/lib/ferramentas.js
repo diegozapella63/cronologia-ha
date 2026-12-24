@@ -66,11 +66,11 @@ export const FERRAMENTAS = [
     titulo: "Agenda",
     grava: false,
     descricao:
-      "Os eventos dos calendários num período (cada repetição no seu dia), com o calendário, o local, as notas e o modelo (remédio, rotina, conta, manutenção). Sem período, de hoje a 7 dias. O id serve para editar ou apagar.",
+      "Os eventos dos calendários num período (cada repetição no seu dia), com o calendário, o local, as observações e o modelo (remédio, rotina, conta, manutenção). Sem período, de hoje a 7 dias. O id serve para editar ou apagar.",
     entrada: obj({
       de: DATA,
       ate: DATA,
-      busca: { type: "string", description: "Parte do título, do local ou das notas." },
+      busca: { type: "string", description: "Parte do título, do local ou das observações." },
       calendario: { type: "string", description: "Id ou nome do calendário (de cronologia_cadastros)." },
       limite: { type: "integer", minimum: 1, maximum: MAX_LISTA, description: "Padrão: 200." },
     }),
@@ -144,7 +144,7 @@ export const FERRAMENTAS = [
         fim: HORA,
         dia_todo: { type: "boolean" },
         local: { type: "string", description: "Vazio tira o local." },
-        notas: { type: "string", description: "Vazio tira as notas." },
+        notas: { type: "string", description: "As observações. Vazio tira." },
         quem: { type: "string" },
         dose: { type: "string" },
         pontos: { type: "integer", minimum: 0, maximum: 1000 },
@@ -328,7 +328,7 @@ export const FERRAMENTAS = [
     titulo: "Mudar opções",
     grava: true,
     descricao:
-      "Muda opções de Mais › Configurações (só o que for mandado): a semana começa no domingo ou na segunda, o Local e notas nos compromissos, esconder o que já passou, as tarefas sem prazo no Agora, as tarefas do ResolvIA fora do Calendário, as listas do ResolvIA deixadas de fora, as contas do GerencIA escondidas, o Marcar por outras pessoas, o placar na Tela cheia, o calendário padrão, os Sensores no Home Assistant, os Feriados e as integrações com o ResolvIA, o GerencIA e o MemorIA.",
+      "Muda opções de Mais › Configurações (só o que for mandado): a semana começa no domingo ou na segunda, o Local e observações nos compromissos, esconder o que já passou, as tarefas sem prazo no Agora, as tarefas do ResolvIA fora do Calendário, as listas do ResolvIA deixadas de fora, as contas do GerencIA escondidas, o Marcar por outras pessoas, o placar na Tela cheia, o calendário padrão, os Sensores no Home Assistant, os Feriados e as integrações com o ResolvIA, o GerencIA e o MemorIA.",
     entrada: obj({
       semana_comeca: { type: "string", enum: ["domingo", "segunda"] },
       local_e_notas: { type: "boolean" },
@@ -753,7 +753,7 @@ export class Ferramentas {
       p.week_start = a.semana_comeca === "segunda" ? 1 : 0;
       mudou.push(`a semana começa ${a.semana_comeca === "segunda" ? "na segunda" : "no domingo"}`);
     }
-    chave("local_e_notas", "event_details", "Local e notas nos compromissos", "sem Local e notas nos compromissos");
+    chave("local_e_notas", "event_details", "Local e observações nos compromissos", "sem Local e observações nos compromissos");
     chave("esconder_o_que_passou", "hide_past", "o que já passou fica escondido", "o que já passou aparece");
     chave("tarefas_sem_prazo", "todo_undated", "as tarefas sem prazo aparecem no Agora", "as tarefas sem prazo saem do Agora");
     chave("tarefas_fora_do_calendario", "todo_off_calendar", "as tarefas ficam fora do Calendário", "as tarefas aparecem no Calendário");
@@ -1070,7 +1070,7 @@ export class Ferramentas {
     const REP = { daily: "todo dia", weekly: "toda semana", monthly: "todo mês", yearly: "todo ano" };
     const lines = evs.map((e) => {
       const quando = `${e.date}${e.start ? ` ${e.start}` : ""}${e.end ? `–${e.end}` : ""}${e.end_date ? ` até ${e.end_date}` : ""}`;
-      return `- ${e.title} · ${quando}${e.location ? ` · ${e.location}` : ""}${e.repeat ? ` · repete ${REP[e.repeat] || e.repeat}` : ""}${e.notes ? ` · notas: ${e.notes.replace(/\s+/g, " ").slice(0, 200)}` : ""}`;
+      return `- ${e.title} · ${quando}${e.location ? ` · ${e.location}` : ""}${e.repeat ? ` · repete ${REP[e.repeat] || e.repeat}` : ""}${e.notes ? ` · observações: ${e.notes.replace(/\s+/g, " ").slice(0, 200)}` : ""}`;
     });
     return `${noArquivo(files.length)} (lido pela IA do CronologIA${out.provider ? `, ${out.provider}` : ""}) ${evs.length === 1 ? "há 1 compromisso" : `há ${evs.length} compromissos`}:\n${lines.join("\n")}\nNada foi criado. Mostre à pessoa e crie com cronologia_criar_compromisso os que ela quiser.`;
   }

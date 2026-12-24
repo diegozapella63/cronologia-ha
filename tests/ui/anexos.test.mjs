@@ -287,7 +287,7 @@ describe("os Anexos quando algo falha, e os cantos", () => {
     const conta = sugestoesDe("conta", { repeat: "yearly" }, {}, null);
     assert.deepEqual(conta.map((x) => x.texto), ["Todo ano"]);
     const rem = sugestoesDe("remedio", { title: "Ômega", times: ["08:00", "20:00"], date: "2026-12-20" }, {}, { mode: "add" }, "2026-12-13");
-    assert.deepEqual(rem.map((x) => x.label), ["Nome", "Horários", "Começa em"]);
+    assert.deepEqual(rem.map((x) => x.label), ["Nome", "Horários", "Começa"]);
     const m = sugestoesDe("manutencao", { last: "2026-06-01" }, { every: { n: 1, unit: "anos" } }, { mode: "edit" }, "2026-12-13");
     assert.deepEqual(m.map((x) => [x.label, x.texto]), [["Próxima vez", "01/06/2027 (a última foi em 01/06/2026)"]]);
   });

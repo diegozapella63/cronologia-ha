@@ -927,11 +927,11 @@ export const ModelsMixin = (Base) =>
         return { sec, list, off, rows: body(sec, list.filter((c) => !paused(c))) };
       });
       // 1.116.0 (o dono: "do mesmo jeito que criamos esse agrupar por… a gente precisa adicionar ele em outros locais"; o
-      // modelo é o dos Consumíveis do InventarIA): Agrupar por Tipo (como sempre), Quem faz, Cômodo ou Frequência; cada grupo
+      // modelo é o dos Consumíveis do InventarIA): Agrupar por Tipo (como sempre), Quem faz, Cômodo ou Repete; cada grupo
       // é um cartão com o ícone, o nome e quantos, que fecha pelo título; as pausadas ficam no fim, recolhidas
       // os cômodos do InventarIA, na ordem de lá, e depois os que algum cadastro usa e lá não há
       const salas = [...new Set([...allRooms, ...all.flatMap((c) => namesOf(c.rooms, c.room))])];
-      const ags = [["tipo", "Tipo", "layers"], ["quem", "Quem faz", "user-round"], ...(salas.length ? [["comodo", "Cômodo", "door-open"]] : []), ["freq", "Frequência", "repeat"]];
+      const ags = [["tipo", "Tipo", "layers"], ["quem", "Quem faz", "user-round"], ...(salas.length ? [["comodo", "Cômodo", "door-open"]] : []), ["freq", "Repete", "repeat"]]; // 1.221.0: o nome do campo da janela
       const agKey = (() => { try { return JSON.parse(localStorage.getItem(CAT_AGRUPAR) || '"tipo"'); } catch { return "tipo"; } })();
       const como = ags.some(([k]) => k === agKey) ? agKey : "tipo";
       const agShut = altoFechado((() => { try { return JSON.parse(localStorage.getItem(CAT_AGRUPAR_FECHADO)); } catch { return null; } })());
@@ -1049,7 +1049,7 @@ export const ModelsMixin = (Base) =>
      * lib/esquecidas.js, no índice da casa), cada uma só quando tem alguma. 1.191.1 (o dono, com o print do computador: «deixar
      * uma linha para cada card e deixar em 2 colunas»): cada uma na largura toda, uma embaixo da outra, e no computador as
      * rotinas delas em duas colunas, como as seções de cima (o cal-styles.js). Cada linha abre a
-     * ficha, e embaixo dela, Fazer hoje (o da ficha) e Mudar a frequência (o Editar). Pausar uma rotina só, não há (só as
+     * ficha, e embaixo dela, Fazer hoje (o da ficha) e Mudar a repetição (o Editar). Pausar uma rotina só, não há (só as
      * Férias, para todas). O Procurar também vale aqui: achados, as linhas de Mais › Rotinas que o Procurar achou (1.191.1:
      * a mesma conta das seções, o nome, quem faz, o lugar, os cômodos; antes, só o nome); sem o Procurar, null.
      */
@@ -1075,7 +1075,7 @@ export const ModelsMixin = (Base) =>
           ${pode
             ? html`<div class="esq-acoes ${fazer ? "two" : ""}">
                 ${fazer ? html`<button type="button" class="btn outline esq-hoje" @click=${() => this._toTomorrow(ev, true)}>${icon("calendar-check")}Fazer hoje</button>` : nothing}
-                <button type="button" class="btn outline esq-freq" @click=${() => this._openForm({ ev })}>${icon("repeat")}Mudar a frequência</button>
+                <button type="button" class="btn outline esq-freq" @click=${() => this._openForm({ ev })}>${icon("repeat")}Mudar a repetição</button>
               </div>`
             : nothing}
         </div>`;
@@ -1826,7 +1826,7 @@ export const ModelsMixin = (Base) =>
       </div>`; // 1.154.0 (o dono: "tira essa info de outra pessoa, é desnecessário para o dia a dia"): sem o «Outra pessoa: adicione em Mais › Avisos»
     }
 
-    _freqField(label) {
+    _freqField(label = "Repete") {
       const f = this._form;
       const opts = [
         ["diario", "Todo dia"],
@@ -1923,7 +1923,7 @@ export const ModelsMixin = (Base) =>
       const titles = {
         remedio: ["Remédio", "Ex.: Cálcio 50 mg"],
         conta: ["Conta", "Ex.: Conta de luz, Internet"],
-        rotina: ["Tarefa", "Ex.: Regar as plantas, Tirar o lixo"],
+        rotina: ["Rotina", "Ex.: Regar as plantas, Tirar o lixo"], // 1.221.0: a Tarefa é outro tipo (a do ResolvIA)
         manutencao: ["O que fazer", "Ex.: Trocar o filtro de água"],
       }[K];
       const notes = html`<div class="field fold-txt"><span class="flabel">Observações${(f.notes || "").trim() ? html`<span class="fl-val">· ${f.notes.trim().split("\n")[0]}</span>` : nothing}</span><textarea rows="2" aria-label="Observações" .value=${f.notes} placeholder=${K === "remedio" ? "Ex.: tomar em jejum, depois do almoço" : "Detalhes"} @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>`;
@@ -1946,8 +1946,9 @@ export const ModelsMixin = (Base) =>
               : html`<div class="med-dose-row">${doseInput}${timesBox}</div>`}
           </div>
           ${this._whoField("Quem toma", { pets: true })}
-          ${this._freqField("Frequência")}
-          ${this._dateField(f.mode === "add" ? "Começa" : "Data", f.date, (v) => this._setForm({ date: v }), "kf-date")}
+          ${/* 1.221.0 (um nome para cada coisa): Repete e Começa, como no evento e na rotina, também ao editar */ ""}
+          ${this._freqField()}
+          ${this._dateField("Começa", f.date, (v) => this._setForm({ date: v }), "kf-date")}
           ${this._durField("Por quanto tempo")}
           ${this._calField()}
           ${/* 1.117.2 (o dono: "tirar aviso no celular daqui, já está configurado nas configurações"): o aviso de cada remédio
@@ -1988,8 +1989,8 @@ export const ModelsMixin = (Base) =>
             </div>
           </div>
           ${this._pointsField()}
-          ${this._freqField("Repete")}
-          ${this._dateField(f.freq === "depois" ? (f.mode === "add" ? "Primeira vez" : "Próxima vez") : f.mode === "add" ? "Começa" : "Data", f.date, (v) => this._setForm({ date: v }), "kf-date")}
+          ${this._freqField()}
+          ${this._dateField(f.freq === "depois" ? (f.mode === "add" ? "Primeira vez" : "Próxima vez") : "Começa", f.date, (v) => this._setForm({ date: v }), "kf-date")}
           ${f.freq === "depois" ? nothing : this._durField("Até quando")}
           ${this._calField()}
           ${notes}`;
@@ -2297,7 +2298,7 @@ export const ModelsMixin = (Base) =>
               </div>
               ${datePickField("Data do voo", f.date || ymd(new Date(this._now || Date.now())), (v) => v && this._setForm({ date: v }), { weekStart: this._app("week_start", 1), bid: "voo-data" })}
               <div class="field">
-                <label class="flabel" for="voo-nota">Observação</label>
+                <label class="flabel" for="voo-nota">Observações</label>
                 ${/* 1.215.0 (o dono, com o print do Novo voo: "campo observação sem recurso de expandir, revisar todos os apps") */ ""}
                 <textarea id="voo-nota" class="grow" rows="1" maxlength="200" placeholder="Ex.: Ida, Volta" .value=${f.nota || ""} @input=${(e) => this._setForm({ nota: e.target.value })}></textarea>
               </div>

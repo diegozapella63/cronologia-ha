@@ -472,7 +472,7 @@ describe("data panel: Mais › Dados", () => {
     const t = text(p._renderFaltou());
     assert.match(t, /^Nem tudo voltou 3 eventos voltaram aos calendários\. O resto, não: Sítio · 2 eventos Este calendário não existe mais\. Crie um com esse nome no Home Assistant e tente de novo\. Escola · 1 evento O calendário não respondeu\. Tente de novo daqui a pouco\./);
     assert.match(t, /Feriados · 1 evento O calendário só deixa ler\. Libere a edição no Home Assistant e tente de novo\./);
-    assert.match(t, /Casa · 5 eventos O calendário não aceitou Lavar a louça, Regar as plantas, Pia e outros\. Crie de novo pelo Novo\./);
+    assert.match(t, /Casa · 5 eventos O calendário não aceitou Lavar a louça, Regar as plantas, Pia e outros\. Crie de novo no Adicionar\./);
     assert.match(t, /Pets · 1 evento O calendário não respondeu\./, "um motivo que a tela não conhece");
     click(p._renderFaltou(), "Entendi");
     assert.equal(p._sheet, null);
@@ -485,7 +485,7 @@ describe("data panel: Mais › Dados", () => {
     const p = P({ restoreBackup: { calendars: 2, traz_eventos: false }, restoreVersion: { calendars: 2, traz_eventos: false } });
     p._confirmRestoreBackup({ name: "b", date: 0 });
     await p._form.run();
-    assert.match(text(p._renderFaltou()), /^Backup restaurado Este backup é antigo e não traz os remédios, rotinas, contas e manutenções\. Os que estão nos calendários continuam lá\. Se faltar algum, crie de novo pelo Novo\. Entendi$/);
+    assert.match(text(p._renderFaltou()), /^Backup restaurado Este backup é antigo e não traz os remédios, rotinas, contas e manutenções\. Os que estão nos calendários continuam lá\. Se faltar algum, crie de novo no Adicionar\. Entendi$/);
     p._confirmRestoreVersion({ name: "v", when: 0 });
     await p._form.run();
     assert.deepEqual(p.toasts, ["Versão restaurada"], "a versão automática nunca tem os eventos: não é falta");

@@ -65,7 +65,7 @@ export function medInfoInstructions(c) {
     `Quem toma: ${quemToma(c)}.`,
     c.dose ? `Dose cadastrada: ${c.dose}.` : "",
     vezes ? `${vezes === 1 ? "1 vez" : `${vezes} vezes`} por dia (${c.horarios.join(", ")}).` : "",
-    c.frequencia ? `Frequência: ${c.frequencia}.` : "",
+    c.frequencia ? `Repete: ${c.frequencia}.` : "",
     c.observacoes ? `Observações de quem cadastrou: ${c.observacoes}.` : "",
     c.pet
       ? "É um remédio de uso veterinário para esse animal: fale do uso nele (e diga se o remédio é de uso humano e pede cuidado no animal)."

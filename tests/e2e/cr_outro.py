@@ -1,6 +1,6 @@
 # CronologIA 1.219.0: o Outro em toda escolha de tempo (o dono: "todos esses casos deve ter uma opção 'Outros' para que a
 # pessoa tenha a liberdade total de indicar a cada quantos dias ela quer fazer/ quantas horas"; "filtros por data também
-# precisam de um Outro"), no celular e no computador: o placar, o Avisar de novo, o Repetir do evento, a conta, a manutenção, a
+# precisam de um Outro"), no celular e no computador: o placar, o Avisar de novo, o Repete do evento, a conta, a manutenção, a
 # rotina e o Exportar. E, nas mesmas janelas, o nome sempre aberto ("os nomes principais de algo nunca podem ser retraidos") e
 # as chaves no Opções do fim ("colocar em um retraivel Opções no final da tela"). A casa do HA simulado, inventada.
 import os, sys, asyncio, datetime, json
@@ -102,7 +102,7 @@ async def main():
                 await av.locator(".pick", has_text="30 min").click()
                 await wait_for(lambda: app()["alerts"]["late"] == 30, f"{w} px › de volta aos 30 min")
 
-                # ---- Evento: Repetir
+                # ---- Evento: Repete
                 nome = f"Encontro {w}"
                 await adicionar(None, nome)
                 await sheet.locator(".rep-seg button", has_text="Outro").click(); await pg.wait_for_timeout(400)

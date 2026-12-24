@@ -279,7 +279,7 @@ export const TasksMixin = (Base) =>
           ${t.points > 0 && this._scoreOn() ? html`<div class="fact">${icon("award")}<span>${t.points} pontos para quem concluir</span></div>` : nothing}
           ${t.description ? html`<div class="fact notes">${icon("file-text")}<span>${splitLinks(t.description).map((p) => (p.url ? html`<a href=${p.url} target="_blank" rel="noopener noreferrer">${p.url}</a>` : p.text))}</span></div>` : nothing}
         </div>
-        <p class="sheet-note">${icon("info")} O prazo, as notas e a repetição se mudam no ResolvIA.</p>
+        <p class="sheet-note">${icon("info")} O prazo, as observações e a repetição se mudam no ResolvIA.</p>
         <div class="sheet-actions">
           ${t.done
             ? html`<button class="btn outline" @click=${() => this._closeSheet().then(() => this._todoDone(t, false))}>${icon("undo-2")}Reabrir</button>`
@@ -503,7 +503,7 @@ export const TasksMixin = (Base) =>
               ? "Essa lista não aceita prazo."
               : "Os prazos estão desligados no ResolvIA."}</span></p>`}
         ${this._renderRoomEquipFields(f, { multiRoom: true })}
-        ${canNotes && this._app("event_details", false) === true ? html`<div class="field fold-txt"><span class="flabel">Notas${(f.notes || "").trim() ? html`<span class="fl-val">· ${f.notes.trim().split("\n")[0]}</span>` : nothing}</span><textarea rows="2" aria-label="Notas" .value=${f.notes} placeholder="Detalhes, links" @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>` : nothing}
+        ${canNotes && this._app("event_details", false) === true ? html`<div class="field fold-txt"><span class="flabel">Observações${(f.notes || "").trim() ? html`<span class="fl-val">· ${f.notes.trim().split("\n")[0]}</span>` : nothing}</span><textarea rows="2" aria-label="Observações" .value=${f.notes} placeholder="Detalhes, links" @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>` : nothing}
         <div class="sheet-actions">
           ${html`<button class="btn outline outro" ?disabled=${f.saving || !l} @click=${() => this._saveTodoForm(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
           <button class="btn primary" ?disabled=${f.saving || !l} @click=${() => this._saveTodoForm()}>${icon("plus")}${f.saving ? "Salvando…" : "Adicionar"}</button>

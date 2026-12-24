@@ -444,33 +444,11 @@ export const styles = css`
       grid-column: 1 / -1 !important;
     }
   }
-  /* Novo › Evento › Repetir: one line, the choice filled like the chips */
-  .seg.rep-seg button {
-    padding: 9px 2px;
-    font-size: 14px;
-    min-width: 0;
-  }
-  .seg.rep-seg button.on,
-  :host([dark]) .seg.rep-seg button.on {
-    background: var(--rv-accent);
-    color: var(--rv-on-accent);
-  }
-  @media (max-width: 380px) {
-    .seg.rep-seg button {
-      font-size: 13px;
-    }
-  }
-  /* 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): no celular, em duas linhas, da altura das outras
-     escolhas; 1.219.0: com o Outro, seis: Não, Diário e Semanal em cima; Mensal, Anual e Outro embaixo */
-  @media (max-width: 560px) {
-    .seg.rep-seg {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .seg.rep-seg > button {
-      min-height: 50px;
-      font-size: 14px;
-    }
+  /* O Repete do evento. 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): no celular, em duas linhas;
+     1.219.0: com o Outro, seis: Não, Todo dia e Toda semana em cima; Todo mês, Todo ano e Outro embaixo. 1.221.0: a grade da
+     rotina e do remédio (.seg-grid, 50 px): o «Toda semana» quebra dentro do botão; no computador, uma linha (semcorte.js) */
+  .seg.rep-seg {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   /* 1.219.0 (o PADROES.md, «O Outro em toda escolha de tempo»): as quatro do O placar fecha e as seis do Mostrar na tela
      inicial da manutenção: numa linha no computador; no celular, em duas */
@@ -1862,16 +1840,21 @@ export const styles = css`
     .ev-head > .dobrar-tudo.dt-cab .dt-l {
       display: none;
     }
-    /* 1.221.0: o ícone sozinho tem 22 px; a área do toque, 44, sem chegar no X (10 px à direita) */
+    /* 1.221.0: o ícone sozinho tem 22 px; a área do toque, 44, sem chegar no X (10 px à direita) e sem mudar o lugar dele: em
+       cima, embaixo e à direita, o respiro com a margem que o devolve; à esquerda, a caixa invisível */
     .sheet-head > .dobrar-tudo.dt-cab,
     .ev-head > .dobrar-tudo.dt-cab {
       position: relative;
+      min-height: 44px;
+      margin-block: -2px;
+      padding-right: 10px;
+      margin-right: -8px;
     }
     .sheet-head > .dobrar-tudo.dt-cab::before,
     .ev-head > .dobrar-tudo.dt-cab::before {
       content: "";
       position: absolute;
-      inset: -2px -8px -2px -14px;
+      inset: 0 0 0 -14px;
     }
   }
   /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não

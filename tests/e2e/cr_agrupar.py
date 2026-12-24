@@ -1,6 +1,6 @@
 # CronologIA 1.116.0 (o dono: "do mesmo jeito que criamos esse agrupar por… a gente precisa adicionar ele em outros locais";
 # o modelo é o dos Consumíveis do InventarIA): Mais › Rotinas › Agrupar por Tipo (como sempre), Quem faz, Cômodo (com os
-# cômodos) e Frequência, numa barra só, do mesmo tamanho; cada grupo é um cartão com o ícone, o nome e quantos, que fecha pelo
+# cômodos) e Repete (Frequência, até a 1.221.0), numa barra só, do mesmo tamanho; cada grupo é um cartão com o ícone, o nome e quantos, que fecha pelo
 # título; o título Agrupar por fecha o bloco (com o escolhido ao lado) e o aparelho lembra. A casa do HA simulado, inventada.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
@@ -38,7 +38,7 @@ async def main():
         check(await a.locator(".agrupar-seg").count() == 0 and (await a.locator(".agrupar-val").inner_text()).strip() == "· Tipo", "na primeira vez, fechado no celular")
         await a.locator(".agrupar-l").click(); await A.wait_for_timeout(300)
         ops = await a.evaluate(OPS)
-        check([x[0] for x in ops][:2] == ["Tipo", "Quem faz"] and ops[-1][0] == "Frequência" and ops[0][1] == "true", f"Tipo (de início), Quem faz… e Frequência ({ops})")
+        check([x[0] for x in ops][:2] == ["Tipo", "Quem faz"] and ops[-1][0] == "Repete" and ops[0][1] == "true", f"Tipo (de início), Quem faz… e Repete ({ops})")
         caixas = [await x.bounding_box() for x in await a.locator(".agrupar-seg button").all()]
         check(len({round(c["y"]) for c in caixas}) == 1 and max(c["width"] for c in caixas) - min(c["width"] for c in caixas) < 2, "numa linha, do mesmo tamanho")
         check(await a.locator("#cat-rotina").count() == 1 and await a.locator(".cat-grp").count() == 0, "Tipo: as seções de sempre")
@@ -49,11 +49,11 @@ async def main():
         check(len(gs) >= 2 and gs[-1][0] == "Sem quem faz" and all(int(g[1]) == g[2] for g in gs), f"Quem faz: um cartão por pessoa, quantos no título ({gs})")
         check(await a.locator("#cat-rotina").count() == 0, "sem as seções por tipo")
         await A.screenshot(path=f"{SP}/shots/cragr-quem.png")
-        # Frequência
-        await a.locator(".agrupar-seg button", has_text="Frequência").click(); await A.wait_for_timeout(400)
+        # Repete
+        await a.locator(".agrupar-seg button", has_text="Repete").click(); await A.wait_for_timeout(400)
         nomes = [g[0] for g in await a.evaluate(GRUPOS)]
         ordem = ["Todo dia", "Até uma semana", "Até um mês", "Mais de um mês", "Uma vez"]
-        check(nomes and all(n in ordem for n in nomes) and nomes == sorted(nomes, key=ordem.index) and "Todo dia" in nomes, f"Frequência: na ordem ({nomes})")
+        check(nomes and all(n in ordem for n in nomes) and nomes == sorted(nomes, key=ordem.index) and "Todo dia" in nomes, f"Repete: na ordem ({nomes})")
         check(sum(g[2] for g in await a.evaluate(GRUPOS)) == n_todos, "os mesmos cadastros, nos grupos")
         # 1.133.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): sem a Nova rotina no fim; o +
         # do meio, nesta tela, cria a rotina
@@ -72,7 +72,7 @@ async def main():
         await g0.locator(".sec-head").click(); await A.wait_for_timeout(250)
         # o bloco fecha pelo título, com o escolhido ao lado; o aparelho lembra
         await a.locator(".agrupar-l").click(); await A.wait_for_timeout(250)
-        check(await a.locator(".agrupar-seg").count() == 0 and (await a.locator(".agrupar-val").inner_text()).strip() == "· Frequência", "fechado, o escolhido ao lado")
+        check(await a.locator(".agrupar-seg").count() == 0 and (await a.locator(".agrupar-val").inner_text()).strip() == "· Repete", "fechado, o escolhido ao lado")
         await A.reload(); await A.wait_for_timeout(1500)
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Rotinas"); await A.wait_for_timeout(800)

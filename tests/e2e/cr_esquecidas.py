@@ -1,7 +1,7 @@
 # CronologIA 1.191.0 (o dono, olhando Mais › Rotinas: «Criar cards no final de Rotinas mais puladas, e outro card no final
 # das rotinas menos realizadas, exemplo, eu posso ter uma rotina a cada 30 dias, mas se estou pulando ela faz 4 meses, eu
 # não fiz nada nela. Pensa em algo»): os cartões Mais puladas e Esquecidas no fim de Mais › Rotinas, com o Fazer hoje e o
-# Mudar a frequência em cada linha, no celular (um embaixo do outro) e no computador (lado a lado, da mesma altura); o
+# Mudar a repetição em cada linha, no celular (um embaixo do outro) e no computador (lado a lado, da mesma altura); o
 # Abrir tudo também fecha os dois.
 # 1.191.1 (o dono, com o print do computador: «deixar uma linha para cada card e deixar em 2 colunas»): cada cartão na
 # largura toda, um embaixo do outro; no computador, as rotinas dele em duas colunas, com a linha fina em pé entre elas (até
@@ -104,8 +104,8 @@ async def main():
             # os botões de cada linha: do mesmo tamanho, na mesma altura
             par = esq.locator(".esq-linha", has_text="Limpar filtro").locator(".esq-acoes.two")
             bs = [await x.bounding_box() for x in await par.locator(".btn").all()]
-            check(len(bs) == 2 and abs(bs[0]["width"] - bs[1]["width"]) < 2 and abs(bs[0]["y"] - bs[1]["y"]) < 1 and all(abs(x["height"] - 50) < 1.5 for x in bs), f"{tag}: Fazer hoje e Mudar a frequência do mesmo tamanho, 50 px ({[round(x['width']) for x in bs]})")
-            # a de hoje (a louça, todo dia), só o Mudar a frequência: a largura toda da linha
+            check(len(bs) == 2 and abs(bs[0]["width"] - bs[1]["width"]) < 2 and abs(bs[0]["y"] - bs[1]["y"]) < 1 and all(abs(x["height"] - 50) < 1.5 for x in bs), f"{tag}: Fazer hoje e Mudar a repetição do mesmo tamanho, 50 px ({[round(x['width']) for x in bs]})")
+            # a de hoje (a louça, todo dia), só o Mudar a repetição: a largura toda da linha
             so = esq.locator(".esq-linha", has_text="Lavar a louça").locator(".esq-acoes")
             um, linha_b = await so.locator(".btn").bounding_box(), await so.bounding_box()
             check(await so.locator(".btn").count() == 1 and abs(um["width"] - linha_b["width"]) < 1, f"{tag}: um botão só, a largura toda ({round(um['width'])} de {round(linha_b['width'])})")
@@ -120,10 +120,10 @@ async def main():
             await dt.click(); await A.wait_for_timeout(300)
             check("fechada" not in (await esq.get_attribute("class")).split(), f"{tag}: o Abrir tudo abre")
             if w >= 1000:
-                # Mudar a frequência: o Editar da rotina
+                # Mudar a repetição: o Editar da rotina
                 await esq.locator(".esq-freq").first.click(); await A.wait_for_timeout(600)
                 f = await a.evaluate("(el) => el._form && [el._form.mode, el._form.title]")
-                check(await a.locator(".sheet").count() == 1 and f == ["edit", "Lavar a louça"], f"{tag}: Mudar a frequência abre o Editar da rotina ({f})")
+                check(await a.locator(".sheet").count() == 1 and f == ["edit", "Lavar a louça"], f"{tag}: Mudar a repetição abre o Editar da rotina ({f})")
                 await A.keyboard.press("Escape"); await A.wait_for_timeout(400)
                 if await a.locator(".sheet").count(): await A.keyboard.press("Escape"); await A.wait_for_timeout(400)
                 # Fazer hoje: a de amanhã vem para hoje (e a linha perde o botão)

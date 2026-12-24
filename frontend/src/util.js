@@ -226,16 +226,19 @@ export function greeting(name, now = new Date()) {
 
 // ---------- recurrence ----------
 
-// short: the one-line choice in the event form (Repetir: Não · Diário · Semanal · Mensal · Anual)
+// short: o Não do Repete do evento. 1.221.0 (a skill textos: um nome para cada coisa): os outros com as palavras da rotina, do
+// remédio e da conta (Todo dia, Toda semana…; antes, Diário, Semanal, Mensal e Anual)
 export const REPEATS = [
   { id: "", label: "Não repete", short: "Não" },
-  { id: "DAILY", label: "Todo dia", short: "Diário" },
-  { id: "WEEKLY", label: "Toda semana", short: "Semanal" },
-  { id: "MONTHLY", label: "Todo mês", short: "Mensal" },
-  { id: "YEARLY", label: "Todo ano", short: "Anual" },
+  { id: "DAILY", label: "Todo dia" },
+  { id: "WEEKLY", label: "Toda semana" },
+  { id: "MONTHLY", label: "Todo mês" },
+  { id: "YEARLY", label: "Todo ano" },
 ];
+/** O nome de uma delas no botão e ao lado do título fechado. */
+export const repeteNome = (id) => { const r = REPEATS.find((x) => x.id === id) || REPEATS[0]; return r.short || r.label; };
 
-/** 1.219.0 (o Outro do Repetir): a regra com o «a cada {n, unit}»; os dias da semana e o fim ficam quando a unidade é a mesma. */
+/** 1.219.0 (o Outro do Repete): a regra com o «a cada {n, unit}»; os dias da semana e o fim ficam quando a unidade é a mesma. */
 export function comCada(rrule, cada) {
   const nova = rruleDe(cada);
   const igual = freqOf(rrule) === freqOf(nova);
@@ -248,7 +251,7 @@ export function comCada(rrule, cada) {
 export const abriuNaVez = (rrule, date) => ({ diaMes: diaDoFim(rrule), abriuEm: date });
 export const diaDaSerie = (f) => (f.date === f.abriuEm && f.diaMes) || 0;
 
-/** O que acontece nos meses (ou anos) sem o dia escolhido, para dizer embaixo do Repetir; nos outros dias, "". */
+/** O que acontece nos meses (ou anos) sem o dia escolhido, para dizer embaixo do Repete; nos outros dias, "". */
 export function noMesCurto(freq, f) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || "") || !diaDoFim(noDiaCerto(`FREQ=${freq}`, f.date, diaDaSerie(f)))) return "";
   return freq === "YEARLY" ? "Nos anos sem 29 de fevereiro, no dia 28." : "Nos meses curtos, no último dia.";
@@ -279,7 +282,7 @@ export function rruleLabel(rrule) {
   return s;
 }
 
-// 1.103.0: Repetir › Semanal com os dias da semana (toda terça e quinta): BYDAY, na ordem de domingo a sábado
+// 1.103.0: Repete › Toda semana com os dias da semana (toda terça e quinta): BYDAY, na ordem de domingo a sábado
 export const BYDAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 /** The days of a weekly rule (0 = domingo); without BYDAY, the weekday of `date` (AAAA-MM-DD). */

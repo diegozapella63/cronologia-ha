@@ -1,4 +1,4 @@
-# CronologIA 1.16.0: Mais › Opções › Novo › Local e notas (off by default), Repetir in one line.
+# CronologIA 1.16.0: Mais › Opções › Adicionar › Local e observações (off by default), Repete in one line.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -47,38 +47,38 @@ async def main():
         # Novo › Evento, off by default
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(400)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
-        check("Local" not in labels and "Notas" not in labels, f"off by default: no Local or Notas ({labels})")
+        check("Local" not in labels and "Observações" not in labels, f"off by default: no Local or Observações ({labels})")
         seg = sheet.locator(".seg.rep-seg button")
         texts = [t.strip() for t in await seg.all_inner_texts()]
-        check(texts == ["Não", "Diário", "Semanal", "Mensal", "Anual", "Outro"], f"Repetir: the short choices and Outro ({texts})")
+        check(texts == ["Não", "Todo dia", "Toda semana", "Todo mês", "Todo ano", "Outro"], f"Repete: the choices with the words of the routine, and Outro ({texts})")
         # 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"); 1.219.0, com o Outro: 3 em cima, 3 embaixo, da
         # altura das outras escolhas
         bx = [await seg.nth(k).bounding_box() for k in range(6)]
         tops = [round(x["y"]) for x in bx]
-        check(len(set(tops[:3])) == 1 and len(set(tops[3:])) == 1 and tops[3] > tops[0], f"Repetir in two lines at 360 px: 3 + 3 ({tops})")
+        check(len(set(tops[:3])) == 1 and len(set(tops[3:])) == 1 and tops[3] > tops[0], f"Repete in two lines at 360 px: 3 + 3 ({tops})")
         check(all(round(x["height"]) >= 50 for x in bx) and max(x["width"] for x in bx) - min(x["width"] for x in bx) < 1
               and abs((bx[5]["x"] + bx[5]["width"]) - (bx[2]["x"] + bx[2]["width"])) < 1, f"50 px tall, all the same width ({[(round(x['width']), round(x['height'])) for x in bx]})")
         fits = await A.evaluate("() => [...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.rep-seg button')].every((b) => b.scrollWidth <= b.clientWidth + 1)")
         check(fits, "every choice fits its button")
         check(await sheet.locator(".seg.rep-seg button.on").inner_text() == "Não", "Não chosen by default")
         await sheet.locator(".ev-title-input").fill("Aula de violão")
-        await seg.filter(has_text="Semanal").click(); await A.wait_for_timeout(200)
-        check(await sheet.locator(".seg.rep-seg button[aria-checked='true']").inner_text() == "Semanal", "Semanal chosen")
+        await seg.filter(has_text="Toda semana").click(); await A.wait_for_timeout(200)
+        check(await sheet.locator(".seg.rep-seg button[aria-checked='true']").inner_text() == "Toda semana", "Toda semana chosen")
         await A.screenshot(path=f"{SP}/shots/crd-form.png")
         await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: "Aula de violão" in fake_log() and "FREQ=WEEKLY" in fake_log().split("Aula de violão")[0].split("event created")[-1] + fake_log().split("Aula de violão")[1].split("\n")[0], "the event is created repeating weekly")
 
-        # Mais › Opções › Novo › Local e notas
+        # Mais › Opções › Adicionar › Local e observações
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Opções"); await A.wait_for_timeout(400)
-        sw = a.locator("input[aria-label='Local e notas']")
-        check(await sw.count() == 1 and not await sw.is_checked(), "Opções › Novo: Local e notas, off")
+        sw = a.locator("input[aria-label='Local e observações']")
+        check(await sw.count() == 1 and not await sw.is_checked(), "Opções › Adicionar: Local e observações, off")
         await A.screenshot(path=f"{SP}/shots/crd-opcoes.png")
         await sw.check(); await A.wait_for_timeout(500)
         check(stored()["app"].get("event_details") is True, "on is saved")
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(400)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
-        check("Local" in labels and "Notas" in labels, "on: Local and Notas in the form")
+        check("Local" in labels and "Observações" in labels, "on: Local and Observações in the form")
         await sheet.locator(".ev-title-input").fill("Reunião do condomínio")
         await sheet.locator("textarea[placeholder='Endereço, sala ou link']").fill("Salão de festas")
         await sheet.locator(".btn.primary", has_text="Adicionar").click()
@@ -87,7 +87,7 @@ async def main():
         # off again: an event with a place still shows its fields when edited
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Opções"); await A.wait_for_timeout(300)
-        await a.locator("input[aria-label='Local e notas']").uncheck(); await A.wait_for_timeout(500)
+        await a.locator("input[aria-label='Local e observações']").uncheck(); await A.wait_for_timeout(500)
         check("event_details" not in stored()["app"], "off is saved (unset)")
         await a.locator(".tab", has_text="Agora").click(); await A.wait_for_timeout(600)
         await a.locator(".ev-row", has_text="Reunião do condomínio").first.click(); await A.wait_for_timeout(400)
@@ -98,7 +98,7 @@ async def main():
         await a.locator(".ev-row", has_text="Aula de violão").first.click(); await A.wait_for_timeout(400)
         await sheet.locator(".btn", has_text="Editar").click(); await A.wait_for_timeout(400)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
-        check("Local" not in labels and await sheet.locator(".seg.rep-seg button.on").inner_text() == "Semanal", "off: an event without them stays short; its repetition shows")
+        check("Local" not in labels and await sheet.locator(".seg.rep-seg button.on").inner_text() == "Toda semana", "off: an event without them stays short; its repetition shows")
         check(not errs, f"no page errors {errs}")
         await b.close()
 try:

@@ -110,8 +110,8 @@ export const FAMILIA =
 
 export function chatInstructions({ messages, context: c, arquivos = 0 }, now = new Date()) {
   const parts = [
-    // 1.102.0: de quem é cada compromisso (a pessoa do calendário), o local e as notas
-    section("Agenda (o próximo mês):", c.agenda, (e) => `${e.data}${e.inicio ? ` ${e.inicio}${e.fim ? `–${e.fim}` : ""}` : " (dia todo)"}: ${e.titulo}${e.calendario ? ` [${e.calendario}]` : ""}${e.de ? `, de ${e.de}` : ", da casa"}${e.local ? `, em ${e.local}` : ""}${e.notas ? ` (notas: ${e.notas})` : ""}`, c.agenda_total),
+    // 1.102.0: de quem é cada compromisso (a pessoa do calendário), o local e as observações
+    section("Agenda (o próximo mês):", c.agenda, (e) => `${e.data}${e.inicio ? ` ${e.inicio}${e.fim ? `–${e.fim}` : ""}` : " (dia todo)"}: ${e.titulo}${e.calendario ? ` [${e.calendario}]` : ""}${e.de ? `, de ${e.de}` : ", da casa"}${e.local ? `, em ${e.local}` : ""}${e.notas ? ` (observações: ${e.notas})` : ""}`, c.agenda_total),
     section("Rotinas da casa de hoje:", c.rotinas, (x) => `${x.nome}${x.hora ? ` às ${x.hora}` : x.periodo ? ` (${x.periodo})` : ""}${x.quem ? `, ${x.quem}` : ""}${x.pontos ? `, ${x.pontos} pontos` : ""}: ${x.feito ? (x.pulada ? "pulada" : "feita") : x.atrasada ? "atrasada" : "a fazer"}`),
     section("Remédios de hoje:", c.remedios, (x) => `${x.nome}${x.dose ? ` (${x.dose})` : ""}${x.hora ? ` às ${x.hora}` : ""}${x.quem ? `, ${x.quem}` : ""}: ${x.estado || "a tomar"}`),
     section("Contas a pagar:", c.contas, (x) => `${x.nome}${x.valor != null ? `, ${money(x.valor)}` : ""}${x.vence ? `, vence ${x.vence}` : ""}${x.atrasada ? " (atrasada)" : ""}`),

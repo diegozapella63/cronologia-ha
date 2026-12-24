@@ -58,19 +58,19 @@ async function abrir() {
 }
 
 describe("1.201.0: o ícone em todo botão e escolha", () => {
-  it("o evento: o Repetir (o Não com o x, os outros com o repeat), também o dia todo", async () => {
+  it("o evento: o Repete (o Não com o x, os outros com o repeat), também o dia todo", async () => {
     const app = await abrir();
     app._openForm({ date: new Date(2026, 11, 20) });
     await espera(0);
     assert.deepEqual(semIcone(app._renderFormSheet()), []);
-    const rep = render(app._renderFormSheet()).html.match(/<div class="seg rep-seg"[\s\S]*?<\/div>/)[0];
-    assert.equal((rep.match(/role="radio"[^>]*>\s*<svg/g) || []).length, 6, "as seis do Repetir com o ícone (1.219.0: com o Outro)");
-    assert.match(rep, /<span>Não<\/span>/);
+    const rep = render(app._renderFormSheet()).html.match(/<div class="seg seg-grid rep-seg"[\s\S]*?<\/div>/)[0];
+    assert.equal((rep.match(/role="radio"[^>]*>\s*<svg/g) || []).length, 6, "as seis do Repete com o ícone (1.219.0: com o Outro)");
+    assert.deepEqual([...rep.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Não", "Todo dia", "Toda semana", "Todo mês", "Todo ano", "Outro"], "1.221.0: as palavras da rotina, do remédio e da conta");
     app._setForm({ allDay: true });
     assert.deepEqual(semIcone(app._renderFormSheet()), []);
   });
 
-  it("os cadastros: Frequência, Por quanto tempo e Até quando, os Horários, o A cada, o Mostrar antes", async () => {
+  it("os cadastros: Repete, Por quanto tempo e Até quando, os Horários, o A cada, o Mostrar antes", async () => {
     const app = await abrir();
     for (const kind of ["rotina", "remedio", "manutencao", "conta"]) {
       app._openKindForm({ kind });
@@ -100,11 +100,11 @@ describe("1.201.0: o ícone em todo botão e escolha", () => {
     assert.match(render(app._renderKindForm()).html, /<div class="seg seg-grid" role="radiogroup" aria-label="Repete" data-n="7" style="grid-template-columns:repeat\(4,1fr\)">/);
     app._openKindForm({ kind: "remedio" });
     await espera(0);
-    assert.match(render(app._renderKindForm()).html, /<div class="seg seg-grid" role="radiogroup" aria-label="Frequência" data-n="5" style="grid-template-columns:repeat\(3,1fr\)">/);
+    assert.match(render(app._renderKindForm()).html, /<div class="seg seg-grid" role="radiogroup" aria-label="Repete" data-n="5" style="grid-template-columns:repeat\(3,1fr\)">/);
     assert.match(ler("frontend/src/styles.js"), /@media \(max-width: 560px\) \{\s*\.seg\.seg-grid\[data-n="7"\] \{\s*grid-template-columns: repeat\(3, 1fr\) !important;\s*\}\s*\.seg\.seg-grid\[data-n="7"\] > button:last-child \{\s*grid-column: 1 \/ -1 !important;/);
   });
 
-  it("cada frequência e cada duração com um ícone que existe; o Só uma vez com o x, como o Não do Repetir", () => {
+  it("cada frequência e cada duração com um ícone que existe; o Só uma vez com o x, como o Não do Repete", () => {
     for (const k of ["diario", "alternado", "semana", "intervalo", "mensal", "depois", "uma"]) assert.ok(ICONS[FREQ_IC[k]], `frequência ${k}`);
     for (const k of ["sempre", "dias", "ate"]) assert.ok(ICONS[DUR_IC[k]], `duração ${k}`);
     assert.deepEqual([FREQ_IC.uma, FREQ_IC.diario, DUR_IC.dias, DUR_IC.ate], ["x", "repeat", "hourglass", "calendar"]);

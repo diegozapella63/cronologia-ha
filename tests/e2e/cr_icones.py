@@ -41,7 +41,7 @@ BOTOES = """(el, sel) => {
 }"""
 
 # os campos de cada janela que ganharam o ícone, nas capturas
-CAMPOS = {"Rotina": ["Repete", "Até quando"], "Remédio": ["Horários", "Frequência", "Por quanto tempo"], "Manutenção": ["A cada", "Mostrar na tela inicial"], "Conta": ["Repete"]}
+CAMPOS = {"Rotina": ["Repete", "Até quando"], "Remédio": ["Horários", "Repete", "Por quanto tempo"], "Manutenção": ["A cada", "Mostrar na tela inicial"], "Conta": ["Repete"]}
 
 async def main():
     async with async_playwright() as p:
@@ -75,8 +75,8 @@ async def main():
 
             await adicionar()
             rep = a.locator(".sheet .seg.rep-seg button")
-            check([t.strip() for t in await rep.all_inner_texts()] == ["Não", "Diário", "Semanal", "Mensal", "Anual", "Outro"], f"{largura} px › Evento: o Repetir com os mesmos nomes, e o Outro")
-            check(await a.locator(".sheet .seg.rep-seg button > svg").count() == 6, f"{largura} px › Evento: o Repetir com os seis ícones")
+            check([t.strip() for t in await rep.all_inner_texts()] == ["Não", "Todo dia", "Toda semana", "Todo mês", "Todo ano", "Outro"], f"{largura} px › Evento: o Repete com os nomes da rotina, e o Outro")
+            check(await a.locator(".sheet .seg.rep-seg button > svg").count() == 6, f"{largura} px › Evento: o Repete com os seis ícones")
             await confere("Evento")
             await a.locator(".sheet .field", has=A.locator(".seg.rep-seg")).first.screenshot(path=f"{SP}/shots/cri-{largura}-evento.png")
             await fechar()

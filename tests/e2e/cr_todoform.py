@@ -1,4 +1,4 @@
-# CronologIA 1.16.0: Novo › Tarefa follows Controlar prazos of the ResolvIA; Notas only with Local e notas.
+# CronologIA 1.16.0: Novo › Tarefa follows Controlar prazos of the ResolvIA; Observações only with Local e observações.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
 RESOLVIA = _os.environ.get("E2E_RESOLVIA", "")
@@ -58,14 +58,14 @@ async def main():
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
         txt = await sheet.inner_text()
         check("Prazo" not in labels and "Sem prazo" not in txt and "Os prazos estão desligados no ResolvIA" in txt, f"prazos off in the ResolvIA: no deadline here ({labels})")
-        check("Notas" not in labels, "Notas hidden (Local e notas off)")
+        check("Observações" not in labels, "Observações hidden (Local e observações off)")
         await A.screenshot(path=f"{SP}/shots/crf-off.png")
         await sheet.locator(".ev-title-input").fill("Consertar o portão")
         await sheet.locator(".btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: any(i["summary"] == "Consertar o portão" and not i.get("due") for i in items("todo.casa")), "the task goes in without a date")
         await A.close()
 
-        # Controlar prazos on (and Local e notas on): the deadline and the notes come back
+        # Controlar prazos on (and Local e observações on): the deadline and the notes come back
         resolvia_file(True); start()
         A = await ctx.new_page(); A.on("pageerror", lambda e: errs.append(str(e)))
         await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(1500)
@@ -73,10 +73,10 @@ async def main():
         await A.evaluate("() => document.querySelector('cronologia-app').api.setAppPrefs({ event_details: true })"); await A.wait_for_timeout(500)
         await open_task_form(A, a)
         labels = [t.strip() for t in await sheet.locator(".flabel").all_inner_texts()]
-        check("Prazo" in labels and "Notas" in labels, f"prazos on: deadline and notes ({labels})")
-        # 1.74.0: textareas.js (the same file in every app), inside the Shadow DOM: made bigger, Notas keeps the size
+        check("Prazo" in labels and "Observações" in labels, f"prazos on: deadline and notes ({labels})")
+        # 1.74.0: textareas.js (the same file in every app), inside the Shadow DOM: made bigger, Observações keeps the size
         notes = sheet.locator("textarea:not(.ev-title-input)").last
-        check(await notes.evaluate("(e) => getComputedStyle(e).resize") == "vertical", "Notas: can be made bigger")
+        check(await notes.evaluate("(e) => getComputedStyle(e).resize") == "vertical", "Observações: can be made bigger")
         await notes.evaluate("(e) => { e.style.height = '210px'; }"); await A.wait_for_timeout(700)
         await a.locator('.sheet button[aria-label="Fechar"]').first.click(); await A.wait_for_timeout(400)
         await open_task_form(A, a)

@@ -57,6 +57,7 @@ describe("lib/medinfo", () => {
       observacoes: "Após o café",
     });
     const txt = medInfoInstructions(c);
+    assert.match(txt, /\nRepete: Todo dia\.\n/, "1.221.0: o nome do campo da janela, também para a IA");
     assert.match(txt, /Vitamina D 2000 UI/);
     assert.match(txt, /mulher adulta/);
     assert.match(txt, /1 gota/);

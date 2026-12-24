@@ -90,7 +90,7 @@ export function sugestoesDe(tipo, item, ctx = {}, f = null, hoje = ymd(new Date(
     if (ch.dose) sug("Dose", ch.dose, { dose: ch.dose });
     if (add && ch.times && ch.times.length) sug("Horários", ch.times.join(", "), { times: ch.times });
     if (ch.days) sug("Por quanto tempo", `${ch.days} dias`, { dur: "dias", days: ch.days });
-    if (ch.date) sug("Começa em", dataBR(ch.date), { date: ch.date });
+    if (ch.date) sug("Começa", dataBR(ch.date), { date: ch.date });
   }
   const nome = (f && f.title) || ctx.titulo || ch.title || "";
   const lembrete = (label, data, summary) => {

@@ -108,7 +108,7 @@ async def main():
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(300)
         models = [m.strip() for m in await a.locator(".sheet .model").all_inner_texts()]
         check(models == ["Evento", "Tarefa", "Remédio", "Conta", "Rotina", "Manutenção"], f"Tarefa in the models ({models})")
-        # the notes need Mais › Opções › Novo › Local e notas (off by default since 1.16.0)
+        # the notes need Mais › Opções › Adicionar › Local e observações (off by default since 1.16.0)
         await A.evaluate("() => document.querySelector('cronologia-app').api.setAppPrefs({ event_details: true })"); await A.wait_for_timeout(400)
         await a.locator(".sheet .model", has_text="Tarefa").click(); await A.wait_for_timeout(300)
         await a.locator(".sheet .ev-title-input").fill("Comprar ração")

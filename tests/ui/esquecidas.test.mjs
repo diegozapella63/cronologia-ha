@@ -31,8 +31,8 @@ describe("1.191.0: Mais puladas e Esquecidas, no fim de Mais › Rotinas", () =>
   it("os dois cartões depois das seções, cada linha com o que diz e as ações", () => {
     const t = text(app()._renderCatalog());
     assert.ok(t.indexOf("Mais puladas") > t.indexOf("Contas a pagar"), "no fim");
-    assert.match(t, /Mais puladas 2 Regar plantas pulada 9 de 10 vezes \(90%\) em 90 dias · feita há 10 dias Fazer hoje Mudar a frequência Varrer pulada 4 de 5 vezes \(80%\) em 90 dias · feita há 3 dias Mudar a frequência Esquecidas 2/);
-    assert.match(t, /Esquecidas 2 Limpar filtro A cada 30 dias · feita há 4 meses 1\/3 Fazer hoje Mudar a frequência Podar A cada 30 dias · nunca feita 0\/3$/, "a do calendário que só lê, sem ações");
+    assert.match(t, /Mais puladas 2 Regar plantas pulada 9 de 10 vezes \(90%\) em 90 dias · feita há 10 dias Fazer hoje Mudar a repetição Varrer pulada 4 de 5 vezes \(80%\) em 90 dias · feita há 3 dias Mudar a repetição Esquecidas 2/);
+    assert.match(t, /Esquecidas 2 Limpar filtro A cada 30 dias · feita há 4 meses 1\/3 Fazer hoje Mudar a repetição Podar A cada 30 dias · nunca feita 0\/3$/, "a do calendário que só lê, sem ações");
     assert.doesNotMatch(t, /Sumida/, "a que não está em Mais › Rotinas fica de fora");
     const h = render(app()._renderEsquecidas()).html;
     assert.match(h, /<span class="late">feita há 4 meses<\/span>/, "o atraso em vermelho");
@@ -41,10 +41,10 @@ describe("1.191.0: Mais puladas e Esquecidas, no fim de Mais › Rotinas", () =>
     assert.match(h, /id="cat-esquecidas"/);
     assert.match(h, /class="esq-grade"/, "1.191.1: as duas, uma embaixo da outra (no computador também)");
     assert.match(h, /class="esq-acoes two"/);
-    assert.match(h, /class="esq-acoes "/, "a de hoje, só o Mudar a frequência");
+    assert.match(h, /class="esq-acoes "/, "a de hoje, só o Mudar a repetição");
   });
 
-  it("Fazer hoje (só esta vez, na que a agenda repete), Mudar a frequência (o Editar) e o toque na linha (a ficha)", async () => {
+  it("Fazer hoje (só esta vez, na que a agenda repete), Mudar a repetição (o Editar) e o toque na linha (a ficha)", async () => {
     const api = fakeApi({ toTomorrow: { moved: true, next: "2026-11-18" } });
     const a = app({ api });
     const v = a._renderEsquecidas();
@@ -55,7 +55,7 @@ describe("1.191.0: Mais puladas e Esquecidas, no fim de Mais › Rotinas", () =>
     await tick();
     assert.deepEqual(api.calls.at(-1), ["toTomorrow", "calendar.casa", "u-Limpar filtro", true]);
     assert.match(a.toasts.at(-1), /Limpar filtro: fica para hoje/);
-    botoes(v, "Mudar a frequência")[2].on.click();
+    botoes(v, "Mudar a repetição")[2].on.click();
     const [tipo, o] = a.opened.at(-1);
     assert.equal(tipo, "evento");
     assert.equal(o.ev.uid, "u-Limpar filtro");

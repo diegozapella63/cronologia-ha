@@ -193,8 +193,35 @@ describe("1.221.0: os consertos das telas", () => {
     assert.match(CAL, /\.qwho \{ flex: none; display: flex; gap: 6px;/);
     assert.match(CAL, /\.qw-btn \{ width: 38px; height: 38px;/);
     // o Abrir tudo da janela, só com o ícone (22 px) numa tela estreita: 14 à esquerda e 8 à direita, antes do X (10 px)
-    assert.match(EST, /\.sheet-head > \.dobrar-tudo\.dt-cab::before, \.ev-head > \.dobrar-tudo\.dt-cab::before \{ content: ""; position: absolute; inset: -2px -8px -2px -14px; \}/);
+    assert.match(EST, /\.sheet-head > \.dobrar-tudo\.dt-cab, \.ev-head > \.dobrar-tudo\.dt-cab \{ position: relative; min-height: 44px; margin-block: -2px; padding-right: 10px; margin-right: -8px; \}/);
+    assert.match(EST, /\.sheet-head > \.dobrar-tudo\.dt-cab::before, \.ev-head > \.dobrar-tudo\.dt-cab::before \{ content: ""; position: absolute; inset: 0 0 0 -14px; \}/);
     assert.match(EST, /\.sheet-head \{ display: flex;[^}]*gap: 10px;/);
+  });
+
+  it("CR-T24: um nome para cada coisa, em toda janela: Rotina, Começa, Repete (Todo dia, Toda semana…) e Observações", async () => {
+    const app = await novoApp();
+    for (let i = 0; i < 200 && !(app._home && app._todoLists().length); i++) await new Promise((r) => setTimeout(r, 10)); // o índice e as listas do ResolvIA
+    app._app = ((antes) => (k, d) => (k === "event_details" ? true : antes.call(app, k, d)))(app._app); // Local e observações ligado
+    const texto = (v) => render(v).html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const campos = (v) => [...render(v).html.matchAll(/class="flabel"[^>]*>(?:\s|<svg[\s\S]*?<\/svg>)*([^<]+)/g)].map((m) => m[1].replace(/\s*·.*$/, "").trim());
+    const abre = async (kind) => { kind === "tarefa" ? (app._openTodoForm({}), app._setForm({ list: app._todoLists().find((l) => l.features & 64).id })) : kind ? app._openKindForm({ kind }) : app._openForm({}); await new Promise((r) => setTimeout(r, 0)); return app._renderFormSheet(); };
+    const janelas = {};
+    for (const kind of ["", "tarefa", "remedio", "conta", "rotina", "manutencao"]) janelas[kind || "evento"] = await abre(kind);
+    const nomes = Object.fromEntries(Object.entries(janelas).map(([k, v]) => [k, campos(v)]));
+    for (const [k, c] of Object.entries(nomes)) {
+      assert.doesNotMatch(texto(janelas[k]), /Repetir|Frequência|Diário|Semanal|Mensal|Anual|Notas|Quando/, k);
+      if (k !== "conta") assert.ok(c.includes("Observações"), `${k}: Observações (${c})`);
+    }
+    for (const k of ["evento", "remedio", "rotina"]) assert.ok(c2(nomes[k]), `${k}: Começa e Repete (${nomes[k]})`);
+    function c2(c) { return c.includes("Começa") && c.includes("Repete"); }
+    assert.ok(nomes.conta.includes("Repete"));
+    assert.deepEqual([nomes.rotina[1], nomes.tarefa[1], nomes.remedio[1], nomes.conta[1]], ["Rotina", "Tarefa", "Remédio", "Conta"], "o nome do que se cria é o do tipo");
+    for (const p of ["Todo dia", "Todo mês"]) assert.ok(texto(janelas.evento).includes(p) && texto(janelas.rotina).includes(p), p);
+    // o mesmo nos arquivos: nenhum outro nome volta por outra tela, nem no que a IA lê
+    for (const f of ["cronologia-app.js", "models.js", "tasks.js", "anexos-ui.js"])
+      assert.doesNotMatch(css(f).replace(/\/\*.*?\*\//g, ""), /flabel">(Repetir|Frequência|Notas|Quando|Data)\b|aria-label="(Repetir|Frequência|Notas)"|>Local e notas</, f);
+    const lib = (f) => readFileSync(new URL(`../../cronologia/rootfs/app/lib/${f}`, import.meta.url), "utf8");
+    for (const f of ["chat.js", "ferramentas.js", "medinfo.js", "data.js"]) assert.doesNotMatch(lib(f), /Local e notas|[(· ]notas: \$|`Frequência:|"Notas"/, f);
   });
 
   it("o X de toda busca diz «Limpar a busca», e o título que abre uma lista (Tomados, Pausadas, Ver mais) fica fora do Tab", () => {

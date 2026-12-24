@@ -16,7 +16,7 @@ const PORQUE = {
   sem_calendario: () => "Este calendário não existe mais. Crie um com esse nome no Home Assistant e tente de novo.",
   sem_resposta: () => "O calendário não respondeu. Tente de novo daqui a pouco.",
   so_leitura: () => "O calendário só deixa ler. Libere a edição no Home Assistant e tente de novo.",
-  recusou: (x) => `O calendário não aceitou ${quais(x)}. Crie de novo pelo Novo.`,
+  recusou: (x) => `O calendário não aceitou ${quais(x)}. Crie de novo no Adicionar.`,
   ficou: (x) => `${x.eventos === 1 ? "Continua" : "Continuam"} no calendário: ${quais(x)}. Toque em Apagar tudo de novo.`,
 };
 const WHY = { "antes-de-importar": "antes de importar", "antes-de-restaurar": "antes de restaurar", "antes-de-zerar": "antes de começar do zero" };
@@ -82,7 +82,7 @@ export const DataMixin = (Base) =>
       this._haptic("success");
       const faltou = n.faltou || n.ficou || [];
       if (faltou.length) return this._openSheet("faltou", { titulo, texto: n.events ? `${conta(n.events)}. O resto, não:` : "", itens: faltou.map((x) => ({ nome: x.nome, eventos: x.eventos, porque: (PORQUE[x.motivo] || PORQUE.sem_resposta)(x) })) });
-      if (arquivo && n.traz_eventos === false) return this._openSheet("faltou", { titulo: pronto, texto: "Este backup é antigo e não traz os remédios, rotinas, contas e manutenções. Os que estão nos calendários continuam lá. Se faltar algum, crie de novo pelo Novo." });
+      if (arquivo && n.traz_eventos === false) return this._openSheet("faltou", { titulo: pronto, texto: "Este backup é antigo e não traz os remédios, rotinas, contas e manutenções. Os que estão nos calendários continuam lá. Se faltar algum, crie de novo no Adicionar." });
       await this._closeSheet();
       this._showToast(`${pronto}${n.events && !n.ficou ? `. ${conta(n.events)}` : ""}`);
     }

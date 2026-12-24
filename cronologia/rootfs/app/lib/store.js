@@ -70,7 +70,7 @@ function cleanApp(raw) {
   if ("default_calendar" in raw) out.default_calendar = CAL_RE.test(raw.default_calendar || "") ? raw.default_calendar : null;
   if ("hide_past" in raw) out.hide_past = raw.hide_past ? true : null;
   if ("gerencia_hidden" in raw) out.gerencia_hidden = raw.gerencia_hidden ? true : null;
-  // Mais › Configurações › Opções › Eventos › Local e notas: the two fields in the event form (off by default)
+  // Mais › Configurações › Opções › Adicionar › Local e observações: the two fields in the event form (off by default)
   if ("event_details" in raw) out.event_details = raw.event_details ? true : null;
   // Mais › Configurações › Integrações: each integration is off until turned on (true = on)
   if ("resolvia_on" in raw) out.resolvia_on = raw.resolvia_on ? true : null;
