@@ -87,6 +87,52 @@ describe("1.222.0: o Restaurar e a cópia de antes", () => {
   });
 });
 
+describe("1.222.0: o que mudou no Google depois do backup, com outro uid", () => {
+  let stack;
+  after(async () => {
+    if (stack) await stack.stop();
+  });
+  it("é o mesmo evento: o de antes não volta em dobro, também de outro calendário, e o Paguei e o boleto do backup vão para ele", async () => {
+    stack = await startStack({ fakeEnv: { FAKE_NO_UPDATE: CASA } });
+    const c = await stack.client();
+    const h = await stack.home(c);
+    const REMEDIOS = "calendar.remedios";
+    const conta = (summary, n) => ({ summary, start: day(n), end: day(n + 1), description: "#conta\nValor: 90,00" });
+    const cria = (event) => c.call("calendar/event/create", { entity_id: CASA, event });
+    await cria(conta("Água", 1));
+    await cria(conta("Internet", 2));
+    await cria({ summary: "Varrer a varanda", start: day(1), end: day(2), rrule: "FREQ=DAILY", description: "#rotina\nQuem faz: Beto\nPontos: 5" });
+    await h.wait((x) => x.bills.some((b) => b.summary === "Internet"), "as contas");
+    const agua = h.latest.bills.find((b) => b.summary === "Água");
+    await c.call("cronologia/check/set", { key: agua.key, done: true, kind: "conta" });
+    const r = await fetch(`${stack.url}/api/anexos?${new URLSearchParams({ chave: `${CASA}|${agua.uid}`, tipo: "conta", titulo: "Água" })}`, { method: "POST", body: PDF, headers: { "x-file-name": "agua.pdf" } });
+    assert.equal(r.status, 200);
+    const { name } = await c.call("cronologia/backups/create");
+    const muda = async (nome, mais, para) => {
+      const { uid, start, end, rrule, description } = (await stack.events(CASA, 0, 5)).find((e) => e.summary === nome);
+      await c.call("calendar/event/update", { entity_id: CASA, uid, event: { summary: nome, start, end, rrule, description, ...mais }, ...(para ? { para } : {}) });
+    };
+    await muda("Água", { summary: "Água e esgoto", start: day(3), end: day(4) });
+    await muda("Varrer a varanda", { summary: "Varrer a varanda e a área" });
+    await muda("Internet", {}, REMEDIOS);
+    const nomes = async (id) => [...new Map((await stack.events(id, 0, 6)).filter((e) => /Água|Internet|Varrer/.test(e.summary)).map((e) => [e.uid, e.summary])).values()].sort();
+    const agora = [["Varrer a varanda e a área", "Água e esgoto"], ["Internet"]];
+    assert.deepEqual([await nomes(CASA), await nomes(REMEDIOS)], agora);
+    for (const vez of ["o Restaurar", "de novo"]) {
+      const v = await c.call("cronologia/backups/restore", { name });
+      assert.deepEqual([await nomes(CASA), await nomes(REMEDIOS), v.events, v.faltou, v.parecidos], [...agora, 0, [], []], vez);
+    }
+    await h.wait((x) => x.bills.some((b) => b.summary === "Água e esgoto" && b.paid), "paga, como no backup");
+    const nova = h.latest.bills.find((b) => b.summary === "Água e esgoto");
+    const { anexos } = await (await fetch(`${stack.url}/api/anexos?${new URLSearchParams({ chave: `${CASA}|${nova.uid}` })}`)).json();
+    assert.deepEqual(anexos.map((a) => a.nome), ["agua.pdf"]);
+    // o que a pessoa apagou depois disso volta
+    await c.call("calendar/event/delete", { entity_id: CASA, uid: nova.uid });
+    assert.equal((await c.call("cronologia/backups/restore", { name })).events, 1);
+    assert.deepEqual(await nomes(CASA), ["Varrer a varanda e a área", "Água"]);
+  });
+});
+
 describe("1.222.0: as manutenções de longe que o calendário não mostrou", () => {
   let stack;
   let c;

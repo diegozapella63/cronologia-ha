@@ -23,7 +23,7 @@ import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
 import { normalizeApiEvent, toICS, cleanEvent } from "./lib/events.js";
-import { seriesDe, doApp, donoDe, msDe } from "./lib/series.js";
+import { seriesDe, doApp, donoDe, msDe, vezesDe } from "./lib/series.js";
 import { eventosDoArquivo, voltarEventos, SEM_RESPOSTA } from "./lib/voltar.js";
 import { parseKind, medsList, novosDaqui, foldText, KINDS, cleanAway } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
@@ -408,6 +408,11 @@ const casa = () => ({
   pode: (id) => home.features(id),
   ler: (id, desde) => lerCalendario(id, desde),
   mandar: (msg) => ha.send(msg),
+  agora: (id, uid) => {
+    const foi = home.trocas.atual(id, uid);
+    const vezes = vezesDe(home.eventosDe(foi.cal), foi.uid);
+    return (foi.cal !== id || foi.uid !== uid) && vezes.size ? { cal: foi.cal, uid: foi.uid, vezes } : null;
+  },
   ate: ymdDe(daquiA(399)),
   log,
 });

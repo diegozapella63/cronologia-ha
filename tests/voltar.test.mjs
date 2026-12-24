@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createCalendars } from "../frontend/preview/fake-calendars.js";
-import { seriesDe, doApp, dadosSeguem } from "../cronologia/rootfs/app/lib/series.js";
+import { seriesDe, doApp, dadosSeguem, diaDe } from "../cronologia/rootfs/app/lib/series.js";
 import { eventosDoArquivo, criarSeries, voltarEventos, MAX_EVENTOS } from "../cronologia/rootfs/app/lib/voltar.js";
 import { occurrenceKey, ymdOf, isoWithOffset } from "../cronologia/rootfs/app/lib/kinds.js";
 
@@ -58,6 +58,24 @@ describe("os eventos do app voltam aos calendários", () => {
     const outra = await voltarEventos(cals, casa);
     assert.deepEqual([outra.voltaram, outra.haviam, outra.calendarios], [0, n, []]);
     assert.equal(outra.trocas.size, n, "já estão lá, com outro uid: as chaves do backup seguem para eles");
+  });
+  it("1.222.0: o que mudou pelo app depois do backup (outro uid, outro dia, outro calendário) é o mesmo: não volta, e as marcações seguem", async () => {
+    const casa = casaDe();
+    const cals = await backup(casa);
+    const n = cals.reduce((s, c) => s + c.events.length, 0);
+    const { events } = cals.find((c) => c.entity_id === "calendar.casa");
+    const [solto, serie] = [events.find((e) => !e.rrule), events.find((e) => e.rrule)];
+    for (const e of [solto, serie]) casa.modelo.remove("calendar.casa", { uid: e.uid });
+    const hoje = {
+      [solto.uid]: { cal: "calendar.pessoal", uid: "novo", vezes: new Map([[dia(9), dia(9)]]) },
+      [serie.uid]: { cal: "calendar.casa", uid: "nova", vezes: new Map([[dia(1), "r1"]]) },
+    };
+    casa.agora = (cal, uid) => (cal === "calendar.casa" && hoje[uid]) || null;
+    const v = await voltarEventos(cals, casa);
+    assert.deepEqual([v.voltaram, v.haviam, v.parecidos], [0, n, []]);
+    const [a, b] = [solto, serie].map((e) => v.trocas.get(`calendar.casa|${e.uid}`));
+    assert.deepEqual([a.para, a.vezes.get(diaDe(solto.start))], ["calendar.pessoal|novo", `calendar.pessoal|novo|${dia(9)}`]);
+    assert.deepEqual([b.para, [...b.vezes]], ["calendar.casa|nova", [[dia(1), "calendar.casa|nova|r1"]]]);
   });
   it("só o que falta: o que está no calendário não muda, nem o que a pessoa criou depois", async () => {
     const casa = casaDe();

@@ -2,7 +2,7 @@
 // levam as séries dos remédios, das rotinas, das contas e das manutenções (lib/series.js); o Restaurar e o Importar criam só as
 // que faltam, e as marcações, os pontos e os anexos seguem com elas (o Home Assistant dá outro uid ao evento criado). A que já
 // tem uma parecida no calendário, em outro dia ou horário, só volta se a pessoa pedir.
-import { seriesDe, vezesDe, donoDe, comparar, parecidas, msDe } from "./series.js";
+import { seriesDe, vezesDe, donoDe, comparar, parecidas, msDe, diaDe } from "./series.js";
 import { foldText } from "./kinds.js";
 import { toHAEvent, cleanEvent } from "./events.js";
 
@@ -129,7 +129,8 @@ export const troca = (id, uid, vezes) => ({
 });
 
 /**
- * Os eventos de um arquivo de volta aos calendários. casa: a do criarSeries e {calendarios() → [{id, nomes, responde}], pode(id)}.
+ * Os eventos de um arquivo de volta aos calendários. casa: a do criarSeries e {calendarios() → [{id, nomes, responde}], pode(id),
+ * agora(cal, uid) → {cal, uid, vezes}: o que mudou pelo app depois do backup, com o uid (ou o calendário) de hoje; ou null}.
  * O calendário que não existe mais é procurado pelo nome; o que não respondeu fica de fora (criar tudo dobraria o que ele tem).
  * Devolve {voltaram, haviam, faltou: [{nome, eventos, motivo, quais}], parecidos: [{entity_id, name, serie, la}], calendarios:
  * [os que mudaram], trocas}. Os parecidos (la: o que já está no calendário, em outro dia ou horário) não são criados; com
@@ -159,8 +160,20 @@ export async function voltarEventos(cals, casa, { todos = false } = {}) {
     const segue = (serie, uid, vezes) => (uid !== donoDe(serie) || la.id !== c.entity_id) && out.trocas.set(`${c.entity_id}|${donoDe(serie)}`, troca(la.id, uid, vezes));
     const faltam = [];
     const cria = casa.pode(la.id) & CRIAR;
-    const atuais = seriesDe(lidos, { ate: casa.ate });
-    const pares = comparar(c.events.map((e) => ({ ...e, start: String(e.start), end: String(e.end) })), atuais);
+    // 1.222.0: o que mudou pelo app depois do backup (no Google, com outro uid) é o mesmo evento: não volta em dobro
+    const mudados = new Set();
+    const novas = c.events.map((e) => ({ ...e, start: String(e.start), end: String(e.end) })).filter((serie) => {
+      const hoje = serie.uid && casa.agora ? casa.agora(c.entity_id, serie.uid) : null;
+      if (!hoje) return true;
+      const [vez] = hoje.vezes.values();
+      const vezes = serie.rrule ? hoje.vezes : new Map([...hoje.vezes, [diaDe(serie.start), vez]]);
+      out.trocas.set(`${c.entity_id}|${serie.uid}`, troca(hoje.cal, hoje.uid, vezes));
+      out.haviam++;
+      mudados.add(`${hoje.cal}|${hoje.uid}`);
+      return false;
+    });
+    const atuais = seriesDe(lidos, { ate: casa.ate }).filter((s) => !mudados.has(`${la.id}|${s.uid}`));
+    const pares = comparar(novas, atuais);
     const outras = todos || !cria ? new Map() : parecidas(pares, atuais);
     for (const { serie, la: igual } of pares) {
       const outra = outras.get(serie);
