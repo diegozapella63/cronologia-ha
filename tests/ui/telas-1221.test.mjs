@@ -184,6 +184,19 @@ describe("1.221.0: os consertos das telas", () => {
     assert.match(css("painel.js"), /\.pn-line\.soon \.pn-t, \.pn-line\.soon \.pn-tx b \{ color: var\(--rv-muted\); \} \.pn-line\.soon \.pn-dot, \.pn-line\.soon \.pn-ic \{ opacity: 0\.6; \}/);
   });
 
+  it("CR-T23: o círculo de marcar, os botões de quem fez e os outros pequenos com 44 px de área do toque, sem mudar o desenho", () => {
+    const area = /button\.chk::before, \.qw-btn::before, \.dose-done::before, \.hist-gift::before, \.ext-row \.icon-btn\.mini::before \{ content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate\(-50%, -50%\); \}/;
+    assert.match(CAL, area);
+    assert.match(CAL, /button\.chk, \.qw-btn, \.dose-done, \.hist-gift, \.ext-row \.icon-btn\.mini \{ position: relative; \}/);
+    assert.match(CAL, /\.chk \{ width: 30px; height: 30px;/, "o círculo é o mesmo");
+    // entre os de quem fez, uma área acaba onde a outra começa: 38 + 6 = 44
+    assert.match(CAL, /\.qwho \{ flex: none; display: flex; gap: 6px;/);
+    assert.match(CAL, /\.qw-btn \{ width: 38px; height: 38px;/);
+    // o Abrir tudo da janela, só com o ícone (22 px) numa tela estreita: 14 à esquerda e 8 à direita, antes do X (10 px)
+    assert.match(EST, /\.sheet-head > \.dobrar-tudo\.dt-cab::before, \.ev-head > \.dobrar-tudo\.dt-cab::before \{ content: ""; position: absolute; inset: -2px -8px -2px -14px; \}/);
+    assert.match(EST, /\.sheet-head \{ display: flex;[^}]*gap: 10px;/);
+  });
+
   it("o X de toda busca diz «Limpar a busca», e o título que abre uma lista (Tomados, Pausadas, Ver mais) fica fora do Tab", () => {
     const src = (f) => readFileSync(new URL(`../../frontend/src/${f}`, import.meta.url), "utf8");
     let xis = 0;

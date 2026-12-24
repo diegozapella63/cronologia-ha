@@ -1862,6 +1862,17 @@ export const styles = css`
     .ev-head > .dobrar-tudo.dt-cab .dt-l {
       display: none;
     }
+    /* 1.221.0: o ícone sozinho tem 22 px; a área do toque, 44, sem chegar no X (10 px à direita) */
+    .sheet-head > .dobrar-tudo.dt-cab,
+    .ev-head > .dobrar-tudo.dt-cab {
+      position: relative;
+    }
+    .sheet-head > .dobrar-tudo.dt-cab::before,
+    .ev-head > .dobrar-tudo.dt-cab::before {
+      content: "";
+      position: absolute;
+      inset: -2px -8px -2px -14px;
+    }
   }
   /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não
      temos em nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #c83c0a, fora da paleta */

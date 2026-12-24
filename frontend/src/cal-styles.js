@@ -2286,6 +2286,29 @@ export const calStyles = css`
     height: 17px;
     stroke-width: 3;
   }
+  /* 1.221.0 (o PADROES.md: 44 px nos botões redondos do alto; o erro no dedo dava o ponto para a pessoa errada): a área do
+     toque dos pequenos tem 44 px, uma caixa invisível em volta; o desenho é o mesmo (e, entre os de quem fez, uma acaba
+     onde a outra começa: 38 px e 6 de vão) */
+  button.chk,
+  .qw-btn,
+  .dose-done,
+  .hist-gift,
+  .ext-row .icon-btn.mini {
+    position: relative;
+  }
+  button.chk::before,
+  .qw-btn::before,
+  .dose-done::before,
+  .hist-gift::before,
+  .ext-row .icon-btn.mini::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
   /* Feito em parte (1.91.0): the circle filled as much as was done */
   .chk.part {
     border-color: var(--rv-ok);

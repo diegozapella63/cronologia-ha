@@ -2392,6 +2392,17 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     .ev-head > .dobrar-tudo.dt-cab .dt-l {
       display: none;
     }
+    /* 1.221.0: o ícone sozinho tem 22 px; a área do toque, 44, sem chegar no X (10 px à direita) */
+    .sheet-head > .dobrar-tudo.dt-cab,
+    .ev-head > .dobrar-tudo.dt-cab {
+      position: relative;
+    }
+    .sheet-head > .dobrar-tudo.dt-cab::before,
+    .ev-head > .dobrar-tudo.dt-cab::before {
+      content: "";
+      position: absolute;
+      inset: -2px -8px -2px -14px;
+    }
   }
   /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não
      temos em nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #c83c0a, fora da paleta */
@@ -7213,6 +7224,29 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     width: 17px;
     height: 17px;
     stroke-width: 3;
+  }
+  /* 1.221.0 (o PADROES.md: 44 px nos botões redondos do alto; o erro no dedo dava o ponto para a pessoa errada): a área do
+     toque dos pequenos tem 44 px, uma caixa invisível em volta; o desenho é o mesmo (e, entre os de quem fez, uma acaba
+     onde a outra começa: 38 px e 6 de vão) */
+  button.chk,
+  .qw-btn,
+  .dose-done,
+  .hist-gift,
+  .ext-row .icon-btn.mini {
+    position: relative;
+  }
+  button.chk::before,
+  .qw-btn::before,
+  .dose-done::before,
+  .hist-gift::before,
+  .ext-row .icon-btn.mini::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
   }
   /* Feito em parte (1.91.0): the circle filled as much as was done */
   .chk.part {

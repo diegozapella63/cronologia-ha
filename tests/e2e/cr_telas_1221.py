@@ -1,4 +1,4 @@
-# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the names in the hours of the Calendario in whole lines (CR-T18), the top of Agora on the computer with no holes: the Procurar across, the folhinha and the Resumo side by side and the first card under the folhinha (CR-T21, FA-V07), the letters of the calendar, the done lines and the score with 4.5 of contrast (CR-T22), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
+# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the names in the hours of the Calendario in whole lines (CR-T18), the top of Agora on the computer with no holes: the Procurar across, the folhinha and the Resumo side by side and the first card under the folhinha (CR-T21, FA-V07), the letters of the calendar, the done lines and the score with 4.5 of contrast (CR-T22), the small buttons (the circle of done, who did it, the Abrir tudo of a window) with 44 px for the finger and none taking the tap of another (CR-T23), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
 import os, sys, asyncio, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stack_lib import Stack, URL, SP, check, wait_for, summary
@@ -64,6 +64,16 @@ CLAROS = """(e) => { const r = e.renderRoot, cv = document.createElement('canvas
     const t = cor(getComputedStyle(x).color); let letra = mistura(t, fundo, t[3]); for (const [f, k] of veus) { letra = mistura(letra, f, k); fundo = mistura(fundo, f, k); }
     const a = luz(letra), b = luz(fundo), q = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); n++; if (q < 4.45) ruins.set((x.className || x.tagName) + ' < ' + x.parentElement.className, Math.round(q * 100) / 100); }
   return { n, ruins: [...ruins] }; }"""
+# the small buttons: 21 px from the middle of each one, on the four sides, is still it (the Abrir tudo of a window: 14 px on the left and 8 on the right of the icon); and the edges of the others in the line are still theirs
+TOQUE = """(e, onde) => { const r = e.renderRoot, em = (x, y) => r.elementFromPoint(x, y), ruins = [], roubados = []; let n = 0;
+  const visivel = (x) => x.getClientRects().length && !x.disabled && getComputedStyle(x).visibility === 'visible';
+  for (const x of [...r.querySelectorAll(onde)].filter(visivel)) { x.scrollIntoView({ block: 'center' }); n++; const b = x.getBoundingClientRect(), cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2;
+    const f = (x.matches('.dt-cab') ? [[b.left - 13, cy], [b.right + 7, cy], [cx, b.top - 1], [cx, b.bottom + 1]] : [[cx - 21, cy], [cx + 21, cy], [cx, cy - 21], [cx, cy + 21]]).map(([a, c]) => { const d = em(a, c); return !!d && (d === x || x.contains(d)); });
+    if (f.includes(false)) ruins.push([x.className, (x.getAttribute('aria-label') || '').slice(0, 30), f.map(Number).join('')]);
+    const linha = x.closest('.chore, .ev-line, .dm-top, .maint, .pn-line, .dose, .bill, .ext-row, .hist-row, .sheet-head, .ev-head'); if (!linha) continue;
+    for (const o of linha.querySelectorAll('button')) { if (o === x || !visivel(o)) continue; const c = o.getBoundingClientRect(), mx = (c.left + c.right) / 2, my = (c.top + c.bottom) / 2; if ([[c.left + 2, my], [c.right - 2, my], [mx, c.top + 2], [mx, c.bottom - 2]].some(([a, d]) => { const q = em(a, d); return q && (q === x || x.contains(q)); })) roubados.push([x.className, o.className]); } }
+  return { n, ruins: ruins.slice(0, 6), roubados: roubados.slice(0, 6) }; }"""
+PEQUENOS = "button.chk, .qw-btn, .dose-done, .hist-gift, .ext-row .icon-btn.mini"
 VOOS = """(e, [hoje, depois]) => { e._loadVoos = async () => {}; e._voos = { tem_chave: true, cota: { usadas: 134, limite: 1000, restam: 866 }, voos: [
   { id: 'v1', codigo: 'XX3045', data: hoje, nota: 'Ida da Ana', status: { origem: 'AAA', destino: 'BBB', partida_prev: hoje + ' 14:30', partida_est: hoje + ' 15:05', terminal_partida: '2', portao_partida: '14', situacao_txt: 'Programado', atraso_min: 35 } },
   { id: 'v2', codigo: 'XX4100', data: depois, nota: '', status: null }] }; e.requestUpdate(); return e.updateComplete.then(() => true); }"""
@@ -92,6 +102,8 @@ async def main():
                 await pg.screenshot(path=f"{SP}/shots/crt21-{w}-{tela}.png", full_page=True)
                 claros = await a.evaluate(CLAROS)
                 check(claros["n"] > 5 and not claros["ruins"], f"{w}px {tela}: the letters with 4.5 of contrast ({claros})")
+                dedo = await a.evaluate(TOQUE, PEQUENOS)  # CR-T23
+                check(dedo["n"] > 5 and not dedo["ruins"] and not dedo["roubados"], f"{w}px {tela}: the {dedo['n']} small buttons with 44 px for the finger, none over another ({dedo})")
             # CR-T21, FA-V07 (we are in Agora)
             for ordem in (None, ["away", "search", "home", "todos", "day", "gavisos", "meds", "memoria", "bills", "now"]) if w >= 1000 else ():
                 if ordem:
@@ -112,6 +124,12 @@ async def main():
                 check(claros["n"] > 40 and not claros["ruins"], f"{w}px Calendário, {modo}: the letters with 4.5 of contrast, also in a day all done and in a done line ({claros})")
                 await pg.screenshot(path=f"{SP}/shots/crt21-{w}-{modo}.png")
             await a.evaluate("(e) => { e._setMode('mes'); e._cursor = new Date(); }")
+            # CR-T23: the Abrir tudo of a window, only the icon on a phone
+            if w < 700:
+                await a.evaluate("(e) => { e._openForm({}); }"); await pg.wait_for_timeout(700)
+                dedo = await a.evaluate(TOQUE, ".sheet-head > .dt-cab")
+                check(dedo["n"] == 1 and not dedo["ruins"] and not dedo["roubados"], f"{w}px Adicionar: the Abrir tudo with 44 px for the finger, and the X still the X ({dedo})")
+                await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)
             # CR-T06
             await vai("/config/integracoes"); await a.evaluate(VOOS, [D(0), D(4)]); await pg.wait_for_timeout(300)
             bot = await a.evaluate("""(e) => { const c = e.renderRoot.querySelector('#airlabs').getBoundingClientRect(); return [...e.renderRoot.querySelectorAll('#airlabs .btn')].map((x) => { const r = x.getBoundingClientRect(); return [x.textContent.trim(), Math.round(r.left - c.left), Math.round(c.right - r.right), Math.round(r.height), Math.round(r.width)]; }); }""")
