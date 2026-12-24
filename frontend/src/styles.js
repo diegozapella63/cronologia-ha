@@ -1021,6 +1021,13 @@ export const styles = css`
     background-size: 200% 100%;
     animation: rv-shimmer 1.2s linear infinite;
   }
+  /* 1.222.0: o bloco que carrega é o desenho de dentro; a barra de 18 px é só da linha solta */
+  .skeleton[aria-busy="true"] {
+    height: auto;
+    margin: 0;
+    background: none;
+    animation: none;
+  }
   @keyframes rv-shimmer {
     to {
       background-position: -200% 0;

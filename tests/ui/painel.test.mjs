@@ -235,7 +235,7 @@ describe("painelPlan", () => {
   });
   it("Agora: what goes on and the dose whose time came; not what is over or done", () => {
     const p = plan();
-    assert.deepEqual(names(p.current), ["Plantão", "Magnésio"]);
+    assert.deepEqual(names(p.current), ["Magnésio", "Plantão"], "o remédio da hora primeiro");
     for (const x of [...p.next, ...p.later, ...p.current]) assert.ok(!["Café da manhã", "Feito já", "Ômega 3", "Varrer"].includes(x.ref.summary));
     assert.deepEqual(p.allDay.map((e) => e.summary), ["Viagem"]);
   });
@@ -852,7 +852,7 @@ describe("the panel on the screen", () => {
     assert.match(esq, /class="hero-ev ticket many pn-hero"/);
     assert.match(text(app._pnSlot("esq_cima", app._blocos.esq_cima, app._painelPlan(EVENTS), new Date(NOW), nothing, true)), /^A seguir/, "the A seguir first in its block");
     assert.ok(meio.indexOf('id="acontecendo-agora"') > meio.indexOf("pn-tasks"), "in the block of the CorrerIA: under the Tarefas do dia");
-    assert.match(text(app._pnNow(app._painelPlan(EVENTS), new Date(NOW))), /Acontecendo agora\s*2\s*Plantão[\s\S]*Magnésio/);
+    assert.match(text(app._pnNow(app._painelPlan(EVENTS), new Date(NOW))), /Acontecendo agora\s*2\s*Magnésio[\s\S]*Plantão/);
     assert.equal(app._fixosTem().agora, true, "the CorrerIA is told it has something to show");
     // the CorrerIA of before (no agora), or the Acontecendo agora off there: the A seguir with it on top, as it was
     app._blocos = cleanBlocos(base);

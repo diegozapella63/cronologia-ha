@@ -97,9 +97,9 @@ export const AgoraResumoMixin = (Base) =>
               ? html`<div class="fl-big">${f.total}<small>para hoje</small></div>
                   <div class="fl-sub">${bits.join(" · ")}</div>`
               : html`<div class="fl-big">Tudo<small>em dia</small></div>
-                  <div class="fl-sub">Nada pendente hoje. Aproveita.</div>
-                  <div class="fl-carimbo">EM DIA</div>`}
+                  <div class="fl-sub">Nada pendente hoje. Aproveita.</div>`}
             ${this._feriadoFolhinha(now)}
+            ${f.total ? nothing : html`<div class="fl-carimbo">EM DIA</div>`}
           </div>
         </div>
         <div class="fl-baixo" aria-hidden="true"></div>
@@ -299,6 +299,14 @@ export const agoraResumoStyles = css`
     height: 16px;
     flex: none;
   }
+  /* 1.222.0: no celular o carimbo tem a linha dele, e não cai em cima do texto */
+  @media (max-width: 600px) {
+    .folhinha .fl-carimbo {
+      position: static;
+      width: fit-content;
+      margin: 8px 0 0 auto;
+    }
+  }
   .fl-carimbo {
     position: absolute;
     right: 18px;
@@ -410,9 +418,7 @@ export const agoraResumoStyles = css`
     .fact-row dd {
       margin: 0;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere; /* 1.222.0: o nome inteiro (a 1000 px saía com «…») */
       font-weight: 500;
     }
     .fact-row .fv {

@@ -839,7 +839,7 @@ export const calStyles = css`
   }
   .wd {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr)); /* 1.222.0: em 320 px a última coluna saía do cartão */
     text-align: center;
     font-size: 12px;
     font-weight: 600;
@@ -849,7 +849,7 @@ export const calStyles = css`
   }
   .cells {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
   }
   .cell {
@@ -1262,7 +1262,8 @@ export const calStyles = css`
       max-height: calc(var(--ls, 1) * 14.4px);
       margin: 0 2px;
       white-space: normal;
-      overflow-wrap: anywhere;
+      overflow-wrap: normal; /* 1.222.0: só entre as palavras; a que não cabe termina com «…» */
+      text-overflow: ellipsis;
     }
     .tg-ev small {
       display: none;
@@ -3443,6 +3444,11 @@ export const calStyles = css`
       flex: 2 1 534px;
       margin: 0;
     }
+    /* 1.222.0: no Adicionar, as outras escolhas na linha de cima, na largura toda */
+    .sheet .field:has(> .seg-grid[data-n="1"] + .outro-row) > .seg-grid:not([data-n="1"]) {
+      flex: 0 0 100%;
+      margin-bottom: 8px;
+    }
   }
   /* o De e o Até do Outro de um período: um embaixo do outro no celular, lado a lado no computador */
   .per-datas {
@@ -4179,9 +4185,7 @@ export const calStyles = css`
   .hist-tx small {
     font-size: 13px;
     color: var(--rv-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere; /* 1.222.0: a segunda linha inteira, em duas se precisar */
   }
   .hist-ic {
     width: 34px;

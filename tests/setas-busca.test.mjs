@@ -48,7 +48,7 @@ describe("as listas que as setas percorrem a partir da busca", () => {
   });
 
   it("os achados da Tela cheia e a escolha do bloco do MemorIA", () => {
-    tem("painel.js", 'role="listbox" aria-label="Achados" data-resultados ');
+    tem("painel.js", 'role="listbox" tabindex="-1" aria-label="Achados" data-resultados ');
     tem("memoria-card.js", '<div class="memo-pick-lista" role="presentation" data-resultados>', "memo-pick-back\" data-resultado ");
     assert.match(fonte["memoria-card.js"], /\.memo-pick-lista \{\n\s*display: contents;/, "o vão entre os blocos continua o da lista");
   });

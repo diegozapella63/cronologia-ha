@@ -100,6 +100,8 @@ import {
   diaDaSerie,
   naoDeu,
   semResposta,
+  daquiA,
+  tempoDoAviso,
   prepareImage,
 } from "./util.js";
 
@@ -437,7 +439,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     if (this._fsDoc) this._fsDoc.removeEventListener("fullscreenchange", this._onFsChange);
     clearInterval(this._tick);
     clearInterval(this._themeTimer);
-    clearTimeout(this._toastTimer);
+    this._toastTimer?.();
     clearTimeout(this._memoBack);
     this._stopStream();
     if (this._store) this._store.dispose();
@@ -1813,9 +1815,9 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   }
 
   _showToast(text, action = null) {
-    clearTimeout(this._toastTimer);
+    this._toastTimer?.();
     this._toast = { text, action, id: Date.now() };
-    this._toastTimer = setTimeout(() => (this._toast = null), action ? 5000 : 2800);
+    this._toastTimer = daquiA(tempoDoAviso(text, !!action), () => (this._toast = null));
   }
 
   /** 1.139.0 (o dono: "colocar ao lado da hora a temperatura atual"; "colocar um relógio na hora de ícone para ficar
@@ -3145,8 +3147,9 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   }
 
   /** The top of every screen; up: the "‹ Mais" link of the screens of Mais, back to the menu. */
-  _renderHead(title, status, extra = nothing, up = false) {
-    const name = this._userName();
+  /** ola: sem o «Olá, Davi» onde a folhinha do Agora já diz «Bom dia, Davi». */
+  _renderHead(title, status, extra = nothing, up = false, ola = true) {
+    const name = ola ? this._userName() : "";
     // 1.133.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): nada embaixo
     // do título; sem conexão, quem diz é a faixa do alto (a .offline)
     return html`<header class="brand-head">
@@ -3731,14 +3734,14 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       // (filaDoAgora), com o Procurar numa linha só dele em cima
       const { fila, solo } = filaDoAgora(order.filter((id) => id !== "away" && id !== "search" && tem(parts[id])));
       return html`<section class="page now-page">
-        ${this._renderHead("Agora", status)}
+        ${this._renderHead("Agora", status, nothing, false, false)}
         ${pick(["away", "search"])}
         <div class="now-grade ${solo ? "solo" : ""}">${this._renderNowHero(now)}${this._renderNowResumo(now, { current: current[0] || null, next: next || null })}${fila.map((id) => parts[id])}</div>
         ${orderBtn}
       </section>`;
     }
     return html`<section class="page">
-      ${this._renderHead("Agora", status)}
+      ${this._renderHead("Agora", status, nothing, false, false)}
       ${this._renderNowHero(now)}
       ${placar}
       ${order.map((id) => parts[id])}

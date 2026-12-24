@@ -284,7 +284,7 @@ export function painelPlan({ events = [], meds = [], routines = [], maint = [], 
   }
   const byAt = (a, b) => a.at - b.at;
   timed.sort(byAt);
-  current.sort(byAt);
+  current.sort((a, b) => (b.kind === "remedio") - (a.kind === "remedio") || byAt(a, b)); // 1.222.0: o remédio da hora primeiro: nunca é ele que não cabe
   soon.sort(byAt);
   // the late ones with a time first, the oldest first; then the others as they came
   late.sort((a, b) => (a.at ? 0 : 1) - (b.at ? 0 : 1) || (a.at && b.at ? a.at - b.at : 0));
@@ -1245,7 +1245,7 @@ export const PainelMixin = (Base) =>
               ${repeat(g.lista, (x) => `${x.kind}|${x.ref.key || `${x.ref.cal}|${x.ref.uid}`}`, line)}
               ${g.total > g.lista.length ? html`<p class="pn-ach-mais">e mais ${g.total - g.lista.length}: escreva mais do nome.</p>` : nothing}`,
           );
-      return html`<div class="pn-achados" id="pn-achados" role="listbox" aria-label="Achados" data-resultados @pointerdown=${keep}>${corpo}</div>`;
+      return html`<div class="pn-achados" id="pn-achados" role="listbox" tabindex="-1" aria-label="Achados" data-resultados @pointerdown=${keep}>${corpo}</div>`;
     }
 
     _pnTasksBody(p, now, parts, open, routine, grp, rows) {
@@ -2576,9 +2576,7 @@ export const painelStyles = css`
     font-size: 19px;
     font-weight: 600;
     line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere; /* 1.222.0: o nome principal inteiro, em quantas linhas precisar */
   }
   .pn-tx small {
     max-width: 100%;

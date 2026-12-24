@@ -1777,9 +1777,12 @@ export const ModelsMixin = (Base) =>
             ([k, ui]) => html`<button class="model ${current === k ? "on" : ""}" role="radio" aria-checked=${current === k ? "true" : "false"} @click=${() => {
               if (current === k) return;
               const date = f.date ? fromYmd(f.date) : null;
+              // 1.222.0: o que foi escrito segue para a janela do outro tipo
+              const leva = Object.fromEntries(["title", "location", "notes"].filter((c) => String(f[c] || "").trim()).map((c) => [c, f[c]]));
               if (k === "tarefa") this._openTodoForm({ date });
               else if (k) this._openKindForm({ kind: k, date });
               else this._openForm({ date });
+              if (Object.keys(leva).length) this._setForm(leva);
             }}>${icon(ui.icon)}<span>${ui.label}</span></button>`,
           )}
       </div></div>`;
@@ -1832,12 +1835,18 @@ export const ModelsMixin = (Base) =>
         <span class="flabel">${label}</span>
         ${(() => {
           // two lines at most: 7 -> 4 + 3, 5 or 6 -> 3 + the rest; the last one fills the gap
-          const n = allowed.length;
-          const cols = n <= 4 ? n : n <= 6 ? 3 : 4;
-          const span = n % cols ? cols - (n % cols) + 1 : 1;
-          return html`<div class="seg seg-grid" role="radiogroup" aria-label=${label} data-n=${n} style="grid-template-columns:repeat(${cols},1fr)">${allowed.map(
-            ([k, l], i) => html`<button class=${f.freq === k ? "on" : ""} role="radio" aria-checked=${f.freq === k ? "true" : "false"} data-valor=${f.freq !== k ? nothing : k === "intervalo" ? `A cada ${quanto(cada)}` : k === "depois" ? `Volta ${quanto(volta)} depois de feita` : nothing} style=${i === n - 1 && span > 1 ? `grid-column:span ${span}` : ""} @click=${() => this._setForm({ freq: k })}>${icon(FREQ_IC[k])}<span>${l}</span></button>`,
-          )}</div>`;
+          const grade = (lista) => {
+            const n = lista.length;
+            const cols = n <= 4 ? n : n <= 6 ? 3 : 4;
+            const span = n % cols ? cols - (n % cols) + 1 : 1;
+            return html`<div class="seg seg-grid" role="radiogroup" aria-label=${label} data-n=${n} style="grid-template-columns:repeat(${cols},1fr)">${lista.map(
+              ([k, l], i) => html`<button class=${f.freq === k ? "on" : ""} role="radio" aria-checked=${f.freq === k ? "true" : "false"} data-valor=${f.freq !== k ? nothing : k === "intervalo" ? `A cada ${quanto(cada)}` : k === "depois" ? `Volta ${quanto(volta)} depois de feita` : nothing} style=${i === n - 1 && span > 1 ? `grid-column:span ${span}` : ""} @click=${() => this._setForm({ freq: k })}>${icon(FREQ_IC[k])}<span>${l}</span></button>`,
+            )}</div>`;
+          };
+          // 1.222.0 (o dono: «em telas grandes para deixar o a cada x dias na mesma linha»): no computador, o que abre número
+          // fica embaixo das outras escolhas, com o número ao lado dele (como ao editar a rotina Depois de feita)
+          const aoLado = this._desk && allowed.length > 1 && (f.freq === "intervalo" || f.freq === "depois");
+          return aoLado ? [grade(allowed.filter(([k]) => k !== f.freq)), grade(allowed.filter(([k]) => k === f.freq))] : grade(allowed);
         })()}
         ${/* 1.219.0: em dias, semanas, meses ou anos (o Outro das frequências); a de semanas também com os dias */ ""}
         ${f.freq === "intervalo" ? outroLinha({ e: cada, max: CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo", muda: (e) => this._setForm({ interval: e.n, intervalU: e.unit }) }) : nothing}

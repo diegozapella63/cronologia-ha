@@ -3,6 +3,19 @@ import { CAL_AUTO } from "../../cronologia/rootfs/app/lib/cores.js";
 import { rruleDe } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { noDiaCerto, diaDoFim } from "../../cronologia/rootfs/app/lib/repeticao.js";
 
+/** Quanto o aviso de baixo fica: o tempo de ler. */
+export const tempoDoAviso = (texto, botao = false) => Math.min(8000, Math.max(botao ? 5000 : 2600, String(texto).length * 55));
+/** 1.222.0 (como no MemorIA): chama `fn` daqui a `ms`, contando só o tempo em que a tela responde. Devolve como cancelar. */
+export function daquiA(ms, fn) {
+  let t = 0;
+  const passo = () => {
+    if (ms <= 0) return fn();
+    t = setTimeout(passo, Math.min(200, ms));
+    ms -= 200;
+  };
+  passo();
+  return () => clearTimeout(t);
+}
 export const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
 /** 1.222.0: ninguém respondeu (a conexão, a demora): não foi uma recusa, e pode ter entrado. */
 export const semResposta = (err) => err instanceof TypeError || ["ha_fora", "disconnected", "timeout", "ha_error"].includes(err.code);
