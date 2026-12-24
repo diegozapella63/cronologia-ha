@@ -2126,6 +2126,32 @@ describe("Home.start: the events of the Home Assistant, the people when it is re
     for (const m of ["Placar: placar", "Avisos: avisos", "Lembrete do placar: lembrete"]) assert.match(log, new RegExp(m));
   });
 
+  it("1.221.0: while the data is being replaced (home.quieto), no alert goes out and nothing is moved: the marks come after the events", async () => {
+    const s = setup();
+    const feito = [];
+    for (const f of ["rollover", "sendAlerts", "scoreReminder"]) s.home[f] = async () => void feito.push(f);
+    s.home.rebuild = () => feito.push("rebuild");
+    s.home.quieto = true;
+    s.home.tick();
+    assert.deepEqual(feito, []);
+    s.store.data.checks = { "calendar.casa|x|2026-11-02": { kind: "rotina", at: new Date(NOW - 3600000).toISOString(), moved: { cal: CAL, uid: "x", day: "2026-11-02", summary: "Pia" } } };
+    const pia = { cal: CAL, raw: { uid: "y", summary: "Pia", start: "2026-11-02", end: "2026-11-03", description: AFTER }, k: parseKind(AFTER), key: "calendar.casa|y|2026-11-02" };
+    await s.home.healAfter([pia]);
+    assert.equal(s.ha.sent.length, 0);
+    s.home.quieto = false;
+    s.home.tick();
+    await flushPromises();
+    assert.deepEqual(feito, ["rollover", "rebuild", "sendAlerts", "scoreReminder"]);
+  });
+
+  it("1.221.0: maisLonge: the events of the app that do not repeat and begin after what the backup reads", () => {
+    const longe = filtro({ uid: "caldeira", start: "2028-06-10", end: "2028-06-11" });
+    const { home } = setup({ events: { [CAL]: [filtro(), longe, lixo("2028-06-10"), { ...longe, uid: "festa", description: "Levar o bolo" }, { ...longe, uid: undefined }, filtro({ uid: "hora", start: "2028-06-10T09:00:00-03:00", end: "2028-06-10T10:00:00-03:00" })] } });
+    const fim = at(2027, 12, 7);
+    assert.deepEqual(home.maisLonge(CAL, fim).map((e) => e.uid), ["caldeira", "hora"]);
+    assert.deepEqual(home.maisLonge("calendar.outro", fim), []);
+  });
+
   it("an old Home Assistant without the live calendar: read by the REST every 2 minutes (the dates as they come)", async () => {
     const s = setup();
     let erro;

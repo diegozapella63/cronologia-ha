@@ -29,6 +29,7 @@ import { ChatMixin } from "./chat-panel.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText, CADA_MAX, cadaVale, cadaDaRegra, rruleDe } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { plataforma, ordemCalendarios } from "../../cronologia/rootfs/app/lib/cores.js";
+import { seriesDe, comparar } from "../../cronologia/rootfs/app/lib/series.js"; // 1.221.0: o que do .ics já está no calendário
 import { RewardsMixin } from "./rewards.js";
 import { definir as definirFeriados, feriado as feriadoNacional } from "../../cronologia/rootfs/app/lib/feriados.js"; // 1.190.0
 // 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): Opções › Feriados desligado, nenhum feriado na tela nem
@@ -51,7 +52,7 @@ import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, ope
 import { renderCronologiaGraficos, renderCronologiaRelatorio, renderGraficosOrdem, graficosRelatorioStyles, relFiltroInicial } from "./graficos-relatorio.js";
 import { ordemJanela } from "./ordem-cartoes.js";
 import { outroBotao, outroLinha, outroSai, quanto, faixa, datasLinha, datasTexto } from "./outro.js"; // 1.219.0: o Outro das frequências e dos períodos
-import { calLabel, emCal, calOpcoes, corCal, corPessoa } from "./donos.js";
+import { calLabel, emCal, noCal, calOpcoes, corCal, corPessoa } from "./donos.js";
 import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
 import { TIPOS_LIDOS, camposLidos } from "./lidos.js";
 import {
@@ -2344,6 +2345,51 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     }
     if (this._sheet !== "import") await this._openImport("pick");
     this._setForm({ step: "review", items: items.map((it) => ({ ...it, on: true })), provider: "ics", fileName: file.name, note: null, error: null });
+    await this._icsConfere();
+  }
+
+  /**
+   * 1.221.0: o que do .ics já está no calendário escolhido fica desmarcado (trazer o mesmo arquivo de novo dobrava tudo), menos
+   * o que a pessoa marcou. Lê de um ano atrás a 400 dias à frente, e mais longe quando o arquivo vai mais longe.
+   */
+  async _icsConfere() {
+    const alvo = this._form.target;
+    if (!alvo) return;
+    const vez = (this._icsVez = {}); // outro calendário ou outro arquivo no meio: vale só a última leitura
+    const evs = this._form.items.map((it) => {
+      try {
+        return { uid: it.uid, ...this._itemEvent(it) };
+      } catch (e) {
+        return null; // sem título ou sem data: não dá para comparar
+      }
+    });
+    this._setForm({ conferindo: true, note: null });
+    let atuais = null;
+    try {
+      const hoje = startOfDay(new Date());
+      const dias = evs.filter(Boolean).map((e) => +startOfDay(/T/.test(e.start) ? new Date(e.start) : fromYmd(e.start)));
+      const ate = Math.max(+addDays(hoje, 400), ...dias.map((d) => +addDays(new Date(d), 1)));
+      const de = Math.min(+addDays(hoje, -365), ...dias);
+      const lidos = [];
+      // do fim para trás, em pedaços do tamanho que o servidor aceita: o que se repete há muitos anos aparece logo no primeiro
+      for (let fim = ate, n = 0; fim > de && n < 12 && this._icsVez === vez; n++) {
+        const inicio = Math.max(de, +addDays(new Date(fim), -800));
+        lidos.push(...(await this.api.listEvents(alvo, isoLocal(new Date(inicio)), isoLocal(new Date(fim)))).events);
+        fim = inicio;
+      }
+      atuais = seriesDe(lidos);
+    } catch (e) {
+      /* o calendário não respondeu: a tela diz */
+    }
+    const f = this._form;
+    if (this._icsVez !== vez || this._sheet !== "import" || f.step !== "review") return;
+    if (f.items.length !== evs.length) return this._icsConfere(); // tirou um no meio
+    const la = new Set(atuais ? comparar(evs.filter(Boolean), atuais).filter((x) => x.la).map((x) => x.serie) : []);
+    this._setForm({
+      conferindo: false,
+      note: atuais ? null : `Não consegui ver o que já está ${noCal(this, this._cal(alvo))}. Confira antes de adicionar.`,
+      items: f.items.map((it, i) => ({ ...it, la: la.has(evs[i]), on: it.mexido ? it.on : !la.has(evs[i]) })),
+    });
   }
 
   _readImages(images, appending) {
@@ -2427,7 +2473,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
 
   _setItem(i, changes) {
     const items = this._form.items.slice();
-    items[i] = { ...items[i], ...changes };
+    // 1.221.0: mudar um que já estava no calendário faz dele outro evento, para adicionar
+    items[i] = { ...items[i], ...(items[i].la && !("on" in changes) ? { la: false, on: true, mexido: true } : {}), ...changes };
     this._setForm({ items });
   }
 
@@ -2438,7 +2485,9 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
     };
     const repeat = { daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY" }[it.repeat] || "";
-    return this._eventFromForm({
+    // 1.221.0: de um .ics, os dias tirados da série e os mudados vão junto
+    const excecoes = { ...(it.fora ? { fora: it.fora } : {}), ...(it.mudadas ? { mudadas: it.mudadas.map((m) => ({ de: m.de, ...this._itemEvent(m) })) } : {}) };
+    const ev = this._eventFromForm({
       title: it.title,
       date: it.date,
       endDate: it.end_date || "",
@@ -2450,13 +2499,14 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       location: it.location,
       notes: it.notes,
     });
+    return { ...ev, ...excecoes };
   }
 
   async _importAdd(outro = false) {
     const f = this._form;
     const items = f.items.filter((i) => i.on && (i.title || "").trim());
     const cal = this._cal(f.target);
-    if (!items.length || !cal) return;
+    if (!items.length || !cal || f.conferindo) return;
     this._setForm({ adding: true });
     let ok = 0;
     let first = null;
@@ -2477,7 +2527,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       return this._abrirOutro(() => {
         this._releaseImages();
         this._importToken = 0;
-        const limpo = { step: "pick", rec: "off", text: "", images: [], items: [], provider: null, error: null, note: null, adding: false };
+        const limpo = { step: "pick", rec: "off", text: "", images: [], items: [], provider: null, error: null, note: null, adding: false, conferindo: false };
         this._setForm(limpo);
         if (this._passo && history.state && history.state.rvStep) history.go(history.state.rvOver ? -2 : -1);
       }, f.target);
@@ -4995,6 +5045,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     else if (this._sheet === "anyday") body = this._renderAnyDaySheet();
     else if (this._sheet === "versions") body = this._renderVersions();
     else if (this._sheet === "backups") body = this._renderBackups();
+    else if (this._sheet === "faltou") body = this._renderFaltou();
     else if (this._sheet === "who") body = this._renderWhoSheet();
     else if (this._sheet === "parte") body = this._renderPartSheet();
     else if (this._sheet === "periodlog") body = this._renderPeriodLogSheet();
@@ -5253,12 +5304,13 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
   _renderConfirm() {
     const f = this._form;
     const ic = f.icon || (/^Apagar/.test(f.label) ? "trash" : /^Restaurar/.test(f.label) ? "archive-restore" : /^Importar/.test(f.label) ? "upload" : /^Pular/.test(f.label) ? "skip-forward" : "circle-alert");
+    // 1.221.0: andando, o botão diz o que está fazendo («Restaurando…»)
     return html`
       <div class="sheet-head"><h3 class="display">${icon(ic, "sh-ic")}${f.title}</h3></div>
       <p class="confirm-text">${f.text}</p>
       <div class="sheet-actions">
-        <button class="btn outline" @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
-        <button class="btn ${f.danger || /^Apagar/.test(f.label) ? "danger" : "primary"}" @click=${() => f.run()}>${icon(ic)}${f.label}</button>
+        <button class="btn outline" ?disabled=${!!f.andando} @click=${() => this._fechar()}>${icon("x")}Cancelar</button>
+        <button class="btn ${f.danger || /^Apagar/.test(f.label) ? "danger" : "primary"}" ?disabled=${!!f.andando} @click=${() => f.run()}>${icon(ic)}${f.andando || f.label}</button>
       </div>
     `;
   }
@@ -5307,18 +5359,19 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     if (f.step === "review") {
       const chosen = f.items.filter((i) => i.on && (i.title || "").trim()).length;
       const from = f.provider === "ics" ? `do arquivo ${clip(f.fileName || ".ics", 28)}` : f.provider ? `lidos por ${f.provider}` : "";
+      const la = f.items.filter((i) => i.la).length;
       const now = new Date();
       return html`
         ${this._sheetHead("Revisar eventos", toPick)}
         ${thumbs}
         ${f.heard ? html`<p class="heard">${icon("mic")}<span>“${f.heard}”</span></p>` : nothing}
-        <p class="sheet-note top">${plural(f.items.length, "evento encontrado", "eventos encontrados")}${f.provider === "ics" && from ? ` · ${from}` : ""}.</p>
-        ${f.note ? html`<div class="imp-error soft">${icon("sparkles")}<span>${f.note}</span></div>` : nothing}
+        <p class="sheet-note top">${plural(f.items.length, "evento encontrado", "eventos encontrados")}${f.provider === "ics" && from ? ` · ${from}` : ""}.${la ? ` ${la === f.items.length ? (la === 1 ? "Já está" : "Todos já estão") : la === 1 ? "1 já está" : `${la} já estão`} ${noCal(this, target)}.` : ""}</p>
+        ${f.note ? html`<div class="imp-error soft">${icon(f.provider === "ics" ? "circle-alert" : "sparkles")}<span>${f.note}</span></div>` : nothing}
         <div class="rv-list">
           ${f.items.map(
             (it, i) => html`<div class="rv-card ${it.on ? "" : "off"}">
               <div class="rv-top">
-                <button class="check ${it.on ? "on" : ""}" role="checkbox" aria-checked=${it.on ? "true" : "false"} aria-label="Incluir" @click=${() => this._setItem(i, { on: !it.on })}>${icon("check")}</button>
+                <button class="check ${it.on ? "on" : ""}" role="checkbox" aria-checked=${it.on ? "true" : "false"} aria-label="Incluir" @click=${() => this._setItem(i, { on: !it.on, mexido: true })}>${icon("check")}</button>
                 <textarea class="rv-title" rows="1" data-size="off" .value=${it.title} aria-label="Título" @keydown=${(e) => e.key === "Enter" && !e.shiftKey && e.preventDefault()} @input=${(e) => this._setItem(i, { title: e.target.value })}></textarea>
                 <button class="icon-btn mini" aria-label="Tirar item" @click=${() => this._setForm({ items: f.items.filter((_, j) => j !== i) })}>${icon("x")}</button>
               </div>
@@ -5328,7 +5381,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
                   ? html`<span class="rv-times">${timeField(it.start, (v) => this._setItem(i, { start: v }), { label: "Começa", cls: "sm" })}<span>–</span>${timeField(it.end, (v) => this._setItem(i, { end: v }), { label: "Termina", cls: "sm" })}</span>`
                   : html`<button class="pick ghost" @click=${() => this._setItem(i, { start: "09:00", end: "10:00" })}>${icon("clock")}<span>Dia todo</span></button>`}
               </div>
-              <p class="rv-meta">${cap(dayLabel(fromYmd(it.date), now))}${it.end_date ? ` até ${dateShort(fromYmd(it.end_date), now)}` : ""}${it.location ? ` · ${it.location}` : ""}${it.repeat || it.rrule ? ` · ${it.rrule ? rruleLabel(it.rrule) : REPEATS.find((r) => r.id === it.repeat.toUpperCase()).label}` : ""}</p>
+              <p class="rv-meta">${cap(dayLabel(fromYmd(it.date), now))}${it.end_date ? ` até ${dateShort(fromYmd(it.end_date), now)}` : ""}${it.location ? ` · ${it.location}` : ""}${it.repeat || it.rrule ? ` · ${it.rrule ? rruleLabel(it.rrule) : REPEATS.find((r) => r.id === it.repeat.toUpperCase()).label}` : ""}${it.la ? " · já está no calendário" : ""}</p>
             </div>`,
           )}
         </div>
@@ -5341,15 +5394,15 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
         ${writable.length > 1
           ? html`<div class="field">
               <span class="flabel">Adicionar em</span>
-              <div class="chip-row">${writable.map((c) => html`<button class="pick list ${f.target === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ target: c.id })}><span class="dot"></span><span>${this._calLabel(c)}</span></button>`)}</div>
+              <div class="chip-row">${writable.map((c) => html`<button class="pick list ${f.target === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => (this._setForm({ target: c.id }), f.provider === "ics" && this._icsConfere())}><span class="dot"></span><span>${this._calLabel(c)}</span></button>`)}</div>
             </div>`
           : nothing}
         <div class="sheet-actions">
           ${this._parentSheet
             ? nothing
-            : html`<button class="btn outline outro" ?disabled=${!chosen || f.adding} @click=${() => this._importAdd(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
-          <button class="btn primary" ?disabled=${!chosen || f.adding} @click=${() => this._importAdd()}>
-            ${icon("plus")}${f.adding ? "Adicionando…" : chosen ? `Adicionar ${plural(chosen, "evento", "eventos")}` : "Nenhum evento marcado"}
+            : html`<button class="btn outline outro" ?disabled=${!chosen || f.adding || f.conferindo} @click=${() => this._importAdd(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
+          <button class="btn primary" ?disabled=${!chosen || f.adding || f.conferindo} @click=${() => this._importAdd()}>
+            ${icon("plus")}${f.adding ? "Adicionando…" : f.conferindo ? "Conferindo o calendário…" : chosen ? `Adicionar ${plural(chosen, "evento", "eventos")}` : "Nada marcado"}
           </button>
         </div>
       `;
@@ -5453,7 +5506,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
         </div>
         ${outro ? datasLinha({ de: f.de, ate: f.ate, max: 730, limite: "Até 2 anos por vez.", semana: this._app("week_start", 1), bid: "exp", muda: (d) => this._setForm(d) }) : nothing}
       </div>
-      <p class="sheet-note">Cada repetição vira um evento no arquivo. Abre no Google Agenda, no Outlook e no iPhone.</p>
+      <p class="sheet-note">O que se repete vai uma vez só, com a repetição. Abre no Google Agenda, no Outlook e no iPhone.</p>
       <div class="sheet-actions">
         ${url && this.api.exportUrl({ calendars: ["calendar.x"], start: "a", end: "b" })
           ? html`<a class="btn primary" href=${url} download @click=${() => setTimeout(() => this._closeSheet(), 300)}>${icon("download")}Baixar .ics</a>`

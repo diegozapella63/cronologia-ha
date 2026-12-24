@@ -3157,7 +3157,7 @@ export const extraStyles = css`
   /* Exportar (like the InventarIA and the ResolvIA): one line per file, with a border between them */
   .opts {
     list-style: none;
-    margin: 0 0 6px;
+    margin: 0;
     padding: 0;
     border-top: 1px solid var(--rv-line);
   }
@@ -3167,6 +3167,11 @@ export const extraStyles = css`
     gap: 14px;
     padding: 14px 0;
     border-bottom: 1px solid var(--rv-line);
+  }
+  /* PADROES.md: a linha fina entre as entradas, sem a do fim; embaixo da última, o respiro do .sec-actions */
+  .opts > li:last-child {
+    padding-bottom: 16px;
+    border-bottom: 0;
   }
   .opts .ot {
     flex: 1;
@@ -3298,8 +3303,18 @@ export const extraStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* 1.221.0: o porquê inteiro, em quantas linhas precisar (o que não voltou de um backup) */
+  .data-item p {
+    margin: 2px 0 0;
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: var(--rv-muted);
+  }
   .sheet .data-list {
     margin: 0 0 8px;
+  }
+  .sheet .confirm-text + .data-list {
+    margin-top: -14px;
   }
   .sheet .data-item:first-child {
     border-top: 0;

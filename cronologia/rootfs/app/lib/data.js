@@ -2,6 +2,8 @@
 // the list of automatic versions, the same set the other apps offer.
 // The events themselves live in the calendars; the ZIP carries a copy of them
 // (.ics per calendar and a CSV) next to the app data (cronologia.json).
+// 1.221.0: cronologia.json has the events of the app too (the medicines, chores, bills and maintenance, one entry per
+// series: lib/series.js), and restoring it creates in the calendars the ones that are missing (lib/voltar.js).
 import fs from "node:fs";
 import path from "node:path";
 import { makeZip, readZip } from "./zip.js";
@@ -25,10 +27,13 @@ const csvCell = (v) => {
 };
 const csv = (rows) => Buffer.from("﻿" + rows.map((r) => r.map(csvCell).join(";")).join("\r\n") + "\r\n", "utf8");
 
-/** What the app keeps (without the alerts already sent). */
-export function appData(store, version) {
+/**
+ * What the app keeps (without the alerts already sent), and its events of each calendar: [{entity_id, name, events: séries}].
+ * fora: the calendars that did not answer (their events are not in the file).
+ */
+export function appData(store, version, events = [], fora = []) {
   const { sent, mirror, ...rest } = store.data;
-  return { app_name: "CronologIA", app_version: version, exported_at: new Date().toISOString(), ...rest };
+  return { app_name: "CronologIA", app_version: version, exported_at: new Date().toISOString(), ...rest, events, ...(fora.length ? { calendarios_fora: fora } : {}) };
 }
 
 const when = (s, allDay) => {
@@ -64,8 +69,8 @@ const safeName = (name) =>
     .trim()
     .slice(0, 60) || "Calendário";
 
-/** The full backup: app data, the events of every calendar (.ics + CSV), the points. */
-export function backupZip(data, calendars, version, range, anexos = []) {
+/** The full backup: app data, the events of every calendar (.ics + CSV), the points. fora: the calendars that did not answer. */
+export function backupZip(data, calendars, version, range, anexos = [], fora = []) {
   const files = [
     { name: "cronologia.json", data: JSON.stringify(data, null, 1) },
     { name: "eventos.csv", data: eventsCSV(calendars) },
@@ -82,13 +87,16 @@ export function backupZip(data, calendars, version, range, anexos = []) {
     name: "LEIA-ME.txt",
     data:
       `Backup do CronologIA ${version} criado em ${dateTime(Date.now())}.\n` +
-      "cronologia.json tem os dados do app: nome e cor das agendas, preferências, pessoas e avisos,\n" +
-      "o placar das Recompensas e as marcações de Tomei, Paguei e Feito.\n" +
+      "cronologia.json tem os dados do app: nome e cor das agendas, preferências, pessoas e avisos, o placar das\n" +
+      "Recompensas, as marcações de Tomei, Paguei e Feito, e os remédios, rotinas, contas e manutenções.\n" +
       `A pasta calendarios tem os eventos de cada calendário (${range}) em .ics, que abrem no Google Agenda,\n` +
       "no Outlook e no iPhone; eventos.csv e pontos.csv abrem no Excel.\n" +
-      "Para restaurar os dados do app: Mais › Configurações › Dados › Importar backup, e escolha este .zip.\n" +
-      "Para trazer os eventos de volta: Mais › Configurações › Dados › Importar .ics, um calendário de cada vez.\n" +
-      (anexos.length ? "A pasta anexos tem os arquivos anexados às contas, às manutenções e aos remédios; voltam com o Importar backup.\n" : ""),
+      (anexos.length ? "A pasta anexos tem os arquivos anexados às contas, às manutenções e aos remédios.\n" : "") +
+      (fora.length ? `Sem resposta na hora do backup, e por isso fora dele: ${fora.join(", ")}.\n` : "") +
+      "Para restaurar: em Mais › Configurações › Dados › Importar, toque em Escolher arquivo e abra este .zip. Os remédios,\n" +
+      "rotinas, contas e manutenções que faltarem voltam aos calendários.\n" +
+      "Para trazer os outros eventos: no mesmo lugar, toque em Escolher .ics, um calendário de cada vez. O que já está no\n" +
+      "calendário não entra de novo.\n",
   });
   // 1.193.0: os Anexos (anexos/indice.json e os arquivos), que voltam no Importar e no Restaurar
   return makeZip([...files, ...anexos]);
@@ -104,6 +112,27 @@ export function zipEntries(buf) {
   }
 }
 
+const NAO_E_BACKUP = "Este arquivo não é um backup do CronologIA. Escolha o arquivo de um Exportar ou de um backup.";
+const objeto = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const cheio = (v) => (Array.isArray(v) ? v.length > 0 : objeto(v) && Object.keys(v).length > 0);
+
+/**
+ * 1.221.0: importar troca tudo o que o app guarda, então o arquivo precisa ser mesmo dele: com o app_name (todo Exportar e
+ * todo backup desde a 1.4.0) ou, sem ele, com as partes dos dados do app; e com alguma coisa dentro. Antes, bastava uma palavra
+ * em comum: o integracao.json, que fica na mesma pasta dos backups, apagava as pessoas, os pontos e as marcações.
+ */
+function conferir(raw) {
+  const recusa = (texto) => Object.assign(new Error(texto), { code: "invalid_format" });
+  if (!objeto(raw)) throw recusa(NAO_E_BACKUP);
+  const nome = typeof raw.app_name === "string" ? raw.app_name.slice(0, 40) : "";
+  if (nome && nome !== "CronologIA") throw recusa(`Este arquivo é do ${nome}. Escolha um backup do CronologIA.`);
+  if (!nome && !(objeto(raw.app) && objeto(raw.calendars))) throw recusa(NAO_E_BACKUP);
+  const score = objeto(raw.score) ? raw.score : {};
+  const cadastros = [raw.calendars, raw.checks, raw.events, score.entries, score.history].some(cheio);
+  if (!cadastros && !(nome && cheio(raw.app))) throw recusa(nome ? "Este arquivo não tem nada para importar." : NAO_E_BACKUP);
+  return raw;
+}
+
 /** A .zip backup or a .json file -> the raw app data (normalized later by the store). */
 export function parseImport(buf, fileName = "") {
   let text;
@@ -111,7 +140,7 @@ export function parseImport(buf, fileName = "") {
   if (isZip || /\.zip$/i.test(fileName)) {
     const entries = readZip(buf).filter((e) => !e.name.startsWith("__MACOSX/") && !path.basename(e.name).startsWith("._"));
     const entry = entries.find((e) => path.basename(e.name) === "cronologia.json") || entries.find((e) => /\.json$/i.test(e.name));
-    if (!entry) throw Object.assign(new Error("Este arquivo não é um backup do CronologIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
+    if (!entry) throw Object.assign(new Error(NAO_E_BACKUP), { code: "invalid_format" });
     text = entry.data.toString("utf8");
   } else {
     text = buf.toString("utf8");
@@ -120,12 +149,9 @@ export function parseImport(buf, fileName = "") {
   try {
     raw = JSON.parse(text.replace(/^﻿/, ""));
   } catch (e) {
-    throw Object.assign(new Error("Este arquivo não é um backup do CronologIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
+    throw Object.assign(new Error(NAO_E_BACKUP), { code: "invalid_format" });
   }
-  if (!raw || typeof raw !== "object" || !("calendars" in raw || "app" in raw || "score" in raw)) {
-    throw Object.assign(new Error("Este arquivo não é um backup do CronologIA. Escolha o arquivo de um Exportar ou de um backup."), { code: "invalid_format" });
-  }
-  return raw;
+  return conferir(raw);
 }
 
 // ------------------------------------------------------------------ share folder

@@ -3,7 +3,7 @@
 import { at } from "./helpers.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { toHAEvent, normalizeApiEvent, toICS } from "../cronologia/rootfs/app/lib/events.js";
+import { toHAEvent, normalizeApiEvent, toICS, fusoICS, cleanEvent, cleanExcecoes } from "../cronologia/rootfs/app/lib/events.js";
 import { parseICS } from "../frontend/src/ics.js";
 
 const ics = (...lines) => ["BEGIN:VCALENDAR", "VERSION:2.0", ...lines, "END:VCALENDAR", ""].join("\r\n");
@@ -64,15 +64,16 @@ describe("lib/events: toICS", () => {
     assert.ok(!lines.some((l) => l.startsWith("CATEGORIES")), "one calendar: no categories");
     assert.match(text, /DTSTAMP:\d{8}T\d{6}Z/);
   });
-  it("each repetition gets its own UID; several calendars get CATEGORIES and the app name", () => {
+  it("several calendars get CATEGORIES and the app name; each event keeps its UID, and the same UID twice gets a number", () => {
     const text = unfold(
       toICS([
-        { entity_id: "calendar.a", name: "Casa", events: [{ uid: "rep", recurrence_id: "20261102", summary: "Lixo", start: "2026-11-02", end: "2026-11-03", all_day: true }] },
+        { entity_id: "calendar.a", name: "Casa", events: [1, 2].map((d) => ({ uid: "rep", recurrence_id: `2026110${d}`, summary: "Lixo", start: `2026-11-0${d}`, end: `2026-11-0${d + 1}`, all_day: true })) },
         { entity_id: "calendar.b", name: "Trabalho, SP", events: [{ uid: "w", summary: "Daily", start: "2026-11-02T09:30:00-03:00", end: "2026-11-02T09:45:00-03:00" }] },
       ]),
     );
     assert.match(text, /X-WR-CALNAME:CronologIA\r\n/);
-    assert.match(text, /UID:rep-20261102\r\n/);
+    assert.match(text, /UID:rep\r\n/);
+    assert.match(text, /UID:rep-2\r\n/);
     assert.match(text, /CATEGORIES:Casa\r\n/);
     assert.match(text, /CATEGORIES:Trabalho\\, SP\r\n/);
   });
@@ -143,7 +144,7 @@ describe("frontend/ics: parseICS", () => {
     assert.equal(w.rrule, "FREQ=WEEKLY;BYDAY=TH;COUNT=10");
     assert.equal(h.rrule, "");
   });
-  it("skips cancelled events, modified repetitions (RECURRENCE-ID), events without a start; ignores VALARM", () => {
+  it("skips cancelled events and events without a start; a changed day whose series is not in the file is an event; ignores VALARM", () => {
     const events = parseICS(
       ics(
         ...vevent("SUMMARY:Cancelado", "STATUS:CANCELLED", "DTSTART:20261105T140000Z"),
@@ -155,7 +156,7 @@ describe("frontend/ics: parseICS", () => {
     );
     assert.deepEqual(
       events.map((e) => e.title),
-      ["Com alarme", "Evento"],
+      ["Com alarme", "Evento", "Exceção"],
     );
     assert.equal(events[0].notes, "", "the alarm's description is not the event's");
     assert.equal(events[0].location, "Depois do alarme");
@@ -190,10 +191,10 @@ describe("export -> import round trip", () => {
     ];
     const back = parseICS(toICS([{ entity_id: "calendar.x", name: "X", events: source }]));
     assert.deepEqual(back, [
-      { title: "Consulta, Dra. Ana; sala 2", date: "2026-11-05", start: "15:00", end: "16:15", end_date: "", location: "Clínica \\ Centro", notes: "#remédio\nDose: 1\nTomar com água", repeat: "", rrule: "" },
-      { title: "Viagem", date: "2026-12-20", start: "", end: "", end_date: "2026-12-26", location: "", notes: "", repeat: "", rrule: "" },
-      { title: "Plantão", date: "2026-11-06", start: "22:00", end: "06:00", end_date: "2026-11-07", location: "", notes: "", repeat: "", rrule: "" },
-      { title: source[3].summary, date: "2026-11-08", start: "08:00", end: "09:00", end_date: "", location: "", notes: "ç".repeat(200), repeat: "", rrule: "" },
+      { title: "Consulta, Dra. Ana; sala 2", date: "2026-11-05", start: "15:00", end: "16:15", end_date: "", location: "Clínica \\ Centro", notes: "#remédio\nDose: 1\nTomar com água", repeat: "", rrule: "", uid: "a" },
+      { title: "Viagem", date: "2026-12-20", start: "", end: "", end_date: "2026-12-26", location: "", notes: "", repeat: "", rrule: "", uid: "b" },
+      { title: "Plantão", date: "2026-11-06", start: "22:00", end: "06:00", end_date: "2026-11-07", location: "", notes: "", repeat: "", rrule: "", uid: "c" },
+      { title: source[3].summary, date: "2026-11-08", start: "08:00", end: "09:00", end_date: "", location: "", notes: "ç".repeat(200), repeat: "", rrule: "", uid: "d" },
     ]);
     assert.equal(at(2026, 11, 5).getTimezoneOffset(), 180);
   });
@@ -203,6 +204,66 @@ describe("export -> import round trip", () => {
     assert.equal(parseICS(text)[0].notes, "Arquivos em C:\\novos\\notas");
     const back = parseICS(toICS([{ entity_id: "c", name: "x", events: [{ uid: "u", summary: "S", start: "2026-11-02", end: "2026-11-03", all_day: true, description: "C:\\novos\\notas" }] }]));
     assert.equal(back[0].notes, "C:\\novos\\notas");
+  });
+});
+
+// 1.221.0: o que se repete vai uma vez só no .ics, com a regra e as exceções, e volta igual (antes, cada dia ia como um evento
+// solto, e a rotina de todo dia voltava como dezenas de rotinas)
+describe("o .ics por séries", () => {
+  const linhas = (text) => text.replace(/\r\n /g, "").split("\r\n");
+  const semana = { uid: "lixo", summary: "Tirar o lixo", start: "2026-12-07T22:00:00-03:00", end: "2026-12-07T22:15:00-03:00", description: "#rotina", rrule: "FREQ=WEEKLY;BYDAY=MO,TH", fora: ["2026-12-14"], mudadas: [{ de: "2026-12-17", summary: "Tirar o lixo", start: "2026-12-18T07:00:00-03:00", end: "2026-12-18T07:15:00-03:00", location: "Fundos" }] };
+  const diaria = { uid: "louca", summary: "Louça", start: "2026-12-01", end: "2026-12-02", rrule: "FREQ=DAILY;UNTIL=20261231", fora: ["2026-12-05"] };
+  const casa = [{ entity_id: "calendar.casa", name: "Casa", series: [semana, diaria] }];
+  it("a regra, os dias tirados e o mudado, com a hora no fuso da casa", () => {
+    const l = linhas(toICS(casa, { fuso: "America/Sao_Paulo" }));
+    assert.equal(l.filter((x) => x === "BEGIN:VEVENT").length, 3);
+    for (const x of ["TZID:America/Sao_Paulo", "DTSTART;TZID=America/Sao_Paulo:20261207T220000", "DTEND;TZID=America/Sao_Paulo:20261207T221500", "RRULE:FREQ=WEEKLY;BYDAY=MO,TH", "EXDATE;TZID=America/Sao_Paulo:20261214T220000", "RECURRENCE-ID;TZID=America/Sao_Paulo:20261217T220000", "DTSTART:20261218T100000Z"]) assert.ok(l.includes(x), x);
+    for (const x of ["DTSTART;VALUE=DATE:20261201", "RRULE:FREQ=DAILY;UNTIL=20261231", "EXDATE;VALUE=DATE:20261205"]) assert.ok(l.includes(x), x);
+    assert.equal(l.filter((x) => x === "UID:lixo").length, 2, "o dia mudado tem o uid da série");
+    assert.ok(l.indexOf("BEGIN:VTIMEZONE") < l.indexOf("BEGIN:VEVENT"));
+  });
+  it("as vezes lidas do Home Assistant viram uma série; sem nada com hora que se repete, o arquivo não leva o fuso", () => {
+    const events = [1, 2, 3].map((d) => ({ uid: "louca", recurrence_id: `2026120${d}`, summary: "Louça", start: `2026-12-0${d}`, end: `2026-12-0${d + 1}`, rrule: "FREQ=DAILY" }));
+    const l = linhas(toICS([{ entity_id: "calendar.casa", name: "Casa", events }]));
+    assert.equal(l.filter((x) => x === "BEGIN:VEVENT").length, 1);
+    assert.ok(l.includes("RRULE:FREQ=DAILY"));
+    assert.ok(!l.includes("BEGIN:VTIMEZONE"));
+  });
+  it("na volta, a mesma série: uma entrada, com os dias tirados e o mudado", () => {
+    const [a, b, ...resto] = parseICS(toICS(casa, { fuso: "America/Sao_Paulo" }));
+    assert.equal(resto.length, 0);
+    assert.deepEqual(a, { title: "Tirar o lixo", date: "2026-12-07", start: "22:00", end: "22:15", end_date: "", location: "", notes: "#rotina", repeat: "", rrule: "FREQ=WEEKLY;BYDAY=MO,TH", uid: "lixo", fora: ["2026-12-14"], mudadas: [{ de: "2026-12-17", title: "Tirar o lixo", date: "2026-12-18", start: "07:00", end: "07:15", end_date: "", location: "Fundos", notes: "", repeat: "", rrule: "" }] });
+    assert.deepEqual([b.uid, b.rrule, b.fora, "mudadas" in b], ["louca", "FREQ=DAILY;UNTIL=20261231", ["2026-12-05"], false]);
+    assert.deepEqual(parseICS(toICS(casa, { fuso: "Fuso que o navegador não conhece" })).map((e) => e.start), ["22:00", ""], "sem conhecer o fuso, vale a hora daqui");
+  });
+  it("de outra agenda: vários dias num EXDATE, e o dia cancelado sai da série", () => {
+    const [e] = parseICS(
+      ics(
+        ...vevent("UID:x", "RECURRENCE-ID:20261109T120000Z", "STATUS:CANCELLED", "SUMMARY:Aula", "DTSTART:20261109T120000Z"),
+        ...vevent("UID:x", "SUMMARY:Aula", "DTSTART:20261102T120000Z", "DTEND:20261102T130000Z", "RRULE:FREQ=WEEKLY", "EXDATE:20261116T120000Z,20261123T120000Z,errado"),
+      ),
+    );
+    assert.deepEqual(e.fora, ["2026-11-16", "2026-11-23", "2026-11-09"]);
+    assert.equal(e.mudadas, undefined);
+  });
+  it("o fuso com horário de verão: cada mudança na hora que valia antes; sem ele, uma parte só", () => {
+    const sem = fusoICS("America/Sao_Paulo", () => 180, Date.UTC(2026, 11, 24));
+    assert.deepEqual(sem, ["BEGIN:VTIMEZONE", "TZID:America/Sao_Paulo", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:-0300", "TZOFFSETTO:-0300", "END:STANDARD", "END:VTIMEZONE"]);
+    // Nova York, só em 2027: 14/03 às 2h (-0500 → -0400) e 07/11 às 2h (-0400 → -0500)
+    const [verao, inverno] = [Date.UTC(2027, 2, 14, 7), Date.UTC(2027, 10, 7, 6)];
+    const ny = fusoICS("America/New_York", (ms) => (ms >= verao && ms < inverno ? 240 : 300), Date.UTC(2026, 11, 24));
+    assert.deepEqual(ny.slice(7, 17), ["BEGIN:DAYLIGHT", "DTSTART:20270314T020000", "TZOFFSETFROM:-0500", "TZOFFSETTO:-0400", "END:DAYLIGHT", "BEGIN:STANDARD", "DTSTART:20271107T020000", "TZOFFSETFROM:-0400", "TZOFFSETTO:-0500", "END:STANDARD"]);
+    assert.equal(ny[2], "BEGIN:STANDARD");
+    const noVerao = fusoICS("X", (ms) => (ms < Date.UTC(2027, 1, 1) ? -120 : -60), Date.UTC(2026, 11, 24));
+    assert.deepEqual(noVerao.slice(2, 6), ["BEGIN:DAYLIGHT", "DTSTART:19700101T000000", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0200"]);
+  });
+  it("cleanEvent e cleanExcecoes: só os campos do calendário, e só os dias que valem", () => {
+    assert.deepEqual(cleanEvent({ start: "2026-12-01", end: "2026-12-02", summary: "x", uid: "u", location: "", description: "d".repeat(9000) }), { start: "2026-12-01", end: "2026-12-02", summary: "x", description: "d".repeat(8000) });
+    for (const ruim of [null, "x", { summary: "x" }, { summary: 3, start: "a", end: "b" }]) assert.throws(() => cleanEvent(ruim), { code: "invalid_format" });
+    const m = { de: "2026-12-03", summary: "x", start: "2026-12-04", end: "2026-12-05", rrule: "FREQ=DAILY" };
+    assert.deepEqual(cleanExcecoes({ fora: ["2026-12-02", "ontem", 3], mudadas: [m, null, { ...m, de: "x" }] }), { fora: ["2026-12-02"], mudadas: [{ de: "2026-12-03", summary: "x", start: "2026-12-04", end: "2026-12-05" }] });
+    assert.equal(cleanExcecoes({ fora: [], mudadas: "x" }), null);
+    assert.equal(cleanExcecoes({}), null);
   });
 });
 

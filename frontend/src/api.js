@@ -419,7 +419,7 @@ export class Api {
       body: file,
     });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || `Erro ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(body.error || `Erro ${res.status}`), { code: body.code });
     return body;
   }
 

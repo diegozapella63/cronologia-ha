@@ -77,6 +77,8 @@ function parseDuration(v) {
 /**
  * Events in the same shape the AI review uses:
  * {title, date, start, end, end_date, location, notes, repeat, rrule}
+ * 1.221.0: and uid (when the file has one); of a series, fora (the days taken out: EXDATE, or a cancelled one) and mudadas
+ * (the days changed: RECURRENCE-ID), [{de: the day it was, ...the event}]. Before, both were lost.
  */
 export function parseICS(text) {
   const out = [];
@@ -84,7 +86,7 @@ export function parseICS(text) {
   let depth = 0;
   for (const line of unfold(text)) {
     if (/^BEGIN:VEVENT/i.test(line)) {
-      cur = {};
+      cur = { fora: [] };
       depth = 0;
       continue;
     }
@@ -113,11 +115,17 @@ export function parseICS(text) {
     else if (p.name === "DURATION") cur.duration = parseDuration(p.value);
     else if (p.name === "RRULE") cur.rrule = p.value.trim();
     else if (p.name === "STATUS") cur.status = p.value.trim().toUpperCase();
-    else if (p.name === "RECURRENCE-ID") cur.recurrence = true;
+    else if (p.name === "UID") cur.uid = unescape(p.value.trim());
+    else if (p.name === "RECURRENCE-ID") cur.de = parseDate(p);
+    else if (p.name === "EXDATE") cur.fora.push(...p.value.split(",").map((value) => parseDate({ ...p, value })).filter(Boolean));
   }
   const events = [];
-  for (const e of out) {
-    if (!e.dtstart || e.status === "CANCELLED" || e.recurrence) continue;
+  const series = new Map(); // uid → the repeating event of the file
+  const mudados = out.filter((e) => e.de);
+  for (const e of [...out.filter((x) => !x.de), ...mudados]) {
+    const serie = e.de && series.get(e.uid);
+    if (serie && e.status === "CANCELLED") serie.fora.push(ymd(e.de.date));
+    if (!e.dtstart || e.status === "CANCELLED") continue;
     const s = e.dtstart.date;
     let end = e.dtend ? e.dtend.date : e.duration != null ? new Date(s.getTime() + e.duration) : null;
     const allDay = e.dtstart.allDay;
@@ -141,8 +149,18 @@ export function parseICS(text) {
       ev.end = hm(end);
       if (ymd(end) !== ymd(s)) ev.end_date = ymd(end);
     }
+    if (serie) {
+      serie.mudadas.push({ de: ymd(e.de.date), ...ev });
+      continue;
+    }
+    if (e.uid) ev.uid = e.uid;
+    if (ev.rrule) {
+      Object.assign(ev, { fora: e.fora.map((x) => ymd(x.date)), mudadas: [] });
+      if (e.uid) series.set(e.uid, ev);
+    }
     events.push(ev);
   }
+  for (const ev of events) for (const k of ["fora", "mudadas"]) if (ev[k] && !ev[k].length) delete ev[k];
   return events;
 }
 

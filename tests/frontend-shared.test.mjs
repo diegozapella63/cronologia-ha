@@ -382,15 +382,22 @@ describe("data panel: Mais › Dados", () => {
     assert.match(controls(v).find((c) => c.text === "Criar backup").attrs, /disabled/);
     for (const b of ["Escolher", "Ver backups", "Ver versões"]) assert.doesNotMatch(controls(v).find((c) => c.text === b).attrs, /disabled/);
   });
-  it("a download in the app says it is gathering the events (except the JSON); in the preview, that it doesn't download", () => {
+  it("a download in the app says it is gathering the events (1.221.0: the JSON brings them too); in the preview, that it doesn't download", () => {
     const p = P();
     click(p._renderDataPanel(), "Baixar ZIP");
     click(p._renderDataPanel(), "Baixar JSON");
-    assert.deepEqual(p.toasts, ["Juntando os eventos de todos os calendários…"]);
+    assert.deepEqual(p.toasts, ["Juntando os eventos de todos os calendários…", "Juntando os eventos de todos os calendários…"]);
     const q = P({ dataUrl: () => "" });
     let prevented = false;
     click(q._renderDataPanel(), "Baixar CSV", { preventDefault: () => (prevented = true) });
     assert.deepEqual([prevented, q.toasts], [true, ["Na prévia os arquivos não são baixados."]]);
+  });
+  it("1.221.0: a download with no connection does not open an error page: it says so and what to do", () => {
+    const p = P();
+    p._semConexao = () => "o Home Assistant";
+    let prevented = false;
+    click(p._renderDataPanel(), "Baixar ZIP", { preventDefault: () => (prevented = true) });
+    assert.deepEqual([prevented, p.toasts], [true, ["Sem conexão com o Home Assistant. Tente de novo."]]);
   });
   it("Ver backups (1.128.0): loading, none, the share unavailable", async () => {
     const p = P({ backups: { available: true, backups: [] } });
@@ -414,23 +421,74 @@ describe("data panel: Mais › Dados", () => {
     assert.match(text(p._renderDataPanel()), /Criando…/);
     await run;
     assert.deepEqual([p.toasts[0], p.haptics, p._busy], ["Backup criado", ["success"], null]);
+    // 1.221.0: um calendário que não respondeu fica de fora do backup, e o aviso diz qual
+    const sem = P({ createBackup: { name: "x.zip", fora: ["Casa"] } });
+    await sem._createBackup();
+    const sem2 = P({ createBackup: { name: "x.zip", fora: ["Casa", "Remédios", "Escola"] } });
+    await sem2._createBackup();
+    assert.deepEqual([sem.toasts, sem2.toasts], [["Backup criado sem Casa: o calendário não respondeu."], ["Backup criado sem Casa, Remédios e Escola: os calendários não responderam."]]);
     const q = P({ createBackup: new Error("disco cheio") });
     await q._createBackup();
     assert.deepEqual(q.toasts, ["Não consegui criar o backup. disco cheio"]);
   });
-  it("import: asks first, then says how many calendars and points; a failure says why", async () => {
+  it("import: asks first, then says it is done and how many events came back; a failure says why", async () => {
     const p = P();
     click(p._renderDataPanel(), "Escolher arquivo");
     assert.deepEqual([p.input.value, p.input.clicks], ["", 1]);
     p._onDataImport({ target: { files: [{ name: "agenda.zip" }], value: "x" } });
-    assert.match(p._form.text, /passam a ser os de “agenda\.zip”\. Os eventos dos calendários não mudam\./);
+    assert.match(p._form.text, /passam a ser os de “agenda\.zip”\. Os remédios, rotinas, contas e manutenções que faltarem voltam aos calendários\. Os outros eventos não mudam\./);
     await p._form.run();
-    assert.deepEqual(p.toasts, ["Importado: 2 agendas e 1 ponto registrado"]);
+    assert.deepEqual([p.toasts, p._sheet], [["Dados importados"], null]);
+    for (const [events, fim] of [[1, "1 evento voltou"], [12, "12 eventos voltaram"]]) {
+      const v = P({ importData: { calendars: 2, points: 1, events, haviam: 3, faltou: [], traz_eventos: true } });
+      v._onDataImport({ target: { files: [{ name: "agenda.zip" }] } });
+      await v._form.run();
+      assert.deepEqual(v.toasts, [`Dados importados. ${fim} aos calendários`]);
+    }
     const q = P({ importData: new Error("arquivo inválido") });
     q._onDataImport({ target: { files: [{ name: "x.json" }] } });
     await q._form.run();
     assert.deepEqual(q.toasts, ["Não consegui importar. arquivo inválido"]);
+    assert.deepEqual([q._sheet, q._form.andando], ["confirm", ""], "the window stays, to try again");
     P()._onDataImport({ target: { files: [] } });
+  });
+  it("1.221.0: the window stays open while it runs; closed in the middle, the error still shows", async () => {
+    let falha;
+    const p = P();
+    p._confirmRestoreBackup({ name: "b", date: 0 });
+    const anda = p._trocaDados(() => new Promise((_, no) => (falha = no)), { andando: "Restaurando…", pronto: "Backup restaurado", titulo: "Nem tudo voltou" });
+    assert.deepEqual([p._sheet, p._form.andando], ["confirm", "Restaurando…"]);
+    p._sheet = null;
+    falha(new Error("caiu"));
+    await anda;
+    assert.deepEqual([p.toasts, p._form.andando], [["caiu"], "Restaurando…"]);
+  });
+  it("1.221.0: what did not come back (or did not go) is listed with the reason and what to do", async () => {
+    const x = (nome, eventos, motivo, quais = []) => ({ nome, eventos, motivo, quais });
+    const p = P({ restoreBackup: { events: 3, faltou: [x("Sítio", 2, "sem_calendario"), x("Escola", 1, "sem_resposta"), x("Feriados", 1, "so_leitura"), x("Casa", 5, "recusou", ["Lavar a louça", "Regar as plantas", "Pia"]), x("Pets", 1, "outro_motivo")] } });
+    p._confirmRestoreBackup({ name: "b", date: 0 });
+    await p._form.run();
+    assert.deepEqual([p._sheet, p.toasts], ["faltou", []]);
+    const t = text(p._renderFaltou());
+    assert.match(t, /^Nem tudo voltou 3 eventos voltaram aos calendários\. O resto, não: Sítio · 2 eventos Este calendário não existe mais\. Crie um com esse nome no Home Assistant e tente de novo\. Escola · 1 evento O calendário não respondeu\. Tente de novo daqui a pouco\./);
+    assert.match(t, /Feriados · 1 evento O calendário só deixa ler\. Libere a edição no Home Assistant e tente de novo\./);
+    assert.match(t, /Casa · 5 eventos O calendário não aceitou Lavar a louça, Regar as plantas, Pia e outros\. Crie de novo pelo Novo\./);
+    assert.match(t, /Pets · 1 evento O calendário não respondeu\./, "um motivo que a tela não conhece");
+    click(p._renderFaltou(), "Entendi");
+    assert.equal(p._sheet, null);
+    const z = P({ resetData: { events: 9, ficou: [x("Casa", 1, "ficou", ["Pia"]), x("Escola", 0, "sem_resposta"), x("Remédios", 4, "ficou", ["Vitamina D", "Dipirona"])] } });
+    z._confirmReset();
+    await z._form.run();
+    assert.match(text(z._renderFaltou()), /^Nem tudo saiu 9 eventos saíram dos calendários\. O resto, não: Casa · 1 evento Continua no calendário: Pia\. Toque em Apagar tudo de novo\. Escola O calendário não respondeu\. .*Remédios · 4 eventos Continuam no calendário: Vitamina D, Dipirona e outros\./);
+  });
+  it("1.221.0: an old backup has no events: the window says so; a version from before too, without the window", async () => {
+    const p = P({ restoreBackup: { calendars: 2, traz_eventos: false }, restoreVersion: { calendars: 2, traz_eventos: false } });
+    p._confirmRestoreBackup({ name: "b", date: 0 });
+    await p._form.run();
+    assert.match(text(p._renderFaltou()), /^Backup restaurado Este backup é antigo e não traz os remédios, rotinas, contas e manutenções\. Os que estão nos calendários continuam lá\. Se faltar algum, crie de novo pelo Novo\. Entendi$/);
+    p._confirmRestoreVersion({ name: "v", when: 0 });
+    await p._form.run();
+    assert.deepEqual(p.toasts, ["Versão restaurada"], "a versão automática nunca tem os eventos: não é falta");
   });
   it("restore a backup or a version: asks first; errors show", async () => {
     const p = P();
@@ -448,7 +506,7 @@ describe("data panel: Mais › Dados", () => {
     assert.deepEqual(q.toasts, ["corrompido", "sumiu"]);
   });
   it("Começar do zero: asks first (Apagar tudo, in red), then the server; a failure says why", async () => {
-    const p = P({ resetData: { calendars: 3, points: 0, checks: 0 } });
+    const p = P({ resetData: { calendars: 3, points: 0, checks: 0, events: 12, ficou: [] } });
     click(p._renderDataPanel(), "Apagar tudo");
     assert.equal(p._sheet, "confirm");
     assert.deepEqual([p._form.title, p._form.label, p._form.danger], ["Começar do zero?", "Apagar tudo", true]);

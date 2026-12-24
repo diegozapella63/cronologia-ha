@@ -42,6 +42,10 @@ describe("Mais › Dados: export", () => {
     assert.equal(j.app.accent, "verde");
     assert.equal("sent" in j, false);
     assert.equal("mirror" in j, false);
+    // 1.221.0: the medicines, chores, bills and maintenance go too, one entry per series
+    const nomes = j.events.flatMap((x) => x.events.map((e) => e.summary));
+    assert.equal(new Set(j.events.flatMap((x) => x.events.map((e) => e.uid))).size, nomes.length);
+    assert.ok(nomes.includes("Lavar a louça") && nomes.includes("Trocar o filtro de água") && !nomes.includes("Dentista"), nomes.join(", "));
   });
   it("CSV: every event of every calendar, for Excel", async () => {
     const res = await fetch(`${stack.url}/api/export/csv`);
@@ -72,7 +76,8 @@ describe("Mais › Dados: import, versions, backups", () => {
     await c.subscribe("cronologia/prefs/subscribe", {}, (p) => pushed.push(p));
     const res = await post("/api/import", JSON.stringify(changed), { "x-file-name": encodeURIComponent("meu backup.json") });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { calendars: 1, points: 0, checks: 1 });
+    // 1.221.0: e os eventos do app, que já estavam todos nos calendários
+    assert.deepEqual(await res.json(), { calendars: 1, points: 0, checks: 1, events: 0, haviam: exported.events.flatMap((x) => x.events).length, faltou: [], traz_eventos: true });
     await waitFor(() => pushed.length, { what: "the new settings pushed" });
     const b = await c.call("cronologia/bootstrap");
     assert.equal(b.prefs.app.accent, "rosa");

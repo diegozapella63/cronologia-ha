@@ -238,6 +238,11 @@ export class Home {
     return (await res.json()).map((e) => ({ ...e, start: pick(e.start), end: pick(e.end) }));
   }
 
+  /** 1.221.0: os do app que não se repetem e começam de `fim` em diante, além do que o backup lê (a manutenção de 2 em 2 anos). */
+  maisLonge(id, fim) {
+    return ((this.tracked.get(id) || {}).events || []).filter((e) => e.uid && !e.rrule && msOf(e.start) >= +fim && parseKind(e.description));
+  }
+
   /** After a change made through the app on a polled calendar. */
   refreshCalendar(id) {
     const t = this.tracked.get(id);
@@ -385,7 +390,7 @@ export class Home {
    * app (the calendar may still be showing the change).
    */
   async healAfter(occs) {
-    if (this.healing || Date.now() - (this.lastMove || 0) < 30000) return;
+    if (this.quieto || this.healing || Date.now() - (this.lastMove || 0) < 30000) return;
     const today = new Date();
     const recent = [ymd(today), ymd(addDays(today, -1))];
     const done = Object.values(this.store.data.checks).filter((v) => v && v.moved && v.kind !== "manutencao" && !v.skipped && recent.includes(v.moved.day));
@@ -433,6 +438,8 @@ export class Home {
     // A new day: move the followed window.
     const day = ymd(new Date());
     for (const [id, t] of this.tracked) if (t.day !== day) this.track(id);
+    // 1.221.0: o Restaurar está pondo os eventos nos calendários: sem as marcações deles, uma dose tomada avisaria de novo
+    if (this.quieto) return;
     this.rollover().catch((err) => this.log.warn(`Placar: ${err.message}`));
     this.rebuild();
     this.sendAlerts().catch((err) => this.log.warn(`Avisos: ${err.message}`));

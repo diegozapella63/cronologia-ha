@@ -1,5 +1,6 @@
 // Sample calendars with simple recurrence, shared by dev/fake-ha.mjs (the fake
 // Home Assistant) and the preview page. Plain JavaScript, no Node APIs.
+import { diasDaSerie, lerRegra, regraDoMes } from "../../cronologia/rootfs/app/lib/repeticao.js";
 
 const DAY = 86400000;
 const pad = (n) => String(n).padStart(2, "0");
@@ -35,72 +36,18 @@ function parseWhen(v) {
   return { allDay: false, ms };
 }
 
-function parseRrule(rrule) {
-  if (!rrule) return null;
-  const out = { freq: null, interval: 1, count: null, until: null, byday: null };
-  const WD = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
-  for (const part of rrule.replace(/^RRULE:/, "").split(";")) {
-    const [k, v] = part.split("=");
-    if (k === "FREQ") out.freq = v;
-    else if (k === "INTERVAL") out.interval = Number(v) || 1;
-    else if (k === "COUNT") out.count = Number(v);
-    else if (k === "BYDAY") out.byday = v.split(",").map((d) => WD[d.slice(-2)]).filter((d) => d != null);
-    else if (k === "UNTIL") {
-      const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?/.exec(v);
-      if (m && m[7]) out.until = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-      else if (m) out.until = new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 23, m[5] ? +m[5] : 59, m[6] ? +m[6] : 59).getTime();
-    }
-  }
-  if (!["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(out.freq)) fail("invalid_format", "Unsupported rrule");
-  return out;
-}
+const regraVale = (rrule) => rrule && !lerRegra(rrule) && fail("invalid_format", "Unsupported rrule");
 
-function step(ms, rule, n) {
-  const d = new Date(ms);
-  if (rule.freq === "DAILY") d.setDate(d.getDate() + n * rule.interval);
-  else if (rule.freq === "WEEKLY") d.setDate(d.getDate() + 7 * n * rule.interval);
-  else if (rule.freq === "MONTHLY") d.setMonth(d.getMonth() + n * rule.interval);
-  else d.setFullYear(d.getFullYear() + n * rule.interval);
-  return d.getTime();
-}
-
-const mondayOf = (ms) => {
-  const d = new Date(ms);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d.getTime();
-};
-
+/** As vezes de um evento na janela, pela regra da RFC, como o Home Assistant (1.221.0: o dia 31 não vira o dia 3 do mês que vem). */
 function expand(ev, from, to) {
   const dur = ev.end - ev.start;
+  if (!ev.rrule) return ev.start < to && ev.end > from ? [{ start: ev.start, end: ev.end, rid: null }] : [];
+  const t = new Date(ev.start);
   const out = [];
-  const rule = parseRrule(ev.rrule);
-  if (!rule) {
-    if (ev.start < to && ev.end > from) out.push({ start: ev.start, end: ev.end, rid: null });
-    return out;
-  }
-  if (rule.freq === "WEEKLY" && rule.byday && rule.byday.length) {
-    // Every chosen weekday of every INTERVAL-th week (weeks start on Monday).
-    const week0 = mondayOf(ev.start);
-    for (let i = 0, n = 0; i < 4000; i++) {
-      const d = new Date(ev.start);
-      d.setDate(d.getDate() + i);
-      const s = d.getTime();
-      if (s >= to || (rule.until != null && s > rule.until)) break;
-      if (Math.round((mondayOf(s) - week0) / (7 * DAY)) % rule.interval || !rule.byday.includes(d.getDay())) continue;
-      if (rule.count != null && ++n > rule.count) break;
-      const rid = recId(ev.allDay, s);
-      if (s + dur > from && !ev.exdates.has(rid)) out.push({ start: s, end: s + dur, rid });
-    }
-    return out;
-  }
-  for (let n = 0; n < 3000; n++) {
-    const s = step(ev.start, rule, n);
-    if (rule.count != null && n >= rule.count) break;
-    if (rule.until != null && s > rule.until) break;
-    if (s >= to) break;
+  for (const dia of diasDaSerie(ev.allDay ? ymd(t) : isoLocal(ev.start), ev.rrule, { ate: ymd(new Date(to)) })) {
+    const s = fromYmd(dia).setHours(t.getHours(), t.getMinutes(), t.getSeconds());
     const rid = recId(ev.allDay, s);
-    if (s + dur > from && !ev.exdates.has(rid)) out.push({ start: s, end: s + dur, rid });
+    if (s < to && s + dur > from && !ev.exdates.has(rid)) out.push({ start: s, end: s + dur, rid });
   }
   return out;
 }
@@ -184,7 +131,7 @@ export function createCalendars() {
         mk("Tirar o lixo", at(-14, 19), at(-14, 19, 15), { rrule: `FREQ=WEEKLY;BYDAY=${[0, 2, 4].map((k) => WD_CODE[(today().getDay() + k) % 7]).join(",")}`, description: "#rotina\nQuem faz: Aurora\nPontos: 10\nO caminhão passa às 20h" }),
         allDay("Limpar a caixa de areia", -9, 1, { rrule: "FREQ=DAILY;INTERVAL=3", description: "#rotina\nQuem faz: Davi\nPontos: 15" }),
         allDay("Lavar a louça", -20, 1, { rrule: "FREQ=DAILY", description: "#rotina\nPontos: 10" }),
-        allDay("Conta de luz", 3, 1, { rrule: "FREQ=MONTHLY", description: "#conta\nValor: R$ 231,40\nLuz Exemplo · débito automático desligado" }),
+        allDay("Conta de luz", 3, 1, { rrule: `FREQ=MONTHLY${regraDoMes(new Date(dayAt(3)).getDate())}`, description: "#conta\nValor: R$ 231,40\nLuz Exemplo · débito automático desligado" }),
         allDay("Internet", -2, 1, { description: "#conta\nValor: R$ 119,90" }),
         allDay("Trocar o filtro de água", 5, 1, { description: maint("Davi", "6 meses", 7, [monthsAgo(6, 5)], 30) }),
         allDay("Limpar o ar-condicionado", -4, 1, { description: maint("Davi", "3 meses", 10, [monthsAgo(3, -4)], 40) }),
@@ -270,7 +217,7 @@ export function createCalendars() {
     const e = parseWhen(event.end);
     if (s.allDay !== e.allDay) fail("invalid_format", "Expected all values to be the same type");
     if (e.ms <= s.ms) fail("invalid_format", "Expected minimum event duration");
-    if (event.rrule) parseRrule(event.rrule);
+    regraVale(event.rrule);
     return { ...base, summary: event.summary, start: s.ms, end: e.ms, allDay: s.allDay, rrule: event.rrule || null, description: event.description || "", location: event.location || "" };
   }
 

@@ -9,6 +9,16 @@ const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
 
 const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const lista = (nomes) => nomes.join(", ").replace(/, ([^,]*)$/, " e $1");
+const quais = (x) => lista(x.eventos > x.quais.length ? [...x.quais, "outros"] : x.quais);
+/** 1.221.0: por que os eventos de um calendário não voltaram (ou não saíram), com o que fazer. */
+const PORQUE = {
+  sem_calendario: () => "Este calendário não existe mais. Crie um com esse nome no Home Assistant e tente de novo.",
+  sem_resposta: () => "O calendário não respondeu. Tente de novo daqui a pouco.",
+  so_leitura: () => "O calendário só deixa ler. Libere a edição no Home Assistant e tente de novo.",
+  recusou: (x) => `O calendário não aceitou ${quais(x)}. Crie de novo pelo Novo.`,
+  ficou: (x) => `${x.eventos === 1 ? "Continua" : "Continuam"} no calendário: ${quais(x)}. Toque em Apagar tudo de novo.`,
+};
 const WHY = { "antes-de-importar": "antes de importar", "antes-de-restaurar": "antes de restaurar", "antes-de-zerar": "antes de começar do zero" };
 
 export const DataMixin = (Base) =>
@@ -34,7 +44,8 @@ export const DataMixin = (Base) =>
       this.requestUpdate();
       try {
         const out = await this.api.createBackup();
-        this._showToast("Backup criado");
+        const fora = out.fora || [];
+        this._showToast(fora.length ? `Backup criado sem ${lista(fora)}: ${fora.length === 1 ? "o calendário não respondeu" : "os calendários não responderam"}.` : "Backup criado");
         this._haptic("success");
         await this._loadBackups();
       } catch (err) {
@@ -48,7 +59,43 @@ export const DataMixin = (Base) =>
       if (!this.api.dataUrl || !this.api.dataUrl(fmt)) {
         ev.preventDefault();
         this._showToast("Na prévia os arquivos não são baixados.");
-      } else if (fmt !== "json") this._showToast("Juntando os eventos de todos os calendários…");
+      } else if (this._semConexao && this._semConexao()) {
+        ev.preventDefault();
+        this._showToast(`Sem conexão com ${this._semConexao()}. Tente de novo.`);
+      } else this._showToast("Juntando os eventos de todos os calendários…");
+    }
+
+    /**
+     * 1.221.0: o Importar, o Restaurar e o Começar do zero mexem nos calendários e podem demorar: a janela fica aberta dizendo o
+     * que faz; no fim, o aviso ou, se algo não voltou (ou não saiu), o que foi e o que fazer. conta: quantos eventos mudaram.
+     */
+    async _trocaDados(chama, { andando, pronto, titulo, falha = "", arquivo = false, conta = (n) => `${plural(n, "evento voltou", "eventos voltaram")} aos calendários` }) {
+      this._setForm({ andando });
+      let n;
+      try {
+        n = (await chama()) || {};
+      } catch (err) {
+        if (this._sheet === "confirm") this._setForm({ andando: "" });
+        this._showToast(falha ? `${falha} ${err.message}` : err.message);
+        return;
+      }
+      this._haptic("success");
+      const faltou = n.faltou || n.ficou || [];
+      if (faltou.length) return this._openSheet("faltou", { titulo, texto: n.events ? `${conta(n.events)}. O resto, não:` : "", itens: faltou.map((x) => ({ nome: x.nome, eventos: x.eventos, porque: (PORQUE[x.motivo] || PORQUE.sem_resposta)(x) })) });
+      if (arquivo && n.traz_eventos === false) return this._openSheet("faltou", { titulo: pronto, texto: "Este backup é antigo e não traz os remédios, rotinas, contas e manutenções. Os que estão nos calendários continuam lá. Se faltar algum, crie de novo pelo Novo." });
+      await this._closeSheet();
+      this._showToast(`${pronto}${n.events && !n.ficou ? `. ${conta(n.events)}` : ""}`);
+    }
+
+    /** O que não voltou aos calendários (ou não saiu deles), com o porquê e o que fazer. */
+    _renderFaltou() {
+      const f = this._form;
+      return html`
+        <div class="sheet-head"><h3 class="display">${icon("circle-alert", "sh-ic")}${f.titulo}</h3></div>
+        ${f.texto ? html`<p class="confirm-text">${f.texto}</p>` : nothing}
+        ${f.itens ? html`<div class="data-list">${f.itens.map((x) => html`<div class="data-item"><div><b>${x.nome}${x.eventos ? ` · ${plural(x.eventos, "evento", "eventos")}` : ""}</b><p>${x.porque}</p></div></div>`)}</div>` : nothing}
+        <div class="sheet-actions"><button class="btn primary" @click=${() => this._closeSheet()}>${icon("check")}Entendi</button></div>
+      `;
     }
 
     _pickDataImport() {
@@ -64,18 +111,9 @@ export const DataMixin = (Base) =>
       if (!file) return;
       this._openSheet("confirm", {
         title: "Importar arquivo?",
-        text: `Os dados do app (nomes e cores das agendas, pessoas e avisos, placar e marcações) passam a ser os de “${clip(file.name, 40)}”. Os eventos dos calendários não mudam. Antes, o app guarda uma cópia do que existe hoje em Versões anteriores.`,
+        text: `Os ajustes, as pessoas, o placar e as marcações passam a ser os de “${clip(file.name, 40)}”. Os remédios, rotinas, contas e manutenções que faltarem voltam aos calendários. Os outros eventos não mudam. Antes, o app guarda uma cópia do que existe hoje em Versões anteriores.`,
         label: "Importar",
-        run: async () => {
-          this._closeSheet();
-          try {
-            const n = await this.api.importData(file);
-            this._haptic("success");
-            this._showToast(`Importado: ${plural(n.calendars, "agenda", "agendas")} e ${plural(n.points, "ponto registrado", "pontos registrados")}`);
-          } catch (err) {
-            this._showToast(`Não consegui importar. ${err.message}`);
-          }
-        },
+        run: () => this._trocaDados(() => this.api.importData(file), { andando: "Importando…", pronto: "Dados importados", titulo: "Nem tudo voltou", falha: "Não consegui importar.", arquivo: true }),
       });
     }
 
@@ -108,17 +146,9 @@ export const DataMixin = (Base) =>
     _confirmRestoreBackup(b) {
       this._openSheet("confirm", {
         title: "Restaurar este backup?",
-        text: `Os dados do app passam a ser os do backup de ${this._dateTime(b.date)}. Os eventos dos calendários não mudam (estão no .zip, para importar se precisar). Antes, o app guarda uma cópia do que existe hoje.`,
+        text: `Os dados do app passam a ser os do backup de ${this._dateTime(b.date)}. Os remédios, rotinas, contas e manutenções que faltarem voltam aos calendários. Os outros eventos não mudam. Antes, o app guarda uma cópia do que existe hoje.`,
         label: "Restaurar",
-        run: async () => {
-          this._closeSheet();
-          try {
-            await this.api.restoreBackup(b.name);
-            this._showToast("Backup restaurado");
-          } catch (err) {
-            this._showToast(err.message);
-          }
-        },
+        run: () => this._trocaDados(() => this.api.restoreBackup(b.name), { andando: "Restaurando…", pronto: "Backup restaurado", titulo: "Nem tudo voltou", arquivo: true }),
       });
     }
 
@@ -133,16 +163,7 @@ export const DataMixin = (Base) =>
         text: "Apaga tudo, menos as configurações: os remédios, rotinas, contas e manutenções do app nos calendários ligados aqui, as marcações e o placar. Os outros compromissos ficam. Antes, o app guarda uma cópia em Versões anteriores; restaurar traz os eventos de volta.",
         label: "Apagar tudo",
         danger: true,
-        run: async () => {
-          this._closeSheet();
-          try {
-            await this.api.resetData();
-            this._haptic("success");
-            this._showToast("Pronto: começou do zero");
-          } catch (err) {
-            this._showToast(`Não consegui apagar. ${err.message}`);
-          }
-        },
+        run: () => this._trocaDados(() => this.api.resetData(), { andando: "Apagando…", pronto: "Pronto: começou do zero", titulo: "Nem tudo saiu", falha: "Não consegui apagar.", conta: (n) => `${plural(n, "evento saiu", "eventos saíram")} dos calendários` }),
       });
     }
 
@@ -161,15 +182,7 @@ export const DataMixin = (Base) =>
         title: "Restaurar esta versão?",
         text: `Os dados do app voltam a ser os de ${this._dateTime(v.when)}.${v.events ? ` ${plural(v.events, "evento volta", "eventos voltam")} aos calendários.` : ""} Antes, o app guarda uma cópia do que existe hoje.`,
         label: "Restaurar",
-        run: async () => {
-          this._closeSheet();
-          try {
-            await this.api.restoreVersion(v.name);
-            this._showToast("Versão restaurada");
-          } catch (err) {
-            this._showToast(err.message);
-          }
-        },
+        run: () => this._trocaDados(() => this.api.restoreVersion(v.name), { andando: "Restaurando…", pronto: "Versão restaurada", titulo: "Nem tudo voltou" }),
       });
     }
 
@@ -210,7 +223,7 @@ export const DataMixin = (Base) =>
           <ul class="opts">
             ${line("Eventos (CSV)", "Abre no Excel e no Google Planilhas, com um evento por linha.", exp("csv", "Baixar CSV"), "sheet")}
             ${line("Agenda (.ics)", "Os eventos dos calendários que você escolher, para abrir no Google Agenda, no Outlook ou no iPhone.", html`<button class="btn outline sm" @click=${() => this._openExport()}>${icon("calendar")}Escolher</button>`, "calendar")}
-            ${line("Dados completos (JSON)", "Os ajustes, modelos, marcações e pontos do app, para backup ou para outro sistema.", exp("json", "Baixar JSON"), "braces")}
+            ${line("Dados completos (JSON)", "Os ajustes, os remédios, rotinas, contas e manutenções, as marcações e os pontos, para backup ou para outro sistema.", exp("json", "Baixar JSON"), "braces")}
             ${line("Tudo (ZIP)", "Os dados do app, os eventos de cada calendário em .ics e as planilhas de eventos e pontos num arquivo só.", exp("zip", "Baixar ZIP"), "archive")}
           </ul>
         </div>

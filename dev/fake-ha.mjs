@@ -5,7 +5,7 @@
 // entity registry, an AI Task, people with phones (notify.mobile_app_*), the
 // event bus and the REST states API (sensors).
 //   Test helpers: GET /dev/notifications, POST /dev/fire {event_type, data},
-//   GET /api/states/<entity>.
+//   POST /dev/falhas {ws: [commands], rest: [calendars]} (what fails from now on), GET /api/states/<entity>.
 //   Variants for the tests (env): FAKE_NO_UPDATE=calendar.x (creates and deletes, no
 //   update, like Google), FAKE_FEATURES=calendar.x=0,calendar.y=1 (supported_features),
 //   FAKE_EXTRA_CALENDARS=1 (a CalDAV, a Google and a read-only Outlook calendar too),
@@ -363,6 +363,14 @@ const server = http.createServer(async (req, res) => {
     const b = await readBody(req);
     fire(b.event_type, b.data || {});
     console.log("fired", b.event_type, JSON.stringify(b.data || {}));
+    return sendJson(res, { ok: true });
+  }
+  if (url.pathname === "/dev/falhas" && req.method === "POST") {
+    const b = await readBody(req);
+    for (const [quais, novas] of [[FAILS, b.ws], [FAILS_REST, b.rest]]) {
+      quais.clear();
+      for (const x of novas || []) quais.add(x);
+    }
     return sendJson(res, { ok: true });
   }
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return res.writeHead(401).end("401: Unauthorized");

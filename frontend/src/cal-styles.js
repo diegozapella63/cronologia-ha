@@ -1511,7 +1511,9 @@ export const calStyles = css`
     border-radius: 16px;
     padding: 10px 10px 8px 12px;
   }
-  .rv-card.off {
+  /* 1.221.0: o que não vai esmaece; a linha de baixo, não (é onde diz que já está no calendário) */
+  .rv-card.off .rv-title,
+  .rv-card.off .rv-when {
     opacity: 0.5;
   }
   .rv-top {
@@ -1542,8 +1544,11 @@ export const calStyles = css`
     gap: 6px;
     white-space: nowrap;
   }
+  /* o Dia todo ao lado da data: a mesma altura e o mesmo canto do campo pequeno (.pickf.sm) */
   .rv-when .pick {
+    min-height: 36px;
     padding: 4px 10px;
+    border-radius: 10px;
   }
   .rv-meta {
     margin: 4px 0 0 44px;

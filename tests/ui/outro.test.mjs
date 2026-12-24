@@ -359,7 +359,7 @@ describe("o período do Exportar agenda com o Outro", () => {
     const app = await novoApp();
     app._openExport();
     const v = () => app._renderExportSheet();
-    assert.match(text(v()), /Próximos 3 meses Próximos 12 meses Último ano e próximo Outro Cada repetição/);
+    assert.match(text(v()), /Próximos 3 meses Próximos 12 meses Último ano e próximo Outro O que se repete vai uma vez só, com a repetição\./);
     click(v(), "Próximos 3 meses");
     const [a, b] = app._exportRange("3m");
     click(v(), "Outro");

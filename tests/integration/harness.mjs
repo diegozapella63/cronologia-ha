@@ -214,6 +214,8 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
   };
   /** The fake HA's test helpers. */
   stack.fire = (event_type, data) => fetch(`${stack.ha}/dev/fire`, { method: "POST", body: JSON.stringify({ event_type, data }) }).then((r) => r.json());
+  /** What fails in the fake HA from now on: {ws: ["calendar/event/delete"], rest: ["calendar.casa"]}; {}: nothing. */
+  stack.falhas = (o) => fetch(`${stack.ha}/dev/falhas`, { method: "POST", body: JSON.stringify(o) }).then((r) => r.json());
   stack.notifications = () => fetch(`${stack.ha}/dev/notifications`).then((r) => r.json());
   stack.todoItems = (id) => fetch(`${stack.ha}/dev/todo?entity_id=${id}`).then((r) => r.json());
   stack.todoChange = (entity_id, service, data) => fetch(`${stack.ha}/dev/todo`, { method: "POST", body: JSON.stringify({ entity_id, service, data }) }).then((r) => r.json());

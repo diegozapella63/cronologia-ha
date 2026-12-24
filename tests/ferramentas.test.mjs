@@ -1488,6 +1488,11 @@ describe("1.123.0: what only the screen did", () => {
     await s.refused("fazer_backup", {}, /não está disponível/);
     s.f.backup = async () => ({ folder: "share/cronologia", name: "cronologia-2026.zip" });
     assert.equal((await s.call("fazer_backup")).texto, "Backup salvo em share/cronologia/cronologia-2026.zip.");
+    // 1.221.0: o calendário que não respondeu
+    for (const [fora, fim] of [[["Casa"], "Sem os eventos de Casa, que não respondeu: tente de novo mais tarde."], [["Casa", "Escola"], "Sem os eventos de Casa, Escola, que não responderam: tente de novo mais tarde."]]) {
+      s.f.backup = async () => ({ folder: "share/cronologia", name: "cronologia-2026.zip", fora });
+      assert.equal((await s.call("fazer_backup")).texto, `Backup salvo em share/cronologia/cronologia-2026.zip. ${fim}`);
+    }
   });
 });
 

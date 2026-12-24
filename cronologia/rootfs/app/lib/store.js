@@ -8,6 +8,7 @@ import { actor } from "./actor.js";
 import { DadosAviso, TENTAR_DE_NOVO, tirar } from "./dados-aviso.js";
 import { cleanAway, mirrorLists, NOW_CARDS, nowOrder } from "./kinds.js";
 import { VERSION_RE } from "./data.js";
+import { dadosSeguem } from "./series.js";
 import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
 import { scoreEvery } from "./score.js";
 
@@ -388,8 +389,11 @@ export class Store {
     return null;
   }
 
-  /** Swaps everything for `raw` (import, restore), keeping a copy of what was there. */
-  replaceAll(raw, reason, extra = null) {
+  /**
+   * Swaps everything for `raw` (import, restore), keeping a copy of what was there. trocas (1.221.0): the events that came
+   * back to the calendars with another uid; their marks and points follow them (lib/series.js).
+   */
+  replaceAll(raw, reason, extra = null, trocas = null) {
     const next = normalize(raw, true);
     // the house that did not open has neither: they come from the file
     if (!this.arquivo.naoAbriu) {
@@ -397,9 +401,10 @@ export class Store {
       next.mirror = this.data.mirror; // the tasks already in the ResolvIA list stay linked
     }
     if (this.timer) this.flush({ version: false });
-    this.version(reason, true, extra);
+    // 1.221.0: os eventos que vão sair dos calendários só saem com a cópia deles guardada
+    if (!this.version(reason, true, extra) && extra) throw Object.assign(new Error("Não consegui guardar a cópia de antes. Confira se há espaço livre e tente de novo."), { code: "no_copy" });
     this.arquivo.trocados();
-    this.data = next;
+    this.data = dadosSeguem(next, trocas);
     this.prune();
     this.flush({ version: false });
     return this.data;
@@ -433,14 +438,15 @@ export class Store {
   /** Copies the file as it is now to /data/versoes (at most every 10 min unless forced). */
   version(reason = "auto", force = false, extra = null) {
     if (!force && Date.now() - this.lastVersion < VERSION_EVERY) return null;
-    // o arquivo que não abre não vira versão (ele já está guardado ao lado e tiraria uma boa das 3)
-    if (this.arquivo.ruim || !fs.existsSync(this.file)) return null;
+    // o arquivo que não abre não vira versão (ele já está guardado ao lado e tiraria uma boa das 3); com extra (os eventos),
+    // a cópia é do que está aberto: num app reinstalado, sem arquivo, os eventos também precisam dela
+    if (!extra && (this.arquivo.ruim || !fs.existsSync(this.file))) return null;
     const name = `cronologia-${stamp()}-${reason}.json`;
     try {
       fs.mkdirSync(this.versionsDir, { recursive: true });
       if (extra) {
         const full = path.join(this.versionsDir, name);
-        fs.writeFileSync(full, JSON.stringify({ ...JSON.parse(fs.readFileSync(this.file, "utf8")), ...extra }), { mode: 0o600 });
+        fs.writeFileSync(full, JSON.stringify({ ...this.data, ...extra }), { mode: 0o600 });
       } else fs.copyFileSync(this.file, path.join(this.versionsDir, name));
       this.lastVersion = Date.now();
       this.trimVersions();

@@ -338,7 +338,7 @@ export class MockApi {
 
   async restoreBackup() {
     await wait(200);
-    return { calendars: 2, points: 12, checks: 3 };
+    return { calendars: 2, points: 12, checks: 3, events: 0, haviam: 15, faltou: [], traz_eventos: true };
   }
 
   async versions() {
@@ -352,17 +352,18 @@ export class MockApi {
 
   async restoreVersion() {
     await wait(200);
+    return { calendars: 2, points: 12, checks: 4, events: 0, haviam: 0, faltou: [], traz_eventos: false };
   }
 
   /** Começar do zero: in the preview nothing is saved, so it only answers. */
   async resetData() {
     await wait(200);
-    return { calendars: 2, points: 0, checks: 0 };
+    return { calendars: 2, points: 0, checks: 0, events: 15, ficou: [] };
   }
 
   async importData() {
     await wait(300);
-    return { calendars: 2, points: 12, checks: 3 };
+    return { calendars: 2, points: 12, checks: 3, events: 0, haviam: 15, faltou: [], traz_eventos: true };
   }
 
   async addTodo(id, task) {

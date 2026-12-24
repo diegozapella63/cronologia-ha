@@ -19,6 +19,12 @@ export function emCal(app, cal, n = 24, prep = "em") {
   return d ? `para ${d}` : `${prep} ${clip((cal || {}).name || "", n)}`;
 }
 
+/** 1.221.0: onde uma coisa já está: «no calendário de Ana» ou «no calendário Família». */
+export function noCal(app, cal, n = 24) {
+  const d = cal && donos(app).get(cal.id);
+  return `no calendário ${d ? `de ${d}` : clip((cal || {}).name || "", n)}`;
+}
+
 /** As escolhas de calendário de uma janela, as pessoas primeiro: {pessoas, lista: [{c, label}]}. */
 export function calOpcoes(app, cals) {
   const d = donos(app);

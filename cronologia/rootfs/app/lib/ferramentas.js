@@ -1044,7 +1044,8 @@ export class Ferramentas {
   async _fazer_backup() {
     if (!this.backup) throw erro("O backup não está disponível agora.");
     const out = await this.backup();
-    return `Backup salvo em ${out.folder}/${out.name}.`;
+    const fora = out.fora || []; // 1.221.0: o calendário que não respondeu fica de fora do backup, e a resposta diz qual
+    return `Backup salvo em ${out.folder}/${out.name}.${fora.length ? ` Sem os eventos de ${fora.join(", ")}, que ${fora.length === 1 ? "não respondeu" : "não responderam"}: tente de novo mais tarde.` : ""}`;
   }
 
   /** 1.110.0: what the AI of this app reads in the file the person sent (the same reading of the screen). */

@@ -85,7 +85,7 @@ async def main():
         rows = a.locator("#dados .opts > li")
         check(await rows.count() == 4 and all(len(t) > 20 for t in await rows.locator(".ot span").all_inner_texts()), "Exportar: one line per file, each with its explanation")
         bw = [await rows.nth(i).evaluate("e => getComputedStyle(e).borderBottomStyle") for i in range(4)]
-        check(bw == ["solid"] * 4, "a border on each line")
+        check(bw == ["solid"] * 3 + ["none"], f"a border between the lines, none at the end ({bw})")
         # 1.66: the buttons like the GerencIA's (the model of the family): the width of the card on the phone, the same height
         boxes = [await x.bounding_box() for x in await a.locator("#dados .opts .btn, #dados .sec-actions:not(.two) .btn").all()]
         ws, hs = [round(x["width"]) for x in boxes], [round(x["height"]) for x in boxes]

@@ -14,14 +14,16 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { acceptUpgrade } from "./lib/ws.js";
-import { HAClient, HA_FORA, pedidoDaTela } from "./lib/ha.js";
+import { HAClient, HA_FORA, ESPERA_DA_TELA, pedidoDaTela } from "./lib/ha.js";
 import { Store } from "./lib/store.js";
 import { AI, comLembrancas } from "./lib/ai.js";
 import { medKey, cleanMedCtx } from "./lib/medinfo.js";
 import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
-import { normalizeApiEvent, toICS, toHAEvent } from "./lib/events.js";
+import { normalizeApiEvent, toICS, toHAEvent, cleanEvent, cleanExcecoes } from "./lib/events.js";
+import { seriesDe, doApp, donoDe, msDe } from "./lib/series.js";
+import { eventosDoArquivo, criarSeries, voltarEventos, SEM_RESPOSTA } from "./lib/voltar.js";
 import { parseKind, medsList, novosDaqui, foldText, KINDS, cleanAway } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
 import { Historico, resumoDosDias, somaDias, ymdDe, indicadores, DIAS_MARCAS } from "./lib/historico.js";
@@ -306,25 +308,19 @@ function checkRange(start, end) {
   if (b - a > MAX_RANGE_DAYS * 86400000) throw coded("invalid_format", "Período grande demais");
 }
 
-// Only these event fields go to Home Assistant.
-const EVENT_KEYS = ["start", "end", "summary", "description", "location", "rrule"];
-function cleanEvent(ev) {
-  if (!ev || typeof ev !== "object") throw coded("invalid_format", "Evento inválido");
-  const out = {};
-  for (const k of EVENT_KEYS) {
-    if (ev[k] == null || ev[k] === "") continue;
-    if (typeof ev[k] !== "string") throw coded("invalid_format", `${k} inválido`);
-    out[k] = ev[k].slice(0, k === "description" ? 8000 : 500);
-  }
-  if (!out.summary || !out.start || !out.end) throw coded("invalid_format", "O evento precisa de título, início e fim");
-  return out;
-}
-
 /** Novo › Evento (and the tools of the CorrerIA): a new event; a model one makes the app follow that calendar. */
 async function createEvent(entityId, ev) {
   if (!isCal(entityId)) throw coded("invalid_format", "Não é um calendário");
   const event = cleanEvent(ev);
-  const out = await ha.send({ type: "calendar/event/create", entity_id: entityId, event: toHAEvent(event) });
+  // 1.221.0: a série de um .ics, com os dias tirados e os mudados
+  const excecoes = event.rrule ? cleanExcecoes(ev) : null;
+  let out = null;
+  if (excecoes) {
+    const dias = [...excecoes.fora, ...excecoes.mudadas.map((m) => m.de)].sort();
+    const [de, fim] = [dias[0], somaDias(dias[dias.length - 1], 1)].map((d) => new Date(`${d}T00:00:00`).toISOString());
+    const { criadas, erro } = await criarSeries(entityId, [{ ...event, ...excecoes }], { ...casa(), ler: (id) => fetchEvents(id, de, fim) });
+    if (!criadas.length) throw erro;
+  } else out = await ha.send({ type: "calendar/event/create", entity_id: entityId, event: toHAEvent(event) });
   if (parseKind(event.description)) home.noteCalendar(entityId);
   home.refreshCalendar(entityId);
   return out;
@@ -350,89 +346,151 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
   return res;
 }
 
+// ------------------------------------------------------------------ os eventos do app nos dados (1.221.0)
+
+const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
+/** Com o Home Assistant fora, nada é trocado nem apagado pela metade: a pessoa lê o porquê e tenta de novo. */
+const conectado = () => ha.whenReady(ESPERA_DA_TELA).catch(() => Promise.reject(coded("ha_fora", SEM_CONEXAO)));
+
+const daquiA = (dias, anos = 0) => {
+  const t = new Date();
+  return new Date(t.getFullYear() + anos, t.getMonth(), t.getDate() + dias);
+};
+const nomeDoCal = (id) => (store.data.calendars[id] || {}).name || ((calStates.get(id) || {}).attributes || {}).friendly_name || id;
+
+/** As vezes de um calendário, de um ano atrás a 400 dias à frente, e o que o app vê mais longe (a manutenção de 2 em 2 anos). */
+async function lerCalendario(id) {
+  const fim = daquiA(400);
+  const events = await fetchEvents(id, daquiA(0, -1).toISOString(), fim.toISOString());
+  const tem = new Set(events.map((e) => e.uid));
+  return [...events, ...home.maisLonge(id, fim).filter((e) => !tem.has(e.uid))];
+}
+
+/** Os calendários daqui, para o lib/voltar.js criar o que falta. */
+const casa = () => ({
+  calendarios: () => [...calStates].map(([id, st]) => ({ id, responde: !!st && st.state !== "unavailable", nomes: [nomeDoCal(id), String(((st && st.attributes) || {}).friendly_name || "")] })),
+  pode: (id) => home.features(id),
+  ler: lerCalendario,
+  mandar: (msg) => ha.send(msg),
+  ate: ymdDe(daquiA(399)),
+  log,
+});
+
+/**
+ * Os eventos de cada calendário (o .zip, o .csv e os do app nos dados): {cals: [{entity_id, name, events: as vezes, series}],
+ * fora: os nomes dos que não responderam, range}. Um escondido e sem resposta só conta quando tem eventos do app.
+ */
+async function allEvents() {
+  const ate = ymdDe(daquiA(399));
+  const cals = [];
+  const fora = [];
+  for (const [id, st] of calStates) {
+    const name = nomeDoCal(id);
+    try {
+      if (!st || st.state === "unavailable") throw new Error("indisponível");
+      const events = await lerCalendario(id);
+      cals.push({ entity_id: id, name, events, series: seriesDe(events, { ate }) });
+    } catch (err) {
+      log.warn(`Backup: ${id} ficou de fora (${err.message})`);
+      if (!(store.data.calendars[id] || {}).hidden || store.data.kind_cals.includes(id)) fora.push(name);
+    }
+  }
+  return { cals, fora, range: "do último ano aos próximos 13 meses" };
+}
+
+/** Os remédios, as rotinas, as contas e as manutenções de cada calendário, como vão nos dados: [{entity_id, name, events: as séries}]. */
+const eventosDoApp = (cals) => cals.map((c) => ({ entity_id: c.entity_id, name: c.name, events: doApp(c.series) })).filter((c) => c.events.length);
+
+/** Uma troca dos dados de cada vez (um segundo toque criaria os eventos em dobro), sem mandar aviso das doses no meio. */
+let trocando = false;
+async function trocarDados(fn) {
+  if (trocando) throw coded("busy", "Os dados já estão sendo trocados. Espere terminar.");
+  trocando = home.quieto = true;
+  try {
+    return await fn();
+  } finally {
+    trocando = home.quieto = false;
+  }
+}
+
+/**
+ * Importar, Restaurar e Versões anteriores: primeiro voltam aos calendários os eventos do app que faltam, depois entram os
+ * dados do arquivo, com as marcações, os pontos e os anexos nas chaves deles.
+ */
+const trazerDados = (raw, motivo, oque, buf = null) =>
+  trocarDados(async () => {
+    const cals = eventosDoArquivo(raw);
+    if (cals.length) await conectado();
+    const v = await voltarEventos(cals, casa());
+    replaced(store.replaceAll(raw, motivo, null, v.trocas), oque);
+    if (buf) voltarAnexos(buf);
+    for (const [de, t] of v.trocas) arquivos.mover(de, t.para);
+    for (const id of v.calendarios) {
+      home.noteCalendar(id);
+      home.refreshCalendar(id);
+    }
+    if (cals.length) log.info(`Dados do app trocados: ${v.voltaram} eventos de volta aos calendários, ${v.haviam} já estavam lá`);
+    return { ...counts(), events: v.voltaram, haviam: v.haviam, faltou: v.faltou, traz_eventos: Array.isArray(raw.events) };
+  });
+
 /**
  * Começar do zero (1.128.0, PADROES.md: "começar do zero é começar do zero mesmo, fora as configurações"): the calendars
- * that are on here (not hidden, available, that let the app delete), with their events from a year back to 400 days ahead,
- * one per series (the uid). Only what the app put there (the revisão completa de 9/12): the events with its mark
- * (#remédio, #rotina, #conta, #manutenção: `parseKind`); what the person made outside the app stays, and so the copy
- * of before (and restoring it) has only what was erased.
+ * that are on here (not hidden, that let the app delete), with their events from a year back to 400 days ahead, one per
+ * series. Only what the app put there (the revisão completa de 9/12): the events with its mark (#remédio, #rotina, #conta,
+ * #manutenção: `parseKind`); what the person made outside the app stays, and so the copy of before (and restoring it) has
+ * only what was erased. 1.221.0: sem conexão, nada sai; o que não saiu é dito ({nome, eventos, motivo}).
  */
-async function eraseCalendars() {
-  const t = new Date();
-  const start = new Date(t.getFullYear() - 1, t.getMonth(), t.getDate()).toISOString();
-  const end = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 400).toISOString();
-  const out = [];
-  for (const [id, st] of calStates) {
-    if (!st || st.state === "unavailable" || (store.data.calendars[id] || {}).hidden || !(home.features(id) & 2)) continue;
-    let list;
-    try {
-      list = await fetchEvents(id, start, end);
-    } catch (err) {
-      log.warn(`Começar do zero: ${id} ficou de fora (${err.message})`);
-      continue;
-    }
-    const series = new Map();
-    for (const e of list) {
-      if (!e.uid || !parseKind(e.description) || (series.has(e.uid) && (series.get(e.uid).rrule || !e.rrule))) continue;
-      const ev = { uid: e.uid, summary: e.summary, start: e.start, end: e.end };
-      for (const k of ["description", "location", "rrule"]) if (e[k]) ev[k] = e[k];
-      series.set(e.uid, ev);
-    }
-    out.push({ entity_id: id, events: [...series.values()] });
-  }
-  return out;
-}
-
-/** Takes the events out of those calendars (the whole series of each one). Returns how many. */
-async function eraseEvents(cals) {
-  let n = 0;
-  for (const c of cals) {
-    for (const e of c.events) {
+const comecarDoZero = () =>
+  trocarDados(async () => {
+    await conectado();
+    const ate = ymdDe(daquiA(399));
+    const cals = [];
+    const ficou = [];
+    for (const [id, st] of calStates) {
+      if ((store.data.calendars[id] || {}).hidden) continue;
+      const name = nomeDoCal(id);
       try {
-        await ha.send({ type: "calendar/event/delete", entity_id: c.entity_id, uid: e.uid });
-        n++;
+        if (!st || st.state === "unavailable") throw new Error("indisponível");
+        if (!(home.features(id) & 2)) continue;
+        const events = doApp(seriesDe(await lerCalendario(id), { ate })).filter((e) => e.uid);
+        if (events.length) cals.push({ entity_id: id, name, events });
       } catch (err) {
-        log.warn(`Começar do zero: não consegui apagar «${e.summary}» de ${c.entity_id}: ${err.message}`);
+        log.warn(`Começar do zero: ${id} ficou de fora (${err.message})`);
+        if (store.data.kind_cals.includes(id)) ficou.push({ nome: name, eventos: 0, motivo: "sem_resposta", quais: [] });
       }
     }
-    home.refreshCalendar(c.entity_id);
-  }
-  return n;
-}
-
-/** Restoring the copy of before Começar do zero: the events it took out come back to their calendars (none twice). Returns how many. */
-async function restoreEvents(cals) {
-  let n = 0;
-  for (const c of Array.isArray(cals) ? cals : []) {
-    if (!c || !isCal(c.entity_id) || !Array.isArray(c.events) || !calStates.has(c.entity_id) || !(home.features(c.entity_id) & 1)) continue;
-    const t = new Date();
-    const have = new Set();
-    try {
-      const now = await fetchEvents(c.entity_id, new Date(t.getFullYear() - 1, t.getMonth(), t.getDate()).toISOString(), new Date(t.getFullYear(), t.getMonth(), t.getDate() + 400).toISOString());
-      for (const e of now) have.add(`${e.summary}|${e.start}`);
-    } catch (err) {
-      /* the calendar is empty or unreachable: create them all */
-    }
-    for (const e of c.events.slice(0, 2000)) {
-      if (have.has(`${e.summary}|${e.start}`)) continue;
-      try {
-        await ha.send({ type: "calendar/event/create", entity_id: c.entity_id, event: toHAEvent(cleanEvent(e)) });
-        n++;
-      } catch (err) {
-        log.warn(`Restaurar: não consegui criar «${e && e.summary}» em ${c.entity_id}: ${err.message}`);
+    replaced(store.resetAll({ events: cals }), "começar do zero");
+    let apagados = 0;
+    for (const c of cals) {
+      const uids = [...new Map(c.events.map((e) => [e.uid, e.summary]))];
+      const resta = ha.ready ? [] : uids.map(([, s]) => s); // a conexão caiu no meio: não espera por ela em cada um
+      for (const [i, [uid, summary]] of ha.ready ? uids.entries() : []) {
+        try {
+          await ha.send({ type: "calendar/event/delete", entity_id: c.entity_id, uid });
+          apagados++;
+        } catch (err) {
+          log.warn(`Começar do zero: não consegui apagar «${summary}» de ${c.entity_id}: ${err.message}`);
+          resta.push(summary);
+          if (!SEM_RESPOSTA.has(err.code)) continue;
+          resta.push(...uids.slice(i + 1).map(([, s]) => s)); // a conexão caiu: os outros também não sairiam
+          break;
+        }
       }
+      if (resta.length) ficou.push({ nome: c.name, eventos: resta.length, motivo: "ficou", quais: resta.slice(0, 3) });
+      home.refreshCalendar(c.entity_id);
     }
-    home.refreshCalendar(c.entity_id);
-  }
-  return n;
-}
+    log.info(`Começar do zero: ${apagados} eventos apagados de ${cals.length} calendários`);
+    mirror.schedule(0);
+    return { ...counts(), events: apagados, ficou };
+  });
 
 async function makeBackup() {
   store.arquivo.conferir(); // never an empty house in the place of the one that did not open
-  const { cals, range } = await allEvents();
-  const out = backups.save(backupZip(appData(store, VERSION), cals, VERSION, range, arquivos.paraZip()));
+  await conectado(); // 1.221.0: nem um backup sem os eventos do app
+  const { cals, fora, range } = await allEvents();
+  const out = backups.save(backupZip(appData(store, VERSION, eventosDoApp(cals), fora), cals, VERSION, range, arquivos.paraZip(), fora));
   log.info(`Backup criado em ${out.folder}/${out.name} (${cals.length} calendários)`);
-  return out;
+  return { ...out, fora };
 }
 
 /** Mais › Configurações (and the tools of the CorrerIA, 1.123.0): the settings saved, with what each one sets going. */
@@ -793,24 +851,15 @@ class Session {
         return this.result(id, listVersions(store.versionsDir));
 
       case "cronologia/versions/restore": {
-        const raw = readVersion(store.versionsDir, String(msg.name || ""));
-        replaced(store.replaceAll(raw, "antes-de-restaurar"), `versão ${msg.name}`);
         // 1.128.0: the copy of before Começar do zero has the events: they come back to the calendars
-        const events = Array.isArray(raw.events) ? await restoreEvents(raw.events) : 0;
-        if (events) log.info(`Restaurar: ${events} eventos de volta aos calendários`);
-        return this.result(id, { ...counts(), events });
+        const raw = readVersion(store.versionsDir, String(msg.name || ""));
+        return this.result(id, await trazerDados(raw, "antes-de-restaurar", `versão ${msg.name}`));
       }
 
       // Começar do zero (1.128.0): the marks, the placar and the app's events in the calendars that are on here go (only
       // those with its mark, 1.176.16); the settings stay. The copy in Versões anteriores keeps them, and restoring brings them back.
-      case "cronologia/data/reset": {
-        const cals = await eraseCalendars();
-        replaced(store.resetAll({ events: cals }), "começar do zero");
-        const events = await eraseEvents(cals);
-        log.info(`Começar do zero: ${events} eventos apagados de ${cals.length} calendários`);
-        mirror.schedule(0);
-        return this.result(id, { ...counts(), events });
-      }
+      case "cronologia/data/reset":
+        return this.result(id, await comecarDoZero());
 
       case "cronologia/backups/list":
         return this.result(id, backups.list());
@@ -820,9 +869,7 @@ class Session {
 
       case "cronologia/backups/restore": {
         const raw = backups.read(String(msg.name || ""));
-        replaced(store.replaceAll(raw, "antes-de-restaurar"), `backup ${msg.name}`);
-        voltarAnexos(backups.bytes(String(msg.name)));
-        return this.result(id, counts());
+        return this.result(id, await trazerDados(raw, "antes-de-restaurar", `backup ${msg.name}`, backups.bytes(String(msg.name))));
       }
 
       // the tests go to a person (on the phones tied to them in Home Assistant), never to a device picked here
@@ -986,24 +1033,6 @@ function replaced(data, what) {
   pushPrefs();
   home.resetPeriod();
   home.changed();
-}
-
-/** The events of every calendar from a year back to 400 days ahead (for the CSV and the ZIP). */
-async function allEvents() {
-  const t = new Date();
-  const start = new Date(t.getFullYear() - 1, t.getMonth(), t.getDate()).toISOString();
-  const end = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 400).toISOString();
-  const cals = [];
-  for (const [id, st] of calStates) {
-    if (!st || st.state === "unavailable") continue;
-    const p = store.data.calendars[id] || {};
-    try {
-      cals.push({ entity_id: id, name: p.name || (st.attributes && st.attributes.friendly_name) || id, events: await fetchEvents(id, start, end) });
-    } catch (err) {
-      log.warn(`Backup: ${id} ficou de fora (${err.message})`);
-    }
-  }
-  return { cals, range: "do último ano aos próximos 13 meses" };
 }
 
 // ------------------------------------------------------------------ HTTP
@@ -1322,11 +1351,12 @@ async function handleData(fmt, res) {
   const name = `cronologia-${fileStamp()}`;
   try {
     store.arquivo.conferir();
-    if (fmt === "json") return download(res, Buffer.from(JSON.stringify(appData(store, VERSION), null, 1)), "application/json; charset=utf-8", `${name}.json`);
-    await ha.whenReady(); // the file never comes without the events
-    const { cals, range } = await allEvents();
+    await conectado(); // the file never comes without the events
+    const { cals, fora, range } = await allEvents();
     if (fmt === "csv") return download(res, eventsCSV(cals), "text/csv; charset=utf-8", `${name}.csv`);
-    return download(res, backupZip(appData(store, VERSION), cals, VERSION, range, arquivos.paraZip()), "application/zip", `${name}.zip`);
+    const data = appData(store, VERSION, eventosDoApp(cals), fora);
+    if (fmt === "json") return download(res, Buffer.from(JSON.stringify(data, null, 1)), "application/json; charset=utf-8", `${name}.json`);
+    return download(res, backupZip(data, cals, VERSION, range, arquivos.paraZip(), fora), "application/zip", `${name}.zip`);
   } catch (err) {
     sendJson(res, 502, { error: err.message });
   }
@@ -1352,7 +1382,7 @@ function handleImport(req, res) {
     }
     chunks.push(c);
   });
-  req.on("end", () => {
+  req.on("end", async () => {
     if (aborted) return sendJson(res, 413, { error: "O arquivo passa de 30 MB, o máximo para importar." });
     let name = "";
     try {
@@ -1363,9 +1393,7 @@ function handleImport(req, res) {
     try {
       const buf = Buffer.concat(chunks);
       const raw = parseImport(buf, name);
-      replaced(store.replaceAll(raw, "antes-de-importar"), `importado de ${name || "arquivo"}`);
-      voltarAnexos(buf);
-      sendJson(res, 200, counts());
+      sendJson(res, 200, await pedidoDaTela(() => trazerDados(raw, "antes-de-importar", `importado de ${name || "arquivo"}`, buf)));
     } catch (err) {
       log.warn(`Importação falhou: ${err.message}`);
       sendJson(res, 400, { error: err.message, code: err.code || "failed" });
@@ -1486,12 +1514,15 @@ async function handleExport(url, res) {
     const start = url.searchParams.get("start");
     const end = url.searchParams.get("end");
     checkRange(start, end);
-    const prefs = store.data.calendars;
+    // 1.221.0: o período diz quais eventos vão; o que se repete vai inteiro, com a regra (por isso a leitura é maior)
+    const [a, b] = [Date.parse(start), Date.parse(end)];
+    const [de, fim] = [new Date(Math.min(a, daquiA(0, -1))), new Date(Math.max(b, daquiA(400)))];
+    const nele = (e) => msDe(e.start) < b && msDe(e.end) > a;
     const cals = [];
     for (const id of ids) {
-      const st = calStates.get(id);
-      const name = (prefs[id] && prefs[id].name) || (st && st.attributes && st.attributes.friendly_name) || id;
-      cals.push({ entity_id: id, name, events: await fetchEvents(id, start, end) });
+      const events = await fetchEvents(id, de.toISOString(), fim.toISOString());
+      const vao = new Set(events.filter(nele).map(donoDe));
+      cals.push({ entity_id: id, name: nomeDoCal(id), series: seriesDe(events, { ate: ymdDe(new Date(fim - 1)) }).filter((e) => (e.rrule ? vao.has(donoDe(e)) : nele(e))) });
     }
     const body = Buffer.from(toICS(cals), "utf8");
     const t = new Date();
@@ -1503,7 +1534,7 @@ async function handleExport(url, res) {
       "Cache-Control": "no-store",
     });
     res.end(body);
-    log.info(`Exportado .ics: ${cals.map((c) => `${c.entity_id} (${c.events.length})`).join(", ")}`);
+    log.info(`Exportado .ics: ${cals.map((c) => `${c.entity_id} (${c.series.length})`).join(", ")}`);
   } catch (err) {
     sendJson(res, err.code === "invalid_format" ? 400 : 502, { error: err.message });
   }

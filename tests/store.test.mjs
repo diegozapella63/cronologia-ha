@@ -870,6 +870,36 @@ describe("Store: versions and replaceAll (import, restore)", () => {
     assert.deepEqual([copy.app.accent, copy.events], ["azul", events]);
     assert.equal("events" in s.data, false, "the events are not app data");
   });
+  // 1.221.0: os eventos só saem dos calendários com a cópia deles guardada
+  const eventos = [{ entity_id: "calendar.casa", name: "Casa", events: [{ uid: "u1", summary: "Lixo", start: "2026-11-02", end: "2026-11-03", rrule: "FREQ=WEEKLY" }] }];
+  it("resetAll(extra) in an app just reinstalled (no file on the disk yet): the copy with the events is made too", () => {
+    const s = fresh();
+    assert.equal(fs.existsSync(file()), false);
+    s.resetAll({ events: eventos });
+    const v = versions();
+    assert.equal(v.length, 1);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[0]), "utf8")).events, eventos);
+  });
+  it("resetAll(extra) that can't keep the copy refuses, says what to do and changes nothing; without the events, it goes on as before", () => {
+    const s = fresh();
+    s.setCheck("k", { by: "Ana" });
+    s.flush();
+    fs.writeFileSync(path.join(dir, "versoes"), "um arquivo no lugar da pasta");
+    assert.throws(() => s.resetAll({ events: eventos }), (e) => e.code === "no_copy" && e.message === "Não consegui guardar a cópia de antes. Confira se há espaço livre e tente de novo.");
+    assert.deepEqual([Object.keys(s.data.checks), Object.keys(onDisk().checks)], [["k"], ["k"]]);
+    s.resetAll();
+    assert.deepEqual(s.data.checks, {});
+  });
+  it("replaceAll with the events that came back with another uid: the marks and the points follow them", () => {
+    const s = fresh();
+    const at = new Date(NOW).toISOString();
+    const raw = { checks: { "calendar.casa|velho|20261102": { at, by: "Ana" }, "calendar.casa|outro|20261102": { at } }, score: { entries: [{ key: "calendar.casa|velho|20261102", at, who: "Ana", points: 3 }] } };
+    const trocas = new Map([["calendar.casa|velho", { para: "calendar.casa|novo", vezes: new Map([["2026-11-02", "calendar.casa|novo|20261102T000000"]]) }]]);
+    s.replaceAll(raw, "antes-de-restaurar", null, trocas);
+    assert.deepEqual(Object.keys(s.data.checks), ["calendar.casa|novo|20261102T000000", "calendar.casa|outro|20261102"]);
+    assert.equal(s.data.score.entries[0].key, "calendar.casa|novo|20261102T000000");
+    assert.deepEqual(Object.keys(onDisk().checks), Object.keys(s.data.checks), "written right away");
+  });
   it("replaceAll with garbage gives an empty app (but never throws)", () => {
     const s = fresh();
     s.setApp({ accent: "azul" });

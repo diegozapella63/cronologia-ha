@@ -206,6 +206,20 @@ describe("data: appData and the backup ZIP", () => {
     assert.equal("sent" in d, false);
     assert.equal("mirror" in d, false);
     assert.deepEqual(d.calendars, { "calendar.casa": { name: "Casa" } });
+    assert.deepEqual([d.events, "calendarios_fora" in d], [[], false]);
+  });
+  it("1.221.0: the events of the app go in the data, and the calendars that did not answer are named", () => {
+    const events = [{ entity_id: "calendar.casa", name: "Casa", events: [{ uid: "u1", summary: "Lixo", start: "2026-11-02", end: "2026-11-03", description: "#rotina", rrule: "FREQ=WEEKLY" }] }];
+    const d = appData(store(), "1.221.0", events, ["Escola"]);
+    assert.deepEqual([d.events, d.calendarios_fora], [events, ["Escola"]]);
+    const leia = (...x) => readZip(backupZip(...x)).find((f) => f.name === "LEIA-ME.txt").data.toString();
+    const todo = leia(d, [], "1.221.0", "um ano", [{ name: "anexos/indice.json", data: "{}" }], ["Escola", "Trabalho"]);
+    assert.match(todo, /as marcações de Tomei, Paguei e Feito, e os remédios, rotinas, contas e manutenções\./);
+    assert.match(todo, /Sem resposta na hora do backup, e por isso fora dele: Escola, Trabalho\./);
+    assert.match(todo, /A pasta anexos tem os arquivos anexados/);
+    assert.match(todo, /em Mais › Configurações › Dados › Importar, toque em Escolher arquivo e abra este \.zip\. Os remédios,\nrotinas, contas e manutenções que faltarem voltam aos calendários\./);
+    assert.match(todo, /toque em Escolher \.ics, um calendário de cada vez\. O que já está no\ncalendário não entra de novo\./);
+    assert.doesNotMatch(leia(d, [], "1.221.0", "um ano"), /Sem resposta|A pasta anexos/);
   });
   it("backupZip: app data, CSVs, one .ics per calendar (unique, safe names) and a LEIA-ME", () => {
     const cals = [
@@ -248,8 +262,8 @@ describe("data: parseImport", () => {
       { name: "backup/cronologia.json", data: JSON.stringify(json) },
     ]);
     assert.deepEqual(parseImport(mac), json);
-    const other = makeZip([{ name: "dados.json", data: JSON.stringify({ score: {} }) }]);
-    assert.deepEqual(parseImport(other), { score: {} });
+    const other = makeZip([{ name: "dados.json", data: JSON.stringify(json) }]);
+    assert.deepEqual(parseImport(other), json);
   });
   it("refuses a zip without json, broken json, or a json of another app", () => {
     for (const [buf, re] of [
@@ -264,6 +278,35 @@ describe("data: parseImport", () => {
       assert.equal(e.code, "invalid_format");
     }
   });
+  // 1.221.0: importar troca tudo o que o app guarda; antes, uma palavra em comum bastava e o integracao.json, que fica na mesma
+  // pasta dos backups, apagava as pessoas, os pontos e as marcações
+  it("refuses what is not a backup of the CronologIA, and a backup with nothing inside", () => {
+    const nao = /^Este arquivo não é um backup do CronologIA\. Escolha o arquivo de um Exportar ou de um backup\.$/;
+    const integracao = { app: "CronologIA", versao: "1.220.0", url: "http://exemplo.test:8099", token: "x", ferramentas: [] };
+    for (const [json, re] of [
+      [integracao, nao],
+      [{ score: 5 }, nao],
+      [{ app: { x: 1 } }, nao],
+      [{ app: {}, calendars: {} }, nao],
+      [{ app: [], calendars: { "calendar.casa": {} } }, nao],
+      [{ app_name: "ResolvIA", app: { accent: "rosa" }, calendars: { "calendar.casa": {} } }, /^Este arquivo é do ResolvIA\. Escolha um backup do CronologIA\.$/],
+      [{ app_name: "CronologIA", app: {}, calendars: {}, checks: {}, score: { entries: [] }, events: [] }, /^Este arquivo não tem nada para importar\.$/],
+      [{ app_name: "CronologIA", score: "x" }, /^Este arquivo não tem nada para importar\.$/],
+    ]) {
+      const e = errOf(() => parseImport(Buffer.from(JSON.stringify(json)), "arquivo.json"));
+      assert.match(e.message, re, JSON.stringify(json));
+      assert.equal(e.code, "invalid_format");
+    }
+  });
+  it("takes any part of a backup of the app: only the settings, only the events, or the data without the name (as they are on the disk)", () => {
+    for (const json of [
+      { app_name: "CronologIA", app: { accent: "rosa" } },
+      { app_name: "CronologIA", app: {}, calendars: {}, events: [{ entity_id: "calendar.casa", events: [{}] }] },
+      { app_name: "CronologIA", score: { history: [{ key: "2026-10-26" }] } },
+      { version: 1, app: {}, calendars: { "calendar.casa": { name: "Casa" } } },
+      { version: 1, app: {}, calendars: {}, checks: { k: { at: "2026-11-02T12:00:00.000Z" } } },
+    ]) assert.deepEqual(parseImport(Buffer.from(JSON.stringify(json))), json);
+  });
 });
 
 describe("data: the share folder (Backups)", () => {
@@ -272,7 +315,8 @@ describe("data: the share folder (Backups)", () => {
     const dir = path.join(newDir(), "share", "cronologia");
     const b = new Backups({ dir });
     assert.equal(b.available(), true);
-    const zip = makeZip([{ name: "cronologia.json", data: JSON.stringify({ app: { accent: "verde" } }) }]);
+    const dados = { app_name: "CronologIA", app: { accent: "verde" } };
+    const zip = makeZip([{ name: "cronologia.json", data: JSON.stringify(dados) }]);
     const a = b.save(zip);
     const c = b.save(zip);
     assert.equal(a.name, "cronologia-2026-11-02-1405.zip");
@@ -287,7 +331,7 @@ describe("data: the share folder (Backups)", () => {
       [c.name, a.name],
     );
     assert.equal(l.backups[0].size, zip.length);
-    assert.deepEqual(b.read(a.name), { app: { accent: "verde" } });
+    assert.deepEqual(b.read(a.name), dados);
   });
   it("revisão: only the 10 newest stay, and nothing half-written is left behind", () => {
     const dir = newDir();
@@ -419,8 +463,8 @@ describe("round trip: store -> backup ZIP -> import -> store", () => {
     const files = readZip(backupZip(appData(src, "1"), [{ entity_id: "calendar.p", name: "Pessoal", events }], "1", "x"));
     const back = parseICS(files.find((f) => f.name === "calendarios/Pessoal.ics").data.toString());
     assert.deepEqual(back, [
-      { title: "Dentista; sala 302, 3º andar", date: "2026-11-05", start: "15:00", end: "16:00", end_date: "", location: "Clínica Sorriso", notes: "Levar o cartão\nChegar cedo", repeat: "", rrule: "" },
-      { title: "Aniversário da Ana", date: "2026-11-07", start: "", end: "", end_date: "", location: "", notes: "", repeat: "", rrule: "" },
+      { title: "Dentista; sala 302, 3º andar", date: "2026-11-05", start: "15:00", end: "16:00", end_date: "", location: "Clínica Sorriso", notes: "Levar o cartão\nChegar cedo", repeat: "", rrule: "", uid: "calendar.p-2026-11-05T15:00:00-03:00-Dentista; sala 302, 3º andar" },
+      { title: "Aniversário da Ana", date: "2026-11-07", start: "", end: "", end_date: "", location: "", notes: "", repeat: "", rrule: "", uid: "calendar.p-2026-11-07-Aniversário da Ana" },
     ]);
   });
 });
