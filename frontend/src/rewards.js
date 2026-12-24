@@ -785,12 +785,12 @@ export const RewardsMixin = (Base) =>
       return this._app("demerits", null) || [];
     }
 
-    async _saveDemerits(list) {
-      await this._saveAppPrefs({ demerits: list.length ? list : null });
+    _saveDemerits(list) {
+      return this._saveAppPrefs({ demerits: list.length ? list : null });
     }
 
     async _addDemerit(title, points) {
-      await this._saveDemerits([...this._demerits(), { id: newId(), title, points }]);
+      if ((await this._saveDemerits([...this._demerits(), { id: newId(), title, points }])) === false) return;
       this._haptic("light");
       this._showToast(`Demérito criado: ${clip(title, 28)} · −${points}`);
     }
@@ -817,22 +817,22 @@ export const RewardsMixin = (Base) =>
       const f = this._form;
       const title = (f.title || "").trim();
       const points = Math.round(Math.abs(Number(f.points) || 0));
-      if (!title || points < 1) return;
+      if (!title || points < 1 || f.busy) return; // busy: o segundo toque, antes de gravar
       const list = this._demerits();
       const next = f.id ? list.map((x) => (x.id === f.id ? { ...x, title, points } : x)) : [...list, { id: newId(), title, points }];
+      // 1.221.0: grava antes de fechar ou de limpar: se não deu, o aviso e a janela com o que foi escrito
+      this._setForm({ busy: true });
+      if ((await this._saveDemerits(next)) === false) return this._setForm({ busy: false });
       if (outro && !f.id) {
         // 1.188.0: a janela fica, limpa, com os mesmos pontos
-        await this._saveDemerits(next);
         return this._abrirOutro(() => this._openSheet("demerit", { id: null, title: "", points, mode: "add" }));
       }
       if (this._janela) {
-        // 1.209.0: na janela do CorrerIA, grava antes de fechar (ele fecha a moldura) e avisa salvo
-        await this._saveDemerits(next);
+        // 1.209.0: na janela do CorrerIA, avisa salvo (ele fecha a moldura)
         this._janelaSalvo = true;
         return this._closeSheet();
       }
       await this._closeSheet();
-      await this._saveDemerits(next);
       this._showToast(f.id ? "Demérito salvo" : `Demérito criado: ${clip(title, 28)} · −${points}`);
     }
 
@@ -844,8 +844,8 @@ export const RewardsMixin = (Base) =>
         label: "Apagar",
         danger: true,
         run: async () => {
+          if ((await this._saveDemerits(this._demerits().filter((x) => x.id !== f.id))) === false) return;
           await this._closeSheet();
-          await this._saveDemerits(this._demerits().filter((x) => x.id !== f.id));
           this._showToast("Demérito apagado");
         },
       });
@@ -1009,7 +1009,7 @@ export const RewardsMixin = (Base) =>
           (x) => html`<div class="hist-row" data-resultado>
             <button class="hist-open" aria-label="Extrato de ${periodLabel(x.start, x.end)}" @click=${() => this._openPeriodLog(x)}>
               <span class="hist-ic ${x.winner ? "" : "tie"}" style=${x.winner ? colorVars(this._pColor(x.winner), this._dark) : ""}>${x.winner ? initial(x.winner) : "="}</span>
-              <span class="hist-tx"><b>${x.winner ? `${x.winner} venceu` : "Empate"} · ${Object.values(x.totals || {}).join(" × ")}</b><small>${periodLabel(x.start, x.end)}${x.reward ? ` · ${x.reward}` : ""}</small></span>
+              <span class="hist-tx"><b>${x.winner ? `${x.winner} venceu` : "Empate"} · ${Object.values(x.totals || {}).join("\u00a0×\u00a0")}</b><small>${periodLabel(x.start, x.end)}${x.reward ? ` · ${x.reward}` : ""}</small></span>
               ${icon("chevron-right")}
             </button>
             ${/* 1.117.1 (o dono: "pq não aparece o verde ali no que já passou"; "no empate colocar um ícone igual o verde mas

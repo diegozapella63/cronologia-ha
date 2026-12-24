@@ -457,7 +457,7 @@ export const ModelsMixin = (Base) =>
       const era = mapa[b.id] || null;
       if (dia && era !== dia) mapa[b.id] = dia;
       else delete mapa[b.id];
-      await this._saveAppPrefs({ pagar_em: Object.keys(mapa).length ? mapa : null });
+      if ((await this._saveAppPrefs({ pagar_em: Object.keys(mapa).length ? mapa : null })) === false) return;
       const agora = mapa[b.id] || null;
       const quando = agora ? (agora === hoje ? "pagar hoje" : "pagar amanhã") : "sem dia para pagar";
       this._showToast(`${clip(b.title || "", 26)}: ${quando}`, {
@@ -2325,6 +2325,7 @@ export const ModelsMixin = (Base) =>
     /** O Adicionar da janela: o nome (uma vez na lista: as pessoas do Home Assistant e as daqui), pessoa ou pet. */
     async _savePessoa(outro = false) {
       const f = this._form || {};
+      if (f.busy) return; // o segundo toque, antes de gravar
       if (f.mode === "edit") return this._savePessoaEdit(f);
       const name = (f.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
       if (!name) {
@@ -2337,19 +2338,18 @@ export const ModelsMixin = (Base) =>
       }
       const manual = this._app("people", null) || {};
       const rec = { ...(f.pet ? { pet: true } : {}), ...(f.perfil ? { perfil: f.perfil } : {}), ...(f.cor ? { cor: f.cor } : {}) };
+      // 1.221.0: grava antes de fechar ou de limpar: se não deu, o aviso e a janela com o que foi escrito
+      this._setForm({ busy: true });
+      if ((await this._saveAppPrefs({ people: { ...manual, [name]: rec } })) === false) return this._setForm({ busy: false });
       if (outro) {
         // 1.188.0: a janela fica, limpa, com o mesmo tipo (pessoa ou pet)
-        await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
         return this._abrirOutro(() => this._openSheet("pessoa", { name: "", pet: !!f.pet, perfil: "", cor: this._corNova(), mode: "add" }));
       }
       if (this._janela) {
-        // 1.209.0: na janela do CorrerIA, grava antes de fechar (ele fecha a moldura) e avisa salvo
-        await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
+        // 1.209.0: na janela do CorrerIA, avisa salvo (ele fecha a moldura)
         this._janelaSalvo = true;
         return this._closeSheet();
       }
-      // 1.221.0: grava antes de fechar: se não deu, o aviso e a janela com o que foi escrito
-      if ((await this._saveAppPrefs({ people: { ...manual, [name]: rec } })) === false) return;
       await this._closeSheet();
       this._showToast(f.pet ? `Pet adicionado: ${name}` : `Pessoa adicionada: ${name}`);
     }
@@ -2359,6 +2359,7 @@ export const ModelsMixin = (Base) =>
       const mudou = ["pet", "perfil", "cal", "care", "cor"].filter((k) => f[k] !== f.era[k]);
       if (mudou.length) {
         const joga = (n) => foldText(n) === foldText(f.name);
+        this._setForm({ busy: true });
         const s = f.pet && !f.era.pet && this._score ? this._score() : null;
         // a pet leaves Quem faz and the placar
         if (s && (s.participants || []).some(joga)) await this._scorePrefs({ participants: s.participants.filter((n) => !joga(n)) });
@@ -2370,7 +2371,7 @@ export const ModelsMixin = (Base) =>
           else if (f[k]) rec[k] = f[k];
           else delete rec[k];
         }
-        if ((await this._saveAppPrefs({ people: { ...manual, [key]: rec } })) === false) return;
+        if ((await this._saveAppPrefs({ people: { ...manual, [key]: rec } })) === false) return this._setForm({ busy: false });
       }
       await this._closeSheet();
       this._showToast(`${f.pet ? "Pet salvo" : "Pessoa salva"}: ${f.name}`);

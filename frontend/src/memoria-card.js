@@ -540,7 +540,7 @@ export const MemoriaMixin = (Base) =>
     }
 
     async _saveMemoria(on) {
-      await this._saveAppPrefs({ memoria_on: on ? true : null });
+      if ((await this._saveAppPrefs({ memoria_on: on ? true : null })) === false) return;
       this._memo = null;
       this._memoAt = 0;
       if (on) await this._loadMemoria(true);

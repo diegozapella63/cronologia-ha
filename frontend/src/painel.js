@@ -1235,15 +1235,15 @@ export const PainelMixin = (Base) =>
           <span class="pn-ach-q">${quandoPainel(x, now)}</span>
         </button>`;
       };
+      // 1.221.0: sem nada, a frase e o Limpar de toda busca (o campo continua com o cursor), sem uma lista vazia para o leitor de tela
+      if (r && !r.grupos.length) return html`<div class="pn-achados" id="pn-achados" @pointerdown=${keep}>${this._buscaNada("", "", () => (this._pnBusca = ""))}</div>`;
       const corpo = !r
         ? html`<p class="pn-ach-dica">Escreva mais uma letra: acha compromissos, rotinas, remédios, contas, tarefas, anotações e deméritos, também dos próximos dias.</p>`
-        : !r.grupos.length
-          ? html`<p class="pn-ach-dica">Nada com «${this._pnBusca.trim()}» na tela nem nos próximos dias.</p>`
-          : r.grupos.map(
-              (g) => html`<div class="pn-ach-grp" role="presentation">${icon(KIND_IC[g.kind] || "calendar")}<span>${g.nome}</span><small>${g.total}</small></div>
-                ${repeat(g.lista, (x) => `${x.kind}|${x.ref.key || `${x.ref.cal}|${x.ref.uid}`}`, line)}
-                ${g.total > g.lista.length ? html`<p class="pn-ach-mais">e mais ${g.total - g.lista.length}: escreva mais do nome.</p>` : nothing}`,
-            );
+        : r.grupos.map(
+            (g) => html`<div class="pn-ach-grp" role="presentation">${icon(KIND_IC[g.kind] || "calendar")}<span>${g.nome}</span><small>${g.total}</small></div>
+              ${repeat(g.lista, (x) => `${x.kind}|${x.ref.key || `${x.ref.cal}|${x.ref.uid}`}`, line)}
+              ${g.total > g.lista.length ? html`<p class="pn-ach-mais">e mais ${g.total - g.lista.length}: escreva mais do nome.</p>` : nothing}`,
+          );
       return html`<div class="pn-achados" id="pn-achados" role="listbox" aria-label="Achados" data-resultados @pointerdown=${keep}>${corpo}</div>`;
     }
 
@@ -2993,6 +2993,9 @@ export const painelStyles = css`
   .pn-ach.late .pn-ach-q {
     background: var(--rv-late-soft);
     color: var(--rv-late);
+  }
+  .pn-achados > .busca-nada {
+    margin: 6px 10px 10px;
   }
   .pn-ach-dica,
   .pn-ach-mais {

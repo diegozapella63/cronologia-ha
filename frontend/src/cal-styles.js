@@ -3733,6 +3733,15 @@ export const calStyles = css`
     background: var(--cs, var(--rv-surface-2));
     border: 1.5px solid var(--c, var(--rv-line));
   }
+  /* 1.221.0: em 320 px, o nome tinha 72 px ao lado do Entregue; ali o botão desce, na largura do cartão */
+  @media (max-width: 360px) {
+    .result-card {
+      flex-wrap: wrap;
+    }
+    .result-card > .dose-btn {
+      flex: 1 0 100%;
+    }
+  }
   .result-ic {
     width: 40px;
     height: 40px;
@@ -3759,7 +3768,6 @@ export const calStyles = css`
     white-space: nowrap;
     color: var(--rv-muted);
     font-weight: 500;
-    margin-left: 4px;
   }
   .result-tx small {
     font-size: 14px;
@@ -4159,6 +4167,10 @@ export const calStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* 1.221.0: quem venceu e o placar inteiros; em 320 px, em duas linhas */
+  .hist-tx b {
+    white-space: normal;
   }
   .feed-tx small,
   .hist-tx small {

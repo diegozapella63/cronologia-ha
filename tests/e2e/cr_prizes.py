@@ -66,6 +66,13 @@ async def main():
         check(await gift.get_attribute("aria-pressed") == "false" and await gift.get_attribute("aria-label") == "Marcar prêmio como entregue" and await hist.nth(1).locator(".hist-gift.tie").get_attribute("aria-label") == "Empate: ninguém leva", "a gift to mark it given; a tie, the handshake (1.117.1)")
         check("Davi 1" in await a.locator(".panel.history .panel-head, .panel.history").first.inner_text(), "the wins counted in the head")
 
+        # 1.221.0: num celular de 320 px, o Entregue desce para a linha de baixo (o texto tinha 72 px), e o placar do Histórico não é cortado
+        await A.set_viewport_size({"width": 320, "height": 844}); await A.wait_for_timeout(400)
+        m = await a.evaluate('''(e) => { const q = (s) => e.renderRoot.querySelector(s).getBoundingClientRect(), t = q(".result-card .result-tx"), b = q(".result-card .dose-btn"), c = q(".result-card");
+          return { tx: Math.round(t.width), embaixo: b.top >= t.bottom - 1, dentro: b.left >= c.left && b.right <= c.right + 1, hist: [...e.renderRoot.querySelectorAll(".hist-tx b")].map((x) => x.scrollWidth <= x.clientWidth + 1) }; }''')
+        check(m["tx"] >= 180 and m["embaixo"] and m["dentro"] and m["hist"] == [True, True], f"320 px: the text with room, Entregue under it, the score of the Histórico whole ({m})")
+        await A.set_viewport_size({"width": 390, "height": 844}); await A.wait_for_timeout(400)
+
         # Entregue: the card leaves, the Histórico shows it given; tapping the gift again undoes it
         await card.locator(".dose-btn", has_text="Entregue").click()
         async def gone(): return await a.locator(".result-card").count() == 0

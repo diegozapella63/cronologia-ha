@@ -14,6 +14,7 @@ import { MemoriaMixin, memoKey, MEMO_BACK_MS } from "../../frontend/src/memoria-
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
+import { BuscaMixin } from "../../frontend/src/busca.js";
 
 const NOW = at(2026, 11, 17, 17, 20);
 const ev = (summary, h, m, h2, m2, over = {}) => ({ summary, cal: over.cal || "calendar.davi", uid: `u-${summary}`, start: at(2026, 11, over.day || 17, h, m), end: at(2026, 11, over.day || 17, h2, m2), allDay: false, kind: null, todo: null, ...over });
@@ -271,7 +272,7 @@ describe("periodsAhead and whatAt", () => {
   });
 });
 
-class App extends hostOf(PainelMixin, TasksMixin, RewardsMixin, ModelsMixin) {
+class App extends hostOf(PainelMixin, TasksMixin, RewardsMixin, ModelsMixin, BuscaMixin) {
   constructor() {
     super(fakeApi());
     this._home = { meds: MEDS, routines: ROUTINES, bills: [], maint: MAINT, checks: {}, people: [{ name: "Luna", pet: true }], caregivers: [], gerencia: { ligado: false, contas: [] }, score: { enabled: true, participants: ["Ana", "Davi"], rows: [], entries: [] } };
@@ -366,7 +367,10 @@ describe("the panel on the screen", () => {
     assert.match(text(app._pnBuscaCampo()), /Rotinas 1 Regar a horta Ana sáb, 12 dez/);
     assert.deepEqual(app.eventsAsked.map((x) => +x), [+at(2026, 11, 17), +at(2026, 11, 17 + 90)], "the appointments of today to 90 days ahead");
     app._pnBusca = "zzqq";
-    assert.match(text(app._pnBuscaCampo()), /Nada com «zzqq» na tela nem nos próximos dias/);
+    // 1.221.0: a frase e o Limpar de toda busca (o BUSCA_NADA), sem uma lista vazia para o leitor de tela
+    const nada = render(app._pnBuscaCampo()).html;
+    assert.match(text(app._pnBuscaCampo()), /Nada com esse nome\. Tente outra palavra\. Limpar/);
+    assert.doesNotMatch(nada, /role="listbox"|data-resultados/);
   });
   it("1.149.0: the found ones of every kind, each with when, and a tap opens its sheet", () => {
     const app = new App();
@@ -1000,9 +1004,9 @@ describe("1.180.0: the deméritos in the Procurar of the Tela cheia", () => {
     app._pnBuscaAberta = true;
     app._pnBusca = "tênis";
     app._awayNow = () => true;
-    assert.match(text(app._pnBuscaCampo()), /Nada com «tênis»/);
+    assert.match(text(app._pnBuscaCampo()), /Nada com esse nome/);
     app._awayNow = () => false;
     app._home = { ...app._home, score: { enabled: false, participants: [], rows: [], entries: [] } };
-    assert.match(text(app._pnBuscaCampo()), /Nada com «tênis»/);
+    assert.match(text(app._pnBuscaCampo()), /Nada com esse nome/);
   });
 });

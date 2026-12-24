@@ -244,6 +244,57 @@ describe("1.221.0: os consertos das telas", () => {
     assert.match(CAL, /@media \(max-width: 359px\) \{ \.meds-tt b \{ font-family: inherit; font-size: 15px; font-weight: 400; line-height: 1\.3; color: var\(--rv-muted\); \} \}/);
   });
 
+  it("nas Recompensas de 320 px, o Entregue embaixo do nome de quem venceu, e o placar do Histórico inteiro", () => {
+    assert.match(CAL, /@media \(max-width: 360px\) \{ \.result-card \{ flex-wrap: wrap; \} \.result-card > \.dose-btn \{ flex: 1 0 100%; \} \}/);
+    assert.match(CAL, /\.hist-tx b \{ white-space: normal; \}/);
+    assert.match(CAL, /\.result-score \{ white-space: nowrap; color: var\(--rv-muted\); font-weight: 500; \}/, "o placar que desce não fica 4 px para dentro");
+  });
+
+  it("não gravou: o aviso, a janela com o que foi escrito, e ninguém diz que salvou", async () => {
+    const app = await novoApp();
+    const avisos = [];
+    app._showToast = (t) => avisos.push(t);
+    const falha = () => Promise.reject(new Error("O app não respondeu."));
+    app.api.setAppPrefs = falha;
+    app.api.setCalendarPrefs = falha;
+    const nao = async (nome, abre, salva, janela) => {
+      avisos.length = 0;
+      await abre();
+      await salva();
+      assert.deepEqual(avisos, ["Não consegui salvar: O app não respondeu."], nome);
+      if (janela) assert.equal(app._sheet, janela, nome);
+      assert.ok(!app._form || !app._form.busy, `${nome}: dá para tentar de novo`);
+      if (app._sheet) await app._closeSheet();
+    };
+    const nada = () => {};
+    await nao("Novo demérito", () => app._openDemeritForm(), () => (app._setForm({ title: "Toalha molhada na cama" }), app._saveDemeritForm()), "demerit");
+    await nao("Novo demérito, abrir outro", () => app._openDemeritForm(), () => (app._setForm({ title: "Louça suja na pia" }), app._saveDemeritForm(true)), "demerit");
+    await nao("a sugestão de demérito", nada, () => app._addDemerit("Luz acesa sem ninguém", 2));
+    await nao("Apagar o demérito", () => (app._openDemeritForm({ id: "d1", title: "Toalha", points: 5 }), app._deleteDemerit()), () => app._form.run(), "confirm");
+    await nao("Nova pessoa", () => app._openSheet("pessoa", { name: "Beto", mode: "add" }), () => app._savePessoa(), "pessoa");
+    await nao("Nova pessoa, abrir outra", () => app._openSheet("pessoa", { name: "Beto", mode: "add" }), () => app._savePessoa(true), "pessoa");
+    await nao("Dias fora", () => app._openSheet("fora", { from: "2026-12-26", to: "2026-12-30" }), () => app._saveFora({ from: "2026-12-26", to: "2026-12-30" }), "fora");
+    await nao("Calendário", () => app._openCalSheet(app._cals()[0]), () => app._saveCalSheet(), "calendar");
+    await nao("Fala para texto", nada, () => app._chooseVoice("stt.outra"));
+    await nao("IA do app", nada, () => app._chooseAi("ai_task.outra"));
+    await nao("Pagar hoje", nada, () => app._pagarQuando({ id: "b1", title: "Internet" }, 0));
+    await nao("Trechos do MemorIA", nada, () => app._saveMemoria(true));
+  });
+
+  it("dois toques no Adicionar: um demérito só", async () => {
+    const app = await novoApp();
+    const pedidos = [];
+    const vai = app.api.setAppPrefs.bind(app.api);
+    app.api.setAppPrefs = (ch) => (pedidos.push(ch), vai(ch));
+    app._openDemeritForm();
+    app._setForm({ title: "Toalha molhada na cama" });
+    await Promise.all([app._saveDemeritForm(), app._saveDemeritForm()]);
+    assert.equal(pedidos.length, 1);
+    app._openSheet("pessoa", { name: "Beto", mode: "add" });
+    await Promise.all([app._savePessoa(), app._savePessoa()]);
+    assert.equal(pedidos.length, 2);
+  });
+
   it("o Placar compacto dos blocos do CorrerIA com o respiro de baixo igual ao de cima", () => {
     assert.match(CAL, /\.now-board\.compacto \.ranking \{ gap: 6px; padding-bottom: 16px;/);
   });

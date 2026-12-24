@@ -1356,12 +1356,14 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   async _saveCalPrefs(id, changes) {
     try {
       this._setPrefs(await this.api.setCalendarPrefs(id, changes));
+      return true;
     } catch (err) {
       this._showToast(naoDeu("Não consegui salvar", err));
+      return false;
     }
   }
 
-  /** Grava as preferências do app; não deu: o aviso e false. */
+  /** Grava as preferências do app; não deu: o aviso e false (quem grava não diz «salvo» por cima, e a janela dele fica). */
   async _saveAppPrefs(changes) {
     try {
       this._setPrefs(await this.api.setAppPrefs(changes));
@@ -2189,7 +2191,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
 
   /** Mais › Configurações › Integrações › Falar: the speech-to-text the app uses ("" = the voice assistant's). */
   async _chooseVoice(id) {
-    await this._saveAppPrefs({ voice_engine: id || null });
+    if ((await this._saveAppPrefs({ voice_engine: id || null })) === false) return;
     await this._loadVoice(true);
     this._showToast("Fala para texto atualizada");
   }
@@ -2755,7 +2757,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
 
   /** 1.100.0: key ai_entity (for conversing and reading text), ai_photos (for photos and PDFs) or ai_search (for web searches). */
   async _chooseAi(id, key = "ai_entity") {
-    await this._saveAppPrefs({ [key]: id || null });
+    if ((await this._saveAppPrefs({ [key]: id || null })) === false) return;
     await this._refreshAi();
     this._showToast(key === "ai_search" ? "IA para pesquisar na internet atualizada" : "IA do app atualizada");
   }
@@ -4311,7 +4313,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const c = this._cal(f.id);
     if (!c) return;
     const name = (f.name || "").trim();
-    await this._saveCalPrefs(f.id, { name: name && name !== c.origName ? name : null, color: f.color || null, hidden: f.hidden ? true : null });
+    if ((await this._saveCalPrefs(f.id, { name: name && name !== c.origName ? name : null, color: f.color || null, hidden: f.hidden ? true : null })) === false) return;
     // 1.154.0: De quem é o calendário: o `cal` da pessoa (o mesmo de Mais › Avisos › Pessoas e pets); quem era o dono
     // fica sem calendário (`cal: false`), senão continuaria dono pelo nome
     const antes = this._donosCal().get(f.id) || "";
@@ -4320,7 +4322,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       const chave = (n) => Object.keys(people).find((k) => foldText(k) === foldText(n)) || n;
       if (antes) people[chave(antes)] = { ...(people[chave(antes)] || {}), cal: false };
       if (f.dono) people[chave(f.dono)] = { ...(people[chave(f.dono)] || {}), cal: f.id };
-      await this._saveAppPrefs({ people });
+      if ((await this._saveAppPrefs({ people })) === false) return;
     }
     this._closeSheet();
     this._showToast("Calendário salvo");
@@ -4641,7 +4643,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   }
 
   async _saveFora(away) {
-    await this._saveAppPrefs({ away });
+    if ((await this._saveAppPrefs({ away })) === false) return;
     if (this._janela) this._janelaSalvo = true;
     await this._closeSheet();
     this._showToast(away ? "Dias fora salvos" : "Dias fora tirados");
