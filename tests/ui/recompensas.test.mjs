@@ -4,7 +4,7 @@
 // reminder). The people, the colors and the lines of the Extrato in words are in frontend-rewards.test.mjs.
 import { at } from "../helpers.mjs";
 import "../_lit.mjs";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, click, fire, labels, controls, fakeApi, hostOf } from "../_lit.mjs";
@@ -1003,7 +1003,7 @@ describe("Mais › Recompensas: the settings", () => {
     const v = a._renderScoreSettings();
     const t = text(v);
     assert.match(t, /^Placar Usar recompensas Placar da casa, prêmio e deméritos\. Quem participa A Ana D Davi C Caio O placar fecha /);
-    assert.match(t, /Semanal Quinzenal Mensal Marcar pontos em Recompensas Mostra o cartão Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia da Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\.$/);
+    assert.match(t, /Semanal Quinzenal Mensal Outro Marcar pontos em Recompensas Mostra o cartão Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia da Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\.$/);
     // 1.155.0: o Placar foi para Configurações › Opções; os deméritos ficam em Mais › Recompensas (_renderRewardsMais)
     assert.doesNotMatch(t, /Deméritos/);
     const turn = (label, checked) => fire(v, label, "change", { target: { checked } });
@@ -1022,10 +1022,9 @@ describe("Mais › Recompensas: the settings", () => {
     assert.deepEqual([sc[0].participants, sc[1].participants, sc[2].enabled, sc[3].manual, sc[4].notify, sc[5].remind, sc[6].remind], [["Ana", "Davi", "Caio"], ["Ana"], false, false, false, "20:00", null]);
     assert.deepEqual(a.prefs.filter((p) => !p.score), [{ who_pick: true }, { who_pick: null }, { placar_cheia: false }, { placar_cheia: null }]);
     // the period: a tap on each, counted from today
-    const segs = controls(v).filter((c) => c.tag === "button" && !/class="pick/.test(c.attrs) && !/role=/.test(c.attrs));
-    segs[segs.length - 1].on.click();
+    click(v, "Mensal");
     assert.match(a.prefs.at(-1).score.anchor, /^\d{4}-\d\d-\d\d$/);
-    assert.ok(["semana", "quinzena", "mes"].includes(a.prefs.at(-1).score.period));
+    assert.equal(a.prefs.at(-1).score.period, "mes");
     const mes = new App({ score: SCORE({ period: "mes" }) });
     // 1.178.0 (o dono: "A semana começa na segunda. Comentario inutil no placar"): embaixo do O placar fecha, nada
     assert.doesNotMatch(text(mes._renderScoreSettings()), /primeiro dia de cada mês/);
@@ -1038,6 +1037,35 @@ describe("Mais › Recompensas: the settings", () => {
     const none = new App({ score: null });
     none._scorePrefs({ enabled: false });
     assert.deepEqual([none.prefs[0].score.enabled, none.prefs[0].score.participants], [false, []]);
+  });
+
+  it("1.219.0: O placar fecha, com o Outro: abre com o de agora e conta do começo do período de agora", () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const a = new App();
+      const v = () => a._renderScoreSettings();
+      const marcados = () => controls(v()).filter((c) => /role="radio" aria-checked="true"/.test(c.attrs)).map((c) => c.text);
+      assert.deepEqual(marcados(), ["Semanal"]);
+      click(v(), "Outro");
+      assert.deepEqual([marcados(), a.prefs.length], [["Outro", "dias"], 0], "7 dias, e nada muda até a pessoa escrever");
+      assert.match(render(v()).html, /data-valor="A cada 7 dias"/);
+      fire(v(), "De quanto em quanto tempo o placar fecha", "input", { target: { value: "10" } });
+      mock.timers.tick(700);
+      const sc = a.prefs.at(-1).score;
+      assert.deepEqual([sc.period, sc.every, sc.anchor], ["outro", { n: 10, unit: "dias" }, "2026-11-16"]);
+      // guardado assim: marcado, com o número; uma pronta o fecha e conta de hoje
+      const b = new App({ score: SCORE({ period: "outro", every: { n: 3, unit: "semanas" } }) });
+      const w = () => b._renderScoreSettings();
+      assert.match(render(w()).html, /data-valor="A cada 3 semanas"[\s\S]*<div class="time-row outro-row" data-do-outro>/);
+      click(w(), "Mensal");
+      assert.deepEqual([b.prefs.length, b.prefs[0].score.period], [1, "mes"]);
+      assert.match(b.prefs[0].score.anchor, /^\d{4}-\d\d-\d\d$/);
+      // a pronta que já estava: só fecha o Outro
+      click(v(), "Semanal");
+      assert.deepEqual([a.prefs.length, marcados()], [1, ["Semanal"]]);
+    } finally {
+      mock.timers.reset();
+    }
   });
 
   it("the daily reminder: when, who receives (and who has no phone), Testar no meu celular", async () => {

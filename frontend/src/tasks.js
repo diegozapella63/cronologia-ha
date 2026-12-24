@@ -10,7 +10,7 @@ import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { offFold } from "./offfold.js";
 
-import { calLabel, emCal, calOpcoes } from "./donos.js";
+import { calLabel, emCal, calOpcoes, corPessoa } from "./donos.js";
 
 const TF = { CREATE: 1, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const LAST_LIST = "cronologia.todo_list";
@@ -427,7 +427,7 @@ export const TasksMixin = (Base) =>
                   : nothing}
                 ${rooms.map((c) => {
                   const cor = this._comodoCor(c.id); // 1.214.0: o cômodo na cor dele, com o pontinho; marcado, tingido
-                  return html`<button class="pick ${cor ? "list" : ""} ${marked.includes(c.id) ? "on" : ""}" style=${cor} aria-pressed=${marked.includes(c.id) ? "true" : "false"} ?disabled=${locked} @click=${() => toggle(c.id)}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${clip(c.nome, 22)}</span></button>`;
+                  return html`<button class="pick ${cor ? "list" : ""} ${marked.includes(c.id) ? "on" : ""}" style=${cor} aria-pressed=${marked.includes(c.id) ? "true" : "false"} ?disabled=${locked} @click=${() => toggle(c.id)}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${c.nome}</span></button>`;
                 })}
               </div>
               ${locked ? html`<span class="field-hint">${icon("lock")}<span>Vem ${ids.length > 1 ? "dos equipamentos" : "do equipamento"}.</span></span>` : nothing}
@@ -475,14 +475,15 @@ export const TasksMixin = (Base) =>
       return html`
         ${this._sheetHead("Adicionar")}
         ${this._renderModelChips("tarefa")}
-        ${this._aiOn && this._aiOn() ? this._renderImportTiles() : nothing}
         <label class="field">
           <span class="flabel">Tarefa</span>
           <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder="Ex.: Levar o carro na revisão" @input=${(e) => this._setForm({ title: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveTodoForm())}></textarea>
         </label>
+        ${/* 1.219.0 (o dono: "deixar o nome por primeiro"): o Trazer de mensagem ou foto vem depois do nome */ ""}
+        ${this._aiOn && this._aiOn() ? this._renderImportTiles() : nothing}
         <div class="field">
           <span class="flabel">Lista do ResolvIA</span>
-          <div class="chip-row">${lists.map((x) => html`<button class="pick list ${f.list === x.id ? "on" : ""}" style=${colorVars(this._listColor(x), this._dark)} title=${x.name} @click=${() => this._setForm({ list: x.id })}>${this._otherOwner(x.id) ? icon("user-round", "dot-ic") : html`<span class="dot"></span>`}<span>${clip(names.get(x.id).short, 30)}</span></button>`)}</div>
+          <div class="chip-row">${lists.map((x) => html`<button class="pick list ${f.list === x.id ? "on" : ""}" style=${colorVars(this._listColor(x), this._dark)} title=${x.name} @click=${() => this._setForm({ list: x.id })}>${this._otherOwner(x.id) ? icon("user-round", "dot-ic") : html`<span class="dot"></span>`}<span>${names.get(x.id).short}</span></button>`)}</div>
           ${l && names.get(l.id).short !== l.name ? html`<div class="field-hint">${icon("list-checks")}<span>No Home Assistant: <b>${l.name}</b></span></div>` : nothing}
           ${/* 1.202.0 (o dono: "Lista de …: a tarefa aparece no CronologIA de … pode tirar essa INFO") */ ""}
         </div>
@@ -502,7 +503,7 @@ export const TasksMixin = (Base) =>
               ? "Essa lista não aceita prazo."
               : "Os prazos estão desligados no ResolvIA."}</span></p>`}
         ${this._renderRoomEquipFields(f, { multiRoom: true })}
-        ${canNotes && this._app("event_details", false) === true ? html`<div class="field fold-txt"><span class="flabel">Notas${(f.notes || "").trim() ? html`<span class="fl-val">· ${clip(f.notes.trim().split("\n")[0], 40)}</span>` : nothing}</span><textarea rows="2" aria-label="Notas" .value=${f.notes} placeholder="Detalhes, links" @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>` : nothing}
+        ${canNotes && this._app("event_details", false) === true ? html`<div class="field fold-txt"><span class="flabel">Notas${(f.notes || "").trim() ? html`<span class="fl-val">· ${f.notes.trim().split("\n")[0]}</span>` : nothing}</span><textarea rows="2" aria-label="Notas" .value=${f.notes} placeholder="Detalhes, links" @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>` : nothing}
         <div class="sheet-actions">
           ${html`<button class="btn outline outro" ?disabled=${f.saving || !l} @click=${() => this._saveTodoForm(true)}>${icon("plus")}Adicionar e abrir outro</button>`}
           <button class="btn primary" ?disabled=${f.saving || !l} @click=${() => this._saveTodoForm()}>${icon("plus")}${f.saving ? "Salvando…" : "Adicionar"}</button>
@@ -619,21 +620,20 @@ export const TasksMixin = (Base) =>
       const listRow = (l) => html`<div class="row switch-row ${l.hidden ? "off" : ""}">
             <span class="tile" style=${colorVars(this._listColor(l), this._dark)}>${icon("list-checks")}</span>
             <div class="grow"><div class="label">${l.name}</div><div class="hint">${l.info === "integracao" ? "não aceita prazo" : l.info === "resolvia" ? "prazos desligados no ResolvIA" : l.due ? `${plural(l.due, "tarefa com prazo", "tarefas com prazo")}${l.overdue ? ` · ${plural(l.overdue, "atrasada", "atrasadas")}` : ""}` : "nenhuma com prazo"}</div>
-              ${fromResolvia
-                ? owners[l.id] && !l.hidden
-                  ? html`<div class="owner-of">${icon("user-round")}<span>De ${owners[l.id]}</span></div>`
-                  : nothing
-                : people.length && !l.hidden
-                ? html`<div class="owner-pick" role="radiogroup" aria-label="De quem é ${l.name}">
-                    <span class="op-l">De quem é</span>
-                    ${["", ...people].map((p) => {
-                      const on = p ? foldText(owners[l.id] || "") === foldText(p) : !owners[l.id];
-                      return html`<button class=${on ? "on" : ""} role="radio" aria-checked=${on ? "true" : "false"} @click=${() => setOwner(l.id, p)}>${icon(p ? "user-round" : "users")}<span>${p || "Todos"}</span></button>`;
-                    })}
-                  </div>`
-                : nothing}
+              ${fromResolvia && owners[l.id] && !l.hidden ? html`<div class="owner-of">${icon("user-round")}<span>De ${owners[l.id]}</span></div>` : nothing}
             </div>
             <label class="switch"><input type="checkbox" switch role="switch" .checked=${live(!l.hidden)} @change=${(e) => toggle(l.id, e.target.checked)} aria-label="Mostrar ${l.name}" /><span class="track"></span></label>
+            ${/* 1.219.0 (a revisão da primeira versão): as escolhas de pessoas como as outras (o De quem do calendário), na largura
+                da linha: o ícone estava em cima do nome */ ""}
+            ${!fromResolvia && people.length && !l.hidden
+              ? html`<div class="owner-pick" role="radiogroup" aria-label="De quem é ${l.name}">
+                  <span class="op-l">De quem é</span>
+                  <div class="chip-row">${["", ...people].map((p) => {
+                    const on = p ? foldText(owners[l.id] || "") === foldText(p) : !owners[l.id];
+                    return html`<button type="button" class="pick person ${p ? "list" : ""} ${on ? "on" : ""}" style=${corPessoa(this, p)} role="radio" aria-checked=${on ? "true" : "false"} @click=${() => setOwner(l.id, p)}><span class="avatar sm">${p ? initial(p) : icon("users")}</span><span>${p || "Todos"}</span></button>`;
+                  })}</div>
+                </div>`
+              : nothing}
           </div>`;
       return html`<div class="panel" id="resolvia">
         ${this._secHead("list-checks", "Tarefas do ResolvIA")}
@@ -743,7 +743,7 @@ export const TasksMixin = (Base) =>
             : nothing}
           ${writable.length > 1
             ? html`<div class="field"><span class="flabel">Calendário das rotinas</span>
-                <div class="chip-row">${calOpcoes(this, writable).lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${clip(label, 22)}</span></button>`)}</div>
+                <div class="chip-row">${calOpcoes(this, writable).lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${label}</span></button>`)}</div>
               </div>`
             : nothing}
           ${error}

@@ -6,6 +6,7 @@ import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { hm, dateShort, rruleLabel } from "./util.js";
+import { quanto } from "./outro.js";
 
 export const PERFIL_PESSOA = [
   ["mulher", "Mulher", "user-round"],
@@ -144,7 +145,7 @@ export const MedInfoMixin = (Base) =>
       const meta = this._personMeta(f.who);
       const perfil = f.perfil || meta.perfil || "";
       const pet = perfil ? PERFIS_PET.includes(perfil) : meta.pet;
-      const freq = f.freq === "intervalo" ? `A cada ${f.interval || 2} dias` : FREQ_TEXTO[f.freq] || "";
+      const freq = f.freq === "intervalo" ? `A cada ${quanto({ n: f.interval || 2, unit: f.intervalU || "dias" })}` : FREQ_TEXTO[f.freq] || "";
       this._setForm({ medBusy: true, medErr: "" });
       try {
         const res = await this.api.medInfoFetch({

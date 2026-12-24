@@ -63,6 +63,28 @@ export function parseEvery(text) {
   return unit ? { n, unit } : null;
 }
 
+// 1.219.0 (o Outro das frequências): «a cada N dias, semanas, meses ou anos» na regra da agenda, e até quanto vai cada um
+const FREQ_DE = { dias: "DAILY", semanas: "WEEKLY", meses: "MONTHLY", anos: "YEARLY" };
+export const CADA_MAX = { dias: 365, semanas: 52, meses: 120, anos: 10 };
+/** O {n, unit} que vale (n inteiro, dentro do máximo da unidade), ou null. */
+export function cadaVale(e) {
+  const n = Number(e && e.n);
+  return Number.isInteger(n) && n >= 1 && n <= Number(CADA_MAX[e.unit] || 0) ? { n, unit: e.unit } : null;
+}
+/** {n: 2, unit: "semanas"} -> "FREQ=WEEKLY;INTERVAL=2". */
+export const rruleDe = (e) => `FREQ=${FREQ_DE[e.unit]}${e.n > 1 ? `;INTERVAL=${e.n}` : ""}`;
+/** "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO" -> {n: 2, unit: "semanas"}; sem regra, null. */
+export function cadaDaRegra(rrule) {
+  const p = Object.fromEntries(String(rrule || "").replace(/^RRULE:/, "").split(";").filter(Boolean).map((x) => x.split("=")));
+  const unit = Object.keys(FREQ_DE).find((u) => FREQ_DE[u] === p.FREQ);
+  return unit ? { n: Math.max(1, Math.floor(Number(p.INTERVAL)) || 1), unit } : null;
+}
+/** A vez seguinte de quem se repete a cada {n, unit}, na mesma hora (os meses, como a agenda faz: o mesmoDiaDepois). */
+export function vezSeguinte(d, e) {
+  if (e.unit === "meses" || e.unit === "anos") return mesmoDiaDepois(d, e.unit === "anos" ? 12 * e.n : e.n);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (e.unit === "semanas" ? 7 : 1) * e.n, d.getHours(), d.getMinutes(), d.getSeconds());
+}
+
 // ------------------------------------------------------------------ parts of the day
 
 /** A routine without a time can still have a part of the day: from the hour each one starts. */

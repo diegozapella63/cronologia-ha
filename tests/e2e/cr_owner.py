@@ -58,7 +58,7 @@ async def main():
         names = [t.split("\n")[0] for t in await rows.all_inner_texts()]
         check("Trabalho" in names and "Casa" in names, f"settings list every list ({names})")
         casa = a.locator("#resolvia .row.switch-row").filter(has=pg.locator(".owner-pick")).filter(has_text="Casa")
-        check(await casa.locator(".owner-pick button.on").inner_text() == "Aurora", "Casa shows Aurora as owner")
+        check(await casa.locator(".owner-pick button.on > span:last-child").inner_text() == "Aurora", "Casa shows Aurora as owner")
         await casa.scroll_into_view_if_needed(); await pg.wait_for_timeout(200)
         await pg.screenshot(path=f"{SP}/shots/cro-settings.png")
         await casa.locator(".owner-pick button", has_text="Todos").click(); await pg.wait_for_timeout(600)

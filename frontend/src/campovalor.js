@@ -5,7 +5,9 @@
  *   fieldValOf(field)        o texto: o equipamento escolhido (um: o nome; mais: o data-varios do campo, «Vários
  *                            equipamentos»), senão os botões marcados e as chaves ligadas (o aria-label de cada uma),
  *                            senão o que foi escrito, senão as horas dos
- *                            botões de horário, senão o data-vazio do campo ("Sem prazo")
+ *                            botões de horário, senão o data-vazio do campo ("Sem prazo"). Um botão com data-valor diz
+ *                            isso, e não o texto dele (o Outro: «A cada 10 dias»); a linha que ele abre (data-do-outro)
+ *                            não conta
  *   vazioDe(titulo)          sem nada escolhido nem escrito (o dono: "quando retraído sem selecionar nada deve estar como
  *                            nenhum… em todos os apps"): «Sem categoria», «Ninguém» (Quem…), «Nenhuma» (uma palavra
  *                            feminina: Notas, Lista, Cor…) ou «Nenhum»
@@ -16,7 +18,8 @@
  *   .sheet .field.dobravel.shut > .flabel[data-val]::before { content: "· " attr(data-val); order: 1; ... }
  */
 const LABEL = ":scope > .flabel, :scope > .flabel-row > .flabel";
-const MAX = 48;
+// o CSS termina o texto em «…» no fim do lugar dele; o limite é só para um texto enorme não ir inteiro para o atributo
+const MAX = 160;
 
 const tidy = (t) => (t || "").replace(/\s+/g, " ").trim();
 // o texto de um botão sem o que vem embaixo do nome (o horário de Manhã, uma contagem)
@@ -26,7 +29,7 @@ const textOf = (el) =>
 
 export function fieldValOf(field) {
   // só o que é deste campo: nem o título, nem um campo dentro dele
-  const own = (el) => el.closest(".field") === field && !el.closest(".flabel, .flabel-row");
+  const own = (el) => el.closest(".field") === field && !el.closest(".flabel, .flabel-row, [data-do-outro]");
   // o dono: "quando eu retraio e tem só um equipamento, coloca do lado o equipamento; senão, «Vários equipamentos»"
   const eqs = [...field.querySelectorAll(".eq-sel .eq-tx > b")].filter(own).map(textOf).filter(Boolean);
   if (eqs.length) return eqs.length === 1 ? eqs[0] : field.getAttribute("data-varios") || "Vários equipamentos";
@@ -36,7 +39,7 @@ export function fieldValOf(field) {
     .map((c) => c.getAttribute("aria-label") || textOf(c.closest(".row, li, label") || c));
   const picks = [...field.querySelectorAll(".on, .sel, [aria-pressed='true'], [aria-checked='true'], [aria-selected='true']")]
     .filter((b) => own(b) && b.matches("button, [role='radio'], [role='checkbox'], [role='option'], .pick, .pk, .chip, .swatch, .sw"))
-    .map((b) => textOf(b) || b.getAttribute("title") || b.getAttribute("aria-label") || "")
+    .map((b) => b.getAttribute("data-valor") || textOf(b) || b.getAttribute("title") || b.getAttribute("aria-label") || "")
     .concat([...field.querySelectorAll(".time-chip")].filter(own).map(textOf))
     .concat(sws)
     .filter(Boolean);

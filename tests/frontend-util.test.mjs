@@ -259,6 +259,16 @@ describe("util: prepareImage (a photo shrunk before it goes to the AI)", () => {
   });
 });
 
+describe("util: comCada (1.219.0, o Outro do Repetir)", () => {
+  it("troca o «a cada»; os dias da semana ficam na mesma unidade, e o fim da repetição sempre", () => {
+    assert.equal(U.comCada("", { n: 2, unit: "semanas" }), "FREQ=WEEKLY;INTERVAL=2");
+    assert.equal(U.comCada("RRULE:FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,WE;UNTIL=20261231", { n: 2, unit: "semanas" }), "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20261231");
+    assert.equal(U.comCada("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;COUNT=8", { n: 1, unit: "semanas" }), "FREQ=WEEKLY;BYDAY=MO;COUNT=8");
+    assert.equal(U.comCada("FREQ=WEEKLY;BYDAY=MO;UNTIL=20261231", { n: 45, unit: "dias" }), "FREQ=DAILY;INTERVAL=45;UNTIL=20261231");
+    assert.equal(U.comCada(null, { n: 1, unit: "anos" }), "FREQ=YEARLY");
+  });
+});
+
 describe("util: Repetir › Semanal com os dias da semana (1.103.0)", () => {
   it("the days of a rule; without BYDAY, the weekday of the date (2026-11-19 is a Thursday)", () => {
     assert.deepEqual(U.weekDaysOf("FREQ=WEEKLY;BYDAY=TU,TH", "2026-11-19"), [2, 4]);

@@ -1,5 +1,6 @@
 // Pure helpers shared by the CronologIA screens.
 import { CAL_AUTO } from "../../cronologia/rootfs/app/lib/cores.js";
+import { rruleDe } from "../../cronologia/rootfs/app/lib/kinds.js";
 
 export const PALETTE = [
   { id: "vermelho", label: "Vermelho", fill: "#FF5A4F", ink: "#C42A1F" },
@@ -220,6 +221,14 @@ export const REPEATS = [
   { id: "MONTHLY", label: "Todo mês", short: "Mensal" },
   { id: "YEARLY", label: "Todo ano", short: "Anual" },
 ];
+
+/** 1.219.0 (o Outro do Repetir): a regra com o «a cada {n, unit}»; os dias da semana e o fim ficam quando a unidade é a mesma. */
+export function comCada(rrule, cada) {
+  const nova = rruleDe(cada);
+  const igual = freqOf(rrule) === freqOf(nova);
+  const resto = String(rrule || "").replace(/^RRULE:/, "").split(";").filter((x) => x && !/^(FREQ|INTERVAL)=/.test(x) && (igual || /^(UNTIL|COUNT)=/.test(x)));
+  return [nova, ...resto].join(";");
+}
 
 /** "FREQ=WEEKLY;INTERVAL=2" -> "A cada 2 semanas". */
 export function rruleLabel(rrule) {

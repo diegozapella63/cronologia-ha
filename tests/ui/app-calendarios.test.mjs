@@ -50,9 +50,9 @@ describe("Mais › Calendários › Personalizar", () => {
     assert.match(text(app.render()), /Personalizar/);
     controle(app, (x) => x.on.input && /maxlength="60"/.test(x.attrs), "Nome no app").on.input(ev({ target: { value: "Agenda da Ana" } }));
     assert.match(text(app.render()), /Agenda da Ana/, "the preview tile shows the new name");
-    controle(app, (x) => x.aria === "Verde" && x.on.click, "the green of the palette").on.click(ev());
+    controle(app, (x) => x.text === "Verde" && x.on.click, "the green of the palette").on.click(ev());
     assert.equal(app._form.color, "verde");
-    assert.match(controle(app, (x) => x.aria === "Verde", "Verde").attrs, /class="sw on"/, "the green, marked");
+    assert.match(controle(app, (x) => x.text === "Verde" && x.on.click, "Verde").attrs, /class="tsw on" role="radio" aria-checked="true"/, "the green, marked");
     controle(app, (x) => x.aria === "Mostrar na agenda" && x.on.change, "Mostrar na agenda").on.change(ev({ target: { checked: false } }));
     assert.equal(app._form.hidden, true);
     const prefs = [];

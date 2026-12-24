@@ -187,7 +187,7 @@ async def main():
         await B.wait_for_timeout(500)
         check(await bb.locator(".ad-chip", has_text="Primal").count() == 0, "other screen hides it too")
         await a.locator(".cal-row", has_text="Pessoal").locator(".tile").click(); await A.wait_for_timeout(300)
-        await a.locator(".sheet .sw").nth(0).click()
+        await a.locator(".sheet .tsw", has_text="Vermelho").click()
         await a.locator(".sheet input[type=text]").fill("Minha agenda")
         await a.locator(".sheet .btn.primary", has_text="Salvar").click(); await A.wait_for_timeout(600)
         prefs = json.load(open(f"{data}/cronologia.json"))

@@ -3,7 +3,7 @@
 // app and the "Avisos" settings. Mixed into <cronologia-app>.
 import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, personCalendar } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, personCalendar, CADA_MAX, cadaDaRegra, rruleDe, vezSeguinte } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
 import { toEvent } from "./events.js";
@@ -11,6 +11,9 @@ import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { datePickField } from "./datepick.js";
 import { offFold } from "./offfold.js";
+import { altoFechado } from "./busca.js";
+import { colorPicker } from "./look.js";
+import { outroBotao, outroLinha, outroNaHora, outroFecha, quanto, faixa, vale } from "./outro.js";
 import { PALETTE, colorVars, nearestColor, colorById, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
 import { calLabel, emCal, calOpcoes, corPessoa } from "./donos.js";
 import { perfilOpts, PERFIL_LABEL } from "./medinfo-ui.js";
@@ -179,14 +182,36 @@ export const byPeriod = (list, now, of = periodOf) =>
     .sort((a, b) => a[0] - b[0] || a[1] - b[1])
     .map((x) => x[2]);
 
+// 1.219.0 (o Outro das frequências): o tempo que a pessoa escreve, conferido ao salvar
+const cadaCerto = (e, max, oQue) => {
+  if (!vale(e, max)) throw new Error(`${oQue}: ${faixa(e, max).toLowerCase()}`);
+  return { n: Number(e.n), unit: e.unit };
+};
+const diasDaRegra = (byday) => (byday.length ? `;BYDAY=${byday.toSorted().map((d) => WD_CODES[d]).join(",")}` : "");
+/** O que a janela diz da repetição: igual ao de quando abriu, a regra da agenda fica como estava. */
+const daRepeticao = (f) => JSON.stringify([f.freq, f.interval, f.intervalU, f.byday, f.dur, f.until, f.days, f.repeat, f.cada, f.date, f.allDay]);
+// o Avisar de novo se não tomar: as prontas e o Outro (de 1 minuto a 12 horas)
+const LATE_PRONTAS = [[0, "Não"], [15, "15 min depois"], [30, "30 min"], [60, "1 hora"]];
+const LATE_MAX = { minutos: 720, horas: 12 };
+const emHoras = (min) => (min >= 60 && min % 60 === 0 ? { n: min / 60, unit: "horas" } : { n: min, unit: "minutos" });
+// a conta que vai para o GerencIA se repete em meses inteiros (1 ano são 12)
+const CADA_CONTA = { meses: CADA_MAX.meses, anos: CADA_MAX.anos };
+// a manutenção aceita o que o lib/kinds.js lê do calendário (até três algarismos)
+const EVERY_MAX = { dias: 999, semanas: 999, meses: 999, anos: 99 };
+// o Mostrar na tela inicial da manutenção, em dias antes da data
+const WARN_PRONTAS = [1, 3, 7, 15, 30];
+const WARN_MAX = { dias: 365 };
+
 function rruleToForm(rrule, start) {
   const p = Object.fromEntries(String(rrule || "").replace(/^RRULE:/, "").split(";").filter(Boolean).map((x) => x.split("=")));
-  const out = { freq: "uma", byday: [start.getDay()], interval: 3, dur: "sempre", until: ymd(addDays(start, 30)), days: 7 };
-  const n = Number(p.INTERVAL || 1);
-  if (p.FREQ === "DAILY") Object.assign(out, n === 1 ? { freq: "diario" } : n === 2 ? { freq: "alternado" } : { freq: "intervalo", interval: n });
-  else if (p.FREQ === "WEEKLY") Object.assign(out, { freq: "semana", byday: p.BYDAY ? p.BYDAY.split(",").map((c) => WD_CODES.indexOf(c.slice(-2))).filter((x) => x >= 0) : [start.getDay()] });
-  else if (p.FREQ === "MONTHLY") out.freq = "mensal";
-  else if (p.FREQ === "YEARLY") out.freq = "anual";
+  const out = { freq: "uma", byday: [start.getDay()], interval: 3, intervalU: "dias", dur: "sempre", until: ymd(addDays(start, 30)), days: 7 };
+  // 1.219.0: o «a cada N» de qualquer unidade (antes, o de 2 semanas ou de 3 meses se perdia ao editar)
+  const { n, unit } = cadaDaRegra(rrule) || {};
+  const cada = { freq: "intervalo", interval: n, intervalU: unit };
+  if (unit === "dias") Object.assign(out, n === 1 ? { freq: "diario" } : n === 2 ? { freq: "alternado" } : cada);
+  else if (unit === "semanas") Object.assign(out, n === 1 ? { freq: "semana" } : cada, { byday: p.BYDAY ? p.BYDAY.split(",").map((c) => WD_CODES.indexOf(c.slice(-2))).filter((x) => x >= 0) : [start.getDay()] });
+  else if (unit === "meses") Object.assign(out, n === 1 ? { freq: "mensal" } : cada);
+  else if (unit === "anos") Object.assign(out, cada);
   const u = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?/.exec(p.UNTIL || "");
   if (u) {
     const d = u[7] ? new Date(Date.UTC(+u[1], +u[2] - 1, +u[3], +u[4], +u[5], +u[6])) : new Date(+u[1], +u[2] - 1, +u[3]);
@@ -203,14 +228,19 @@ export const ModelsMixin = (Base) =>
       return this._home || { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [], caregivers: [], gerencia: { ligado: false, contas: [] } };
     }
 
-    /** 1.204.0: quantos itens no Agora precisam de atenção (badge vermelho na barra lateral e na barra de baixo). */
+    /**
+     * 1.204.0: quantos itens no Agora precisam de atenção (badge vermelho na barra lateral e na barra de baixo). 1.219.0:
+     * o cartão que a pessoa escondeu na Ordem dos cartões não conta.
+     */
     _agoraAtencao() {
       const ix = this._ix();
+      const fora = this._nowHidden ? this._nowHidden() : new Set();
+      const de = (card, list) => (fora.has(card) ? [] : list || []);
       return agoraAtencao({
-        meds: ix.meds || [],
-        bills: this._billsList(),
-        routines: ix.routines || [],
-        maint: ix.maint || [],
+        meds: de("meds", ix.meds),
+        bills: de("bills", this._billsList()),
+        routines: de("home", ix.routines),
+        maint: de("home", ix.maint),
         away: !!(this._awayNow && this._awayNow()),
         now: new Date(this._now),
       });
@@ -881,7 +911,7 @@ export const ModelsMixin = (Base) =>
       const ags = [["tipo", "Tipo", "layers"], ["quem", "Quem faz", "user-round"], ...(salas.length ? [["comodo", "Cômodo", "door-open"]] : []), ["freq", "Frequência", "repeat"]];
       const agKey = (() => { try { return JSON.parse(localStorage.getItem(CAT_AGRUPAR) || '"tipo"'); } catch { return "tipo"; } })();
       const como = ags.some(([k]) => k === agKey) ? agKey : "tipo";
-      const agShut = (() => { try { return localStorage.getItem(CAT_AGRUPAR_FECHADO) === "true"; } catch { return false; } })();
+      const agShut = altoFechado((() => { try { return JSON.parse(localStorage.getItem(CAT_AGRUPAR_FECHADO)); } catch { return null; } })());
       const salva = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem o aparelho */ } this.requestUpdate(); };
       const dias = (c) => {
         const r = /FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/.exec(c.rrule || ""), i = +((/INTERVAL=(\d+)/.exec(c.rrule || "") || [])[1] || 1);
@@ -1145,7 +1175,7 @@ export const ModelsMixin = (Base) =>
                 ${rooms.map((r) => {
                   const on = f.comodos !== undefined && cs.some((x) => foldText(x) === foldText(r));
                   const cor = this._comodoCor(r); // 1.214.0: o cômodo na cor dele, com o pontinho
-                  return html`<button class="pick ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} aria-pressed=${on ? "true" : "false"} @click=${() => toggleRoom(r)}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${clip(r, 22)}</span></button>`;
+                  return html`<button class="pick ${cor ? "list" : ""} ${on ? "on" : ""}" style=${cor} aria-pressed=${on ? "true" : "false"} @click=${() => toggleRoom(r)}>${cor ? html`<span class="dot"></span>` : icon("door-open")}<span>${r}</span></button>`;
                 })}
               </div>
             </div>`
@@ -1410,10 +1440,12 @@ export const ModelsMixin = (Base) =>
         alert: true,
         value: "",
         repeat: "mensal",
+        cada: { n: 2, unit: "meses" },
         dest: g.ligado ? "gerencia" : "cal",
         categoria: "",
         every: { n: 6, unit: "meses" },
         afterN: 2,
+        afterU: "dias",
         period: "",
         skipHolidays: false,
         last: ymd(today),
@@ -1426,6 +1458,9 @@ export const ModelsMixin = (Base) =>
       if (ev) {
         const k = ev.kind;
         const r = rruleToForm(ev.rrule, ev.start);
+        // o remédio não tem o Todo mês: o de todo mês abre no A cada…
+        if (k.kind === "remedio" && r.freq === "mensal") Object.assign(r, { freq: "intervalo", interval: 1, intervalU: "meses" });
+        const cadaConta = cadaDaRegra(ev.rrule);
         f = {
           ...f,
           ...r,
@@ -1448,7 +1483,8 @@ export const ModelsMixin = (Base) =>
           medErr: "",
           alert: k.alert !== false,
           value: k.value != null ? String(k.value.toFixed(2)).replace(".", ",") : "",
-          repeat: r.freq === "mensal" ? "mensal" : r.freq === "anual" ? "anual" : "nao",
+          repeat: !cadaConta ? "nao" : cadaConta.n > 1 || !CADA_CONTA[cadaConta.unit] ? "outro" : cadaConta.unit === "anos" ? "anual" : "mensal",
+          cada: cadaConta && (cadaConta.n > 1 || !CADA_CONTA[cadaConta.unit]) ? cadaConta : f.cada,
           dest: "cal",
           every: k.every || f.every,
           warn: k.warn ?? 7,
@@ -1477,9 +1513,12 @@ export const ModelsMixin = (Base) =>
           f.room = f.rooms[0] || null;
         }
         // a routine that comes back N days after done (one event, no repetition rule)
-        if (k.kind === "rotina" && k.after && !ev.rrule) Object.assign(f, { freq: "depois", afterN: Math.max(1, Math.round(k.after.n * UNITS[k.after.unit][0])) });
+        if (k.kind === "rotina" && k.after && !ev.rrule) Object.assign(f, { freq: "depois", afterN: k.after.n, afterU: k.after.unit });
         f.wasAfter = f.freq === "depois";
         f.serie = f.mode === "edit" && !!(ev.rrule || ev.rid); // 1.182.0: uma que se repete, que pode virar a Depois de feita
+        // 1.219.0: a regra como está na agenda (os dias, o fim, o que a janela não mostra): fica, se a repetição não muda
+        f.regra = String(ev.rrule || "").replace(/^RRULE:/, "");
+        f.regraDe = daRepeticao(f);
         // editing on a calendar that can't change events: how it was, to put back if saving fails
         if (f.mode === "edit") {
           try {
@@ -1499,11 +1538,14 @@ export const ModelsMixin = (Base) =>
     }
 
     _kindRrule(f, allDay, start) {
+      if (f.regra && f.regraDe === daRepeticao(f)) return f.regra;
       let r;
       if (f.freq === "diario") r = "FREQ=DAILY";
       else if (f.freq === "alternado") r = "FREQ=DAILY;INTERVAL=2";
-      else if (f.freq === "intervalo") r = `FREQ=DAILY;INTERVAL=${Math.max(2, Math.min(365, Number(f.interval) || 3))}`;
-      else if (f.freq === "semana") r = `FREQ=WEEKLY;BYDAY=${f.byday.toSorted().map((d) => WD_CODES[d]).join(",")}`;
+      else if (f.freq === "intervalo") {
+        const c = cadaCerto({ n: f.interval, unit: f.intervalU || "dias" }, CADA_MAX, "A cada");
+        r = rruleDe(c) + (c.unit === "semanas" ? diasDaRegra(f.byday) : "");
+      } else if (f.freq === "semana") r = `FREQ=WEEKLY${diasDaRegra(f.byday)}`;
       else if (f.freq === "mensal") r = "FREQ=MONTHLY";
       else return null;
       if (f.dur !== "sempre") {
@@ -1522,7 +1564,7 @@ export const ModelsMixin = (Base) =>
       if (f.kind === "remedio") Object.assign(k, { dose: f.dose, who: f.who, alert: f.alert });
       else if (f.kind === "rotina") {
         Object.assign(k, { who: f.who, points: Math.max(0, Math.round(Number(f.points) || 0)), period: f.allDay ? f.period || "" : "" });
-        if (f.freq === "depois") Object.assign(k, { after: { n: Math.max(1, Math.min(365, Math.round(Number(f.afterN) || 2))), unit: "dias" }, history: f.mode === "edit" ? f.history || [] : [] });
+        if (f.freq === "depois") Object.assign(k, { after: cadaCerto({ n: f.afterN, unit: f.afterU || "dias" }, CADA_MAX, "Volta"), history: f.mode === "edit" ? f.history || [] : [] });
         // the rooms (only rooms for a routine, one or several; an equipment written in the calendar stays)
         const { rooms } = this._invLists();
         const picked = (f.rooms || (f.room ? [f.room] : [])).map((id) => rooms.find((c) => c.id === id)).filter(Boolean);
@@ -1534,8 +1576,10 @@ export const ModelsMixin = (Base) =>
         k.value = parseMoney(f.value);
         if (!k.value) throw Object.assign(new Error("Coloque o valor"), { campo: "value" });
       } else {
-        if (!(f.every && f.every.n > 0)) throw new Error("Escolha de quanto em quanto tempo");
-        Object.assign(k, { who: f.who, every: f.every, warn: f.warn, history: f.mode === "edit" ? f.history : f.last ? [f.last] : [], points: Math.max(0, Math.round(Number(f.points) || 0)) });
+        if (!f.every) throw new Error("Escolha de quanto em quanto tempo");
+        const every = cadaCerto(f.every, EVERY_MAX, "A cada");
+        const warn = cadaCerto({ n: f.warn, unit: "dias" }, WARN_MAX, "Mostrar na tela inicial").n;
+        Object.assign(k, { who: f.who, every, warn, history: f.mode === "edit" ? f.history : f.last ? [f.last] : [], points: Math.max(0, Math.round(Number(f.points) || 0)) });
         // the rooms and the equipments, by name; with equipments, the rooms are theirs; without the lists of
         // the ResolvIA here, what it had stays
         const { rooms, items } = this._invLists();
@@ -1548,17 +1592,19 @@ export const ModelsMixin = (Base) =>
       const base = { summary: title, description: buildDescription(k) };
       if ((f.location || "").trim()) base.location = f.location.trim();
       if (f.kind === "manutencao") {
-        const due = f.mode === "edit" ? fromYmd(f.date) : addEvery(fromYmd(f.last || ymd(new Date())), f.every);
+        const due = f.mode === "edit" ? fromYmd(f.date) : addEvery(fromYmd(f.last || ymd(new Date())), k.every);
         return [{ ...base, start: ymd(due), end: ymd(addDays(due, 1)) }];
       }
       if (f.kind === "conta") {
         const d = fromYmd(f.date);
         const ev = { ...base, start: ymd(d), end: ymd(addDays(d, 1)) };
-        if (keepRrule && f.repeat !== "nao") ev.rrule = f.repeat === "anual" ? "FREQ=YEARLY" : "FREQ=MONTHLY";
+        // 1.219.0: sem mexer na repetição, a regra de antes inteira (uma conta com fim perdia o fim ao mudar o valor)
+        if (keepRrule && f.repeat !== "nao") ev.rrule = f.regra && f.regraDe === daRepeticao(f) ? f.regra : f.repeat === "outro" ? rruleDe(cadaCerto(f.cada, CADA_MAX, "Repete a cada")) : f.repeat === "anual" ? "FREQ=YEARLY" : "FREQ=MONTHLY";
         return [ev];
       }
       let day = fromYmd(f.date);
-      if (f.freq === "semana") {
+      const porSemana = f.freq === "semana" || (f.freq === "intervalo" && f.intervalU === "semanas");
+      if (porSemana) {
         if (!f.byday.length) throw new Error("Escolha os dias da semana");
         if (f.mode === "add") for (let i = 0; i < 7 && !f.byday.includes(day.getDay()); i++) day = addDays(day, 1);
       }
@@ -1573,12 +1619,14 @@ export const ModelsMixin = (Base) =>
       // (so a remédio created at 19h does not show this morning's dose as late).
       const nextDay = (d) => {
         if (f.freq === "alternado") return addDays(d, 2);
-        if (f.freq === "intervalo") return addDays(d, Math.max(2, Number(f.interval) || 3));
+        if (f.freq === "intervalo" && !porSemana) return vezSeguinte(d, { n: Number(f.interval) || 1, unit: f.intervalU || "dias" });
         if (f.freq === "mensal") return mesmoDiaDepois(d, 1);
-        if (f.freq === "semana") {
+        if (porSemana) {
+          // o próximo dia marcado; a cada 2 semanas ou mais, os da semana de d e depois os da semana daqui a N (a segunda abre a semana)
           let n = addDays(d, 1);
           for (let i = 0; i < 7 && !f.byday.includes(n.getDay()); i++) n = addDays(n, 1);
-          return n;
+          const pula = f.freq === "semana" ? 0 : Number(f.interval) - 1;
+          return (n.getDay() + 6) % 7 > (d.getDay() + 6) % 7 && dayDiff(n, d) < 7 ? n : addDays(n, 7 * pula);
         }
         return addDays(d, 1);
       };
@@ -1601,9 +1649,20 @@ export const ModelsMixin = (Base) =>
         const valor = parseMoney(f.value);
         if (!(f.title || "").trim()) { this._showToast("Dê um nome à conta"); return this._recusar("title"); }
         if (!valor) { this._showToast("Coloque o valor"); return this._recusar("value"); }
+        // 1.219.0: o Outro: o GerencIA guarda de N em N meses
+        let repete = { repete: f.repeat };
+        if (f.repeat === "outro") {
+          try {
+            const c = cadaCerto(f.cada, CADA_CONTA, "Repete a cada");
+            const cada = c.unit === "anos" ? 12 * c.n : c.n;
+            repete = cada === 1 ? { repete: "mensal" } : cada === 12 ? { repete: "anual" } : { repete: "meses", cada };
+          } catch (err) {
+            return this._showToast(err.message);
+          }
+        }
         this._setForm({ saving: true });
         try {
-          await this.api.newBill({ descricao: f.title.trim(), valor, vencimento: f.date, repete: f.repeat, categoria: f.categoria || "" });
+          await this.api.newBill({ descricao: f.title.trim(), valor, vencimento: f.date, ...repete, categoria: f.categoria || "" });
           if (outro) return this._abrirOutro(() => this._openKindForm({ kind: "conta" }));
           this._haptic("success");
           this._closeSheet();
@@ -1634,8 +1693,7 @@ export const ModelsMixin = (Base) =>
           await this.api.createEvent(f.cal, ev);
           const saiu = await this.api.deleteEvent(f.origCal, f.uid, f.rid ? { recurrenceId: f.rid, range: "THISANDFUTURE" } : {}).then(() => true, () => false);
           this._store.refresh(f.origCal);
-          const n = Math.max(1, Math.min(365, Math.round(Number(f.afterN) || 2)));
-          this._done(saiu ? `Rotina salva · volta ${n === 1 ? "1 dia" : `${n} dias`} depois de feita` : "Rotina salva · não consegui tirar a série de antes", f.cal, ev.start);
+          this._done(saiu ? `Rotina salva · volta ${quanto({ n: f.afterN, unit: f.afterU || "dias" })} depois de feita` : "Rotina salva · não consegui tirar a série de antes", f.cal, ev.start);
         } catch (err) {
           if (this._sheet === "form") this._setForm({ saving: false });
           this._showToast(`Não consegui salvar: ${err.message}`);
@@ -1753,6 +1811,8 @@ export const ModelsMixin = (Base) =>
       // editing: a routine that comes back after done stays one; 1.182.0 (o dono: "o 'depois de feita' não consigo alterar
       // para depois de feita em uma tarefa já cadastrada, deve deixar"): uma que se repete pode virar uma (o _saveKindForm)
       const allowed = f.mode === "edit" && f.kind === "rotina" && f.wasAfter ? opts.filter(([k]) => k === "depois") : opts;
+      const cada = { n: f.interval, unit: f.intervalU || "dias" };
+      const volta = { n: f.afterN, unit: f.afterU || "dias" };
       return html`<div class="field">
         <span class="flabel">${label}</span>
         ${(() => {
@@ -1761,22 +1821,19 @@ export const ModelsMixin = (Base) =>
           const cols = n <= 4 ? n : n <= 6 ? 3 : 4;
           const span = n % cols ? cols - (n % cols) + 1 : 1;
           return html`<div class="seg seg-grid" role="radiogroup" aria-label=${label} data-n=${n} style="grid-template-columns:repeat(${cols},1fr)">${allowed.map(
-            ([k, l], i) => html`<button class=${f.freq === k ? "on" : ""} role="radio" aria-checked=${f.freq === k ? "true" : "false"} style=${i === n - 1 && span > 1 ? `grid-column:span ${span}` : ""} @click=${() => this._setForm({ freq: k })}>${icon(FREQ_IC[k])}<span>${l}</span></button>`,
+            ([k, l], i) => html`<button class=${f.freq === k ? "on" : ""} role="radio" aria-checked=${f.freq === k ? "true" : "false"} data-valor=${f.freq !== k ? nothing : k === "intervalo" ? `A cada ${quanto(cada)}` : k === "depois" ? `Volta ${quanto(volta)} depois de feita` : nothing} style=${i === n - 1 && span > 1 ? `grid-column:span ${span}` : ""} @click=${() => this._setForm({ freq: k })}>${icon(FREQ_IC[k])}<span>${l}</span></button>`,
           )}</div>`;
         })()}
-        ${f.freq === "semana"
+        ${/* 1.219.0: em dias, semanas, meses ou anos (o Outro das frequências); a de semanas também com os dias */ ""}
+        ${f.freq === "intervalo" ? outroLinha({ e: cada, max: CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo", muda: (e) => this._setForm({ interval: e.n, intervalU: e.unit }) }) : nothing}
+        ${f.freq === "depois" ? outroLinha({ e: volta, max: CADA_MAX, antes: "Volta em", rotulo: "Tempo depois de feita", muda: (e) => this._setForm({ afterN: e.n, afterU: e.unit }) }) : nothing}
+        ${f.freq === "semana" || (f.freq === "intervalo" && cada.unit === "semanas")
           ? html`<div class="wdp-row" role="group" aria-label="Dias da semana">
               ${[0, 1, 2, 3, 4, 5, 6].map((d) => {
                 const on = f.byday.includes(d);
                 return html`<button class="wdp ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} aria-label=${WEEKDAYS_SHORT[d]} @click=${() => this._setForm({ byday: on ? f.byday.filter((x) => x !== d) : [...f.byday, d] })}><span class="wdp-l">${WD_LETTER[d]}</span><span class="wdp-n">${cap(WEEKDAYS[d])}</span></button>`;
               })}
             </div>`
-          : nothing}
-        ${f.freq === "intervalo"
-          ? html`<div class="time-row"><span class="tl">A cada</span><input type="text" inputmode="numeric" maxlength="3" class="num-input" .value=${String(f.interval)} @input=${(e) => this._setForm({ interval: soNumero(e) })} /><span class="tl">dias</span></div>`
-          : nothing}
-        ${f.freq === "depois"
-          ? html`<div class="time-row"><span class="tl">Volta</span><input type="text" inputmode="numeric" maxlength="3" class="num-input" aria-label="Dias depois de feita" .value=${String(f.afterN)} @input=${(e) => this._setForm({ afterN: soNumero(e) })} /><span class="tl">${Number(f.afterN) === 1 ? "dia" : "dias"} depois de feita</span></div>`
           : nothing}
       </div>`;
     }
@@ -1801,8 +1858,8 @@ export const ModelsMixin = (Base) =>
       const opts = f.kind === "remedio" ? [["sempre", "Uso contínuo"], ["dias", "Por alguns dias"], ["ate", "Até uma data"]] : [["sempre", "Sem data para acabar"], ["ate", "Até uma data"]];
       return html`<div class="field">
         <span class="flabel">${label}</span>
-        <div class="chip-row dur-op" data-n=${opts.length}>${opts.map(([k, l]) => html`<button class="pick ${f.dur === k ? "on" : ""}" @click=${() => this._setForm({ dur: k })}>${icon(DUR_IC[k])}<span>${l}</span></button>`)}</div>
-        ${f.dur === "dias" ? html`<div class="time-row"><span class="tl">Por</span><input type="text" inputmode="numeric" maxlength="3" class="num-input" .value=${String(f.days)} @input=${(e) => this._setForm({ days: soNumero(e) })} /><span class="tl">dias</span></div>` : nothing}
+        <div class="chip-row dur-op" data-n=${opts.length}>${opts.map(([k, l]) => html`<button class="pick ${f.dur === k ? "on" : ""}" data-valor=${f.dur !== k ? nothing : k === "dias" ? `Por ${plural(Number(f.days) || 1, "dia", "dias")}` : k === "ate" && f.until ? `Até ${dateShort(fromYmd(f.until), new Date(this._now || Date.now()))}` : nothing} @click=${() => this._setForm({ dur: k })}>${icon(DUR_IC[k])}<span>${l}</span></button>`)}</div>
+        ${f.dur === "dias" ? html`<div class="time-row" data-do-outro><span class="tl">Por</span><input type="text" inputmode="numeric" maxlength="3" class="num-input" .value=${String(f.days)} @input=${(e) => this._setForm({ days: soNumero(e) })} /><span class="tl">dias</span></div>` : nothing}
         ${f.dur === "ate" ? html`<date-pick class="dp-until" .value=${f.until || ""} kind="nenhum" .min=${f.date} .weekStart=${this._app("week_start", 1)} .bid=${"kf-until"} .label=${"Até"} @pick=${(e) => e.detail.value && this._setForm({ until: e.detail.value })}></date-pick>` : nothing}
       </div>`;
     }
@@ -1815,7 +1872,7 @@ export const ModelsMixin = (Base) =>
       const op = calOpcoes(this, targets); // 1.154.0: a pessoa no lugar do calendário dela
       return html`<div class="field">
         <span class="flabel">${op.pessoas ? "De quem" : "Calendário"}</span>
-        <div class="chip-row">${op.lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${clip(label, 24)}</span></button>`)}</div>
+        <div class="chip-row">${op.lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${label}</span></button>`)}</div>
       </div>`;
     }
 
@@ -1827,13 +1884,14 @@ export const ModelsMixin = (Base) =>
       const now = new Date();
       const g = this._ix().gerencia || {};
       const toGerencia = K === "conta" && f.dest === "gerencia" && f.mode === "add";
+      const contaOutro = !toGerencia || (g.repete || []).includes("meses");
       const titles = {
         remedio: ["Remédio", "Ex.: Cálcio 50 mg"],
         conta: ["Conta", "Ex.: Conta de luz, Internet"],
         rotina: ["Tarefa", "Ex.: Regar as plantas, Tirar o lixo"],
         manutencao: ["O que fazer", "Ex.: Trocar o filtro de água"],
       }[K];
-      const notes = html`<div class="field fold-txt"><span class="flabel">Observações${(f.notes || "").trim() ? html`<span class="fl-val">· ${clip(f.notes.trim().split("\n")[0], 40)}</span>` : nothing}</span><textarea rows="2" aria-label="Observações" .value=${f.notes} placeholder=${K === "remedio" ? "Ex.: tomar em jejum, depois do almoço" : "Detalhes"} @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>`;
+      const notes = html`<div class="field fold-txt"><span class="flabel">Observações${(f.notes || "").trim() ? html`<span class="fl-val">· ${f.notes.trim().split("\n")[0]}</span>` : nothing}</span><textarea rows="2" aria-label="Observações" .value=${f.notes} placeholder=${K === "remedio" ? "Ex.: tomar em jejum, depois do almoço" : "Detalhes"} @input=${(e) => this._setForm({ notes: e.target.value })}></textarea></div>`;
       let body;
       if (K === "remedio") {
         const timeEdit = f.mode === "add";
@@ -1847,7 +1905,7 @@ export const ModelsMixin = (Base) =>
         </div>`;
         body = html`
           <div class="field">
-            <span class="flabel">${timeEdit ? "Dose e horários" : "Dose e horário"}${doseVal ? html`<span class="fl-val">· ${clip(doseVal, 40)}</span>` : nothing}</span>
+            <span class="flabel">${timeEdit ? "Dose e horários" : "Dose e horário"}${doseVal ? html`<span class="fl-val">· ${doseVal}</span>` : nothing}</span>
             ${timeEdit
               ? html`${doseInput}<div class="med-times"><div class="chip-row com-baixo">${DOSE_PRESETS.map(([l, t]) => html`<button class="pick ${f.times.join() === t.join() ? "on" : ""}" @click=${() => this._setForm({ times: [...t] })}>${icon("clock")}<span>${l}</span></button>`)}</div>${timesBox}</div>`
               : html`<div class="med-dose-row">${doseInput}${timesBox}</div>`}
@@ -1865,13 +1923,17 @@ export const ModelsMixin = (Base) =>
         body = html`
           <label class="field"><span class="flabel">Valor</span><span class="money"><span>R$</span><input type="text" inputmode="decimal" data-obrigatorio="value" aria-required="true" aria-invalid=${this._falta === "value" ? "true" : "false"} .value=${f.value} placeholder="0,00" @input=${(e) => this._setForm({ value: e.target.value })} /></span></label>
           ${this._dateField(f.repeat === "nao" ? "Vence" : "Primeiro vencimento", f.date, (v) => this._setForm({ date: v }), "kf-date")}
-          <div class="field"><span class="flabel">Repete</span><div class="chip-row c3">${[["nao", "Não"], ["mensal", "Todo mês"], ["anual", "Todo ano"]].map(([k, l]) => html`<button class="pick ${f.repeat === k ? "on" : ""}" @click=${() => this._setForm({ repeat: k })}>${icon(k !== "nao" ? "repeat" : "x")}<span>${l}</span></button>`)}</div></div>
+          ${/* 1.219.0: o Outro, a cada N; na que vai para o GerencIA, em meses ou anos, e só no que aceita */ ""}
+          <div class="field"><span class="flabel">Repete</span>
+            <div class="chip-row ${contaOutro ? "c4" : "c3"}">${[["nao", "Não"], ["mensal", "Todo mês"], ["anual", "Todo ano"]].map(([k, l]) => html`<button class="pick ${f.repeat === k ? "on" : ""}" @click=${() => this._setForm({ repeat: k })}>${icon(k !== "nao" ? "repeat" : "x")}<span>${l}</span></button>`)}${contaOutro ? outroBotao({ on: f.repeat === "outro", dito: `A cada ${quanto(f.cada)}`, abre: () => this._setForm({ repeat: "outro" }) }) : nothing}</div>
+            ${f.repeat === "outro" ? outroLinha({ e: f.cada, max: toGerencia ? CADA_CONTA : CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo a conta vence", muda: (cada) => this._setForm({ cada }) }) : nothing}
+          </div>
           ${/* 1.117.2 (o dono: "tirar onde guardar, se está ativo a integração GerencIA, sempre vai guardar no GerencIA") */ ""}
           ${toGerencia && (g.categorias || []).length
             ? html`<div class="field"><span class="flabel">Categoria</span><div class="chip-row cat-pick">
                 <button class="pick ${f.categoria ? "" : "on"}" @click=${() => this._setForm({ categoria: "" })}>${icon("x")}<span>Sem categoria</span></button>
                 ${/* 1.117.2 (o dono: "categoria fora do padrão das outras telas"): botões com a cor de cada uma, como nos outros apps */ ""}
-                ${g.categorias.map((c) => html`<button class="pick list ${f.categoria === c.id ? "on" : ""}" style=${colorVars(nearestColor(c.cor) || colorById("grafite"), this._dark)} title=${c.nome} @click=${() => this._setForm({ categoria: c.id })}><span class="cat-dot" aria-hidden="true"></span><span>${clip(c.nome, 24)}</span></button>`)}
+                ${g.categorias.map((c) => html`<button class="pick list ${f.categoria === c.id ? "on" : ""}" style=${colorVars(nearestColor(c.cor) || colorById("grafite"), this._dark)} title=${c.nome} @click=${() => this._setForm({ categoria: c.id })}><span class="cat-dot" aria-hidden="true"></span><span>${c.nome}</span></button>`)}
               </div></div>`
             : nothing}
           ${toGerencia ? nothing : html`${this._calField()}${notes}`}`;
@@ -1891,50 +1953,59 @@ export const ModelsMixin = (Base) =>
           </div>
           ${this._pointsField()}
           ${this._freqField("Repete")}
-          ${'' /* 1.190.0 (o dono: «a rotina pode pular o feriado»); 1.192.0: só com Opções › Feriados ligado */}
-          ${this._app("feriados", true) === false
-            ? nothing
-            : html`<div class="row switch-row fer-sw">
-                <div class="grow"><div class="label">Pular feriados</div><div class="hint">No feriado nacional, não fica pendente nem atrasada.</div></div>
-                <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.skipHolidays} @change=${(e) => this._setForm({ skipHolidays: e.target.checked })} aria-label="Pular feriados" /><span class="track"></span></label>
-              </div>`}
           ${this._dateField(f.freq === "depois" ? (f.mode === "add" ? "Primeira vez" : "Próxima vez") : f.mode === "add" ? "Começa" : "Data", f.date, (v) => this._setForm({ date: v }), "kf-date")}
           ${f.freq === "depois" ? nothing : this._durField("Até quando")}
           ${this._calField()}
-          ${notes}
-          ${this._renderMedInfoForm ? this._renderMedInfoForm(f) : nothing}`;
+          ${notes}`;
       } else {
-        const next = f.mode === "edit" ? fromYmd(f.date) : addEvery(fromYmd(f.last || ymd(now)), f.every);
+        const everyOk = vale(f.every, EVERY_MAX);
+        const next = f.mode === "edit" ? fromYmd(f.date) : everyOk ? addEvery(fromYmd(f.last || ymd(now)), f.every) : null;
+        const everyOutro = !!f.everyOutro || !EVERY_PRESETS.some((p) => p.n === f.every.n && p.unit === f.every.unit); // 1.219.0: o Outro
+        const warnOutro = !!f.warnOutro || !WARN_PRONTAS.includes(f.warn); // 1.219.0: o Outro
         body = html`
           ${this._whoField("Quem faz")}
           ${this._renderRoomEquipFields(f, { multiRoom: true })}
-          <div class="field"><span class="flabel">A cada<span class="fl-val">· ${everyLabel(f.every)}</span></span>
-            <div class="chip-row c4 com-baixo">${EVERY_PRESETS.map((p) => html`<button class="pick ${f.every.n === p.n && f.every.unit === p.unit ? "on" : ""}" @click=${() => this._setForm({ every: { ...p } })}>${icon("repeat")}<span>${everyLabel(p)}</span></button>`)}</div>
-            <div class="time-row">
-              <input type="text" inputmode="numeric" maxlength="3" class="num-input" .value=${String(f.every.n)} @input=${(e) => this._setForm({ every: { ...f.every, n: Math.max(1, Number(soNumero(e)) || 1) } })} aria-label="Quantidade" />
-              <div class="seg compact">${Object.keys(UNITS).map((u) => html`<button class=${f.every.unit === u ? "on" : ""} @click=${() => this._setForm({ every: { ...f.every, unit: u } })}>${icon("calendar")}<span>${u}</span></button>`)}</div>
-            </div>
+          <div class="field"><span class="flabel">A cada<span class="fl-val">· ${quanto(f.every)}</span></span>
+            <div class="chip-row cinco">${EVERY_PRESETS.map((p) => { const on = !everyOutro && f.every.n === p.n && f.every.unit === p.unit; return html`<button type="button" class="pick ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${() => this._setForm({ every: { ...p }, everyOutro: false })}>${icon("repeat")}<span>${everyLabel(p)}</span></button>`; })}${outroBotao({ on: everyOutro, abre: () => this._setForm({ everyOutro: true }) })}</div>
+            ${everyOutro ? outroLinha({ e: f.every, max: EVERY_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo", muda: (e) => this._setForm({ every: { n: e.n === "" ? "" : Number(e.n), unit: e.unit }, everyOutro: true }) }) : nothing}
           </div>
           ${f.mode === "add"
             ? this._dateField("Feito pela última vez", f.last, (v) => this._setForm({ last: v }), "kf-last", { kind: "passado" })
             : this._dateField("Próxima vez", f.date, (v) => this._setForm({ date: v }), "kf-date")}
-          <p class="next-line com-prev">${icon("calendar-check")}<span>Próxima: <b>${cap(dayLabel(next, now, { long: false }))}</b>${dayDiff(next, now) > 1 ? ` · em ${plural(dayDiff(next, now), "dia", "dias")}` : ""}</span></p>
+          ${next ? html`<p class="next-line com-prev">${icon("calendar-check")}<span>Próxima: <b>${cap(dayLabel(next, now, { long: false }))}</b>${dayDiff(next, now) > 1 ? ` · em ${plural(dayDiff(next, now), "dia", "dias")}` : ""}</span></p>` : nothing}
           ${this._pointsField()}
-          <div class="field"><span class="flabel">Mostrar na tela inicial, antes da data</span><div class="seg seg-grid" role="radiogroup" aria-label="Mostrar na tela inicial" style="grid-template-columns:repeat(5,1fr)">${[1, 3, 7, 15, 30].map((n) => html`<button class=${f.warn === n ? "on" : ""} role="radio" aria-checked=${f.warn === n ? "true" : "false"} @click=${() => this._setForm({ warn: n })}>${icon("bell")}<span>${n === 1 ? "1 dia" : `${n} dias`}</span></button>`)}</div></div>
+          <div class="field"><span class="flabel">Mostrar na tela inicial, antes da data</span>
+            <div class="seg seg-grid seis" role="radiogroup" aria-label="Mostrar na tela inicial">${WARN_PRONTAS.map((n) => { const on = !warnOutro && f.warn === n; return html`<button type="button" class=${on ? "on" : ""} role="radio" aria-checked=${on ? "true" : "false"} @click=${() => this._setForm({ warn: n, warnOutro: false })}>${icon("bell")}<span>${n === 1 ? "1 dia" : `${n} dias`}</span></button>`; })}${outroBotao({ seg: true, on: warnOutro, dito: quanto({ n: f.warn, unit: "dias" }), abre: () => this._setForm({ warnOutro: true }) })}</div>
+            ${warnOutro ? outroLinha({ e: { n: f.warn, unit: "dias" }, max: WARN_MAX, depois: "antes", rotulo: "Dias antes da data", muda: (e) => this._setForm({ warn: e.n === "" ? "" : Number(e.n) }) }) : nothing}
+          </div>
           ${this._calField()}
-          ${notes}
-          ${this._renderMedInfoForm ? this._renderMedInfoForm(f) : nothing}`;
+          ${notes}`;
       }
       return html`
         ${this._sheetHead(f.mode === "add" ? "Adicionar" : `Editar ${ui.label.toLowerCase()}`)}
         ${f.mode === "add" ? this._renderModelChips(K) : nothing}
-        ${f.mode === "add" && this._aiOn && this._aiOn() ? this._renderImportTiles() : nothing}
+        ${/* 1.219.0 (o dono, com o Novo item do InventarIA: "deixar o nome por primeiro"): o nome antes do Trazer de mensagem ou foto */ ""}
         <label class="field">
           <span class="flabel">${titles[0]}</span>
           <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder=${titles[1]} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
         </label>
+        ${f.mode === "add" && this._aiOn && this._aiOn() ? this._renderImportTiles() : nothing}
         ${body}
         ${!toGerencia && this._renderAnexosForm ? this._renderAnexosForm(f) : nothing}
+        ${/* 1.219.0 (o dono, com o Pular feriados solto entre os campos: "pular feriado deve ser retraivel, colocar em um
+          retraivel Opções no final da tela"): as chaves da janela, no último campo. 1.190.0 (o dono: «a rotina pode pular o
+          feriado»); 1.192.0: só com Configurações › Opções › Feriados ligado */ ""}
+        ${K === "rotina" && this._app("feriados", true) !== false
+          ? html`<div class="field" data-f="opcoes">
+              <span class="flabel">Opções</span>
+              <div class="opt-rows">
+                <div class="row">
+                  <div class="grow"><div class="label">Pular feriados</div><div class="hint">No feriado nacional, não fica pendente nem atrasada.</div></div>
+                  <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.skipHolidays} @change=${(e) => this._setForm({ skipHolidays: e.target.checked })} aria-label="Pular feriados" /><span class="track"></span></label>
+                </div>
+              </div>
+            </div>`
+          : nothing}
         <div class="sheet-actions">
           ${f.mode === "add" && !f.dup ? html`<button class="btn outline outro" ?disabled=${f.saving} @click=${() => this._saveKindForm(true)}>${icon("plus")}Adicionar e abrir outro</button>` : nothing}
           <button class="btn primary" ?disabled=${f.saving} @click=${() => this._saveKindForm()}>${icon(f.mode === "add" ? "plus" : "check")}${f.saving ? "Salvando…" : f.mode === "add" ? (toGerencia ? "Adicionar no GerencIA" : "Adicionar") : "Salvar"}</button>
@@ -1959,6 +2030,15 @@ export const ModelsMixin = (Base) =>
       const phoned = people.filter((p) => p.phone);
       const manual = this._app("people", null) || {};
       const setAlerts = (ch) => this._saveAppPrefs({ alerts: { meds: on, late, caregivers: care, ...ch } });
+      const denovo = outroNaHora(this, "late", {
+        pronta: LATE_PRONTAS.some(([n]) => n === late),
+        atual: late ? emHoras(late) : null,
+        inicio: { n: 45, unit: "minutos" },
+        max: LATE_MAX,
+        antes: "Depois de",
+        rotulo: "Tempo até avisar de novo",
+        grava: (e) => setAlerts({ late: e.unit === "horas" ? 60 * e.n : e.n }),
+      });
       // the person who gets the alerts of one without a phone ("": Quem cuida)
       const setCare = (name, who) => {
         const next = { ...(manual[name] || {}) };
@@ -2038,7 +2118,8 @@ export const ModelsMixin = (Base) =>
         ${on
           ? html`<div class="sub-op"><div class="sub-box"><div class="field">
                 <span class="flabel">Avisar de novo se não tomar</span>
-                <div class="chip-row">${[[0, "Não"], [15, "15 min depois"], [30, "30 min"], [60, "1 hora"]].map(([n, l]) => html`<button class="pick ${late === n ? "on" : ""}" @click=${() => setAlerts({ late: n })}>${icon(n ? "hourglass" : "x")}<span>${l}</span></button>`)}</div>
+                <div class="chip-row">${LATE_PRONTAS.map(([n, l]) => { const on = !denovo.on && late === n; return html`<button type="button" class="pick ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${() => { outroFecha(this, "late"); setAlerts({ late: n }); }}>${icon(n ? "hourglass" : "x")}<span>${l}</span></button>`; })}${denovo.botao}</div>
+                ${denovo.linha}
               </div>
               ${phoned.length
                 ? html`<div class="field">
@@ -2127,9 +2208,7 @@ export const ModelsMixin = (Base) =>
     _corField(value, pick, solto = false) {
       return html`<div class="field p-cor-f" ?data-sem-dobrar=${solto}>
         <span class="flabel">Cor</span>
-        <div class="swatches" role="radiogroup" aria-label="Cor">${PALETTE.map(
-          (c) => html`<button type="button" class="sw ${value === c.id ? "on" : ""}" style="--c:${c.fill}" role="radio" aria-checked=${value === c.id ? "true" : "false"} aria-label=${c.label} @click=${() => pick(c.id)}>${value === c.id ? icon("check") : nothing}</button>`,
-        )}</div>
+        ${colorPicker({ palette: PALETTE, value, rotulo: "Cor", onPick: pick })}
       </div>`;
     }
 

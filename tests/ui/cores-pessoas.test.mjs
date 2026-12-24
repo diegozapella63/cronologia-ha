@@ -69,12 +69,12 @@ describe("1.213.0: a cor das pessoas e dos pets", () => {
     assert.equal(app._sheet, "pessoa");
     assert.deepEqual(app._form, { name: "Ana", pet: false, cor: "rosa", mode: "cor" });
     const janela = app._renderPessoaSheet();
-    assert.match(text(janela), /^Cor de Ana Cor Salvar$/);
+    assert.match(text(janela), /^Cor de Ana Cor Vermelho Coral Laranja Ouro Verde Menta Turquesa Azul Índigo Lilás Rosa Grafite Salvar$/, "cada cor com o nome escrito");
     const jh = render(janela).html;
-    assert.equal((jh.match(/class="sw /g) || []).length, 12, "as 12 da paleta");
+    assert.equal((jh.match(/class="tsw /g) || []).length, 12, "as 12 da paleta");
     assert.match(jh, /class="field p-cor-f" data-sem-dobrar>/, "o único campo da janela não fecha (sem o Fechar tudo)");
     assert.doesNotMatch(render(app._corField("rosa", () => {})).html, /data-sem-dobrar/, "na Nova pessoa, fecha como os outros");
-    assert.match(jh, /class="sw on" style="--c:#FF77A9" role="radio" aria-checked="true" aria-label="Rosa"/);
+    assert.match(jh, /class="tsw on" role="radio" aria-checked="true" style="--a:#FF77A9"/);
     click(janela, "Azul");
     assert.equal(app._form.cor, "azul");
     assert.equal(app._guardaSalvar("pessoa"), "_savePessoa", "fechar sem salvar pergunta, como nas outras janelas");
@@ -104,7 +104,7 @@ describe("1.213.0: a cor das pessoas e dos pets", () => {
     app._openPessoa();
     assert.equal(app._form.cor, "turquesa", "rosa, menta e ouro estão tomadas: a primeira livre");
     const v = app._renderPessoaSheet();
-    assert.match(text(v), /Perfil .* Cor Adicionar e abrir outro Adicionar$/);
+    assert.match(text(v), /Perfil .* Cor Vermelho Coral Laranja Ouro Verde Menta Turquesa Azul Índigo Lilás Rosa Grafite Adicionar e abrir outro Adicionar$/);
     click(v, "Lilás");
     app._setForm({ name: "Caio" });
     await app._savePessoa();

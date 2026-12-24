@@ -123,6 +123,13 @@ describe("the placar: a period that ended closes when the server starts", () => 
     const days = (Date.parse(ix.score.current.end) - Date.parse(ix.score.current.start)) / 86400000;
     assert.equal(days, 14);
     assert.equal(new Date(`${ix.score.current.start}T12:00:00`).getDay(), 1, "starts on the week start (Monday)");
+    // 1.219.0: o Outro, a cada N dias, contado do começo de um período: os pontos ficam
+    const anchor = ix.score.current.start;
+    await c.call("cronologia/prefs/set_app", { prefs: { score: { enabled: true, participants: ["Davi", "Aurora"], period: "outro", every: { n: 20, unit: "dias" }, anchor } } });
+    ix = await h.wait((x) => x.score.period === "outro", "every 20 days");
+    assert.deepEqual([ix.score.current.start, ix.score.current.end], [anchor, shift(anchor, 20)]);
+    assert.equal(ix.score.history.length, 1, "no period closed");
+    assert.ok(ix.score.rows.find((r) => r.name === "Aurora").points >= 5, "the points kept");
   });
   it("the week starting on Sunday (Mais › Opções) moves the weekly close to Sunday", async () => {
     await c.call("cronologia/prefs/set_app", { prefs: { score: { enabled: true, participants: ["Davi", "Aurora"], period: "semana" }, week_start: 0 } });
@@ -162,7 +169,7 @@ describe("phone alerts of the doses (the server's own timer)", () => {
       return n.length === 2 && n;
     }, { what: "the late alert", timeout: 15000 });
     assert.deepEqual(late.map((n) => n.service).sort(), ["mobile_app_galaxy_s23", "mobile_app_pixel_8"]);
-    assert.match(late[0].message, /^Aurora ainda não tomou o das \d\d:\d\d \(\d+ min\)\. Dose: 1 caneta\.$/);
+    assert.match(late[0].message, /^Aurora ainda não tomou o das \d\d:\d\d \((?:\d+ min|\d+ h(?: \d+ min)?)\)\. Dose: 1 caneta\.$/);
     const s = await storedWhen((x) => x.sent[m.key] && x.sent[m.key].late, "the late alert saved");
     assert.deepEqual(s.sent[m.key].targets.sort(), ["mobile_app_galaxy_s23", "mobile_app_pixel_8"]);
   });

@@ -11,7 +11,8 @@ ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__fil
 URL = "file://" + _os.path.join(ROOT, "preview", "cronologia-preview.html")
 H = 50
 # 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): o Repetir em duas linhas no celular; mede cada botão
-CONTROLS = ".btn, .select, .seg:not(.seg-grid):not(.rep-seg), .seg.rep-seg > button, .pick, .model, .pickf:not(.sm), .dose-btn, .field input[type=text], .search-box, .money, .owner-pick button"
+# (1.219.0: também o O placar fecha, que com o Outro tem quatro, dois por linha no celular)
+CONTROLS = ".btn, .select, .seg:not(.seg-grid):not(.rep-seg):not(.quatro), .seg:is(.rep-seg, .quatro) > button, .pick, .model, .pickf:not(.sm), .dose-btn, .field input[type=text], .search-box, .money, .owner-pick button"
 MEASURE = """(sel) => { const out = [];
   const walk = (root) => { root.querySelectorAll(sel).forEach((e) => { const r = e.getBoundingClientRect();
       if (r.width > 4 && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.imp-tiles, .rv-when, .time-pill') && !(e.tagName === 'INPUT' && e.closest('.money'))) out.push([e.offsetHeight, e.className + ' ' + (e.textContent || e.placeholder || '').replace(/\\s+/g, ' ').trim().slice(0, 30)]); });

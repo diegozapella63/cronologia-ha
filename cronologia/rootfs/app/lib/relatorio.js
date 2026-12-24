@@ -39,8 +39,8 @@ export const mixWhite = (hex, k) => {
 };
 const cleanTxt = (s) => String(s || "").replace(/(?![©®™])\p{Extended_Pictographic}|[\u{FE0F}\u{200D}\u{20E3}\u{1F3FB}-\u{1F3FF}]/gu, "").replace(/\s+/g, " ").trim();
 
-/** Resolve o período pedido em datas [startYmd, endYmd] inclusivas e rótulo legível. */
-export function rangeFromKey(periodo = "30d", now = new Date(), { inicio = "", fim = "" } = {}) {
+/** Resolve o período pedido em datas [startYmd, endYmd] inclusivas e rótulo legível. semana: o dia em que ela começa. */
+export function rangeFromKey(periodo = "30d", now = new Date(), { inicio = "", fim = "", semana = 1 } = {}) {
   const hoje = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let s = addDays(hoje, -29);
   let e = hoje;
@@ -49,7 +49,7 @@ export function rangeFromKey(periodo = "30d", now = new Date(), { inicio = "", f
     s = addDays(hoje, -6);
     label = "Últimos 7 dias";
   } else if (periodo === "semana") {
-    const off = (hoje.getDay() + 6) % 7;
+    const off = (hoje.getDay() - semana + 7) % 7;
     s = addDays(hoje, -off);
     e = addDays(s, 6);
     label = "Esta semana";
@@ -369,7 +369,7 @@ export function fraseDosPontos(pontos) {
 }
 
 /** Gera o PDF A4 do relatório do CronologIA (zero dependências, usando pdf.js). */
-export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos os calendários", accent = "#62B5FF", now = new Date() } = {}) {
+export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", accent = "#62B5FF", now = new Date() } = {}) {
   const cor = okHex(accent, "#62B5FF");
   const pdf = new Pdf({ title: "Relatório CronologIA", producer: "CronologIA" });
   const M = 42;
@@ -397,7 +397,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "Todos o
   pdf.text(M + 18, y + 42, "Relatório", { // 1.202.0 (o dono: "deve se chamar Relatório só.")
     size: 19, bold: true, color: "#151922" });
   const quando = `${brOf(ymdOf(now))} às ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, `${rep.resumo.total} ${rep.resumo.total === 1 ? "registro" : "registros"}`, quando];
+  const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, `${rep.resumo.total} ${rep.resumo.total === 1 ? "registro" : "registros"}`, quando].filter(Boolean);
   pdf.text(M + 18, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });
   y += 90;
 

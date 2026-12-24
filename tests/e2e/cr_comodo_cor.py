@@ -46,6 +46,8 @@ async def main():
         for w, scheme, titulo, sala, cor in ((390, "dark", "Limpar a coifa", "Cozinha", LARANJA), (1280, "light", "Trocar o lençol", "Quarto", AZUL)):
             tag = f"{w}px {scheme}"; dark = scheme == "dark"
             ctx = await b.new_context(viewport={"width": w, "height": 900}, device_scale_factor=2, color_scheme=scheme)
+            # 1.219.0: na primeira vez, no celular, o Agrupar por começa fechado
+            await ctx.add_init_script("try{const k='cronologia-rotinas-agrupar-fechado';if(localStorage.getItem(k)===null)localStorage.setItem(k,'false')}catch(e){}")
             pg = await ctx.new_page(); pg.set_default_timeout(8000)
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(2200)

@@ -75,8 +75,8 @@ async def main():
 
             await adicionar()
             rep = a.locator(".sheet .seg.rep-seg button")
-            check([t.strip() for t in await rep.all_inner_texts()] == ["Não", "Diário", "Semanal", "Mensal", "Anual"], f"{largura} px › Evento: o Repetir com os mesmos nomes")
-            check(await a.locator(".sheet .seg.rep-seg button > svg").count() == 5, f"{largura} px › Evento: o Repetir com os cinco ícones")
+            check([t.strip() for t in await rep.all_inner_texts()] == ["Não", "Diário", "Semanal", "Mensal", "Anual", "Outro"], f"{largura} px › Evento: o Repetir com os mesmos nomes, e o Outro")
+            check(await a.locator(".sheet .seg.rep-seg button > svg").count() == 6, f"{largura} px › Evento: o Repetir com os seis ícones")
             await confere("Evento")
             await a.locator(".sheet .field", has=A.locator(".seg.rep-seg")).first.screenshot(path=f"{SP}/shots/cri-{largura}-evento.png")
             await fechar()
@@ -98,11 +98,12 @@ async def main():
                 check(await a.locator(".sheet .anx-rotulos").count() == 0 and await a.locator(".sheet .anx-add .anx-pick > svg").count() == 2, f"{largura} px › Anexos: Escolher arquivo e Tirar foto com o ícone")
                 await confere("Conta de luz (Anexos)")
                 await fechar()
-            # os Gráficos: o período
+            # os Gráficos: o período (1.219.0: os mesmos do Relatório, e o Outro)
             await a.evaluate("(el) => el._go('/graficos')"); await A.wait_for_timeout(1500)
-            seg = a.locator(".agrupar-seg button")
+            if await a.locator("#cg-filtros .agrupar.fechado").count(): await a.locator("#cg-filtros-l").click(); await A.wait_for_timeout(400)
+            seg = a.locator("#cg-filtros .per-field .pick")
+            check(await a.locator("#cg-filtros .per-field .pick > svg").count() == await seg.count() == 8, f"{largura} px › Gráficos: os oito períodos com o ícone")
             if await seg.count():
-                check(await a.locator(".agrupar-seg button > svg").count() == await seg.count() == 5, f"{largura} px › Gráficos: os cinco períodos com o ícone")
                 await confere("Gráficos (Filtros)", ".g-filtros")
                 await a.locator(".g-filtros").first.screenshot(path=f"{SP}/shots/cri-{largura}-graficos.png")
             check(not errs, f"{largura} px: nenhum erro na página {errs}")

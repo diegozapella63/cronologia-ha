@@ -30,6 +30,11 @@ import {
   maintSkip,
   toTomorrow,
   isoWithOffset,
+  CADA_MAX,
+  cadaVale,
+  rruleDe,
+  cadaDaRegra,
+  vezSeguinte,
 } from "../cronologia/rootfs/app/lib/kinds.js";
 
 describe("foldText", () => {
@@ -137,6 +142,32 @@ describe("parseEvery / everyLabel", () => {
   });
   it("label and parse are inverse for every unit", () => {
     for (const unit of Object.keys(UNITS)) for (const n of [1, 2, 7, 12, 999]) assert.deepEqual(parseEvery(everyLabel({ n, unit })), { n, unit });
+  });
+});
+
+describe("1.219.0: o «a cada N» de uma repetição da agenda (o Outro)", () => {
+  it("cadaVale: até 365 dias, 52 semanas, 120 meses ou 10 anos", () => {
+    for (const [unit, max] of Object.entries(CADA_MAX)) {
+      assert.deepEqual(cadaVale({ n: String(max), unit }), { n: max, unit });
+      assert.equal(cadaVale({ n: max + 1, unit }), null, unit);
+    }
+    for (const e of [null, {}, { n: 0, unit: "dias" }, { n: "", unit: "dias" }, { n: 1.5, unit: "dias" }, { n: 2, unit: "horas" }]) assert.equal(cadaVale(e), null, JSON.stringify(e));
+  });
+  it("a regra e o {n, unit} dela, na ida e na volta", () => {
+    for (const [e, regra] of [[{ n: 1, unit: "dias" }, "FREQ=DAILY"], [{ n: 2, unit: "semanas" }, "FREQ=WEEKLY;INTERVAL=2"], [{ n: 3, unit: "meses" }, "FREQ=MONTHLY;INTERVAL=3"], [{ n: 1, unit: "anos" }, "FREQ=YEARLY"]]) {
+      assert.equal(rruleDe(e), regra);
+      assert.deepEqual(cadaDaRegra(regra), e);
+    }
+    assert.deepEqual(cadaDaRegra("RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;UNTIL=20261231"), { n: 2, unit: "semanas" });
+    assert.deepEqual(cadaDaRegra("FREQ=DAILY;INTERVAL=x"), { n: 1, unit: "dias" });
+    for (const r of ["", null, "FREQ=HOURLY", "BYDAY=MO"]) assert.equal(cadaDaRegra(r), null, String(r));
+  });
+  it("a vez seguinte, na mesma hora; os meses pulam o que não tem o dia, como a agenda", () => {
+    assert.deepEqual(vezSeguinte(at(2026, 11, 2, 8, 30), { n: 10, unit: "dias" }), at(2026, 11, 12, 8, 30));
+    assert.deepEqual(vezSeguinte(at(2026, 11, 2, 8, 30), { n: 2, unit: "semanas" }), at(2026, 11, 16, 8, 30));
+    assert.deepEqual(vezSeguinte(at(2026, 11, 2, 8, 30), { n: 3, unit: "meses" }), at(2027, 2, 2, 8, 30));
+    assert.deepEqual(vezSeguinte(at(2026, 11, 2, 8, 30), { n: 2, unit: "anos" }), at(2028, 11, 2, 8, 30));
+    assert.deepEqual(vezSeguinte(at(2026, 12, 31, 8, 0), { n: 2, unit: "meses" }), at(2027, 8, 31, 8, 0), "fevereiro, abril e junho não têm 31");
   });
 });
 

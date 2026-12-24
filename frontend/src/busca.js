@@ -56,6 +56,14 @@ export const buscaStyles = `
   ::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--rv-accent) 26%, var(--rv-surface)); color: var(--rv-text); text-decoration: underline 2px var(--rv-accent); text-underline-offset: 2px; }
 `;
 
+/**
+ * O Filtros e o Agrupar por do alto de uma lista estão fechados? guardado: o que o aparelho lembra (true ou false). Sem nada
+ * guardado, a primeira vez: fechados no celular, para a lista aparecer, e abertos no computador (o PADROES.md, «O alto das
+ * listas»).
+ */
+export const altoFechado = (guardado) =>
+  typeof guardado === "boolean" ? guardado : typeof matchMedia === "function" && !matchMedia("(min-width: 1000px)").matches;
+
 /** Marca o termo na tela, sem mexer no texto: o realce do teclas.js (window.realcarBusca, o mesmo em todos os apps). */
 export const realcarBusca = (raiz, termo, nome) =>
   typeof window !== "undefined" && typeof window.realcarBusca === "function" ? window.realcarBusca(raiz, termo, nome) : 0;

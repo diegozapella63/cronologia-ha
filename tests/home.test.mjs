@@ -993,6 +993,43 @@ describe("Home: index and phone alerts of doses", () => {
     await home.sendAlerts();
     assert.equal(notifications(ha).length, 1);
   });
+  it("1.219.0: o segundo aviso e o Adiar de uma dose perto da meia-noite chegam no dia seguinte", async () => {
+    const raw = dose(23, 30);
+    const { home, ha, store } = setup({ events: { [CAL]: [raw] }, ...house, app: { alerts: { late: 60, caregivers: ["Davi"] } } });
+    const passa = async (min) => {
+      mock.timers.tick(min * 60000);
+      home.rebuild();
+      await home.sendAlerts();
+    };
+    await passa(570); // 23:30
+    assert.equal(notifications(ha).length, 1);
+    await passa(59);
+    assert.equal(notifications(ha).length, 1, "00:29: faltava um minuto");
+    await passa(1);
+    const n = notifications(ha).slice(1);
+    assert.deepEqual(n.map((x) => x.service), ["mobile_app_galaxy_s23", "mobile_app_pixel_8"]);
+    assert.equal(n[0].service_data.message, "Aurora ainda não tomou o das 23:30 (1 h). Dose: 1 comprimido.");
+    home.onAction({ action: `CRONOLOGIA_ADIAR_${hashOf(keyOf(raw))}` });
+    await passa(15);
+    assert.equal(notifications(ha).length, 4, "o Adiar");
+    store.setCheck(keyOf(raw), { by: "Aurora" });
+    home.rebuild();
+    assert.deepEqual(home.ontem, [], "tomada: sai da conta");
+  });
+  it("1.219.0: o Outro do Avisar de novo: 2 h 30 min depois, com o tempo por extenso; antes disso, só o da hora", async () => {
+    const raw = dose(14, 0);
+    const { home, ha } = setup({ events: { [CAL]: [raw] }, ...house, app: { alerts: { late: 150 } } });
+    const passa = async (min) => {
+      mock.timers.tick(min * 60000);
+      home.rebuild();
+      await home.sendAlerts();
+    };
+    await passa(0);
+    await passa(149);
+    assert.equal(notifications(ha).length, 1);
+    await passa(1);
+    assert.equal(notifications(ha)[1].service_data.message, "Aurora ainda não tomou o das 14:00 (2 h 30 min). Dose: 1 comprimido.");
+  });
   it("the phone buttons: Tomei marks the dose; Adiar sends it again 15 min later", async () => {
     const raw = dose(14, 0);
     const key = keyOf(raw);
@@ -1016,7 +1053,8 @@ describe("Home: index and phone alerts of doses", () => {
     assert.equal(store.data.checks[key].by, "Aurora (celular)");
     assert.equal(store.data.checks[key].kind, "remedio");
   });
-  for (const late of [15, 60]) {
+  // 1.219.0: o Outro do Avisar de novo (45, 90, 200 minutos); de 1 hora em diante, por extenso
+  for (const [late, dito] of [[15, "15 min"], [45, "45 min"], [60, "1 h"], [90, "1 h 30 min"], [200, "3 h 20 min"]]) {
     it(`Avisar de novo ${late} min: the late alert after exactly ${late} minutes, to her and the caregivers`, async () => {
       const raw = dose(14, 0);
       const { home, ha } = setup({ events: { [CAL]: [raw] }, ...house, app: { alerts: { late, caregivers: ["Davi"] } } });
@@ -1034,7 +1072,7 @@ describe("Home: index and phone alerts of doses", () => {
         n.map((x) => x.service),
         ["mobile_app_galaxy_s23", "mobile_app_pixel_8"],
       );
-      assert.match(n[0].service_data.message, new RegExp(`\\(${late} min\\)`));
+      assert.match(n[0].service_data.message, new RegExp(`\\(${dito}\\)`));
     });
   }
   it("a dose more than 3 hours past its late alert time gets no alert (an old one, e.g. after a restart)", async () => {
@@ -1419,6 +1457,9 @@ describe("Home: the placar", () => {
     assert.deepEqual(home.placarInfo(), { ativo: true, periodo: "semana", participantes: ["Davi", "Aurora"], usuarios: { "u-davi": "Davi" } });
     const off = setup({ app: {} });
     assert.deepEqual(off.home.placarInfo(), { ativo: false, periodo: "semana", participantes: [], usuarios: {} });
+    // 1.219.0: o Outro, por extenso, para o ResolvIA dizer quando fecha
+    const outro = setup({ app: { score: { ...SCORE, period: "outro", every: { n: 10, unit: "dias" } } } }).home.placarInfo();
+    assert.deepEqual([outro.periodo, outro.cada], ["outro", "10 dias"]);
   });
   it("scoreLog: from/to as days, limits", () => {
     const { home, store } = setup();

@@ -60,10 +60,12 @@ describe("HTTP", () => {
     assert.match(rp.headers.get("content-type"), /application\/pdf/);
     const buf = Buffer.from(await rp.arrayBuffer());
     assert.equal(buf.subarray(0, 5).toString("ascii"), "%PDF-");
-    // 1.212.0: com a pessoa do calendário (quem), o PDF diz a pessoa no alto, no lugar do nome do calendário
-    const comQuem = Buffer.from(await (await fetch(`${stack.url}/api/relatorio.pdf?periodo=7d&cal=calendar.casa&quem=Beto`)).arrayBuffer()).toString("latin1");
-    const semQuem = buf.toString("latin1");
-    assert.ok(comQuem.includes("Beto") && !semQuem.includes("Beto"), "o nome da pessoa no PDF");
+    // 1.219.0 (o dono: "tirar o de quem é do filtro de relatórios"): o relatório é da casa toda; um quem no endereço não conta
+    const comQuem = Buffer.from(await (await fetch(`${stack.url}/api/relatorio.pdf?periodo=7d&quem=Beto`)).arrayBuffer()).toString("latin1");
+    assert.ok(!comQuem.includes("Beto"), "sem o nome de uma pessoa no alto do PDF");
+    // o Outro do período: o De e o Até no título
+    const outro = await (await fetch(`${stack.url}/api/relatorio?periodo=outro&inicio=2026-01-01&fim=2026-01-15`)).json();
+    assert.deepEqual([outro.periodo.startYmd, outro.periodo.endYmd], ["2026-01-01", "2026-01-15"]);
   });
   it("1.95.0: the address in the browser (X-Ingress-Path) goes to share/cronologia/integracao.json, for the CorrerIA", async () => {
     const file = path.join(stack.dirs.share, "cronologia", "integracao.json");

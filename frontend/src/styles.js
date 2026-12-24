@@ -460,20 +460,51 @@ export const styles = css`
       font-size: 13px;
     }
   }
-  /* 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): no celular, as cinco em duas linhas, da altura
-     das outras escolhas: Não, Diário e Semanal em cima; Mensal e Anual embaixo, mais largas */
+  /* 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): no celular, em duas linhas, da altura das outras
+     escolhas; 1.219.0: com o Outro, seis: Não, Diário e Semanal em cima; Mensal, Anual e Outro embaixo */
   @media (max-width: 560px) {
     .seg.rep-seg {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .seg.rep-seg > button {
-      grid-column: span 2;
       min-height: 50px;
       font-size: 14px;
     }
-    .seg.rep-seg > button:nth-child(n + 4) {
+  }
+  /* 1.219.0 (o PADROES.md, «O Outro em toda escolha de tempo»): as quatro do O placar fecha e as seis do Mostrar na tela
+     inicial da manutenção: numa linha no computador; no celular, em duas */
+  .seg.quatro {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .seg.quatro > button {
+    min-height: 50px;
+  }
+  /* e as cinco do A cada da manutenção: no celular, três e duas */
+  .chip-row.cinco {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  @media (max-width: 560px) {
+    .chip-row.cinco {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .chip-row.cinco > .pick {
+      grid-column: span 2;
+    }
+    .chip-row.cinco > .pick:nth-child(n + 4) {
       grid-column: span 3;
+    }
+  }
+  .seg.seg-grid.seis {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  @media (max-width: 560px) {
+    .seg.quatro {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .seg.seg-grid.seis {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   .seg.week-seg {
@@ -1388,30 +1419,6 @@ export const styles = css`
     outline: 2px solid var(--rv-accent-ink);
     outline-offset: 2px;
   }
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .sw {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--c);
-    display: grid;
-    place-items: center;
-    color: var(--rv-on-accent);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-    transition: transform 0.12s;
-  }
-  .sw.on {
-    box-shadow: 0 0 0 3px var(--rv-surface), 0 0 0 5px var(--c);
-  }
-  .sw .i {
-    width: 19px;
-    height: 19px;
-    stroke-width: 3;
-  }
   .icon-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
@@ -1732,11 +1739,6 @@ export const styles = css`
   .field .time-row input.num {
     padding: 12px 14px;
   }
-  /* 1.210.0: o campo de número na linha (A cada, Volta, Por N dias) com o padding do campo de texto */
-  .field .time-row input.num-input,
-  .field .time-row input.num {
-    padding: 12px 14px;
-  }
   /* from and until: the two times share the width */
   .field .time-row .pickf.t {
     flex: 1;
@@ -1795,6 +1797,7 @@ export const styles = css`
     font-weight: 500;
     font-size: 15px;
     padding: 0 18px;
+    text-decoration: none; /* 1.219.0: o que baixa um arquivo é um link (o Baixar .ics) */
     transition: transform 0.12s;
   }
   .btn:active {
@@ -1976,7 +1979,7 @@ export const styles = css`
   }
   /* Novo › Evento: Colar mensagem / Escolher fotos / Digitalizar com IA, dashed tiles like the InventarIA and the ResolvIA */
   .imp-field {
-    margin-bottom: 12px;
+    margin-bottom: 18px; /* 1.219.0: depois do nome, com os 18 dos outros campos */
   }
   .imp-tiles {
     display: grid;

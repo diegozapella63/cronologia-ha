@@ -783,7 +783,9 @@ describe("tasks: Mais › Configurações › Integrações › Tarefas do Resol
     const v = a._renderTodosSettings();
     assert.match(text(v), /Escolha quais listas entram\. Se quiser, diga de quem é cada uma/);
     const radios = controls(v).filter((c) => /role="radio"/.test(c.attrs));
-    assert.deepEqual(radios.map((c) => [c.text, /aria-checked="true"/.test(c.attrs)]), [["Todos", false], ["Ana", true], ["Beto", false], ["Todos", true], ["Ana", false], ["Beto", false]]);
+    assert.deepEqual(radios.map((c) => [c.text, /aria-checked="true"/.test(c.attrs)]), [["Todos", false], ["A Ana", true], ["B Beto", false], ["Todos", true], ["A Ana", false], ["B Beto", false]]);
+    // 1.219.0 (a revisão da primeira versão): como as outras escolhas de pessoas, na largura da linha, depois da chave
+    assert.match(render(v).html, /aria-label="Mostrar Casa"[\s\S]*?<\/label>\s*<div class="owner-pick" role="radiogroup" aria-label="De quem é Casa">\s*<span class="op-l">De quem é<\/span>\s*<div class="chip-row"><button type="button" class="pick person  "/);
     radios[5].on.click();
     assert.deepEqual(a.prefs[0], { todo_owner: { "todo.casa": "Ana", "todo.compras": "Beto" } });
     radios[0].on.click();

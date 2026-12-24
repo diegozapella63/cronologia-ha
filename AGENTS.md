@@ -28,7 +28,8 @@ cronologia/rootfs/app/lib/        regras: kinds.js (modelos e a tela Agora), hom
 cronologia/rootfs/app/www/        interface já gerada (não editar à mão)
 frontend/src/                     código da interface (Lit, sem framework além disso); painel.js: a Tela cheia da Agora como
                                   o painel da casa (A seguir, Depois, Tarefas do dia, o placar, a folha do MemorIA); whenpick.js: horário e data no visual
-                                  do app; offfold.js: a seção dos inativos no fim, recolhida
+                                  do app; offfold.js: a seção dos inativos no fim, recolhida; outro.js: o Outro de toda
+                                  escolha de tempo (o número e a unidade, ou o De e o Até)
 preview/cronologia-preview.html   prévia gerada pelo build, abre sem servidor
 dev/fake-ha.mjs                   Home Assistant simulado para desenvolver e testar
 tests/                            testes (ver tests/README.md)

@@ -64,7 +64,7 @@ describe("1.201.0: o ícone em todo botão e escolha", () => {
     await espera(0);
     assert.deepEqual(semIcone(app._renderFormSheet()), []);
     const rep = render(app._renderFormSheet()).html.match(/<div class="seg rep-seg"[\s\S]*?<\/div>/)[0];
-    assert.equal((rep.match(/role="radio"[^>]*>\s*<svg/g) || []).length, 5, "as cinco do Repetir com o ícone");
+    assert.equal((rep.match(/role="radio"[^>]*>\s*<svg/g) || []).length, 6, "as seis do Repetir com o ícone (1.219.0: com o Outro)");
     assert.match(rep, /<span>Não<\/span>/);
     app._setForm({ allDay: true });
     assert.deepEqual(semIcone(app._renderFormSheet()), []);
@@ -87,6 +87,7 @@ describe("1.201.0: o ícone em todo botão e escolha", () => {
     assert.deepEqual(labels(app._renderKindForm()).filter((l) => /Todo dia|Dia sim|Dias da semana|A cada…|Todo mês|Depois de feita|Só uma vez/.test(l)), ["Todo dia", "Dia sim, dia não", "Dias da semana", "A cada…", "Todo mês", "Depois de feita", "Só uma vez"], "os nomes não mudam");
     app._openKindForm({ kind: "manutencao" });
     await espera(0);
+    app._setForm({ everyOutro: true, warnOutro: true }); // 1.219.0: a unidade fica na linha do Outro
     const h = render(app._renderKindForm()).html;
     assert.match(h, /<svg[^>]*>[\s\S]*?<\/svg><span>1 dia<\/span>/, "o Mostrar antes com o sino, antes do nome");
     assert.match(h, /<svg[^>]*>[\s\S]*?<\/svg><span>meses<\/span>/, "a unidade do A cada com o ícone");
@@ -172,7 +173,8 @@ describe("1.201.0: o ícone em todo botão e escolha", () => {
     if (rv) assert.match(rv, /const quickIc = \(label\) => \(\{ Hoje: "sun", "Amanhã": "sunrise", Ontem: "undo-2" \}\)\[label\] \|\| "calendar-days";/);
   });
 
-  it("os Gráficos: cada período com o calendar-range", () => {
+  it("os Gráficos: cada período com o calendar-range e, 1.219.0, o Outro com o lápis", () => {
+    localStorage.setItem("cronologia-graficos-filtros-fechado", "false"); // aberto (no celular, a primeira vez é fechado)
     const ic = (name) => `<svg data-ic="${name}"></svg>`;
     const host = {
       app: {},
@@ -189,8 +191,9 @@ describe("1.201.0: o ícone em todo botão e escolha", () => {
       requestUpdate() {},
     };
     const h = render(renderCronologiaGraficos(host, ic)).html;
-    const seg = h.match(/<div class="seg agrupar-seg"[\s\S]*?<\/div>/)[0];
-    assert.deepEqual([...seg.matchAll(/<button[^>]*>\s*<svg data-ic="([\w-]+)"><\/svg><span>([^<]+)<\/span>/g)].map((m) => `${m[1]} ${m[2]}`), ["calendar-range 7 dias", "calendar-range 30 dias", "calendar-range Este mês", "calendar-range 3 meses", "calendar-range 1 ano"]);
+    const linha = h.match(/<div class="field per-field"[\s\S]*?<\/div>/)[0];
+    assert.deepEqual([...linha.matchAll(/<button[^>]*>\s*<svg data-ic="([\w-]+)"><\/svg><span>([^<]+)<\/span>/g)].map((m) => `${m[1]} ${m[2]}`), ["Esta semana", "Últimos 7 dias", "Este mês", "Mês passado", "Últimos 30 dias", "Últimos 3 meses", "Último ano"].map((n) => `calendar-range ${n}`));
+    assert.match(linha, /<button[^>]*>\s*<svg class="i"[^>]*>(?:(?!<\/button>)[\s\S])*<span>Outro<\/span><\/button>\s*<\/div>$/, "o Outro no fim, com o ícone");
   });
 
   it("o +N o dia todo da Agora e o +N da manutenção no placar com o ícone", () => {

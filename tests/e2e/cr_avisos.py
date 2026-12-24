@@ -33,7 +33,7 @@ async def main():
             check([x["title"] for x in g[0]["data"]["actions"]] == ["Tomei", "Adiar 15 min"] and g[0]["data"]["channel"] == "Remédios", "with Tomei and Adiar 15 min, on the Remédios channel")
             await wait_for(lambda: len(notes(lambda n: n.get("title") == "CronologIA · ⚠️ Colágeno 10 g atrasado")) == 2, "a dose past 30 minutes: the late alert")
             late = notes(lambda n: n.get("title") == "CronologIA · ⚠️ Colágeno 10 g atrasado")
-            check(sorted(n["service"] for n in late) == ["mobile_app_galaxy_s23", "mobile_app_pixel_8"] and re.match(r"Aurora ainda não tomou o das \d\d:\d\d \(\d+ min\)\. Dose: 1 caneta\.", late[0]["message"]), f"to Aurora's phone and to quem cuida ({late[0]['message']})")
+            check(sorted(n["service"] for n in late) == ["mobile_app_galaxy_s23", "mobile_app_pixel_8"] and re.match(r"Aurora ainda não tomou o das \d\d:\d\d \((\d+ min|\d+ h( \d+ min)?)\)\. Dose: 1 caneta\.", late[0]["message"]), f"to Aurora's phone and to quem cuida ({late[0]['message']})")
             # Adiar on the phone: not taken, comes back in 15 minutes
             tomei, adiar = [x["action"] for x in g[0]["data"]["actions"]]
             st.fire("mobile_app_notification_action", {"action": adiar})

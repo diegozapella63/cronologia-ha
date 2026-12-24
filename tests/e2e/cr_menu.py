@@ -15,6 +15,9 @@ TABS = [("integracoes", "Integrações", "/config"), ("dados", "Dados", "/config
 MARK = {"calendarios": ".cal-row", "rotinas": ".cat-sec", "avisos": "#pessoas", "ferias": "#ferias", "graficos": "#cg-filtros", "relatorio": ".rep-tools", "config": "#leitura-ia", "sobre": ".about-hero",
         "integracoes": "#leitura-ia", "recompensas": "#demeritos-ajustes", "dados": "#dados", "aparencia": ".seg.themes", "opcoes": ".week-seg"}
 
+# o Agrupar por e os Filtros começam fechados na primeira vez no celular (1.219.0; o cr_agrupar confere): aqui, abertos
+ABERTOS = "try{for(const k of ['cronologia-rotinas-agrupar-fechado','cronologia-graficos-filtros-fechado'])if(localStorage.getItem(k)===null)localStorage.setItem(k,'false')}catch(e){}"
+
 async def main():
     # Recompensas on: the menu has all its rows (off, Rotinas goes to the bar: cr_rewards)
     st = Stack("crmenu", data={"app": {"score": {"enabled": True, "participants": ["Davi", "Aurora"], "period": "semana"}}})
@@ -23,6 +26,7 @@ async def main():
             b = await p.chromium.launch()
             ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, color_scheme="dark", has_touch=True)
             ctx.set_default_timeout(8000)
+            await ctx.add_init_script(ABERTOS)
             pg = await ctx.new_page()
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             await pg.goto(URL); await pg.wait_for_timeout(1500)
@@ -164,6 +168,7 @@ async def main():
                 for w in (320, 390, 1280):
                     ctx = await b.new_context(viewport={"width": w, "height": 844 if w < 1000 else 900}, device_scale_factor=2 if w < 1000 else 1, color_scheme=scheme)
                     ctx.set_default_timeout(8000)
+                    await ctx.add_init_script(ABERTOS)
                     pg = await ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
                     await pg.goto(URL); await pg.wait_for_timeout(1300)
                     a = pg.locator("cronologia-app")

@@ -353,7 +353,7 @@ describe("1.151.0: /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the 
     const q = app._relQuery();
     assert.match(q, /inicio=2026-12-01/);
     assert.match(q, /fim=2026-12-08/);
-    assert.match(q, /cal=calendar\.casa/);
+    assert.doesNotMatch(q, /cal=/, "1.219.0: o Relatório é da casa toda");
     assert.doesNotMatch(q, /eventos=|rotinas=|remedios=|pontos=/, "1.180.0: sem as chaves do que entra");
     // sem api.reportData: volta sem erro
     const origApi = app.api;

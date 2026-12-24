@@ -2,6 +2,7 @@
 import { describe, it, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { novaPagina, desenhar, botoesDe } from "./_pagina.mjs";
 
 const RAIZ = new URL("../", import.meta.url);
 const APP = ["resolvia", "cronologia", "memoria"].find((a) => fs.existsSync(new URL(`${a}/config.yaml`, RAIZ)));
@@ -47,6 +48,37 @@ describe("a barra lateral", () => {
   it("um nome comprido não passa da barra (no ResolvIA e no MemorIA, as listas e os blocos)", () => {
     if (css.includes("\n  .side-lists {")) assert.match(regra(".side-lists"), /grid-template-columns: minmax\(0, 1fr\);/);
     else assert.equal(APP, "cronologia");
+  });
+});
+
+describe("o alto das listas, na primeira vez", () => {
+  it("o Filtros e o Agrupar por: fechados no celular, abertos no computador; depois, como a pessoa deixou", async () => {
+    const p = novaPagina();
+    const { altoFechado } = await import("../frontend/src/busca.js");
+    p.win.midias.push("(min-width: 1000px)");
+    assert.deepEqual([null, undefined, true, false].map(altoFechado), [false, false, true, false], "no computador");
+    novaPagina({ celular: true });
+    assert.deepEqual([null, undefined, true, false].map(altoFechado), [true, true, true, false], "no celular");
+  });
+});
+
+describe("a cor em botões com o nome", () => {
+  it("uma escolha entre várias, com o nome do campo; tocar escolhe", async () => {
+    novaPagina();
+    const { colorPicker } = await import("../frontend/src/look.js");
+    const palette = [{ id: "rosa", label: "Rosa", fill: "#ff77a9" }, { id: "azul", label: "Azul", fill: "#62b5ff" }];
+    const escolhidas = [];
+    const v = (o = {}) => colorPicker({ palette, value: "azul", onPick: (id) => escolhidas.push(id), ...o });
+    assert.match(desenhar(v()).html, /role="radiogroup" aria-label="Cor do app"/);
+    assert.match(desenhar(v({ rotulo: "Cor" })).html, /role="radiogroup" aria-label="Cor"/);
+    assert.deepEqual([...desenhar(v()).html.matchAll(/class="tsw (on)?" role="radio" aria-checked="(true|false)" style="--a:(#\w+)"/g)].map((m) => m.slice(1)), [[undefined, "false", "#ff77a9"], ["on", "true", "#62b5ff"]]);
+    const bs = botoesDe(v());
+    assert.deepEqual(bs.map((b) => b.texto), ["Rosa", "Azul"]);
+    bs[0].fn();
+    assert.deepEqual(escolhidas, ["rosa"]);
+  });
+  it("nenhuma janela usa as bolinhas de antes", () => {
+    for (const f of fs.readdirSync(new URL("frontend/src/", RAIZ)).filter((x) => x.endsWith(".js"))) assert.doesNotMatch(ler(`frontend/src/${f}`), /class="swatches/, f);
   });
 });
 

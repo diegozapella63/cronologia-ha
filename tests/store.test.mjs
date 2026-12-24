@@ -270,6 +270,7 @@ describe("Store: app settings", () => {
     // 1.99.0: the calendar of the person (or false: none)
     assert.deepEqual(set({ people: { Ana: { cal: "calendar.pessoal_ana" }, Beto: { cal: false }, Davi: { cal: "sensor.x" }, Mimi: { cal: true } } }).people, { Ana: { cal: "calendar.pessoal_ana" }, Beto: { cal: false }, Davi: {}, Mimi: {} });
     assert.deepEqual([1, 3, 5, 10, "5", 0].map((n) => set({ memo_back: n }).memo_back), [1, undefined, 5, 10, undefined, undefined], "the minutes of a next sheet (3: by default)");
+    assert.deepEqual([2, 45, 120, 121, 2.5].map((n) => set({ memo_back: n }).memo_back), [2, 45, 120, undefined, undefined], "1.219.0: o Outro, até 120 minutos");
   });
   it("score: participants, period, anchor, notify (on by default), manual", () => {
     const sc = set({ score: { enabled: 1, participants: [" Davi ", "Aurora", "Davi", "", ...Array.from({ length: 12 }, (_, i) => `P${i}`)], period: "quinzena", anchor: "2026-10-26", manual: 1 } }).score;
@@ -280,6 +281,11 @@ describe("Store: app settings", () => {
     assert.equal(sc.anchor, "2026-10-26");
     assert.equal(sc.notify, true);
     assert.equal(sc.manual, true);
+    // 1.219.0: o Outro do O placar fecha, com o número e a unidade; com um que não vale, a semana
+    const o = set({ score: { period: "outro", every: { n: "10", unit: "dias", x: 1 }, anchor: "2026-10-26" } }).score;
+    assert.deepEqual([o.period, o.every, o.anchor], ["outro", { n: 10, unit: "dias" }, "2026-10-26"]);
+    for (const every of [undefined, { n: 0, unit: "dias" }, { n: 25, unit: "meses" }, "10 dias"]) assert.equal(set({ score: { period: "outro", every } }).score.period, "semana");
+    assert.equal("every" in set({ score: { period: "mes", every: { n: 10, unit: "dias" } } }).score, false);
     const d = set({ score: { period: "ano", anchor: "26/10/2026", notify: false } }).score;
     assert.deepEqual(d, { enabled: false, participants: [], period: "semana", anchor: null, notify: false, manual: false, remind: null, remind_to: null });
   });
@@ -301,9 +307,10 @@ describe("Store: app settings", () => {
     assert.equal(list[1].points, 3);
     assert.match(list[1].id, /^[a-z0-9]{4,16}$/);
   });
-  it("alerts: meds on by default, late from the list, caregivers are people (a phone of before 1.54.0 kept until migrated)", () => {
+  it("alerts: meds on by default, late in minutes, caregivers are people (a phone of before 1.54.0 kept until migrated)", () => {
     assert.deepEqual(set({ alerts: { late: 45, caregivers: [" Ana ", "Ana", "mobile_app_pixel_8", "", 7] } }).alerts, { meds: true, late: 45, caregivers: ["Ana", "mobile_app_pixel_8"] });
-    assert.deepEqual(set({ alerts: { meds: false, late: 17 } }).alerts, { meds: false, late: 30, caregivers: [] });
+    assert.deepEqual(set({ alerts: { meds: false, late: 17 } }).alerts, { meds: false, late: 17, caregivers: [] }, "1.219.0: o Outro, qualquer minuto");
+    assert.deepEqual([720, 721, -1, 7.5, "x", null].map((late) => set({ alerts: { late } }).alerts.late), [720, 30, 30, 30, 30, 0], "de 0 (não) a 12 horas; o resto, 30");
     assert.equal(set({ alerts: { late: "0" } }).alerts.late, 0);
   });
   it("unknown keys are ignored; null removes a key; not an object is refused", () => {

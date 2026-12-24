@@ -3,7 +3,7 @@
 import { html, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { foldText, everyLabel, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
-import { PERIODS, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
+import { PERIODS, SCORE_MAX, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
 import { colorById, colorVars, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, WEEKDAYS } from "./util.js";
 import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI, anelDe } from "./models.js";
 import { pathOf } from "./routes.js";
@@ -12,6 +12,7 @@ import { corPessoa } from "./donos.js";
 import { timeField } from "./whenpick.js";
 import { dobra } from "./busca.js";
 import { quandoBusca } from "./painel.js";
+import { outroNaHora, outroFecha } from "./outro.js";
 
 /** 1.159.0: as linhas que a busca da aba Recompensas olha, cartão por cartão (o resto do cartão é o título dele). */
 export const REC_LINHAS = ".chore, .demerit, .ext-row, .hist-row, .prize-person, .prize-next";
@@ -58,10 +59,13 @@ const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
 // inteiros (o servidor: o TODOS do lib/home.js)
 export const TODOS = "*";
 const quemTxt = (who) => (who === TODOS ? "todos" : who);
-const NOUN = { semana: "semana", quinzena: "quinzena", mes: "mês" };
-const THIS = { semana: "desta semana", quinzena: "desta quinzena", mes: "deste mês" };
-const NEXT = { semana: "da próxima semana", quinzena: "da próxima quinzena", mes: "do próximo mês" };
-const LAST = { semana: "Semana passada", quinzena: "Quinzena passada", mes: "Mês passado" };
+// 1.219.0: outro, o placar que fecha a cada N dias, semanas ou meses
+const NOUN = { semana: "semana", quinzena: "quinzena", mes: "mês", outro: "período" };
+const THIS = { semana: "desta semana", quinzena: "desta quinzena", mes: "deste mês", outro: "deste período" };
+const NEXT = { semana: "da próxima semana", quinzena: "da próxima quinzena", mes: "do próximo mês", outro: "do próximo período" };
+const LAST = { semana: "Semana passada", quinzena: "Quinzena passada", mes: "Mês passado", outro: "Período passado" };
+// o Outro do O placar fecha abre com o de agora
+const CADA_DE = { semana: { n: 7, unit: "dias" }, quinzena: { n: 2, unit: "semanas" }, mes: { n: 1, unit: "meses" } };
 // Starting points for the list of deméritos (tap to add).
 const DEMERIT_IDEAS = [
   ["Toalha molhada na cama", 5],
@@ -70,7 +74,7 @@ const DEMERIT_IDEAS = [
   ["Luz acesa sem ninguém", 2],
 ];
 const DEMERIT_PICKS = [2, 3, 5, 10, 20];
-const IN = { semana: "nesta semana", quinzena: "nesta quinzena", mes: "neste mês" };
+const IN = { semana: "nesta semana", quinzena: "nesta quinzena", mes: "neste mês", outro: "neste período" };
 // the Extrato closed shows only the newest lines
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 
@@ -524,7 +528,7 @@ export const RewardsMixin = (Base) =>
       return html`<div class="result-card ${h.winner ? "" : "tie"}" style=${h.winner ? colorVars(this._pColor(h.winner), this._dark) : ""}>
         <span class="result-ic">${icon("trophy")}</span>
         <div class="result-tx">
-          <span class="overline">${LAST[s.period]} · ${periodLabel(h.start, h.end, s.period)}</span>
+          <span class="overline">${LAST[s.period]} · ${periodLabel(h.start, h.end)}</span>
           <b>${h.winner ? `${h.winner} venceu` : "Empate"} <span class="result-score">${score}</span></b>
           ${h.reward ? html`<small>${h.winner ? "Prêmio" : "Prêmio em jogo"}: ${h.reward}</small>` : nothing}
         </div>
@@ -614,12 +618,12 @@ export const RewardsMixin = (Base) =>
           ].map(([k, l]) => html`<button class=${f.mode === k ? "on" : ""} role="radio" aria-checked=${f.mode === k ? "true" : "false"} @click=${() => this._setForm({ mode: k })}>${icon(k === "todos" ? "users" : "user-round")}<span>${l}</span></button>`)}
         </div>
         ${f.mode === "todos"
-          ? html`<label class="field">
+          ? html`<label class="field" data-sem-dobrar>
               <span class="flabel">Quem fizer mais pontos ganha</span>
               <textarea class="grow" rows="1" .value=${f.shared || ""} placeholder="Ex.: escolher o restaurante de domingo" maxlength="200" @keydown=${oneLine} @input=${(e) => this._setForm({ shared: e.target.value })}></textarea>
             </label>`
           : html`${s.participants.map(
-                (n, i) => html`<label class="field" style=${i ? "" : "margin-top:14px"}>
+                (n, i) => html`<label class="field" data-sem-dobrar style=${i ? "" : "margin-top:14px"}>
                   <span class="flabel">Se ${n} vencer</span>
                   <textarea class="grow" rows="1" .value=${(f.per && f.per[n]) || ""} placeholder=${examples[i % examples.length]} maxlength="200" @keydown=${oneLine} @input=${(e) => this._setForm({ per: { ...this._form.per, [n]: e.target.value } })}></textarea>
                 </label>`,
@@ -912,7 +916,7 @@ export const RewardsMixin = (Base) =>
       const n = Number(f.points) || 0;
       const custom = f.custom || (n > 0 && !DEMERIT_PICKS.includes(n));
       return html`${this._sheetHead(f.mode === "edit" ? "Editar demérito" : "Novo demérito")}
-        <label class="field">
+        <label class="field" data-sem-dobrar>
           <span class="flabel">O que foi</span>
           <textarea class="grow" rows="1" aria-required="true" .value=${f.title || ""} placeholder="Ex.: Toalha molhada na cama" maxlength="80" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
         </label>
@@ -949,7 +953,7 @@ export const RewardsMixin = (Base) =>
       const s = this._score() || { participants: [] };
       return html`${this._sheetHead("Pontos avulsos")}
         <p class="sheet-note top">Para o que não está na agenda.</p>
-        <label class="field"><span class="flabel">O que foi feito</span><textarea class="grow" rows="1" id="ex-title" aria-required="true" .value=${f.title} placeholder="Ex.: Lavou o carro" maxlength="120" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea></label>
+        <label class="field" data-sem-dobrar><span class="flabel">O que foi feito</span><textarea class="grow" rows="1" id="ex-title" aria-required="true" .value=${f.title} placeholder="Ex.: Lavou o carro" maxlength="120" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea></label>
         <div class="field"><span class="flabel">Quem fez</span>
           <div class="chip-row">${s.participants.map((p) => html`<button class="pick person list ${f.who === p ? "on" : ""}" style=${corPessoa(this, p)} @click=${() => this._setForm({ who: p })}><span class="avatar sm">${initial(p)}</span><span>${p}</span></button>`)}${
             // 1.166.0 (o dono: "opção de Todos aqui para todos ganharem pontos"): cada pessoa do placar ganha os pontos
@@ -991,9 +995,9 @@ export const RewardsMixin = (Base) =>
           list,
           (x) => x.key,
           (x) => html`<div class="hist-row">
-            <button class="hist-open" aria-label="Extrato de ${periodLabel(x.start, x.end, s.period)}" @click=${() => this._openPeriodLog(x)}>
+            <button class="hist-open" aria-label="Extrato de ${periodLabel(x.start, x.end)}" @click=${() => this._openPeriodLog(x)}>
               <span class="hist-ic ${x.winner ? "" : "tie"}" style=${x.winner ? colorVars(this._pColor(x.winner), this._dark) : ""}>${x.winner ? initial(x.winner) : "="}</span>
-              <span class="hist-tx"><b>${x.winner ? `${x.winner} venceu` : "Empate"} · ${Object.values(x.totals || {}).join(" × ")}</b><small>${periodLabel(x.start, x.end, s.period)}${x.reward ? ` · ${x.reward}` : ""}</small></span>
+              <span class="hist-tx"><b>${x.winner ? `${x.winner} venceu` : "Empate"} · ${Object.values(x.totals || {}).join(" × ")}</b><small>${periodLabel(x.start, x.end)}${x.reward ? ` · ${x.reward}` : ""}</small></span>
               ${icon("chevron-right")}
             </button>
             ${/* 1.117.1 (o dono: "pq não aparece o verde ali no que já passou"; "no empate colocar um ícone igual o verde mas
@@ -1140,7 +1144,7 @@ export const RewardsMixin = (Base) =>
       const s = this._score() || {};
       const x = f.period;
       const totals = Object.entries(x.totals || {});
-      return html`${this._sheetHead(`Extrato · ${periodLabel(x.start, x.end, s.period)}`)}
+      return html`${this._sheetHead(`Extrato · ${periodLabel(x.start, x.end)}`)}
         <div class="plog-result">
           <span class="hist-ic ${x.winner ? "" : "tie"}" style=${x.winner ? colorVars(this._pColor(x.winner), this._dark) : ""}>${x.winner ? initial(x.winner) : "="}</span>
           <span class="hist-tx"><b>${x.winner ? `${x.winner} venceu` : "Empate"}</b><small>${totals.map(([n, p]) => `${n} ${p}`).join(" × ")}${x.reward ? ` · ${x.reward}` : ""}</small></span>
@@ -1202,7 +1206,7 @@ export const RewardsMixin = (Base) =>
         const totals = Object.values(l.totals || {}).join(" × ");
         return html`<div class="ext-row closed">
           <span class="hist-ic" style=${l.winner ? colorVars(this._pColor(l.winner), this._dark) : ""}>${icon("trophy")}</span>
-          <span class="feed-tx"><b>${l.winner ? `${l.winner} venceu` : "Empate"}${totals ? ` · ${totals}` : ""}</b><small>Fechou: ${l.period ? periodLabel(l.period.start, l.period.end, s.period) : ""}${l.reward && l.winner ? ` · ${l.reward}` : ""} · ${time}</small></span>
+          <span class="feed-tx"><b>${l.winner ? `${l.winner} venceu` : "Empate"}${totals ? ` · ${totals}` : ""}</b><small>Fechou: ${l.period ? periodLabel(l.period.start, l.period.end) : ""}${l.reward && l.winner ? ` · ${l.reward}` : ""} · ${time}</small></span>
         </div>`;
       }
       const [main, sub] = this._extText(l);
@@ -1223,7 +1227,7 @@ export const RewardsMixin = (Base) =>
 
     _scorePrefs(changes) {
       const s = this._score() || {};
-      const cur = { enabled: !!s.enabled, participants: s.participants || [], period: s.period || "semana", anchor: s.anchor || ymd(new Date()), notify: s.notify !== false, manual: !!s.manual, remind: s.remind || null, remind_to: Array.isArray(s.remind_to) ? s.remind_to : null };
+      const cur = { enabled: !!s.enabled, participants: s.participants || [], period: s.period || "semana", ...(s.every ? { every: s.every } : {}), anchor: s.anchor || ymd(new Date()), notify: s.notify !== false, manual: !!s.manual, remind: s.remind || null, remind_to: Array.isArray(s.remind_to) ? s.remind_to : null };
       return this._saveAppPrefs({ score: { ...cur, ...changes } });
     }
 
@@ -1310,6 +1314,22 @@ export const RewardsMixin = (Base) =>
       // pets do not play
       const people = (this._ix().people || []).filter((p) => !p.pet).map((p) => p.name);
       const names = [...new Set([...s.participants, ...people])];
+      // 1.219.0: conta do começo do período de agora: os pontos e o prêmio dele ficam
+      const outro = outroNaHora(this, "placar", {
+        seg: true,
+        pronta: s.period !== "outro",
+        atual: s.every || CADA_DE[s.period] || CADA_DE.semana,
+        max: SCORE_MAX,
+        antes: "A cada",
+        rotulo: "De quanto em quanto tempo o placar fecha",
+        dito: (e) => `A cada ${everyLabel(e)}`,
+        base: (s.current && s.current.start) || ymd(new Date()),
+        grava: (every, anchor) => this._scorePrefs({ period: "outro", every, anchor }),
+      });
+      const pronta = (period) => {
+        outroFecha(this, "placar");
+        if (s.period !== period) this._scorePrefs({ period, anchor: ymd(new Date()) });
+      };
       return html`<div class="panel score-set" id="placar">
         ${this._secHead("trophy", "Placar")}
         ${sw}
@@ -1321,7 +1341,8 @@ export const RewardsMixin = (Base) =>
           })}</div>
         </div>
         <div class="field"><span class="flabel">O placar fecha</span>
-          <div class="seg">${Object.entries(PERIODS).map(([k, p]) => html`<button class=${s.period === k ? "on" : ""} @click=${() => this._scorePrefs({ period: k, anchor: ymd(new Date()) })}>${icon({ semana: "calendar-days", quinzena: "calendar-range", mes: "calendar" }[k] || "calendar")}<span>${p.label}</span></button>`)}</div>
+          <div class="seg quatro" role="radiogroup" aria-label="O placar fecha">${Object.entries(PERIODS).filter(([k]) => k !== "outro").map(([k, p]) => { const on = !outro.on && s.period === k; return html`<button type="button" class=${on ? "on" : ""} role="radio" aria-checked=${on ? "true" : "false"} @click=${() => pronta(k)}>${icon({ semana: "calendar-days", quinzena: "calendar-range", mes: "calendar" }[k])}<span>${p.label}</span></button>`; })}${outro.botao}</div>
+          ${outro.linha}
         </div>
         <div class="row switch-row">
           <div class="grow"><div class="label">Marcar pontos em Recompensas</div><div class="hint">Mostra o cartão <b>Para pontuar hoje</b>.</div></div>

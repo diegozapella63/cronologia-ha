@@ -27,13 +27,17 @@ describe("1.179.0: os vãos", () => {
     assert.match(g, /<span class="agrupar-val">· \$\{valFiltros\}<\/span>/);
     assert.doesNotMatch(g, /_secHead\("sliders-horizontal", "Filtros"\)/);
   });
-  it("o fechado fica no aparelho", async () => {
+  it("o fechado fica no aparelho; na primeira vez, fechado só no celular", async () => {
     const { installDom } = await import("./_dom.mjs");
     installDom();
     const { grafFiltrosFechado, grafFiltrosFechar, GRAF_FILTROS_FECHADO } = await import("../frontend/src/graficos-relatorio.js");
     const m = new Map();
     const store = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) };
-    assert.equal(grafFiltrosFechado(store), false, "aberto de início");
+    const tela = globalThis.matchMedia;
+    globalThis.matchMedia = () => ({ matches: true });
+    assert.equal(grafFiltrosFechado(store), false, "no computador, aberto de início");
+    globalThis.matchMedia = tela;
+    assert.equal(grafFiltrosFechado(store), true, "no celular, fechado de início");
     let n = 0;
     grafFiltrosFechar(true, { requestUpdate: () => n++ }, store);
     assert.equal(m.get(GRAF_FILTROS_FECHADO), "true");
@@ -42,9 +46,9 @@ describe("1.179.0: os vãos", () => {
     grafFiltrosFechar(false, null, store);
     assert.equal(grafFiltrosFechado(store), false);
     m.set(GRAF_FILTROS_FECHADO, "{estragado");
-    assert.equal(grafFiltrosFechado(store), false, "o guardado estragado: aberto");
+    assert.equal(grafFiltrosFechado(store), true, "o guardado estragado: como na primeira vez");
     grafFiltrosFechar(true, null, { setItem: () => { throw new Error("cheio"); } });
-    assert.equal(grafFiltrosFechado(null), false, "sem o aparelho: aberto");
+    assert.equal(grafFiltrosFechado(null), true, "sem o aparelho: como na primeira vez");
   });
   // o dono, com os prints do Relatório do ResolvIA e do CorrerIA: "veja o relatório do correria os campos se expandem na
   // largura… faz igual do correria que ficou top"

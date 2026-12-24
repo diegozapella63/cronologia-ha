@@ -50,13 +50,14 @@ async def main():
         check("Local" not in labels and "Notas" not in labels, f"off by default: no Local or Notas ({labels})")
         seg = sheet.locator(".seg.rep-seg button")
         texts = [t.strip() for t in await seg.all_inner_texts()]
-        check(texts == ["Não", "Diário", "Semanal", "Mensal", "Anual"], f"Repetir: 5 short choices ({texts})")
-        # 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"): 3 em cima, 2 embaixo, da altura das outras escolhas
-        bx = [await seg.nth(k).bounding_box() for k in range(5)]
+        check(texts == ["Não", "Diário", "Semanal", "Mensal", "Anual", "Outro"], f"Repetir: the short choices and Outro ({texts})")
+        # 1.202.2 (o dono: "Repetir horrível no celular, quebrar em duas linhas"); 1.219.0, com o Outro: 3 em cima, 3 embaixo, da
+        # altura das outras escolhas
+        bx = [await seg.nth(k).bounding_box() for k in range(6)]
         tops = [round(x["y"]) for x in bx]
-        check(len(set(tops[:3])) == 1 and len(set(tops[3:])) == 1 and tops[3] > tops[0], f"Repetir in two lines at 360 px: 3 + 2 ({tops})")
-        check(all(round(x["height"]) >= 50 for x in bx) and abs(bx[3]["width"] - bx[4]["width"]) < 1 and bx[3]["width"] > bx[0]["width"]
-              and abs((bx[4]["x"] + bx[4]["width"]) - (bx[2]["x"] + bx[2]["width"])) < 1, f"50 px tall, the two below wider, the rows the same width ({[(round(x['width']), round(x['height'])) for x in bx]})")
+        check(len(set(tops[:3])) == 1 and len(set(tops[3:])) == 1 and tops[3] > tops[0], f"Repetir in two lines at 360 px: 3 + 3 ({tops})")
+        check(all(round(x["height"]) >= 50 for x in bx) and max(x["width"] for x in bx) - min(x["width"] for x in bx) < 1
+              and abs((bx[5]["x"] + bx[5]["width"]) - (bx[2]["x"] + bx[2]["width"])) < 1, f"50 px tall, all the same width ({[(round(x['width']), round(x['height'])) for x in bx]})")
         fits = await A.evaluate("() => [...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.rep-seg button')].every((b) => b.scrollWidth <= b.clientWidth + 1)")
         check(fits, "every choice fits its button")
         check(await sheet.locator(".seg.rep-seg button.on").inner_text() == "Não", "Não chosen by default")

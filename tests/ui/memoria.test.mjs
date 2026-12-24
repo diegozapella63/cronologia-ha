@@ -316,6 +316,30 @@ describe("Integrações › MemorIA", () => {
     assert.deepEqual(app.prefs.at(-1), { memoria_on: null });
     assert.equal(app._memo, null);
   });
+  it("1.219.0: Voltar para a folha de agora, com o Outro: de 1 a 120 minutos; 3 é o de início", () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const app = new App({ memo: OK(THREE) });
+      const v = () => app._renderMemoriaSettings();
+      assert.match(text(v()), /1 min 3 min 5 min 10 min Outro/);
+      click(v(), "Outro");
+      assert.equal(app.prefs.length, 0);
+      fire(v(), "Minutos até voltar", "input", { target: { value: "45" } });
+      mock.timers.tick(700);
+      assert.deepEqual(app.prefs.at(-1), { memo_back: 45 });
+      assert.match(render(v()).html, /data-valor="45 minutos"/);
+      fire(v(), "Minutos até voltar", "input", { target: { value: "500" } });
+      mock.timers.tick(700);
+      assert.match(text(v()), /De 1 a 120 minutos\./);
+      assert.equal(app.prefs.length, 1);
+      click(v(), "3 min");
+      assert.deepEqual([app.prefs.at(-1), /Depois de/.test(text(v()))], [{ memo_back: null }, false]);
+      click(v(), "10 min");
+      assert.deepEqual(app.prefs.at(-1), { memo_back: 10 });
+    } finally {
+      mock.timers.reset();
+    }
+  });
   it("not found, failing, or nothing at a set time", () => {
     const st = (memo) => text(new App({ memo })._renderMemoriaSettings());
     assert.match(st({ ligado: true, encontrado: false, erro: null, trechos: [] }), /MemorIA não encontrado.*Instale o MemorIA 1\.13\.0 ou mais novo no mesmo Home Assistant\./s);

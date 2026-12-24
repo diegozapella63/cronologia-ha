@@ -97,6 +97,7 @@ export class MockApi {
       ligado: true,
       erro: null,
       versao: "1.5.0",
+      repete: ["nao", "mensal", "anual", "meses"],
       categorias: [
         { id: "c-moradia", nome: "Moradia" },
         { id: "c-contas", nome: "Contas da casa" },

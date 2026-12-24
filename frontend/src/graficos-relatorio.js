@@ -1,10 +1,12 @@
 // 1.176.1: Telas Gráficos e Relatório (com Baixar PDF) do CronologIA — padronizadas com ResolvIA, MemorIA e InventarIA.
 import { html, nothing, css } from "../vendor/lit-all.min.js";
-import { plural, colorVars, clip } from "./util.js";
+import { plural, colorVars, ymd, addDays } from "./util.js";
+import { altoFechado } from "./busca.js";
 import { calLabel, calOpcoes, corCal } from "./donos.js";
 import { appIcon } from "./appicon.js";
 import { anelDe } from "./models.js";
 import { ordemJanela } from "./ordem-cartoes.js";
+import { outroBotao, datasLinha, datasTexto } from "./outro.js";
 
 /**
  * Um cartão do Resumo (os Gráficos e o Relatório): o ícone num quadrado e o nome em cima, o número grande embaixo e,
@@ -116,6 +118,15 @@ export const graficosRelatorioStyles = css`
   .g-filtros .field {
     margin: 14px 0 0;
     gap: 7px;
+  }
+  /* 1.219.0: as oito do Período: duas por linha no celular, quatro no computador */
+  .per-field > .chip-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (min-width: 700px) {
+    .per-field > .chip-row {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
   .g-kpis {
     display: grid;
@@ -475,20 +486,12 @@ export const graficosRelatorioStyles = css`
   }
   .rep-tools .select.so,
   .rep-tools .rep-pdf,
-  .rep-tools > .per-field,
-  .rep-tools > .quem-field {
+  .rep-tools > .per-field {
     grid-column: 1 / -1;
   }
-  /* 1.216.0: o Período em botões, a 18 px do De quem é e do Baixar PDF (os 10 do cartão e mais 8) */
+  /* 1.216.0: o Período em botões, a 18 px do Baixar PDF (os 10 do cartão e mais 8) */
   .rep-tools > .per-field {
     margin: 0 0 8px;
-  }
-  .rep-tools > .per-field + .quem-field {
-    margin-top: 0;
-  }
-  /* 1.212.0: o De quem é a 18 px do Período e do Baixar PDF (os 10 do cartão e mais 8); no computador, o último do cartão */
-  .rep-tools > .quem-field {
-    margin: 8px 0;
   }
   /* até 420 px, uma coluna, como no ResolvIA */
   @media (max-width: 420px) {
@@ -515,7 +518,7 @@ export const graficosRelatorioStyles = css`
     .rep-tools > .select.so {
       grid-column: span 8;
     }
-    /* 1.216.0: o Período e o De quem é na largura toda, cada um numa linha; o Baixar PDF no fim, à direita, a 18 px */
+    /* 1.216.0: o Período na largura toda; o Baixar PDF no fim, à direita, a 18 px */
     .rep-tools > .rep-pdf {
       grid-column: 9 / 13;
     }
@@ -655,21 +658,53 @@ export const graficosRelatorioStyles = css`
   }
 `;
 
-const GRAF_PERIODOS = [
-  ["7d", "7 dias"],
-  ["30d", "30 dias"],
+// 1.219.0 (o dono: "o filtro dos gráficos do cronologia está diferente dos filtros do relatório do cronologia, onde lá mostra
+// Ultima semana, ultimo mes, oq ue é bem mais bonito"; "filtros por data também precisam de um Outro"): o mesmo Período nas
+// duas telas, com as mesmas opções e o mesmo desenho (o PADROES.md, «O mesmo Período nos Gráficos e no Relatório»)
+export const PERIODOS = [
+  ["semana", "Esta semana"],
+  ["7d", "Últimos 7 dias"],
   ["mes", "Este mês"],
-  ["90d", "3 meses"],
-  ["ano", "1 ano"],
+  ["mes-passado", "Mês passado"],
+  ["30d", "Últimos 30 dias"],
+  ["90d", "Últimos 3 meses"],
+  ["ano", "Último ano"],
 ];
+const UM_ANO = 365; // o servidor leva até um ano por vez (o rangeFromKey do lib/relatorio.js)
 
-/** 1.179.0: o Filtros dos Gráficos fechado ou aberto, guardado no aparelho (aberto de início). */
+/** O nome do período escolhido; no Outro, as datas («1 a 15 de dez»). */
+const nomePeriodo = (f, agora) => (f.periodo === "outro" ? datasTexto(f.inicio, f.fim, agora) : (PERIODOS.find(([k]) => k === f.periodo) || PERIODOS[4])[1]);
+
+/**
+ * O Período dos Gráficos e do Relatório, em botões, com o Outro no fim: ele abre com as datas do que está na tela (st, os
+ * dados do servidor) e o De e o Até embaixo. f: {periodo, inicio, fim}; upd(patch): o que mudou.
+ */
+function periodoField(host, icon, f, st, upd) {
+  const outro = f.periodo === "outro";
+  const abre = () => {
+    const hoje = new Date(host._now || Date.now());
+    const p = (st && st.periodo) || { startYmd: ymd(addDays(hoje, -29)), endYmd: ymd(hoje) };
+    if (!outro) upd({ periodo: "outro", inicio: p.startYmd, fim: p.endYmd });
+  };
+  return html`<div class="field per-field" role="group" aria-label="Período">
+    <span class="flabel">${icon("calendar-range", "lbl-ic")}Período</span>
+    <div class="chip-row">
+      ${PERIODOS.map(([k, lbl]) => html`<button type="button" class="pick ${f.periodo === k ? "on" : ""}" aria-pressed=${f.periodo === k ? "true" : "false"} @click=${() => upd({ periodo: k })}>${icon("calendar-range")}<span>${lbl}</span></button>`)}
+      ${outroBotao({ on: outro, abre })}
+    </div>
+    ${outro
+      ? datasLinha({ de: f.inicio, ate: f.fim, max: UM_ANO, limite: "Até 1 ano por vez.", semana: host._app ? host._app("week_start", 1) : 1, bid: "per", muda: ({ de, ate }) => upd({ periodo: "outro", inicio: de, fim: ate }) })
+      : nothing}
+  </div>`;
+}
+
+/** 1.179.0: o Filtros dos Gráficos fechado ou aberto, guardado no aparelho (na primeira vez, fechado só no celular). */
 export const GRAF_FILTROS_FECHADO = "cronologia-graficos-filtros-fechado";
 export function grafFiltrosFechado(store = aparelho()) {
   try {
-    return JSON.parse((store && store.getItem(GRAF_FILTROS_FECHADO)) || "false") === true;
+    return altoFechado(JSON.parse((store && store.getItem(GRAF_FILTROS_FECHADO)) || "null"));
   } catch {
-    return false;
+    return altoFechado(null);
   }
 }
 export function grafFiltrosFechar(fechado, host, store = aparelho()) {
@@ -680,15 +715,6 @@ export function grafFiltrosFechar(fechado, host, store = aparelho()) {
   }
   if (host && host.requestUpdate) host.requestUpdate();
 }
-
-const REL_PERIODOS = [
-  ["semana", "Esta semana"],
-  ["mes", "Este mês"],
-  ["mes-passado", "Mês passado"],
-  ["30d", "Últimos 30 dias"],
-  ["90d", "Últimos 3 meses"],
-  ["ano", "Último ano"],
-];
 
 const SINAL_IC = { bom: "circle-check", ruim: "triangle-alert", neutro: "info" };
 const PESSOA_CORES = ["var(--rv-accent)", "#4ED3A6", "#FFA23E", "#9B8CFF", "#FF5A4F", "#62B5FF"];
@@ -845,7 +871,7 @@ function gCotasCartao(host) {
  * botões na tela, no lugar da caixa Calendário: Todos e, depois, cada calendário, as pessoas primeiro, com o nome da
  * pessoa vinculada (o mesmo do De quem da janela, o calOpcoes) e a cor do calendário dela (as pessoas ainda não têm cor
  * própria na CronologIA: quando tiverem, a troca é aqui, no colorVars do botão). O filtro continua sendo o id do
- * calendário; o PDF recebe o nome da pessoa no quem= do link.
+ * calendário. 1.219.0: só nos Gráficos (o dono: "tirar o de quem é do filtro de relatóprios").
  */
 export function deQuemField(host, icon, cals, sel, set) {
   const on = (x) => (x ? "true" : "false");
@@ -853,28 +879,34 @@ export function deQuemField(host, icon, cals, sel, set) {
     <span class="flabel">${icon("user-round", "lbl-ic")}De quem é</span>
     <div class="chip-row">
       <button type="button" class="pick ${sel ? "" : "on"}" aria-pressed=${on(!sel)} @click=${() => set("")}>${icon("users")}<span>Todos</span></button>
-      ${calOpcoes(host, cals).lista.map(({ c, label }) => html`<button type="button" class="pick list ${sel === c.id ? "on" : ""}" style=${corCal(host, c)} aria-pressed=${on(sel === c.id)} @click=${() => set(c.id)}><span class="dot"></span><span>${clip(label, 24)}</span></button>`)}
+      ${calOpcoes(host, cals).lista.map(({ c, label }) => html`<button type="button" class="pick list ${sel === c.id ? "on" : ""}" style=${corCal(host, c)} aria-pressed=${on(sel === c.id)} @click=${() => set(c.id)}><span class="dot"></span><span>${label}</span></button>`)}
     </div>
   </div>`;
 }
 
 export function renderCronologiaGraficos(host, icon) {
-  const periodo = host._grafPeriodo || "30d";
+  const f = { periodo: host._grafPeriodo || "30d", inicio: host._grafInicio || "", fim: host._grafFim || "" };
   const cal = host._grafCal || "";
   const cals = (host._cals ? host._cals() : []).filter((c) => !c.hidden);
   const st = host._grafData;
   const busy = !!host._grafBusy;
   const err = host._grafErr || "";
 
-  const setFiltro = (p, c) => {
-    host._grafPeriodo = p;
-    host._grafCal = c;
+  const filtrou = () => {
     host._loadGrafRel("graf", true);
     host.requestUpdate();
   };
+  const setPeriodo = ({ periodo, inicio = "", fim = "" }) => {
+    Object.assign(host, { _grafPeriodo: periodo, _grafInicio: inicio, _grafFim: fim });
+    filtrou();
+  };
+  const setCal = (c) => {
+    host._grafCal = c;
+    filtrou();
+  };
 
   const shut = grafFiltrosFechado();
-  const nomePer = (GRAF_PERIODOS.find(([k]) => k === periodo) || GRAF_PERIODOS[1])[1];
+  const nomePer = nomePeriodo(f, new Date(host._now || Date.now()));
   const calSel = cals.find((c) => c.id === cal);
   const valFiltros = cals.length > 1 ? `${nomePer}, ${calSel ? calLabel(host, calSel) : "Todos"}` : nomePer; // 1.212.0: o nome da pessoa
 
@@ -950,10 +982,8 @@ export function renderCronologiaGraficos(host, icon) {
         <button type="button" class="agrupar-l filtros-l" id="cg-filtros-l" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => grafFiltrosFechar(!shut, host)}>${icon("sliders-horizontal", "lbl-ic")}<span>Filtros</span>${shut ? html`<span class="agrupar-val">· ${valFiltros}</span>` : nothing}${icon("chevron-down", "seta")}</button>
         ${shut
           ? nothing
-          : html`<div class="seg agrupar-seg" role="group" aria-labelledby="cg-filtros-l" aria-label="Período" style="--n:${GRAF_PERIODOS.length}">
-                ${GRAF_PERIODOS.map(([k, lbl]) => html`<button type="button" class=${periodo === k ? "on" : ""} aria-pressed=${periodo === k ? "true" : "false"} @click=${() => setFiltro(k, cal)}>${icon("calendar-range")}<span>${lbl}</span></button>`)}
-              </div>
-              ${cals.length > 1 ? deQuemField(host, icon, cals, cal, (c) => setFiltro(periodo, c)) : nothing}`}
+          : html`${periodoField(host, icon, f, st, setPeriodo)}
+              ${cals.length > 1 ? deQuemField(host, icon, cals, cal, setCal) : nothing}`}
       </div>
     </div>
     ${body}
@@ -964,10 +994,11 @@ export function renderCronologiaGraficos(host, icon) {
 
 /**
  * 1.180.0 (o dono, com o print das chaves Compromissos, Rotinas, Remédios e Pontos ao lado do Baixar PDF: "pode tirar fora
- * essas opções"): o relatório leva sempre tudo; ficam o período e o calendário, só na hora.
+ * essas opções"): o relatório leva sempre tudo; fica o período, só na hora. 1.219.0 (o dono: "tirar o de quem é do filtro de
+ * relatóprios"): é sempre da casa toda (o PADROES.md, «O Relatório não filtra por pessoa»).
  */
 export function relFiltroInicial() {
-  return { periodo: "mes", inicio: "", fim: "", cal: "" };
+  return { periodo: "mes", inicio: "", fim: "" };
 }
 // o aparelho (o Filtros dos Gráficos fechado, grafFiltrosFechado)
 function aparelho() {
@@ -983,7 +1014,6 @@ const quandoAgora = (d) => `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.g
 
 export function renderCronologiaRelatorio(host, icon) {
   const f = host._relFiltro || relFiltroInicial();
-  const cals = (host._cals ? host._cals() : []).filter((c) => !c.hidden);
   const st = host._relData;
   const busy = !!host._relBusy;
   const err = host._relErr || "";
@@ -994,12 +1024,7 @@ export function renderCronologiaRelatorio(host, icon) {
     host.requestUpdate();
   };
 
-  const qs = host._relQuery ? host._relQuery() : "";
-  // 1.212.0: o PDF também diz a pessoa do calendário escolhido (o servidor só sabe o nome do calendário)
-  const calEsc = f.cal ? cals.find((c) => c.id === f.cal) : null;
-  const quem = calEsc ? calLabel(host, calEsc) : "";
-  const pdfQs = quem && quem !== calEsc.name ? `${qs}${qs ? "&" : ""}quem=${encodeURIComponent(quem)}` : qs;
-  const pdfUrl = host.api && host.api.reportPdfUrl ? host.api.reportPdfUrl(pdfQs) : "#";
+  const pdfUrl = host.api && host.api.reportPdfUrl ? host.api.reportPdfUrl(host._relQuery ? host._relQuery() : "") : "#";
 
   let body;
   if (err) {
@@ -1016,8 +1041,7 @@ export function renderCronologiaRelatorio(host, icon) {
   } else {
     const r = st.resumo;
     const maxPts = Math.max(1, ...st.pontos.map((p) => Math.abs(p.pontos)));
-    const calNome = quem; // 1.212.0: o nome da pessoa do calendário, quando tem
-    const meta = [st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`, calNome, plural(r.total, "registro", "registros"), quandoAgora(new Date(host._now || Date.now()))].filter(Boolean);
+    const meta = [st.periodoLabel || `${st.periodo.startBr} a ${st.periodo.endBr}`, plural(r.total, "registro", "registros"), quandoAgora(new Date(host._now || Date.now()))];
     const pctKpi = (pct, de) => (de ? `${pct}%` : "—");
     const lendo = busy ? " lendo" : "";
 
@@ -1110,15 +1134,9 @@ export function renderCronologiaRelatorio(host, icon) {
   return html`<section class="page relatorio-tela" aria-busy=${st && busy ? "true" : "false"}>
     ${host._renderHead("Relatório", null, nothing, !host._desk)}
     <div class="panel rep-tools">
-      ${/* 1.216.0 (o dono, na lista das sobras: "pode ajustar"; a regra das Escolhas em botões): o Período em botões, como o
-        De quem é logo embaixo, no lugar da caixa de seleção */ ""}
-      <div class="field per-field" role="group" aria-label="Período">
-        <span class="flabel">${icon("calendar-range", "lbl-ic")}Período</span>
-        <div class="chip-row">
-          ${REL_PERIODOS.map(([k, lbl]) => html`<button type="button" class="pick ${f.periodo === k ? "on" : ""}" aria-pressed=${f.periodo === k ? "true" : "false"} @click=${() => upd({ periodo: k })}>${icon("calendar-range")}<span>${lbl}</span></button>`)}
-        </div>
-      </div>
-      ${cals.length > 1 ? deQuemField(host, icon, cals, f.cal, (c) => upd({ cal: c })) : nothing}
+      ${/* 1.216.0 (o dono, na lista das sobras: "pode ajustar"; a regra das Escolhas em botões): o Período em botões, no
+        lugar da caixa de seleção */ ""}
+      ${periodoField(host, icon, f, st, upd)}
       <a class="btn primary rep-pdf" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>
     </div>
     ${body}

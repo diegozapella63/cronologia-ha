@@ -4,11 +4,11 @@
 // funções da tela e do servidor (criar, mudar e apagar eventos pelo Home Assistant; Feito, Pular, Desfazer,
 // manutenção feita e pontos pelo Home), e a tela se atualiza como quando outra pessoa muda algo.
 // Each tool: {nome, titulo, descricao, entrada (JSON Schema), grava, apaga}. chamar() -> {texto, grava}.
-import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, mesmoDiaDepois, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar } from "./kinds.js";
-import { scoreSettings } from "./score.js";
+import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar, cadaVale, cadaDaRegra, rruleDe, vezSeguinte, CADA_MAX } from "./kinds.js";
+import { scoreSettings, scoreEvery } from "./score.js";
 import { asActor } from "./actor.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
-import { COLORS } from "./store.js";
+import { COLORS, LATE_MAX } from "./store.js";
 import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados.js";
 import { feitaTexto, JANELA, MIN_PULOS, MIN_TAXA, RAZAO } from "./esquecidas.js";
 import { ROTULOS } from "./arquivos.js";
@@ -21,6 +21,9 @@ const MAX_LISTA = 500;
 const WEEKDAY = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const TIPOS = ["compromisso", "remedio", "rotina", "conta", "manutencao"];
 const REPETE = { nao: "", diario: "FREQ=DAILY", semanal: "FREQ=WEEKLY", mensal: "FREQ=MONTHLY", anual: "FREQ=YEARLY" };
+// 1.219.0 (o Outro das frequências da tela): o a_cada, no lugar do repete
+const A_CADA = "de quanto em quanto tempo se repete, no lugar de repete (ex.: 10 dias, 2 semanas, 3 meses, 2 anos)";
+const MAXIMOS = `até ${CADA_MAX.dias} dias, ${CADA_MAX.semanas} semanas, ${CADA_MAX.meses} meses ou ${CADA_MAX.anos} anos`;
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4 };
 
 export const INSTRUCOES =
@@ -120,7 +123,7 @@ export const FERRAMENTAS = [
         volta_dias: { type: "integer", minimum: 1, maximum: 365, description: "rotina que volta N dias depois de feita (em vez de repete)." },
         pular_feriados: { type: "boolean", description: "rotina: no feriado nacional não fica pendente nem atrasada (o Pular feriados da tela)." },
         valor: { type: "number", exclusiveMinimum: 0, description: "conta: o valor em reais." },
-        a_cada: { type: "string", description: "manutencao: de quanto em quanto tempo (ex.: 15 dias, 6 meses, 1 ano). Padrão: 6 meses." },
+        a_cada: { type: "string", description: `manutencao: de quanto em quanto tempo (ex.: 15 dias, 6 meses, 1 ano). Padrão: 6 meses. Nos outros: ${A_CADA}.` },
         ultima_vez: { type: "string", description: "manutencao: quando foi feita pela última vez (AAAA-MM-DD); padrão: hoje." },
       },
       ["titulo"],
@@ -148,6 +151,7 @@ export const FERRAMENTAS = [
         pular_feriados: { type: "boolean", description: "rotina: no feriado nacional não fica pendente nem atrasada (o Pular feriados da tela)." },
         valor: { type: "number", exclusiveMinimum: 0 },
         repete: { type: "string", enum: Object.keys(REPETE), description: "A repetição nova, deste dia em diante (nao: para de repetir depois deste)." },
+        a_cada: { type: "string", description: `manutencao: de quanto em quanto tempo (ex.: 15 dias, 6 meses, 1 ano). Nos outros, a repetição nova, deste dia em diante: ${A_CADA}.` },
         repete_ate: { type: "string", description: "Último dia da repetição (AAAA-MM-DD); vazio: para sempre." },
         escopo: ESCOPO(false),
       },
@@ -347,11 +351,13 @@ export const FERRAMENTAS = [
     titulo: "Ajustes do placar",
     grava: true,
     descricao:
-      "Os ajustes de Mais › Recompensas (só o que for mandado): ligar o placar, quem participa (a lista inteira), o período (semana, quinzena ou mes), avisar o resultado no celular, pontuar à mão, e o lembrete do placar (o horário HH:MM, ou nao; e quem recebe). Mudar quem participa ou o período recomeça a contagem do período de agora.",
+      "Os ajustes de Mais › Recompensas (só o que for mandado): ligar o placar, quem participa (a lista inteira), o período (semana, quinzena, mes ou outro, a cada N dias, semanas, meses ou anos), avisar o resultado no celular, pontuar à mão, e o lembrete do placar (o horário HH:MM, ou nao; e quem recebe). Mudar quem participa ou o período recomeça a contagem do período de agora.",
     entrada: obj({
       ligado: { type: "boolean" },
       participantes: { type: "array", items: { type: "string" }, maxItems: 10 },
-      periodo: { type: "string", enum: ["semana", "quinzena", "mes"] },
+      periodo: { type: "string", enum: ["semana", "quinzena", "mes", "outro"], description: "outro: a cada N dias, semanas, meses ou anos (mande cada e unidade)." },
+      cada: { type: "integer", minimum: 1, maximum: 365, description: "periodo outro: de quantos em quantos dias (ou a unidade) o placar fecha." },
+      unidade: { type: "string", enum: ["dias", "semanas", "meses", "anos"], description: "A unidade de cada. Padrão: dias." },
       avisar_resultado: { type: "boolean" },
       pontuar_a_mao: { type: "boolean" },
       lembrete: { type: "string", description: "HH:MM, ou nao." },
@@ -362,8 +368,8 @@ export const FERRAMENTAS = [
     nome: "avisos",
     titulo: "Avisos dos remédios",
     grava: true,
-    descricao: "Configurações › Opções › Avisos de remédio no celular (só o que for mandado): avisar os remédios no celular, depois de quantos minutos de atraso avisar quem cuida (0, 15, 30, 45, 60, 90 ou 120; 0 não avisa) e quem cuida (a lista inteira das pessoas).",
-    entrada: obj({ remedios: { type: "boolean" }, atraso_minutos: { type: "integer", enum: [0, 15, 30, 45, 60, 90, 120] }, quem_cuida: { type: "array", items: { type: "string" }, maxItems: 10 } }),
+    descricao: "Configurações › Opções › Avisos de remédio no celular (só o que for mandado): avisar os remédios no celular, depois de quantos minutos de atraso avisar quem cuida (de 0 a 720; 0 não avisa) e quem cuida (a lista inteira das pessoas).",
+    entrada: obj({ remedios: { type: "boolean" }, atraso_minutos: { type: "integer", minimum: 0, maximum: LATE_MAX }, quem_cuida: { type: "array", items: { type: "string" }, maxItems: 10 } }),
   },
   {
     nome: "pessoas",
@@ -584,6 +590,10 @@ const at = (day, t) => {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m);
 };
 
+/** O tempo de um pedido ("2 semanas", "a cada 10 dias") em {n, unit}; o que não é um número inteiro de dias, semanas, meses ou
+ *  anos ("1,5 dias", "0 dias"): null, e não outro tempo parecido (o parseEvery lê o texto livre da agenda). */
+const tempoPedido = (v) => (/^(?:a cada\s+)?[1-9]\d{0,2}\s*[a-z]+$/.test(foldText(v)) ? parseEvery(v) : null);
+
 /** "FREQ=WEEKLY;BYDAY=MO,WE" -> "toda semana (seg, qua)". */
 export function repeteTexto(rrule) {
   if (!rrule) return "";
@@ -717,7 +727,7 @@ export class Ferramentas {
         feriados: app.feriados !== false,
       },
       integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, usar_ia: !app.ai_off },
-      recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos" },
+      recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, ...(sc.every ? { cada: everyLabel(sc.every) } : {}), avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos" },
       avisos: { remedios: al.meds !== false, atraso_minutos: Number.isFinite(al.late) ? al.late : 30, quem_cuida: al.caregivers || [] },
       pessoas: this._pessoas(true).map((n) => ({ nome: n, ...(people[n] && people[n].pet ? { pet: true } : {}), ...(people[n] && people[n].care ? { cuida: people[n].care } : {}), ...(people[n] ? { adicionada_aqui: true } : {}) })),
       levar_para_resolvia: { manutencoes: nomeLista(m.maint_list), rotinas: nomeLista(m.routine_list) },
@@ -775,7 +785,7 @@ export class Ferramentas {
   async _recompensas(a) {
     const app = this.store.data.app || {};
     const sc = { ...scoreSettings(app), ...(app.score || {}) };
-    const novo = { enabled: !!sc.enabled, participants: [...(sc.participants || [])], period: sc.period || "semana", anchor: sc.anchor || null, notify: sc.notify !== false, manual: !!sc.manual, remind: sc.remind || null, remind_to: sc.remind_to || null };
+    const novo = { enabled: !!sc.enabled, participants: [...(sc.participants || [])], period: sc.period || "semana", ...(sc.every ? { every: sc.every } : {}), anchor: sc.anchor || null, notify: sc.notify !== false, manual: !!sc.manual, remind: sc.remind || null, remind_to: sc.remind_to || null };
     const mudou = [];
     const chave = (campo, key, sim, nao) => {
       if (a[campo] === undefined) return;
@@ -794,10 +804,21 @@ export class Ferramentas {
       mudou.push(nomes.length ? `participam ${nomes.join(", ")}` : "ninguém participa");
     }
     chave("ligado", "enabled", "placar ligado", "placar desligado");
-    if (a.periodo !== undefined) {
-      if (!["semana", "quinzena", "mes"].includes(a.periodo)) throw erro("periodo: semana, quinzena ou mes.");
-      novo.period = a.periodo;
-      mudou.push(`período: ${{ semana: "a semana", quinzena: "a quinzena", mes: "o mês" }[a.periodo]}`);
+    if (a.periodo !== undefined || a.cada !== undefined || a.unidade !== undefined) {
+      // 1.219.0: cada (e unidade) sem o periodo é o Outro
+      const tipo = a.periodo === undefined ? "outro" : a.periodo;
+      if (!["semana", "quinzena", "mes", "outro"].includes(tipo)) throw erro("periodo: semana, quinzena, mes ou outro.");
+      if (tipo !== "outro" && (a.cada !== undefined || a.unidade !== undefined)) throw erro("cada e unidade são do periodo outro.");
+      novo.period = tipo;
+      delete novo.every;
+      if (tipo === "outro") {
+        const every = scoreEvery({ n: a.cada === undefined ? (sc.every || {}).n : a.cada, unit: a.unidade || (a.cada === undefined && sc.every ? sc.every.unit : "dias") });
+        if (!every) throw erro("periodo outro: mande cada (1 a 365 dias, 1 a 52 semanas, 1 a 24 meses ou 1 a 2 anos) e a unidade (dias, semanas, meses ou anos).");
+        novo.every = every;
+        // conta do começo do período de agora: os pontos dele ficam
+        novo.anchor = ((this.store.data.score || {}).current || {}).start || novo.anchor;
+        mudou.push(`período: a cada ${everyLabel(every)}`);
+      } else mudou.push(`período: ${{ semana: "a semana", quinzena: "a quinzena", mes: "o mês" }[tipo]}`);
     }
     chave("avisar_resultado", "notify", "o resultado vai para os celulares", "o resultado não vai para os celulares");
     chave("pontuar_a_mao", "manual", "dá para pontuar à mão em Recompensas", "sem pontuar à mão");
@@ -819,7 +840,7 @@ export class Ferramentas {
       novo.remind_to = nomes.length ? nomes : null;
       mudou.push(nomes.length ? `o lembrete vai para ${nomes.join(", ")}` : "o lembrete vai para todos");
     }
-    if (!mudou.length) throw erro("Nada a mudar: mande ligado, participantes, periodo, avisar_resultado, pontuar_a_mao, lembrete ou lembrete_para.");
+    if (!mudou.length) throw erro("Nada a mudar: mande ligado, participantes, periodo, cada, avisar_resultado, pontuar_a_mao, lembrete ou lembrete_para.");
     if (novo.enabled && !novo.participants.length) throw erro("Para ligar o placar, diga quem participa (participantes).");
     if (novo.remind_to) novo.remind_to = novo.remind_to.filter((n) => novo.participants.includes(n));
     this.setApp({ score: novo });
@@ -836,7 +857,7 @@ export class Ferramentas {
     }
     if (a.atraso_minutos !== undefined) {
       const n = Number(a.atraso_minutos);
-      if (![0, 15, 30, 45, 60, 90, 120].includes(n)) throw erro("atraso_minutos: 0, 15, 30, 45, 60, 90 ou 120.");
+      if (!Number.isInteger(n) || n < 0 || n > LATE_MAX) throw erro(`atraso_minutos: de 0 (não avisa) a ${LATE_MAX} (12 horas).`);
       al.late = n;
       mudou.push(n ? `quem cuida é avisado com ${n} minutos de atraso` : "quem cuida não é avisado do atraso");
     }
@@ -1568,7 +1589,7 @@ export class Ferramentas {
     const titulo = linha(a.titulo, 200);
     if (!titulo) throw erro("Falta o titulo.");
     // fields of other models: a wrong call says so instead of losing them
-    const so = { dose: ["remedio"], quem: ["compromisso", "remedio", "rotina", "manutencao"], pontos: ["rotina", "manutencao"], periodo: ["rotina"], volta_dias: ["rotina"], pular_feriados: ["rotina"], valor: ["conta"], a_cada: ["manutencao"], ultima_vez: ["manutencao"] };
+    const so = { dose: ["remedio"], quem: ["compromisso", "remedio", "rotina", "manutencao"], pontos: ["rotina", "manutencao"], periodo: ["rotina"], volta_dias: ["rotina"], pular_feriados: ["rotina"], valor: ["conta"], ultima_vez: ["manutencao"] };
     for (const [campo, tipos] of Object.entries(so)) if (a[campo] != null && a[campo] !== "" && !tipos.includes(tipo)) throw erro(`${campo} só vale para tipo ${tipos.join(" ou ")}.`);
     const hoje = startOfDay(now);
     const dia = parseDia(a.data, hoje, "data");
@@ -1605,8 +1626,7 @@ export class Ferramentas {
         k.value = typeof a.valor === "number" ? Math.round(a.valor * 100) / 100 : parseMoney(a.valor);
         if (!(k.value > 0)) throw erro("Conta precisa do valor (em reais).");
       } else {
-        const every = a.a_cada ? parseEvery(a.a_cada) : { n: 6, unit: "meses" };
-        if (!every) throw erro(`a_cada inválido: ${a.a_cada}. Exemplos: 15 dias, 2 semanas, 6 meses, 1 ano.`);
+        const every = a.a_cada ? this.cadaManutencao(a.a_cada) : { n: 6, unit: "meses" };
         const ultima = a.ultima_vez ? parseDia(a.ultima_vez, hoje, "ultima_vez") : hoje;
         if (ultima > hoje) throw erro("ultima_vez não pode ser depois de hoje.");
         Object.assign(k, { who, every, warn: 7, history: [ymd(ultima)], points: pontos, rooms: [], equips: [] });
@@ -1618,8 +1638,11 @@ export class Ferramentas {
     const repete = a.repete == null || a.repete === "" ? padrao : String(a.repete);
     if (!(repete in REPETE)) throw erro(`repete inválido: ${a.repete}. Use: ${Object.keys(REPETE).join(", ")}.`);
     if (moves && repete !== "nao") throw erro(tipo === "manutencao" ? "Manutenção se repete pelo a_cada (sem repete)." : "Rotina com volta_dias não usa repete.");
-    if (tipo === "conta" && !["nao", "mensal", "anual"].includes(repete)) throw erro("Conta: repete nao, mensal ou anual.");
-    if (a.repete_ate && repete === "nao") throw erro("repete_ate sem repete.");
+    if (moves && tipo === "rotina" && a.a_cada) throw erro("Rotina com volta_dias não usa a_cada.");
+    if (tipo === "conta" && !["nao", "mensal", "anual"].includes(repete)) throw erro("Conta: repete nao, mensal ou anual (ou a_cada).");
+    // 1.219.0: a regra da agenda: a do a_cada ou a do repete (o repete de início não conta contra o a_cada)
+    const cada = moves ? null : this.cadaPedido(a) || cadaDaRegra(REPETE[repete]);
+    if (a.repete_ate && !cada) throw erro("repete_ate sem repete.");
 
     const ev = { summary: titulo };
     const description = k ? buildDescription(k) : texto(a.notas, 8000);
@@ -1641,8 +1664,8 @@ export class Ferramentas {
     } else {
       let s = at(dia, inicio);
       // a dose or chore starting today at a time already gone starts at the next one (no late dose this morning)
-      if ((tipo === "remedio" || tipo === "rotina") && repete !== "nao" && s < now && ymd(dia) === ymd(hoje)) {
-        s = repete === "semanal" ? addDays(s, 7) : repete === "mensal" ? mesmoDiaDepois(s, 1) : repete === "anual" ? mesmoDiaDepois(s, 12) : new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1, s.getHours(), s.getMinutes());
+      if ((tipo === "remedio" || tipo === "rotina") && cada && s < now && ymd(dia) === ymd(hoje)) {
+        s = vezSeguinte(s, cada);
         first = startOfDay(s);
       }
       let e = fim ? at(startOfDay(s), fim) : new Date(s.getTime() + (tipo === "remedio" ? 15 : tipo === "rotina" ? 30 : 60) * 60000);
@@ -1650,8 +1673,8 @@ export class Ferramentas {
       ev.start = isoWithOffset(s);
       ev.end = isoWithOffset(e);
     }
-    if (REPETE[repete]) {
-      let r = REPETE[repete];
+    if (cada) {
+      let r = rruleDe(cada);
       if (a.repete_ate) {
         const end = parseDia(a.repete_ate, hoje, "repete_ate");
         if (end < first) throw erro("repete_ate vem antes do começo.");
@@ -1665,8 +1688,26 @@ export class Ferramentas {
     return `Criado: ${this.linhaEvento(cal, ev)}. ${id ? `id: ${id}` : "O id aparece em cronologia_agenda."}`;
   }
 
+  /** O a_cada de uma manutenção ("6 meses") em {n, unit}. */
+  cadaManutencao(v) {
+    const every = tempoPedido(v);
+    if (!every) throw erro(`a_cada inválido: ${v}. Exemplos: 15 dias, 2 semanas, 6 meses, 1 ano.`);
+    return every;
+  }
+
+  /** 1.219.0: o a_cada pedido ("2 semanas") em {n, unit}; sem ele, null. Com o repete junto, os dois têm de dizer o mesmo
+   *  (semanal com 2 semanas). */
+  cadaPedido(a) {
+    if (a.a_cada == null || a.a_cada === "") return null;
+    const e = cadaVale(tempoPedido(a.a_cada));
+    if (!e) throw erro(`a_cada inválido: ${a.a_cada}. Exemplos: 10 dias, 2 semanas, 3 meses, 1 ano (${MAXIMOS}).`);
+    const r = a.repete ? cadaDaRegra(REPETE[a.repete]) : null;
+    if (a.repete && (!r || r.unit !== e.unit)) throw erro("Mande a_cada ou repete, não os dois.");
+    return e;
+  }
+
   async _editar_compromisso(a, ctx, now) {
-    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "dose", "pontos", "comodos", "pular_feriados", "valor", "repete", "repete_ate"];
+    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "dose", "pontos", "comodos", "pular_feriados", "valor", "repete", "a_cada", "repete_ate"];
     if (!campos.some((c) => c in a)) throw erro(`Diga o que muda: ${campos.join(", ")}.`);
     const escopo = a.escopo || "este";
     if (!["este", "este_e_proximos"].includes(escopo)) throw erro("escopo: este ou este_e_proximos.");
@@ -1677,6 +1718,11 @@ export class Ferramentas {
     const kind = k ? k.kind : "compromisso";
     const so = { quem: ["remedio", "rotina", "manutencao"], dose: ["remedio"], pontos: ["rotina", "manutencao"], comodos: ["rotina", "manutencao"], valor: ["conta"] };
     for (const [campo, tipos] of Object.entries(so)) if (campo in a && !tipos.includes(kind)) throw erro(`${campo} só vale num evento de ${tipos.map((t) => KINDS[t].label.toLowerCase()).join(" ou ")}${k ? `; este é ${KINDS[kind].label.toLowerCase()}` : ""}.`);
+    // 1.219.0: estas duas não têm regra na agenda: a manutenção se repete pelo a_cada (o A cada da janela), e a rotina que volta
+    // depois de feita, pelo volta_dias (com uma regra junto, ela aparecia duas vezes)
+    const manut = kind === "manutencao";
+    if (manut && ("repete" in a || "repete_ate" in a)) throw erro("Manutenção se repete pelo a_cada (sem repete).");
+    if (k && k.after) for (const campo of ["repete", "a_cada", "repete_ate"]) if (campo in a) throw erro(`Rotina com volta_dias não usa ${campo}.`);
     const hoje = startOfDay(now);
     const wasAllDay = isDay(raw.start);
     const s0 = new Date(msOf(raw.start));
@@ -1723,6 +1769,7 @@ export class Ferramentas {
         nk.value = typeof a.valor === "number" ? Math.round(a.valor * 100) / 100 : parseMoney(a.valor);
         if (!(nk.value > 0)) throw erro(`valor inválido: ${a.valor}.`);
       }
+      if (manut && a.a_cada) nk.every = this.cadaManutencao(a.a_cada);
       description = buildDescription(nk);
     } else description = "notas" in a ? texto(a.notas, 8000) : raw.description || "";
     if (description) ev.description = description;
@@ -1731,15 +1778,18 @@ export class Ferramentas {
     const antes = this.linhaEvento(cal, raw);
     // 1.113.0: a repetição nova, deste dia em diante (nao: a série acaba neste dia)
     let regra = null;
-    if ("repete" in a || "repete_ate" in a) {
-      const freq = String(raw.rrule || "").split(";").find((x) => x.startsWith("FREQ=")) || "";
-      const r = a.repete !== undefined ? a.repete : freq ? Object.keys(REPETE).find((k) => REPETE[k] === freq) || "" : null;
+    const cada = manut ? null : this.cadaPedido(a);
+    if ("repete" in a || "repete_ate" in a || cada) {
+      // 1.219.0: só com o repete_ate, a regra de agora inteira (os dias da semana e o «a cada 2»), sem o fim dela
+      const agora = String(raw.rrule || "").replace(/^RRULE:/, "").split(";").filter((x) => x && !/^(UNTIL|COUNT)=/.test(x)).join(";");
+      const freq = agora.split(";").find((x) => x.startsWith("FREQ=")) || "";
+      const r = a.repete !== undefined ? a.repete : cada ? Object.keys(REPETE).find((k) => REPETE[k] && cadaDaRegra(REPETE[k]).unit === cada.unit) : freq ? "igual" : null;
       if (r === null) throw erro("Diga a repetição: repete.");
-      if (!(r in REPETE)) throw erro(`repete: ${Object.keys(REPETE).join(", ")}.`);
+      if (r !== "igual" && !(r in REPETE)) throw erro(`repete: ${Object.keys(REPETE).join(", ")}.`);
       const fim = r === "nao" ? (raw.rrule ? day : null) : a.repete_ate ? parseDia(a.repete_ate, hoje, "repete_ate") : null;
       if (r === "nao" && !raw.rrule) throw erro("Esse evento não se repete.");
       if (fim && fim < day) throw erro("repete_ate vem antes deste dia.");
-      const base = r === "nao" ? freq : REPETE[r];
+      const base = r === "nao" ? freq : cada ? rruleDe(cada) : r === "igual" ? agora : REPETE[r];
       if (!base) throw erro("Diga a repetição: repete.");
       regra = base + (!fim ? "" : allDay ? `;UNTIL=${ymd(fim).replace(/-/g, "")}` : `;UNTIL=${utcStamp(new Date(fim.getFullYear(), fim.getMonth(), fim.getDate(), 23, 59, 59))}`);
     }

@@ -9,7 +9,7 @@
 import crypto from "node:crypto";
 import os from "node:os";
 import { rotinasEsquecidas } from "./esquecidas.js";
-import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery } from "./kinds.js";
+import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel } from "./kinds.js";
 import { toHAEvent } from "./events.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
 import { asActor } from "./actor.js";
@@ -39,6 +39,11 @@ const msOf = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(...s.split("-").ma
 const hm = (ms) => {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+/** «45 min», «1 h», «2 h 30 min»: há quanto tempo a dose espera. */
+const haQuanto = (ms) => {
+  const n = Math.max(1, Math.floor(ms / 60000));
+  return n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ""}`;
 };
 const hashOf = (key) => crypto.createHash("sha1").update(key).digest("hex").slice(0, 10);
 const coded = (code, message) => Object.assign(new Error(message), { code });
@@ -327,7 +332,10 @@ export class Home {
 
   settings() {
     const a = this.store.data.app.alerts || {};
-    return { meds: a.meds !== false, late: a.late == null ? 30 : a.late, caregivers: (a.caregivers || []).filter((n) => !/^mobile_app_/.test(n)) };
+    const late = a.late == null ? 30 : a.late;
+    // atraso (1.219.0): com quantos minutos a dose fica atrasada na tela, nos sensores e no histórico: os do Avisar de novo,
+    // até 1 hora (com o aviso só depois de 6 horas, ela não fica 6 horas «na hora»); sem ele, 30
+    return { meds: a.meds !== false, late, atraso: Math.min(late || 30, 60), caregivers: (a.caregivers || []).filter((n) => !/^mobile_app_/.test(n)) };
   }
 
   /** All model occurrences of the followed calendars. */
@@ -343,13 +351,18 @@ export class Home {
 
   rebuild() {
     const now = Date.now();
-    const { late, meds: alertsOn, caregivers } = this.settings();
+    const { atraso, meds: alertsOn, caregivers } = this.settings();
     const occs = [...this.occurrences()];
-    const out = buildIndex({ occurrences: occs, checks: this.store.data.checks, parts: this.store.data.parts || {}, late, alertsOn, features: (cal) => this.features(cal), reach: (n) => this.phonesOf(n).length > 0, now, away: this.store.data.app.away || null, feriados: this.store.data.app.feriados !== false });
+    const out = buildIndex({ occurrences: occs, checks: this.store.data.checks, parts: this.store.data.parts || {}, late: atraso, alertsOn, features: (cal) => this.features(cal), reach: (n) => this.phonesOf(n).length > 0, now, away: this.store.data.app.away || null, feriados: this.store.data.app.feriados !== false });
     // Alert buttons find their dose by a short hash (doses of yesterday, today and tomorrow).
     this.byHash.clear();
     const t0 = startOfDay(new Date(now)).getTime();
     for (const o of occs) if (o.k.kind === "remedio" && o.start >= t0 - DAY && o.start < t0 + 2 * DAY) this.byHash.set(hashOf(o.key), { key: o.key, summary: o.raw.summary, start: o.raw.start, k: o.k });
+    // 1.219.0: as doses de ontem que ninguém tomou: o segundo aviso (e o Adiar) da dose das 23:30 chega depois da meia-noite,
+    // quando ela já saiu dos remédios de hoje
+    this.ontem = occs
+      .filter((o) => o.k.kind === "remedio" && !o.allDay && o.start >= t0 - DAY && o.start < t0 && !this.store.data.checks[o.key])
+      .map((o) => ({ key: o.key, summary: o.raw.summary || "", start: o.raw.start, who: o.k.who, dose: o.k.dose, alert: o.k.alert, time: hm(o.start) }));
     const people = this.peopleInfo(out.names);
     delete out.names;
     // 1.191.0: as Mais puladas e as Esquecidas do fim de Mais › Rotinas (das marcas de 120 dias, que o índice não leva)
@@ -512,13 +525,13 @@ export class Home {
     if (!on) return;
     const caregivers = this.carePhones();
     const now = Date.now();
-    for (const m of this.index.meds) {
+    for (const m of [...(this.ontem || []), ...this.index.meds]) {
       if (m.taken || !m.alert) continue;
       const start = msOf(m.start);
       const sent = this.store.data.sent[m.key] || {};
       const own = this.phonesOf(m.who);
       const lateMs = late * 60000;
-      if (!sent.on && now >= start && now - start < Math.max(lateMs, 30 * 60000)) {
+      if (!sent.on && now >= start && now - start < Math.max(Math.min(lateMs, 2 * 3600 * 1000), 30 * 60000)) {
         await this.notify(m, own.length ? own : caregivers, "on");
       } else if (sent.snooze_until && now >= Date.parse(sent.snooze_until)) {
         delete sent.snooze_until;
@@ -537,7 +550,7 @@ export class Home {
     const who = m.who ? `${m.who} · ` : "";
     const title = late ? `⚠️ ${m.summary} atrasado` : `💊 ${m.summary}`;
     const message = late
-      ? `${m.who || "Alguém"} ainda não tomou o das ${m.time} (${Math.max(1, Math.floor((Date.now() - msOf(m.start)) / 60000))} min).${m.dose ? ` Dose: ${m.dose}.` : ""}`
+      ? `${m.who || "Alguém"} ainda não tomou o das ${m.time} (${haQuanto(Date.now() - msOf(m.start))}).${m.dose ? ` Dose: ${m.dose}.` : ""}`
       : `${who}${m.dose ? `${m.dose} · ` : ""}${m.time}`;
     const url = ingressUrl();
     const data = {
@@ -690,7 +703,7 @@ export class Home {
         if (who) usuarios[p.user_id] = who;
       }
     }
-    return { ativo: on, periodo: st.period, participantes: on ? st.participants : [], usuarios };
+    return { ativo: on, periodo: st.period, ...(st.every ? { cada: everyLabel(st.every) } : {}), participantes: on ? st.participants : [], usuarios };
   }
 
   /**

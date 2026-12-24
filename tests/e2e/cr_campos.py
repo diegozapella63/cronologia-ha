@@ -174,11 +174,11 @@ async def main():
         await a.locator('.tile[aria-label^="Personalizar"]').first.click(); await A.wait_for_timeout(400)
         cor = field("Cor")
         await cor.locator(":scope > .flabel").click(); await A.wait_for_timeout(200)
-        check("shut" in (await cor.get_attribute("class") or "") and not await cor.locator(".swatches").is_visible(), "Personalizar: Cor closed, only the title")
+        check("shut" in (await cor.get_attribute("class") or "") and not await cor.locator(".tag-swatches").is_visible(), "Personalizar: Cor closed, only the title")
         cv = await cor.locator(":scope > .flabel").get_attribute("data-val")
         check(bool(cv), f"Cor closed: the chosen color after the title ({cv})")
         await cor.locator(":scope > .flabel").click(); await A.wait_for_timeout(200)
-        check(await cor.locator(".swatches").is_visible(), "and open again")
+        check(await cor.locator(".tag-swatches").is_visible(), "and open again")
         check(not errs, f"no page errors {errs[:3]}")
         await b.close()
 

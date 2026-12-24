@@ -93,22 +93,27 @@ describe("o Editar", () => {
   it("na tela grande, as escolhas e o número, os horários ou a data na mesma linha (Repete, Horários, A cada, Por quanto tempo)", async () => {
     const app = await novoApp();
     app._form = { kind: "rotina", mode: "edit", wasAfter: true, freq: "depois", afterN: 1, byday: [] };
-    assert.match(render(app._freqField("Repete")).html, /<\/div>\s*<div class="time-row"><span class="tl">Volta<\/span>/, "o Volta logo depois das escolhas");
+    assert.match(render(app._freqField("Repete")).html, /<\/div>\s*<div class="time-row outro-row" data-do-outro>\s*<span class="tl">Volta em<\/span>/, "o Volta em logo depois das escolhas");
     app._form = { kind: "rotina", mode: "add", freq: "intervalo", interval: 3, afterN: 1, byday: [] };
-    assert.match(render(app._freqField("Repete")).html, /<\/div>\s*<div class="time-row"><span class="tl">A cada<\/span>/);
+    assert.match(render(app._freqField("Repete")).html, /<\/div>\s*<div class="time-row outro-row" data-do-outro>\s*<span class="tl">A cada<\/span>/);
     app._form = { kind: "remedio", mode: "add", freq: "diario", dur: "dias", days: 7, byday: [] };
-    assert.match(render(app._durField("Por quanto tempo")).html, /<\/div>\s*<div class="time-row"><span class="tl">Por<\/span>/);
+    assert.match(render(app._durField("Por quanto tempo")).html, /<\/div>\s*<div class="time-row" data-do-outro><span class="tl">Por<\/span>/);
     app._form = { kind: "remedio", mode: "add", freq: "diario", dur: "ate", until: "", date: "2026-12-16", byday: [] };
     assert.match(render(app._durField("Por quanto tempo")).html, /<\/div>\s*<date-pick class="dp-until"/);
     const m = readFileSync(new URL("../../frontend/src/models.js", import.meta.url), "utf8");
     assert.match(m, /<div class="chip-row com-baixo">\$\{DOSE_PRESETS/, "os Horários: a margem numa classe, não no style");
-    assert.match(m, /<div class="chip-row c4 com-baixo">\$\{EVERY_PRESETS/);
+    assert.match(m, /<div class="chip-row cinco">\$\{EVERY_PRESETS/, "1.219.0: com o Outro no fim, cinco numa linha");
     assert.doesNotMatch(m, /style="margin-bottom:10px">\$\{(DOSE|EVERY)_PRESETS/);
-    const lado = ".sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until))";
+    // 1.219.0: a linha do Outro (o número e as unidades em botões) é larga: embaixo das escolhas; só o Volta em da rotina que
+    // volta depois de feita, com uma escolha só, fica ao lado do botão (o pedido dele da 1.202.0)
+    const lado = ".sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row:not(.outro-row), .times, .dp-until))";
     const q = lado.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     assert.match(css, /\.chip-row\.com-baixo \{ margin-bottom: 10px; \}/);
     assert.match(css, new RegExp(`@media \\(min-width: 1000px\\) \\{ ${q} \\{ display: grid; grid-template-columns: minmax\\(0, 1fr\\) auto; align-items: end; column-gap: 14px; \\}`));
     assert.match(css, new RegExp(`${q} > :is\\(\\.seg, \\.chip-row\\) \\+ :is\\(\\.time-row, \\.times, \\.dp-until\\) \\{ grid-column: 2; grid-row: 2; margin: 0; \\}`));
+    const um = '.sheet .field:has(> .seg-grid[data-n="1"] + .outro-row)'.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(css, new RegExp(`@media \\(min-width: 1000px\\) \\{ ${um} \\{ flex-flow: row wrap; column-gap: 14px; \\} ${um} > \\* \\{ flex: 0 0 100%; \\}`));
+    assert.match(css, new RegExp(`${um} > \\.seg-grid \\{ flex: 1 1 180px; \\} ${um} > \\.outro-row \\{ flex: 2 1 534px; margin: 0; \\}`), "sem lugar (com a Conversa do lado), embaixo");
   });
   it("os dias da semana: a letra e o nome inteiro (só um aparece)", async () => {
     const app = await novoApp();

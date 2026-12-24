@@ -602,6 +602,32 @@ describe("criar_compromisso", () => {
       assert.equal(s.calls.at(-1)[2].start.slice(0, 10), start, repete);
     }
   });
+  it("1.219.0 (o Outro das frequências): a_cada, no lugar do repete, em qualquer modelo que se repete na agenda", async () => {
+    const { call, calls, refused } = setup();
+    let r = await call("criar_compromisso", { titulo: "Inglês", data: "2026-11-03", inicio: "19:00", a_cada: "2 semanas" });
+    assert.equal(calls[0][2].rrule, "FREQ=WEEKLY;INTERVAL=2");
+    assert.match(r.texto, /a cada 2 semanas/);
+    r = await call("criar_compromisso", { titulo: "Feira", data: "2026-11-03", a_cada: "10 dias", repete_ate: "2026-12-31" });
+    assert.equal(calls[1][2].rrule, "FREQ=DAILY;INTERVAL=10;UNTIL=20261231");
+    assert.match(r.texto, /a cada 10 dias até 31\/12\/2026/);
+    // a dose de hoje já passou: a primeira é a seguinte da regra
+    await call("criar_compromisso", { titulo: "Vitamina", tipo: "remedio", inicio: "08:00", a_cada: "8 dias" });
+    assert.deepEqual([calls[2][2].start, calls[2][2].rrule], ["2026-11-10T08:00:00-03:00", "FREQ=DAILY;INTERVAL=8"]);
+    await call("criar_compromisso", { titulo: "Lavar a calçada", tipo: "rotina", inicio: "07:00", a_cada: "3 semanas" });
+    assert.deepEqual([calls[3][2].start, calls[3][2].rrule], ["2026-11-23T07:00:00-03:00", "FREQ=WEEKLY;INTERVAL=3"]);
+    await call("criar_compromisso", { titulo: "Seguro", tipo: "conta", valor: 300, data: "2026-11-10", a_cada: "3 meses" });
+    assert.equal(calls[4][2].rrule, "FREQ=MONTHLY;INTERVAL=3");
+    await call("criar_compromisso", { titulo: "Revisão", data: "2026-11-10", a_cada: "2 anos" });
+    assert.equal(calls[5][2].rrule, "FREQ=YEARLY;INTERVAL=2");
+    // com o repete da mesma unidade, os dois dizem o mesmo; de outra, não
+    await call("criar_compromisso", { titulo: "Inglês", data: "2026-11-03", inicio: "19:00", repete: "semanal", a_cada: "2 semanas" });
+    assert.equal(calls[6][2].rrule, "FREQ=WEEKLY;INTERVAL=2");
+    await refused("criar_compromisso", { titulo: "x", repete: "mensal", a_cada: "2 semanas" }, /Mande a_cada ou repete, não os dois\./);
+    await refused("criar_compromisso", { titulo: "x", repete: "nao", a_cada: "2 semanas" }, /Mande a_cada ou repete/);
+    for (const a_cada of ["400 dias", "60 semanas", "sempre", "0 dias", "1,5 dias", "-3 dias"]) await refused("criar_compromisso", { titulo: "x", a_cada }, /a_cada inválido: .*\. Exemplos: 10 dias, 2 semanas, 3 meses, 1 ano/);
+    await refused("criar_compromisso", { titulo: "x", tipo: "rotina", volta_dias: 3, a_cada: "2 dias" }, /Rotina com volta_dias não usa a_cada\./);
+    await refused("criar_compromisso", { titulo: "Luz", tipo: "conta", valor: 10, repete: "semanal" }, /nao, mensal ou anual \(ou a_cada\)/);
+  });
   it("revisão: on the 31st (and on 29/02) the next one of the rule skips the months without that day", async () => {
     mock.timers.setTime(at(2027, 1, 31, 14, 0).getTime());
     const s = setup();
@@ -744,6 +770,36 @@ describe("editar_compromisso", () => {
     await refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", repete: "nao" }, /não se repete/);
     await refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", repete_ate: "2026-12-01" }, /Diga a repetição/);
     await refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", repete: "semanal", repete_ate: "2026-10-01" }, /antes deste dia/);
+  });
+  it("1.219.0: a_cada muda a repetição; só o repete_ate guarda a regra de agora (os dias da semana e o «a cada»)", async () => {
+    const { call, calls, refused, evs } = setup();
+    const PIL = "calendar.pessoal|pil|20261102T180000";
+    let r = await call("editar_compromisso", { id: PIL, a_cada: "2 semanas" });
+    assert.equal(calls[0][3].rrule, "FREQ=WEEKLY;INTERVAL=2");
+    assert.deepEqual(calls[0][4], { recurrence_id: "20261102T180000", recurrence_range: "THISANDFUTURE" });
+    assert.match(r.texto, /a cada 2 semanas/);
+    evs["calendar.pessoal"].find((e) => e.uid === "pil").rrule = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270101T025959Z";
+    await call("editar_compromisso", { id: PIL, repete_ate: "2027-03-31" });
+    assert.match(calls[1][3].rrule, /^FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270401T0[25]5959Z$/, "o fim novo, e o resto fica");
+    evs["calendar.pessoal"].find((e) => e.uid === "pil").rrule = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=5";
+    await call("editar_compromisso", { id: PIL, repete_ate: "" });
+    assert.equal(calls[2][3].rrule, "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE", "vazio: para sempre");
+    await call("editar_compromisso", { id: "calendar.pessoal|dent|2026-11-03T15:00:00-03:00", a_cada: "45 dias", repete_ate: "2027-12-31" });
+    assert.match(calls[3][3].rrule, /^FREQ=DAILY;INTERVAL=45;UNTIL=/, "o que não se repetia vira uma série");
+    await refused("editar_compromisso", { id: PIL, a_cada: "2 semanas", repete: "mensal" }, /não os dois/);
+    await refused("editar_compromisso", { id: PIL, a_cada: "99 semanas" }, /a_cada inválido: 99 semanas/);
+  });
+  it("1.219.0: numa manutenção, o a_cada é o A cada dela (nunca uma regra da agenda); a rotina que volta depois de feita não usa", async () => {
+    const { call, calls, refused } = setup();
+    const r = await call("editar_compromisso", { id: "calendar.casa|filtro|2026-10-30", a_cada: "3 meses" });
+    assert.deepEqual(parseKind(calls[0][3].description).every, { n: 3, unit: "meses" });
+    assert.deepEqual([calls[0][3].rrule, calls[0][3].start, calls[0][4]], [undefined, "2026-10-30", {}], "a data fica, como na janela");
+    assert.match(r.texto, /a cada 3 meses/);
+    await call("editar_compromisso", { id: "calendar.casa|filtro|2026-10-30", a_cada: "a cada 400 dias" });
+    assert.deepEqual(parseKind(calls[1][3].description).every, { n: 400, unit: "dias" }, "a manutenção vai até 999, como na janela");
+    for (const a_cada of ["sempre", "1,5 anos", "5000 dias"]) await refused("editar_compromisso", { id: "calendar.casa|filtro|2026-10-30", a_cada }, /a_cada inválido: .*\. Exemplos: 15 dias/);
+    await refused("editar_compromisso", { id: "calendar.casa|filtro|2026-10-30", repete: "mensal" }, /Manutenção se repete pelo a_cada \(sem repete\)\./);
+    for (const [campo, valor] of [["repete", "semanal"], ["a_cada", "2 dias"], ["repete_ate", "2026-12-31"]]) await refused("editar_compromisso", { id: "calendar.casa|cama|2026-11-02", [campo]: valor }, new RegExp(`Rotina com volta_dias não usa ${campo}\\.`));
   });
   it("a model: dose, who, points and value in its description (the notes stay)", async () => {
     const { call, calls, refused } = setup();
@@ -1335,7 +1391,27 @@ describe("1.123.0: what only the screen did", () => {
     await s.refused("recompensas", { participantes: [] }, /diga quem participa/);
     await s.refused("recompensas", { lembrete_para: ["Beto"] }, /Beto não participa do placar\. Participam: Ana\./);
     await s.refused("recompensas", { lembrete: "8 da noite" }, /HH:MM, ou nao/);
-    await s.refused("recompensas", { periodo: "ano" }, /semana, quinzena ou mes/);
+    await s.refused("recompensas", { periodo: "ano" }, /semana, quinzena, mes ou outro/);
+    // 1.219.0: o Outro do O placar fecha: conta do começo do período de agora, para os pontos dele ficarem
+    s.store.data.score.current = { key: "2026-10-26", start: "2026-10-26", end: "2026-11-02" };
+    t = (await s.call("recompensas", { cada: 10 })).texto;
+    assert.equal(t, "Recompensas: período: a cada 10 dias.");
+    assert.deepEqual([s.store.data.app.score.period, s.store.data.app.score.every, s.store.data.app.score.anchor], ["outro", { n: 10, unit: "dias" }, "2026-10-26"]);
+    let op = await s.read("opcoes");
+    assert.deepEqual([op.recompensas.periodo, op.recompensas.cada], ["outro", "10 dias"]);
+    assert.equal((await s.call("recompensas", { periodo: "outro", cada: 3, unidade: "semanas" })).texto, "Recompensas: período: a cada 3 semanas.");
+    assert.equal((await s.call("recompensas", { cada: 2 })).texto, "Recompensas: período: a cada 2 dias.", "sem a unidade: dias");
+    assert.equal((await s.call("recompensas", { cada: 2, unidade: "meses" })).texto, "Recompensas: período: a cada 2 meses.");
+    assert.equal((await s.call("recompensas", { unidade: "semanas" })).texto, "Recompensas: período: a cada 2 semanas.", "só a unidade: o número de agora");
+    assert.equal((await s.call("recompensas", { periodo: "outro" })).texto, "Recompensas: período: a cada 2 semanas.", "só o outro: o de agora");
+    assert.equal((await s.call("recompensas", { cada: 1, unidade: "anos" })).texto, "Recompensas: período: a cada 1 ano.");
+    for (const cada of [0, 400, 1.5]) await s.refused("recompensas", { periodo: "outro", cada }, /periodo outro: mande cada \(1 a 365 dias, 1 a 52 semanas, 1 a 24 meses ou 1 a 2 anos\) e a unidade/);
+    await s.refused("recompensas", { periodo: "mes", cada: 2 }, /cada e unidade são do periodo outro\./);
+    await s.call("recompensas", { periodo: "mes" });
+    assert.deepEqual([s.store.data.app.score.period, "every" in s.store.data.app.score], ["mes", false]);
+    op = await s.read("opcoes");
+    assert.equal("cada" in op.recompensas, false);
+    await s.refused("recompensas", { periodo: "outro" }, /periodo outro: mande cada/);
     await s.refused("recompensas", { ligado: "sim" }, /ligado: true ou false/);
     assert.equal((await s.call("recompensas", { ligado: false, participantes: [] })).texto, "Recompensas: ninguém participa; placar desligado.");
 
@@ -1344,7 +1420,10 @@ describe("1.123.0: what only the screen did", () => {
     assert.deepEqual(s.store.data.app.alerts, { meds: false, late: 60, caregivers: ["Ana", "Beto"] });
     assert.equal((await s.call("avisos", { atraso_minutos: 0, quem_cuida: [] })).texto, "Avisos: quem cuida não é avisado do atraso; ninguém cuida.");
     await s.refused("avisos", {}, /Nada a mudar/);
-    await s.refused("avisos", { atraso_minutos: 10 }, /0, 15, 30/);
+    // 1.219.0: qualquer número de minutos, até 12 horas (o Outro da tela)
+    assert.equal((await s.call("avisos", { atraso_minutos: 10 })).texto, "Avisos: quem cuida é avisado com 10 minutos de atraso.");
+    assert.equal(s.store.data.app.alerts.late, 10);
+    for (const n of [721, -1, 7.5, "logo"]) await s.refused("avisos", { atraso_minutos: n }, /atraso_minutos: de 0 \(não avisa\) a 720 \(12 horas\)/);
     await s.refused("avisos", { remedios: 1 }, /true ou false/);
     await s.refused("avisos", { quem_cuida: "Ana" }, /a lista das pessoas/);
     assert.equal((await s.call("pessoas", { acao: "apagar", nome: "Beto" })).texto, "Tirado de Pessoas e pets: Beto. O que já foi marcado continua.");
@@ -1719,7 +1798,7 @@ describe("opcoes and recompensas: the people and the placar, the other cases", (
     assert.equal((await s.call("recompensas", { participantes: [], periodo: "mes", lembrete: "07:30" })).texto, "Recompensas: ninguém participa; período: o mês; lembrete do placar às 07:30.");
     assert.equal((await s.call("recompensas", { lembrete: "nao", avisar_resultado: false, pontuar_a_mao: true })).texto, "Recompensas: o resultado não vai para os celulares; dá para pontuar à mão em Recompensas; sem lembrete do placar.");
     await s.refused("recompensas", { lembrete: "7h" }, /lembrete: HH:MM, ou nao/);
-    await s.refused("recompensas", { periodo: "ano" }, /semana, quinzena ou mes/);
+    await s.refused("recompensas", { periodo: "ano" }, /semana, quinzena, mes ou outro/);
     await s.refused("recompensas", { ligado: true }, /diga quem participa/);
     await s.refused("recompensas", {}, /Nada a mudar/);
   });

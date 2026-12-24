@@ -235,6 +235,32 @@ describe("the clock of a ticket, the order of the cards and the app offline", ()
     assert.equal(app._app("now_hidden", null), null);
     assert.match(render(app._renderNow()).html, /now-busca/);
   });
+  it("1.219.0: o cartão escondido na Ordem dos cartões não conta no número vermelho do Agora", async () => {
+    const app = await abrir();
+    // um remédio atrasado, uma conta vencida, uma rotina de ontem e uma manutenção vencida
+    const conta = () => {
+      const { _ix, _billsList } = app;
+      const real = app._ix();
+      app._ix = () => ({ ...real, meds: [{ state: "atrasado" }], routines: [{ yesterday: true }], maint: [{ state: "vencida" }] });
+      app._billsList = () => [{ overdue: true }];
+      try {
+        return app._agoraAtencao();
+      } finally {
+        Object.assign(app, { _ix, _billsList });
+      }
+    };
+    assert.equal(conta(), 4);
+    for (const [card, n] of [["meds", 3], ["bills", 2], ["home", 0]]) {
+      app._showNowCard(card, false);
+      await espera(20);
+      assert.equal(conta(), n, card);
+    }
+    for (const card of ["meds", "bills", "home"]) {
+      app._showNowCard(card, true);
+      await espera(20);
+    }
+    assert.equal(conta(), 4);
+  });
   it("offline: the warning on top, once, with who is away: the app or Home Assistant", async () => {
     const app = await abrir();
     app._path = "";

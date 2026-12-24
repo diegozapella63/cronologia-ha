@@ -4,8 +4,9 @@
 # abrir tudo e fechar tudo"): o Relatório com o servidor de verdade, no celular e no computador, no claro e no escuro.
 import os as _os
 CRONOLOGIA = _os.environ.get("E2E_CRONOLOGIA", "")
-import asyncio, os, subprocess, time, shutil
+import asyncio, datetime, os, subprocess, time, shutil
 from playwright.async_api import async_playwright
+from pick_lib import pick_date
 SP = _os.environ["E2E_TMP"]; REPO = CRONOLOGIA
 n_ok, failed = 0, []
 def check(c, label):
@@ -69,6 +70,8 @@ QUEM = """(onde) => { const el = document.querySelector('cronologia-app'), r = e
     botoes: [...row.querySelectorAll('button')].map((b) => [b.textContent.trim(), b.classList.contains('on'), getComputedStyle(b).getPropertyValue('--c').trim().toUpperCase()]),
     corDavi: (el._cal('calendar.pessoal') || {color: {}}).color.fill.toUpperCase()}; }"""
 
+PERIODOS = ["Esta semana", "Últimos 7 dias", "Este mês", "Mês passado", "Últimos 30 dias", "Últimos 3 meses", "Último ano", "Outro"]
+
 MEDIR = """() => { const r = document.querySelector('cronologia-app').shadowRoot, q = (s) => r.querySelector(s);
   const box = (e) => { const b = e.getBoundingClientRect(); return {x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height)}; };
   const tools = [...r.querySelectorAll('.rep-tools > :not(.quem-field)')].map(box);
@@ -84,6 +87,10 @@ MEDIR = """() => { const r = document.querySelector('cronologia-app').shadowRoot
           comp: [...r.querySelectorAll('#cr-eventos .rep-right')].map((e) => e.textContent.trim())}; }"""
 
 
+# os Filtros dos Gráficos começam fechados na primeira vez no celular (1.219.0): aqui, abertos
+ABERTOS = "try{for(const k of ['cronologia-rotinas-agrupar-fechado','cronologia-graficos-filtros-fechado'])if(localStorage.getItem(k)===null)localStorage.setItem(k,'false')}catch(e){}"
+
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--lang=pt-BR"])
@@ -91,6 +98,7 @@ async def main():
             pg = await b.new_page(viewport={"width": w, "height": h}, locale="pt-BR", color_scheme=tema)
             pg.set_default_timeout(8000)
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+            await pg.add_init_script(ABERTOS)
             await pg.goto("http://127.0.0.1:8099/"); await pg.wait_for_timeout(2200)
             a = pg.locator("cronologia-app")
             if w == 390:
@@ -131,7 +139,7 @@ async def main():
             alt = set(m["alturas"])
             check(max(alt) - min(alt) <= 2, f"{w} px: os botões do Período e o Baixar PDF da mesma altura ({alt})")
             # 1.216.0 (o dono, na lista das sobras: "pode ajustar"): o Período em botões, sem a caixa de seleção; Este mês marcado
-            check(not m["periodo"] and [p[0] for p in m["pers"]] == ["Esta semana", "Este mês", "Mês passado", "Últimos 30 dias", "Últimos 3 meses", "Último ano"]
+            check(not m["periodo"] and [p[0] for p in m["pers"]] == PERIODOS
                   and [p[0] for p in m["pers"] if p[1]] == ["Este mês"], f"{w} px: o Período em botões, um marcado ({m['periodo']}, {m['pers']})")
             if w >= 1000:
                 # 1.216.0: o Período em botões numa linha só, na largura toda do cartão; o Baixar PDF no fim, à direita
@@ -149,21 +157,23 @@ async def main():
             href = await a.evaluate("(el) => el.shadowRoot.querySelector('.rep-pdf').getAttribute('href')")
             check("periodo=" in href and not any(f"{k}=" in href for k in ("eventos", "rotinas", "remedios", "pontos")), f"{w} px: o Baixar PDF sem as chaves ({href})")
             await pg.screenshot(path=f"{SP}/shots/crrel-{w}-{tema}.png")
-            # 1.212.0 (o dono: "se o calendário tem pessoa vinculada, mostra a pessoa e não o calendário..."; "e não deixa nesse
-            # modelo combobox, deixar tudo na tela mesmo as pessoas e 'quem é'"): o De quem é em botões, com o nome do Davi no
-            # lugar do Pessoal, na cor do calendário dele; o filtro continua o id do calendário
-            qr = await pg.evaluate(QUEM, ".rep-tools")
-            nomes = [b[0] for b in (qr or {}).get("botoes", [])]
-            check(qr and qr["titulo"] == "De quem é" and qr["icone"] and not qr["caixa"], f"{w} px › Relatório: o De quem é com o ícone, sem a caixa Calendário ({qr and qr['titulo']}, {qr and qr['caixa']})")
-            check(abs(qr["respiro"][0] - qr["respiro"][1]) <= 2 and abs(qr["vao"] - 8) <= 1 and all(abs(v - 18) <= 1 for v in qr["vaos"]),
-                  f"{w} px › Relatório: o cartão com o mesmo respiro em cima e embaixo, o De quem é a 18 px do Período e do Baixar PDF, o título a 8 px dos botões ({qr['respiro']}, {qr['vaos']}, {qr['vao']})")
-            check(nomes[:2] == ["Todos", "Davi"] and "Pessoal" not in nomes and "Casa" in nomes and qr["botoes"][0][1], f"{w} px › Relatório: Todos marcado, o Davi no lugar do calendário dele, os outros pelo nome ({nomes})")
-            check(qr["botoes"][1][2] == qr["corDavi"] and qr["corDavi"].startswith("#"), f"{w} px › Relatório: o botão do Davi na cor do calendário dele ({qr['botoes'][1]}, {qr['corDavi']})")
-            await a.locator(".rep-tools .quem-field button", has_text="Davi").click()
-            await pg.wait_for_function("() => /Davi/.test((document.querySelector('cronologia-app').shadowRoot.querySelector('.rep-cab') || {}).textContent || '')", timeout=8000)
+            # 1.219.0 (o dono: "tirar o de quem é do filtro de relatórios"): o relatório é da casa toda, na tela e no PDF
+            check(await a.locator(".rep-tools .quem-field").count() == 0 and "cal=" not in href and "quem=" not in href, f"{w} px › Relatório: sem o De quem é ({href})")
+            rt = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('.rep-tools').getBoundingClientRect(),
+              per = r.querySelector('.rep-tools .per-field').getBoundingClientRect(), pdf = r.querySelector('.rep-pdf').getBoundingClientRect();
+              return {respiro: [Math.round(per.top - c.top), Math.round(c.bottom - pdf.bottom)], vao: Math.round(pdf.top - per.bottom)}; }""")
+            check(abs(rt["respiro"][0] - rt["respiro"][1]) <= 2 and abs(rt["vao"] - 18) <= 1, f"{w} px › Relatório: o cartão com o mesmo respiro em cima e embaixo, o Baixar PDF a 18 px do Período ({rt})")
+            # 1.219.0 (o dono: "filtros por data também precisam de um Outro"): o Outro abre o De e o Até, com os últimos 30 dias; o
+            # alto do relatório e o PDF seguem as datas
+            await a.locator(".rep-tools .per-field button", has_text="Outro").click(); await pg.wait_for_timeout(500)
+            check(await a.locator(".rep-tools .per-datas date-pick").count() == 2, f"{w} px › Relatório: o Outro abre o De e o Até")
+            hoje = datetime.date.today(); d1, d2 = hoje - datetime.timedelta(days=20), hoje - datetime.timedelta(days=6)
+            await pick_date(a.locator(".rep-tools #per-de"), d1.isoformat()); await pick_date(a.locator(".rep-tools #per-ate"), d2.isoformat()); await pg.wait_for_timeout(900)
             href = await a.evaluate("(el) => el.shadowRoot.querySelector('.rep-pdf').getAttribute('href')")
-            check("cal=calendar.pessoal" in href, f"{w} px › Relatório: escolhido o Davi, o filtro é o calendário dele, também no PDF ({href})")
-            await a.locator(".rep-tools .quem-field button", has_text="Todos").click(); await pg.wait_for_timeout(400)
+            cab = " ".join((await a.locator(".rep-cab").inner_text()).split())
+            check(f"inicio={d1}" in href and f"fim={d2}" in href and d1.strftime("%d/%m/%Y") in cab and d2.strftime("%d/%m/%Y") in cab, f"{w} px › Relatório: o De e o Até escolhidos, na tela e no PDF ({cab}, {href})")
+            check(await a.locator(".rep-tools .per-field > .chip-row .pick.on").inner_text() == "Outro", f"{w} px › Relatório: o Outro marcado")
+            await pg.screenshot(path=f"{SP}/shots/crrel-{w}-{tema}-outro.png")
             # os gráficos no Relatório, nos últimos 30 dias (o Este mês, no dia 1, ainda não tem dia fechado): 29 dias fechados
             await a.locator(".rep-tools .per-field button", has_text="Últimos 30 dias").click()
             await pg.wait_for_function("() => document.querySelector('cronologia-app').shadowRoot.querySelectorAll('#cr-doses .g-dosecal i:not(.fora)').length === 29", timeout=15000)
@@ -190,6 +200,10 @@ async def main():
             # papel: .chip-row > .pick.list; o Período é o Agrupar por, outro papel)
             qg = await pg.evaluate(QUEM, "#cg-filtros")
             nomes = [b[0] for b in (qg or {}).get("botoes", [])]
+            # 1.219.0 (o dono: "o filtro dos gráficos do cronologia está diferente dos filtros do relatório do cronologia, onde lá
+            # mostra Ultima semana, ultimo mes, oq ue é bem mais bonito"): o mesmo Período, com os mesmos nomes e o mesmo desenho
+            pers = [" ".join(t.split()) for t in await a.locator("#cg-filtros .per-field .pick").all_inner_texts()]
+            check(pers == PERIODOS and await a.locator("#cg-filtros .per-field .pick.on").inner_text() == "Últimos 30 dias", f"{w} px › Gráficos: o mesmo Período do Relatório ({pers})")
             check(qg and qg["titulo"] == "De quem é" and not qg["caixa"] and nomes[:2] == ["Todos", "Davi"] and "Pessoal" not in nomes and qg["botoes"][1][2] == qg["corDavi"],
                   f"{w} px › Gráficos: o De quem é em botões, com o Davi na cor do calendário dele ({nomes}, {qg and qg['botoes'][1:2]})")
             await a.evaluate("(el) => el._openForm()"); await pg.wait_for_timeout(600)
@@ -211,8 +225,8 @@ async def main():
             await a.evaluate("(el) => el.shadowRoot.querySelector('#cg-filtros-l').click()")
             await pg.wait_for_timeout(300)
             fech = await pg.evaluate("""() => { const c = document.querySelector('cronologia-app').shadowRoot.querySelector('#cg-filtros');
-              return {val: (c.querySelector('.agrupar-val') || {}).textContent || '', seg: !!c.querySelector('.agrupar-seg'), alt: Math.round(c.getBoundingClientRect().height)}; }""")
-            check(fech["val"].startswith("· 30 dias") and not fech["seg"] and fech["alt"] <= 50, f"{w} px › Gráficos: o Filtros fechado diz o escolhido ({fech})")
+              return {val: (c.querySelector('.agrupar-val') || {}).textContent || '', seg: !!c.querySelector('.per-field'), alt: Math.round(c.getBoundingClientRect().height)}; }""")
+            check(fech["val"].startswith("· Últimos 30 dias") and not fech["seg"] and fech["alt"] <= 50, f"{w} px › Gráficos: o Filtros fechado diz o escolhido ({fech})")
             await pg.screenshot(path=f"{SP}/shots/crgraf-{w}-{tema}-fechado.png")
             await a.evaluate("(el) => el.shadowRoot.querySelector('#cg-filtros-l').click()")
             await pg.wait_for_timeout(200)

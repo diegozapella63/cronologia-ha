@@ -1,5 +1,25 @@
 # Mudanças
 
+## 1.219.0
+
+- **Outro em toda escolha de tempo**: as opções prontas continuam, e o **Outro**, no fim delas, abre o campo para você escrever o número.
+  - **O placar fecha** (Configurações › Opções › Placar): a cada quantos dias, semanas, meses ou anos você quiser. Os pontos de agora ficam.
+  - **Avisar de novo se não tomar**: depois de quantos minutos ou horas, até 12 horas.
+  - **Repetir**, no evento, e **Repete**, na conta: a cada quantos dias, semanas, meses ou anos. Numa conta do GerencIA, com o GerencIA 1.192.0 ou mais novo.
+  - **Manutenção**: no **A cada** e no **Mostrar na tela inicial, antes da data**.
+  - **Voltar para a folha de agora**, das Anotações da tela cheia: de 1 a 120 minutos.
+- **Períodos**: nos **Gráficos**, no **Relatório** e no **Exportar agenda**, o **Outro** abre o **De** e o **Até**.
+- **Gráficos**: o **Período** é o mesmo do Relatório, com os mesmos nomes: **Esta semana**, **Mês passado**, **Último ano**.
+- **Relatório**: saiu o **De quem é**. O relatório e o PDF são da casa toda.
+- **Janelas**: o nome (o título, a tarefa, a conta, o que foi) fica sempre aberto e vem primeiro. O **Pular feriados** foi para **Opções**, no fim da janela, que abre e fecha.
+- **Remédio à noite**: o segundo aviso de uma dose das 23:30 chega depois da meia-noite. Antes, não chegava. O atraso aparece em horas: «1 h 18 min».
+- **Editar o que se repete**: uma rotina a cada 2 semanas, um evento de todo ano e uma conta com data para acabar continuam como estavam. Antes, a edição podia trocar a repetição.
+- **Cores**: na cor de um calendário e na de uma pessoa, cada uma das 12 cores tem o nome.
+- **No celular**: o **Agrupar por** começa fechado, com o escolhido ao lado, como os **Filtros**. O aparelho lembra se você abrir.
+- **Tarefas do ResolvIA** (Configurações › Integrações): os botões do **De quem é** de cada lista têm o ícone ao lado do nome e a cor da pessoa.
+- **Número do Agora**: um cartão que você escondeu na **Ordem dos cartões** não conta mais no número vermelho.
+- **Exportar agenda**: o **Baixar .ics** não aparece mais sublinhado.
+
 ## 1.218.1
 
 - **IA**: sem nenhuma IA no Home Assistant, o cartão manda aos passos logo abaixo. Antes, mandava para a própria tela.

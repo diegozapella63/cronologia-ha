@@ -26,8 +26,11 @@ async def uniform(a, scope, label):
     for i in range(n):
         r = rows.nth(i)
         if not await r.is_visible(): continue
-        w = [round((await r.locator(":scope > .pick").nth(k).bounding_box())["width"]) for k in range(await r.locator(":scope > .pick").count())]
-        if len(set(w)) > 1: bad.append(w)
+        cx = [await r.locator(":scope > .pick").nth(k).bounding_box() for k in range(await r.locator(":scope > .pick").count())]
+        # 1.219.0: as cinco do A cada da manutenção, com o Outro, em três e duas (a .cinco): iguais em cada linha, as duas até a borda
+        linhas = [[c for c in cx if round(c["y"]) == y] for y in sorted({round(c["y"]) for c in cx})] if "cinco" in (await r.get_attribute("class")) else [cx]
+        w = [round(c["width"]) for c in cx]
+        if any(max(c["width"] for c in li) - min(c["width"] for c in li) > 1 for li in linhas if li) or len({round(li[-1]["x"] + li[-1]["width"]) for li in linhas if li}) > 1: bad.append(w)
     check(n > 0 and not bad, f"{label}: {n} rows, buttons of the same width {bad[:2]}")
 async def main():
     async with async_playwright() as p:

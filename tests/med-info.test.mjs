@@ -331,6 +331,11 @@ describe("frontend/src/medinfo-ui", () => {
     app._form = { ...app._form, title: "Dipirona", freq: "intervalo", interval: 3, perfil: "mulher" };
     await click(app._renderMedInfoForm(app._form), "Buscar com a IA");
     assert.equal(app._form.medInfo.resumo, "Controla convulsões.");
+    assert.equal(calls.filter(([k]) => k === "fetch").at(-1)[1].frequencia, "A cada 3 dias");
+    // 1.219.0: na unidade escolhida (o Outro da frequência)
+    app._form = { ...app._form, interval: "1", intervalU: "meses" };
+    await app._fetchMedInfoForForm();
+    assert.equal(calls.filter(([k]) => k === "fetch").at(-1)[1].frequencia, "A cada 1 mês");
 
     // renderização com resultado (alerta confere=false, Atualizar e Apagar)
     const vFormRes = app._renderMedInfoForm(app._form);

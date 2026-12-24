@@ -6,6 +6,7 @@ import { html, nothing, unsafeSVG, css, unsafeCSS } from "../vendor/lit-all.min.
 import { ICONS } from "./icons.js";
 import { BUSCA_NADA } from "./busca.js";
 import { colorById, colorVars } from "./util.js";
+import { outroNaHora, outroFecha } from "./outro.js";
 // the handwriting of the MemorIA (Caveat; the file is loaded by fonts.js, which the tests outside the browser can't import)
 const FONT_HAND = `"CR Caveat", "Segoe Print", "Bradley Hand", cursive`;
 
@@ -18,9 +19,11 @@ const CHECK = /^\s*(☐|☑|\[ \]|\[[xX]\])/;
 const DONE = /^\s*(☑|\[[xX]\])/;
 const SHOWN_LINES = 6;
 // 1.98.0: in the Tela cheia, a next sheet shown goes back to the one of now by itself after this (no touch); 1.99.0:
-// Integrações › MemorIA › Voltar para a folha de agora (memo_back: 1, 5 or 10 minutes; 3 by default)
+// Integrações › MemorIA › Voltar para a folha de agora (memo_back: 1, 5 or 10 minutes; 3 by default; 1.219.0: o Outro, de 1
+// a 120)
 export const MEMO_BACK_MS = 3 * 60 * 1000;
 export const MEMO_BACK = [1, 3, 5, 10];
+const MEMO_BACK_MAX = { minutos: 120 };
 /** A time of the MemorIA, the same across the answers of the minute (to keep the one shown). */
 export const memoKey = (t) => `${t.bloco_id}|${t.inicio}|${t.amanha ? 1 : 0}`;
 // 1.150.0 (o dono, no CorrerIA: "ele deve abrir a anotação atual do memoria ou a última que estava aberta… e também deve ter o
@@ -141,7 +144,7 @@ export const MemoriaMixin = (Base) =>
       const rec = this._embedChat && this._conv ? Number(this._conv.recolher_ms) : 0;
       if (rec >= 60000 && rec <= 3600000) return rec;
       const mins = Number(this._app ? this._app("memo_back", null) : null);
-      return MEMO_BACK.includes(mins) ? mins * 60000 : MEMO_BACK_MS;
+      return Number.isInteger(mins) && mins >= 1 && mins <= MEMO_BACK_MAX.minutos ? mins * 60000 : MEMO_BACK_MS;
     }
 
     /** 1.150.0: the integration on and answering (also with no sheet at any time). */
@@ -504,10 +507,17 @@ export const MemoriaMixin = (Base) =>
       }
       // 1.99.0: on, in the Tela cheia: how long a next sheet stays before the one of now comes back
       const back = Number(this._app("memo_back", null)) || 3;
+      const volta = (n) => this._saveAppPrefs({ memo_back: n === 3 ? null : n });
+      const outro = outroNaHora(this, "memo_back", { pronta: MEMO_BACK.includes(back), atual: { n: back, unit: "minutos" }, max: MEMO_BACK_MAX, antes: "Depois de", rotulo: "Minutos até voltar", grava: (e) => volta(e.n) });
+      const pronta = (n) => {
+        outroFecha(this, "memo_back");
+        volta(n);
+      };
       const backRow = on
         ? html`<div class="sub-op"><div class="sub-box"><div class="field" id="memoria-volta">
             <span class="flabel">Voltar para a folha de agora</span>
-            <div class="chip-row">${MEMO_BACK.map((n) => html`<button class="pick ${back === n ? "on" : ""}" aria-pressed=${back === n ? "true" : "false"} @click=${() => this._saveAppPrefs({ memo_back: n === 3 ? null : n })}>${icon("hourglass")}<span>${n} min</span></button>`)}</div>
+            <div class="chip-row">${MEMO_BACK.map((n) => { const on = !outro.on && back === n; return html`<button type="button" class="pick ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${() => pronta(n)}>${icon("hourglass")}<span>${n} min</span></button>`; })}${outro.botao}</div>
+            ${outro.linha}
             <span class="field-hint">${icon("info")}<span>Na tela cheia, depois de ver os próximos horários.</span></span>
           </div></div></div>`
         : nothing;

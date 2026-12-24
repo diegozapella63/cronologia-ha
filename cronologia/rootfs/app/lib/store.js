@@ -9,6 +9,7 @@ import { DadosAviso, TENTAR_DE_NOVO, tirar } from "./dados-aviso.js";
 import { cleanAway, mirrorLists, NOW_CARDS, nowOrder } from "./kinds.js";
 import { VERSION_RE } from "./data.js";
 import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
+import { scoreEvery } from "./score.js";
 
 export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
 const CAL_RE = /^calendar\.[a-z0-9_]+$/;
@@ -17,7 +18,8 @@ const AI_RE = /^(ai_task\.[a-z0-9_]+|correria\.(claude|gemini))$/;
 const AI_SEARCH_RE = /^((ai_task|conversation)\.[a-z0-9_]+|correria\.(claude|gemini))$/;
 const VIEWS = ["mes", "semana", "lista"];
 const NOTIFY_RE = /^mobile_app_[a-z0-9_]+$/;
-const LATE = [0, 15, 30, 45, 60, 90, 120];
+export const LATE_MAX = 720; // 1.219.0: Avisar de novo se não tomar, em minutos: 0 (não) a 12 horas
+const MEMO_BACK_MAX = 120; // 1.219.0: Voltar para a folha de agora, em minutos
 const KEEP_CHECKS_DAYS = 120;
 // Versões anteriores (PADROES.md): the 3 newest automatic copies and, apart, the 3 newest of before (importar,
 // restaurar, começar do zero)
@@ -78,7 +80,7 @@ function cleanApp(raw) {
   // MemorIA: the trechos of now (and the next two) in Agora, of whoever is looking (off by default)
   if ("memoria_on" in raw) out.memoria_on = raw.memoria_on ? true : null;
   // 1.99.0: Tela cheia, the minutes a next sheet of the MemorIA stays before the one of now comes back (3 by default)
-  if ("memo_back" in raw) out.memo_back = [1, 5, 10].includes(raw.memo_back) ? raw.memo_back : null;
+  if ("memo_back" in raw) out.memo_back = Number.isInteger(raw.memo_back) && raw.memo_back >= 1 && raw.memo_back <= MEMO_BACK_MAX && raw.memo_back !== 3 ? raw.memo_back : null;
   if ("todo_hidden" in raw) {
     // to-do lists left out of the agenda (ResolvIA lists)
     const ids = [...new Set((Array.isArray(raw.todo_hidden) ? raw.todo_hidden : []).filter((id) => /^todo\.[a-z0-9_]+$/.test(id)))].slice(0, 100);
@@ -179,10 +181,12 @@ function cleanApp(raw) {
     // Recompensas: who competes, how long a period is, and whether the result goes to the phones
     const a = raw.score && typeof raw.score === "object" ? raw.score : {};
     const participants = [...new Set((Array.isArray(a.participants) ? a.participants : []).map((n) => String(n).trim().slice(0, 40)).filter(Boolean))].slice(0, 10);
+    const every = a.period === "outro" ? scoreEvery(a.every) : null; // 1.219.0: o Outro do O placar fecha
     out.score = {
       enabled: !!a.enabled,
       participants,
-      period: SCORE_PERIODS.includes(a.period) ? a.period : "semana",
+      period: every ? "outro" : SCORE_PERIODS.includes(a.period) ? a.period : "semana",
+      ...(every ? { every } : {}),
       anchor: YMD_RE.test(a.anchor || "") ? a.anchor : null,
       notify: a.notify !== false,
       // Para pontuar hoje in Recompensas: mark tasks and give points by hand there
@@ -217,9 +221,10 @@ function cleanApp(raw) {
   }
   if ("alerts" in raw) {
     const a = raw.alerts && typeof raw.alerts === "object" ? raw.alerts : {};
+    const late = Number(a.late);
     out.alerts = {
       meds: a.meds !== false,
-      late: LATE.includes(Number(a.late)) ? Number(a.late) : 30,
+      late: Number.isInteger(late) && late >= 0 && late <= LATE_MAX ? late : 30,
       // Quem cuida: people (a phone of before 1.54.0 until Home Assistant says whose it is)
       caregivers: [...new Set((Array.isArray(a.caregivers) ? a.caregivers : []).map((t) => (typeof t === "string" ? t.trim().slice(0, 60) : "")).filter(Boolean))].slice(0, 10),
     };

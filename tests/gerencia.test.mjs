@@ -69,6 +69,19 @@ describe("Gerencia", () => {
     assert.deepEqual([g.state.avisos, g.state.painel], [[], null], "only a list, and only an address of an app");
     assert.equal(changes(), 2, "the alerts changing is a change");
   });
+  it("1.219.0: as repetições que o GerencIA aceita (o «meses» do Outro); um de antes não diz: nenhuma", async () => {
+    writeInfo({ url: "http://gerencia:8099", chave: "k" });
+    let body = { contas: [], repete: ["nao", "mensal", "anual", "meses", 3, null] };
+    mock.method(globalThis, "fetch", async () => reply(200, body));
+    const { g } = make();
+    await g.refresh();
+    assert.deepEqual(g.state.repete, ["nao", "mensal", "anual", "meses"]);
+    for (const repete of [undefined, "meses"]) {
+      body = { contas: [], repete };
+      await g.refresh();
+      assert.deepEqual(g.state.repete, []);
+    }
+  });
   it("tries the second address when the first does not answer; not when it answered with an error", async () => {
     writeInfo({ url: "http://gerencia:8099", ip_url: "http://172.30.33.5:8099", chave: "k" });
     let calls = [];

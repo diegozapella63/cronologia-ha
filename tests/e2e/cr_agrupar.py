@@ -34,6 +34,9 @@ async def main():
         a = A.locator("cronologia-app")
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
         await open_more(a, "Rotinas"); await A.wait_for_timeout(800)
+        # 1.219.0 (os comuns dos 8 apps): na primeira vez, no celular, o Agrupar por começa fechado, com o escolhido ao lado
+        check(await a.locator(".agrupar-seg").count() == 0 and (await a.locator(".agrupar-val").inner_text()).strip() == "· Tipo", "na primeira vez, fechado no celular")
+        await a.locator(".agrupar-l").click(); await A.wait_for_timeout(300)
         ops = await a.evaluate(OPS)
         check([x[0] for x in ops][:2] == ["Tipo", "Quem faz"] and ops[-1][0] == "Frequência" and ops[0][1] == "true", f"Tipo (de início), Quem faz… e Frequência ({ops})")
         caixas = [await x.bounding_box() for x in await a.locator(".agrupar-seg button").all()]

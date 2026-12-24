@@ -254,6 +254,9 @@ describe("Contas do GerencIA (a fake GerencIA in the test process)", () => {
     assert.deepEqual(await c.call("cronologia/contas/pagar", { conta: "c1", valor: "2500.5" }), { ok: true });
     await c.call("cronologia/contas/desfazer", { conta: "c1", valor: -1 });
     await c.call("cronologia/contas/nova", { conta: { descricao: "IPTU", valor: 300, vencimento: "2026-12-01", repete: "semanal", categoria: "Moradia", extra: 1 } });
+    // 1.219.0: a cada N meses (o Outro da conta), de 2 a 120
+    await c.call("cronologia/contas/nova", { conta: { descricao: "Seguro", valor: 900, vencimento: "2026-12-10", repete: "meses", cada: 3 } });
+    for (const cada of [1, 121, "x", undefined]) await assert.rejects(c.call("cronologia/contas/nova", { conta: { descricao: "Seguro", valor: 900, vencimento: "2026-12-10", repete: "meses", cada } }), { code: "invalid_format", message: "A conta se repete de 2 a 120 meses" });
     const posts = calls.filter((x) => x.method === "POST");
     assert.deepEqual(
       posts.map((x) => [x.url, x.body]),
@@ -261,6 +264,7 @@ describe("Contas do GerencIA (a fake GerencIA in the test process)", () => {
         ["/api/integracao/pagar", { id: "c1", valor: 2500.5 }],
         ["/api/integracao/desfazer", { id: "c1" }],
         ["/api/integracao/nova", { descricao: "IPTU", valor: 300, vencimento: "2026-12-01", repete: "nao", categoria: "Moradia" }],
+        ["/api/integracao/nova", { descricao: "Seguro", valor: 900, vencimento: "2026-12-10", repete: "meses", cada: 3 }],
       ],
     );
     await assert.rejects(c.call("cronologia/contas/pagar", { conta: "" }), { code: "invalid_format" });

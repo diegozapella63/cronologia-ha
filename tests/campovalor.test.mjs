@@ -93,6 +93,19 @@ describe("campovalor: fieldValOf, o que o campo tem", () => {
     assert.equal(fieldValOf(c("quando")), "", "o Dia todo é do título; o Até é outro campo");
     assert.equal(fieldValOf(c("ate")), "amanhã");
   });
+
+  // o Outro das escolhas de tempo (o PADROES.md, «O Outro em toda escolha de tempo»): fechado, o campo diz o escolhido
+  it("um botão marcado com data-valor diz esse texto, e não o dele; o que o Outro abre (data-do-outro) não conta", () => {
+    const linha = '<div data-do-outro><input value="10"><div class="seg"><button class="on">dias</button></div></div>';
+    const { campo: c } = janela(
+      campo("placar", "O placar fecha", `<div class="seg"><button>Semanal</button><button class="on" data-valor="A cada 10 dias">Outro</button></div>${linha}`) +
+        campo("semvalor", "Período", `<div class="chip-row"><button class="on">Outro</button></div>${linha}`) +
+        campo("so", "A cada", linha),
+    );
+    assert.equal(fieldValOf(c("placar")), "A cada 10 dias");
+    assert.equal(fieldValOf(c("semvalor")), "Outro", "sem o data-valor, o texto do botão");
+    assert.equal(fieldValOf(c("so")), "", "só a linha do Outro: nada escolhido");
+  });
 });
 
 describe("campovalor: paintFieldVals, o data-val do título", () => {
@@ -100,7 +113,7 @@ describe("campovalor: paintFieldVals, o data-val do título", () => {
     const { p, campo: c } = janela(
       campo("onde", "Onde", '<div class="chip-row"><button class="on">Casa</button></div>') +
         campo("quem", "Quem faz", "<div></div>") +
-        campo("longo", "Título", `<input value="${"palavra ".repeat(10)}">`) +
+        campo("longo", "Título", `<input value="${"palavra ".repeat(30)}">`) +
         `<div class="field dobravel" id="linha"><div class="flabel-row"><span class="flabel">Horário</span></div><input value="10:00"></div>` +
         '<div class="field dobravel" id="sem"><input value="x"></div>' +
         '<div class="field" id="fixo"><span class="flabel">Título</span><input value="Não fecha"></div>',
@@ -110,7 +123,7 @@ describe("campovalor: paintFieldVals, o data-val do título", () => {
     const val = (id) => c(id).querySelector(".flabel").getAttribute("data-val");
     assert.equal(val("onde"), "Casa");
     assert.equal(val("quem"), "Ninguém");
-    assert.equal(val("longo").length, 48);
+    assert.equal(val("longo").length, 160, "o corte do lugar é do CSS; aqui, só o limite de um texto enorme");
     assert.ok(val("longo").endsWith("…"));
     assert.equal(val("linha"), "10:00", "o título dentro da linha (o Horário com o Dia todo)");
     assert.equal(val("fixo"), null, "um campo que não fecha fica sem");

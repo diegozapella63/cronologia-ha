@@ -1353,21 +1353,21 @@ export const calStyles = css`
      .chip-row.dur tem 10 px de margem em cima e o horário não: centrados, os botões ficavam 5 px abaixo das horas. E,
      com as escolhas em duas linhas (a Frequência), o número fica na linha do A cada…, a de baixo */
   @media (min-width: 1000px) {
-    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) {
+    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row:not(.outro-row), .times, .dp-until)) {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: end;
       column-gap: 14px;
     }
-    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) > * {
+    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row:not(.outro-row), .times, .dp-until)) > * {
       grid-column: 1 / -1;
     }
-    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) > :is(.seg, .chip-row):has(+ :is(.time-row, .times, .dp-until)) {
+    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row:not(.outro-row), .times, .dp-until)) > :is(.seg, .chip-row):has(+ :is(.time-row, .times, .dp-until)) {
       grid-column: 1;
       grid-row: 2;
       margin-bottom: 0;
     }
-    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until)) > :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until) {
+    .sheet .field:has(> :is(.seg, .chip-row) + :is(.time-row:not(.outro-row), .times, .dp-until)) > :is(.seg, .chip-row) + :is(.time-row, .times, .dp-until) {
       grid-column: 2;
       grid-row: 2;
       margin: 0;
@@ -3309,6 +3309,69 @@ export const calStyles = css`
     width: 78px !important;
     text-align: center;
   }
+  /* 1.219.0 (o PADROES.md, «O Outro em toda escolha de tempo»): a linha que o Outro abre, logo abaixo das escolhas: «A cada
+     [10] [dias|semanas|meses]»; as unidades descem para uma linha delas quando não cabem ao lado do número */
+  .outro-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .outro-row > .seg.compact {
+    flex: 1 1 170px;
+    min-width: 0;
+  }
+  /* as quatro unidades: numa linha quando cabem com a letra de sempre (376 px); num cartão mais estreito, em duas colunas */
+  .outro-row > .seg.compact:has(> button:nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(clamp(25% - 6px, (376px - 100%) * 999, 50% - 4px), 1fr));
+    flex-basis: 376px;
+  }
+  /* da mesma largura, também num cartão estreito: o que não couber é com o semcorte.js */
+  .outro-row .seg.compact > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 50px;
+  }
+  .field-hint.outro-faixa {
+    margin-top: 8px;
+  }
+  /* no computador, a rotina que só pode ser Depois de feita (editando) tem o Volta em ao lado do botão (o dono, na 1.202.0:
+     "o volta 1 dia depois de feita ali pode ficar do lado do botão em telas grandes"); numa janela mais estreita (com a
+     Conversa do lado), numa linha só dele, embaixo */
+  @media (min-width: 1000px) {
+    .sheet .field:has(> .seg-grid[data-n="1"] + .outro-row) {
+      flex-flow: row wrap;
+      column-gap: 14px;
+    }
+    .sheet .field:has(> .seg-grid[data-n="1"] + .outro-row) > * {
+      flex: 0 0 100%;
+    }
+    .sheet .field:has(> .seg-grid[data-n="1"] + .outro-row) > .seg-grid {
+      flex: 1 1 180px;
+    }
+    .sheet .field:has(> .seg-grid[data-n="1"] + .outro-row) > .outro-row {
+      flex: 2 1 534px;
+      margin: 0;
+    }
+  }
+  /* o De e o Até do Outro de um período: um embaixo do outro no celular, lado a lado no computador */
+  .per-datas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 14px 8px;
+    margin-top: 14px;
+  }
+  .per-datas > .field.dp-field {
+    margin: 0;
+  }
+  @media (min-width: 700px) {
+    .per-datas {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
   .money {
     display: flex;
     align-items: center;
@@ -4353,32 +4416,20 @@ export const calStyles = css`
     width: 14px;
     height: 14px;
   }
-  /* Tarefas do ResolvIA › De quem é (Todos, or one person) */
-  .owner-pick {
-    display: flex;
+  /* Tarefas do ResolvIA › De quem é (Todos, or one person): embaixo da linha da lista, na largura dela */
+  .row:has(> .owner-pick) {
     flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 6px;
-    margin-top: 8px;
+  }
+  .owner-pick {
+    flex: 0 0 100%;
+    display: grid;
+    gap: 8px;
   }
   .owner-pick .op-l {
-    flex-basis: 100%;
-    font-size: 13px;
-    color: var(--rv-muted);
-  }
-  .owner-pick button {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
-    padding: 3px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--rv-line-strong);
+    line-height: 1.3;
     color: var(--rv-text-2);
-  }
-  .owner-pick button.on {
-    background: var(--rv-accent-soft);
-    border-color: transparent;
-    color: var(--rv-accent-ink);
-    font-weight: 600;
   }
   /* Trazer do ResolvIA: review of the tasks of a list */
   .bring-list {
@@ -4979,12 +5030,6 @@ export const calStyles = css`
     padding-top: 0 !important;
     padding-bottom: 0 !important;
     min-height: 0;
-  }
-  .owner-pick button {
-    min-height: 50px;
-    padding: 0 14px;
-    border-radius: 12px;
-    font-size: 14px;
   }
   /* the date field (datepick.js): the shortcuts in columns of the same width (as in the ResolvIA), the month under them */
   date-pick {

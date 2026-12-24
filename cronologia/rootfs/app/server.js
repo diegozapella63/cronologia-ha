@@ -686,7 +686,12 @@ class Session {
 
       case "cronologia/contas/nova": {
         const c = msg.conta || {};
-        const body = { descricao: String(c.descricao || "").slice(0, 120), valor: Number(c.valor), vencimento: String(c.vencimento || ""), repete: ["nao", "mensal", "anual"].includes(c.repete) ? c.repete : "nao" };
+        const body = { descricao: String(c.descricao || "").slice(0, 120), valor: Number(c.valor), vencimento: String(c.vencimento || ""), repete: ["nao", "mensal", "anual", "meses"].includes(c.repete) ? c.repete : "nao" };
+        // 1.219.0: o Outro do Repete: de N em N meses (1 ano são 12), que o GerencIA guarda assim
+        if (body.repete === "meses") {
+          body.cada = Number(c.cada);
+          if (!(Number.isInteger(body.cada) && body.cada >= 2 && body.cada <= 120)) return this.error(id, "invalid_format", "A conta se repete de 2 a 120 meses");
+        }
         if (c.categoria) body.categoria = String(c.categoria).slice(0, 60);
         return this.result(id, await gerencia.act("nova", body));
       }
@@ -1387,7 +1392,7 @@ function fecharHistorico() {
       const fim = new Date(`${somaDias(ate, 1)}T00:00:00`).toISOString();
       const calendars = [];
       for (const id of ids) calendars.push({ entity_id: id, events: await fetchEvents(id, inicio, fim) });
-      historico.fechar(resumoDosDias({ calendars, checks: store.data.checks || {}, desde, ate, late: home.settings().late }), desde, ate);
+      historico.fechar(resumoDosDias({ calendars, checks: store.data.checks || {}, desde, ate, late: home.settings().atraso }), desde, ate);
       log.info(`Histórico dos gráficos: ${desde === ate ? `o dia ${desde}` : `de ${desde} a ${ate}`} fechado`);
     } catch (err) {
       log.warn(`Histórico dos gráficos: ${err.message} (tento de novo daqui a uma hora)`);
@@ -1416,7 +1421,7 @@ async function handleRelatorio(url, res, pdfMode) {
     const inicio = url.searchParams.get("inicio") || "";
     const fim = url.searchParams.get("fim") || "";
     const calId = url.searchParams.get("cal") || "";
-    const r = rangeFromKey(periodo, new Date(), { inicio, fim });
+    const r = rangeFromKey(periodo, new Date(), { inicio, fim, semana: store.data.app && store.data.app.week_start === 0 ? 0 : 1 });
     const prefs = store.data.calendars || {};
     const ids = [...calStates.keys()].filter((id) => {
       if (calId && id !== calId) return false;
@@ -1450,9 +1455,8 @@ async function handleRelatorio(url, res, pdfMode) {
       ix: home.index || null, // 1.195.0: as Rotinas atrasadas por cômodo, do índice de agora
     });
     if (!pdfMode) return sendJson(res, 200, { ...data, periodoLabel: r.label });
-    // 1.212.0: a pessoa do calendário, quando a tela manda (quem), no lugar do nome do calendário
-    const quem = String(url.searchParams.get("quem") || "").trim().slice(0, 40);
-    const calLabel = calId ? quem || (calendars[0] && calendars[0].name) || calId : "Todos os calendários";
+    // 1.219.0 (o dono: "tirar o de quem é do filtro de relatórios"): o PDF é da casa toda; só com o cal ele diz de qual
+    const calLabel = calId ? (calendars[0] && calendars[0].name) || calId : "";
     const accent = url.searchParams.get("cor") || "#62B5FF";
     const body = cronologiaReportPdf(data, { periodLabel: r.label, calLabel, accent });
     download(res, body, "application/pdf", `cronologia-relatorio-${r.startYmd}.pdf`);

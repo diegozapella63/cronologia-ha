@@ -42,7 +42,7 @@ const MAINT = () => [
   { key: "m6", cal: "calendar.casa", uid: "u6", summary: "Extintor", state: "perto", days: 30, due: "2026-12-18", every: { n: 1, unit: "meses" }, canMove: true },
 ];
 const med = (over = {}) => toEvent("calendar.saude", { start: isoLocal(at(2026, 11, 18, 8)), end: isoLocal(at(2026, 11, 18, 8, 15)), summary: "Losartana", description: "#remedio\nDose: 1 comprimido\nQuem toma: Ana", uid: "u-los", ...over });
-const MAN = () => toEvent("calendar.casa", { start: "2026-11-15", end: "2026-11-16", summary: "Trocar o filtro", description: "#manutencao\nQuem faz: Ana\nA cada: 6 meses\nAvisar: 7 dias antes\nFeito em: 15/05/2026\nPontos: 15\nCômodo: Cozinha\nEquipamento: Purificador\nfiltro modelo X", uid: "u1" });
+const MAN = (over = {}) => toEvent("calendar.casa", { start: "2026-11-15", end: "2026-11-16", summary: "Trocar o filtro", description: "#manutencao\nQuem faz: Ana\nA cada: 6 meses\nAvisar: 7 dias antes\nFeito em: 15/05/2026\nPontos: 15\nCômodo: Cozinha\nEquipamento: Purificador\nfiltro modelo X", uid: "u1", ...over });
 const ROT = (over = {}) => toEvent("calendar.casa", { start: "2026-11-18", end: "2026-11-19", summary: "Passar pano", description: "#rotina\nQuem faz: Davi\nPontos: 20\nPeríodo: Manhã\nVolta: 3 dias depois de feita\nFeito em: 15/11/2026, 12/11/2026\nCômodo: Sala", uid: "u-pano", ...over });
 const CONTA = (over = {}) => toEvent("calendar.casa", { start: "2026-11-18", end: "2026-11-19", summary: "Condomínio", description: "#conta\nValor: R$ 450,00", uid: "u-cond", rrule: "FREQ=MONTHLY", ...over });
 const INV = { comodos: [{ id: "coz", nome: "Cozinha" }, { id: "sala", nome: "Sala" }, { id: "area", nome: "Área" }], equipamentos: [{ id: "pur", nome: "Purificador", comodo: "Cozinha" }, { id: "pur2", nome: "Purificador", comodo: "Área" }, { id: "tv", nome: "TV", comodo: "Sala" }] };
@@ -796,11 +796,20 @@ describe("models: Adicionar a model", () => {
     assert.deepEqual(freq("FREQ=DAILY;INTERVAL=5;UNTIL=20261130"), ["intervalo", 5, [3], "ate", "2026-11-30"]);
     assert.deepEqual(freq("FREQ=WEEKLY"), ["semana", 3, [3], "sempre", "2026-12-18"]);
     assert.deepEqual(freq("FREQ=WEEKLY;BYDAY=1MO,XX"), ["semana", 3, [1], "sempre", "2026-12-18"]);
-    assert.deepEqual(freq("FREQ=MONTHLY"), ["mensal", 3, [3], "sempre", "2026-12-18"]);
-    assert.deepEqual(freq("FREQ=YEARLY"), ["anual", 3, [3], "sempre", "2026-12-18"]);
+    // 1.219.0 (o Outro das frequências): o A cada… em qualquer unidade. Antes, o de 2 semanas, o de 3 meses e o de todo ano se
+    // perdiam ao editar; o remédio não tem o Todo mês, e o de todo mês abre no A cada 1 mês
+    const cada = (ev) => { const f = open(ev); return [f.freq, f.interval, f.intervalU, f.byday]; };
+    assert.deepEqual(cada(med({ rrule: "FREQ=MONTHLY" })), ["intervalo", 1, "meses", [3]]);
+    assert.deepEqual(cada(med({ rrule: "FREQ=YEARLY" })), ["intervalo", 1, "anos", [3]]);
+    assert.deepEqual(cada(med({ rrule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH" })), ["intervalo", 2, "semanas", [2, 4]]);
+    assert.deepEqual(cada(med({ rrule: "FREQ=WEEKLY;INTERVAL=3" })), ["intervalo", 3, "semanas", [3]]);
+    assert.deepEqual(cada(med({ rrule: "FREQ=MONTHLY;INTERVAL=3" })), ["intervalo", 3, "meses", [3]]);
+    assert.equal(open(ROT({ description: "#rotina", rrule: "FREQ=MONTHLY" })).freq, "mensal", "a rotina tem o Todo mês");
     const c = open(CONTA());
     assert.deepEqual([c.kind, c.value, c.repeat, c.dest, c.allDay, c.times], ["conta", "450,00", "mensal", "cal", true, ["09:00"]]);
     assert.deepEqual([open(CONTA({ rrule: "FREQ=YEARLY" })).repeat, open(CONTA({ rrule: null })).repeat], ["anual", "nao"]);
+    const outra = (rrule) => { const f = open(CONTA({ rrule })); return [f.repeat, f.cada]; };
+    assert.deepEqual([outra("FREQ=MONTHLY;INTERVAL=2"), outra("FREQ=WEEKLY"), outra("FREQ=YEARLY;INTERVAL=2")], [["outro", { n: 2, unit: "meses" }], ["outro", { n: 1, unit: "semanas" }], ["outro", { n: 2, unit: "anos" }]], "1.219.0: a que não é de todo mês nem de todo ano abre no Outro");
     const bad = open(CONTA({ description: "#conta" }));
     assert.deepEqual([bad.value, bad.before], ["", null], "a bill without its value: nothing to put back");
     // a maintenance of an equipment: the item of that name in its room; the rooms by their names
@@ -813,7 +822,8 @@ describe("models: Adicionar a model", () => {
     // a routine that comes back N days after done
     const r = open(ROT());
     assert.deepEqual([r.freq, r.afterN, r.wasAfter, r.period, r.history, r.points], ["depois", 3, true, "manha", ["2026-11-15", "2026-11-12"], 20]);
-    assert.equal(open(ROT({ description: "#rotina\nVolta: 2 semanas depois de feita" })).afterN, 14);
+    const sem2 = open(ROT({ description: "#rotina\nVolta: 2 semanas depois de feita" }));
+    assert.deepEqual([sem2.afterN, sem2.afterU], [2, "semanas"], "1.219.0: na unidade em que está escrito");
     assert.equal(open(ROT({ start: isoLocal(at(2026, 11, 18, 7)), end: isoLocal(at(2026, 11, 18, 7, 30)), description: "#rotina\nPeríodo: Manhã" })).period, "", "at a time: no part of the day");
     // a copy: a new one, on the same calendar when it takes new events
     const copy = open(med({ recurrence_id: "r1" }), {}, { copy: true });
@@ -837,33 +847,66 @@ describe("models: the form as events of the Home Assistant", () => {
       { summary: "Nome", description: "#remédio\nDose: 1 cp\nQuem toma: Ana", location: "Cozinha", start: isoLocal(at(2026, 11, 18, 20)), end: isoLocal(at(2026, 11, 18, 20, 15)), rrule: "FREQ=DAILY" },
     ]);
     const next = (over) => evs("remedio", { times: ["08:00"], ...over })[0].start.slice(0, 10);
-    assert.deepEqual([next({ freq: "alternado" }), next({ freq: "intervalo", interval: 5 }), next({ freq: "intervalo", interval: "x" }), next({ freq: "mensal" }), next({ freq: "semana", byday: [3, 5] }), next({ freq: "semana", byday: [3] }), next({ freq: "uma" })], ["2026-11-20", "2026-11-23", "2026-11-21", "2026-12-18", "2026-11-20", "2026-11-25", "2026-11-18"]);
+    assert.deepEqual([next({ freq: "alternado" }), next({ freq: "intervalo", interval: 5 }), next({ freq: "intervalo", interval: 1, intervalU: "meses" }), next({ freq: "mensal" }), next({ freq: "semana", byday: [3, 5] }), next({ freq: "semana", byday: [3] }), next({ freq: "uma" })], ["2026-11-20", "2026-11-23", "2026-12-18", "2026-12-18", "2026-11-20", "2026-11-25", "2026-11-18"]);
+    // 1.219.0: a cada 2 semanas, na quarta: a de hoje já passou, então a daqui a duas; com a sexta também, a desta semana
+    const semanas = (byday, over = {}) => next({ freq: "intervalo", interval: 2, intervalU: "semanas", byday, ...over });
+    assert.deepEqual([semanas([3]), semanas([3, 5]), semanas([1, 3]), semanas([4], { times: ["20:00"] }), next({ freq: "intervalo", interval: 1, intervalU: "anos" })], ["2026-12-02", "2026-11-20", "2026-11-30", "2026-11-19", "2027-11-18"]);
     assert.equal(evs("remedio", { freq: "semana", byday: [5, 1], date: "2026-11-19", times: ["08:00"] })[0].start.slice(0, 10), "2026-11-20", "the first of the days of the week chosen");
     assert.equal(evs("remedio", { freq: "mensal", date: "2026-10-31", times: ["08:00"] })[0].start.slice(0, 10), "2026-12-31", "revisão: the 31st skips November (not 01/12)");
     assert.equal(evs("remedio", { alert: false, notes: "em jejum" })[0].description, "#remédio\nAviso no celular: não\nem jejum");
     assert.equal(evs("remedio", {}, {}, { keepRrule: false })[0].rrule, undefined);
     const fails = (kind, over, o) => { try { evs(kind, over, o); } catch (err) { return err.message; } return ""; };
-    assert.deepEqual([fails("remedio", { title: " " }), fails("rotina", { title: "" }), fails("remedio", { times: ["8h"] }), fails("remedio", { times: undefined }), fails("remedio", { freq: "semana", byday: [] }), fails("conta", { value: "" }), fails("manutencao", { every: { n: 0, unit: "meses" } }), fails("manutencao", { every: null })], ["Qual é o remédio?", "Dê um nome", "Escolha o horário", "Escolha o horário", "Escolha os dias da semana", "Coloque o valor", "Escolha de quanto em quanto tempo", "Escolha de quanto em quanto tempo"]);
+    assert.deepEqual([fails("remedio", { title: " " }), fails("rotina", { title: "" }), fails("remedio", { times: ["8h"] }), fails("remedio", { times: undefined }), fails("remedio", { freq: "semana", byday: [] }), fails("conta", { value: "" }), fails("manutencao", { every: { n: 0, unit: "meses" } }), fails("manutencao", { every: null })], ["Qual é o remédio?", "Dê um nome", "Escolha o horário", "Escolha o horário", "Escolha os dias da semana", "Coloque o valor", "A cada: de 1 a 999 meses", "Escolha de quanto em quanto tempo"]);
+    // 1.219.0: o número do Outro fora da faixa: ela diz qual é, e nada se grava (antes, ele virava outro número calado)
+    assert.deepEqual(
+      [
+        fails("remedio", { freq: "intervalo", interval: "x" }), fails("remedio", { freq: "intervalo", interval: 900 }), fails("remedio", { freq: "intervalo", interval: 2, intervalU: "semanas", byday: [] }),
+        fails("rotina", { freq: "depois", afterN: "" }), fails("rotina", { freq: "depois", afterN: 53, afterU: "semanas" }),
+        fails("conta", { value: "10", repeat: "outro", cada: { n: 0, unit: "meses" } }),
+        fails("manutencao", { every: { n: 100, unit: "anos" } }), fails("manutencao", { warn: "" }), fails("manutencao", { warn: 366 }),
+      ],
+      ["A cada: de 1 a 365 dias", "A cada: de 1 a 365 dias", "Escolha os dias da semana", "Volta: de 1 a 365 dias", "Volta: de 1 a 52 semanas", "Repete a cada: de 1 a 120 meses", "A cada: de 1 a 99 anos", "Mostrar na tela inicial: de 1 a 365 dias", "Mostrar na tela inicial: de 1 a 365 dias"],
+    );
   });
 
   it("the repetition as the calendar writes it, and until when", () => {
     const a = new App();
     const day = at(2026, 11, 18);
     const rule = (f, allDay = true) => a._kindRrule({ byday: [3, 1], interval: 3, dur: "sempre", ...f }, allDay, day);
-    assert.deepEqual([rule({ freq: "diario" }), rule({ freq: "alternado" }), rule({ freq: "intervalo", interval: 5 }), rule({ freq: "intervalo", interval: 1 }), rule({ freq: "intervalo", interval: "x" }), rule({ freq: "intervalo", interval: 900 }), rule({ freq: "semana" }), rule({ freq: "mensal" }), rule({ freq: "uma" }), rule({ freq: "depois" })], ["FREQ=DAILY", "FREQ=DAILY;INTERVAL=2", "FREQ=DAILY;INTERVAL=5", "FREQ=DAILY;INTERVAL=2", "FREQ=DAILY;INTERVAL=3", "FREQ=DAILY;INTERVAL=365", "FREQ=WEEKLY;BYDAY=MO,WE", "FREQ=MONTHLY", null, null]);
+    assert.deepEqual([rule({ freq: "diario" }), rule({ freq: "alternado" }), rule({ freq: "intervalo", interval: 5 }), rule({ freq: "intervalo", interval: 1 }), rule({ freq: "intervalo", interval: 2, intervalU: "semanas" }), rule({ freq: "intervalo", interval: "3", intervalU: "meses" }), rule({ freq: "intervalo", interval: 1, intervalU: "anos" }), rule({ freq: "semana" }), rule({ freq: "mensal" }), rule({ freq: "uma" }), rule({ freq: "depois" })], ["FREQ=DAILY", "FREQ=DAILY;INTERVAL=2", "FREQ=DAILY;INTERVAL=5", "FREQ=DAILY", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE", "FREQ=MONTHLY;INTERVAL=3", "FREQ=YEARLY", "FREQ=WEEKLY;BYDAY=MO,WE", "FREQ=MONTHLY", null, null]);
     assert.equal(rule({ freq: "diario", dur: "ate", until: "2026-12-24" }), "FREQ=DAILY;UNTIL=20261224");
     assert.equal(rule({ freq: "diario", dur: "dias", days: 7 }), "FREQ=DAILY;UNTIL=20261124");
     assert.equal(rule({ freq: "diario", dur: "dias", days: "x" }), "FREQ=DAILY;UNTIL=20261118");
     assert.equal(rule({ freq: "diario", dur: "ate", until: "2026-12-24" }, false), `FREQ=DAILY;UNTIL=${at(2026, 12, 24, 23, 59, 59).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`);
     assert.throws(() => rule({ freq: "diario", dur: "ate", until: "2026-11-01" }), /A data final é antes do começo/);
+    assert.throws(() => rule({ freq: "intervalo", interval: "x" }), /^Error: A cada: de 1 a 365 dias$/);
+    assert.throws(() => rule({ freq: "intervalo", interval: 121, intervalU: "meses" }), /^Error: A cada: de 1 a 120 meses$/);
+  });
+
+  // 1.219.0: editar o nome, o horário ou o valor não mexe na repetição; o que a janela não mostra (o fim por COUNT, o dia do
+  // mês) continua na agenda
+  it("editing without touching the repetition keeps the rule of the calendar as it is; changing it writes the new one", () => {
+    const edita = (ev, muda = {}) => {
+      const a = new App();
+      a._openKindForm({ ev });
+      Object.assign(a._form, muda);
+      return a._kindEvents(a._form)[0].rrule;
+    };
+    const fim = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=10";
+    assert.equal(edita(med({ rrule: `RRULE:${fim}` }), { title: "Outro nome", times: ["09:00"] }), fim);
+    assert.equal(edita(med({ rrule: fim }), { interval: "3" }), "FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,WE");
+    const conta = "FREQ=MONTHLY;UNTIL=20271210";
+    assert.equal(edita(CONTA({ rrule: conta }), { value: "99,90" }), conta, "a conta com fim continua com o fim");
+    assert.equal(edita(CONTA({ rrule: conta }), { repeat: "outro", cada: { n: 3, unit: "meses" } }), "FREQ=MONTHLY;INTERVAL=3");
+    assert.equal(edita(CONTA({ rrule: conta }), { repeat: "nao" }), undefined);
   });
 
   it("a routine: all day (with its part of the day) or at a time, its points and rooms; one that comes back after done", () => {
     assert.deepEqual(evs("rotina", { who: "Davi", points: "20.4", period: "manha" }), [{ summary: "Nome", description: "#rotina\nQuem faz: Davi\nPontos: 20\nPeríodo: Manhã", start: "2026-11-18", end: "2026-11-19", rrule: "FREQ=DAILY" }]);
     assert.deepEqual(evs("rotina", { allDay: false, period: "manha", times: ["07:00"], points: -3 }), [{ summary: "Nome", description: "#rotina", start: isoLocal(at(2026, 11, 19, 7)), end: isoLocal(at(2026, 11, 19, 7, 30)), rrule: "FREQ=DAILY" }]);
     assert.deepEqual(evs("rotina", { freq: "depois", afterN: "4", points: 0, history: ["2026-11-01"] }), [{ summary: "Nome", description: "#rotina\nVolta: 4 dias depois de feita", start: "2026-11-18", end: "2026-11-19" }]);
-    assert.match(evs("rotina", { freq: "depois", afterN: "x", points: 0, mode: "edit", history: ["2026-11-01"] })[0].description, /Volta: 2 dias depois de feita\nFeito em: 01\/11\/2026/);
-    assert.match(evs("rotina", { freq: "depois", afterN: 900, points: 0, mode: "edit", history: undefined })[0].description, /Volta: 365 dias depois de feita$/);
+    assert.match(evs("rotina", { freq: "depois", afterN: 2, points: 0, mode: "edit", history: ["2026-11-01"] })[0].description, /Volta: 2 dias depois de feita\nFeito em: 01\/11\/2026/);
+    assert.match(evs("rotina", { freq: "depois", afterN: "3", afterU: "meses", points: 0, mode: "edit", history: undefined })[0].description, /Volta: 3 meses depois de feita$/, "1.219.0: em dias, semanas, meses ou anos");
     assert.equal(evs("rotina", { freq: "depois", allDay: false, times: ["07:00"], points: 0 })[0].start, isoLocal(at(2026, 11, 18, 7)), "one event: the day asked, even with the time past");
     // the rooms by their names; without the lists of the ResolvIA, what it had stays
     const inv = { home: withInv() };
@@ -876,6 +919,7 @@ describe("models: the form as events of the Home Assistant", () => {
   it("a bill: the day it is due, every month or every year; a maintenance: due after its time, from the last time", () => {
     assert.deepEqual(evs("conta", { value: "1.234,50" }), [{ summary: "Nome", description: "#conta\nValor: R$\u00a01.234,50", start: "2026-11-18", end: "2026-11-19", rrule: "FREQ=MONTHLY" }]);
     assert.deepEqual([evs("conta", { value: "10", repeat: "anual" })[0].rrule, evs("conta", { value: "10", repeat: "nao" })[0].rrule, evs("conta", { value: "10" }, {}, { keepRrule: false })[0].rrule], ["FREQ=YEARLY", undefined, undefined]);
+    assert.deepEqual([{ n: "2", unit: "meses" }, { n: 1, unit: "semanas" }, { n: 45, unit: "dias" }].map((cada) => evs("conta", { value: "10", repeat: "outro", cada })[0].rrule), ["FREQ=MONTHLY;INTERVAL=2", "FREQ=WEEKLY", "FREQ=DAILY;INTERVAL=45"], "1.219.0: o Outro do Repete");
     assert.deepEqual(evs("manutencao", { who: "Ana", last: "2026-08-10", every: { n: 3, unit: "meses" }, warn: 15, points: "30" }), [{ summary: "Nome", description: "#manutenção\nQuem faz: Ana\nA cada: 3 meses\nAvisar: 15 dias antes\nFeito em: 10/08/2026\nPontos: 30", start: "2026-11-10", end: "2026-11-11" }]);
     assert.deepEqual([evs("manutencao", { last: "" })[0].start, evs("manutencao", { last: "" })[0].description], ["2027-05-18", "#manutenção\nA cada: 6 meses\nAvisar: 7 dias antes"]);
     assert.deepEqual(evs("manutencao", { mode: "edit", date: "2026-12-01", history: ["2026-06-01"], points: "x" })[0], { summary: "Nome", description: "#manutenção\nA cada: 6 meses\nAvisar: 7 dias antes\nFeito em: 01/06/2026", start: "2026-12-01", end: "2026-12-02" });
@@ -1155,18 +1199,25 @@ describe("models: the fields of the form", () => {
     assert.deepEqual(a._form.byday, [1]);
     click(view(), "A cada…");
     controls(view()).find((c) => c.tag === "input").on.input({ target: { value: "5" } });
-    assert.match(text(view()), /A cada dias$/);
+    assert.match(text(view()), /Só uma vez A cada dias semanas meses anos$/, "1.219.0: a unidade em botões");
+    assert.match(render(view()).html, /data-valor="A cada 5 dias"/, "fechado, o campo diz A cada 5 dias");
+    click(view(), "semanas");
+    assert.match(text(view()), /anos D Domingo S Segunda/, "a de semanas também com os dias da semana");
+    assert.deepEqual([a._form.interval, a._form.intervalU, a._form.byday], ["5", "semanas", [1]]);
     click(view(), "Depois de feita");
-    assert.match(text(view()), /Volta dias depois de feita$/);
+    assert.match(text(view()), /Só uma vez Volta em dias semanas meses anos$/);
     assert.doesNotMatch(text(view()), /Feita hoje/, "1.185.3: sem a frase do Depois de feita");
-    fire(view(), "Dias depois de feita", "input", { target: { value: "1" } });
-    assert.match(text(view()), /Volta dia depois de feita$/);
-    a._form.afterN = "x";
-    assert.match(text(view()), /Volta dias depois de feita$/);
-    assert.deepEqual([a._form.interval, a._form.freq], ["5", "depois"]);
+    fire(view(), "Tempo depois de feita", "input", { target: { value: "1" } });
+    click(view(), "meses");
+    assert.match(render(view()).html, /data-valor="Volta 1 mês depois de feita"/);
+    assert.match(render(view()).html, /aria-label="Tempo depois de feita" aria-invalid="false"/);
+    fire(view(), "Tempo depois de feita", "input", { target: { value: "x" } });
+    assert.match(text(view()), /anos De 1 a 120 meses\.$/, "sem número, ou fora da faixa: ela embaixo");
+    assert.match(render(view()).html, /aria-label="Tempo depois de feita" aria-invalid="true"/);
+    assert.deepEqual([a._form.interval, a._form.freq, a._form.afterN, a._form.afterU], ["5", "depois", "", "meses"]);
     // editing a routine: one that comes back after done stays one; 1.182.0: a series can become one
     const opts = (over) => labels(Object.assign(new App({ form: { kind: "rotina", mode: "edit", freq: "uma", byday: [], ...over } }))._freqField("Repete"));
-    assert.deepEqual(opts({ wasAfter: true, freq: "depois" }), ["Depois de feita"]);
+    assert.deepEqual(opts({ wasAfter: true, freq: "depois", afterN: 2 }), ["Depois de feita", "dias", "semanas", "meses", "anos"], "só ela, e as unidades do Volta em");
     assert.deepEqual(opts({ rid: "r1" }), ["Todo dia", "Dia sim, dia não", "Dias da semana", "A cada…", "Todo mês", "Depois de feita", "Só uma vez"]);
     assert.deepEqual(opts({ freq: "diario" }).includes("Depois de feita"), true);
     assert.deepEqual(opts({}).length, 7);
@@ -1188,16 +1239,44 @@ describe("models: the fields of the form", () => {
     assert.match(text(view()), /R\$ Vence Repete/);
     click(view(), "Sem categoria");
     assert.equal(a._form.categoria, "");
-    assert.match(text(open("conta")._renderKindForm()), /Todo ano Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar$/, "without the GerencIA: the calendar");
+    assert.match(text(open("conta")._renderKindForm()), /Todo ano Outro Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar$/, "without the GerencIA: the calendar");
     const edit = new App({ home: { gerencia: { ligado: true, contas: [] } } });
     edit._openKindForm({ ev: CONTA({ recurrence_id: "r1" }) });
-    assert.match(text(edit._renderKindForm()), /^Editar conta Conta Valor R\$ Primeiro vencimento Repete Não Todo mês Todo ano Observações Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar conta Conta Valor R\$ Primeiro vencimento Repete Não Todo mês Todo ano Outro Observações Salvar$/);
+  });
+
+  // 1.219.0: o Outro da conta: a cada N na agenda; no GerencIA, em meses ou anos, e só quando ele diz que aceita (repete)
+  it("a bill every N: on the calendar in any unit; in the GerencIA only when it takes it, in whole months", async () => {
+    const naAgenda = open("conta");
+    click(naAgenda._renderKindForm(), "Outro");
+    assert.match(text(naAgenda._renderKindForm()), /Todo ano Outro A cada dias semanas meses anos Calendário/);
+    assert.match(render(naAgenda._renderKindForm()).html, /data-valor="A cada 2 meses"/);
+    fire(naAgenda._renderKindForm(), "De quanto em quanto tempo a conta vence", "input", { target: { value: "45" } });
+    click(naAgenda._renderKindForm(), "dias");
+    assert.deepEqual([naAgenda._form.repeat, naAgenda._form.cada], ["outro", { n: "45", unit: "dias" }]);
+    const gerencia = { ligado: true, contas: [], categorias: [], repete: ["nao", "mensal", "anual", "meses"] };
+    const manda = async (cada, over = {}) => {
+      const a = new App({ api: fakeApi({ newBill: null }), home: { gerencia } });
+      a._openKindForm({ kind: "conta" });
+      Object.assign(a._form, { title: "IPTU", value: "300", repeat: "outro", cada, ...over });
+      await a._saveKindForm();
+      const c = (a.api.calls[0] || [])[1];
+      return c ? [c.repete, c.cada] : a.toasts;
+    };
+    const la = open("conta", {}, { home: { gerencia } });
+    click(la._renderKindForm(), "Outro");
+    assert.match(text(la._renderKindForm()), /Todo ano Outro A cada meses anos Adicionar e abrir outro Adicionar no GerencIA$/, "só meses e anos");
+    assert.deepEqual(await manda({ n: "3", unit: "meses" }), ["meses", 3]);
+    assert.deepEqual(await manda({ n: 2, unit: "anos" }), ["meses", 24], "2 anos são 24 meses");
+    assert.deepEqual([await manda({ n: 1, unit: "meses" }), await manda({ n: 12, unit: "meses" }), await manda({ n: 1, unit: "anos" })], [["mensal", undefined], ["anual", undefined], ["anual", undefined]]);
+    assert.deepEqual(await manda({ n: "", unit: "meses" }), ["Repete a cada: de 1 a 120 meses"]);
+    assert.deepEqual(await manda(null, { repeat: "mensal" }), ["mensal", undefined]);
   });
 
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
     const a = open("rotina");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Tarefa Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Pular feriados No feriado nacional, não fica pendente nem atrasada. Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Tarefa Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
     click(view(), "Tarde");
     assert.deepEqual([a._form.allDay, a._form.period], [true, "tarde"]);
     click(view(), "Num horário");
@@ -1212,12 +1291,16 @@ describe("models: the fields of the form", () => {
     click(view(), "Sem pontos");
     assert.equal(a._form.points, 0);
     click(view(), "Depois de feita");
-    assert.match(text(view()), /depois de feita Pular feriados No feriado nacional, não fica pendente nem atrasada\. Primeira vez Calendário/, "no Até quando for one that comes back");
+    assert.match(text(view()), /Só uma vez Volta em dias semanas meses anos Primeira vez Calendário/, "no Até quando for one that comes back");
     controls(view()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "2026-11-25" } });
     assert.equal(a._form.date, "2026-11-25");
     const edit = new App();
     edit._openKindForm({ ev: ROT() });
-    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta dias depois de feita Pular feriados No feriado nacional, não fica pendente nem atrasada\. Próxima vez Calendário Casa Saúde Observações Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta em dias semanas meses anos Próxima vez Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada\. Salvar$/);
+    fire(edit._renderKindForm(), "Pular feriados", "change", { target: { checked: true } });
+    assert.equal(edit._form.skipHolidays, true);
+    // sem os feriados (Configurações › Opções), sem o campo Opções
+    assert.doesNotMatch(text(Object.assign(new App({ app: { feriados: false } }), { _form: edit._form, _sheet: "form" })._renderKindForm()), /Opções|Pular feriados/);
     assert.match(text(edit._pointsField()), /O placar está desligado \(aba Recompensas ?\)\./);
     const daily = new App();
     daily._openKindForm({ ev: ROT({ description: "#rotina", rrule: "FREQ=DAILY" }) });
@@ -1227,13 +1310,20 @@ describe("models: the fields of the form", () => {
   it("a maintenance: how often, the last time (or the next), the points and how long before it shows", () => {
     const a = open("manutencao");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Manutenção Evento Remédio Conta Rotina Manutenção O que fazer Quem faz A Ana D Davi A cada · 6 meses 1 mês 3 meses 6 meses 1 ano dias semanas meses anos Feito pela última vez Próxima: Terça, 18 de mai de 2027 · em 181 dias Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Mostrar na tela inicial, antes da data 1 dia 3 dias 7 dias 15 dias 30 dias Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Adicionar Tipo · Manutenção Evento Remédio Conta Rotina Manutenção O que fazer Quem faz A Ana D Davi A cada · 6 meses 1 mês 3 meses 6 meses 1 ano Outro Feito pela última vez Próxima: Terça, 18 de mai de 2027 · em 181 dias Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Mostrar na tela inicial, antes da data 1 dia 3 dias 7 dias 15 dias 30 dias Outro Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
     click(view(), "1 ano");
-    fire(view(), "Quantidade", "input", { target: { value: "2" } });
+    assert.deepEqual([a._form.every, a._form.everyOutro], [{ n: 1, unit: "anos" }, false]);
+    const outro = (i) => controls(view()).filter((c) => c.text === "Outro").at(i).on.click();
+    outro(0); // 1.219.0: o do A cada, que abre com o que estava
+    assert.deepEqual([a._form.every, a._form.everyOutro], [{ n: 1, unit: "anos" }, true]);
+    assert.match(text(view()), /1 ano Outro A cada dias semanas meses anos Feito pela última vez/);
+    fire(view(), "De quanto em quanto tempo", "input", { target: { value: "2" } });
     click(view(), "semanas");
     assert.deepEqual(a._form.every, { n: 2, unit: "semanas" });
-    fire(view(), "Quantidade", "input", { target: { value: "x" } });
-    assert.equal(a._form.every.n, 1);
+    fire(view(), "De quanto em quanto tempo", "input", { target: { value: "x" } });
+    assert.equal(a._form.every.n, "");
+    assert.match(text(view()), /A cada · … semanas .* De 1 a 999 semanas\. Feito pela última vez Pontos/, "sem o número: a faixa, e sem a Próxima");
+    fire(view(), "De quanto em quanto tempo", "input", { target: { value: "1" } });
     click(view(), "15 dias");
     controls(view()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "2026-11-17" } });
     assert.deepEqual([a._form.warn, a._form.last], [15, "2026-11-17"]);
@@ -1241,11 +1331,27 @@ describe("models: the fields of the form", () => {
     a._form.last = "";
     a._form.every = { n: 1, unit: "dias" };
     assert.match(text(view()), /Próxima: Amanhã Pontos/);
+    // 1.219.0: o Outro do Mostrar na tela inicial, em dias antes da data
+    click(view(), "3 meses");
+    assert.equal(a._form.everyOutro, false, "uma das prontas fecha o Outro do A cada");
+    outro(-1);
+    assert.match(text(view()), /30 dias Outro dias antes Calendário/);
+    fire(view(), "Dias antes da data", "input", { target: { value: "45" } });
+    assert.equal(a._form.warn, 45);
+    assert.match(render(view()).html, /data-valor="45 dias"/);
+    fire(view(), "Dias antes da data", "input", { target: { value: "" } });
+    assert.deepEqual([a._form.warn, /De 1 a 365 dias\./.test(text(view()))], ["", true]);
+    click(view(), "7 dias");
+    assert.deepEqual([a._form.warn, a._form.warnOutro, /dias antes/.test(text(view()))], [7, false, false]);
     const edit = new App();
     edit._openKindForm({ ev: MAN() });
     assert.match(text(edit._renderKindForm()), /^Editar manutenção O que fazer .* Próxima vez Próxima: Domingo, 15 de nov Pontos .* Observações · filtro modelo X Salvar$/);
     controls(edit._renderKindForm()).find((c) => c.tag === "date-pick").on.pick({ detail: { value: "2026-12-01" } });
     assert.equal(edit._form.date, "2026-12-01");
+    // uma de 45 dias, que mostra 60 dias antes: os dois Outros marcados, com o número
+    const livre = new App();
+    livre._openKindForm({ ev: MAN({ description: "#manutencao\nA cada: 45 dias\nAvisar: 60 dias antes" }) });
+    assert.match(text(livre._renderKindForm()), /A cada · 45 dias .* 1 ano Outro A cada dias semanas meses anos .* 30 dias Outro dias antes/);
   });
 
   it("the calendar to move to: only where the event can leave from; one of a series stays", () => {
@@ -1268,7 +1374,7 @@ describe("Mais › Avisos", () => {
     const a = house();
     // 1.162.0: o aviso em Configurações › Opções (parte "aviso"); as pessoas em Mais › Família
     const v = a._renderAlertsPanel("aviso");
-    assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Quem cuida Ana Bia Testar no meu celular");
+    assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Outro Quem cuida Ana Bia Testar no meu celular");
     assert.equal(text(a._renderAlertsPanel()), "Pessoas e pets A Ana Pessoa do Home Assistant Sem perfil Mulher Homem Criança Sem calendário Calendário: Casa Calendário: Saúde D Davi Pessoa do Home Assistant, sem celular Sem perfil Mulher Homem Criança No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Rex Pet Sem perfil Cachorro Gato Outro pet No celular de quem cuida No celular de Ana No celular de Bia B Bia Pessoa do Home Assistant Sem perfil Mulher Homem Criança Sem calendário Calendário: Casa Calendário: Saúde T Tio Só no CronologIA Sem perfil Mulher Homem Criança No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher.");
     fire(v, "Avisar no celular", "change", { target: { checked: false } });
     click(v, "15 min depois");
@@ -1278,12 +1384,38 @@ describe("Mais › Avisos", () => {
     assert.doesNotMatch(text(house({ app: { alerts: { late: 0 } } })._renderAlertsPanel("aviso")), /Recebe os/);
   });
 
+  it("1.219.0: o Outro do Avisar de novo: em minutos ou horas; do Não, começa com 45 minutos", () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ["Date", "setTimeout"], now: NOW.getTime() });
+    const a = house();
+    const v = () => a._renderAlertsPanel("aviso");
+    const escreve = (value) => {
+      fire(v(), "Tempo até avisar de novo", "input", { target: { value } });
+      mock.timers.tick(700);
+    };
+    click(v(), "Outro");
+    assert.deepEqual([a.prefs.length, /Outro Depois de minutos horas Quem cuida/.test(text(v()))], [0, true], "abre com os 30 minutos, e nada muda");
+    escreve("90");
+    assert.equal(a.prefs.at(-1).alerts.late, 90);
+    click(v(), "horas");
+    assert.deepEqual([a.prefs.length, /De 1 a 12 horas\./.test(text(v()))], [1, true], "90 horas não vale: não grava");
+    escreve("2");
+    assert.equal(a.prefs.at(-1).alerts.late, 120);
+    assert.match(render(v()).html, /data-valor="2 horas"/);
+    click(v(), "30 min");
+    assert.deepEqual([a.prefs.at(-1).alerts.late, /minutos horas/.test(text(v()))], [30, false], "uma das prontas fecha o Outro");
+    const nao = house({ app: { alerts: { late: 0 } } });
+    click(nao._renderAlertsPanel("aviso"), "Outro");
+    assert.equal(nao.prefs.at(-1).alerts.late, 45);
+    assert.match(render(house({ app: { alerts: { late: 360 } } })._renderAlertsPanel("aviso")).html, /data-valor="6 horas"/);
+  });
+
   it("off: only the people; nobody with a phone says where to tie one", () => {
     const off = new App({ app: { alerts: { meds: false } }, home: { people: [] } });
     assert.equal(text(off._renderAlertsPanel("aviso")), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio.");
     assert.equal(text(off._renderAlertsPanel()), "Pessoas e pets As pessoas do Home Assistant aparecem aqui. Adicionar pessoa ou pet");
     const none = new App({ home: { people: [DAVI] }, me: "Davi", cals: [] });
-    assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Testar no meu celular Nenhum celular ligado a você no Home Assistant\.$/);
+    assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Outro Testar no meu celular Nenhum celular ligado a você no Home Assistant\.$/);
     const t = text(none._renderAlertsPanel());
     assert.match(t, /^Pessoas e pets D Davi Pessoa do Home Assistant, sem celular Sem perfil Mulher Homem Criança Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\.$/);
     assert.match(render(none._renderAlertsPanel("aviso")).html, /aviso-test" disabled [\s\S]*class="field-hint test-why"[\s\S]*Nenhum celular ligado a você no Home Assistant\./);
@@ -1337,7 +1469,7 @@ describe("Mais › Avisos", () => {
     assert.deepEqual([vazia._sheet, vazia._form], ["pessoa", { name: "", pet: false, perfil: "", cor: "turquesa", mode: "add" }]);
     a._openPessoa();
     const view = () => a._renderPessoaSheet();
-    assert.equal(text(view()), "Nova pessoa ou pet Nome Tipo Pessoa Pet Perfil Mulher Homem Criança Cor Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Nova pessoa ou pet Nome Tipo Pessoa Pet Perfil Mulher Homem Criança Cor Vermelho Coral Laranja Ouro Verde Menta Turquesa Azul Índigo Lilás Rosa Grafite Adicionar e abrir outro Adicionar");
     assert.match(render(view()).html, /class="ev-title-input grow"[^>]*data-obrigatorio="name" aria-required="true" aria-invalid="false"[^>]*placeholder="Ex\.: Ana"/);
     assert.match(render(view()).html, /<button class="on" aria-pressed="true"[^>]*>.*Pessoa/);
     click(view(), "Adicionar");
