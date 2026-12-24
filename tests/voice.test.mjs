@@ -199,6 +199,7 @@ describe("Voice.text", () => {
       req.on("data", (c) => chunks.push(c));
       req.on("end", () => {
         last = { method: req.method, url: req.url, rawHeaders: req.rawHeaders, bytes: Buffer.concat(chunks).length };
+        if (!reply.status) return res.destroy(); // Home Assistant drops the call
         res.writeHead(reply.status, { "content-type": "application/json" }).end(reply.body);
       });
     });
@@ -255,10 +256,18 @@ describe("Voice.text", () => {
       err = e;
     }
     assert.equal(err.code, "failed");
-    assert.match(err.message, /não aceitou o áudio \(Unsupported\)/);
+    assert.equal(err.message, "A fala para texto não aceitou o áudio. Tente de novo.");
     assert.equal(v.optCache, null, "a failure forgets the engine (it may have changed)");
     reply = { status: 500, body: "" };
-    assert.match((await voice().text(pcm(1)).catch((e) => e)).message, /falhou \(500\)/);
+    assert.equal((await voice().text(pcm(1)).catch((e) => e)).message, "A fala para texto do Home Assistant falhou. Tente de novo.");
+  });
+  it("no answer from Home Assistant: what to do on the screen, the technical text only in the log", async () => {
+    reply = { status: 0 };
+    const v = voice();
+    const e = await v.text(pcm(1)).catch((x) => x);
+    assert.equal(e.code, "failed");
+    assert.equal(e.message, "O Home Assistant não respondeu. Espere um pouco e tente de novo.");
+    assert.equal(v.optCache, null, "the engine is asked again next time");
   });
   it("no engine: no_stt with the reason", async () => {
     const v = voice(fakeHA({ states: [], pipes: { pipelines: [] } }));

@@ -36,6 +36,19 @@ export const buscaStyles = `
   .busca-nada > p { margin: 0 0 12px; }
   .busca-nada > .btn { width: 100%; }
   @media (min-width: 700px) { .busca-nada > .btn { width: 280px; } }
+  /* O Selecionar (o PADROES.md, «Selecionar»): a marca é o círculo de 26 px na ponta esquerda da linha; a barra dos botões
+     tem fundo e encosta na barra de baixo, e a lista não aparece através deles. */
+  .sel-mark { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--rv-line-strong); color: transparent; }
+  .sel-mark .i { width: 15px; height: 15px; stroke-width: 3; }
+  .sel-mark.on { background: var(--rv-accent); border-color: var(--rv-accent); color: var(--rv-on-accent); }
+  .sel-bar { position: sticky; z-index: 5; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 12px -6px 0; padding: 10px 6px; background: var(--rv-bg); border-top: 1px solid var(--rv-line); }
+  .sel-bar.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sel-bar.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sel-bar .btn { width: 100%; min-width: 0; padding: 0 8px; }
+  .sel-bar .btn.outline { background: var(--rv-surface); }
+  .nao-veio > p { color: var(--rv-muted); margin: 0 0 12px; }
+  .nao-veio > .btn { width: 100%; }
+  @media (min-width: 700px) { .nao-veio > .btn { width: 280px; } }
   .busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; }
   .busca-linha > .busca-rapida { flex: 1; min-width: 0; margin: 0; }
   .busca-linha > .dobrar-tudo { flex: none; }
@@ -70,6 +83,13 @@ export const realcarBusca = (raiz, termo, nome) =>
 
 /** A busca que não achou nada: a mesma frase em todos os apps (o PADROES.md, «Vazio, espera e erro com as mesmas frases»). */
 export const BUSCA_NADA = "Nada com esse nome. Tente outra palavra.";
+
+/** O que não carregou: sem rede (o pedido que nem saiu, a conexão que caiu), a frase do Home Assistant; senão, quem não
+ *  respondeu foi o app. O texto do navegador («Failed to fetch») nunca vai para a tela. */
+export const naoVeio = (e, app) => (e instanceof TypeError || (e && e.code === "disconnected") ? "Sem conexão com o Home Assistant." : `O ${app} não respondeu.`);
+/** O cartão do que não carregou: a frase e o Tentar de novo (quando a conexão volta, a tela carrega sozinha). */
+export const deNovo = (texto, fn) =>
+  html`<div class="panel nao-veio" role="status"><p>${texto}</p><button type="button" class="btn outline" @click=${fn}>${icon("rotate-ccw")}Tentar de novo</button></div>`;
 
 // espera a tela parar de mudar antes de marcar: cada render com a busca refaz uma vez, não a cada tecla
 export const REALCE_MS = 150;

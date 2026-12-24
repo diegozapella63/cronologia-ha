@@ -3116,48 +3116,26 @@ export const calStyles = css`
     min-width: 0;
     font-size: 16px;
   }
-  .cat-row .cat-mark {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
-    border: 2px solid var(--rv-line-strong);
-    color: transparent;
+  /* Selecionar (a marca e a barra: busca.js): a linha marcada tem o fundo suave, de cantos redondos, 10 px além do texto */
+  .cat-linha > .cat-row.selr {
+    align-self: stretch; /* em duas colunas, da altura da vizinha */
+    margin: 0 -10px;
+    padding-inline: 10px;
+    border-radius: 14px;
   }
-  .cat-row .cat-mark svg {
-    width: 15px;
-    height: 15px;
-    stroke-width: 3;
+  .cat-row.selr.on {
+    background: var(--rv-accent-soft);
   }
-  .cat-row.sel-on .cat-mark {
-    background: var(--rv-accent);
-    border-color: var(--rv-accent);
-    color: var(--rv-on-accent);
+  .cat-linha:has(> .selr.on) {
+    border-top-color: transparent;
   }
-  .cat-row.sel-on {
-    background: color-mix(in srgb, var(--rv-accent) 10%, transparent);
+  @media (max-width: 999px) {
+    .cat-linha:has(> .selr.on) + .cat-linha {
+      border-top-color: transparent;
+    }
   }
   .cat-row.fora {
     opacity: 0.45;
-  }
-  .sel-bar {
-    position: sticky;
-    bottom: calc(var(--rv-nav-h) + 12px + env(safe-area-inset-bottom, 0px));
-    z-index: 5;
-    display: flex;
-    gap: 10px;
-    padding-top: 12px;
-  }
-  .sel-bar .btn {
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-  }
-  .sel-bar .btn.outline {
-    background: var(--rv-surface);
-  }
-  .sel-bar .btn.danger {
-    flex: 1;
   }
   .cat-note {
     display: flex;

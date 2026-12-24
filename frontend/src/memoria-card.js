@@ -391,8 +391,9 @@ export const MemoriaMixin = (Base) =>
             ${blocos.length >= 6
               ? html`<div class="memo-pick-search"><input class="memo-pick-inp" type="search" placeholder="Procurar" aria-label="Procurar bloco" .value=${this._memoPickerQ || ""} @input=${(e) => { this._memoPickerQ = e.target.value; this._memoArmarVolta(); this.requestUpdate(); }}></div>`
               : nothing}
+            <div class="memo-pick-lista" role="presentation" data-resultados>
             ${custom && list.length
-              ? html`<button type="button" class="memo-pick-it memo-pick-back" @click=${() => this._memoEscolherBloco(null)}>${icon("clock")}<span class="memo-pick-txt"><b>Voltar para o horário</b><small>${list[0].bloco} · ${list[0].amanha ? "amanhã " : ""}${list[0].inicio}</small></span></button>`
+              ? html`<button type="button" class="memo-pick-it memo-pick-back" data-resultado @click=${() => this._memoEscolherBloco(null)}>${icon("clock")}<span class="memo-pick-txt"><b>Voltar para o horário</b><small>${list[0].bloco} · ${list[0].amanha ? "amanhã " : ""}${list[0].inicio}</small></span></button>`
               : nothing}
             ${filtrados.length
               ? filtrados.map((b) => {
@@ -405,6 +406,7 @@ export const MemoriaMixin = (Base) =>
                   </button>`;
                 })
               : html`<p class="memo-pick-empty">${BUSCA_NADA}</p>`}
+            </div>
           </div>`
         : nothing;
       // like the sheet of the Agora of the MemorIA: the cover in the color of the block, the spiral, its paper and letters
@@ -692,6 +694,9 @@ export const memoriaStyles = css`
     gap: 6px;
     padding: 8px 14px 14px 50px;
     font-family: var(--rv-body);
+  }
+  .memo-pick-lista {
+    display: contents;
   }
   .memo-pick-search {
     margin-bottom: 4px;

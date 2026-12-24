@@ -547,7 +547,7 @@ describe("1.160.0: a lista do dia do Mês em duas colunas", () => {
     const real = app._renderDayRows.bind(app);
     let pedido = null;
     app._renderDayRows = (l, d, op) => ((pedido = op), "LINHAS");
-    assert.match(render(app._renderMonth()).html, /<div class="panel agenda day-panel">[\s\S]*<div class="mes-linhas">LINHAS<\/div>/);
+    assert.match(render(app._renderMonth()).html, /<div class="panel agenda day-panel">[\s\S]*<div class="mes-linhas" data-resultados>LINHAS<\/div>/);
     assert.deepEqual(pedido, { grupos: true });
     app._renderDayRows = real;
     app._events = () => [];

@@ -41,11 +41,11 @@ async def main():
         await a.locator(".sel-start").click(); await A.wait_for_timeout(300)
         check(await a.locator(".sel-head").count() == 1 and "Toque nos cadastros" in await a.locator(".sel-head").inner_text(), "selecionando: nada marcado ainda")
         check(await A.evaluate("() => !!(history.state && history.state.rvSel)"), "a seleção é uma entrada do histórico")
-        check(await a.locator(".cat-row .cat-mark").count() == await a.locator(".cat-row").count(), "a marca em cada linha")
+        check(await a.locator(".cat-row .sel-mark").count() == await a.locator(".cat-row").count(), "a marca em cada linha")
         # 1.157.0 (o dono: "o check de seleção de cada linha fique em um lugar só na esquerda"): a marca é o primeiro da linha
         check(await A.evaluate("""() => [...document.querySelector('cronologia-app').shadowRoot.querySelectorAll('.cat-row')]
-            .every((r) => r.firstElementChild && r.firstElementChild.classList.contains('cat-mark')
-              && r.querySelector('.cat-mark').getBoundingClientRect().left < r.querySelector('.tile').getBoundingClientRect().left)"""),
+            .every((r) => r.firstElementChild && r.firstElementChild.classList.contains('sel-mark')
+              && r.querySelector('.sel-mark').getBoundingClientRect().left < r.querySelector('.tile').getBoundingClientRect().left)"""),
             "a marca na ponta esquerda, antes do ícone")
         check(await a.locator(".add-line", has_text="Nova rotina").count() == 0, "sem os Novo… enquanto seleciona")
         await rot.filter(has_text="Regar as plantas").click(); await A.wait_for_timeout(200)

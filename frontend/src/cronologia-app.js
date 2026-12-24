@@ -12,7 +12,7 @@ import { datePickField } from "./datepick.js";
 import { calendarStyles } from "./calendar.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BuscaMixin, buscaStyles } from "./busca.js";
+import { BuscaMixin, buscaStyles, naoVeio } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
 import { ensureFonts } from "./fonts.js";
@@ -1001,9 +1001,16 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
   _onHa(up) {
     this._haFora = !up;
     if (!up || !this._ready) return;
+    this._voltou();
     this._refreshAi();
     this._loadVoice(true);
     this._store.reloadAll();
+  }
+
+  /** 1.220.0: a conexão voltou: os Gráficos e o Relatório que não tinham carregado, sozinhos. */
+  _voltou() {
+    if (this._grafErr) this._loadGrafRel("graf", true);
+    if (this._relErr) this._loadGrafRel("rel", true);
   }
 
   /** Com quem a tela está sem conexão ("": com ninguém). */
@@ -1028,7 +1035,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       this._ready = true;
       this._bootError = null;
       this._syncStore();
-      if (again) this._store.reloadAll();
+      if (again) {
+        this._store.reloadAll();
+        this._voltou();
+      }
     } catch (err) {
       if (!this._ready) this._bootError = err.message || String(err);
       if (!again) setTimeout(() => this._boot(false), 3000);
@@ -3251,7 +3261,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     return html`${this._sheetHead("Qualquer hora")}
       <p class="sheet-note top">${cap(dayLabel(d, now))} · ${done} de ${plural(list.length, "feita", "feitas")}</p>
       ${todas.length ? this._buscaCampo("qhora", "Procurar no Qualquer hora", !rows.length) : nothing}
-      <div class="any-list">
+      <div class="any-list" data-resultados>
         ${this._partPickFor(rows, d)}
         ${rows.length ? rows.map((e) => this._renderAnyRow(e, d)) : todas.length ? nothing : html`<p class="empty-line">Nada sem horário neste dia.</p>`}
       </div>`;
@@ -3305,13 +3315,13 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     const pie = pf != null ? `--f:${Math.round(pf * 100)}%` : "";
     const cal = this._cal(e.cal);
     const sub = [k && k.who, !done && part ? `falta ${Math.round((1 - part.done) * 100)}%` : "", e.todo ? e.todo.listName : cal ? this._calLabel(cal) : e.gerencia ? "GerencIA" : ""].filter(Boolean).join(" · ");
-    return html`<div class="chore ${done ? "done" : ""} ${skipped ? "skipped" : ""}" style=${colorVars(this._colorOfEvent(e), this._dark)}>
+    return html`<div class="chore ${done ? "done" : ""} ${skipped ? "skipped" : ""}" data-resultado style=${colorVars(this._colorOfEvent(e), this._dark)}>
       ${mark || (done && unmark)
         ? html`<button class="chk ${full ? "on" : ""} ${pie ? "part" : ""}" style=${pie} aria-label="${done ? "Desmarcar" : "Marcar"} ${e.summary}" @click=${() => (done ? unmark && unmark() : mark(null))}>${full ? icon(skipped ? "skip-forward" : "check") : nothing}</button>`
         : done || pie
           ? html`<span class="chk ${full ? "on" : ""} ${pie ? "part" : ""}" style=${pie} aria-label=${skipped ? "Pulada" : pie ? "Feita em parte" : "Feito"}>${full ? icon(skipped ? "skip-forward" : "check") : nothing}</span>`
           : html`<span class="chk ro" aria-hidden="true">${icon({ manutencao: "wrench", conta: "receipt", remedio: "pill", rotina: "spray-can", tarefa: "list-checks" }[kind] || "calendar")}</span>`}
-      <button class="chore-tx" @click=${() => this._openEvent(e)}><b>${e.summary}</b><small>${quick && pts ? html`<span class="pts-inline">+${pts}</span> · ` : nothing}${sub || { rotina: "Rotina", manutencao: "Manutenção", remedio: "Remédio", conta: "Conta", tarefa: "Tarefa" }[kind]}</small></button>
+      <button class="chore-tx" data-abre @click=${() => this._openEvent(e)}><b>${e.summary}</b><small>${quick && pts ? html`<span class="pts-inline">+${pts}</span> · ` : nothing}${sub || { rotina: "Rotina", manutencao: "Manutenção", remedio: "Remédio", conta: "Conta", tarefa: "Tarefa" }[kind]}</small></button>
       ${quick ? this._renderQuickWho(e.summary, pts, (p) => mark(p)) : pts ? html`<span class="pts ${done ? "got" : ""}">+${pts}</span>` : nothing}
     </div>`;
   }
@@ -3344,9 +3354,10 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     return l.length ? html`<div class="fer-linha">${icon("party-popper")}<span>Feriado · ${l.map(([d, f]) => `${WEEKDAYS_SHORT[d.getDay()].slice(0, 3)} ${d.getDate()} ${f}`).join(" · ")}</span></div>` : nothing;
   }
 
+  /** O título de um dia da Lista: o toque abre o dia. Fora do Tab, como todo título que leva a outra tela (o PADROES.md). */
   _dayHead(d, count, open) {
     const now = new Date(this._now);
-    return html`<button class="day-head ${sameDay(d, now) ? "today" : ""}" @click=${open}>
+    return html`<button tabindex="-1" class="day-head ${sameDay(d, now) ? "today" : ""}" @click=${open}>
       <span class="dh-cal" aria-hidden="true"><small>${WEEKDAYS_SHORT[d.getDay()].slice(0, 3)}</small><b>${d.getDate()}</b></span>
       <span class="dh-label">${dayLabel(d, now)}${feriado(d) ? html`<small class="dh-fer">${icon("party-popper")}${feriado(d)}</small>` : nothing}</span>
       <span class="dh-count">${count}</span>
@@ -3418,13 +3429,14 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     // it repeats: by the calendar (rrule), or a routine that comes back N days after done / maintenance every N
     // (one event that moves forward when done: no rrule, but it repeats all the same)
     const rep = e.rrule ? rruleLabel(e.rrule) : k && k.kind === "rotina" && k.after ? `Volta ${everyLabel(k.after)} depois de feita` : k && k.kind === "manutencao" && k.every ? `A cada ${everyLabel(k.every)}` : "";
-    const row = html`<button class="ev-row ${past ? "past" : ""} ${live ? "live" : ""} ${done ? "done" : ""}" style=${colorVars(this._colorOfEvent(e), this._dark)} @click=${() => this._openEvent(e)}>
+    const iniciais = !!(mk && mk.quick);
+    const row = html`<button ?data-resultado=${!iniciais} class="ev-row ${past ? "past" : ""} ${live ? "live" : ""} ${done ? "done" : ""}" style=${colorVars(this._colorOfEvent(e), this._dark)} @click=${() => this._openEvent(e)}>
       <span class="ev-time">${time}${this._evMark(e, done, part, missed)}</span>
       <span class="ev-bar"></span>
       <span class="ev-main"><span class="ev-title">${e.todo ? html`<span class="kind-ic">${icon("list-checks")}</span>` : this._kindIcon(e)}${e.summary}</span>${sub || pts || calName || left ? html`<span class="ev-sub">${[pts ? html`<span class="pts-inline">+${pts}</span>` : "", left, sub, calName ? html`<span class="ev-cal">${calName}</span>` : ""].filter((x) => x !== "").map((x, i) => (i ? html` · ${x}` : x))}</span>` : nothing}</span>
-      ${rep && !(mk && mk.quick) ? html`<span class="ev-rep" title=${rep}>${icon("repeat")}</span>` : nothing}
+      ${rep && !iniciais ? html`<span class="ev-rep" title=${rep}>${icon("repeat")}</span>` : nothing}
     </button>`;
-    return mk && mk.quick ? html`<div class="ev-line">${row}${this._renderQuickWho(e.summary, mk.pts, (p) => mk.mark(p))}</div>` : row;
+    return iniciais ? html`<div class="ev-line" data-resultado>${row}${this._renderQuickWho(e.summary, mk.pts, (p) => mk.mark(p))}</div>` : row;
   }
 
   /**
@@ -3984,7 +3996,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
           <button class="text-btn" @click=${() => this._openForm({ date: cur })}>${icon("plus")}Evento</button>
         </div>
         ${this._feriadoLinha(cur)}
-        ${dayEvents.length ? html`<div class="mes-linhas">${this._renderDayRows(dayEvents, cur, { grupos: true })}</div>` : dayAll.length ? nothing : html`<p class="empty-line">${this._store.loading(gridStart, gridEnd) ? "Carregando…" : "Nada marcado."}</p>`}
+        ${dayEvents.length ? html`<div class="mes-linhas" data-resultados>${this._renderDayRows(dayEvents, cur, { grupos: true })}</div>` : dayAll.length ? nothing : html`<p class="empty-line">${this._store.loading(gridStart, gridEnd) ? "Carregando…" : "Nada marcado."}</p>`}
       </div>
     `;
   }
@@ -4117,7 +4129,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       </label>
       ${needle ? html`<p class="page-sub" style="margin-top:0">${loading ? "Buscando…" : plural(events.length, "evento encontrado", "eventos encontrados")} · ${BUSCA_LISTA}</p>` : nothing}
       ${byDay.length
-        ? html`<div class="panel agenda lista">
+        ? html`<div class="panel agenda lista" data-resultados>
             ${byDay.map(({ d, list }) => html`<div class="ag-dia">${this._dayHead(d, list.length, () => this._openDay(d, "dia"))}${this._renderDayRows(list, d)}</div>`)}
           </div>`
         : needle
@@ -4146,9 +4158,9 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     const errors = this._store ? this._store.errors() : new Map();
     const writable = this._writable();
     const def = this._defaultCal();
-    const row = (c) => html`<div class="row cal-row ${c.hidden ? "off" : ""}" style=${colorVars(c.color, this._dark)}>
+    const row = (c) => html`<div class="row cal-row ${c.hidden ? "off" : ""}" data-resultado style=${colorVars(c.color, this._dark)}>
       <button class="tile" @click=${() => this._openCalSheet(c)} aria-label="Personalizar ${c.name}">${icon(c.icon)}</button>
-      <button class="grow" style="text-align:left" @click=${() => this._openCalSheet(c)}>
+      <button class="grow" data-abre style="text-align:left" @click=${() => this._openCalSheet(c)}>
         <div class="label">${c.name}</div>
         <div class="hint">${[this._donosCal().get(c.id) ? `de ${this._donosCal().get(c.id)}` : "", c.device, errors.get(c.id) ? "não carregou" : c.unavailable ? "indisponível" : c.canCreate ? (c.canUpdate ? "cria e edita" : "cria eventos") : "só leitura"].filter(Boolean).join(" · ")}</div>
       </button>
@@ -4157,7 +4169,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     return html`
       ${todos.length ? this._buscaCampo("cals", "Procurar nos calendários", !cals.length, lado) : nothing}
       ${groups.map(
-        (g) => html`<div class="panel">
+        (g) => html`<div class="panel" data-resultados>
           ${this._secHead("calendar-days", g.label)}
           ${repeat(g.list, (c) => c.id, row)}
           ${g.off.length ? html`<div class="cal-ocultos">${offFold(this, `cals:${g.label}`, "Ocultos", g.off.length, () => repeat(g.off, (c) => c.id, row))}</div>` : nothing}
@@ -4269,7 +4281,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     const busyProp = isGraf ? "_grafBusy" : "_relBusy";
     const dataProp = isGraf ? "_grafData" : "_relData";
     const errProp = isGraf ? "_grafErr" : "_relErr";
-    if (!force && this[keyProp] === qs && (this[dataProp] || this[busyProp])) return;
+    if (!force && this[keyProp] === qs && (this[busyProp] || (this[dataProp] && !this[errProp]))) return;
     this[keyProp] = qs;
     this[busyProp] = true;
     this[errProp] = "";
@@ -4280,7 +4292,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       this[dataProp] = res;
     } catch (e) {
       if (this[keyProp] !== qs) return;
-      this[errProp] = `Não consegui carregar: ${e.message}`;
+      this[errProp] = naoVeio(e, "CronologIA"); // 1.220.0: com o Tentar de novo (antes, «Failed to fetch», e mais nada)
     } finally {
       if (this[keyProp] === qs) {
         this[busyProp] = false;

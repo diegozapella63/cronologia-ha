@@ -765,9 +765,9 @@ export const ModelsMixin = (Base) =>
 
     /** One routine of today: the circle, the name and how it is, the initials (or the points, or who got them). */
     _choreRow(r, now) {
-      return html`<div class="chore ${r.done ? "done" : ""} ${r.done && r.done.skipped ? "skipped" : ""}">
+      return html`<div class="chore ${r.done ? "done" : ""} ${r.done && r.done.skipped ? "skipped" : ""}" data-resultado>
         ${this._renderChk(r)}
-        <button class="chore-tx" @click=${() => this._openIndexItem(r)}><b>${r.summary}</b><small class=${routineLate(r, now) ? "late" : ""}>${!r.done && this._pickWho() && r.points > 0 ? html`<span class="pts-inline">+${partLeft(r)}</span> · ` : nothing}${routineSub(r, now)}</small></button>
+        <button class="chore-tx" data-abre @click=${() => this._openIndexItem(r)}><b>${r.summary}</b><small class=${routineLate(r, now) ? "late" : ""}>${!r.done && this._pickWho() && r.points > 0 ? html`<span class="pts-inline">+${partLeft(r)}</span> · ` : nothing}${routineSub(r, now)}</small></button>
         ${!r.done && this._pickWho()
           ? this._renderQuickWho(r.summary, partLeft(r), (p) => this._markDone(r, "rotina", p))
           : r.points > 0 && this._scoreOn()
@@ -865,14 +865,14 @@ export const ModelsMixin = (Base) =>
         const lapis = !sel && c.uid && this._canEdit(c.cal)
           ? html`<button type="button" class="icon-btn cat-edit" aria-label="Editar ${c.summary}" title="Editar" @click=${() => this._openForm({ ev: this._eventOfItem(c) })}>${icon("pencil")}</button>`
           : nothing;
-        return html`<div class="cat-linha"><button class="row cat-row ${on ? "sel-on" : ""} ${fora ? "fora" : ""}" style=${colorVars(this._colorOfEvent(c), this._dark)} ?disabled=${fora} aria-pressed=${sel ? (on ? "true" : "false") : nothing}
+        return html`<div class="cat-linha" data-resultado><button class="row cat-row ${sel ? "selr" : ""} ${on ? "on" : ""} ${fora ? "fora" : ""}" style=${colorVars(this._colorOfEvent(c), this._dark)} ?disabled=${fora} aria-pressed=${sel ? (on ? "true" : "false") : nothing}
           @click=${() => (sel ? this._cselToggle(c.kind, sid) : this._openIndexItem(c))}
           @contextmenu=${(e) => {
             if (sel) return;
             e.preventDefault();
             this._cselStart(c.kind, sid);
           }}>
-        ${sel ? html`<span class="cat-mark" aria-hidden="true">${icon("check")}</span>` : nothing}
+        ${sel ? html`<span class="sel-mark ${on ? "on" : ""}" aria-hidden="true">${icon("check")}</span>` : nothing}
         <span class="tile" aria-hidden="true">${icon(KIND_UI[c.kind].icon)}</span>
         <span class="grow"><div class="label">${c.summary}</div><div class="hint">${hint}${w ? html`${hint ? " · " : ""}<span class=${w.late ? "late" : ""}>${w.text}</span>` : nothing}</div>${tags}</span>
       </button>${lapis}</div>`;
@@ -989,17 +989,17 @@ export const ModelsMixin = (Base) =>
         ${total && found.length ? agrupar : nothing}
         ${head}
         ${como !== "tipo"
-          ? html`${grupos().map((g) => html`<div class="panel cat-sec cat-grp" data-card="agrupar-${como}-${g.k || "sem"}">
+          ? html`${grupos().map((g) => html`<div class="panel cat-sec cat-grp" data-resultados data-card="agrupar-${como}-${g.k || "sem"}">
                 ${this._panelHead(g.ic, "accent", g.nome, String(g.rows.length), { cor: g.cor })}
                 ${g.rows}
               </div>`)}
-              ${offAll.length ? html`<div class="panel cat-sec cat-grp">${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}
+              ${offAll.length ? html`<div class="panel cat-sec cat-grp" data-resultados>${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}
 `
           : nothing}
         ${como !== "tipo" ? nothing : secs.map(({ sec, list, off, rows }) => {
           const n = rows.length + off.length;
           if (needle && !n) return nothing;
-          return html`<div class="panel cat-sec" id="cat-${sec.kind}">
+          return html`<div class="panel cat-sec" id="cat-${sec.kind}" data-resultados>
             ${this._panelHead(sec.ic, sec.tone, sec.title, n ? String(n) : "")}
             ${rows.length ? rows : off.length ? nothing : html`<p class="empty-line">${sec.none}</p>`}
             ${offFold(this, `cat-${sec.kind}`, "Pausadas", off.length, () => body(sec, off))}
@@ -1009,7 +1009,7 @@ export const ModelsMixin = (Base) =>
         })}
         ${sel ? nothing : this._renderEsquecidas(needle ? new Set(found) : null)}
         ${sel
-          ? html`<div class="sel-bar ${kindSel && kindSel !== "conta" ? "two" : ""}">
+          ? html`<div class="sel-bar ${kindSel && kindSel !== "conta" ? "dois" : ""}">
               <button class="btn outline danger sel-apagar" ?disabled=${!n} @click=${() => this._cselDelete()}>${icon("trash")}Apagar</button>
               ${kindSel && kindSel !== "conta"
                 ? html`<button class="btn primary sel-alterar" ?disabled=${!n} @click=${() => this._cselAlter()}>${icon("pencil")}${n ? `Alterar ${n}` : "Alterar"}</button>`
@@ -1043,7 +1043,7 @@ export const ModelsMixin = (Base) =>
         const pode = !!c.uid && this._canEdit(c.cal);
         // Fazer hoje: a que não é de hoje; na que a agenda repete, só esta vez (sem outra vez da série hoje); nas férias, não
         const fazer = pode && !away && c.next !== hoje && (!c.rrule || (!!c.rid && !this._serieNoDia(ev, startOfDay(now))));
-        return html`<div class="esq-linha">
+        return html`<div class="esq-linha" data-resultado>
           <button class="row esq-row" style=${colorVars(this._colorOfEvent(c), this._dark)} @click=${() => this._openIndexItem(c)}>
             <span class="tile" aria-hidden="true">${icon("spray-can")}</span>
             <span class="grow"><div class="label">${x.nome}</div><div class="hint">${hint}</div></span>
@@ -1064,13 +1064,13 @@ export const ModelsMixin = (Base) =>
       const roda = (x) => html`<span class="esq-anel" role="img" aria-label="Feita ${x.feitas} de ${x.esperadas} vezes em ${JANELA} dias">${anelDe(x.feitas, x.esperadas, true)}</span>`;
       return html`<div class="esq-grade">
         ${pul.length
-          ? html`<div class="panel cat-sec esq-card" id="cat-puladas">
+          ? html`<div class="panel cat-sec esq-card" id="cat-puladas" data-resultados>
               ${this._panelHead("skip-forward", "late", "Mais puladas", String(pul.length))}
               ${pul.map((p) => linha(p, `${puladaTexto(p[0])} · ${feitaTexto(p[0])}`))}
             </div>`
           : nothing}
         ${esq.length
-          ? html`<div class="panel cat-sec esq-card" id="cat-esquecidas">
+          ? html`<div class="panel cat-sec esq-card" id="cat-esquecidas" data-resultados>
               ${this._panelHead("hourglass", "late", "Esquecidas", String(esq.length))}
               ${esq.map((p) => linha(p, html`${p[0].freq} · <span class="late">${feitaTexto(p[0])}</span>`, roda(p[0])))}
             </div>`

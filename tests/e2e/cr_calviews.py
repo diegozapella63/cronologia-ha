@@ -127,7 +127,8 @@ async def main():
         # Lista: the next 30 days by day; a day's head opens it in Dia; the arrows walk 30 days
         await mode("Lista").click(); await A.wait_for_timeout(900)
         heads = await a.locator(".panel.agenda .day-head").count()
-        labels = [l.strip() for l in await a.locator(".panel.agenda .day-head .dh-label").all_inner_texts()]
+        # só o nome do dia: o feriado vem num <small> ao lado («Amanhã» e «Natal»)
+        labels = await a.locator(".panel.agenda .day-head .dh-label").evaluate_all("(els) => els.map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim())")
         check(heads >= 20 and labels[0] == "Hoje" and labels[1] == "Amanhã", f"Lista: day by day from today ({heads} days)")
         check(await a.locator(".panel.agenda .ev-row", has_text="Aniversário da Ana").count() >= 1 and await a.locator(".panel.agenda .ev-row", has_text="Viagem para Lisboa").count() == 0, "the next 30 days only")
         await a.locator(".panel.agenda .day-head", has_text="Amanhã").click(); await A.wait_for_timeout(600)

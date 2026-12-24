@@ -247,9 +247,14 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   });
 
   // erro e carregando
-  assert.match(render(renderCronologiaGraficos(makeHost({ _grafErr: "Falha" }), ic)).html, /Falha/);
+  // 1.220.0: o que não carregou diz o porquê, com o Tentar de novo embaixo, que pede a mesma tela
+  for (const [desenha, erro, qual] of [[renderCronologiaGraficos, "_grafErr", "graf"], [renderCronologiaRelatorio, "_relErr", "rel"]]) {
+    const v = desenha(makeHost({ [erro]: "Sem conexão com o Home Assistant." }), ic);
+    assert.match(render(v).html, /<div class="panel nao-veio" role="status"><p>Sem conexão com o Home Assistant\.<\/p>/);
+    click(v, "Tentar de novo");
+    assert.deepEqual(calls.pop(), [qual, true]);
+  }
   assert.match(render(renderCronologiaGraficos(makeHost({ _grafBusy: true }), ic)).html, /Carregando/);
-  assert.match(render(renderCronologiaRelatorio(makeHost({ _relErr: "Erro rel" }), ic)).html, /Erro rel/);
   assert.match(render(renderCronologiaRelatorio(makeHost({ _relBusy: true }), ic)).html, /Montando/);
 
   // dados vazios

@@ -1245,7 +1245,7 @@ export const PainelMixin = (Base) =>
                 ${repeat(g.lista, (x) => `${x.kind}|${x.ref.key || `${x.ref.cal}|${x.ref.uid}`}`, line)}
                 ${g.total > g.lista.length ? html`<p class="pn-ach-mais">e mais ${g.total - g.lista.length}: escreva mais do nome.</p>` : nothing}`,
             );
-      return html`<div class="pn-achados" id="pn-achados" role="listbox" aria-label="Achados" @pointerdown=${keep}>${corpo}</div>`;
+      return html`<div class="pn-achados" id="pn-achados" role="listbox" aria-label="Achados" data-resultados @pointerdown=${keep}>${corpo}</div>`;
     }
 
     _pnTasksBody(p, now, parts, open, routine, grp, rows) {

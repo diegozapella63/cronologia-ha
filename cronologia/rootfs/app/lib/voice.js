@@ -151,21 +151,28 @@ export class Voice {
     if (pcm.length > MAX_VOICE_BYTES) throw coded("invalid_format", "Fale até 2 minutos de cada vez.");
     const e = await this.engine();
     if (!e) throw coded("no_stt", (await this.status()).reason);
-    const res = await postRaw(
-      `${this.rest}/stt/${encodeURIComponent(e.engine)}`,
-      {
-        Authorization: `Bearer ${this.token}`,
-        "Content-Type": "application/octet-stream",
-        "X-Speech-Content": `format=wav; codec=pcm; sample_rate=${VOICE_RATE}; bit_rate=16; channel=1; language=${e.language}`,
-      },
-      pcm,
-      90000,
-    );
+    // the technical part goes to the log; the screen says what to do (as in the CorrerIA and the OdisseIA)
+    let res;
+    try {
+      res = await postRaw(
+        `${this.rest}/stt/${encodeURIComponent(e.engine)}`,
+        {
+          Authorization: `Bearer ${this.token}`,
+          "Content-Type": "application/octet-stream",
+          "X-Speech-Content": `format=wav; codec=pcm; sample_rate=${VOICE_RATE}; bit_rate=16; channel=1; language=${e.language}`,
+        },
+        pcm,
+        90000,
+      );
+    } catch (err) {
+      this.forget();
+      this.log.warn(`Fala para texto (${e.engine}): ${err.message}`);
+      throw coded("failed", "O Home Assistant não respondeu. Espere um pouco e tente de novo.");
+    }
     if (res.status < 200 || res.status >= 300) {
       this.forget();
-      const detail = res.text.slice(0, 200);
-      this.log.warn(`Fala para texto (${e.engine}): ${res.status} ${detail}`);
-      throw coded("failed", res.status === 415 || res.status === 400 ? `A fala para texto não aceitou o áudio (${detail || res.status}).` : `A fala para texto do Home Assistant falhou (${res.status}${detail ? `: ${detail}` : ""}).`);
+      this.log.warn(`Fala para texto (${e.engine}): ${res.status} ${res.text.slice(0, 200)}`);
+      throw coded("failed", res.status === 415 || res.status === 400 ? "A fala para texto não aceitou o áudio. Tente de novo." : "A fala para texto do Home Assistant falhou. Tente de novo.");
     }
     let j = {};
     try {

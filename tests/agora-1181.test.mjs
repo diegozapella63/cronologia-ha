@@ -19,6 +19,6 @@ describe("1.181.0: os Avisos do GerencIA e as Tarefas em duas colunas", () => {
     assert.ok(bloco > 0);
   });
   it("as tarefas sem prazo com a classe sem (começam de novo na esquerda depois do título delas)", () => {
-    assert.match(ler("frontend/src/tasks.js"), /<div class="chore todo \$\{t\.done \? "done" : ""\} \$\{t\.overdue \? "late" : ""\} \$\{t\.undated \? "sem" : ""\}">/);
+    assert.match(ler("frontend/src/tasks.js"), /<div class="chore todo \$\{t\.done \? "done" : ""\} \$\{t\.overdue \? "late" : ""\} \$\{t\.undated \? "sem" : ""\}" data-resultado>/);
   });
 });

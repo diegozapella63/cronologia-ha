@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.220.0
+
+- **Procurar pelo teclado**: no computador, a seta para baixo vai do **Procurar** ao primeiro da lista e passa por todos, de um cartão para o outro. As setas para o lado andam entre o nome e os botões da linha, e o **Enter** abre. O **Tab** pula a lista e vai para o que vem depois.
+- **Gráficos** e **Relatório** sem conexão: a tela diz o que houve e tem o **Tentar de novo**. Quando a conexão volta, os números aparecem sozinhos.
+- **Selecionar**: a marca é um círculo, como nos outros apps. A linha marcada ganha um fundo na cor do app, e a barra das ações fica encostada na de baixo.
+- **Agrupar por** e **Tema**: os botões têm o ícone também no celular estreito.
+- **Falar**: quando o Home Assistant não responde ou recusa o áudio, o aviso diz o que fazer. Antes, mostrava o erro técnico.
+- **Uso da IA**: o número de hoje aparece uma vez só. Toque em outro dia do gráfico para ver o dele.
+
 ## 1.219.0
 
 - **Outro em toda escolha de tempo**: as opções prontas continuam, e o **Outro**, no fim delas, abre o campo para você escrever o número.

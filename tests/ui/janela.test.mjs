@@ -393,15 +393,31 @@ describe("1.151.0: /app/<slug>/novo/<tipo> (the CorrerIA without the tela): the 
     };
     await app._loadGrafRel("rel", true);
     assert.equal(app._relErr, "");
-    // erro real exibido
+    // 1.220.0: o que não carregou: a frase, sem o texto do navegador; voltar à tela pede de novo, e a volta da conexão também
+    let erro = new TypeError("Failed to fetch");
+    n = 0;
     app.api = {
       reportData: async () => {
-        throw new Error("sem rede");
+        n++;
+        if (erro) throw erro;
+        return { resumo: { total: 3 } };
       },
     };
     await app._loadGrafRel("rel", true);
-    assert.match(app._relErr, /sem rede/);
+    assert.equal(app._relErr, "Sem conexão com o Home Assistant.");
     assert.equal(app._relBusy, false);
+    erro = new Error("Erro 502");
+    await app._loadGrafRel("rel");
+    assert.equal(app._relErr, "O CronologIA não respondeu.");
+    app._grafErr = "";
+    erro = null;
+    await app._voltou();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(app._relErr, "");
+    assert.equal(app._relData.resumo.total, 3);
+    assert.equal(n, 3, "os Gráficos não tinham falhado: só o Relatório pede de novo");
+    app._voltou();
+    assert.equal(n, 3, "com tudo na tela, nada é pedido");
     app.api = origApi;
   });
 });

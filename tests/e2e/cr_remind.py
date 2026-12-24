@@ -69,7 +69,8 @@ async def main():
         # the exact time: this minute; the server sends it to both within a round (20 s)
         # 1.63.0: the time in the app's window (24 hours, minutes of 5 in 5), no AM/PM
         await pick_time(fld.locator(".pickf.remind-time"), "21:15")
-        check(st.stored()["app"]["score"].get("remind") == "21:15" and await fld.locator(".seg button.on").inner_text() == "Noite", "the exact time in the app's window: saved, Noite marked")
+        async def salvou(): return st.stored()["app"]["score"].get("remind") == "21:15" and await fld.locator(".seg button.on").inner_text() == "Noite"
+        await wait_for(salvou, "the exact time in the app's window: saved, Noite marked")
         # this very minute (not of 5 in 5: straight to the app), so the server sends it now
         hm = datetime.datetime.now(SPT).strftime("%H:%M")
         await a.evaluate(f"(el) => el._scorePrefs({{ remind: '{hm}' }})"); await A.wait_for_timeout(700)

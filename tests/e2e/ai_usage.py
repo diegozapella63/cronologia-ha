@@ -70,7 +70,7 @@ async def run(app):
             tiles = [t.replace("\n", " ") for t in await panel.locator(".uso-tile").all_inner_texts()]
             check(len(tiles) == 3 and tiles[0].upper().startswith("HOJE 3") and "tokens" in tiles[0], f"{name}: tiles ({tiles})")
             check(await panel.locator(".uso-bar").count() == 7 and await panel.locator(".uso-days span").last.inner_text() == "hoje", f"{name}: 7 bars, the last one today")
-            check("Hoje: 3 pedidos." in await panel.locator(".uso-cap").inner_text(), f"{name}: caption for today")
+            check(await panel.locator(".uso-cap").count() == 0, f"{name}: no caption for today, already in its tile")
             await panel.locator(".uso-bar").first.click(); await pg.wait_for_timeout(200)
             check("0 pedidos" in await panel.locator(".uso-cap").inner_text(), f"{name}: tapping a bar shows that day")
             # o dono: "tirar fora esse em 7 dias de todos os apps"

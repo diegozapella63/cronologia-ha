@@ -62,7 +62,7 @@ describe("usage panel", () => {
     assert.match(bars[6].attrs, /class="uso-bar today"/);
     assert.match(render(v).html, /<i style="height:50%"><\/i>/, "4 of 8 calls: half the height");
     assert.match(render(v).html, /<i style="height:0%"><\/i>/);
-    assert.match(text(v), /Hoje: 8 pedidos\./);
+    assert.doesNotMatch(render(v).html, /uso-cap/, "o dia de hoje já está no quadrinho Hoje");
     click(v, "qua: 4 pedidos");
     assert.equal(picked, "2026-10-28");
     assert.match(text(usagePanel({ u: U(), day: "2026-10-28", head: "" })), /qua, 28\/10: 4 pedidos, 1 com erro\./);
@@ -81,7 +81,7 @@ describe("usage panel", () => {
   });
   it("organized like the CorrerIA (o dono: \"organizar isso aqui, olha a zona\"): the day, the cost, the notes folded and Últimos pedidos at the end", () => {
     const u = U({ hoje: { chamadas: 8, tokens: 950, custo_usd: 0.004 }, semana: { ...U().semana, custo_usd: 0.09 }, mes: { ...U().mes, custo_usd: 1.234 } });
-    const h = render(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })).html;
+    const h = render(usagePanel({ u, day: "2026-10-28", head: "", using: "ai_task.google_ai_task" })).html;
     const at = ['class="uso-tiles"', 'class="uso-chart"', 'class="uso-days"', 'class="uso-cap"', "Custo pelo CorrerIA", 'class="uso-tile din"', 'class="uso-ult uso-onde"', 'class="uso-note"', 'class="uso-ult"'].map((s) => h.indexOf(s));
     assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `in order (${at})`);
     assert.match(text(usagePanel({ u, head: "", using: "ai_task.google_ai_task" })), /Custo pelo CorrerIA Hoje US\$ 0 menos de 1 centavo 7 dias US\$ 0,09 Este mês US\$ 1,23 Onde ver o consumo e o saldo Gemini: /);

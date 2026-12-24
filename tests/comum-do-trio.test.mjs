@@ -82,6 +82,63 @@ describe("a cor em botões com o nome", () => {
   });
 });
 
+describe("os ícones dos botões", () => {
+  it("nenhum CSS esconde o ícone por falta de lugar (quem decide, medindo, é o semcorte.js): só as abas das Configurações", () => {
+    const escondem = [];
+    for (const f of fs.readdirSync(new URL("frontend/src/", RAIZ)).filter((n) => n.endsWith(".js")))
+      for (const [, sel] of ler(`frontend/src/${f}`).matchAll(/([^{}]+)\{\s*display:\s*none;?\s*\}/g)) {
+        const s = sel.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+        if (/(^|[\s>])(\.i|svg)(\s*,|$)/.test(s)) escondem.push(s);
+      }
+    assert.deepEqual(escondem, [".more-tabs .i"]);
+  });
+});
+
+describe("o Selecionar, igual nos três", () => {
+  const busca = ler("frontend/src/busca.js");
+  it("a marca é o círculo de 26 px; a marcada, cheia na cor do app", () => {
+    assert.match(regra(".sel-mark", busca), /width: 26px; height: 26px; border-radius: 50%; border: 2px solid/);
+    assert.match(regra(".sel-mark.on", busca), /background: var\(--rv-accent\)/);
+  });
+  it("a barra dos botões tem fundo e encosta embaixo: a lista não aparece através dela", () => {
+    const barra = regra(".sel-bar", busca);
+    assert.match(barra, /position: sticky;/);
+    assert.match(barra, /bottom: 0;/);
+    assert.match(barra, /background: var\(--rv-bg\);/);
+    assert.match(regra(".sel-bar .btn.outline", busca), /background: var\(--rv-surface\)/);
+  });
+  it("nenhuma outra folha de estilo muda o tamanho da marca nem o lugar da barra", () => {
+    const mudam = [];
+    for (const f of fs.readdirSync(new URL("frontend/src/", RAIZ)).filter((x) => x.endsWith(".js") && x !== "busca.js"))
+      for (const [, sel, corpo] of ler(`frontend/src/${f}`).matchAll(/\n *([^\n{}]*\.sel-(?:mark|bar)[^\n{}]*) \{([^{}]*)\}/g))
+        if (/(^|[\s;])(width|height|border-radius|position|bottom)\s*:/.test(corpo)) mudam.push(`${f}: ${sel.trim()}`);
+    assert.deepEqual(mudam, []);
+  });
+});
+
+describe("o que não carregou", () => {
+  it("sem rede, a frase do Home Assistant; com o app parado, a dele; nunca o texto do navegador, em inglês", async () => {
+    novaPagina();
+    const { naoVeio } = await import("../frontend/src/busca.js");
+    assert.equal(naoVeio(new TypeError("Failed to fetch"), "MemorIA"), "Sem conexão com o Home Assistant.");
+    assert.equal(naoVeio(Object.assign(new Error("Sem conexão com o MemorIA"), { code: "disconnected" }), "MemorIA"), "Sem conexão com o Home Assistant.");
+    assert.equal(naoVeio(new Error("502"), "MemorIA"), "O MemorIA não respondeu.");
+  });
+
+  it("o Tentar de novo fica embaixo da frase e chama quem carrega", async () => {
+    novaPagina();
+    const { deNovo } = await import("../frontend/src/busca.js");
+    let vezes = 0;
+    const v = deNovo("Sem conexão com o Home Assistant.", () => vezes++);
+    assert.match(desenhar(v).html, /<div class="panel nao-veio" role="status"><p>Sem conexão com o Home Assistant\.<\/p><button type="button" class="btn outline"/);
+    const [b, ...mais] = botoesDe(v, "click");
+    assert.equal(b.texto, "Tentar de novo");
+    assert.equal(mais.length, 0);
+    b.fn();
+    assert.equal(vezes, 1);
+  });
+});
+
 describe("a instalação", () => {
   it("o Home Assistant religa o app quando ele trava", () => {
     assert.match(ler(`${APP}/config.yaml`), /\nwatchdog: "tcp:\/\/\[HOST\]:\[PORT:8099\]"/);

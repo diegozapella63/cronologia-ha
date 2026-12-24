@@ -563,7 +563,7 @@ describe("Recompensas: Para pontuar hoje", () => {
     a._markDone = (r, kind, by) => got.push([r, kind, by]);
     assert.doesNotMatch(text(a._renderToScore()), /Próximas rotinas|Rotinas futuras|Aspirar/, "fora do Para pontuar hoje");
     const card = render(a._renderFutureScore()).html;
-    assert.match(card, /^<div class="panel chores score-future" id="rotinas-futuras">/);
+    assert.match(card, /^<div class="panel chores score-future" id="rotinas-futuras" data-resultados>/);
     const t = text(a._renderFutureScore());
     // 1.167.0 (o dono: "organizar pela data em que vence"): um título por dia, na ordem em que vencem
     assert.match(t, /^Rotinas futuras 3 Fez antes do dia\? Marque aqui\. Amanhã 2 Aspirar \+6 Banheiro \+6 Sexta, 20 de nov 1 Varrer a varanda volta 3 dias depois · Davi \+6$/);

@@ -279,10 +279,81 @@ describe("teclas: a busca e a lista de resultados", () => {
     assert.equal(foco(), "q");
   });
 
-  it("um botão que não é o primeiro da linha não anda; sem resultados, a seta fica no campo", () => {
+  it("para os lados, os outros botões da linha; deles, para baixo e para cima, a linha seguinte e a de antes", () => {
     const { p, $, foco } = app(BUSCA);
-    $("#r1x").focus();
-    assert.equal(p.tecla("ArrowDown").defaultPrevented, false);
+    $("#q").focus();
+    p.tecla("ArrowDown");
+    assert.ok(p.tecla("ArrowRight").defaultPrevented);
+    assert.equal(foco(), "r1x");
+    assert.equal(p.tecla("ArrowRight").defaultPrevented, false, "no último, a página fica com a tecla");
+    p.tecla("ArrowDown");
+    assert.equal(foco(), "r2", "a linha seguinte, no botão que a abre");
+    p.tecla("ArrowUp");
+    p.tecla("ArrowRight");
+    p.tecla("ArrowLeft");
+    assert.equal(foco(), "r1");
+    p.tecla("ArrowRight");
+    p.tecla("ArrowUp");
+    assert.equal(foco(), "q", "da primeira linha, o campo");
+  });
+
+  it("o data-abre: o botão que abre a linha vem antes do primeiro (o círculo de resolver fica para o lado)", () => {
+    const { p, $, foco } = app(`
+      <input type="search" id="q">
+      <div data-resultados>
+        <div data-resultado><button id="c1">✓</button><div role="button" tabindex="0" data-abre id="n1">Balança</div></div>
+        <div data-resultado><button id="c2">✓</button><div role="button" tabindex="0" data-abre id="n2">Balde</div></div>
+      </div>`);
+    $("#q").focus();
+    p.tecla("ArrowDown");
+    assert.equal(foco(), "n1");
+    p.tecla("ArrowLeft");
+    assert.equal(foco(), "c1");
+    p.tecla("ArrowDown");
+    assert.equal(foco(), "n2");
+    p.tecla("Tab");
+    for (const id of ["c1", "n1", "c2", "n2"]) assert.equal($(`#${id}`).tabIndex, -1, `${id} fora do Tab`);
+  });
+
+  it("os resultados em vários cartões, um por grupo: a seta passa de um para o outro; a lista de outra busca fica de fora", () => {
+    const { p, $, foco } = app(`
+      <aside><input type="search" id="lado"><div data-resultados><button data-resultado id="l1">Casa</button></div></aside>
+      <input type="search" id="q">
+      <section data-resultados><h2>Sala</h2><button data-resultado id="a1">Um</button></section>
+      <section data-resultados></section>
+      <section data-resultados><h2>Cozinha</h2><button data-resultado id="b1">Dois</button><button data-resultado id="b2">Três</button></section>
+      <input type="search" id="q2">
+      <section data-resultados><button data-resultado id="o1">Outra</button></section>`);
+    $("#q").focus();
+    for (const id of ["a1", "b1", "b2", "b2"]) {
+      p.tecla("ArrowDown");
+      assert.equal(foco(), id);
+    }
+    p.tecla("Home");
+    assert.equal(foco(), "a1");
+    p.tecla("ArrowUp");
+    assert.equal(foco(), "q");
+    $("#lado").focus();
+    p.tecla("ArrowDown");
+    p.tecla("ArrowDown");
+    assert.equal(foco(), "l1", "a da barra lateral é só dela");
+  });
+
+  it("uma lista marcada dentro de outra conta uma vez; um campo sem lista dele vai à primeira depois", () => {
+    const { p, $, foco } = app(`
+      <input type="search" id="q1"><input type="search" id="q">
+      <div data-resultados><div data-resultados><button data-resultado id="a1">Um</button></div><button data-resultado id="a2">Dois</button></div>`);
+    $("#q").focus();
+    for (const id of ["a1", "a2", "a2"]) {
+      p.tecla("ArrowDown");
+      assert.equal(foco(), id);
+    }
+    $("#q1").focus();
+    p.tecla("ArrowDown");
+    assert.equal(foco(), "a1");
+  });
+
+  it("sem resultados, a seta fica no campo", () => {
     const vazia = app(`<input type="search" id="q"><ul data-resultados></ul><ul data-resultados><li><span>Nada</span></li></ul>`);
     vazia.$("#q").focus();
     assert.equal(vazia.p.tecla("ArrowDown").defaultPrevented, false);
@@ -672,11 +743,30 @@ describe("teclas: o data-foco (o contorno só com o teclado)", () => {
     assert.equal(p.ativo().id, "r");
   });
 
-  it("uma lista de resultados sem campo de busca, numa janela sem mais nada: o Tab fica com o navegador", () => {
-    const { p, $ } = app('<div class="sheet"><ul data-resultados><li><button id="so">Um</button></li></ul></div>');
-    $("#so").focus();
-    assert.equal(p.tecla("Tab").defaultPrevented, false);
-    assert.equal($("#so").tabIndex, -1);
+  it("uma lista marcada sem o campo de busca à vista (um item só) é uma lista comum: o Tab passa por ela", () => {
+    const { p, $, raiz, foco } = app(`<div class="sheet"><input type="search" id="q">
+      <ul data-resultados><li><div role="button" tabindex="0" id="n">Um</div><button id="x">x</button></li></ul><button id="fim">Fim</button></div>`);
+    $("#q").focus();
+    p.tecla("Tab");
+    assert.equal(foco(), "fim");
+    assert.equal($("#n").tabIndex, -1);
+    raiz.querySelector("#q").remove();
+    p.tecla("Tab");
+    assert.equal(foco(), "n");
+    assert.equal($("#n").getAttribute("tabindex"), "0", "volta o que era");
+    p.tecla("Tab");
+    assert.equal(foco(), "x");
+    assert.equal($("#x").hasAttribute("tabindex"), false);
+    assert.equal($("#x").hasAttribute("data-res"), false);
+  });
+
+  it("a busca da barra lateral não vale para a lista da tela", () => {
+    const { p, $, foco } = app('<aside><input type="search" id="lado"></aside><ul data-resultados><li><button id="r">Um</button></li></ul>');
+    $("#r").focus();
+    p.tecla("Tab");
+    assert.equal($("#r").tabIndex, 0);
+    p.tecla("ArrowUp");
+    assert.equal(foco(), "r");
   });
 
   it("o Adicionar por uma função não ganha a dica; sem janelas, o F4 só toca no verde", () => {

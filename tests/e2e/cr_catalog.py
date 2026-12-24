@@ -110,6 +110,27 @@ async def main():
         # desktop
         await A.set_viewport_size({"width": 1280, "height": 860}); await A.wait_for_timeout(600)
         await A.screenshot(path=f"{SP}/shots/crc-desk.png")
+        # 1.220.0 (o dono: "quando eu escrevo tipo balança e aperto para seta para baixo, deveria navegar entre os itens, o tab
+        # não pode navegar dentro deles e sim somente ir para a próxima"): no computador, os cadastros achados pelo teclado
+        onde = lambda: A.evaluate("""() => { let x = document.activeElement;
+          while (x && x.shadowRoot && x.shadowRoot.activeElement) x = x.shadowRoot.activeElement;
+          const l = x.closest('.cat-linha');
+          return [x.matches('.cat-search input') ? 'busca' : x.classList.contains('cat-edit') ? 'lápis' : x.classList.contains('cat-row') ? 'nome' : x.localName, l ? l.querySelector('.label').textContent.trim() : '']; }""")
+        async def aperta(*teclas):
+            for t in teclas: await A.keyboard.press(t); await A.wait_for_timeout(60)
+            return await onde()
+        await box.click(); await box.fill("aurora"); await A.wait_for_timeout(300)
+        nomes = [t.strip() for t in await a.locator(f"{SECS} .cat-row .label").all_inner_texts()]
+        passou = [await aperta("ArrowDown") for _ in nomes]
+        check(len(nomes) > 2 and passou == [["nome", n] for n in nomes], f"da busca, a seta para baixo passa por todos os cadastros, de um cartão para o outro ({nomes})")
+        await A.screenshot(path=f"{SP}/shots/crc-setas.png")
+        check(await aperta("Home") == ["nome", nomes[0]] and await aperta("ArrowRight") == ["lápis", nomes[0]] and await aperta("ArrowDown") == ["nome", nomes[1]], "para o lado, o lápis da mesma linha; dele, a seta para baixo vai para o cadastro seguinte")
+        check(await aperta("ArrowUp", "ArrowUp") == ["busca", ""], "para cima no primeiro, a busca")
+        depois = await aperta("Tab")
+        check(depois[1] == "" and depois[0] != "busca", f"o Tab pula os cadastros ({depois})")
+        await box.focus(); await aperta("ArrowDown", "Enter"); await A.wait_for_timeout(600)
+        check(await sheet.count() == 1 and nomes[0] in await sheet.inner_text(), "o Enter abre o cadastro")
+        await A.keyboard.press("Escape"); await A.wait_for_timeout(400)
         check(not errs, f"no page errors {errs[:2]}")
         await b.close()
 try: asyncio.run(main())

@@ -98,7 +98,7 @@ describe("a line of the agenda", () => {
     assert.match(linha(app, { summary: "Cama", allDay: true, start: D(17), end: D(18), kind: { kind: "rotina", after: { n: 2, unit: "dias" } } }).h, /title="Volta 2 dias depois de feita"/);
     assert.match(linha(app, { summary: "Filtro", allDay: true, start: D(17), end: D(18), kind: { kind: "manutencao", every: { n: 6, unit: "meses" } } }).h, /title="A cada 6 meses"/);
     const r = linha(app, { summary: "Cama", allDay: true, start: D(17), end: D(18), rrule: "FREQ=DAILY", kind: { kind: "rotina", points: 5 } }, { quem: { quick: true, pts: 5, mark() {} } });
-    assert.match(r.h, /^<div class="ev-line">/);
+    assert.match(r.h, /^<div class="ev-line" data-resultado>/);
     assert.match(r.t, /Quem fez Cama 5$/);
     assert.doesNotMatch(r.h, /ev-rep/);
   });

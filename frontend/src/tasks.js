@@ -233,9 +233,9 @@ export const TasksMixin = (Base) =>
         const sub = tone
           ? html`<span class="due-tag ${tone}">${icon(tone === "late" ? "circle-alert" : "clock")}${dueText(t, now)}</span>${rest ? ` · ${rest}` : ""}`
           : [t.undated ? "" : dueText(t, now), rest].filter(Boolean).join(" · ");
-        return html`<div class="chore todo ${t.done ? "done" : ""} ${t.overdue ? "late" : ""} ${t.undated ? "sem" : ""}">
+        return html`<div class="chore todo ${t.done ? "done" : ""} ${t.overdue ? "late" : ""} ${t.undated ? "sem" : ""}" data-resultado>
           <button class="chk sq ${t.done ? "on" : ""}" @click=${() => this._todoDone(t, !t.done)} aria-label="${t.done ? "Reabrir" : "Concluir"} ${t.summary}">${t.done ? icon("check") : nothing}</button>
-          <button class="chore-tx" @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small>${quick ? html`<span class="pts-inline">+${t.points}</span> · ${sub}` : sub}</small>${placeTags(rms.map((r) => r.nome), eqs.map((e) => e.nome), this._roomNamesAll(), (n) => this._comodoCor(n))}</button>
+          <button class="chore-tx" data-abre @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small>${quick ? html`<span class="pts-inline">+${t.points}</span> · ${sub}` : sub}</small>${placeTags(rms.map((r) => r.nome), eqs.map((e) => e.nome), this._roomNamesAll(), (n) => this._comodoCor(n))}</button>
           ${quick
             ? // 1.167.0 (o dono: "ali no AD faltou a opção TODOS também"): os botões das rotinas, com o Todos
               this._renderQuickWho(t.summary, t.points, (p) => this._todoDone(t, true, p))

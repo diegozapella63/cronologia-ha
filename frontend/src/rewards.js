@@ -657,9 +657,9 @@ export const RewardsMixin = (Base) =>
         </button>
         ${open
           ? html`${repeat(chores, (r) => r.key, (r) => this._choreRow(r, now))}
-            ${repeat(tasks, (t) => t.key, (t) => html`<div class="chore todo done">
+            ${repeat(tasks, (t) => t.key, (t) => html`<div class="chore todo done" data-resultado>
                 <button class="chk sq on" @click=${() => this._todoDone(t, false)} aria-label="Reabrir ${t.summary}">${icon("check")}</button>
-                <button class="chore-tx" @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small>concluída · ${t.listName} · ResolvIA</small></button>
+                <button class="chore-tx" data-abre @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small>concluída · ${t.listName} · ResolvIA</small></button>
                 <span class="pts got">+${t.points}</span>
               </div>`)}`
           : nothing}`;
@@ -692,7 +692,7 @@ export const RewardsMixin = (Base) =>
         if (d && d.ymd === c.next) d.list.push(c);
         else dias.push({ ymd: c.next, list: [c] });
       }
-      return html`<div class="panel chores score-future" id="rotinas-futuras">
+      return html`<div class="panel chores score-future" id="rotinas-futuras" data-resultados>
         ${this._panelHead("calendar-range", "ok", "Rotinas futuras", String(list.length))}
         <p class="future-note">Fez antes do dia? Marque aqui.</p>
               ${repeat(dias, (d) => d.ymd, (d) => html`<p class="future-dia">${icon("calendar-days")}<span>${dayLabel(fromYmd(d.ymd), now, { long: false })}</span><small>${d.list.length}</small></p>
@@ -700,9 +700,9 @@ export const RewardsMixin = (Base) =>
                 const it = { key: c.key, summary: c.summary, points: c.points };
                 // the day is in the title above; the line says the time, the back after and who
                 const sub = [c.time || "", c.after ? `volta ${everyLabel(c.after)} depois` : "", c.who].filter(Boolean).join(" · ");
-                return html`<div class="chore future">
+                return html`<div class="chore future" data-resultado>
                   <button class="chk" @click=${() => this._markDone(it, "rotina")} aria-label="Marcar ${c.summary} como feita hoje"></button>
-                  <button class="chore-tx" @click=${() => this._openIndexItem(c)}><b>${c.summary}</b>${pick || sub ? html`<small>${pick ? html`<span class="pts-inline">+${c.points}</span>${sub ? " · " : ""}` : nothing}${sub}</small>` : nothing}</button>
+                  <button class="chore-tx" data-abre @click=${() => this._openIndexItem(c)}><b>${c.summary}</b>${pick || sub ? html`<small>${pick ? html`<span class="pts-inline">+${c.points}</span>${sub ? " · " : ""}` : nothing}${sub}</small>` : nothing}</button>
                   ${pick ? this._renderQuickWho(c.summary, c.points, (p) => this._markDone(it, "rotina", p)) : html`<span class="pts">+${c.points}</span>`}
                 </div>`;
               })}</div>`)}
@@ -729,26 +729,26 @@ export const RewardsMixin = (Base) =>
       // cima (as rotinas atrasadas, as tarefas atrasadas e a manutenção vencida), depois o resto; cada parte na ordem de
       // sempre (as rotinas pelo período, depois as tarefas, depois a manutenção)
       const linhas = [
-        ...openChores.map((r) => ({ key: `r|${r.key}`, late: routineLateRank(r, now), row: () => html`<div class="chore">
+        ...openChores.map((r) => ({ key: `r|${r.key}`, late: routineLateRank(r, now), row: () => html`<div class="chore" data-resultado>
             ${this._renderChk(r)}
-            <button class="chore-tx" @click=${() => this._openIndexItem(r)}><b>${r.summary}</b><small class=${routineLate(r, now) ? "late" : ""}>${pick ? html`<span class="pts-inline">+${partLeft(r)}</span> · ` : nothing}${routineSub(r, now)}</small></button>
+            <button class="chore-tx" data-abre @click=${() => this._openIndexItem(r)}><b>${r.summary}</b><small class=${routineLate(r, now) ? "late" : ""}>${pick ? html`<span class="pts-inline">+${partLeft(r)}</span> · ` : nothing}${routineSub(r, now)}</small></button>
             ${pick ? this._renderQuickWho(r.summary, partLeft(r), (p) => this._markDone(r, "rotina", p)) : html`<span class="pts">+${partLeft(r)}</span>`}
           </div>` })),
-        ...openTasks.map((t) => ({ key: `t|${t.key}`, late: !t.undated && t.overdue ? 2 : 0, row: () => html`<div class="chore">
+        ...openTasks.map((t) => ({ key: `t|${t.key}`, late: !t.undated && t.overdue ? 2 : 0, row: () => html`<div class="chore" data-resultado>
             <button class="chk sq" @click=${() => this._todoDone(t, true)} aria-label="Concluir ${t.summary}"></button>
-            <button class="chore-tx" @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small class=${!t.undated && t.overdue ? "late" : ""}>${pick ? html`<span class="pts-inline">+${t.points}</span> · ` : nothing}${t.undated ? "sem prazo" : t.overdue ? "atrasada" : "hoje"} · ${t.listName} · ResolvIA</small></button>
+            <button class="chore-tx" data-abre @click=${() => this._abrirTarefa(t.key)}><b>${t.summary}</b><small class=${!t.undated && t.overdue ? "late" : ""}>${pick ? html`<span class="pts-inline">+${t.points}</span> · ` : nothing}${t.undated ? "sem prazo" : t.overdue ? "atrasada" : "hoje"} · ${t.listName} · ResolvIA</small></button>
             ${pick ? this._renderQuickWho(t.summary, t.points, (p) => this._todoDone(t, true, p)) : html`<span class="pts">+${t.points}</span>`}
           </div>` })),
-        ...maint.map((m) => ({ key: `m|${m.key}`, late: m.days < 0 ? 2 : 0, row: () => html`<div class="chore maint-score">
+        ...maint.map((m) => ({ key: `m|${m.key}`, late: m.days < 0 ? 2 : 0, row: () => html`<div class="chore maint-score" data-resultado>
             <span class="chk wrench ${m.state}">${icon("wrench")}</span>
-            <button class="chore-tx" @click=${() => this._openIndexItem(m)}><b>${m.summary}</b><small>${pick ? html`<span class="pts-inline">+${m.points}</span> · ` : nothing}${m.days < 0 ? `venceu há ${plural(-m.days, "dia", "dias")}` : m.days === 0 ? "é hoje" : `em ${plural(m.days, "dia", "dias")}`} · manutenção</small></button>
+            <button class="chore-tx" data-abre @click=${() => this._openIndexItem(m)}><b>${m.summary}</b><small>${pick ? html`<span class="pts-inline">+${m.points}</span> · ` : nothing}${m.days < 0 ? `venceu há ${plural(-m.days, "dia", "dias")}` : m.days === 0 ? "é hoje" : `em ${plural(m.days, "dia", "dias")}`} · manutenção</small></button>
             ${pick ? this._renderQuickWho(m.summary, m.points, (p) => this._maintDone(m, p)) : html`<button class="pts btn-pts" @click=${() => this._maintDone(m)}>${icon("check")}<span>+${m.points}</span></button>`}
           </div>` })),
       ];
       // 1.167.0 (o dono: "tem tarefas de ontem em atraso que não estão por primeiro"): os de um dia antes (o que ficou de
       // ontem também) em cima, depois os de hoje com o período passado, depois o resto
       const emOrdem = [2, 1, 0].flatMap((n) => linhas.filter((l) => l.late === n));
-      return html`<div class="panel chores score-today">
+      return html`<div class="panel chores score-today" data-resultados>
         ${this._panelHead("star", "ok", "Para pontuar hoje", "", { anel: [done, total, emOrdem.some((l) => l.late)] })}
         ${openChores.length ? this._renderPartPick() : nothing}
         ${repeat(emOrdem, (l) => l.key, (l) => l.row())}
@@ -856,7 +856,7 @@ export const RewardsMixin = (Base) =>
           ${this._panelHead("thumbs-down", "late", "Deméritos", total ? `${plural(total, "vez", "vezes")} ${IN[s.period]}` : "tiram pontos")}
           <p class="dm-lead dm-away">${icon("plane")}<span>Pausados nas férias.</span></p>
         </div>`;
-      return html`<div class="panel chores demerits" id="demeritos">
+      return html`<div class="panel chores demerits" id="demeritos" data-resultados>
         ${this._panelHead("thumbs-down", "late", "Deméritos", total ? `${plural(total, "vez", "vezes")} ${IN[s.period]}` : "tiram pontos")}
         <p class="dm-lead">Toque em quem foi para descontar.</p>
         ${repeat(
@@ -867,7 +867,7 @@ export const RewardsMixin = (Base) =>
             // 1.159.0 (o dono: "coloca o A D dos deméritos igual lá de cima no para pontuar hoje e também coloca a opção
             // todos, que indica que os 2 passaram pelo demérito"): os botões redondos do _renderQuickWho, à direita do
             // nome, e os pontos na linha de baixo, como no Para pontuar hoje
-            return html`<div class="demerit">
+            return html`<div class="demerit" data-resultado>
               <div class="dm-top">
                 <div class="dm-tx"><b>${d.title}</b><small><span class="pts-inline neg">−${d.points}</span>${m ? ` · ${m} ${IN[s.period]}` : ""}</small></div>
                 ${this._renderQuickWho(d.title, d.points, (p) => this._markDemerit(d, p), true)}
@@ -890,13 +890,13 @@ export const RewardsMixin = (Base) =>
       // alto no computador, o F2) cria o demérito nesta tela (o _addHere); o Novo demérito do fim, só com a lista vazia.
       const vistas = list.filter((d) => this._casa("rec", d.title));
       if (this._buscando("rec") && !vistas.length) return nothing;
-      return html`<div class="panel chores demerits-set" id="demeritos-ajustes">
+      return html`<div class="panel chores demerits-set" id="demeritos-ajustes" data-resultados>
         ${this._secHead("thumbs-down", "Deméritos", "O que tira pontos de quem fizer.")}
         ${list.length
           ? repeat(
               vistas,
               (d) => d.id,
-              (d) => html`<button class="demerit dm-edit" @click=${() => this._openDemeritForm(d)}>
+              (d) => html`<button class="demerit dm-edit" data-resultado @click=${() => this._openDemeritForm(d)}>
                 <span class="dm-tx dm-nome">${d.title}</span>
                 <span class="pts neg">−${d.points}</span>
                 ${icon("chevron-right")}
@@ -989,12 +989,12 @@ export const RewardsMixin = (Base) =>
       const list = h.slice(0, 10);
       const wins = {};
       for (const x of h) if (x.winner) wins[x.winner] = (wins[x.winner] || 0) + 1;
-      return html`<div class="panel history">
+      return html`<div class="panel history" data-resultados>
         ${this._panelHead("archive", "muted", "Histórico", Object.entries(wins).map(([n, c]) => `${n} ${c}`).join(" · "))}
         ${repeat(
           list,
           (x) => x.key,
-          (x) => html`<div class="hist-row">
+          (x) => html`<div class="hist-row" data-resultado>
             <button class="hist-open" aria-label="Extrato de ${periodLabel(x.start, x.end)}" @click=${() => this._openPeriodLog(x)}>
               <span class="hist-ic ${x.winner ? "" : "tie"}" style=${x.winner ? colorVars(this._pColor(x.winner), this._dark) : ""}>${x.winner ? initial(x.winner) : "="}</span>
               <span class="hist-tx"><b>${x.winner ? `${x.winner} venceu` : "Empate"} · ${Object.values(x.totals || {}).join(" × ")}</b><small>${periodLabel(x.start, x.end)}${x.reward ? ` · ${x.reward}` : ""}</small></span>
@@ -1295,12 +1295,12 @@ export const RewardsMixin = (Base) =>
       const quando = (c) => (c.next ? ` · ${quandoBusca({ when: c.next, time: c.time || "", late: !!c.late }, now)}` : "");
       const vistas = list.filter((c) => this._casa("rec", c.summary, c.who || ""));
       if (this._buscando("rec") && !vistas.length) return nothing;
-      return html`<div class="panel valem-pontos" id="valem-pontos">
+      return html`<div class="panel valem-pontos" id="valem-pontos" data-resultados>
         ${this._secHead("star", "Valem pontos", list.length ? null : "Nenhuma rotina vale pontos. Escolha os pontos na ficha de cada rotina.")}
         ${repeat(
           vistas,
           (c) => c.key,
-          (c) => html`<button class="row cat-row vp-row" style=${colorVars(this._colorOfEvent(c), this._dark)} @click=${() => this._openIndexItem(c)}>
+          (c) => html`<button class="row cat-row vp-row" data-resultado style=${colorVars(this._colorOfEvent(c), this._dark)} @click=${() => this._openIndexItem(c)}>
             <span class="tile" aria-hidden="true">${icon(KIND_UI[c.kind] ? KIND_UI[c.kind].icon : "repeat")}</span>
             <span class="grow"><div class="label">${c.summary}</div><div class="hint">${KIND_UI[c.kind] ? KIND_UI[c.kind].label : ""}${c.who ? ` · ${c.who}` : ""}<span class="vp-quando">${quando(c)}</span></div></span>
             <span class="pts">+${c.points}</span>

@@ -119,7 +119,7 @@ export function usagePanel({ u, day, onDay, head, app, using = "", names = {}, k
       })}
     </div>
     <div class="uso-days" aria-hidden="true">${days.map((d) => html`<span>${label(d)}</span>`)}</div>
-    <p class="uso-cap" aria-live="polite">${sel.dia === today ? "Hoje" : `${WD[dayOf(sel.dia).getDay()]}, ${pad(dayOf(sel.dia).getDate())}/${pad(dayOf(sel.dia).getMonth() + 1)}`}: <b>${calls(sel.chamadas)}</b>${sel.erros ? `, ${sel.erros} com erro` : ""}${sel.cota ? `, ${sel.cota} ${sel.cota > 1 ? "recusados" : "recusado"} pelo limite` : ""}.</p>
+    ${/* only for another day: today's numbers are already in its tile (as in the CorrerIA) */ sel.dia === today ? nothing : html`<p class="uso-cap" aria-live="polite">${WD[dayOf(sel.dia).getDay()]}, ${pad(dayOf(sel.dia).getDate())}/${pad(dayOf(sel.dia).getMonth() + 1)}: <b>${calls(sel.chamadas)}</b>${sel.erros ? `, ${sel.erros} com erro` : ""}${sel.cota ? `, ${sel.cota} ${sel.cota > 1 ? "recusados" : "recusado"} pelo limite` : ""}.</p>`}
     ${u.mes && u.mes.custo_usd > 0
       ? // the cost comes only from the CorrerIA (its estimate, by call): the 3 tiles like the ones at the top, with no note under
         // them (the owner: «A lista é deste mês. Estimado com os preços de novembro de 2026. pode tirar fora esse comentário»)

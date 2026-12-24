@@ -1,7 +1,7 @@
 // 1.176.1: Telas Gráficos e Relatório (com Baixar PDF) do CronologIA — padronizadas com ResolvIA, MemorIA e InventarIA.
 import { html, nothing, css } from "../vendor/lit-all.min.js";
 import { plural, colorVars, ymd, addDays } from "./util.js";
-import { altoFechado } from "./busca.js";
+import { altoFechado, deNovo } from "./busca.js";
 import { calLabel, calOpcoes, corCal } from "./donos.js";
 import { appIcon } from "./appicon.js";
 import { anelDe } from "./models.js";
@@ -914,7 +914,7 @@ export function renderCronologiaGraficos(host, icon) {
 
   let body;
   if (err) {
-    body = html`<div class="panel"><p class="g-empty">${err}</p></div>`;
+    body = deNovo(err, () => host._loadGrafRel("graf", true));
   } else if (!st) {
     // 1.180.0 (o dono: "conforme eu vou mudando os filtros ele vai pipocando a tela… parece que refaz as coisas da
     // tela"): o esqueleto só na primeira vez; ao filtrar, os gráficos de antes ficam (.lendo) até os novos chegarem
@@ -1028,7 +1028,7 @@ export function renderCronologiaRelatorio(host, icon) {
 
   let body;
   if (err) {
-    body = html`<div class="panel"><p class="g-empty">${err}</p></div>`;
+    body = deNovo(err, () => host._loadGrafRel("rel", true));
   } else if (!st) {
     // 1.180.0: como nos Gráficos, o esqueleto só na primeira vez; ao filtrar, o relatório de antes fica (.lendo)
     body = html`<p class="sr-only">Montando relatório…</p>

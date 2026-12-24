@@ -47,12 +47,28 @@ async def main():
         check(await off.count() == 1 and "Reconectando" in await off.inner_text(), "says it is reconnecting")
         check(await a.locator(".panel.agenda").count() >= 1, "keeps showing the agenda")
         await pg.screenshot(path=f"{SP}/shots/cro-offline.png")
+        # 1.220.0: the Gráficos and the Relatório opened without the server: the reason and Tentar de novo; back, they open by themselves
+        falta = a.locator(".nao-veio")
+        for tela in ("graficos", "relatorio"):
+            await a.evaluate("(el, t) => el._go('/' + t)", tela); await pg.wait_for_timeout(400); await falta.wait_for()
+            check((await falta.locator("p").inner_text()) == "Sem conexão com o Home Assistant." and await falta.locator(".btn", has_text="Tentar de novo").count() == 1, f"{tela}: the reason and the button ({await falta.inner_text()!r})")
+            await pg.screenshot(path=f"{SP}/shots/cro-offline-{tela}.png")
+        pedidos = []
+        pg.on("request", lambda r: pedidos.append(r.url) if "relatorio" in r.url else None)
+        await pg.wait_for_timeout(1200)
+        check(len(pedidos) <= 1, f"it does not ask again and again ({len(pedidos)})")
 
         app = start_app()
         for _ in range(60):
             await pg.wait_for_timeout(250)
             if await off.count() == 0: break
         check(await off.count() == 0, "back: the warning goes away by itself")
+        for _ in range(40):
+            if await falta.count() == 0 and await a.evaluate("(el) => !!el._relData"): break
+            await pg.wait_for_timeout(250)
+        check(await falta.count() == 0 and await a.evaluate("(el) => !!el._relData"), "and the Relatório opens by itself")
+        await pg.screenshot(path=f"{SP}/shots/cro-back-relatorio.png")
+        await a.evaluate("(el) => el._go('/')")
         await pg.wait_for_timeout(800)
         check(await a.locator(".panel.agenda").count() >= 1, "the agenda is there")
         r = await pg.evaluate("""() => new Promise(res => { const ws = new WebSocket(new URL('ws', location.href).href.replace('http','ws')); ws.onopen = () => ws.send(JSON.stringify({id: 1, type: 'cronologia/bootstrap'})); ws.onmessage = e => { res(JSON.parse(e.data)); ws.close(); }; })""")
