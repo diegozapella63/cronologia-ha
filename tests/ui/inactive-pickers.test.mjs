@@ -125,15 +125,15 @@ describe("Integrações › Tarefas do ResolvIA › Listas: the hidden ones last
     assert.doesNotMatch(text(new App({ home: { todos: shown }, app: { resolvia_on: true } })._renderTodosSettings()), /Ocultas/);
   });
   // 1.68.0: Controlar prazos off in the ResolvIA: no deadline anywhere, so no Mostrar no calendário and no count of deadlines
-  it("Controlar prazos off in the ResolvIA: no Mostrar no calendário, and Tarefas na Agora", () => {
+  it("Controlar prazos off in the ResolvIA: no Mostrar no calendário, and Tarefas no Agora", () => {
     // the server marks every list info "resolvia" then (lib/todos.js)
     const off = { lists: todos.lists.map((l) => ({ ...l, info: "resolvia", due: 0, overdue: 0 })), items: [], app: { versao: "2.56.1", prazos: false } };
     const t = text(new App({ home: { todos: off }, app: { resolvia_on: true } })._renderTodosSettings());
     assert.doesNotMatch(t, /Mostrar no calendário|tarefas? com prazo|Depois das que têm prazo/);
     assert.match(t, /3 listas · prazos desligados no ResolvIA\./);
-    assert.match(t, /Tarefas na Agora/);
+    assert.match(t, /Tarefas no Agora/);
     const on = text(new App({ home: { todos: { ...todos, app: { versao: "2.56.1", prazos: true } } }, app: { resolvia_on: true } })._renderTodosSettings());
-    assert.match(on, /Mostrar no calendário No dia do prazo\..*Tarefas sem prazo na Agora Depois das que têm prazo\./);
+    assert.match(on, /Mostrar no calendário No dia do prazo\..*Tarefas sem prazo no Agora Depois das que têm prazo\./);
   });
 });
 

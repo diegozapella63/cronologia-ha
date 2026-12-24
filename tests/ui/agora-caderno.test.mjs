@@ -103,7 +103,7 @@ describe("1.182.0: o caderno e o Resumo do Agora", () => {
     const dia = WEEKDAYS[AGORA.getDay()];
     assert.match(text(v), new RegExp(`^${MONTHS[AGORA.getMonth()]}\\s*${AGORA.getFullYear()}\\s*${AGORA.getDate()}\\s*${dia[0].toUpperCase() + dia.slice(1)}\\s*Bom dia`));
     assert.match(text(v), /5\s*para hoje/);
-    assert.match(text(v), /3 atrasados · 1 remédio · 1 rotina · 2 tarefas · 1 conta/);
+    assert.match(text(v), /1 remédio · 1 rotina · 2 tarefas · 1 conta/);
     assert.doesNotMatch(h, /class="fl-carimbo"/);
     app._home = casa({ meds: [], routines: [], bills: [], todos: { lists: [], items: [] } });
     const t = text(app._renderNowHero(AGORA));

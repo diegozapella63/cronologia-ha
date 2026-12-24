@@ -180,10 +180,12 @@ export class Home {
     if (this.onPrefs) this.onPrefs();
   }
 
-  /** Looks for model events in every calendar (a few days back, two months ahead). */
+  /** Looks for model events in every calendar (a few days back, two months ahead; 1.222.0: with none known yet, the whole
+   * window the app reads, so a manutenção far off is found). */
   async discover() {
-    const from = addDays(new Date(), -3).toISOString();
-    const to = addDays(new Date(), 60).toISOString();
+    const primeira = !this.tracked.size;
+    const from = addDays(new Date(), primeira ? -200 : -3).toISOString();
+    const to = addDays(new Date(), primeira ? 800 : 60).toISOString();
     for (const [id, st] of this.calState()) {
       if (this.tracked.has(id) || !st || st.state === "unavailable") continue;
       try {
@@ -1233,7 +1235,7 @@ export class Home {
   }
 
   /** A new period started: the last one goes to the history and the result to the phones. */
-  async rollover() {
+  async rollover(semAviso = false) {
     const st = scoreSettings(this.store.data.app);
     if (!st.enabled) return;
     const sc = this.store.data.score;
@@ -1248,7 +1250,7 @@ export class Home {
     const totals = Object.fromEntries(rows.map((r) => [r.name, r.points]));
     this.store.closePeriod({ key: prev.key, start: prev.start, end: prev.end, totals, winner, reward, delivered: false }, { key: cur.key, start: cur.start, end: cur.end });
     this.log.info(`Placar fechado (${prev.start}): ${rows.map((r) => `${r.name} ${r.points}`).join(" × ")}${winner ? `, ${winner} venceu` : ", empate"}`);
-    if (!st.notify) return;
+    if (!st.notify || semAviso) return;
     const score = rows.map((r) => r.points).join(" × ");
     const per = sc.prizes[cur.key] || {};
     const nextReward = Object.keys(per).length ? st.participants.map((n) => `${n}: ${per[n] || sc.rewards[cur.key] || "livre"}`).join(" · ") : sc.rewards[cur.key];

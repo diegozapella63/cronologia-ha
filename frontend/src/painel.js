@@ -2226,14 +2226,14 @@ export const painelStyles = css`
   .pn-voo-cod { display: inline-flex; align-items: center; gap: 6px; font-family: var(--rv-display); font-weight: 700; font-size: 15px; letter-spacing: 0.04em; color: var(--rv-text); }
   .pn-voo-cod .i { width: 16px; height: 16px; color: var(--rv-accent-ink); }
   .pn-voo.alerta .pn-voo-cod .i { color: var(--rv-late); }
-  .pn-voo-nota { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+  .pn-voo-nota { font-style: normal; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
     background: color-mix(in srgb, var(--rv-text) 7%, transparent); color: var(--rv-muted); }
   .pn-voo-st { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
     background: color-mix(in srgb, var(--rv-accent) 16%, transparent); color: var(--rv-accent-ink); }
   .pn-voo.hoje .pn-voo-st { background: color-mix(in srgb, var(--rv-ok) 14%, transparent); color: var(--rv-ok-ink); }
   .pn-voo.alerta .pn-voo-st { background: color-mix(in srgb, var(--rv-late) 16%, transparent); color: var(--rv-late); }
   .pn-voo-tempo { display: grid; gap: 2px; text-align: center; padding: 4px 0; }
-  .pn-voo-tempo small { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rv-muted); }
+  .pn-voo-tempo small { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rv-muted); }
   .pn-voo-tempo b { font-family: var(--rv-display); font-weight: 700; font-size: 28px; line-height: 1.08; color: var(--rv-accent-ink); font-variant-numeric: tabular-nums; }
   .pn-voo.alerta .pn-voo-tempo b { color: var(--rv-late); }
   .pn-voo-rota { display: grid; grid-template-columns: minmax(0, 1fr) minmax(48px, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; }
@@ -2256,7 +2256,7 @@ export const painelStyles = css`
   .pn-voo-perf::after { right: -7px; }
   .pn-voo-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 6px; }
   .pn-voo-meta > div { display: grid; gap: 2px; min-width: 0; }
-  .pn-voo-meta span { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--rv-muted); }
+  .pn-voo-meta span { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--rv-muted); }
   .pn-voo-meta b { font-family: var(--rv-display); font-weight: 700; font-size: 15px; color: var(--rv-text); font-variant-numeric: tabular-nums; }
   .pn-voo-meta > div.dest b { color: var(--rv-accent-ink); }
   .pn-voo.alerta .pn-voo-meta > div.dest b { color: var(--rv-late); }
@@ -2914,10 +2914,8 @@ export const painelStyles = css`
     align-items: center;
     gap: 8px;
     padding: 10px 10px 4px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--rv-muted);
   }
   .pn-ach-grp:not(:first-child) {

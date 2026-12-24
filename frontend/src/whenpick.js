@@ -67,7 +67,7 @@ const STYLE = `
 .wp .ss-sheet{max-height:min(86vh,680px)}
 .wp-now{padding:0 20px 4px;font:600 40px/1.1 var(--wp-display);font-variant-numeric:tabular-nums;color:var(--wp-ink);flex:none}
 .wp-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 8px}
-.wp-lab{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ss-mut);padding:12px 4px 6px}
+.wp-lab{font-size:14px;font-weight:600;color:var(--ss-mut);padding:12px 4px 6px}
 .wp-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .wp-cell{min-width:0;min-height:44px;padding:0;border:0;border-radius:12px;background:var(--ss-soft2);color:inherit;font:inherit;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
 .wp-cell:focus-visible{background:var(--ss-soft);outline:none}

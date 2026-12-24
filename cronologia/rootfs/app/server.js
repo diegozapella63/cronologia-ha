@@ -116,7 +116,20 @@ const pedido = (fn) => {
 };
 const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
 /** O que a pessoa lê do que falhou: sem a conexão, a frase da família (a demora tem a dela: HA_FORA). */
-const dizer = (err) => (["ha_fora", "disconnected"].includes(err.code) || (err.message === HA_FORA && !ha.ready) ? SEM_CONEXAO : err.message || String(err));
+/** 1.222.0 (CR-F13): o que o Home Assistant diz em inglês; o que não está aqui vai para o Registro, com uma frase geral. */
+const DO_HA = [
+  [/quota|429|resource[_ ]?exhausted|rate.?limit|too many requests/i, "A IA chegou ao limite de uso por agora. Tente de novo mais tarde."],
+  [/event not found|no existing (event|item)|event.*does not exist/i, "Esse evento já não está no calendário. Feche e tente de novo."],
+  [/(calendar|entity).*not found/i, "O calendário não foi encontrado no Home Assistant. Recarregue e tente de novo."],
+  [/minimum event duration|end.*(before|after).*start|must be after/i, "O fim precisa ser depois do começo. Acerte e tente de novo."],
+];
+function dizer(err) {
+  if (["ha_fora", "disconnected"].includes(err.code) || (err.message === HA_FORA && !ha.ready)) return SEM_CONEXAO;
+  const texto = err.message || String(err);
+  if (!err.doHA) return texto;
+  log.warn(`Home Assistant: ${texto}`);
+  return (DO_HA.find(([re]) => re.test(texto)) || [0, "O Home Assistant recusou. Veja o motivo no Registro do app e tente de novo."])[1];
+}
 // Falar: the speech-to-text of Home Assistant (Assist)
 const voice = new Voice({ ha, rest: HA_REST, token: TOKEN, log, pick: () => store.data.app.voice_engine || "" });
 const usage = new AiUsage({ dir: DATA_DIR, sensor: "sensor.cronologia_ia_hoje", label: "CronologIA", rest: HA_REST, token: TOKEN, log, enabled: () => store.data.app.sensors_on === true && !store.data.app.ai_off });
@@ -567,6 +580,7 @@ const comecarDoZero = () =>
       if (resta.length) ficou.push({ nome: c.name, eventos: resta.length, motivo: "ficou", quais: resta.slice(0, 3) });
       home.refreshCalendar(c.entity_id);
     }
+    fs.rmSync(historico.arquivo, { force: true }); // 1.222.0: os Gráficos também começam do zero
     log.info(`Começar do zero: ${apagados} eventos apagados de ${cals.length} calendários`);
     mirror.schedule(0);
     return { ...counts(), events: apagados, ficou };
@@ -1139,6 +1153,8 @@ function replaced(data, what) {
   log.info(`Dados do app trocados (${what})`);
   pushPrefs();
   publicarCorreria(); // a opção CorrerIA pode ter vindo no arquivo
+  // 1.222.0: a semana que passou no arquivo fecha antes de abrir a de agora (sem aviso no celular)
+  home.rollover(true).catch((err) => log.warn(`Placar: ${err.message}`));
   home.resetPeriod();
   home.changed();
 }

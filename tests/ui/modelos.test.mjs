@@ -182,20 +182,20 @@ describe("models: Contas a pagar on the Agora", () => {
     const a = new App({ home: { gerencia: GER() }, form: { b: { id: "fat" } }, api });
     a._sheet = "bill";
     const v = a._renderBillSheet();
-    assert.equal(text(v), "Cartão Azul GerencIA · vence hoje R$ 100,00 · 12 compras na fatura Vence hoje Pagar hoje Pagar amanhã Paguei");
+    assert.equal(text(v), "Cartão Azul GerencIA · Vence hoje R$ 100,00 · 12 compras na fatura Pagar hoje Pagar amanhã Paguei");
     await click(v, "Paguei");
     assert.deepEqual([api.calls[0], a._sheet], [["payBill", "fat"], null]);
     const paid = new App({ home: { gerencia: GER() }, form: { b: { id: "paga" } }, api });
     paid._sheet = "bill";
-    assert.equal(text(paid._renderBillSheet()), "Aluguel GerencIA · paga R$ 100,00 · fixo do mês Vence hoje Casa Banco Azul Já está paga no GerencIA. Desfazer pagamento");
+    assert.equal(text(paid._renderBillSheet()), "Aluguel GerencIA · paga, vencimento hoje R$ 100,00 · fixo do mês Casa Banco Azul Já está paga no GerencIA. Desfazer pagamento");
     await click(paid._renderBillSheet(), "Desfazer pagamento");
     assert.deepEqual([api.calls[1], paid._sheet], [["unpayBill", "paga"], null]);
     // gone from the list meanwhile: the one the sheet opened with
     const gone = new App({ home: { gerencia: undefined }, form: { b: { id: "x", c: conta("x", { vencimento: "2026-11-10", categoria: "", tipo: "fatura", itens: 0 }) } } });
     gone._sheet = "bill";
-    assert.equal(text(gone._renderBillSheet()), "Conta x GerencIA · venceu há 8 dias R$ 100,00 · 0 compras na fatura Venceu terça, 10 de novembro Pagar hoje Pagar amanhã Paguei");
+    assert.equal(text(gone._renderBillSheet()), "Conta x GerencIA · Venceu terça, 10 de novembro R$ 100,00 · 0 compras na fatura Pagar hoje Pagar amanhã Paguei");
     const plain = new App({ form: { b: { id: "y", c: conta("y", { vencimento: "2026-11-25" }) } } });
-    assert.match(text(plain._renderBillSheet()), /vence em 7 dias R\$ 100,00 Vence quarta, 25 de novembro Casa Pagar hoje Pagar amanhã Paguei$/);
+    assert.match(text(plain._renderBillSheet()), /Vence quarta, 25 de novembro R\$ 100,00 Casa Pagar hoje Pagar amanhã Paguei$/);
     click(gone._renderBillSheet(), "Fechar");
     assert.equal(gone._sheet, null);
   });
@@ -1323,7 +1323,7 @@ describe("models: the fields of the form", () => {
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
     const a = open("rotina");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Rotina Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
+    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Rotina Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Outro Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
     click(view(), "Tarde");
     assert.deepEqual([a._form.allDay, a._form.period], [true, "tarde"]);
     click(view(), "Num horário");
@@ -1334,6 +1334,7 @@ describe("models: the fields of the form", () => {
     click(view(), "Qualquer hora");
     assert.equal(a._form.allDay, true);
     click(view(), "+20");
+    click(view(), "Outro");
     fire(view(), "Outro valor de pontos", "input", { target: { value: "45" } });
     click(view(), "Sem pontos");
     assert.equal(a._form.points, 0);
@@ -1357,7 +1358,7 @@ describe("models: the fields of the form", () => {
   it("a maintenance: how often, the last time (or the next), the points and how long before it shows", () => {
     const a = open("manutencao");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Manutenção Evento Remédio Conta Rotina Manutenção O que fazer Quem faz A Ana D Davi A cada · 6 meses 1 mês 3 meses 6 meses 1 ano Outro Feito pela última vez Próxima: Terça, 18 de mai de 2027 · em 181 dias Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Mostrar na tela inicial, antes da data 1 dia 3 dias 7 dias 15 dias 30 dias Outro Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Adicionar Tipo · Manutenção Evento Remédio Conta Rotina Manutenção O que fazer Quem faz A Ana D Davi A cada · 6 meses 1 mês 3 meses 6 meses 1 ano Outro Feito pela última vez Próxima: Terça, 18 de mai de 2027 · em 181 dias Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Outro Mostrar na tela inicial, antes da data 1 dia 3 dias 7 dias 15 dias 30 dias Outro Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
     click(view(), "1 ano");
     assert.deepEqual([a._form.every, a._form.everyOutro], [{ n: 1, unit: "anos" }, false]);
     const outro = (i) => controls(view()).filter((c) => c.text === "Outro").at(i).on.click();
@@ -1421,10 +1422,10 @@ describe("Mais › Avisos", () => {
     const a = house();
     // 1.162.0: o aviso em Configurações › Opções (parte "aviso"); as pessoas em Mais › Família
     const v = a._renderAlertsPanel("aviso");
-    assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Outro Quem cuida Ana Bia Testar no meu celular");
+    assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min 30 min 1 hora Outro Quem cuida Ana Bia Testar no meu celular");
     assert.equal(text(a._renderAlertsPanel()), "Pessoas e pets A Ana Avisa no próprio celular D Davi Avisa no celular de quem cuida Rex Pet · Avisa no celular de Ana B Bia Avisa no próprio celular T Tio Avisa no celular de quem cuida");
     fire(v, "Avisar no celular", "change", { target: { checked: false } });
-    click(v, "15 min depois");
+    click(v, "15 min");
     click(v, "Ana");
     click(v, "Bia");
     assert.deepEqual(a.prefs.map((p) => p.alerts), [{ meds: false, late: 30, caregivers: ["Bia"] }, { meds: true, late: 15, caregivers: ["Bia"] }, { meds: true, late: 30, caregivers: ["Bia", "Ana"] }, { meds: true, late: 30, caregivers: [] }]);
@@ -1462,7 +1463,7 @@ describe("Mais › Avisos", () => {
     assert.equal(text(off._renderAlertsPanel("aviso")), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio.");
     assert.equal(text(off._renderAlertsPanel()), "Pessoas e pets As pessoas do Home Assistant aparecem aqui. Adicionar pessoa ou pet");
     const none = new App({ home: { people: [DAVI] }, me: "Davi", cals: [] });
-    assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Outro Testar no meu celular Nenhum celular ligado a você no Home Assistant\.$/);
+    assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min 30 min 1 hora Outro Testar no meu celular Nenhum celular ligado a você no Home Assistant\.$/);
     const t = text(none._renderAlertsPanel());
     assert.match(t, /^Pessoas e pets D Davi Pessoa do Home Assistant Ninguém tem celular ligado no Home Assistant\. Ligue por lá, em Configurações › Pessoas\.$/);
     assert.match(render(none._renderAlertsPanel("aviso")).html, /aviso-test" disabled [\s\S]*class="field-hint test-why"[\s\S]*Nenhum celular ligado a você no Home Assistant\./);

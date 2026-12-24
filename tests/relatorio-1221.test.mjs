@@ -101,7 +101,7 @@ describe("os Gráficos, o Relatório e o PDF: a mesma casa, no meio do mês (CR-
   store.addPoints({ key: "d", at: as("2026-11-30", 23, 30), who: "Ana", points: 99, title: "Do mês passado", kind: "rotina" });
   const h = historicoDe(c);
   const rep = cronologiaReportData({ ...c, ...MES, historico: h.ler(), score: store.data.score, scoreOn: true, pessoas: PESSOAS });
-  const pdf = cronologiaReportPdf(rep, { periodLabel: "DEZ/2026", now: new Date(AGORA) });
+  const pdf = cronologiaReportPdf(rep, { periodLabel: "Dezembro de 2026", now: new Date(AGORA) });
   const doPdf = textosDoPdf(pdf);
 
   it("conta até agora, e o que falta do mês vem à parte", () => {
@@ -117,7 +117,7 @@ describe("os Gráficos, o Relatório e o PDF: a mesma casa, no meio do mês (CR-
   it("os quatro cartões dizem o mesmo nos Gráficos, no Relatório e no PDF", () => {
     const cartoes = cartoesDoResumo(rep.resumo, rep.periodo);
     assert.deepEqual(cartoes.map((x) => [x.nome, x.valor, ...x.linhas]), [
-      ["No período", String(rep.resumo.total), "3,3 por dia"],
+      ["Tudo na agenda", String(rep.resumo.total), "3,3 por dia"],
       ["Compromissos", "100%", "3 de 3 realizados", "mais 2 até o dia 31"],
       ["Rotinas", "94%", "15 de 16 feitas", "mais 17 até o dia 31"],
       ["Remédios", "97%", "30 de 31 tomados", "mais 31 até o dia 31"],
@@ -141,11 +141,11 @@ describe("os Gráficos, o Relatório e o PDF: a mesma casa, no meio do mês (CR-
     assert.deepEqual([soma(rep.compromissos, "realizados"), soma(rep.compromissos, "porVir")], [3, 2]);
     const rel = text(telaRel(rep));
     for (const [nome, conta, falta] of [
-      ["Regar as plantas", "13/14 (93%)", "Rotina · Ana · Varanda · mais 16 até o dia 31"],
-      ["Trocar a areia", "1/1 (100%)", "Rotina · Beto · Lavanderia · mais 1 até o dia 31"],
-      ["Trocar o filtro", "1/1 (100%)", "Manutenção · Beto · Cozinha"],
-      ["Losartana", "30/31 (97%)", "Ana · 1 comprimido · 08:00, 20:00 · mais 31 até o dia 31"],
-      ["Aula de inglês", "3/3 (100%)", "Casa · de 01/12 a 29/12 · Escola · mais 2 até o dia 31"],
+      ["Regar as plantas", "13 de 14 feitas (93%)", "Rotina · Ana · Varanda · mais 16 até o dia 31"],
+      ["Trocar a areia", "1 de 1 feitas (100%)", "Rotina · Beto · Lavanderia · mais 1 até o dia 31"],
+      ["Trocar o filtro", "1 de 1 feitas (100%)", "Manutenção · Beto · Cozinha"],
+      ["Losartana", "30 de 31 tomadas (97%)", "Ana · 1 comprimido · 08:00, 20:00 · mais 31 até o dia 31"],
+      ["Aula de inglês", "3 de 3 realizados (100%)", "Casa · de 01/12 a 29/12 · Escola · mais 2 até o dia 31"],
     ]) {
       assert.ok(rel.includes(`${nome} ${falta} ${conta}`), `${nome} | ${rel}`);
       const i = doPdf.lastIndexOf(nome);
@@ -571,7 +571,7 @@ describe("muitas colunas e números grandes", () => {
 });
 
 test("as contas em palavras", () => {
-  assert.deepEqual([contaDe(8, 9, 89), contaDe(0, 0, null, 1), contaDe(0, 0, null, 3), contaDe(1, 2, 50, 3)], ["8/9 (89%)", "por vir", "3 por vir", "1/2 (50%)"]);
+  assert.deepEqual([contaDe(8, 9, 89), contaDe(0, 0, null, 1), contaDe(0, 0, null, 3), contaDe(1, 2, 50, 3)], ["8 de 9 feitas (89%)", "por vir", "3 por vir", "1 de 2 feitas (50%)"]);
   assert.deepEqual([restoDe(9, 8, "até o dia 31"), restoDe(0, 8, "hoje"), restoDe(9, 0, "hoje")], ["mais 8 até o dia 31", "", ""]);
   // um servidor de antes (a tela nova com os dados velhos num instante da atualização): sem quebrar
   const velho = cartoesDoResumo({ total: 1234, mediaDia: 1.5, rotinasTotal: 1, rotinasFeitas: 1, rotinasPct: 100 }, undefined);

@@ -3549,7 +3549,7 @@ export const extraStyles = css`
     text-align: center;
   }
   .sm-wd {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--rv-muted);
     padding: 4px 0;

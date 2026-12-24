@@ -669,7 +669,7 @@ describe("Recompensas: points apart, and a wrong score taken off", () => {
   it("Pontos avulsos: what, who and how many; Dar only with the three", async () => {
     const a = new App({ api: fakeApi({ scoreExtra: null }), form: { who: "", points: 10, title: "" } });
     let v = a._renderExtraSheet();
-    assert.match(text(v), /^Pontos avulsos Para o que não está na agenda\. O que foi feito Quem fez A Ana D Davi Todos Pontos \+5 \+10 \+20 \+30 \+50 Dar 10 pontos$/);
+    assert.match(text(v), /^Pontos avulsos Para o que não está na agenda\. O que foi feito Quem fez A Ana D Davi Todos Pontos \+5 \+10 \+20 \+30 \+50 Outro Dar 10 pontos$/);
     assert.match(render(v).html, /<button class="btn primary" disabled /);
     const ta = controls(v).find((c) => c.tag === "textarea");
     ta.on.input({ target: { value: " Lavou o carro " } });
@@ -677,6 +677,7 @@ describe("Recompensas: points apart, and a wrong score taken off", () => {
     click(v, /Davi/);
     click(v, "+30");
     assert.deepEqual([a._form.who, a._form.points], ["Davi", 30]);
+    click(a._renderExtraSheet(), "Outro");
     fire(a._renderExtraSheet(), "Outro valor", "input", { target: { value: "45" } });
     v = a._renderExtraSheet();
     assert.match(text(v), /Dar 45 pontos$/);
@@ -993,9 +994,9 @@ describe("Mais › Recompensas: the settings", () => {
     fire(before._renderScoreSettings(), "Usar recompensas", "change", { target: { checked: true } });
     assert.deepEqual(before.prefs[0].score.participants, ["Caio"]);
     const nobody = new App({ score: null, home: { people: [REX] } });
-    assert.equal(text(nobody._renderScoreSettings()), "Placar Usar recompensas Sem pessoas no Home Assistant.");
+    assert.equal(text(nobody._renderScoreSettings()), "Placar Usar recompensas Nenhuma pessoa da casa no Home Assistant.");
     assert.match(render(nobody._renderScoreSettings()).html, /role="switch" checked="false" disabled /);
-    assert.equal(text(Object.assign(new App({ score: null }), { _ix: () => ({}) })._renderScoreSettings()), "Placar Usar recompensas Sem pessoas no Home Assistant.");
+    assert.equal(text(Object.assign(new App({ score: null }), { _ix: () => ({}) })._renderScoreSettings()), "Placar Usar recompensas Nenhuma pessoa da casa no Home Assistant.");
   });
 
   it("on: who plays, when it closes, each switch (1.155.0: the deméritos stay in Mais › Recompensas)", () => {
@@ -1003,7 +1004,7 @@ describe("Mais › Recompensas: the settings", () => {
     const v = a._renderScoreSettings();
     const t = text(v);
     assert.match(t, /^Placar Usar recompensas Placar da casa, prêmio e deméritos\. Quem participa A Ana D Davi C Caio O placar fecha /);
-    assert.match(t, /Semanal Quinzenal Mensal Outro Marcar pontos em Recompensas Mostra o cartão Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia da Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\.$/);
+    assert.match(t, /Semanal Quinzenal Mensal Outro Marcar pontos em Recompensas Mostra o cartão Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia do Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\.$/);
     // 1.155.0: o Placar foi para Configurações › Opções; os deméritos ficam em Mais › Recompensas (_renderRewardsMais)
     assert.doesNotMatch(t, /Deméritos/);
     const turn = (label, checked) => fire(v, label, "change", { target: { checked } });
@@ -1014,8 +1015,8 @@ describe("Mais › Recompensas: the settings", () => {
     turn("Marcar por outras pessoas", true);
     turn("Marcar por outras pessoas", false);
     turn("Resultado no celular", false);
-    turn("Placar na tela cheia da Agora", false);
-    turn("Placar na tela cheia da Agora", true);
+    turn("Placar na tela cheia do Agora", false);
+    turn("Placar na tela cheia do Agora", true);
     turn("Lembrete diário", true);
     turn("Lembrete diário", false);
     const sc = a.prefs.filter((p) => p.score).map((p) => p.score);

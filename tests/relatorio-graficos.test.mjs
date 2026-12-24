@@ -372,7 +372,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rRel.html, /chart-column:Resumo/);
   assert.doesNotMatch(rRel.html, /rep-sw|type="checkbox"/, "1.180.0 (o dono: «pode tirar fora essas opções»): sem as chaves");
   assert.doesNotMatch(rRel.html, /dobrar-tudo|cr-opcoes|O que entra no relatório/);
-  assert.match(rRel.html, /Dentista<\/b><small>Casa · 07\/12 · 15:00 · Centro<\/small><\/span>\s*<span class="rep-right">1\/1 \(100%\)/);
+  assert.match(rRel.html, /Dentista<\/b><small>Casa · 07\/12 · 15:00 · Centro<\/small><\/span>\s*<span class="rep-right">1 de 1 realizados \(100%\)/);
   assert.match(rRel.html, /class="rep-grade"/);
   assert.match(rRel.html, /class="rep-marca"/);
   assert.match(rRel.html, /btn primary rep-pdf"/);

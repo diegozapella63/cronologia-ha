@@ -88,7 +88,7 @@ describe("Tela cheia › Remédios de hoje: from 1 h before", () => {
   });
 });
 
-// 1.90.0: the placar in the Tela cheia (Mais › Recompensas › Na tela cheia da Agora, on unless turned off)
+// 1.90.0: the placar in the Tela cheia (Mais › Recompensas › Na tela cheia do Agora, on unless turned off)
 const SCORE = {
   enabled: true, period: "semana", participants: ["Ana", "Davi"], leader: "Ana", current: { label: "16 a 22/11", start: "2026-11-16", end: "2026-11-22" },
   rows: [{ name: "Ana", points: 40, count: 4, demerits: 0 }, { name: "Davi", points: 25, count: 3, demerits: 0 }], entries: [],
@@ -118,11 +118,11 @@ describe("Tela cheia › Placar", () => {
   it("the switch in Mais › Recompensas: on to begin with; off saves false, on removes it", async () => {
     const app = new App({ score: SCORE });
     const view = app._renderScoreSettings();
-    assert.match(text(view), /Na tela cheia da Agora/);
+    assert.match(text(view), /Na tela cheia do Agora/);
     assert.match(text(view), /Os pontos e quem está ganhando\./);
-    await fire(view, "Placar na tela cheia da Agora", "change", { target: { checked: false } });
+    await fire(view, "Placar na tela cheia do Agora", "change", { target: { checked: false } });
     assert.deepEqual(app.prefs.at(-1), { placar_cheia: false });
-    await fire(view, "Placar na tela cheia da Agora", "change", { target: { checked: true } });
+    await fire(view, "Placar na tela cheia do Agora", "change", { target: { checked: true } });
     assert.deepEqual(app.prefs.at(-1), { placar_cheia: null });
   });
 });

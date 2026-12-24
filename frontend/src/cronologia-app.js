@@ -3864,7 +3864,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     // frase de baixo (que é só dos ligados); o Voltar à ordem de sempre volta só a ordem
     const hidden = this._nowHidden();
     return ordemJanela(this, icon, {
-      note: "A ordem da Agora e quais cartões aparecem, só para você.",
+      note: "A ordem do Agora e quais cartões aparecem, só para você.",
       rows: ids.map((id) => ({ id, ic: meta[id][0], name: meta[id][1], sub: hidden.has(id) ? "" : meta[id][2](), off: hidden.has(id) })),
       drop: (id, to) => this._dropNowCard(id, to),
       reset: ids.join() !== NOW_CARDS.join() ? () => this._saveNowOrder(null) : null,
@@ -5180,6 +5180,12 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     </div>`;
   }
 
+  _manutAtrasada(e) {
+    if (!e.kind || e.kind.kind !== "manutencao") return false;
+    const m = (this._ix().maint || []).find((x) => x.cal === e.cal && x.uid === e.uid);
+    return !!m && m.days < 0;
+  }
+
   _renderEventSheet() {
     const e = this._form.ev;
     const now = new Date(this._now);
@@ -5196,7 +5202,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const soon = e.start > now ? untilLabel(e.start - now) : e.end > now ? "acontecendo agora" : "";
     // 1.209.1: a cor do calendário só no cabeçalho (o pontinho antes do nome dele e o «em 2 h»), não na janela toda
     return html`
-      ${this._fichaHead((KIND_UI[e.kind ? e.kind.kind : ""] || KIND_UI[""]).icon, e.summary, html`<span class="ev-swatch"></span>${cal ? this._calLabel(cal) : e.cal}${soon ? html` · <b>${soon}</b>` : nothing}`, colorVars(this._colorOfEvent(e), this._dark))}
+      ${this._fichaHead((KIND_UI[e.kind ? e.kind.kind : ""] || KIND_UI[""]).icon, e.summary, html`<span class="ev-swatch"></span>${cal ? this._calLabel(cal) : e.cal}${soon ? html` · <b>${soon}</b>` : nothing}${this._manutAtrasada(e) ? html` · <b class="atrasada">atrasada</b>` : nothing}`, colorVars(this._colorOfEvent(e), this._dark))}
       ${/* 1.202.0 (o dono, com a janela de uma rotina e a de um remédio: "essas informações deixa dentro de uma sessão
            retraivel tbm"; "mesma coisa aqui"): a hora, o Repete, o local e o resto numa seção Detalhes, que fecha como as
            outras; os botões (Feito, Quem fez?, Pular) embaixo dela. E (o dono: "os anexos devem aparecer somente no editar
@@ -5580,7 +5586,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
           ${[
             ["3m", "Próximos 3 meses"],
             ["12m", "Próximos 12 meses"],
-            ["year", "Último ano e próximo"],
+            ["year", "Do ano passado ao ano que vem"],
           ].map(([k, label]) => html`<button class="pick ${f.range === k ? "on" : ""}" @click=${() => this._setForm({ range: k })}>${icon("calendar-range")}<span>${label}</span></button>`)}
           ${/* 1.219.0: o Outro abre com as datas do que estava marcado */ ""}
           ${outroBotao({ on: outro, dito: outro ? datasTexto(f.de, f.ate) : "", abre: () => !outro && this._setForm({ range: "outro", de: ymd(a), ate: ymd(addDays(b, -1)) }) })}

@@ -8,7 +8,7 @@ const diaMes = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 export const umMuitos = (n, um, muitos) => `${num(n)} ${n === 1 ? um : muitos}`;
 
 /** A conta de uma linha: «8/9 (89%)»; sem nada vencido até agora, «3 por vir» (uma vez só, «por vir»). */
-export const contaDe = (feitos, de, pct, porVir = 0) => (de || !porVir ? `${feitos}/${de} (${pct}%)` : porVir === 1 ? "por vir" : `${num(porVir)} por vir`);
+export const contaDe = (feitos, de, pct, porVir = 0, quais = "feitas") => (de || !porVir ? `${feitos} de ${de} ${quais} (${pct}%)` : porVir === 1 ? "por vir" : `${num(porVir)} por vir`);
 
 /** O que falta dela no período: «mais 8 até o dia 31» (ate: o periodo.ate); sem nada vencido, a conta já diz. */
 export const restoDe = (de, porVir, ate) => (de && porVir ? `mais ${num(porVir)} ${ate}` : "");
@@ -28,7 +28,7 @@ export function cartoesDoResumo(r, { ate = "" } = {}) {
   });
   const nada = (t) => (r.semMarcas ? "Sem registro" : t);
   return [
-    { id: "total", ic: "calendar-range", nome: "No período", valor: num(r.total), anel: null, linhas: [`${String(r.mediaDia).replace(".", ",")} por dia`] },
+    { id: "total", ic: "calendar-range", nome: "Tudo na agenda", valor: num(r.total), anel: null, linhas: [`${String(r.mediaDia).replace(".", ",")} por dia`] },
     conta("compromissos", "calendar-days", "Compromissos", r.eventosRealizados, r.eventosRealizados, r.eventosPorVir, r.eventosPct, "realizado", "realizados", "Nenhum"),
     conta("rotinas", "spray-can", "Rotinas", r.rotinasFeitas, r.rotinasTotal, r.rotinasPorVir, r.rotinasPct, "feita", "feitas", nada("Nenhuma")),
     conta("remedios", "pill", "Remédios", r.remediosTomados, r.remediosTotal, r.remediosPorVir, r.remediosPct, "tomado", "tomados", nada("Nenhum")),

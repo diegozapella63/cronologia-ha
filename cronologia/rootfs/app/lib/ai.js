@@ -534,7 +534,8 @@ export class AI {
       const got = await this._gerar(entity, { task_name: tarefa("conversa"), instructions: soMaterial(prompt), structure: CHAT_STRUCTURE }, files);
       out = got.data;
       uso = got.uso;
-      const reply = replyOf(out);
+      // 1.222.0 (CR-F14): resposta fora do formato que é código não aparece na Conversa
+      const reply = replyOf(out).replace(/^\s*(?:[{[]|```)[\s\S]*$/, "");
       const actions = parseChatActions(out && typeof out === "object" ? out.acoes : null, payload.context);
       if (!reply && !actions.length) throw coded("formato", "A IA não respondeu. Tente de novo.");
       return { reply, actions, provider: entity.name };

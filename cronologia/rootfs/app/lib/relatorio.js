@@ -9,6 +9,8 @@ const DAY_MS = 86400000;
 const pad = (n) => String(n).padStart(2, "0");
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
+const MES_INTEIRO = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
 export const PALETTE_HEX = {
   vermelho: "#FF5A4F", coral: "#FF8A65", laranja: "#FFA23E", ouro: "#F2C14E", verde: "#8BD45F", menta: "#4ED3A6",
   turquesa: "#3CCBDA", azul: "#62B5FF", indigo: "#8F9BFF", lilas: "#B99BFF", rosa: "#FF77A9", grafite: "#9CA3AF",
@@ -58,11 +60,11 @@ export function rangeFromKey(periodo = "30d", now = new Date(), { inicio = "", f
   } else if (periodo === "mes") {
     s = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
     e = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-    label = `${MESES[hoje.getMonth()].toUpperCase()}/${hoje.getFullYear()}`;
+    label = `${MES_INTEIRO[hoje.getMonth()]} de ${hoje.getFullYear()}`;
   } else if (periodo === "mes-passado") {
     s = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
     e = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
-    label = `${MESES[s.getMonth()].toUpperCase()}/${s.getFullYear()}`;
+    label = `${MES_INTEIRO[s.getMonth()]} de ${s.getFullYear()}`;
   } else if (periodo === "90d") {
     s = addDays(hoje, -89);
     label = "Últimos 3 meses";
@@ -710,7 +712,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   if (rep.remedios.length) {
     secao("Remédios", "pill");
     desdeQuando();
-    for (const m of rep.remedios) linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir), m.pct == null ? "#667085" : m.pct >= 80 ? "#2E7D32" : "#C62828");
+    for (const m of rep.remedios) linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir, "tomadas"), m.pct == null ? "#667085" : m.pct >= 80 ? "#2E7D32" : "#C62828");
     y += 6;
   }
 
@@ -724,7 +726,7 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   if (rep.compromissos.length) {
     // 1.179.0: como as rotinas, quantas vezes já aconteceu
     secao("Compromissos", "calendar-days");
-    for (const c of rep.compromissos) linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir), c.pct == null ? "#667085" : "#151922");
+    for (const c of rep.compromissos) linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir, "realizados"), c.pct == null ? "#667085" : "#151922");
     y += 6;
   }
 

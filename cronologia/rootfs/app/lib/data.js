@@ -37,6 +37,13 @@ export function appData(store, version, events = [], fora = []) {
   return { app_name: "CronologIA", app_version: version, exported_at: new Date().toISOString(), ...rest, events, ...(fora.length ? { calendarios_fora: fora } : {}) };
 }
 
+/** 1.222.0: o fim de um evento de dia inteiro é o dia seguinte (o padrão do calendário): na planilha, o último dia. */
+const ultimoDia = (s) => {
+  const d = new Date(`${String(s).slice(0, 10)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return Number.isFinite(+d) ? d.toISOString().slice(0, 10) : s;
+};
+
 const when = (s, allDay) => {
   if (!s) return "";
   if (allDay) return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
@@ -49,7 +56,7 @@ export function eventsCSV(calendars) {
   for (const cal of calendars) {
     for (const e of cal.events) {
       const k = parseKind(e.description);
-      rows.push([cal.name, e.summary, when(e.start, e.all_day), when(e.end, e.all_day), e.all_day ? "sim" : "", e.location || "", e.rrule || "", k ? KINDS[k.kind].label : "", e.description || ""]);
+      rows.push([cal.name, e.summary, when(e.start, e.all_day), when(e.all_day && e.end ? ultimoDia(e.end) : e.end, e.all_day), e.all_day ? "sim" : "", e.location || "", e.rrule || "", k ? KINDS[k.kind].label : "", e.description || ""]);
     }
   }
   return csv(rows);

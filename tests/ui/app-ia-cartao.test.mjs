@@ -196,7 +196,7 @@ describe("the clock of a ticket, the order of the cards and the app offline", ()
   it("1.199.3 (o dono, no ResolvIA: «No resolvia também opção de inativar um card»): the switch Mostrar; a card off leaves Agora, per person", async () => {
     const app = await abrir();
     let h = render(app._renderNowCardsSheet()).html;
-    assert.match(t(app._renderNowCardsSheet()), /^Ordem dos cartões A ordem da Agora e quais cartões aparecem, só para você\./);
+    assert.match(t(app._renderNowCardsSheet()), /^Ordem dos cartões A ordem do Agora e quais cartões aparecem, só para você\./);
     assert.equal((h.match(/aria-label="Mostrar /g) || []).length, 10, "one switch a card");
     assert.match(h, /checked="true"[^>]*aria-label="Mostrar Busca"/);
     assert.match(render(app._renderNow()).html, /now-busca/, "the Busca in Agora");

@@ -1,4 +1,4 @@
-// tests/ui: as teclas do app inteiro (com a MockApi da prévia) na Tela cheia da Agora: o Esc sai (não com uma janela,
+// tests/ui: as teclas do app inteiro (com a MockApi da prévia) na Tela cheia do Agora: o Esc sai (não com uma janela,
 // a câmera ou dentro do CorrerIA; o Esc de dentro de uma janela fica nela), as setas passam as folhas do MemorIA (não com
 // Ctrl, Alt, Shift ou Meta, nem escrevendo), o Ctrl+Espaço abre a Conversa e o «/» vai ao Buscar (não escrevendo,
 // nem com uma janela aberta, nem na Tela cheia).

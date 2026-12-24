@@ -81,7 +81,6 @@ export const AgoraResumoMixin = (Base) =>
       if (!this._home) return nothing;
       const f = hojeFalta(this, now);
       const bits = [
-        f.atrasados.length ? plural(f.atrasados.length, "atrasado", "atrasados") : "",
         f.medsFalta.length ? plural(f.medsFalta.length, "remédio", "remédios") : "",
         f.rotFalta.length ? plural(f.rotFalta.length, "rotina", "rotinas") : "",
         f.todos.length ? plural(f.todos.length, "tarefa", "tarefas") : "",
@@ -94,7 +93,7 @@ export const AgoraResumoMixin = (Base) =>
           <div class="fl-info">
             <div class="fl-ola">${greeting(this._userName(), now)}</div>
             ${f.total
-              ? html`<div class="fl-big">${f.total}<small>para hoje</small></div>
+              ? html`<div class="fl-big">${f.total}<small>para hoje${f.atrasados.length ? `, ${plural(f.atrasados.length, "atrasado", "atrasados")}` : ""}</small></div>
                   <div class="fl-sub">${bits.join(" · ")}</div>`
               : html`<div class="fl-big">Tudo<small>em dia</small></div>
                   <div class="fl-sub">Nada pendente hoje. Aproveita.</div>`}

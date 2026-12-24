@@ -307,7 +307,7 @@ export const DataMixin = (Base) =>
             ${line("Eventos (CSV)", "Abre no Excel e no Google Planilhas, com um evento por linha.", exp("csv", "Baixar CSV"), "sheet")}
             ${line("Agenda (.ics)", "Os eventos dos calendários que você escolher, para abrir no Google Agenda, no Outlook ou no iPhone.", html`<button class="btn outline sm" @click=${() => this._openExport()}>${icon("calendar")}Escolher</button>`, "calendar")}
             ${line("Dados completos (JSON)", "Os ajustes, os remédios, rotinas, contas e manutenções, as marcações e os pontos, para backup ou para outro sistema.", exp("json", "Baixar JSON"), "braces")}
-            ${line("Tudo (ZIP)", "Os dados do app, os eventos de cada calendário em .ics e as planilhas de eventos e pontos num arquivo só.", exp("zip", "Baixar ZIP"), "archive")}
+            ${line("Tudo (ZIP)", "Os dados do app, os eventos de cada calendário em .ics e as planilhas de eventos e pontos num arquivo só. As chaves das Integrações não vão junto.", exp("zip", "Baixar ZIP"), "archive")}
           </ul>
         </div>
         <div class="panel">

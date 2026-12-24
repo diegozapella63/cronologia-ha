@@ -945,7 +945,7 @@ export const calStyles = css`
     border-radius: 50%;
   }
   .cell .dots b {
-    font-size: 10px;
+    font-size: 12px;
     line-height: 6px;
     color: var(--rv-muted);
   }
@@ -1120,7 +1120,7 @@ export const calStyles = css`
     border-bottom: 1px solid var(--rv-line);
   }
   .tg-label {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.1;
     color: var(--rv-muted);
     padding-top: 3px;
@@ -1175,7 +1175,7 @@ export const calStyles = css`
     position: absolute;
     right: 4px;
     transform: translateY(-50%);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--rv-muted);
     font-variant-numeric: tabular-nums;
@@ -1343,6 +1343,9 @@ export const calStyles = css`
   .ev-cal b {
     color: var(--ci);
     font-weight: 600;
+  }
+  .ev-cal b.atrasada {
+    color: var(--rv-late);
   }
   .ev-facts {
     display: flex;
@@ -2130,7 +2133,7 @@ export const calStyles = css`
     font-weight: 700;
   }
   .bill-due small {
-    font-size: 11px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--rv-muted);
@@ -2571,10 +2574,8 @@ export const calStyles = css`
     flex-direction: column;
   }
   .aw-over {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: color-mix(in srgb, var(--aw-sky) 60%, var(--aw-ink));
   }
   .aw-title {
@@ -2881,6 +2882,12 @@ export const calStyles = css`
     width: 17px;
     height: 17px;
   }
+  /* 1.222.0: com o Ninguém em casa desligado, os voos são a primeira coisa do quadro: sem a faixa vazia e a linha */
+  .sub-box > .voos-box:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
   .voos-box {
     margin-top: 14px;
     padding-top: 12px;
@@ -3012,10 +3019,8 @@ export const calStyles = css`
     font-size: 14px;
   }
   .airlabs-cota-k {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
     color: var(--c);
   }
   .airlabs-cota-v {

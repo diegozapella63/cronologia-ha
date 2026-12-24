@@ -123,6 +123,7 @@ export class HAClient extends EventEmitter {
         else {
           const err = new Error((msg.error && msg.error.message) || "Request failed");
           err.code = msg.error && msg.error.code;
+          err.doHA = true; // o texto é do Home Assistant, em inglês (server.js, dizer)
           p.reject(err);
         }
         return;

@@ -963,6 +963,7 @@ export const RewardsMixin = (Base) =>
     _renderExtraSheet() {
       const f = this._form;
       const s = this._score() || { participants: [] };
+      const outro = !!f.custom || ![5, 10, 20, 30, 50].includes(Number(f.points));
       return html`${this._sheetHead("Pontos avulsos")}
         <p class="sheet-note top">Para o que não está na agenda.</p>
         <label class="field" data-sem-dobrar><span class="flabel">O que foi feito</span><textarea class="grow" rows="1" id="ex-title" aria-required="true" .value=${f.title} placeholder="Ex.: Lavou o carro" maxlength="120" @keydown=${oneLine} @input=${(e) => this._setForm({ title: e.target.value })}></textarea></label>
@@ -974,9 +975,10 @@ export const RewardsMixin = (Base) =>
         </div>
         <div class="field"><span class="flabel">Pontos</span>
           <div class="chip-row c3">
-            ${[5, 10, 20, 30, 50].map((n) => html`<button class="pick ${Number(f.points) === n ? "on" : ""}" @click=${() => this._setForm({ points: n })}>${icon("trophy")}<span>+${n}</span></button>`)}
-            <input type="text" inputmode="numeric" maxlength="4" class="num-input" .value=${String(f.points)} aria-label="Outro valor" @input=${(e) => this._setForm({ points: soNumero(e, true) })} />
+            ${[5, 10, 20, 30, 50].map((n) => html`<button class="pick ${Number(f.points) === n && !outro ? "on" : ""}" @click=${() => this._setForm({ points: n, custom: false })}>${icon("trophy")}<span>+${n}</span></button>`)}
+            <button class="pick ${outro ? "on" : ""}" @click=${() => this._setForm({ custom: true })}>${icon("pencil")}<span>Outro</span></button>
           </div>
+          ${outro ? html`<div class="time-row"><input type="text" inputmode="numeric" maxlength="4" class="num-input" .value=${String(f.points)} aria-label="Outro valor" @input=${(e) => this._setForm({ points: soNumero(e, true), custom: true })} /><span class="tl">pontos</span></div>` : nothing}
         </div>
         <div class="sheet-actions">
           <button class="btn primary" ?disabled=${!f.who || !(f.title || "").trim() || !Number(f.points)} @click=${() => this._saveExtra()}>${icon("trophy")}Dar ${Number(f.points) || 0} pontos${f.who === TODOS ? " a cada um" : ""}</button>
@@ -1253,7 +1255,7 @@ export const RewardsMixin = (Base) =>
       // turned on here: who played before, else the people of Home Assistant (pets do not play)
       const start = s && s.participants && s.participants.length ? s.participants : (this._ix().people || []).filter((p) => p.person && !p.pet).map((p) => p.name);
       const sw = html`<div class="row switch-row">
-        <div class="grow"><div class="label">Usar recompensas</div><div class="hint">${on || start.length ? "Placar da casa, prêmio e deméritos." : "Sem pessoas no Home Assistant."}</div></div>
+        <div class="grow"><div class="label">Usar recompensas</div><div class="hint">${on || start.length ? "Placar da casa, prêmio e deméritos." : "Nenhuma pessoa da casa no Home Assistant."}</div></div>
         <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} ?disabled=${!on && !start.length} @change=${(e) => this._scorePrefs(e.target.checked ? { enabled: true, participants: start, anchor: ymd(new Date()) } : { enabled: false })} aria-label="Usar recompensas" /><span class="track"></span></label>
       </div>`;
       // Mais › Recompensas (its own screen since 1.64.0: the title is already Recompensas)
@@ -1272,7 +1274,7 @@ export const RewardsMixin = (Base) =>
       if (!(s && s.enabled && s.participants.length))
         return html`<div class="panel score-off" id="recompensas-off">
           ${this._secHead("trophy", "Placar desligado", "Ligue o Usar recompensas em Configurações › Opções.")}
-          <div class="cat-nova"><button class="btn outline" @click=${() => this._go(pathOf({ name: "more", tab: "opcoes", config: true }))}>${icon("settings-2")}Abrir as Opções</button></div>
+          <div class="ai-actions"><button class="btn outline" @click=${() => this._go(pathOf({ name: "more", tab: "opcoes", config: true }))}>${icon("settings-2")}Abrir as Opções</button></div>
         </div>`;
       // 1.159.0 (o dono: "na aba recompensas coloca o procurar lá no topo, igual nos outros, ele deve procurar nas duas
       // sessões"): um Procurar só, no alto, como nos Calendários (o Abrir tudo na mesma linha, `lado`), que procura nos
@@ -1369,8 +1371,8 @@ export const RewardsMixin = (Base) =>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${s.notify !== false} @change=${(e) => this._scorePrefs({ notify: e.target.checked })} aria-label="Resultado no celular" /><span class="track"></span></label>
         </div>
         <div class="row switch-row">
-          <div class="grow"><div class="label">Na tela cheia da Agora</div><div class="hint">Os pontos e quem está ganhando.</div></div>
-          <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._placarFullOn()} @change=${(e) => this._saveAppPrefs({ placar_cheia: e.target.checked ? null : false })} aria-label="Placar na tela cheia da Agora" /><span class="track"></span></label>
+          <div class="grow"><div class="label">Na tela cheia do Agora</div><div class="hint">Os pontos e quem está ganhando.</div></div>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._placarFullOn()} @change=${(e) => this._saveAppPrefs({ placar_cheia: e.target.checked ? null : false })} aria-label="Placar na tela cheia do Agora" /><span class="track"></span></label>
         </div>
         <div class="row switch-row">
           <div class="grow"><div class="label">Lembrete diário</div><div class="hint">Os pontos e quem está ganhando, no celular.</div></div>

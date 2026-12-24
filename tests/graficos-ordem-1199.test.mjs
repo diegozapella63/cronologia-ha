@@ -143,7 +143,7 @@ describe("1.199.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
     assert.match(app, /if \(st\.target !== index\) soltar\(row\.dataset\.card, rows\[st\.target\]\.dataset\.card\);/);
     assert.doesNotMatch(app, /\$\{renderGraficosOrdem\(this, icon\)\}/);
     assert.match(app, /this\._sheet === "graficos"\) body = renderGraficosOrdem\(this, icon\)/);
-    assert.match(app, /return ordemJanela\(this, icon, \{\r?\n\s+note: "A ordem da Agora e quais cartões aparecem, só para você\."/);
+    assert.match(app, /return ordemJanela\(this, icon, \{\r?\n\s+note: "A ordem do Agora e quais cartões aparecem, só para você\."/);
   });
 });
 

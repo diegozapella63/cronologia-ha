@@ -193,7 +193,7 @@ const diasDaRegra = (byday) => (byday.length ? `;BYDAY=${byday.toSorted().map((d
 /** O que a janela diz da repetição: igual ao de quando abriu, a regra da agenda fica como estava. */
 const daRepeticao = (f) => JSON.stringify([f.freq, f.interval, f.intervalU, f.byday, f.dur, f.until, f.days, f.repeat, f.cada, f.date, f.allDay]);
 // o Avisar de novo se não tomar: as prontas e o Outro (de 1 minuto a 12 horas)
-const LATE_PRONTAS = [[0, "Não"], [15, "15 min depois"], [30, "30 min"], [60, "1 hora"]];
+const LATE_PRONTAS = [[0, "Não"], [15, "15 min"], [30, "30 min"], [60, "1 hora"]];
 const LATE_MAX = { minutos: 720, horas: 12 };
 const emHoras = (min) => (min >= 60 && min % 60 === 0 ? { n: min / 60, unit: "horas" } : { n: min, unit: "minutos" });
 // a conta que vai para o GerencIA se repete em meses inteiros (1 ano são 12)
@@ -1400,10 +1400,9 @@ export const ModelsMixin = (Base) =>
       const now = new Date(this._now);
       const due = fromYmd(c.vencimento);
       return html`
-        ${this._fichaHead("receipt", c.descricao, html`GerencIA · <b>${dueLabel(c.vencimento, now, c.pago)}</b>`)}
+        ${this._fichaHead("receipt", c.descricao, html`GerencIA · <b>${c.pago ? `paga, vencimento ${dayLabel(due, now, { cap: false })}` : `${dayDiff(due, now) < 0 ? "Venceu" : "Vence"} ${dayLabel(due, now, { cap: false })}`}</b>`, !c.pago && dayDiff(due, now) < 0 ? "--ci:var(--rv-late)" : "")}
         <div class="ev-facts">
           <div class="fact">${icon("receipt")}<span><b>${formatMoney(c.valor)}</b>${c.tipo === "fatura" ? ` · ${plural(c.itens || 0, "compra", "compras")} na fatura` : c.tipo === "fixo" ? " · fixo do mês" : ""}</span></div>
-          <div class="fact">${icon("calendar")}<span>${dayDiff(due, now) < 0 ? "Venceu" : "Vence"} ${dayLabel(due, now, { cap: false })}</span></div>
           ${c.categoria ? html`<div class="fact">${icon("layers")}<span>${c.categoria}</span></div>` : nothing}
           ${c.conta ? html`<div class="fact">${icon("wallet")}<span>${c.conta}</span></div>` : nothing}
         </div>
@@ -1873,12 +1872,14 @@ export const ModelsMixin = (Base) =>
     _pointsField() {
       const f = this._form;
       const n = Number(f.points) || 0;
+      const outro = !!f.ptsOutro || ![0, 5, 10, 20, 30, 50].includes(n);
       return html`<div class="field">
         <span class="flabel">Pontos para quem fizer</span>
         <div class="chip-row c4 pts-row">
-          ${[0, 5, 10, 20, 30, 50].map((v) => html`<button class="pick ${n === v ? "on" : ""}" @click=${() => this._setForm({ points: v })}>${icon(v ? "trophy" : "x")}<span>${v ? `+${v}` : "Sem pontos"}</span></button>`)}
-          <input type="text" inputmode="numeric" maxlength="4" class="num-input" .value=${String(n)} aria-label="Outro valor de pontos" @input=${(e) => this._setForm({ points: soNumero(e) })} />
+          ${[0, 5, 10, 20, 30, 50].map((v) => html`<button class="pick ${n === v && !outro ? "on" : ""}" @click=${() => this._setForm({ points: v, ptsOutro: false })}>${icon(v ? "trophy" : "x")}<span>${v ? `+${v}` : "Sem pontos"}</span></button>`)}
+          <button class="pick ${outro ? "on" : ""}" @click=${() => this._setForm({ ptsOutro: true })}>${icon("pencil")}<span>Outro</span></button>
         </div>
+        ${outro ? html`<div class="time-row"><input type="text" inputmode="numeric" maxlength="4" class="num-input" .value=${String(n)} aria-label="Outro valor de pontos" @input=${(e) => this._setForm({ points: soNumero(e), ptsOutro: true })} /><span class="tl">pontos</span></div>` : nothing}
         ${n > 0 && !this._scoreOn() ? html`<span class="field-hint">${icon("trophy")}<span>O placar está desligado (aba <b>Recompensas</b>).</span></span>` : nothing}
       </div>`;
     }

@@ -418,7 +418,7 @@ export const graficosRelatorioStyles = css`
   }
   .g-tempo .g-col span,
   .g-meses .g-col span {
-    font-size: 11px;
+    font-size: 12px;
     text-transform: none;
     white-space: nowrap;
   }
@@ -1192,7 +1192,7 @@ export function renderCronologiaRelatorio(host, icon) {
           ? html`<div class="panel" id="cr-eventos">
               ${host._secHead("calendar-days", "Compromissos", `${umMuitos(st.compromissosTotal, "compromisso", "compromissos")}.`)}
               <ul class="rep-list">
-                ${st.compromissos.map((c) => linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir)))}
+                ${st.compromissos.map((c) => linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir, "realizados")))}
               </ul>
             </div>`
           : nothing}
@@ -1210,7 +1210,7 @@ export function renderCronologiaRelatorio(host, icon) {
           ? html`<div class="panel" id="cr-remedios">
               ${host._secHead("pill", "Remédios", quantos(st.remedios.length, "remédio", "remédios"))}
               <ul class="rep-list">
-                ${st.remedios.map((m) => linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir)))}
+                ${st.remedios.map((m) => linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir, "tomadas")))}
               </ul>
             </div>`
           : nothing}

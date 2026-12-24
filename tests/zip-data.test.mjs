@@ -174,7 +174,7 @@ describe("data: CSV exports", () => {
     );
     const lines = csv.split("\r\n");
     assert.equal(lines[0], "Calendário;Título;Início;Fim;Dia todo;Local;Repete;Modelo;Observações");
-    assert.equal(lines[1], 'Casa;Conta de luz;05/11/2026;06/11/2026;sim;;FREQ=MONTHLY;Conta a pagar;"#conta\nValor: R$ 231,40"');
+    assert.equal(lines[1], 'Casa;Conta de luz;05/11/2026;05/11/2026;sim;;FREQ=MONTHLY;Conta a pagar;"#conta\nValor: R$ 231,40"');
     assert.equal(lines[2], 'Casa;"Reunião ""geral""; sala 2";02/11/2026 09:30;02/11/2026 10:00;;Sala Ipê;;;');
     assert.equal(lines[3], "");
   });

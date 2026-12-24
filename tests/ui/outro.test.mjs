@@ -382,7 +382,7 @@ describe("o período do Exportar agenda com o Outro", () => {
     const app = await novoApp();
     app._openExport();
     const v = () => app._renderExportSheet();
-    assert.match(text(v()), /Próximos 3 meses Próximos 12 meses Último ano e próximo Outro O que se repete vai uma vez só, com a repetição\./);
+    assert.match(text(v()), /Próximos 3 meses Próximos 12 meses Do ano passado ao ano que vem Outro O que se repete vai uma vez só, com a repetição\./);
     click(v(), "Próximos 3 meses");
     const [a, b] = app._exportRange("3m");
     click(v(), "Outro");
@@ -394,7 +394,7 @@ describe("o período do Exportar agenda com o Outro", () => {
     controls(v()).filter((c) => c.tag === "date-pick")[0].on.pick({ detail: { value: "2026-01-01" } });
     controls(v()).filter((c) => c.tag === "date-pick")[1].on.pick({ detail: { value: "2026-06-30" } });
     assert.deepEqual(app._exportRange(app._form.range, app._form).map(ymd), ["2026-01-01", "2026-07-01"], "o último dia inteiro");
-    click(v(), "Último ano e próximo");
+    click(v(), "Do ano passado ao ano que vem");
     assert.doesNotMatch(render(v()).html, /per-datas/);
   });
 });

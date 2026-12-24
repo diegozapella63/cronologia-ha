@@ -404,8 +404,8 @@ describe("tasks: the sheet of a task", () => {
     const a = new App({ todos: { items: [t], app: { comodos: [{ id: "c", nome: "Cozinha" }] } }, form: { key: t.key }, score: { participants: ["Ana"] } });
     const v = a._renderTodoSheet();
     const s = text(v);
-    assert.match(s, /^Trocar o filtro Casa · domingo, 8 de nov às 14:00 /);
-    assert.match(s, /Prazo: Domingo, 8 de novembro às 14:00 Lista Casa \(ResolvIA\) Cozinha Purificador \(Cozinha\) Volta todo mês depois de concluída 4 pontos para quem concluir Modelo em https:\/\/exemplo\.com\/filtro e no manual/);
+    assert.match(s, /^Trocar o filtro Casa \(ResolvIA\) · Prazo: Domingo, 8 de novembro às 14:00 /);
+    assert.match(s, /Cozinha Purificador \(Cozinha\) Volta todo mês depois de concluída 4 pontos para quem concluir Modelo em https:\/\/exemplo\.com\/filtro e no manual/);
     assert.match(render(v).html, /<a href="https:\/\/exemplo\.com\/filtro" target="_blank" rel="noopener noreferrer">/);
     assert.match(s, /O prazo, as observações e a repetição se mudam no ResolvIA\. Concluir · \+4$/);
   });
@@ -421,7 +421,7 @@ describe("tasks: the sheet of a task", () => {
     assert.deepEqual([got, a._sheet], [[["Regar", true]], null]);
     a._form = { key: "todo.casa|Sem prazo" };
     const w = a._renderTodoSheet();
-    assert.match(text(w), /Sem prazo Casa · sem prazo Sem prazo Lista Casa \(ResolvIA\) Sala TV /, "the room of the task: the one of the equipment is not repeated");
+    assert.match(text(w), /Sem prazo Casa \(ResolvIA\) · Sem prazo Sala TV /, "the room of the task: the one of the equipment is not repeated");
     click(w, "Reabrir");
     await Promise.resolve();
     assert.deepEqual(got[1], ["Sem prazo", false]);
@@ -738,7 +738,7 @@ describe("tasks: Mais › Configurações › Integrações › Tarefas do Resol
     const a = new App({ todos: { lists, items: [], app: { versao: "2.77.0" } }, app: on, people: [] });
     const t = text(a._renderTodosSettings());
     assert.match(t, /Usar a integração As tarefas das listas do ResolvIA na agenda\. Conectado ao ResolvIA 2\.77\.0 5 listas · 3 tarefas com prazo, 1 atrasada\. Concluir aqui conclui lá, e a repetição do ResolvIA continua valendo\./);
-    assert.match(t, /Mostrar no calendário No dia do prazo\. Tarefas sem prazo na Agora Depois das que têm prazo\. Listas /);
+    assert.match(t, /Mostrar no calendário No dia do prazo\. Tarefas sem prazo no Agora Depois das que têm prazo\. Listas /);
     assert.match(t, /Casa 3 tarefas com prazo · 1 atrasada/);
     assert.match(t, /Compras não aceita prazo/);
     assert.match(t, /Ideias prazos desligados no ResolvIA/);
@@ -756,7 +756,7 @@ describe("tasks: Mais › Configurações › Integrações › Tarefas do Resol
     assert.doesNotMatch(none, /Mostrar no calendário|Levar para o ResolvIA/);
     const off = text(new App({ todos: { lists: [lists[3]], items: [], app: { prazos: false } }, app: on })._renderTodosSettings());
     assert.match(off, /Conectado ao ResolvIA 1 lista · prazos desligados no ResolvIA\./);
-    assert.match(off, /Tarefas na Agora/);
+    assert.match(off, /Tarefas no Agora/);
     assert.doesNotMatch(off, /Mostrar no calendário|Depois das que têm prazo/);
   });
 
@@ -766,8 +766,8 @@ describe("tasks: Mais › Configurações › Integrações › Tarefas do Resol
     const turn = (label, checked) => fire(v, label, "change", { target: { checked } });
     turn("Tarefas no calendário", false);
     turn("Tarefas no calendário", true);
-    turn("Tarefas sem prazo na Agora", true);
-    turn("Tarefas sem prazo na Agora", false);
+    turn("Tarefas sem prazo no Agora", true);
+    turn("Tarefas sem prazo no Agora", false);
     turn("Criar tarefas nas listas dos outros", true);
     turn("Criar tarefas nas listas dos outros", false);
     turn("Mostrar Casa", false);

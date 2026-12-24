@@ -269,10 +269,8 @@ export const TasksMixin = (Base) =>
       if (!t) return html`${this._sheetHead("Tarefa")}<p class="sheet-note top">Essa tarefa não está mais na lista.</p>`;
       const d = t.undated ? null : dueDate(t);
       return html`
-        ${this._fichaHead("list-checks", t.summary, html`${t.listName} · <b>${dueText(t, now)}</b>`)}
+        ${this._fichaHead("list-checks", t.summary, html`${t.listName} (ResolvIA) · <b>${d ? `${t.overdue ? "Venceu" : "Prazo:"} ${t.overdue ? dayLabel(d, now, { cap: false }) : cap(dayLabel(d, now))}${t.allDay ? "" : ` às ${hm(d)}`}` : "Sem prazo"}</b>`, t.overdue ? "--ci:var(--rv-late)" : "")}
         <div class="ev-facts">
-          <div class="fact">${icon("calendar-clock")}<span>${d ? html`Prazo: ${cap(dayLabel(d, now))}${t.allDay ? "" : ` às ${hm(d)}`}` : "Sem prazo"}</span></div>
-          <div class="fact">${icon("list-checks")}<span>Lista ${t.listName} (ResolvIA)</span></div>
           ${(t.rooms && t.rooms.length ? t.rooms : t.room ? [t.room] : []).length ? html`<div class="fact">${icon("door-open")}<span>${roomsShown((t.rooms && t.rooms.length ? t.rooms : [t.room]).map((r) => r.nome), this._roomNamesAll()).join(", ")}</span></div>` : nothing}
           ${(t.equips && t.equips.length ? t.equips : t.equip ? [t.equip] : []).map((e) => html`<div class="fact">${icon("package")}<span>${e.nome}${e.comodo && !t.room ? ` (${e.comodo})` : ""}</span></div>`)}
           ${t.every ? html`<div class="fact">${icon("repeat")}<span>Volta ${everyLabel(t.every)} depois de concluída</span></div>` : nothing}
@@ -648,8 +646,8 @@ export const TasksMixin = (Base) =>
                   </div>`
                 : nothing}
               <div class="row switch-row">
-                <div class="grow"><div class="label">${dueOk ? "Tarefas sem prazo na Agora" : "Tarefas na Agora"}</div>${dueOk ? html`<div class="hint">Depois das que têm prazo.</div>` : nothing}</div>
-                <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!this._app("todo_undated", false)} @change=${(e) => this._saveAppPrefs({ todo_undated: e.target.checked ? true : null })} aria-label=${dueOk ? "Tarefas sem prazo na Agora" : "Tarefas na Agora"} /><span class="track"></span></label>
+                <div class="grow"><div class="label">${dueOk ? "Tarefas sem prazo no Agora" : "Tarefas no Agora"}</div>${dueOk ? html`<div class="hint">Depois das que têm prazo.</div>` : nothing}</div>
+                <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!this._app("todo_undated", false)} @change=${(e) => this._saveAppPrefs({ todo_undated: e.target.checked ? true : null })} aria-label=${dueOk ? "Tarefas sem prazo no Agora" : "Tarefas no Agora"} /><span class="track"></span></label>
               </div>
               ${this._todoOwners().length
                 ? html`<div class="row switch-row">

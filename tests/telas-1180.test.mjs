@@ -75,7 +75,7 @@ describe("1.180.0: a tela", () => {
     assert.match(render(kpiCartao(ic, "pill", "100%", "Remédios", "", [5, 5])).html, /ring2 ok/);
     // 1.221.0: os mesmos quatro nos Gráficos, no Relatório e no PDF
     const { cartoesDoResumo } = await import("../cronologia/rootfs/app/lib/relatorio-textos.js");
-    assert.deepEqual(cartoesDoResumo({ total: 0, mediaDia: 0 }).map((c) => c.nome), ["No período", "Compromissos", "Rotinas", "Remédios"]);
+    assert.deepEqual(cartoesDoResumo({ total: 0, mediaDia: 0 }).map((c) => c.nome), ["Tudo na agenda", "Compromissos", "Rotinas", "Remédios"]);
     assert.equal((ler("graficos-relatorio.js").match(/\$\{gResumo\(icon, st\)\}/g) || []).length, 2, "os Gráficos e o Relatório com os mesmos cartões");
   });
   // o dono: "em telas maiores essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro maior, até

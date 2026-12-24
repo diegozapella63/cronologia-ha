@@ -250,7 +250,7 @@ describe("Mais › Recompensas: Usar recompensas at the top (1.55.0; a row of Ma
   });
   it("nobody in Home Assistant: the switch can't be turned on, and says why", () => {
     const view = new App({ home: { score: null, people: [] } })._renderScoreSettings();
-    assert.match(text(view), /Sem pessoas no Home Assistant\./);
+    assert.match(text(view), /Nenhuma pessoa da casa no Home Assistant\./);
     assert.match(render(view).html, /aria-label="Usar recompensas"[^>]*disabled|disabled[^>]*aria-label="Usar recompensas"/);
   });
 });
