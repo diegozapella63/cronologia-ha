@@ -2,7 +2,7 @@
 // antes. O Home Assistant cai, demora ou recusa em cada ponto: nada some, nada dobra, e o Feito, os pontos, os anexos e o aviso
 // do celular seguem para o uid novo. A casa é a inventada (tests/casa-viva.mjs).
 import { ymd, addDaysYmd } from "./helpers.mjs";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { casaViva } from "./casa-viva.mjs";
 import { parseKind } from "../cronologia/rootfs/app/lib/kinds.js";
@@ -164,6 +164,56 @@ describe("a troca no Google: o Salvar da janela", () => {
     casa.falhar = () => {};
     await casa.volta();
     assert.deepEqual(nomes(), [umSo(casa, "Arrumar a cama").uid]);
+  });
+});
+
+describe("a troca no Google: a rotina que volta a um dia em que já foi feita", () => {
+  it("as duas marcações ficam, cada uma com os pontos dela, e a rotina está por fazer", async () => {
+    mock.timers.enable({ apis: ["Date"], now: new Date(2026, 10, 2, 10).getTime() });
+    try {
+      const casa = casaViva();
+      casa.criar({ summary: "Regar a horta", start: "2026-11-05", end: "2026-11-06", description: "#rotina\nQuem faz: Ana\nPontos: 10\nVolta: 2 dias depois de feita" });
+      const vez = () => casa.home.tracked.get(CASA).events.find((e) => e.summary === "Regar a horta");
+      const passa = (n) => mock.timers.setTime(Date.now() + n * 86400000);
+      const marcas = () => Object.entries(casa.store.data.checks).map(([k, c]) => [k.split("|").slice(2).join("|"), c.by, !!c.skipped]).sort();
+      await casa.home.skip(casa.chave(vez()), "Beto"); // no dia 2, a do dia 5: vai para o dia 7
+      passa(1);
+      await casa.home.check(casa.chave(vez()), true, "App", "rotina", "Ana"); // no dia 3, a do dia 7: volta para o dia 5
+      assert.deepEqual([vez().start, marcas()], ["2026-11-05", [["2026-11-05", "Beto", true], ["2026-11-07", "Ana", false]]]);
+      passa(1);
+      const { uid } = vez();
+      await casa.home.trocas.mudar({ cal: CASA, uid, raw: vez(), event: { summary: "Regar a horta", start: "2026-11-07", end: "2026-11-08", description: vez().description } });
+      assert.equal(vez().start, "2026-11-07");
+      assert.deepEqual(marcas().map(([, quem, pulou]) => [quem, pulou]), [["Beto", true], ["Ana", false]]);
+      assert.ok(Object.keys(casa.store.data.checks).every((k) => k.startsWith(`${CASA}|${vez().uid}|`)));
+      assert.deepEqual(pontos(casa).map((p) => p.slice(1)), [["Ana", 10]]);
+      // e feita de novo no dia 7: três marcações, e os pontos das duas
+      passa(3);
+      await casa.home.check(casa.chave(vez()), true, "App", "rotina", "Ana");
+      assert.deepEqual([marcas().length, pontos(casa).map((p) => p.slice(1))], [3, [["Ana", 10], ["Ana", 10]]]);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it("a pulada e a feita no mesmo dia também não se perdem", async () => {
+    mock.timers.enable({ apis: ["Date"], now: new Date(2026, 10, 3, 10).getTime() });
+    try {
+      const casa = casaViva();
+      casa.criar({ summary: "Regar a horta", start: "2026-11-05", end: "2026-11-06", description: "#rotina\nQuem faz: Ana\nPontos: 10\nVolta: 2 dias depois de feita" });
+      const vez = () => casa.home.tracked.get(CASA).events.find((e) => e.summary === "Regar a horta");
+      await casa.home.skip(casa.chave(vez()), "Beto");
+      const dia = vez().start;
+      mock.timers.setTime(Date.now() + 60000);
+      await casa.home.check(casa.chave(vez()), true, "App", "rotina", "Ana");
+      assert.equal(vez().start, "2026-11-05");
+      const { uid } = vez();
+      await casa.home.trocas.mudar({ cal: CASA, uid, raw: vez(), event: { summary: "Regar a horta", start: dia, end: "2026-11-08", description: vez().description } });
+      assert.deepEqual(Object.values(casa.store.data.checks).map((c) => [c.by, !!c.skipped]).sort(), [["Ana", false], ["Beto", true]]);
+      assert.deepEqual(pontos(casa).map((p) => p.slice(1)), [["Ana", 10]]);
+    } finally {
+      mock.timers.reset();
+    }
   });
 });
 

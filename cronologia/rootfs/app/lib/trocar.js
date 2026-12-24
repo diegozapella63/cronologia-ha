@@ -379,6 +379,13 @@ export class Trocas {
     if (!t.depois.rrule && (t.rid || !t.move)) dias.set(diaDe(t.antes.start), novo.start);
     const de = `${t.cal}|${t.uid}`;
     const nova = { ...troca(t.para, donoDe(novo), dias), ...(t.rid ? { parte: true } : {}) };
+    // a rotina que volta depois de feita, levada a um dia em que já foi feita: das duas marcações, a mais antiga fica com o dia dela
+    const { checks } = this.store.data;
+    const duas = [t.antes, novo].map((e) => ({ vez: e.start, c: checks[`${de}|${e.start}`] }));
+    if (!t.move && !t.depois.rrule && duas[0].vez !== duas[1].vez && duas.every((m) => m.c && m.c.moved)) {
+      const [velha] = duas.sort((a, b) => Date.parse(a.c.at) - Date.parse(b.c.at));
+      this.store.mudaChave(`${de}|${velha.vez}`, `${de}|${velha.c.moved.day}|${velha.vez}`);
+    }
     this.store.seguir(new Map([[de, nova]]));
     this.guarda(de, nova);
     if (!t.rid && this.filas.has(de)) this.filas.set(nova.para, this.filas.get(de));

@@ -83,7 +83,7 @@ async function rodar(google, semente) {
       arquivos += i.anexos.length;
       for (const f of i.feitos) {
         // (a rotina feita antes da hora, que volta no mesmo dia: a marcação de antes fica com o dia dela na chave)
-        const key = [`${f.key.slice(0, f.key.lastIndexOf("|"))}|${f.dia}${f.key.slice(f.key.lastIndexOf("|"))}`, f.key].map((k) => casa.home.trocas.chave(k)).find((k, x) => x || casa.store.data.checks[k]);
+        const key = Object.keys(casa.store.data.checks).find((k) => k.startsWith(`${cal}|${e.uid}|${f.dia}|`)) || casa.home.trocas.chave(f.key);
         const c = casa.store.data.checks[key];
         assert.ok(c, `${quando}: a marcação do nº ${i.n} (${i.tipo}): ${f.key} → ${key}`);
         assert.ok(key.includes(`${cal}|${e.uid}`), `${quando}: a marcação do nº ${i.n} é do evento de agora: ${key}`);
@@ -153,7 +153,7 @@ async function rodar(google, semente) {
       const i = um(vivos((x) => ["volta", "manutencao"].includes(x.tipo) && x.dia <= hoje()));
       if (!i) return null;
       const v = janela(i);
-      return { i, faz: () => casa.home.toTomorrow(v.cal, v.uid), foi: () => (i.dia = addDaysYmd(hoje(), 1)) };
+      return { i, faz: () => casa.home.toTomorrow(v.cal, v.uid), foi: () => Object.assign(i, { dia: addDaysYmd(hoje(), 1), desfeito: null }) }; // (o aviso dele toma o lugar do que tinha o Refazer)
     },
     anexar: () => {
       const i = um(vivos((x) => TIPOS[x.tipo].anexo && x.anexos.length < 3));
