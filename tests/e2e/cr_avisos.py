@@ -113,7 +113,7 @@ async def main():
         again = av.locator(".field", has_text="Avisar de novo se não tomar")
         check(await again.locator(".pick.on").inner_text() == "30 min", "Avisar de novo: 30 min")
         care = av.locator(".field:has(> .flabel:text-is('Quem cuida'))")
-        for label, n in [("15 min depois", 15), ("1 hora", 60), ("Não", 0), ("30 min", 30)]:
+        for label, n in [("15 min", 15), ("1 hora", 60), ("Não", 0), ("30 min", 30)]:
             await again.locator(".pick", has_text=label).click()
             await wait_for(lambda n=n: st.stored()["app"]["alerts"]["late"] == n, f"{label}: saved ({n})")
             # 1.178.0 (o dono: "Recebe os atrasos de todos. comentário inutil"): embaixo do Quem cuida, nada
