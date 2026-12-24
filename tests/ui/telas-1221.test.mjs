@@ -1,0 +1,125 @@
+// tests/ui: CronologIA 1.221.0, os consertos das telas (a revisão de dezembro): o título e a contagem dos cartões sem um por
+// cima do outro (CR-T04), o nome com lugar ao lado dos botões de quem fez (CR-T05), os botões dos Voos dentro do cartão
+// (CR-T06), os achados do Procurar da Tela cheia dentro da tela (CR-T07) e a linha do voo (CR-T09). As medidas, no navegador:
+// tests/e2e/cr_telas_1221.py.
+import { registerHooks } from "node:module";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+registerHooks({ load: (url, ctx, next) => (url.endsWith(".woff2") ? { format: "module", source: `export default ${JSON.stringify(url)};`, shortCircuit: true } : next(url, ctx)) });
+globalThis.__APP_VERSION__ = "0.0.0";
+const defs = {};
+globalThis.customElements = { define: (n, c) => (defs[n] = c), get: (n) => defs[n] };
+globalThis.location = new URL("http://localhost:8099/");
+const guardado = {};
+globalThis.localStorage = { getItem: (k) => (k in guardado ? guardado[k] : null), setItem: (k, v) => (guardado[k] = String(v)), removeItem: (k) => delete guardado[k] };
+const { installDom } = await import("../_dom.mjs");
+installDom();
+for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
+  if (typeof history[nome] !== "function") history[nome] = fn;
+const { render } = await import("../_lit.mjs");
+await import("../../frontend/src/cronologia-app.js");
+const { achadosEsquerda, PainelMixin } = await import("../../frontend/src/painel.js");
+const { MockApi } = await import("../../frontend/preview/mock-api.js");
+
+const css = (f) => readFileSync(new URL(`../../frontend/src/${f}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+const CAL = css("cal-styles.js");
+const EST = css("styles.js");
+async function novoApp() {
+  const app = new defs["cronologia-app"]();
+  Object.defineProperty(app, "renderRoot", { value: { querySelector: () => null, querySelectorAll: () => [] }, configurable: true });
+  app.api = new MockApi();
+  await app._start();
+  for (let i = 0; i < 100 && !app._ready; i++) await new Promise((r) => setTimeout(r, 10));
+  return app;
+}
+
+describe("1.221.0: os consertos das telas", () => {
+  it("CR-T04: o título e a contagem de um cartão dividem a linha no .sec-tx; sem lugar, a contagem desce", async () => {
+    const app = await novoApp();
+    const h = render(app._panelHead("star", "accent", "Extrato", "12 marcações", { anel: [2, 5] })).html;
+    assert.match(h, /<\/span><span class="sec-tx"><span class="overline">Extrato<\/span><small class=[^>]*>12 marcações<\/small><\/span><span class="head-anel"/);
+    assert.match(render(app._panelHead("star", "accent", "Extrato")).html, /<span class="sec-tx"><span class="overline">Extrato<\/span><\/span>/);
+    // o do MemorIA tem o mesmo desenho
+    assert.match(css("memoria-card.js"), /<span class="sec-tx"><span class="overline">MemorIA<\/span><small>\$\{since\}<\/small><\/span>/);
+    assert.match(CAL, /\.sec-tx \{ flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; \}/);
+    // no celular, o Fechar tudo do Extrato tem a linha dele, e a seta fica na linha do título
+    assert.match(CAL, /@media \(max-width: 699px\) \{ \.sec-head:has\(> \.dobrar-tudo:not\(\[hidden\]\)\) \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); row-gap: 0; \} \.sec-head:has\(> \.dobrar-tudo:not\(\[hidden\]\)\)::after \{ grid-row: 1 \/ 2; \} \.sec-head > \.dobrar-tudo \{ grid-column: 1 \/ -1; justify-self: end;/);
+  });
+
+  it("CR-T05: o nome com pelo menos 140 px ao lado dos botões de quem fez; sem lugar, eles descem", () => {
+    assert.match(CAL, /\.ev-line \{ display: flex; flex-wrap: wrap;/);
+    assert.match(CAL, /\.ev-line > \.ev-row \{ flex: 1 1 218px; min-width: 0; \}/); // 46 da hora, 4 da barra, os espaços e 140
+    assert.match(CAL, /\.chore:has\(> \.qwho\), \.maint:has\(> \.qwho\) \{ flex-wrap: wrap;/);
+    assert.match(CAL, /\.chore:has\(> \.qwho\) > \.chore-tx \{ flex-basis: 140px; \}/);
+    assert.match(CAL, /\.maint:has\(> \.qwho\) > \.maint-main \{ flex-basis: 196px; \}/);
+    assert.match(CAL, /\.dm-top \{ display: flex; flex-wrap: wrap;/);
+    assert.match(CAL, /\.dm-tx \{ flex: 1 1 140px;/);
+    assert.match(CAL, /\.qwho \{ flex: none; display: flex; gap: \d+px; margin-left: auto; \}/, "à direita, também quando descem");
+  });
+
+  it("CR-T06: os botões dos Voos, do tamanho dos outros cartões e dentro dele", async () => {
+    const app = await novoApp();
+    app._voos = { tem_chave: true, cota: { usadas: 3, limite: 1000 }, voos: [] };
+    const h = render(app._renderAirLabsPanel()).html;
+    assert.match(h, /<div class="ai-actions"><button type="button" class="btn primary"[^>]*>.*?Salvar e testar<\/button><\/div>\s*<div class="ai-actions two">\s*<button type="button" class="btn outline"[^>]*>.*?Testar<\/button>\s*<button type="button" class="btn danger"[^>]*>.*?Apagar<\/button>\s*<\/div>/s);
+    app._voos = { tem_chave: false, cota: null, voos: [] };
+    assert.doesNotMatch(render(app._renderAirLabsPanel()).html, /ai-actions two/, "sem a chave, só o Salvar");
+    assert.doesNotMatch(CAL + EST, /airlabs-acts/, "sem uma classe só dele");
+    assert.match(EST, /\.ai-actions \.btn \{ flex: none; width: 280px; max-width: 100%; \}/);
+    assert.match(EST, /\.ai-actions\.two \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 8px;/);
+  });
+
+  it("CR-T07: os achados da Tela cheia abrem junto do campo; sem lugar à direita, para a esquerda; nunca fora da tela", () => {
+    const campo = (left, right) => ({ left, right });
+    assert.equal(achadosEsquerda(campo(100, 420), 520, 1920), -1, "junto da borda esquerda (o campo tem 1 px de borda)");
+    assert.equal(achadosEsquerda(campo(808, 1128), 520, 1280), 608 - 808 - 1, "junto da borda direita");
+    assert.equal(achadosEsquerda(campo(200, 380), 520, 540), 16 - 200 - 1, "estreita: a 16 px da borda da tela");
+    assert.equal(achadosEsquerda(campo(744, 1064), 520, 1280), -1, "cabe justo, com a margem");
+    assert.equal(achadosEsquerda(campo(745, 1065), 520, 1280), 545 - 745 - 1, "um pixel a mais");
+    assert.match(css("painel.js"), /\.pn-achados \{ position: absolute; top: calc\(100% \+ 8px\); left: var\(--achados-x, -1px\);/);
+    assert.match(css("cronologia-app.js"), /this\._placarCabe\(\); (\/\/ [^;]*?)?this\._achadosCabem\(\);/, "medido depois de desenhar e na largura nova");
+    // o método: mede o campo e a lista e só escreve quando muda
+    const app = new (PainelMixin(class {}))();
+    app._achadosCabem(); // sem a tela
+    app.renderRoot = { querySelector: () => null };
+    app._achadosCabem(); // sem a lista
+    const escritos = [];
+    const v = {};
+    const lista = { offsetWidth: 520, parentElement: { getBoundingClientRect: () => ({ left: 808, right: 1128 }) }, style: { getPropertyValue: (k) => v[k] || "", setProperty: (k, x) => (escritos.push(x), (v[k] = x)) } };
+    app.renderRoot = { querySelector: (s) => (s === "#pn-achados" ? lista : null) };
+    const antes = document.documentElement.clientWidth;
+    document.documentElement.clientWidth = 1280;
+    try {
+      app._achadosCabem();
+      app._achadosCabem();
+      assert.deepEqual(escritos, ["-201px"]);
+    } finally {
+      document.documentElement.clientWidth = antes;
+    }
+  });
+
+  it("CR-T09: o voo numa linha curta: o código e a rota em cima; a observação, o dia e a situação embaixo", async () => {
+    const app = await novoApp();
+    const voo = (v) => {
+      app._voos = { tem_chave: true, cota: null, voos: [{ id: "v1", codigo: "LA3021", data: "2027-03-05", nota: "Ida", status: null, ...v }] };
+      return render(app._renderVoosBox()).html;
+    };
+    const s = { situacao: "scheduled", situacao_txt: "Programado", origem: "TST", destino: "EXM", partida_prev: "2027-03-05 14:30", partida_est: "2027-03-05 14:55", terminal_partida: "2", portao_partida: "14", atraso_min: 25 };
+    const cheio = voo({ status: s });
+    assert.match(cheio, /<div class="voo-title"><b>LA3021<\/b><span>TST → EXM<\/span><\/div>/);
+    const meta = (h) => text(h.match(/<div class="voo-meta">([\s\S]*?)<\/div>/)[1]);
+    const puro = (h) => h.match(/<div class="voo-meta">([\s\S]*?)<\/div>/)[1].replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+    void meta;
+    assert.match(puro(cheio), /^Ida · .*5.* · Programado · 14:55 · Terminal 2 · Portão 14 Atrasado 25 min$/);
+    assert.match(puro(voo({ nota: "", status: { ...s, atraso_min: 5, terminal_partida: "", portao_partida: "", partida_est: "", partida_prev: "" } })), /^[^·]*5[^·]* · Programado$/, "sem observação, começa pelo dia");
+    const espera = voo({});
+    assert.match(espera, /<div class="voo-title"><b>LA3021<\/b><\/div>/);
+    assert.match(puro(espera), /^Ida · .* · Aguardando dados do voo$/);
+    // no celular, os botões na linha do código, o texto na largura toda; o atraso não quebra
+    assert.match(CAL, /@media \(max-width: 699px\) \{ \.voo-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; gap: 4px 10px; \} \.voo-ic \{ display: none; \} \.voo-info \{ display: contents; \} \.voo-acts \{ grid-area: 1 \/ 2;/);
+    assert.match(CAL, /\.aw-voo-atraso \{[^}]*white-space: nowrap;/);
+    assert.match(CAL, /\.voos-head \.label \{ display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500;/);
+  });
+});

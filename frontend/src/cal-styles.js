@@ -20,19 +20,21 @@ export const calStyles = css`
   .ev-row:active {
     background: var(--rv-surface-2);
   }
-  /* a line with the initials of each person on the right (Marcar por outras pessoas) */
+  /* a line with the initials of each person on the right (Marcar por outras pessoas); 1.221.0, como no Depois da Tela cheia
+     (1.151.1): o nome fica com pelo menos 140 px (218: a hora, a barra, os espaços e ele); sem lugar, os botões descem para
+     baixo dele, à direita. O mesmo nas linhas do Agora e das Recompensas (.chore, .maint e .dm-top) */
   .ev-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 0 6px;
   }
   .ev-line > .ev-row {
-    flex: 1;
+    flex: 1 1 218px;
     min-width: 0;
   }
   .ev-line > .qwho {
-    flex: none;
-    padding-right: 2px;
+    padding: 4px 2px 4px 0;
   }
   .ev-time {
     width: 46px;
@@ -1715,13 +1717,6 @@ export const calStyles = css`
     width: 58%;
     height: 58%;
   }
-  .pet-btn {
-    color: var(--rv-faint, var(--rv-muted));
-  }
-  .pet-btn.on {
-    color: var(--rv-accent-ink);
-    background: var(--rv-accent-soft);
-  }
   /* 1.178.0: a janela Nova pessoa ou pet (era o .person-add, direto na tela) */
   .seg.pessoa-tipo button {
     gap: 6px;
@@ -1761,9 +1756,6 @@ export const calStyles = css`
   .avatar.pc {
     background: var(--cs, var(--rv-accent-soft));
     color: var(--ci, var(--rv-accent-ink));
-  }
-  .person-row .p-cor {
-    color: var(--ci, var(--rv-muted));
   }
 
   /* Remédios de hoje: the critical card */
@@ -2285,6 +2277,23 @@ export const calStyles = css`
     padding: 7px 0;
     text-align: left;
   }
+  /* 1.221.0: com os botões de quem fez, o nome com pelo menos 140 px, ou eles descem (o .ev-line) */
+  .chore:has(> .qwho),
+  .maint:has(> .qwho) {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 2px;
+  }
+  .chore:has(> .qwho) > .chore-tx {
+    flex-basis: 140px;
+  }
+  .maint:has(> .qwho) > .maint-main {
+    flex-basis: 196px;
+  }
+  .chore > .qwho,
+  .maint > .qwho {
+    padding: 4px 0;
+  }
   .chore-tx b {
     font-weight: 600;
     line-height: 1.25;
@@ -2768,7 +2777,8 @@ export const calStyles = css`
     background: var(--rv-danger, #dc2626);
     color: #fff;
     font-weight: 600;
-    font-size: 11px;
+    font-size: 12px;
+    white-space: nowrap;
   }
   .voo-ic {
     width: 34px;
@@ -2798,10 +2808,20 @@ export const calStyles = css`
     justify-content: space-between;
     gap: 8px;
   }
+  /* 1.221.0: o título de um campo (o ícone de 18 px na cor do app e 14 px, peso 500) */
   .voos-head .label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--rv-text-2);
+  }
+  .voos-head .label .i {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--rv-accent-ink);
   }
   .voos-list {
     display: flex;
@@ -2829,19 +2849,38 @@ export const calStyles = css`
     gap: 6px;
     font-size: 14px;
   }
-  .voo-title small {
-    color: var(--rv-muted);
-    font-size: 12px;
-  }
   .voo-meta {
     margin-top: 2px;
-    font-size: 12px;
+    font-size: 13px;
+    line-height: 1.5;
     color: var(--rv-muted);
   }
   .voo-acts {
     display: flex;
     gap: 4px;
     flex: none;
+  }
+  /* 1.221.0: no celular, os botões na linha do código do voo, e o texto embaixo, na largura toda */
+  @media (max-width: 699px) {
+    .voo-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 10px;
+    }
+    .voo-ic {
+      display: none;
+    }
+    .voo-info {
+      display: contents;
+    }
+    .voo-acts {
+      grid-area: 1 / 2;
+      margin: -4px -8px 0 0;
+    }
+    .voo-meta {
+      grid-column: 1 / -1;
+      margin-top: 0;
+    }
   }
   .voo-form {
     display: grid;
@@ -2929,28 +2968,6 @@ export const calStyles = css`
     background: var(--rv-accent-soft);
     color: var(--rv-accent);
   }
-  .airlabs-acts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 10px;
-    margin-top: 14px;
-  }
-  .airlabs-acts .btn {
-    width: 100%;
-    justify-content: center;
-  }
-  @media (min-width: 1000px) {
-    .airlabs-acts {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-    }
-    .airlabs-acts .btn {
-      width: auto;
-      min-width: 140px;
-      padding: 0 18px;
-    }
-  }
   /* Levar para o ResolvIA: a list for the maintenance and one for the routines */
   .field.mirror-pick {
     margin: 6px 0 10px;
@@ -3020,7 +3037,8 @@ export const calStyles = css`
   .cat-sec .chores-head.sec-head {
     padding: 4px 0 8px;
   }
-  .cat-row > .i {
+  .cat-row > .i,
+  .person-row > .i {
     flex: none;
     width: 18px;
     height: 18px;
@@ -3402,71 +3420,31 @@ export const calStyles = css`
   .switch-row .hint {
     white-space: normal;
   }
-  /* Name on top, the buttons on the right; below, the whole width: who gets the alerts of one without a phone. */
-  .person-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: 12px;
-    row-gap: 8px;
-    align-items: center;
-    padding: 10px 0;
-    border-top: 1px solid var(--rv-line);
+  /* 1.221.0: a pessoa em Mais › Família é uma linha comum (o avatar, o nome, o resumo e o lápis), que abre a janela dela */
+  .people-field {
+    gap: 0;
+  }
+  /* o respiro de baixo é o da última linha (o do aviso e o do Adicionar, o do campo) */
+  .people-field:has(> .person-row:last-child) {
+    margin-bottom: 0;
   }
   .person-row:first-of-type {
     border-top: 0;
   }
+  /* do tamanho do quadro do ícone das outras linhas (.row .tile) */
   .person-row > .avatar {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    align-self: start;
-    margin-top: 2px;
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
   }
-  .person-row .grow {
-    grid-column: 2;
-    grid-row: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .person-row .grow > * {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .person-row > .select.sm {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    width: 100%;
-    max-width: 100%;
-  }
-  /* 1.99.0: the calendar of the person, under the line of who gets the alerts */
-  .person-row > .select.sm.p-cal {
-    grid-row: auto;
-  }
-  .person-row > .p-acts {
-    grid-column: 3;
-    grid-row: 1;
-    display: flex;
-    align-items: center;
-  }
-  .person-row > .p-acts:empty {
-    display: none;
+  .person-row .hint {
+    white-space: normal;
+    line-height: 1.35;
   }
   /* Mais › Avisos: a person or a pet, added only here */
   .people-field .add-line {
     padding-left: 0;
     border-top: 1px solid var(--rv-line);
-  }
-  .person-row small {
-    font-size: 13px;
-    color: var(--rv-muted);
-  }
-  .select.sm {
-    width: auto;
-    max-width: 52%;
-    font-size: 14px;
-    padding: 9px 34px 9px 12px;
-    border-radius: 12px;
   }
   /* "No Home Assistant": information, not a warning */
   .steps-box .data-note {
@@ -3728,6 +3706,37 @@ export const calStyles = css`
   .sec-head .overline {
     flex: 1;
     min-width: 0;
+  }
+  /* 1.221.0: o título e a contagem na mesma linha, a contagem à direita; sem lugar para os dois (o Extrato e os Deméritos no
+     celular), a contagem desce para baixo do título, e um nunca fica por cima do outro */
+  .sec-tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+  }
+  .sec-head > .sec-tx > .overline {
+    flex: 0 1 auto;
+  }
+  /* no celular, o Fechar tudo do título (o Extrato) tem uma linha só dele, à direita, até onde vai a seta; ela continua na
+     linha do título */
+  @media (max-width: 699px) {
+    .sec-head:has(> .dobrar-tudo:not([hidden])) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      row-gap: 0;
+    }
+    .sec-head:has(> .dobrar-tudo:not([hidden]))::after {
+      grid-row: 1 / 2;
+    }
+    .sec-head > .dobrar-tudo {
+      grid-column: 1 / -1;
+      justify-self: end;
+      margin: 0 -30px -8px 0;
+    }
   }
   /* 1.180.0: o anel dos Remédios de hoje no cabeçalho de um cartão que conta X de Y */
   .head-anel {
@@ -4142,9 +4151,6 @@ export const calStyles = css`
   }
   .extrato.plog > .ext-dia:first-child > .ext-day {
     padding-top: 0;
-  }
-  .panel.extrato > .sec-head > .dobrar-tudo {
-    margin-left: auto;
   }
   .panel.extrato {
     padding: 0 0 6px;
@@ -4620,7 +4626,8 @@ export const calStyles = css`
     flex: none;
   }
   /* Testar no meu celular: the whole width, at the bottom (the same in all the apps) */
-  #avisos .aviso-test {
+  #avisos .aviso-test,
+  .field > .aviso-test {
     display: flex;
     width: 100%;
     min-height: 50px;
@@ -4650,11 +4657,12 @@ export const calStyles = css`
   }
   .dm-top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px 10px;
   }
   .dm-tx {
-    flex: 1;
+    flex: 1 1 140px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -4885,6 +4893,7 @@ export const calStyles = css`
     flex: none;
     display: flex;
     gap: 6px;
+    margin-left: auto;
   }
   .qw-btn {
     width: 38px;

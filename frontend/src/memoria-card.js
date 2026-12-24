@@ -455,7 +455,7 @@ export const MemoriaMixin = (Base) =>
       const uso = () => { this._memoArmar(); this._memoArmarVolta(); };
       if (full) return html`<div class="panel memo memo-full${ahead ? " memo-ahead" : ""}${forced && !now ? " memo-aberta" : ""}" id="memoria" style=${style} @pointerdown=${uso} @wheel=${uso} @touchmove=${uso} @keydown=${uso}>${pad}</div>`;
       return html`<div class="panel memo" id="memoria" style=${style}>
-        <div class="chores-head sec-head"><span class="sec-ic memo-ic">${icon("notebook-pen")}</span><span class="overline">MemorIA</span><small>${since}</small></div>
+        <div class="chores-head sec-head"><span class="sec-ic memo-ic">${icon("notebook-pen")}</span><span class="sec-tx"><span class="overline">MemorIA</span><small>${since}</small></span></div>
         ${pad}
         ${long ? html`<button class="add-line done-fold memo-more" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._memoOpen = !open), this.requestUpdate())}>${icon(open ? "chevron-down" : "chevron-right")}<span>${open ? "Ver menos" : "Ver mais"}</span></button>` : nothing}
       </div>`;

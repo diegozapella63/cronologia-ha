@@ -295,9 +295,14 @@ async def main():
         def app_prefs(): return json.load(open(f"{data}/cronologia.json"))["app"]
         await wait_for(lambda: app_prefs().get("alerts") == {"meds": True, "late": 60, "caregivers": ["Davi"]}, "alerts saved, Quem cuida by person")
         await open_more(a, "Família"); await A.wait_for_timeout(400)
-        await a.locator("#pessoas .person-row", has_text="Mimi").locator("select:not(.p-cal):not(.p-perfil)").select_option("Davi")
+        await a.locator("#pessoas .person-row", has_text="Mimi").click(); await A.wait_for_timeout(400)  # 1.221.0: a janela da pessoa
+        await a.locator(".sheet .field:has(> .flabel:text-is('Avisos no celular')) .pick", has_text="Davi").click()
+        await a.locator(".sheet .btn.primary", has_text="Salvar").click()
         await wait_for(lambda: app_prefs().get("people") == {"Mimi": {"care": "Davi"}}, "the person who gets Mimi's alerts saved")
-        await a.locator("#pessoas .person-row", has_text="Mimi").locator(".icon-btn[aria-label^='Testar']").click()
+        async def diz_davi(): return "Avisa no celular de Davi" in await a.locator("#pessoas .person-row", has_text="Mimi").inner_text()
+        await wait_for(diz_davi, "the line of Mimi says Davi")
+        await a.locator("#pessoas .person-row", has_text="Mimi").click(); await A.wait_for_timeout(400)
+        await a.locator(".sheet .aviso-test").click()
         await wait_for(lambda: any(x.get("data", {}).get("tag") == "cronologia-teste" and x["service"] == "mobile_app_pixel_8" for x in get("http://127.0.0.1:8123/dev/notifications")), "Testar sends a test alert")
         tn = [x for x in get("http://127.0.0.1:8123/dev/notifications") if x.get("data", {}).get("tag") == "cronologia-teste"][-1]
         acts = tn["data"].get("actions") or []
@@ -306,6 +311,7 @@ async def main():
         await wait_for(lambda: any(x["service"] == "mobile_app_pixel_8" and "Tomei chegou" in x.get("message", "") for x in get("http://127.0.0.1:8123/dev/notifications")), "tapping Tomei on the test confirms on the phone")
         async def tested(): return "o botão Tomei chegou ao app" in await a.locator(".toast").inner_text()
         await wait_for(tested, "and on the app screen")
+        await a.locator(".sheet .icon-btn[aria-label='Fechar']").first.click(); await A.wait_for_timeout(400)
         await open_more(a, "Integrações"); await A.wait_for_timeout(400)
         g = await a.locator("#gerencia").inner_text()
         check(re.search(r"Conectado ao GerencIA \d+\.\d+\.\d+", g), f"GerencIA connection shown in Mais ({g[:60]!r})")

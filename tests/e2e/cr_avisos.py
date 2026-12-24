@@ -57,18 +57,27 @@ async def main():
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(400)
         await open_more(a, "Família"); await A.wait_for_timeout(500)
         av = a.locator("#pessoas")
-        row = lambda name: av.locator(".person-row").filter(has=A.locator(f".grow b:text-is('{name}')"))
+        row = lambda name: a.locator("#pessoas .person-row").filter(has=A.locator(f".grow .label:text-is('{name}')"))
         txt = await av.inner_text()
-        check("Pessoa do Home Assistant" in await row("Aurora").inner_text() and "Pet" in await row("Mimi").inner_text(), "people and the pet")
+        check("Avisa no próprio celular" in await row("Aurora").inner_text() and "Pet · Avisa no celular de quem cuida" in await row("Mimi").inner_text(), f"people and the pet, and where the alerts go ({txt!r})")
         check(not re.search(r"Pixel|Galaxy|mobile_app|Automático", txt), "no device anywhere: only people")
-        check(await row("Aurora").locator("select:not(.p-cal):not(.p-perfil)").count() == 0, "a person with a phone in Home Assistant: nothing to pick")
-        mimi_sel = row("Mimi").locator("select[aria-label='Quem recebe os avisos de Mimi']")
-        opts = [o.strip() for o in await mimi_sel.locator("option").all_inner_texts()]
-        check(opts == ["No celular de quem cuida", "No celular de Aurora", "No celular de Davi"] and await mimi_sel.locator("option:checked").inner_text() == "No celular de quem cuida", f"the pet: Quem cuida or a person with a phone ({opts})")
-        check(await row("Aurora").locator(".icon-btn[aria-label='Testar aviso para Aurora']").count() == 1 and await row("Mimi").locator(".icon-btn[aria-label^='Testar']").count() == 0, "the sininho only for who gets the alerts on a phone")
+        # 1.221.0: as escolhas e o teste ficam na janela da pessoa
+        sheet = a.locator(".sheet")
+        campo = sheet.locator(".field:has(> .flabel:text-is('Avisos no celular'))")
+        async def abre(name):
+            await row(name).click(); await A.wait_for_timeout(400)
+        async def fecha():
+            await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await A.wait_for_timeout(400)
+        await abre("Mimi")
+        opts = [o.strip() for o in await campo.locator(".pick > span:last-child").all_inner_texts()]
+        check(opts == ["Quem cuida", "Aurora", "Davi"] and (await campo.locator(".pick.on").inner_text()).strip() == "Quem cuida", f"the pet: Quem cuida or a person with a phone ({opts})")
+        check(await campo.locator(".aviso-test").count() == 0 and "está vazio" not in await campo.inner_text(), "with Quem cuida (Davi), no test and nothing missing")
+        await fecha()
+        await abre("Aurora")
+        check(await campo.locator(".pick").count() == 0 and "Testar no celular de Aurora" in await campo.inner_text(), "a person with a phone in Home Assistant: nothing to pick, only the test")
         await A.screenshot(path=f"{SP}/shots/crav-avisos.png", full_page=True)
-        # the sininho: a test like the real one, on the phones of the person; its Adiar comes back to the app
-        await row("Aurora").locator(".icon-btn[aria-label='Testar aviso para Aurora']").click()
+        # the test like the real one, on the phones of the person; its Adiar comes back to the app
+        await campo.locator(".aviso-test").click()
         await wait_for(lambda: notes(lambda n: n.get("title") == "CronologIA · 💊 Teste do aviso" and n["service"] == "mobile_app_galaxy_s23"), "Testar: the test alert on Aurora's phone")
         # the toast comes right after the phone gets it: wait for it instead of reading at once
         for _ in range(40):
@@ -81,14 +90,21 @@ async def main():
         async def adiar_back(): return "Aurora: o botão Adiar chegou ao app" in await toast()
         await wait_for(adiar_back, "tapping Adiar on the test: the app says it arrived")
         await wait_for(lambda: notes(lambda n: n.get("title") == "CronologIA · ✅ Funcionou" and "Adiar chegou" in n.get("message", "")), "and the phone gets the confirmation")
-        # the pet's alerts on the phone of Aurora: the sininho of Mimi tests there
-        await mimi_sel.select_option("Aurora")
+        # the pet's alerts on the phone of Aurora: the test of Mimi goes there
+        await fecha()
+        await abre("Mimi")
+        await campo.locator(".pick", has_text="Aurora").click()
+        await sheet.locator(".btn.primary", has_text="Salvar").click()
         await wait_for(lambda: st.stored()["app"]["people"].get("Mimi") == {"pet": True, "care": "Aurora"}, "Aurora gets the alerts of Mimi")
         n0 = len(notes(lambda n: n.get("title") == "CronologIA · 💊 Teste do aviso"))
         await A.wait_for_timeout(500)
-        await row("Mimi").locator(".icon-btn[aria-label='Testar aviso para Mimi']").click()
+        async def diz_aurora(): return "Avisa no celular de Aurora" in await row("Mimi").inner_text()
+        await wait_for(diz_aurora, "and the line of Mimi says so")
+        await abre("Mimi")
+        await campo.locator(".aviso-test").click()
         await wait_for(lambda: len(notes(lambda n: n.get("title") == "CronologIA · 💊 Teste do aviso")) == n0 + 1 and notes(lambda n: n.get("title") == "CronologIA · 💊 Teste do aviso")[-1]["service"] == "mobile_app_galaxy_s23", "the test of Mimi goes to the phone of Aurora")
-        await mimi_sel.select_option("")
+        await campo.locator(".pick", has_text="Quem cuida").click()
+        await sheet.locator(".btn.primary", has_text="Salvar").click()
         await wait_for(lambda: st.stored()["app"]["people"].get("Mimi") == {"pet": True}, "back to Quem cuida")
         # Configurações › Opções › Avisos de remédio no celular: Avisar de novo (15 min, 1 hora, Não) and Quem cuida
         people = av
@@ -115,7 +131,10 @@ async def main():
         await wait_for(lambda: st.stored()["app"]["alerts"]["meds"] is False, "Avisar no celular off: saved")
         check(await av.locator(".aviso-test").count() == 0 and await av.locator(".field", has_text="Quem cuida").count() == 0 and await av.locator(".field", has_text="Avisar de novo").count() == 0, "no Testar, no Avisar de novo, no Quem cuida")
         await open_more(a, "Família"); await A.wait_for_timeout(500)
-        check(await people.locator(".icon-btn[aria-label^='Testar']").count() == 0 and await people.locator("select:not(.p-cal):not(.p-perfil)").count() == 0, "Família: no sininho, no choice (1.99.0: the calendar of each person stays)")
+        check("celular" not in await people.inner_text(), "Família: no phones in the lines")
+        await abre("Mimi")
+        check(await campo.count() == 0 and await sheet.locator(".field").count() > 2, "nor in the window (1.99.0: the other choices stay)")
+        await fecha()
         await open_more(a, "Opções"); await A.wait_for_timeout(500)
         await av.locator("input[aria-label='Avisar no celular']").check()
         await wait_for(lambda: st.stored()["app"]["alerts"] == {"meds": True, "late": 30, "caregivers": ["Aurora"]}, "on again, the choices kept")

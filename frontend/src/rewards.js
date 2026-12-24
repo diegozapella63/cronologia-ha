@@ -191,7 +191,8 @@ export const RewardsMixin = (Base) =>
       const ring = anel && anel[1] ? html`<span class="head-anel" aria-label="${anel[0]} de ${anel[1]}">${anelDe(...anel)}</span>` : nothing;
       // 1.214.0: cor, o ícone na cor de quem o grupo é (o cômodo, a pessoa), como o de uma lista; o resto na cor do app
       const sic = cor ? html`<span class="sec-ic cor" style=${cor}>${icon(ic)}</span>` : html`<span class="sec-ic ${tone}">${icon(ic)}</span>`;
-      return html`<div class="chores-head sec-head ${cls}">${sic}<span class="overline">${title}</span>${small ? html`<small class=${smallCls}>${small}</small>` : nothing}${ring}${extra}</div>`;
+      // 1.221.0: o título e a contagem no .sec-tx: sem lugar para os dois na linha, a contagem desce para baixo do título
+      return html`<div class="chores-head sec-head ${cls}">${sic}<span class="sec-tx"><span class="overline">${title}</span>${small ? html`<small class=${smallCls}>${small}</small>` : nothing}</span>${ring}${extra}</div>`;
     }
 
     /**

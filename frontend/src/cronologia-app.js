@@ -581,7 +581,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const root = this.renderRoot;
     if (!root || !root.querySelectorAll) return;
     for (const l of root.querySelectorAll(".flabel, .row .grow > .label")) {
-      if (l.querySelector(":scope > svg") || l.closest(".row:has(> .tile), .now-cards")) continue;
+      if (l.querySelector(":scope > svg") || l.closest(".row:has(> .tile, > .avatar), .now-cards")) continue;
       const t = l.textContent.trim();
       if (t) l.prepend(svgNode(labelIc(t), "lbl-ic"));
     }
@@ -791,6 +791,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       this._aparaFolga();
       this._setas();
       this._placarCabe(); // 1.183.3: o placar completo da Tela cheia, grande ou mais baixo
+      this._achadosCabem(); // 1.221.0: os achados do Procurar da Tela cheia, dentro da tela
     });
   }
 
@@ -1337,13 +1338,16 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     }
   }
 
+  /** Grava as preferências do app; não deu: o aviso e false. */
   async _saveAppPrefs(changes) {
     try {
       this._setPrefs(await this.api.setAppPrefs(changes));
       // 1.196.0: the Claude and the Gemini of the CorrerIA come and go in the AI selects with the CorrerIA option
       if ("correria_on" in changes && this._aiOn()) this._refreshAi();
+      return true;
     } catch (err) {
       this._showToast(naoDeu("Não consegui salvar", err));
+      return false; // 1.221.0: a janela que grava aqui fica aberta, com o que foi escrito
     }
   }
 
@@ -4782,8 +4786,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
               return html`<div class="voo-row">
                 <span class="voo-ic" aria-hidden="true">${icon("plane")}</span>
                 <div class="voo-info">
-                  <div class="voo-title"><b>${v.codigo}</b>${rota ? html`<span>${rota}</span>` : nothing}${v.nota ? html`<small>${v.nota}</small>` : nothing}<small>${dateShort(fromYmd(v.data), now)}</small></div>
-                  <div class="voo-meta">${s ? html`${s.situacao_txt}${h ? ` · ${h}` : ""}${local ? ` · ${local}` : ""}${s.atraso_min >= 10 ? html` <span class="aw-voo-atraso">Atrasado ${s.atraso_min} min</span>` : nothing}` : "Aguardando dados do voo"}</div>
+                  <div class="voo-title"><b>${v.codigo}</b>${rota ? html`<span>${rota}</span>` : nothing}</div>
+                  <div class="voo-meta">${[v.nota, dateShort(fromYmd(v.data), now)].filter(Boolean).join(" · ")} · ${s ? html`${s.situacao_txt}${h ? ` · ${h}` : ""}${local ? ` · ${local}` : ""}${s.atraso_min >= 10 ? html` <span class="aw-voo-atraso">Atrasado ${s.atraso_min} min</span>` : nothing}` : "Aguardando dados do voo"}</div>
                 </div>
                 <div class="voo-acts">
                   ${st.tem_chave ? html`<button type="button" class="icon-btn" title="Atualizar voo" aria-label="Atualizar voo ${v.codigo}" ?disabled=${!!this._voosBusy} @click=${() => this._atualizarVoos(v.id)}>${icon("rotate-ccw")}</button>` : nothing}
@@ -4817,11 +4821,13 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         <label class="flabel" for="airlabs-key">Chave${st.tem_chave ? html`<span class="airlabs-badge">Guardada</span>` : nothing}</label>
         <input id="airlabs-key" type="password" autocomplete="off" placeholder=${st.tem_chave ? "••••••••••••••••" : "Cole a chave aqui"} .value=${this._airlabsKey || ""} @input=${(e) => { this._airlabsKey = e.target.value; }} />
       </div>
-      <div class="airlabs-acts">
-        <button type="button" class="btn primary" ?disabled=${!!this._airlabsBusy} @click=${() => this._salvarChaveAirLabs()}>${icon("check")}Salvar e testar</button>
-        ${st.tem_chave ? html`<button type="button" class="btn outline" ?disabled=${!!this._airlabsBusy} @click=${() => this._testarAirLabs()}>${icon("rotate-ccw")}Testar</button>` : nothing}
-        ${st.tem_chave ? html`<button type="button" class="btn danger" ?disabled=${!!this._airlabsBusy} @click=${() => this._apagarAirLabs()}>${icon("trash")}Apagar</button>` : nothing}
-      </div>
+      <div class="ai-actions"><button type="button" class="btn primary" ?disabled=${!!this._airlabsBusy} @click=${() => this._salvarChaveAirLabs()}>${icon("check")}Salvar e testar</button></div>
+      ${st.tem_chave
+        ? html`<div class="ai-actions two">
+            <button type="button" class="btn outline" ?disabled=${!!this._airlabsBusy} @click=${() => this._testarAirLabs()}>${icon("rotate-ccw")}Testar</button>
+            <button type="button" class="btn danger" ?disabled=${!!this._airlabsBusy} @click=${() => this._apagarAirLabs()}>${icon("trash")}Apagar</button>
+          </div>`
+        : nothing}
     </div>`;
   }
 
@@ -5409,7 +5415,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         ${writable.length > 1
           ? html`<div class="field">
               <span class="flabel">Adicionar em</span>
-              <div class="chip-row">${writable.map((c) => html`<button class="pick list ${f.target === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => (this._setForm({ target: c.id }), f.provider === "ics" && this._icsConfere())}><span class="dot"></span><span>${this._calLabel(c)}</span></button>`)}</div>
+              <div class="chip-row">${writable.map((c) => html`<button class="pick list ${f.target === c.id ? "on" : ""}" style=${corCal(this, c)} @click=${() => (this._setForm({ target: c.id }), f.provider === "ics" && this._icsConfere())}><span class="dot"></span><span>${this._calLabel(c)}</span></button>`)}</div>
             </div>`
           : nothing}
         <div class="sheet-actions">
@@ -5506,7 +5512,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       ${this._sheetHead("Exportar agenda")}
       <div class="field">
         <span class="flabel">Calendários</span>
-        <div class="chip-row">${cals.map((c) => html`<button class="pick list ${f.cals.includes(c.id) ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => toggle(c.id)}><span class="dot"></span><span>${this._calLabel(c)}</span></button>`)}</div>
+        <div class="chip-row">${cals.map((c) => html`<button class="pick list ${f.cals.includes(c.id) ? "on" : ""}" style=${corCal(this, c)} @click=${() => toggle(c.id)}><span class="dot"></span><span>${this._calLabel(c)}</span></button>`)}</div>
       </div>
       <div class="field">
         <span class="flabel">Período</span>

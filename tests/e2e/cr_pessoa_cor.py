@@ -1,6 +1,6 @@
 # CronologIA 1.213.0 (o dono: "igual fizemos nas cores dos comodos, também termos cores para as pessoas e pets e os botões
 # se entenderem nessas cores em todos os apps"; "o tema é o que prevalece... serve somente para o botão"): a cor de cada
-# pessoa e pet em Mais › Família (o avatar e a janela Cor de Davi), no botão de pessoa (o avatar na cor; marcado, o fundo
+# pessoa e pet em Mais › Família (o avatar e a janela da pessoa), no botão de pessoa (o avatar na cor; marcado, o fundo
 # tingido e a borda na cor), no `pessoas` do share/cronologia/integracao.json, e o tema que não muda. A régua contra o
 # outro botão de escolha da mesma janela, em 390 e 1280 px.
 import os as _os
@@ -80,16 +80,15 @@ async def main():
             ps = pessoas()
             check(set(ps) >= {"Aurora", "Davi", "Rex"} and all(x["cor"] for x in ps.values()), f"{w}px: pessoas no integracao.json, com a cor ({ {k: v['cor'] for k, v in ps.items()} })")
             check(ps.get("Aurora", {}).get("cor") == "lilas" and ps.get("Rex", {}).get("pet") is True, f"{w}px: a Aurora no lilás do calendário; o Rex é pet")
-            # ---- Mais › Família: o avatar na cor e a janela Cor de Davi
+            # ---- Mais › Família: o avatar na cor e o campo Cor da janela da pessoa
             await go("/mais/avisos"); await pg.wait_for_timeout(700)
             av = lambda n: a.locator(".person-row", has_text=n).locator(".avatar.pc").first
             bg_aurora = await av("Aurora").evaluate("(e) => getComputedStyle(e).backgroundColor")
             check(bg_aurora.replace(" ", "").startswith("rgba(185,155,255"), f"{w}px: o avatar da Aurora tingido de lilás ({bg_aurora})")
             tema0 = await a.evaluate(TEMA)
-            await a.locator(".person-row", has_text="Davi").get_by_label("Cor de Davi").click(); await pg.wait_for_timeout(400)
-            check(await a.locator(".sheet .sheet-head h3", has_text="Cor de Davi").count() == 1, f"{w}px: a janela Cor de Davi")
+            await a.locator(".person-row", has_text="Davi").click(); await pg.wait_for_timeout(400)
+            check(await a.locator(".sheet .sheet-head h3", has_text="Editar Davi").count() == 1, f"{w}px: a janela Editar Davi (1.221.0)")
             check(await a.locator(".sheet .tag-swatches .tsw").count() == 12, f"{w}px: as 12 cores")
-            check(await a.locator(".sheet .dobrar-tudo:visible").count() == 0, f"{w}px: um campo só, sem o Fechar tudo")
             await a.locator(".sheet .tsw", has_text="Rosa").click(); await pg.wait_for_timeout(200)
             await pg.screenshot(path=f"{SP}/shots/crpc-{w}-janela.png")
             await a.locator(".sheet .btn.primary", has_text="Salvar").click(); await pg.wait_for_timeout(900)

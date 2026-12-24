@@ -3089,6 +3089,25 @@ export const extraStyles = css`
     .ai-actions .btn {
       flex: none;
       width: 280px;
+      max-width: 100%;
+    }
+  }
+  /* 1.221.0: dois botões no fim do cartão (o Testar e o Apagar dos Voos), lado a lado e do mesmo tamanho; no cartão de meia
+     largura do computador, os dois dividem a linha */
+  .ai-actions.two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .ai-actions.two .btn {
+    width: auto;
+    min-width: 0;
+  }
+  @media (min-width: 1000px) {
+    .ai-actions.two {
+      grid-template-columns: repeat(2, minmax(0, 280px));
+      justify-content: end;
     }
   }
   .steps-box {

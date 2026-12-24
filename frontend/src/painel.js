@@ -83,6 +83,15 @@ export function placarCabe(pl, guardado, estilo) {
 }
 
 export const BUSCA_MAX = 12;
+/**
+ * 1.221.0: o left (px) da lista dos achados da Tela cheia, dentro do campo (com 1 px de borda): junto da borda esquerda dele;
+ * sem lugar à direita, junto da borda direita; numa tela estreita, a `margem` px da borda da tela.
+ */
+export function achadosEsquerda(campo, lista, tela, margem = 16) {
+  let x = campo.left;
+  if (x + lista > tela - margem) x = Math.max(margem, campo.right - lista);
+  return Math.round(x - campo.left) - 1;
+}
 export function buscaTarefas(ix, q, max = BUSCA_MAX) {
   const f = foldText(String(q || "")).trim();
   if (f.length < 2) return null;
@@ -994,6 +1003,14 @@ export const PainelMixin = (Base) =>
       const r = placarCabe(pl, this._placarGrande, getComputedStyle);
       this._placarGrande = r.grande;
       if (r.cabe === pl.hasAttribute("data-apertado")) pl.toggleAttribute("data-apertado", !r.cabe);
+    }
+
+    /** 1.221.0: a lista dos achados do Procurar (520 px) presa ao campo e sempre dentro da tela (o achadosEsquerda). */
+    _achadosCabem() {
+      const l = this.renderRoot && this.renderRoot.querySelector && this.renderRoot.querySelector("#pn-achados");
+      if (!l) return;
+      const x = `${achadosEsquerda(l.parentElement.getBoundingClientRect(), l.offsetWidth, document.documentElement.clientWidth)}px`;
+      if (l.style.getPropertyValue("--achados-x") !== x) l.style.setProperty("--achados-x", x);
     }
 
     /**
@@ -2851,7 +2868,7 @@ export const painelStyles = css`
   .pn-achados {
     position: absolute;
     top: calc(100% + 8px);
-    left: -1px;
+    left: var(--achados-x, -1px); /* 1.221.0: o _achadosCabem */
     z-index: 20;
     box-sizing: border-box;
     width: max(calc(100% + 2px), 520px);

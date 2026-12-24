@@ -1,7 +1,7 @@
 // tests/ui: CronologIA 1.213.0 (o dono: "igual fizemos nas cores dos comodos, também termos cores para as pessoas e pets e
 // os botões se entenderem nessas cores em todos os apps"; "o tema é o que prevalece, as cores das categorias, listas, etc..
 // serve somente para o botão"): a cor de cada pessoa e pet (a do índice, que o servidor dá: a escolhida em Mais › Família,
-// a do calendário ou a livre) no avatar e no botão de cada escolha de pessoa; a janela Cor de Ana; a Nova pessoa ou pet
+// a do calendário ou a livre) no avatar e no botão de cada escolha de pessoa; a cor na janela da pessoa; a Nova pessoa ou pet
 // com o campo Cor, na menos usada; o De quem (da janela de compromisso e dos Gráficos) na cor da pessoa do calendário.
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
@@ -18,7 +18,7 @@ const { installDom } = await import("../_dom.mjs");
 installDom();
 for (const [nome, fn] of Object.entries({ pushState: (s) => (history.state = s), replaceState: (s) => (history.state = s), back() {}, forward() {}, go() {} }))
   if (typeof history[nome] !== "function") history[nome] = fn;
-const { render, text, click, controls } = await import("../_lit.mjs");
+const { render, text, click } = await import("../_lit.mjs");
 await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
 const { colorById, colorVars } = await import("../../frontend/src/util.js");
@@ -58,44 +58,43 @@ describe("1.213.0: a cor das pessoas e dos pets", () => {
     assert.equal(corPessoa({}, "Ana"), "", "fora do app: neutro");
   });
 
-  it("Mais › Família: o avatar na cor e o botão da paleta, que abre a janela Cor de Ana com a cor de hoje marcada", async () => {
+  it("Mais › Família: o avatar na cor; na janela da pessoa, o campo Cor com a de hoje marcada", async () => {
     const app = await novoApp();
     const v = app._renderAlertsPanel();
     const h = render(v).html;
-    assert.ok(h.includes(`<span class="avatar pc" style="${cor("rosa")}">A</span>`), "o avatar da Ana em rosa");
-    assert.ok(h.includes(`class="avatar pc" style="${cor("ouro")}">`), "o do Rex em ouro");
-    for (const n of ["Ana", "Beto", "Rex"]) assert.ok(controls(v).some((c) => c.aria === `Cor de ${n}`), `o botão Cor de ${n}`);
-    click(v, "Cor de Ana");
+    assert.ok(h.includes(`<span class="avatar pc" style="${cor("rosa")}" aria-hidden="true">A</span>`), "o avatar da Ana em rosa");
+    assert.ok(h.includes(`class="avatar pc" style="${cor("ouro")}" aria-hidden="true">`), "o do Rex em ouro");
+    click(v, /^A Ana /);
     assert.equal(app._sheet, "pessoa");
-    assert.deepEqual(app._form, { name: "Ana", pet: false, cor: "rosa", mode: "cor" });
+    assert.deepEqual([app._form.mode, app._form.name, app._form.cor, app._form.era.cor], ["edit", "Ana", "rosa", "rosa"]);
     const janela = app._renderPessoaSheet();
-    assert.match(text(janela), /^Cor de Ana Cor Vermelho Coral Laranja Ouro Verde Menta Turquesa Azul Índigo Lilás Rosa Grafite Salvar$/, "cada cor com o nome escrito");
+    assert.match(text(janela), /^Editar Ana .* Cor Vermelho Coral Laranja Ouro Verde Menta Turquesa Azul Índigo Lilás Rosa Grafite Salvar$/, "cada cor com o nome escrito");
     const jh = render(janela).html;
     assert.equal((jh.match(/class="tsw /g) || []).length, 12, "as 12 da paleta");
-    assert.match(jh, /class="field p-cor-f" data-sem-dobrar>/, "o único campo da janela não fecha (sem o Fechar tudo)");
-    assert.doesNotMatch(render(app._corField("rosa", () => {})).html, /data-sem-dobrar/, "na Nova pessoa, fecha como os outros");
     assert.match(jh, /class="tsw on" role="radio" aria-checked="true" style="--a:#FF77A9"/);
     click(janela, "Azul");
     assert.equal(app._form.cor, "azul");
     assert.equal(app._guardaSalvar("pessoa"), "_savePessoa", "fechar sem salvar pergunta, como nas outras janelas");
+    assert.equal(app._mudou(), true);
     await app._savePessoa();
     await espera(20);
-    assert.equal(app._app("people", null).Ana.cor, "azul");
+    assert.deepEqual(app._app("people", null).Ana, { cor: "azul" }, "só a cor, que foi o que mudou");
     assert.equal(app._sheet, null);
   });
 
-  it("a janela Cor de um pet do app guarda a cor junto com o que já tinha", async () => {
+  it("a cor de um pet do app vai junto com o que já tinha", async () => {
     const app = await novoApp();
     await app._saveAppPrefs({ people: { Rex: { pet: true, care: "Ana" } } });
-    app._openPessoaCor({ name: "rex", pet: true, cor: "ouro" });
+    app._openPessoaEdit({ name: "rex", pet: true, care: "Ana", cor: "ouro" });
+    assert.equal(app._form.daqui, true, "a chave de antes (Rex), com outra maiúscula");
     app._setForm({ cor: "coral" });
     await app._savePessoa();
     await espera(20);
-    assert.deepEqual(app._app("people", null).Rex, { pet: true, care: "Ana", cor: "coral" }, "a chave de antes (Rex), com o pet e quem cuida");
+    assert.deepEqual(app._app("people", null), { Rex: { pet: true, care: "Ana", cor: "coral" } });
     app._pColor = undefined;
-    app._openPessoaCor({ name: "Beto", cor: "menta" });
+    app._openPessoaEdit({ name: "Beto", cor: "menta" });
     assert.equal(app._form.cor, "menta", "sem o _pColor: a cor do índice");
-    app._openPessoaCor({ name: "Zé" });
+    app._openPessoaEdit({ name: "Zé" });
     assert.equal(app._form.cor, "", "sem nada: nenhuma marcada");
   });
 
@@ -162,6 +161,38 @@ describe("1.213.0: a cor das pessoas e dos pets", () => {
     assert.ok(quem.includes(`style="${cor("rosa")}"`), "a janela de compromisso");
     const graf = render(deQuemField(app, icon, app._cals().filter((c) => !c.hidden), "", () => {})).html;
     assert.ok(graf.includes(`class="pick list " style="${cor("rosa")}"`), "o De quem é dos Gráficos e do Relatório");
+  });
+
+  // 1.221.0 (CR-T12): o mesmo nome tinha uma cor na janela do compromisso e outra no remédio, no Trazer e no Exportar
+  it("1.221.0: o calendário da Ana na cor dela em toda escolha: o remédio, o Trazer eventos, o Trazer uma lista e o Exportar", async () => {
+    const app = await novoApp();
+    const [pessoal, outro] = app._writable();
+    await app._saveAppPrefs({ people: { Ana: { cal: pessoal.id } } });
+    app._donosMemo = null;
+    const botao = (h, c, nome) => {
+      const b = h.split("<button").find((x) => new RegExp(`class="pick list[^>]*>(?:<span class="dot"></span>)<span>${nome}</span>`).test(x));
+      assert.ok(b, `o botão ${nome}`);
+      assert.ok(b.includes(`style="${c}"`), `${nome}: ${b.slice(0, 200)}`);
+    };
+    const ana = (h) => botao(h, cor("rosa"), "Ana");
+    const semDono = (h) => botao(h, colorVars(outro.color, false), app._calLabel(outro));
+    app._openKindForm({ kind: "remedio" });
+    ana(render(app._renderFormSheet()).html);
+    for (const [janela, form, desenho] of [
+      ["export", { cals: [], range: "12m" }, "_renderExportSheet"],
+      ["import", { step: "review", items: [], images: [], provider: "ics", fileName: "agenda.ics", target: pessoal.id }, "_renderImportSheet"],
+      ["bring", { step: "review", preview: { name: "Casa", items: [], canDelete: false }, chosen: [], cal: "" }, "_renderBringSheet"],
+    ]) {
+      app._openSheet(janela, form);
+      const h = render(app[desenho]()).html.replace(/class="pick list on"/g, 'class="pick list "');
+      ana(h);
+      semDono(h);
+    }
+    // e nenhum botão de escolha novo lê a cor do calendário direto
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const pasta = new URL("../../frontend/src/", import.meta.url);
+    const errados = readdirSync(pasta).filter((f) => f.endsWith(".js")).flatMap((f) => (readFileSync(new URL(f, pasta), "utf8").match(/class="pick[^`]*?style=\$\{colorVars\((c|cal|x)\.color/g) || []).map((x) => `${f}: ${x.slice(0, 60)}`));
+    assert.deepEqual(errados, [], "num botão de escolha, a cor de um calendário vem do corCal (donos.js)");
   });
 
   it("os Remédios de hoje: o avatar de quem toma na cor dela", async () => {

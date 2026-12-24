@@ -1,0 +1,102 @@
+# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11).
+import os, sys, asyncio, datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from stack_lib import Stack, URL, SP, check, wait_for, summary
+from playwright.async_api import async_playwright
+
+today = datetime.date.today()
+D = lambda n: (today + datetime.timedelta(days=n)).isoformat()
+agora = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+ANA = "Aurora"
+st = Stack("crt21", data={
+    "app": {"score": {"enabled": True, "participants": ["Davi", ANA], "period": "semana", "notify": False}, "who_pick": True,
+            "people": {"Mimi": {"pet": True, "care": ANA}, "Thor": {}, "Valentina Exemplo": {"perfil": "crianca"}},
+            "demerits": [{"id": "toalha01", "title": "Toalha molhada em cima da cama", "points": 5}, {"id": "luz00001", "title": "Luz do corredor acesa a noite toda", "points": 10}]},
+    "score": {"entries": [{"key": f"extra|t{i}", "at": agora, "who": w, "points": p, "title": t, "kind": "extra"} for i, (w, p, t) in enumerate([("Davi", 20, "Lavou o carro"), (ANA, 30, "Faxina da sala"), ("Davi", 5, "Levou o lixo")])]}})
+st.create("calendar.casa", {"summary": "Guardar os brinquedos da sala e do quarto", "dtstart": D(-3), "dtend": D(-2), "rrule": "FREQ=DAILY", "description": "#rotina\nPontos: 10"})
+st.create("calendar.casa", {"summary": "Trocar o filtro do ar-condicionado da sala", "dtstart": D(-2), "dtend": D(-1), "description": f"#manutenção\nA cada: 6 meses\nAvisar: 7 dias antes\nFeito em: {(today - datetime.timedelta(days=190)).strftime('%d/%m/%Y')}"})
+
+# the texts of a title (the letters, not the box) and what comes after it in the head of a card: one over the other?
+BATE = """(e) => { const r = e.renderRoot, out = [];
+  const cruza = (a, b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1;
+  const letras = (x) => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); };
+  for (const h of r.querySelectorAll('.sec-head')) { if (!h.getClientRects().length) continue; const t = h.querySelector('.overline'); if (!t || !t.textContent.trim()) continue;
+    const outros = [...h.querySelectorAll('small, .head-anel, .dobrar-tudo:not([hidden])')].filter((x) => x.getClientRects().length);
+    const caixas = [t, ...outros].map((x) => [x.textContent.trim().slice(0, 20), letras(x)]);
+    for (let i = 0; i < caixas.length; i++) for (let j = i + 1; j < caixas.length; j++) if (cruza(caixas[i][1], caixas[j][1])) out.push(caixas[i][0] + ' x ' + caixas[j][0]); }
+  return out; }"""
+QUANTOS = "(e) => [...e.renderRoot.querySelectorAll('.sec-head')].filter((h) => h.getClientRects().length && h.querySelector('small')).length"
+# the width of each name beside the buttons of who did it, and the buttons inside the line
+NOMES = """(e) => [...e.renderRoot.querySelectorAll('.qwho')].filter((q) => q.getClientRects().length).map((q) => { const p = q.parentElement, n = p.querySelector('.chore-tx, .ev-main, .dm-tx, .maint-tx');
+  const a = n.getBoundingClientRect(), b = q.getBoundingClientRect(), c = p.getBoundingClientRect(); return [n.textContent.trim().slice(0, 24), Math.round(a.width), b.right <= c.right + 1 && b.left >= c.left - 1, b.top >= a.bottom - 2 || b.left >= a.right - 1]; })"""
+PASSA = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
+VOOS = """(e, [hoje, depois]) => { e._loadVoos = async () => {}; e._voos = { tem_chave: true, cota: { usadas: 134, limite: 1000, restam: 866 }, voos: [
+  { id: 'v1', codigo: 'XX3045', data: hoje, nota: 'Ida da Ana', status: { origem: 'AAA', destino: 'BBB', partida_prev: hoje + ' 14:30', partida_est: hoje + ' 15:05', terminal_partida: '2', portao_partida: '14', situacao_txt: 'Programado', atraso_min: 35 } },
+  { id: 'v2', codigo: 'XX4100', data: depois, nota: '', status: null }] }; e.requestUpdate(); return e.updateComplete.then(() => true); }"""
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); errs = []
+        for w in (320, 390, 1000, 1280):
+            ctx = await b.new_context(viewport={"width": w, "height": 900}, timezone_id="America/Sao_Paulo", locale="pt-BR", color_scheme="light" if w in (390, 1280) else "dark", has_touch=w < 700)
+            ctx.set_default_timeout(8000)
+            pg = await ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+            await pg.goto(URL); await pg.wait_for_timeout(1500)
+            a = pg.locator("cronologia-app"); sheet = a.locator(".sheet")
+            async def vai(rota, espera=700):
+                await a.evaluate("(e, r) => { e._go(r); }", rota); await pg.wait_for_timeout(espera)
+            async def cabe(tela):
+                check(await pg.evaluate(PASSA) <= 0, f"{w}px {tela}: nothing passes the width of the screen")
+            # CR-T04, CR-T05
+            for rota, tela in (("/recompensas", "Recompensas"), ("", "Agora")):
+                await vai(rota)
+                bate = await a.evaluate(BATE); n = await a.evaluate(QUANTOS)
+                check(n > 0 and not bate, f"{w}px {tela}: the title and the count of the {n} cards, none over the other ({bate})")
+                nomes = await a.evaluate(NOMES); ruins = [x for x in nomes if x[1] < 140 or not x[2] or not x[3]]
+                check(len(nomes) > 0 and not ruins, f"{w}px {tela}: the {len(nomes)} names beside the buttons of who did it have 140 px ({ruins})")
+                await cabe(tela)
+                await pg.screenshot(path=f"{SP}/shots/crt21-{w}-{tela}.png", full_page=True)
+            # CR-T06
+            await vai("/config/integracoes"); await a.evaluate(VOOS, [D(0), D(4)]); await pg.wait_for_timeout(300)
+            bot = await a.evaluate("""(e) => { const c = e.renderRoot.querySelector('#airlabs').getBoundingClientRect(); return [...e.renderRoot.querySelectorAll('#airlabs .btn')].map((x) => { const r = x.getBoundingClientRect(); return [x.textContent.trim(), Math.round(r.left - c.left), Math.round(c.right - r.right), Math.round(r.height), Math.round(r.width)]; }); }""")
+            check([x[0] for x in bot] == ["Salvar e testar", "Testar", "Apagar"] and all(x[1] >= 16 and x[2] >= 16 and x[3] == 50 for x in bot) and bot[1][4] == bot[2][4], f"{w}px: the three buttons of the Voos inside the card, 50 px, the two of the end of one size ({bot})")
+            # CR-T09
+            await a.evaluate("(e, d) => e._saveAppPrefs({ away: { from: d[0], to: d[1], ferias: true } })", [D(0), D(4)]); await vai("/mais/avisos"); await a.evaluate(VOOS, [D(0), D(4)]); await pg.wait_for_timeout(400)
+            voo = await a.evaluate("""(e) => [...e.renderRoot.querySelectorAll('.voo-row')].map((x) => { const r = x.getBoundingClientRect(), t = x.querySelector('.voo-title').getBoundingClientRect(), m = x.querySelector('.voo-meta').getBoundingClientRect(), b = x.querySelector('.voo-acts').getBoundingClientRect(), at = x.querySelector('.aw-voo-atraso'); return { alto: Math.round(r.height), titulo: Math.round(t.height), texto: Math.round(m.width / r.width * 100), dentro: b.right <= r.right + 1, atraso: at ? Math.round(at.getBoundingClientRect().height) : 0 }; })""")
+            check(len(voo) == 2 and all(v["titulo"] <= (50 if w < 390 else 30) and v["alto"] <= (140 if w < 390 else 115) and v["dentro"] for v in voo) and voo[0]["atraso"] <= 24 and (w >= 700 or voo[0]["texto"] >= 80), f"{w}px: the flight in a short line, the code in one line and the text under it ({voo})")
+            # CR-T10, CR-T11
+            linhas = await a.evaluate("""(e) => [...e.renderRoot.querySelectorAll('#pessoas .person-row')].map((x) => { const r = x.getBoundingClientRect(), h = x.querySelector('.hint'); return [x.tagName, x.querySelector('.label').textContent, Math.round(r.height), x.querySelectorAll('select, input, button').length, h.scrollWidth <= h.clientWidth + 1]; })""")
+            check(len(linhas) == 5 and all(l[0] == "BUTTON" and 60 <= l[2] <= 112 and l[3] == 0 and l[4] for l in linhas), f"{w}px: Família: one line for each person, no boxes in it ({linhas})")
+            await cabe("Família")
+            await a.locator("#pessoas .person-row", has_text="Mimi").click(); await pg.wait_for_timeout(500)
+            campos = await a.evaluate("(e) => [...e.renderRoot.querySelectorAll('.sheet .flabel')].map((x) => x.textContent.trim())")
+            check(campos == ["Tipo", "Perfil", "Avisos no celular", "Cor"], f"{w}px: the window of Mimi, each choice with its title ({campos})")
+            altos = await a.evaluate("(e) => [...e.renderRoot.querySelectorAll('.sheet .pick, .sheet .seg button')].map((x) => Math.round(x.getBoundingClientRect().height))")
+            check(len(altos) >= 6 and min(altos) >= 50, f"{w}px: and the choices are buttons of 50 px ({altos})")
+            await cabe("Editar Mimi")
+            await pg.screenshot(path=f"{SP}/shots/crt21-{w}-mimi.png")
+            await sheet.locator(".icon-btn[aria-label='Fechar']").first.click(); await pg.wait_for_timeout(400)
+            await a.evaluate("(e) => e._saveAppPrefs({ away: null })"); await pg.wait_for_timeout(300)
+            await ctx.close()
+
+        # the Tela cheia, with its three columns (from 1100 px on)
+        for w, h in ((1180, 820), (1280, 900), (1920, 1080)):
+            ctx = await b.new_context(viewport={"width": w, "height": h}, timezone_id="America/Sao_Paulo", locale="pt-BR", color_scheme="dark" if w == 1920 else "light")
+            ctx.set_default_timeout(8000)
+            pg = await ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+            await pg.goto(URL); await pg.wait_for_timeout(1500)
+            a = pg.locator("cronologia-app")
+            await a.evaluate("(e) => { e._setFull(true); }"); await pg.wait_for_timeout(1200)
+            # CR-T07
+            await a.locator("#pn-busca-q").fill("li"); await pg.wait_for_timeout(700)
+            caixa = await a.evaluate("(e) => { const l = e.renderRoot.querySelector('#pn-achados'); if (!l) return null; const r = l.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), innerWidth]; }")
+            check(caixa and caixa[0] >= 0 and caixa[1] <= caixa[2], f"{w}px: the finds of the Tela cheia inside the screen ({caixa})")
+            await pg.screenshot(path=f"{SP}/shots/crt21-{w}-achados.png")
+            await ctx.close()
+        check(not errs, f"no errors in the page ({errs[:3]})")
+        summary()
+        await b.close()
+try:
+    asyncio.run(main())
+finally:
+    st.stop()

@@ -22,7 +22,7 @@ procs.append(subprocess.Popen(["node", f"{REPO}/cronologia/rootfs/app/server.js"
 NO_ICON = """(el) => {
   const root = el.renderRoot, out = [];
   const vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
-  for (const l of root.querySelectorAll('.flabel, .row .grow > .label')) if (vis(l) && !l.closest('.row:has(> .tile), .now-cards') && !l.querySelector('svg')) out.push(l.textContent.trim().slice(0, 30));
+  for (const l of root.querySelectorAll('.flabel, .row .grow > .label')) if (vis(l) && !l.closest('.row:has(> .tile, > .avatar), .now-cards') && !l.querySelector('svg')) out.push(l.textContent.trim().slice(0, 30));
   for (const h of root.querySelectorAll('.page-title, .sheet-head h3')) if (vis(h) && !h.querySelector('svg') && !h.closest('.cal-title')) out.push('janela: ' + h.textContent.trim());
   return out;
 }"""

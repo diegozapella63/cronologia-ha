@@ -171,16 +171,16 @@ describe("Mais › Avisos: the people, never a device (1.54.0)", () => {
     const view = panel();
     const t = text(view);
     assert.doesNotMatch(t, /Pixel|Galaxy|mobile_app|Automático/);
-    assert.match(t, /Lia Pessoa do Home Assistant, sem celular/);
-    assert.match(t, /Vai para o celular ligado a cada pessoa no Home Assistant\. Sem celular \(pet ou criança\): para quem você escolher\./);
-    const h = render(view).html;
-    assert.match(h, /aria-label="Quem recebe os avisos de Lia"/);
-    assert.match(h, /aria-label="Quem recebe os avisos de Mimi"/);
-    assert.doesNotMatch(h, /aria-label="Quem recebe os avisos de (Ana|Davi)"/, "a person with a phone: nothing to choose");
-    assert.match(t, /No celular de quem cuida/);
-    assert.match(t, /No celular de Ana/);
-    assert.match(h, /aria-label="Testar aviso para Mimi"/, "the pet: tested on the phone of Ana");
-    assert.doesNotMatch(h, /aria-label="Testar aviso para Lia"/, "no phone gets hers yet");
+    // 1.221.0: o resumo diz para onde vai (Quem cuida está vazio: ninguém recebe os da Lia); as escolhas, na janela dela
+    assert.match(t, /Ana Avisa no próprio celular .*Lia Sem celular para avisar .*Mimi Pet · Avisa no celular de Ana$/);
+    const janela = (nome) => {
+      const app = new App({ home: { people: [ANA, DAVI, LIA, MIMI] } });
+      app._openPessoaEdit(app._home.people.find((p) => p.name === nome));
+      return text(app._renderPessoaSheet());
+    };
+    assert.match(janela("Lia"), /Avisos no celular Quem cuida A Ana D Davi Quem cuida está vazio\. Escolha uma pessoa aqui ou em Configurações › Opções\. Cor/, "no phone gets hers yet: no test");
+    assert.match(janela("Mimi"), /Avisos no celular Quem cuida A Ana D Davi Testar no celular de Ana Cor/, "the pet: tested on the phone of Ana");
+    assert.match(janela("Davi"), /Avisos no celular Testar no celular de Davi Cor/, "a person with a phone: nothing to choose");
   });
   it("Quem cuida: the people with a phone", () => {
     const t = text(panel({}, { alerts: { caregivers: ["Ana"] } }, "aviso"));
@@ -188,13 +188,13 @@ describe("Mais › Avisos: the people, never a device (1.54.0)", () => {
   });
   it("nobody with a phone: says so; no choice, no Quem cuida", () => {
     const t = text(panel({ people: [LIA, { ...MIMI, care: null, reach: false }] }));
-    assert.match(t, /Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\./);
-    assert.doesNotMatch(t, /Quem cuida|No celular de/);
+    assert.match(t, /Ninguém tem celular ligado no Home Assistant\. Ligue por lá, em Configurações › Pessoas\./);
+    assert.doesNotMatch(t, /Quem cuida|Avisa no|para avisar/);
     assert.doesNotMatch(text(panel({ people: [LIA, { ...MIMI, care: null, reach: false }] }, {}, "aviso")), /Quem cuida/);
   });
   it("Avisar no celular off: no choices nor hints", () => {
     const t = text(panel({}, { alerts: { meds: false } }));
-    assert.doesNotMatch(t, /No celular de|Quem cuida|sem celular|Vai para/);
+    assert.doesNotMatch(t, /celular|Quem cuida/);
   });
 });
 

@@ -10,7 +10,7 @@ import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { offFold } from "./offfold.js";
 
-import { calLabel, emCal, calOpcoes, corPessoa } from "./donos.js";
+import { calLabel, emCal, calOpcoes, corCal, corPessoa } from "./donos.js";
 
 const TF = { CREATE: 1, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const LAST_LIST = "cronologia.todo_list";
@@ -743,7 +743,7 @@ export const TasksMixin = (Base) =>
             : nothing}
           ${writable.length > 1
             ? html`<div class="field"><span class="flabel">Calendário das rotinas</span>
-                <div class="chip-row">${calOpcoes(this, writable).lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${label}</span></button>`)}</div>
+                <div class="chip-row">${calOpcoes(this, writable).lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${corCal(this, c)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${label}</span></button>`)}</div>
               </div>`
             : nothing}
           ${error}

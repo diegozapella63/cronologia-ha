@@ -589,7 +589,7 @@ describe("models: the sheet of an event of a model", () => {
     assert.equal(fact(med({ description: "#remedio\nQuem toma: Davi\nAviso: não\ntomar em jejum" })), "Quem toma: Davi Sem aviso no celular tomar em jejum");
     assert.equal(fact(med(), { app: { alerts: { meds: false } } }), "Dose: 1 comprimido Quem toma: Ana Avisos no celular desligados");
     assert.equal(fact(med({ description: "#remedio\nQuem toma: Davi" }), { app: { alerts: { caregivers: ["Ana"] } } }), "Quem toma: Davi Aviso no celular de quem cuida");
-    assert.equal(fact(med({ description: "#remedio\nQuem toma: Davi" })), "Quem toma: Davi Sem celular: escolha quem cuida em Mais › Avisos");
+    assert.equal(fact(med({ description: "#remedio\nQuem toma: Davi" })), "Quem toma: Davi Sem celular: escolha quem cuida em Configurações › Opções");
     assert.equal(fact(med({ description: "#remedio\nQuem toma: Rex" }), { home: { people: [ANA, REX] } }), "Quem toma: Rex Aviso no celular de Ana");
   });
 
@@ -1419,12 +1419,12 @@ describe("Mais › Avisos", () => {
   const TIO = { name: "Tio", pet: false, phone: false, reach: false };
   const house = (o = {}) => new App({ home: { people: [ANA, DAVI, REX, BIA, TIO], score: { ...SCORE, participants: ["Ana", "Davi", "Tio"] } }, app: { people: { Rex: { pet: true, care: "Ana" }, Tio: {} }, alerts: { caregivers: ["Bia"] } }, ...o });
 
-  it("the switch, Avisar de novo, Quem cuida (people with a phone), and each person with whose phone and calendar", () => {
+  it("the switch, Avisar de novo, Quem cuida (people with a phone), and each person with whose phone", () => {
     const a = house();
     // 1.162.0: o aviso em Configurações › Opções (parte "aviso"); as pessoas em Mais › Família
     const v = a._renderAlertsPanel("aviso");
     assert.equal(text(v), "Avisos de remédio no celular Na hora da dose, com Tomei e Adiar 15 min. Avisar no celular Dá para desligar em cada remédio. Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Outro Quem cuida Ana Bia Testar no meu celular");
-    assert.equal(text(a._renderAlertsPanel()), "Pessoas e pets A Ana Pessoa do Home Assistant Sem perfil Mulher Homem Criança Sem calendário Calendário: Casa Calendário: Saúde D Davi Pessoa do Home Assistant, sem celular Sem perfil Mulher Homem Criança No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Rex Pet Sem perfil Cachorro Gato Outro pet No celular de quem cuida No celular de Ana No celular de Bia B Bia Pessoa do Home Assistant Sem perfil Mulher Homem Criança Sem calendário Calendário: Casa Calendário: Saúde T Tio Só no CronologIA Sem perfil Mulher Homem Criança No celular de quem cuida No celular de Ana No celular de Bia Sem calendário Calendário: Casa Calendário: Saúde Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher.");
+    assert.equal(text(a._renderAlertsPanel()), "Pessoas e pets A Ana Avisa no próprio celular D Davi Avisa no celular de quem cuida Rex Pet · Avisa no celular de Ana B Bia Avisa no próprio celular T Tio Avisa no celular de quem cuida");
     fire(v, "Avisar no celular", "change", { target: { checked: false } });
     click(v, "15 min depois");
     click(v, "Ana");
@@ -1466,45 +1466,151 @@ describe("Mais › Avisos", () => {
     const none = new App({ home: { people: [DAVI] }, me: "Davi", cals: [] });
     assert.match(text(none._renderAlertsPanel("aviso")), /Avisar de novo se não tomar Não 15 min depois 30 min 1 hora Outro Testar no meu celular Nenhum celular ligado a você no Home Assistant\.$/);
     const t = text(none._renderAlertsPanel());
-    assert.match(t, /^Pessoas e pets D Davi Pessoa do Home Assistant, sem celular Sem perfil Mulher Homem Criança Ninguém tem celular ligado no Home Assistant \(Configurações › Pessoas\)\.$/);
+    assert.match(t, /^Pessoas e pets D Davi Pessoa do Home Assistant Ninguém tem celular ligado no Home Assistant\. Ligue por lá, em Configurações › Pessoas\.$/);
     assert.match(render(none._renderAlertsPanel("aviso")).html, /aviso-test" disabled [\s\S]*class="field-hint test-why"[\s\S]*Nenhum celular ligado a você no Home Assistant\./);
     assert.match(render(Object.assign(new App(), { _me: undefined, _writable: undefined, _score: undefined })._renderAlertsPanel("aviso")).html, /aviso-test" disabled /);
     assert.match(text(new App({ home: { people: undefined } })._renderAlertsPanel()), /As pessoas do Home Assistant aparecem aqui\./);
   });
 
-  it("whose phone gets the alerts of one without a phone, and the calendar of each person", () => {
-    const a = house();
-    const v = a._renderAlertsPanel();
-    fire(v, "Quem recebe os avisos de Davi", "change", { target: { value: "Bia" } });
-    assert.deepEqual(a.prefs[0], { people: { Rex: { pet: true, care: "Ana" }, Tio: {}, Davi: { care: "Bia" } } });
-    fire(a._renderAlertsPanel(), "Quem recebe os avisos de Rex", "change", { target: { value: "" } });
-    assert.deepEqual(a.prefs[1].people.Rex, { pet: true }, "back to Quem cuida");
-    fire(a._renderAlertsPanel(), "Calendário de Ana", "change", { target: { value: "calendar.saude" } });
-    fire(a._renderAlertsPanel(), "Calendário de Davi", "change", { target: { value: "" } });
-    assert.deepEqual([a.prefs[2].people.Ana, a.prefs[3].people.Davi], [{ cal: "calendar.saude" }, { care: "Bia", cal: false }]);
-    assert.match(render(a._renderAlertsPanel()).html, /aria-label="Calendário de Ana"[^>]*>\s*<option value="" >Sem calendário<\/option>\s*<option value="calendar.casa" >Calendário: Casa<\/option><option value="calendar.saude" selected>/);
-    assert.match(render(a._renderAlertsPanel()).html, /aria-label="Calendário de Davi"[^>]*>\s*<option value="" selected>/);
-    // who was chosen has no phone anymore: still said, to change
-    const gone = house({ home: { people: [ANA, { ...REX, care: "Tio" }] } });
-    assert.match(text(gone._renderAlertsPanel()), /Rex Pet Sem perfil Cachorro Gato Outro pet No celular de quem cuida No celular de Ana Tio \(sem celular\)/);
+  // 1.221.0 (CR-T10, CR-T11): cada pessoa numa linha (o nome, o resumo e o lápis), que abre a janela dela; antes, quatro
+  // ícones sem nome e até três caixas sem título por pessoa
+  const abre = (a, nome) => {
+    click(a._renderAlertsPanel(), new RegExp(`^(\\S )?${nome} `));
+    return () => a._renderPessoaSheet();
+  };
+  const CORES_12 = "Cor Vermelho Coral Laranja Ouro Verde Menta Turquesa Azul Índigo Lilás Rosa Grafite";
+
+  it("1.221.0: a linha de uma pessoa: o nome e o que está escolhido, em palavras; nenhuma caixa nem ícone solto", () => {
+    const linhas = (o) => controls(house(o)._renderAlertsPanel()).map((c) => c.text);
+    const people = [{ ...ANA, perfil: "mulher" }, { ...BIA, perfil: "crianca" }, { name: "Davi", person: "person.davi", phone: true, reach: true, perfil: "homem" }, REX, { ...TIO, care: "Caio" }];
+    const cals = [CASA, SAUDE, { ...CASA, id: "calendar.bia", name: "Calendário da Bia" }];
+    assert.deepEqual(linhas({ home: { people }, cals, app: { people: { Ana: { cal: "calendar.saude" }, Rex: { pet: true, cal: "calendar.casa" }, Tio: {} }, alerts: { caregivers: ["Bia"] } } }), [
+      "A Ana Mulher · Calendário Saúde · Avisa no celular dela",
+      "B Bia Criança · Calendário da Bia · Avisa no próprio celular",
+      "D Davi Homem · Avisa no celular dele",
+      "Rex Pet · Avisa no celular de Ana", // um pet não tem calendário
+      "T Tio Sem celular para avisar", // o Caio não está mais aqui
+    ]);
+    assert.deepEqual(linhas({ home: { people: [TIO, ANA] }, app: { people: { Tio: {} } } }), ["T Tio Sem celular para avisar", "A Ana Avisa no próprio celular"], "ninguém em Quem cuida");
+    assert.deepEqual(linhas({ home: { people: [TIO, ANA] }, app: { people: { Tio: {} }, alerts: { meds: false } } }), ["T Tio Só no CronologIA", "A Ana Pessoa do Home Assistant"], "nada escolhido e os avisos desligados: de onde ela é");
+    const h = render(house()._renderAlertsPanel()).html;
+    assert.doesNotMatch(h, /<select|icon-btn/);
+    assert.match(h, /<button type="button" class="row person-row" title="Editar"[^>]*>\s*<span class="avatar pc"[^>]*aria-hidden="true">/);
   });
 
-  it("the test of each person and of my phone; a pet leaves the placar; one of the app can be taken off", async () => {
+  it("1.221.0: a janela de quem é do Home Assistant: os campos com título; grava só o que mudou", async () => {
     const a = house({ api: fakeApi({ testAlert: null }) });
-    const v = a._renderAlertsPanel();
-    await click(a._renderAlertsPanel("aviso"), "Testar no meu celular");
-    await click(v, "Testar aviso para Rex");
-    assert.deepEqual([a.api.calls, a.toasts.map((t) => t.split(". ")[0])], [[["testAlert", "Ana"], ["testAlert", "Rex"]], ["Aviso de teste enviado para o seu celular", "Aviso de teste enviado para o celular de Ana"]]);
-    click(v, "Tio é um pet");
+    const v = abre(a, "Ana");
+    assert.equal(text(v()), `Editar Ana O nome e o celular vêm do Home Assistant. Perfil Mulher Homem Criança Calendário Nenhum Casa Saúde Avisos no celular Testar no celular de Ana ${CORES_12} Salvar`);
+    assert.ok(!controls(v()).some((c) => c.aria === "Apagar"), "sem o Apagar: ela é do Home Assistant");
+    assert.match(render(v()).html, /class="pick\s+on"[^>]*><svg[^>]*><svg\/><\/svg><span>Nenhum/, "sem calendário: Nenhum marcado");
+    await click(v(), "Testar no celular de Ana");
+    assert.deepEqual([a.api.calls, a.toasts[0].split(". ")[0]], [[["testAlert", "Ana"]], "Aviso de teste enviado para o celular de Ana"]);
+    await click(v(), "Salvar");
+    assert.deepEqual([a.prefs, a._sheet, a.toasts.at(-1)], [[], null, "Pessoa salva: Ana"], "nada mudou: nada a gravar");
+    abre(a, "Ana");
+    click(v(), "Mulher");
+    click(v(), "Homem");
+    click(v(), "Homem"); // o toque no marcado tira
+    click(v(), "Mulher");
+    click(v(), "Saúde");
+    await click(v(), "Salvar");
+    assert.deepEqual(a.prefs, [{ people: { Rex: { pet: true, care: "Ana" }, Tio: {}, Ana: { perfil: "mulher", cal: "calendar.saude" } } }], "a cor, que ela não tinha escolhido, não vai");
+    abre(a, "Ana");
+    assert.match(render(v()).html, /class="pick list on"[^>]*><span class="dot"><\/span><span>Saúde/);
+    click(v(), "Rosa");
+    await click(v(), "Salvar");
+    assert.deepEqual(a.prefs[1].people.Ana, { perfil: "mulher", cal: "calendar.saude", cor: "rosa" });
+  });
+
+  it("1.221.0: o calendário que tem o nome da pessoa vem marcado; Nenhum tira até ele", async () => {
+    const a = house({ cals: [CASA, { ...SAUDE, id: "calendar.davi", name: "Agenda do Davi" }] });
+    const v = abre(a, "Davi");
+    assert.match(render(v()).html, /class="pick list on"[^>]*><span class="dot"><\/span><span>Agenda do Davi/);
+    click(v(), "Nenhum");
+    await click(v(), "Salvar");
+    assert.deepEqual(a.prefs[0].people.Davi, { cal: false });
+    assert.match(text(a._renderAlertsPanel()), /Davi Avisa no celular de quem cuida/);
+    assert.doesNotMatch(text(abre(house({ cals: [] }), "Davi")()), /Calendário/, "sem calendário que aceite eventos: sem o campo");
+    const semMetodo = Object.assign(house(), { _writable: undefined });
+    assert.doesNotMatch(text(abre(semMetodo, "Davi")()), /Calendário/);
+  });
+
+  it("1.221.0: quem não tem celular: Quem cuida ou uma pessoa com celular; o teste, depois de salvar", async () => {
+    const a = house({ api: fakeApi({ testAlert: null }) });
+    const v = abre(a, "Rex");
+    assert.equal(text(v()), `Editar Rex Tipo Pessoa Pet Perfil Cachorro Gato Outro pet Avisos no celular Quem cuida A Ana B Bia Testar no celular de Ana ${CORES_12} Salvar`);
+    await click(v(), "Testar no celular de Ana");
+    assert.deepEqual(a.api.calls, [["testAlert", "Rex"]]);
+    click(v(), "B Bia");
+    assert.match(text(v()), /Testar no celular de Bia Salve antes de testar\./);
+    assert.match(render(v()).html, /aviso-test" disabled/);
+    click(v(), "Quem cuida");
+    assert.doesNotMatch(text(v()), /Testar|Quem cuida está vazio/, "a Bia está em Quem cuida");
+    await click(v(), "Salvar");
+    assert.deepEqual([a.prefs[0].people.Rex, a.toasts.at(-1)], [{ pet: true }, "Pet salvo: Rex"]);
+    // ninguém em Quem cuida; quem foi escolhido e ficou sem celular continua na lista, para trocar
+    const vazio = abre(house({ app: { people: { Tio: {} } } }), "Tio");
+    assert.match(text(vazio()), /Bia Quem cuida está vazio\. Escolha uma pessoa aqui ou em Configurações › Opções\. Cor/);
+    const sumiu = abre(house({ home: { people: [ANA, { ...REX, care: "Tio" }] } }), "Rex");
+    assert.match(text(sumiu()), /Avisos no celular Quem cuida A Ana T Tio Tio está sem celular\. Escolha outra pessoa\. Cor/);
+    assert.match(render(sumiu()).html, /class="pick person list on"[^>]*aria-pressed="true"[^>]*><span class="avatar sm">T/);
+    // com os avisos desligados ou sem nenhum celular na casa, sem o campo
+    assert.doesNotMatch(text(abre(house({ app: { alerts: { meds: false }, people: { Rex: { pet: true } } } }), "Rex")()), /Avisos no celular/);
+    assert.doesNotMatch(text(abre(house({ home: { people: [TIO] } }), "Tio")()), /Avisos no celular/);
+  });
+
+  it("1.221.0: vira pet e sai do placar; volta a pessoa com o perfil de antes; de pet a pessoa, o placar não muda", async () => {
+    const a = house({ app: { people: { Rex: { pet: true, care: "Ana" }, Tio: { perfil: "homem" } }, alerts: { caregivers: ["Bia"] } } });
+    const v = abre(a, "Tio");
+    click(v(), "Pet");
+    assert.match(text(v()), /Perfil Cachorro Gato Outro pet Avisos/, "um pet não tem calendário");
+    click(v(), "Pessoa");
+    assert.equal(a._form.perfil, "homem");
+    click(v(), "Pet");
+    await click(v(), "Salvar");
     assert.deepEqual([a.prefs[0].score.participants, a.prefs[1].people.Tio], [["Ana", "Davi"], { pet: true }]);
-    click(a._renderAlertsPanel(), "Rex é um pet");
-    assert.deepEqual([a.prefs.length, a.prefs[2].people.Rex], [3, { care: "Ana" }], "not a pet anymore: nothing changes on the placar");
-    click(a._renderAlertsPanel(), "Tirar Tio");
-    assert.deepEqual(Object.keys(a.prefs[3].people), ["Rex"]);
-    const last = new App({ home: { people: [{ name: "Tio" }] }, app: { people: { Tio: {} } } });
-    click(last._renderAlertsPanel(), "Tio é um pet");
-    click(last._renderAlertsPanel(), "Tirar Tio");
-    assert.deepEqual([last.prefs.length, last.prefs[1]], [2, { people: null }], "nobody of the app left");
+    abre(a, "Rex");
+    click(v(), "Pessoa");
+    await click(v(), "Salvar");
+    assert.deepEqual([a.prefs.length, a.prefs[2].people.Rex], [3, { care: "Ana" }]);
+    const semPlacar = Object.assign(house({ home: { people: [TIO], score: null }, app: { people: { Tio: {} } } }), {});
+    const w = abre(semPlacar, "Tio");
+    click(w(), "Pet");
+    await click(w(), "Salvar");
+    assert.deepEqual(semPlacar.prefs, [{ people: { Tio: { pet: true } } }]);
+  });
+
+  it("1.221.0: o Apagar pergunta antes, só para quem foi posto aqui, e tira o nome de quem recebia os avisos por ele", async () => {
+    const a = house({ app: { people: { Rex: { pet: true, care: "tio" }, Tio: {} }, alerts: { caregivers: ["Bia"] } } });
+    const v = abre(a, "Tio");
+    click(v(), "Apagar");
+    assert.deepEqual([a._sheet, a._form.title, a._form.text, a.prefs.length], ["confirm", "Apagar “Tio”?", "O perfil, o calendário e a cor se apagam. Se tiver remédio ou rotina, o nome continua na lista.", 0]);
+    await a._form.run();
+    assert.deepEqual([a.prefs, a._sheet, a.toasts.at(-1)], [[{ people: { Rex: { pet: true } } }], null, "Pessoa apagada"]);
+    abre(a, "Rex");
+    click(v(), "Apagar");
+    assert.match(a._form.text, /^O perfil e a cor se apagam\. Se tiver remédio, o nome continua na lista\.$/);
+    await a._form.run();
+    assert.deepEqual([a.prefs[1], a.toasts.at(-1)], [{ people: null }, "Pet apagado"], "ninguém mais daqui");
+    // só o nome num remédio (não foi posto aqui): nada para apagar
+    assert.ok(!controls(abre(house({ app: {} }), "Tio")()).some((c) => c.aria === "Apagar"));
+  });
+
+  it("1.221.0: não deu para gravar: a janela fica, com o que foi escrito, e não diz que salvou", async () => {
+    const a = house();
+    a._saveAppPrefs = async () => (a._showToast("Não consegui salvar"), false);
+    const v = abre(a, "Tio");
+    click(v(), "Homem");
+    await click(v(), "Salvar");
+    assert.deepEqual([a._sheet, a._form.perfil, a.toasts], ["pessoa", "homem", ["Não consegui salvar"]]);
+    click(v(), "Apagar");
+    await a._form.run();
+    assert.deepEqual([a._sheet, a.toasts], ["confirm", ["Não consegui salvar", "Não consegui salvar"]]);
+    a._openPessoa();
+    a._setForm({ name: "Caio" });
+    await a._savePessoa();
+    assert.deepEqual([a._sheet, a._form.name, a.toasts.length], ["pessoa", "Caio", 3]);
   });
 
   // 1.178.0 (o dono: "o adicionar pet ou pessoa deve abrir tela de cadastro e nao direto na tela principal"; "se ja tem

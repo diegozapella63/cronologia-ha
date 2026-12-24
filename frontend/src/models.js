@@ -16,7 +16,7 @@ import { altoFechado } from "./busca.js";
 import { colorPicker } from "./look.js";
 import { outroBotao, outroLinha, outroNaHora, outroFecha, quanto, faixa, vale } from "./outro.js";
 import { PALETTE, colorVars, nearestColor, colorById, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, freqOf, abriuNaVez, diaDaSerie, noMesCurto, naoDeu, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
-import { calLabel, emCal, calOpcoes, corPessoa } from "./donos.js";
+import { calLabel, emCal, calOpcoes, corCal, corPessoa } from "./donos.js";
 import { perfilOpts, PERFIL_LABEL } from "./medinfo-ui.js";
 
 const CAT_AGRUPAR = "cronologia-rotinas-agrupar"; // 1.116.0: Mais › Rotinas › Agrupar por (o aparelho lembra)
@@ -1302,7 +1302,7 @@ export const ModelsMixin = (Base) =>
         if (k.who) facts.push(["user-round", `Quem toma: ${k.who}`]);
         const owner = this._phoneOwner(k.who);
         const alertsOn = (this._app("alerts", null) || {}).meds !== false;
-        facts.push(["bell-ring", !k.alert ? "Sem aviso no celular" : !alertsOn ? "Avisos no celular desligados" : owner ? `Aviso no celular de ${owner}` : this._careOn() ? "Aviso no celular de quem cuida" : "Sem celular: escolha quem cuida em Mais › Avisos"]);
+        facts.push(["bell-ring", !k.alert ? "Sem aviso no celular" : !alertsOn ? "Avisos no celular desligados" : owner ? `Aviso no celular de ${owner}` : this._careOn() ? "Aviso no celular de quem cuida" : "Sem celular: escolha quem cuida em Configurações › Opções"]);
       } else if (k.kind === "conta") {
         if (k.value != null) facts.push(["receipt", formatMoney(k.value)]);
       } else if (k.kind === "rotina") {
@@ -1907,7 +1907,7 @@ export const ModelsMixin = (Base) =>
       const op = calOpcoes(this, targets); // 1.154.0: a pessoa no lugar do calendário dela
       return html`<div class="field">
         <span class="flabel">${op.pessoas ? "De quem" : "Calendário"}</span>
-        <div class="chip-row">${op.lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${colorVars(c.color, this._dark)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${label}</span></button>`)}</div>
+        <div class="chip-row">${op.lista.map(({ c, label }) => html`<button class="pick list ${f.cal === c.id ? "on" : ""}" style=${corCal(this, c)} @click=${() => this._setForm({ cal: c.id })}><span class="dot"></span><span>${label}</span></button>`)}</div>
       </div>`;
     }
 
@@ -2064,7 +2064,6 @@ export const ModelsMixin = (Base) =>
       const people = ix.people || [];
       // who can get alerts: the people with a phone tied to them in Home Assistant
       const phoned = people.filter((p) => p.phone);
-      const manual = this._app("people", null) || {};
       const setAlerts = (ch) => this._saveAppPrefs({ alerts: { meds: on, late, caregivers: care, ...ch } });
       const denovo = outroNaHora(this, "late", {
         pronta: LATE_PRONTAS.some(([n]) => n === late),
@@ -2075,67 +2074,6 @@ export const ModelsMixin = (Base) =>
         rotulo: "Tempo até avisar de novo",
         grava: (e) => setAlerts({ late: e.unit === "horas" ? 60 * e.n : e.n }),
       });
-      // the person who gets the alerts of one without a phone ("": Quem cuida)
-      const setCare = (name, who) => {
-        const next = { ...(manual[name] || {}) };
-        if (who) next.care = who;
-        else delete next.care;
-        return this._saveAppPrefs({ people: { ...manual, [name]: next } });
-      };
-      // a pet leaves Quem faz and the placar
-      const setPet = (name, pet) => {
-        const next = { ...(manual[name] || {}) };
-        if (pet) next.pet = true;
-        else delete next.pet;
-        delete next.perfil;
-        const s = this._score && this._score();
-        if (pet && s && (s.participants || []).some((x) => foldText(x) === foldText(name))) this._scorePrefs({ participants: s.participants.filter((x) => foldText(x) !== foldText(name)) });
-        return this._saveAppPrefs({ people: { ...manual, [name]: next } });
-      };
-      // 1.204.0: o perfil (mulher, homem, criança; cachorro, gato, outro pet), para as Informações médicas
-      const setPerfil = (name, perfil) => {
-        const next = { ...(manual[name] || {}) };
-        if (perfil) next.perfil = perfil;
-        else delete next.perfil;
-        return this._saveAppPrefs({ people: { ...manual, [name]: next } });
-      };
-      const perfilSelect = (p) => {
-        const cur = p.perfil || (manual[p.name] && manual[p.name].perfil) || "";
-        return html`<select class="select sm p-perfil" aria-label="Perfil de ${p.name}" @change=${(e) => setPerfil(p.name, e.target.value)}>
-          <option value="" ?selected=${!cur}>Sem perfil</option>
-          ${perfilOpts(p.pet).map(([k, l]) => html`<option value=${k} ?selected=${cur === k}>${l}</option>`)}
-        </select>`;
-      };
-      // 1.99.0: the calendar of a person (a new appointment of theirs goes there); not chosen: the one with the name
-      const writable = this._writable ? this._writable() : [];
-      const setCal = (name, v) => {
-        const next = { ...(manual[name] || {}) };
-        next.cal = v === "" ? false : v;
-        return this._saveAppPrefs({ people: { ...manual, [name]: next } });
-      };
-      const calSelect = (p) => {
-        const pc = personCalendar(p.name, manual, writable.map((c) => ({ id: c.id, name: c.name })));
-        const cur = pc ? pc.id : "";
-        return html`<select class="select sm p-cal" aria-label="Calendário de ${p.name}" @change=${(e) => setCal(p.name, e.target.value)}>
-          <option value="" ?selected=${!cur}>Sem calendário</option>
-          ${writable.map((c) => html`<option value=${c.id} ?selected=${cur === c.id}>Calendário: ${c.name}</option>`)}
-        </select>`;
-      };
-      const dropPerson = (name) => {
-        const next = { ...manual };
-        delete next[name];
-        this._saveAppPrefs({ people: Object.keys(next).length ? next : null });
-      };
-      const careSelect = (p) => {
-        const others = phoned.filter((x) => foldText(x.name) !== foldText(p.name));
-        const gone = p.care && !others.some((x) => foldText(x.name) === foldText(p.care));
-        return html`<select class="select sm" aria-label="Quem recebe os avisos de ${p.name}" @change=${(e) => setCare(p.name, e.target.value)}>
-          <option value="" ?selected=${!p.care}>No celular de quem cuida</option>
-          ${others.map((x) => html`<option value=${x.name} ?selected=${!!p.care && foldText(p.care) === foldText(x.name)}>No celular de ${x.name}</option>`)}
-          ${gone ? html`<option value=${p.care} selected>${p.care} (sem celular)</option>` : nothing}
-        </select>`;
-      };
-      const sub = (p) => (p.person ? (on && !p.phone ? "Pessoa do Home Assistant, sem celular" : "Pessoa do Home Assistant") : p.pet ? "Pet" : "Só no CronologIA");
       // at the bottom, the whole width, like the alerts of every app of the family
       const me = this._me ? this._me() : "";
       const mine = people.find((p) => me && foldText(p.name) === foldText(me));
@@ -2173,32 +2111,19 @@ export const ModelsMixin = (Base) =>
         ${this._secHead("users", "Pessoas e pets")}
         <div class="field people-field">
           ${people.length
-            ? people.map((p) => {
-                const own = !p.person && !!manual[p.name];
-                return html`<div class="person-row ${p.pet ? "is-pet" : ""}">
-                  <span class="avatar pc" style=${corPessoa(this, p.name)}>${p.pet ? icon("paw-print") : initial(p.name)}</span>
-                  <span class="grow"><b>${p.name}</b><small>${sub(p)}${p.perfil && PERFIL_LABEL[p.perfil] ? ` · ${PERFIL_LABEL[p.perfil]}` : ""}</small></span>
-                  ${perfilSelect(p)}
-                  ${on && !p.phone && phoned.length ? careSelect(p) : nothing}
-                  ${!p.pet && writable.length ? calSelect(p) : nothing}
-                  <span class="p-acts">
-                    <button class="icon-btn p-cor" style=${corPessoa(this, p.name)} aria-label="Cor de ${p.name}" @click=${() => this._openPessoaCor(p)}>${icon("palette")}</button>
-                    ${!p.person
-                      ? html`<button class="icon-btn pet-btn ${p.pet ? "on" : ""}" aria-pressed=${p.pet ? "true" : "false"} aria-label="${p.name} é um pet" title=${p.pet ? "Pet" : "Marcar como pet"} @click=${() => setPet(p.name, !p.pet)}>${icon("paw-print")}</button>`
-                      : nothing}
-                    ${on && p.reach ? html`<button class="icon-btn" aria-label="Testar aviso para ${p.name}" @click=${() => this._testAlert(p.name)}>${icon("bell-ring")}</button>` : nothing}
-                    ${own ? html`<button class="icon-btn mini" aria-label="Tirar ${p.name}" @click=${() => dropPerson(p.name)}>${icon("x")}</button>` : nothing}
-                  </span>
-                </div>`;
-              })
+            ? people.map(
+                (p) => html`<button type="button" class="row person-row" title="Editar" @click=${() => this._openPessoaEdit(p)}>
+                  <span class="avatar pc" style=${corPessoa(this, p.name)} aria-hidden="true">${p.pet ? icon("paw-print") : initial(p.name)}</span>
+                  <span class="grow"><div class="label">${p.name}</div><div class="hint">${this._pessoaResumo(p)}</div></span>
+                  ${icon("pencil")}
+                </button>`,
+              )
             : html`<p class="hint">As pessoas do Home Assistant aparecem aqui.</p>`}
           ${people.length
             ? nothing
             : html`<button class="btn nova" @click=${() => this._openPessoa()}>${icon("plus")}Adicionar pessoa ou pet</button>`}
-          ${on
-            ? html`<span class="field-hint">${icon("info")}<span>${phoned.length
-                ? "Vai para o celular ligado a cada pessoa no Home Assistant. Sem celular (pet ou criança): para quem você escolher."
-                : "Ninguém tem celular ligado no Home Assistant (Configurações › Pessoas)."}</span></span>`
+          ${on && !phoned.length
+            ? html`<span class="field-hint">${icon("info")}<span>Ninguém tem celular ligado no Home Assistant. Ligue por lá, em Configurações › Pessoas.</span></span>`
             : nothing}
         </div>
 
@@ -2234,30 +2159,129 @@ export const ModelsMixin = (Base) =>
       return corMenosUsada(((this._ix && this._ix().people) || []).map((p) => p.cor));
     }
 
-    /** 1.213.0: a janela Cor de Ana, pelo botão da paleta na linha de Mais › Família; marcada, a cor de hoje. */
-    _openPessoaCor(p) {
-      const cor = (this._pColor ? this._pColor(p.name) : colorById(p.cor)) || {};
-      this._openSheet("pessoa", { name: p.name, pet: !!p.pet, cor: cor.id || "", mode: "cor" });
+    /** 1.221.0: o calendário de uma pessoa (o escolhido ou o que tem o nome dela); um pet não tem. */
+    _calDaPessoa(p) {
+      if (p.pet) return null;
+      const w = this._writable ? this._writable() : [];
+      const pc = personCalendar(p.name, this._app("people", null) || {}, w.map((c) => ({ id: c.id, name: c.name })));
+      return pc ? w.find((c) => c.id === pc.id) : null;
     }
 
-    /** 1.213.0: o campo Cor (as 12 da paleta, como no Personalizar de um calendário); solto: o único da janela, não fecha. */
-    _corField(value, pick, solto = false) {
-      return html`<div class="field p-cor-f" ?data-sem-dobrar=${solto}>
+    /** 1.221.0: embaixo do nome, em Mais › Família: «Mulher · Calendário Pessoal · Avisa no celular dela». */
+    _pessoaResumo(p) {
+      const cal = this._calDaPessoa(p);
+      const partes = [PERFIL_LABEL[p.perfil] || (p.pet ? "Pet" : ""), !cal ? "" : /^calend[aá]rio\b/i.test(cal.name) ? cal.name : `Calendário ${cal.name}`];
+      // os avisos de remédio, com alguém para receber (desligados ou sem celular na casa, nada)
+      const com = (this._ix().people || []).filter((x) => x.phone);
+      if ((this._app("alerts", null) || {}).meds !== false && com.length) {
+        const dono = p.phone ? null : com.find((x) => foldText(x.name) === foldText(p.care || ""));
+        partes.push(p.phone ? `Avisa no ${{ mulher: "celular dela", homem: "celular dele" }[p.perfil] || "próprio celular"}` : dono ? `Avisa no celular de ${dono.name}` : !p.care && this._careOn() ? "Avisa no celular de quem cuida" : "Sem celular para avisar");
+      }
+      return partes.filter(Boolean).join(" · ") || (p.person ? "Pessoa do Home Assistant" : "Só no CronologIA");
+    }
+
+    /** A chave de uma pessoa em `app.people` (sem acento nem maiúscula) ou o nome dela. */
+    _pessoaChave(nome) {
+      return Object.keys(this._app("people", null) || {}).find((k) => foldText(k) === foldText(nome)) || nome;
+    }
+
+    /**
+     * 1.221.0: a janela da pessoa ou do pet, pelo toque na linha de Mais › Família (antes, quatro ícones sem nome e três
+     * caixas sem título em cada linha, e a janela Cor de Ana). `era`: como estava ao abrir; o Salvar grava só o que mudou.
+     */
+    _openPessoaEdit(p) {
+      const rec = (this._app("people", null) || {})[this._pessoaChave(p.name)];
+      const cor = (this._pColor ? this._pColor(p.name) : colorById(p.cor)) || {};
+      const cal = this._calDaPessoa(p);
+      const era = { pet: !!p.pet, perfil: p.perfil || (rec && rec.perfil) || "", cal: cal ? cal.id : "", care: p.care || "", cor: cor.id || "" };
+      this._openSheet("pessoa", { mode: "edit", name: p.name, person: !!p.person, daqui: !p.person && !!rec, ...era, era });
+    }
+
+    /** 1.213.0: o campo Cor (as 12 da paleta, como no Personalizar de um calendário). */
+    _corField(value, pick) {
+      return html`<div class="field p-cor-f">
         <span class="flabel">Cor</span>
         ${colorPicker({ palette: PALETTE, value, rotulo: "Cor", onPick: pick })}
       </div>`;
     }
 
+    /** O Tipo: pessoa ou pet (de quem é do Home Assistant, sempre pessoa: sem o campo). muda(pet). */
+    _pessoaTipoField(f, muda) {
+      return html`<div class="field">
+          <span class="flabel">Tipo</span>
+          <div class="seg pessoa-tipo" role="group" aria-label="Pessoa ou pet">
+            <button class=${f.pet ? "" : "on"} aria-pressed=${f.pet ? "false" : "true"} @click=${() => muda(false)}>${icon("user-round")}Pessoa</button>
+            <button class=${f.pet ? "on" : ""} aria-pressed=${f.pet ? "true" : "false"} @click=${() => muda(true)}>${icon("paw-print")}Pet</button>
+          </div>
+        </div>`;
+    }
+
+    /** O Perfil (1.204.0), para as Informações médicas; o toque no marcado tira. */
+    _pessoaPerfilField(f) {
+      return html`<div class="field">
+          <span class="flabel">Perfil${f.perfil && PERFIL_LABEL[f.perfil] ? html`<span class="fl-val">· ${PERFIL_LABEL[f.perfil]}</span>` : nothing}</span>
+          <div class="chip-row">${perfilOpts(!!f.pet).map(
+            ([k, l, ic]) => html`<button type="button" class="pick ${f.perfil === k ? "on" : ""}" aria-pressed=${f.perfil === k ? "true" : "false"} @click=${() => this._setForm({ perfil: f.perfil === k ? "" : k })}>${icon(ic)}<span>${l}</span></button>`,
+          )}</div>
+        </div>`;
+    }
+
+    /** 1.99.0: o calendário da pessoa (um compromisso novo dela vai para lá); Nenhum, nem o que tem o nome dela. */
+    _pessoaCalField(f) {
+      const w = this._writable ? this._writable() : [];
+      if (f.pet || !w.length) return nothing;
+      const bt = (id, label, ic, cor = "") => html`<button type="button" class="pick ${id ? "list" : ""} ${f.cal === id ? "on" : ""}" style=${cor} aria-pressed=${f.cal === id ? "true" : "false"} @click=${() => this._setForm({ cal: id })}>${ic}<span>${label}</span></button>`;
+      return html`<div class="field">
+          <span class="flabel">Calendário</span>
+          <div class="chip-row">${bt("", "Nenhum", icon("x"))}${w.map((c) => bt(c.id, c.name, html`<span class="dot"></span>`, corCal(this, c)))}</div>
+        </div>`;
+    }
+
+    /** Os avisos de remédio: com celular, o dela; sem, o de Quem cuida ou o da pessoa escolhida. O teste, no que está salvo. */
+    _pessoaAvisosField(f) {
+      const igual = (a, b) => foldText(a || "") === foldText(b || "");
+      const com = (this._ix().people || []).filter((p) => p.phone);
+      if ((this._app("alerts", null) || {}).meds === false || !com.length) return nothing;
+      const proprio = com.some((p) => igual(p.name, f.name));
+      const dono = proprio ? f.name : (com.find((p) => igual(p.name, f.care)) || {}).name;
+      const mexeu = !igual(f.care, f.era.care);
+      // quem foi escolhido e ficou sem celular continua na lista, para a pessoa ver e trocar
+      const sem = f.era.care && !com.some((p) => igual(p.name, f.era.care)) ? f.era.care : "";
+      const bt = (nome, label, av) => html`<button type="button" class="pick person ${nome ? "list" : ""} ${igual(f.care, nome) ? "on" : ""}" style=${corPessoa(this, nome)} aria-pressed=${igual(f.care, nome) ? "true" : "false"} @click=${() => this._setForm({ care: nome })}><span class="avatar sm">${av}</span><span>${label}</span></button>`;
+      const dica = proprio
+        ? ""
+        : f.care
+          ? dono ? (mexeu ? "Salve antes de testar." : "") : `${f.care} está sem celular. Escolha outra pessoa.`
+          : this._careOn() ? "" : "Quem cuida está vazio. Escolha uma pessoa aqui ou em Configurações › Opções.";
+      return html`<div class="field">
+          <span class="flabel">Avisos no celular</span>
+          ${proprio
+            ? nothing
+            : html`<div class="chip-row">${bt("", "Quem cuida", icon("users"))}${[...com.map((p) => p.name), ...(sem ? [sem] : [])].map((n) => bt(n, n, initial(n)))}</div>`}
+          ${dono ? html`<button type="button" class="btn outline aviso-test" ?disabled=${!proprio && mexeu} @click=${() => this._testAlert(f.name)}>${icon("send")}Testar no celular de ${clip(dono, 24)}</button>` : nothing}
+          ${dica ? html`<span class="field-hint">${icon("info")}<span>${dica}</span></span>` : nothing}
+        </div>`;
+    }
+
+    /** 1.221.0: a janela Editar Ana: cada escolha com o título e os botões; no fim, o Apagar (só quem foi posto aqui). */
+    _renderPessoaEdit(f) {
+      const era = f.era;
+      return html`${this._sheetHead(`Editar ${f.name}`)}
+        ${f.person ? html`<p class="sheet-note top">O nome e o celular vêm do Home Assistant.</p>` : this._pessoaTipoField(f, (pet) => this._setForm({ pet, perfil: pet === era.pet ? era.perfil : "" }))}
+        ${this._pessoaPerfilField(f)}
+        ${this._pessoaCalField(f)}
+        ${this._pessoaAvisosField(f)}
+        ${this._corField(f.cor, (id) => this._setForm({ cor: id }))}
+        <div class="sheet-actions">
+          ${f.daqui ? html`<button class="btn danger lixeira" @click=${() => this._apagarPessoa()} aria-label="Apagar">${icon("trash")}</button>` : nothing}
+          <button class="btn primary" @click=${() => this._savePessoa()}>${icon("check")}Salvar</button>
+        </div>`;
+    }
+
     _renderPessoaSheet() {
       const f = this._form || {};
-      if (f.mode === "cor")
-        return html`${this._sheetHead(`Cor de ${f.name}`, null, "palette")}
-          ${this._corField(f.cor, (id) => this._setForm({ cor: id }), true)}
-          <div class="sheet-actions">
-            <button class="btn primary" @click=${() => this._savePessoa()}>${icon("check")}Salvar</button>
-          </div>`;
+      if (f.mode === "edit") return this._renderPessoaEdit(f);
       const ehVoo = f.aba === "voo";
-      const opts = perfilOpts(!!f.pet);
       const stVoo = this._voos || { tem_chave: false };
       return html`${this._sheetHead(ehVoo ? "Novo voo" : "Nova pessoa ou pet", null, ehVoo ? "plane" : "")}
         ${f.fromAvisos
@@ -2288,19 +2312,8 @@ export const ModelsMixin = (Base) =>
             @input=${(e) => this._setForm({ name: e.target.value })}
             @keydown=${(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.preventDefault(), this._savePessoa())}></textarea>
         </label>
-        <div class="field">
-          <span class="flabel">Tipo</span>
-          <div class="seg pessoa-tipo" role="group" aria-label="Pessoa ou pet">
-            <button class=${f.pet ? "" : "on"} aria-pressed=${f.pet ? "false" : "true"} @click=${() => this._setForm({ pet: false, perfil: "" })}>${icon("user-round")}Pessoa</button>
-            <button class=${f.pet ? "on" : ""} aria-pressed=${f.pet ? "true" : "false"} @click=${() => this._setForm({ pet: true, perfil: "" })}>${icon("paw-print")}Pet</button>
-          </div>
-        </div>
-        <div class="field">
-          <span class="flabel">Perfil${f.perfil && PERFIL_LABEL[f.perfil] ? html`<span class="fl-val">· ${PERFIL_LABEL[f.perfil]}</span>` : nothing}</span>
-          <div class="chip-row">${opts.map(
-            ([k, l, ic]) => html`<button type="button" class="pick ${f.perfil === k ? "on" : ""}" aria-pressed=${f.perfil === k ? "true" : "false"} @click=${() => this._setForm({ perfil: f.perfil === k ? "" : k })}>${icon(ic)}<span>${l}</span></button>`,
-          )}</div>
-        </div>
+        ${this._pessoaTipoField(f, (pet) => this._setForm({ pet, perfil: "" }))}
+        ${this._pessoaPerfilField(f)}
         ${this._corField(f.cor, (id) => this._setForm({ cor: id }))}
         <div class="sheet-actions">
           <button class="btn outline outro" @click=${() => this._savePessoa(true)}>${icon("plus")}Adicionar e abrir outro</button>
@@ -2311,7 +2324,7 @@ export const ModelsMixin = (Base) =>
     /** O Adicionar da janela: o nome (uma vez na lista: as pessoas do Home Assistant e as daqui), pessoa ou pet. */
     async _savePessoa(outro = false) {
       const f = this._form || {};
-      if (f.mode === "cor") return this._savePessoaCor(f);
+      if (f.mode === "edit") return this._savePessoaEdit(f);
       const name = (f.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
       if (!name) {
         this._showToast("Escreva o nome");
@@ -2334,18 +2347,55 @@ export const ModelsMixin = (Base) =>
         this._janelaSalvo = true;
         return this._closeSheet();
       }
+      // 1.221.0: grava antes de fechar: se não deu, o aviso e a janela com o que foi escrito
+      if ((await this._saveAppPrefs({ people: { ...manual, [name]: rec } })) === false) return;
       await this._closeSheet();
-      await this._saveAppPrefs({ people: { ...manual, [name]: rec } });
       this._showToast(f.pet ? `Pet adicionado: ${name}` : `Pessoa adicionada: ${name}`);
     }
 
-    /** 1.213.0: o Salvar da janela Cor de Ana: a cor em `app.people[nome].cor` (as outras escolhas dela ficam). */
-    async _savePessoaCor(f) {
-      const manual = this._app("people", null) || {};
-      const key = Object.keys(manual).find((k) => foldText(k) === foldText(f.name)) || f.name;
+    /** 1.221.0: o Salvar da janela Editar Ana: grava só o que mudou nela (o resto de `app.people[nome]` fica como está). */
+    async _savePessoaEdit(f) {
+      const mudou = ["pet", "perfil", "cal", "care", "cor"].filter((k) => f[k] !== f.era[k]);
+      if (mudou.length) {
+        const joga = (n) => foldText(n) === foldText(f.name);
+        const s = f.pet && !f.era.pet && this._score ? this._score() : null;
+        // a pet leaves Quem faz and the placar
+        if (s && (s.participants || []).some(joga)) await this._scorePrefs({ participants: s.participants.filter((n) => !joga(n)) });
+        const key = this._pessoaChave(f.name);
+        const manual = this._app("people", null) || {};
+        const rec = { ...(manual[key] || {}) };
+        for (const k of mudou) {
+          if (k === "cal") rec.cal = f.cal || false; // Nenhum: nem o que tem o nome dela
+          else if (f[k]) rec[k] = f[k];
+          else delete rec[k];
+        }
+        if ((await this._saveAppPrefs({ people: { ...manual, [key]: rec } })) === false) return;
+      }
       await this._closeSheet();
-      await this._saveAppPrefs({ people: { ...manual, [key]: { ...(manual[key] || {}), cor: f.cor } } });
-      this._showToast(`Cor salva: ${f.name}`);
+      this._showToast(`${f.pet ? "Pet salvo" : "Pessoa salva"}: ${f.name}`);
+    }
+
+    /** O Apagar da janela: tira da lista quem foi posto aqui, e o nome dele de quem recebia os avisos por ele. */
+    _apagarPessoa() {
+      const f = this._form;
+      this._openSheet("confirm", {
+        title: `Apagar “${clip(f.name, 28)}”?`,
+        text: f.pet ? "O perfil e a cor se apagam. Se tiver remédio, o nome continua na lista." : "O perfil, o calendário e a cor se apagam. Se tiver remédio ou rotina, o nome continua na lista.",
+        label: "Apagar",
+        danger: true,
+        run: async () => {
+          const fora = (n) => foldText(n || "") === foldText(f.name);
+          const people = {};
+          for (const [n, v] of Object.entries(this._app("people", null) || {})) {
+            if (fora(n)) continue;
+            people[n] = { ...v };
+            if (fora(people[n].care)) delete people[n].care;
+          }
+          if ((await this._saveAppPrefs({ people: Object.keys(people).length ? people : null })) === false) return;
+          await this._closeSheet();
+          this._showToast(f.pet ? "Pet apagado" : "Pessoa apagada");
+        },
+      });
     }
 
     /**

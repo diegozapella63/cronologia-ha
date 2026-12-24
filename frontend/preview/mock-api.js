@@ -123,13 +123,14 @@ export class MockApi {
     const careOf = (n) => (this.prefs.app.people || {})[n]?.care || "";
     const reach = (n) => phoned.includes(n) || phoned.includes(careOf(n));
     const ix = buildIndex({ occurrences, checks: this.checks, late: (this.prefs.app.alerts || {}).late || 30, features: (cal) => this.model.calendars[cal].features, reach, now });
-    const names = new Set(["Aurora", "Davi", ...ix.names, ...Object.keys(this.prefs.app.people || {})]);
+    const names = [...new Set(["Aurora", "Davi", ...ix.names, ...Object.keys(this.prefs.app.people || {})])].sort();
     delete ix.names;
     return {
       ...ix,
-      people: [...names].sort().map((name) => {
+      people: names.map((name) => {
         const person = phoned.includes(name);
-        return { name, person: person ? `person.${name.toLowerCase()}` : null, pet: !!(this.prefs.app.people || {})[name]?.pet, phone: person, care: careOf(name) || null, reach: reach(name) };
+        const p = (this.prefs.app.people || {})[name] || {};
+        return { name, person: person ? `person.${name.toLowerCase()}` : null, pet: !!p.pet, perfil: p.perfil || null, phone: person, care: careOf(name) || null, reach: reach(name), ...(p.cor ? { cor: p.cor } : {}) };
       }),
       caregivers: (this.prefs.app.alerts || {}).caregivers || [],
       tracked: ["calendar.remedios", "calendar.casa"],
