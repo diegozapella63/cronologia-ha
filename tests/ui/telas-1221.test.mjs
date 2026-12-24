@@ -142,7 +142,7 @@ describe("1.221.0: os consertos das telas", () => {
     ]);
     assert.match(CAL, /\.tg-ev b \{ flex: none;[^}]*-webkit-line-clamp: var\(--ln, 1\);/, "o nome não encolhe embaixo da hora");
     assert.match(CAL, /\.tg-ev \{[^}]*container-type: inline-size;/);
-    assert.match(CAL, /@container \(max-width: 52px\) \{ \.tg-ev b, \.tg-ev\.uma b \{ display: block; max-height: calc\(var\(--ls, 1\) \* 14\.4px\);[^}]*\} \.tg-ev small, \.tg-ev\.med b \.i \{ display: none; \} \}/);
+    assert.match(CAL, /@container \(max-width: 52px\) \{ \.tg-ev b, \.tg-ev\.uma b \{ display: block; max-height: calc\(var\(--ls, 1\) \* 14\.4px\);[^}]*\} \.tg-ev small \{ display: none; \} \.tg-ev\.med b \{ word-break: break-all; \} \.tg-ev\.med b \.i \{ width: 10px;/, "o ícone do remédio fica, com o nome ao lado");
   });
 
   it("o X de toda busca diz «Limpar a busca», e o título que abre uma lista (Tomados, Pausadas, Ver mais) fica fora do Tab", () => {

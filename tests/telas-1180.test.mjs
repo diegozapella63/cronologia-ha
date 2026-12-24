@@ -56,8 +56,8 @@ describe("1.180.0: a tela", () => {
     assert.match(ler("painel.js"), /if \(q\.placar\) return this\._renderPlacarNow\(this\._pnNav\(k, q\), !!q\.compacto\);/, "o do CorrerIA continua o compacto");
     const p = ler("painel.js");
     assert.match(p, /\.painel \.pn-col > \.panel\.pn-quadro, \.painel \.pn-col\.pn-time > #placar-agora:not\(\.pn-split-h \+ \*\) \{ margin-top: auto; flex: none;/, 'o placar embaixo (1.183.1: só sem a divisória antes)');
-    assert.match(p, /\.painel \.pn-col\.pn-time:has\(> #placar-agora\) > \.panel\.pn-later \{ min-height: 64px; \}/);
-    assert.match(p, /\.painel \.pn-col\.pn-time:has\(> #placar-agora\) > \.pn-now \{ flex: 0 1 auto; min-height: 120px; overflow-y: auto;/);
+    // 1.221.0 (CR-T01, coluna-tempo.js): quem cede é medido, em linhas inteiras (tests/ui/coluna-tempo.test.mjs), e o placar fica à vista
+    assert.match(p, /\.painel \.pn-col\[data-medida\] > \.pn-now, [^{}]*\.painel \.pn-col\[data-medida\] > \.panel\.pn-later \{ flex: none; min-height: 0; max-height: var\(--pn-max, none\); overflow: hidden; \}/);
   });
   // o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; e o anel em todo cartão «X de Y»
   it("o Resumo dos Gráficos e do Relatório: o ícone em cada cartão e o anel nos que contam", async () => {

@@ -308,6 +308,25 @@ test("Refazer depois do Desfazer volta ao que era: a mesma pessoa, a parte ou pu
   }
 });
 
+test("1.221.0: a manutenção que se repete na agenda: o Refazer também volta ao que era, feita por ela ou pulada", async () => {
+  for (const features of [MUDA, GOOGLE]) {
+    const chave = `${CAL}|m1|${d(0)}`;
+    const refaz = async (marca, confere) => {
+      const c = await casa({ features, events: [{ uid: "m1", summary: "Limpar o filtro", start: d(0), end: d(1), rrule: "FREQ=MONTHLY", recurrence_id: d(0), description: "#manutenção\nPontos: 10" }] });
+      await marca(c.app.api);
+      const antes = [c.dia(0), c.pontos(), c.eventos()];
+      await c.app._undoCheck({ key: chave, summary: "Limpar o filtro" }, "manutencao");
+      assert.deepEqual([c.dia(0), c.pontos(), Object.keys(c.store.data.checks)], [["Limpar o filtro: a fazer"], [], []]);
+      assert.equal(c.avisos.at(-1).acao.label, "Refazer");
+      await c.avisos.at(-1).acao.run();
+      assert.deepEqual([c.dia(0), c.pontos(), c.eventos()], antes);
+      confere(c.store.data.checks[chave], c);
+    };
+    await refaz((api) => api.setCheck(chave, true, "manutencao", "Ana"), (m, c) => assert.deepEqual([m.by, !!m.skipped, c.pontos()], ["Ana", false, ["Ana 10"]]));
+    await refaz((api) => api.skipCheck(chave), (m, c) => assert.deepEqual([m.kind, m.skipped, c.pontos()], ["manutencao", true, []], "a pulada não vira feita"));
+  }
+});
+
 test("a parada que venceu de novo: a janela dela, aberta pelo Agora ou pelo dia, tem o Feito", async () => {
   const { labels } = await import("../_lit.mjs");
   const c = await casa({ events: [depois("Regar as plantas", -12, [-12])] });

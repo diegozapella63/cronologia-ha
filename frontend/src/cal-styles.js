@@ -1249,7 +1249,7 @@ export const calStyles = css`
     text-overflow: ellipsis;
   }
   /* num bloco estreito (vários lado a lado, a Semana no celular), só o nome, em todas as linhas que cabem: a altura já diz a
-     hora, e o tracejado diz que é remédio */
+     hora; o ícone do remédio fica, menor (o dono: "Botões devem ter ícone"), com o nome ao lado, sem quebrar depois dele */
   @container (max-width: 52px) {
     .tg-ev b,
     .tg-ev.uma b {
@@ -1259,9 +1259,17 @@ export const calStyles = css`
       white-space: normal;
       overflow-wrap: anywhere;
     }
-    .tg-ev small,
-    .tg-ev.med b .i {
+    .tg-ev small {
       display: none;
+    }
+    .tg-ev.med b {
+      word-break: break-all;
+    }
+    .tg-ev.med b .i {
+      width: 10px;
+      height: 10px;
+      margin-right: 2px;
+      vertical-align: -1px;
     }
   }
   /* mais estreito ainda, da dose só o desenho */
@@ -1271,7 +1279,6 @@ export const calStyles = css`
       text-align: center;
     }
     .tg-ev.med b .i {
-      display: inline-block;
       margin: 0;
     }
   }

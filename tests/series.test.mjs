@@ -128,6 +128,7 @@ describe("chaveSegue: as marcações e os pontos seguem o evento que voltou com 
     assert.equal(chaveSegue("calendar.casa|velho|20261224", trocas), "calendar.casa|novo|novo_20261224");
     assert.equal(chaveSegue("calendar.casa|velho|velho_20261224|+1", trocas), "calendar.casa|novo|novo_20261224|+1");
     assert.equal(chaveSegue("calendar.casa|velho|20251224|parte|17", trocas), "calendar.casa|novo|20251224|parte|17", "um dia que não veio fica com o id de antes");
+    assert.equal(chaveSegue("calendar.casa|velho|2026-12-20|2026-12-17", trocas), "calendar.casa|novo|2026-12-20|2026-12-17", "a marca de outra vez (1.220.1): o dia em que foi feita e a vez ficam");
     assert.equal(chaveSegue("maint|calendar.casa|velho|2026-12-24", trocas), "maint|calendar.casa|novo|2026-12-24");
     assert.equal(chaveSegue("calendar.casa|velho", trocas), "calendar.casa|novo");
   });
