@@ -137,7 +137,7 @@ async def main():
                 box = a.locator("#novos-eventos select")
                 b1 = await look(box)
                 arrow = await box.evaluate("(s) => getComputedStyle(s).backgroundImage")
-                check(abs(b1[0] - f1[0]) <= 2 and b1[1] == f1[1] == "14px" and b1[2] == f1[2], f"{k}: the box closed like the time field (height, corners, border: {b1} {f1})")
+                check(abs(b1[0] - f1[0]) <= 2 and b1[1] == f1[1] == "12px" and b1[2] == f1[2], f"{k}: the box closed like the time field (height, corners, border: {b1} {f1})")
                 check("gradient" in arrow and await box.evaluate("(s) => getComputedStyle(s).appearance") == "none", f"{k}: the arrow of the app, not the phone's")
                 await open_more(a, "Integrações")
                 if await a.locator("#falar select").count():
