@@ -386,6 +386,99 @@ describe("a troca: o calendário que demora a mostrar", () => {
   });
 });
 
+describe("duas rotinas de mesmo nome: cada uma com o que é dela", () => {
+  const BANHO = "Limpar o banheiro";
+  const banho = (comodo, extra = {}) => ({ summary: BANHO, start: hoje, end: dia(1), description: `#rotina\nQuem faz: Ana\nPontos: 20\nCômodo: ${comodo}\nVolta: 7 dias depois de feita`, ...extra });
+  const doComodo = (casa, comodo) => casa.home.tracked.get(CASA).events.find((e) => parseKind(e.description).rooms[0] === comodo);
+  const quando = (casa) => ["Suíte", "Lavabo"].map((c) => [c, doComodo(casa, c).start.slice(0, 10)]);
+  const linhas = (casa) => (casa.home.rebuild(), casa.home.index.routines.map((r) => [parseKind(r.description).rooms[0] || r.who, r.done ? "feita" : r.part ? r.part.done : "a fazer"]).sort());
+
+  for (const google of [true, false]) {
+    const onde = google ? "no Google" : "onde o calendário deixa mudar";
+    it(`em dois cômodos, ${onde}: o Desfazer de um não mexe no outro`, async () => {
+      const casa = casaViva({ google });
+      for (const c of ["Suíte", "Lavabo"]) casa.criar(banho(c));
+      const [suite, lavabo] = ["Suíte", "Lavabo"].map((c) => casa.chave(doComodo(casa, c)));
+      for (const k of [suite, lavabo]) await casa.home.check(k, true, "App", "rotina", "Ana");
+      assert.deepEqual([quando(casa), linhas(casa)], [[["Suíte", dia(7)], ["Lavabo", dia(7)]], [["Lavabo", "feita"], ["Suíte", "feita"]]]);
+      await casa.home.check(lavabo, false, "App", "rotina");
+      assert.deepEqual([quando(casa), linhas(casa)], [[["Suíte", dia(7)], ["Lavabo", hoje]], [["Lavabo", "a fazer"], ["Suíte", "feita"]]]);
+      assert.deepEqual(pontos(casa).map((p) => p[2]), [20]);
+    });
+
+    it(`em dois cômodos, ${onde}: a do Lavabo já está no dia para onde a da Suíte vai, e também conta quando é feita hoje`, async () => {
+      const casa = casaViva({ google });
+      casa.criar(banho("Suíte"));
+      casa.criar(banho("Lavabo", { start: dia(7), end: dia(8) }));
+      const [suite, lavabo] = ["Suíte", "Lavabo"].map((c) => casa.chave(doComodo(casa, c)));
+      await casa.home.check(suite, true, "App", "rotina", "Ana");
+      const r = await casa.home.check(lavabo, true, "App", "rotina", "Ana");
+      assert.equal(!!(r && r.ja), false, "não é a que já foi feita hoje");
+      assert.deepEqual(pontos(casa).map((p) => p[2]), [20, 20]);
+      assert.deepEqual(casa.eventos().map((e) => parseKind(e.description).history), [[hoje], [hoje]]);
+    });
+
+    it(`Feito em parte, de duas pessoas, ${onde}: cada uma com a dela, até acabar, no Desfazer e depois de o app reiniciar`, async () => {
+      const casa = casaViva({ google });
+      const louca = (quem) => ({ summary: "Lavar a louça", start: hoje, end: dia(1), description: `#rotina\nQuem faz: ${quem}\nPontos: 20\nVolta: 2 dias depois de feita` });
+      casa.criar(louca("Ana"));
+      casa.criar(louca("Beto"));
+      const dela = (quem) => casa.chave(casa.home.tracked.get(CASA).events.find((e) => parseKind(e.description).who === quem));
+      const partes = () => (casa.home.rebuild(), Object.fromEntries([...casa.home.occurrences()].map((o) => [o.k.who, (casa.store.data.parts[casa.home.partId(o)] || { done: 0 }).done])));
+      await casa.home.part(dela("Ana"), 0.25, "App", "Ana");
+      assert.deepEqual(partes(), { Ana: 0.25, Beto: 0 });
+      await casa.home.part(dela("Beto"), 0.5, "App", "Beto");
+      assert.deepEqual(partes(), { Ana: 0.25, Beto: 0.5 });
+      casa.abre();
+      const feita = dela("Ana");
+      await casa.home.check(feita, true, "App", "rotina", "Ana");
+      assert.deepEqual(partes(), { Ana: 0, Beto: 0.5 });
+      assert.deepEqual(pontos(casa).map((p) => p.slice(1)), [["Ana", 5], ["Beto", 10], ["Ana", 15]]);
+      // a do Beto faz mais uma parte; o Desfazer da Ana traz a parte dela de volta, e a dele fica
+      await casa.home.part(dela("Beto"), 0.25, "App", "Beto");
+      await casa.home.check(feita, false, "App", "rotina");
+      assert.deepEqual(partes(), { Ana: 0.25, Beto: 0.75 });
+      await casa.home.check(dela("Beto"), true, "App", "rotina", "Beto");
+      assert.deepEqual(partes(), { Ana: 0.25, Beto: 0 });
+      assert.deepEqual(pontos(casa).map((p) => p.slice(1)), [["Ana", 5], ["Beto", 10], ["Beto", 5], ["Beto", 5]]);
+    });
+  }
+
+  it("o lugar do nome já é de outra rotina: a parte que volta com o Desfazer fica pelo evento dela, e sai com ele", async () => {
+    const casa = casaViva();
+    const faxina = (quem) => ({ summary: "Faxina", start: hoje, end: dia(1), description: `#rotina\nQuem faz: ${quem}\nPontos: 20\nVolta: 2 dias depois de feita` });
+    casa.criar(faxina("Ana"));
+    casa.criar(faxina("Beto"));
+    const dela = (quem) => casa.chave(casa.home.tracked.get(CASA).events.find((e) => parseKind(e.description).who === quem));
+    await casa.home.part(dela("Ana"), 0.5, "App", "Ana");
+    const feita = dela("Ana");
+    await casa.home.check(feita, true, "App", "rotina", "Ana");
+    await casa.home.part(dela("Beto"), 0.25, "App", "Beto"); // o lugar do nome estava livre
+    await casa.home.check(feita, false, "App", "rotina");
+    const partes = () => Object.values(casa.store.data.parts).map((p) => [p.quem, p.done]).sort();
+    assert.deepEqual(partes(), [["ana|", 0.5], ["beto|", 0.25]]);
+    // o Desfazer da própria parte tira a dela, e não a do Beto
+    const [parte] = Object.entries(casa.store.data.checks).find(([, c]) => c.part && c.by === "Ana");
+    await casa.home.check(parte, false, "App", "rotina");
+    assert.deepEqual([partes(), pontos(casa).map((p) => p.slice(1))], [[["beto|", 0.25]], [["Beto", 5]]]);
+  });
+
+  it("a parte guardada por uma versão de antes (sem dona) é de quem pedir, e o nome mudado não perde a parte", async () => {
+    const casa = casaViva();
+    casa.criar(cama());
+    const agora = new Date().toISOString();
+    casa.store.setParts(`${CASA}|name:Arrumar a cama`, { list: [{ frac: 0.5, entry: "x", by: "Ana", points: 5, at: agora }] });
+    const [o] = casa.home.occurrences();
+    assert.equal(casa.home.partId(o), `${CASA}|name:Arrumar a cama`);
+    await casa.home.part(o.key, 0.25, "App", "Ana");
+    const [{ raw: e }] = casa.home.occurrences();
+    assert.equal(casa.store.data.parts[`${CASA}|name:Arrumar a cama`].de, `${CASA}|${e.uid}`);
+    await casa.home.trocas.mudar({ cal: CASA, uid: e.uid, raw: e, event: { summary: "Arrumar as camas", start: e.start, end: e.end, description: e.description.replace("Ana", "Beto") } });
+    const [nova] = casa.home.occurrences();
+    assert.deepEqual([nova.raw.summary, nova.k.who, casa.store.data.parts[casa.home.partId(nova)].done], ["Arrumar as camas", "Beto", 0.75]);
+  });
+});
+
 describe("o Adicionar: a resposta que se perde não cria em dobro", () => {
   const consulta = (extra = {}) => ({ summary: "Consulta", start: as(dia(2), 15), end: as(dia(2), 16), ...extra });
   it("criou e ninguém respondeu: o app olha o dia e vê que entrou", async () => {

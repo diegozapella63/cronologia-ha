@@ -74,6 +74,25 @@ describe("Calendário › a routine done here, before the calendar shows it move
     assert.equal(copy.summary, "Estender roupa");
     assert.ok(app._checkOf(copy), "done");
   });
+  it("1.222.0: a mesma rotina da mesma pessoa em outro cômodo (ou equipamento) não é ela", () => {
+    const app = new App();
+    const suite = { uid: "u-velho", recreated: true, who: "Ana", onde: "suite" };
+    app._home.checks = { k: feito(suite) };
+    const k = (mais) => ({ kind: { kind: "rotina", who: "Ana", after: { n: 7, unit: "dias" }, history: [], points: 20, ...mais } });
+    assert.equal(app._movedStale(roupa(k({ rooms: ["Suíte"] }))), true);
+    assert.equal(app._movedStale(roupa(k({ rooms: ["Lavabo"] }))), false);
+    assert.equal(app._movedStale(roupa(k({ rooms: ["Suíte"], equips: ["Aspirador"] }))), false);
+    // a linha do Agora dela, quando o evento ainda não é o da lista: a do mesmo cômodo
+    const linha = (key, comodo) => ({ key, cal: "calendar.casa", uid: `u-${key}`, summary: "Estender roupa", who: "Ana", after: { n: 7, unit: "dias" }, done: { by: "Ana" }, description: `#rotina\nQuem faz: Ana\nCômodo: ${comodo}\nVolta: 7 dias depois de feita` });
+    app._home.routines = [linha("k1", "Lavabo"), linha("k2", "Suíte")];
+    assert.equal(app._linhaDela(roupa(k({ rooms: ["Suíte"] }))).key, "k2");
+    assert.equal(app._linhaDela(roupa(k({ rooms: ["Varanda"] }))), null);
+    // Feito em parte dos dois no mesmo dia: cada um a sua linha; as duas partes do mesmo, uma linha só (a última)
+    const parte = (moved, hora) => ({ ...feito({ ...suite, ...moved }), at: `2026-11-17T${hora}:00.000Z`, part: { frac: 0.25, entry: hora, id: "x" } });
+    app._home.checks = { a: parte({ uid: "s1" }, "12:00"), b: parte({ uid: "s2" }, "13:00"), c: parte({ uid: "l1", onde: "lavabo" }, "14:00") };
+    assert.deepEqual(app._movedDoneEvents(...day(17)).map((e) => [e.key, e.movedDone.onde]), [["b", "suite"], ["c", "lavabo"]]);
+  });
+
   it("one recreated (Google) by its name; one already moved, stuck with today in its history, or not done stays", () => {
     const app = new App();
     app._home.checks = { k: feito({ uid: "u-velho", recreated: true }) };

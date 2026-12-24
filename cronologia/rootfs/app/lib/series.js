@@ -212,7 +212,7 @@ function avisada(v, de, para) {
 export function dadosSeguem(data, trocas, segue = (k) => chaveSegue(k, trocas)) {
   if (!trocas || !trocas.size) return data;
   const chaves = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [segue(k), v]));
-  const partes = (p) => ({ ...p, list: (p.list || []).map((x) => (x.entry ? { ...x, entry: segue(x.entry) } : x)) });
+  const partes = (p) => ({ ...p, ...(p.de ? { de: segue(p.de) } : {}), list: (p.list || []).map((x) => (x.entry ? { ...x, entry: segue(x.entry) } : x)) });
   data.checks = chaves(data.checks);
   for (const c of Object.values(data.checks)) {
     const m = c.moved;

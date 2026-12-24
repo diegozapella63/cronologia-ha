@@ -215,6 +215,50 @@ describe("editing an event", () => {
   });
 });
 
+describe("1.222.0: o X da pergunta «Mudar evento que se repete»", () => {
+  const fecha = (app) => {
+    const antes = history.state;
+    history.state = { ...antes, rvSheet: true, rvSub: true }; // a entrada da pergunta (o histórico de mentira não guarda)
+    app._fechar();
+    history.state = antes;
+  };
+  it("volta para a janela com o que foi escrito, e o Salvar pergunta de novo; o calendário que não muda deixa a pergunta aberta", async () => {
+    const { app, feito, evs } = await abrir();
+    const [e] = serie(app, evs);
+    app._openForm({ ev: e });
+    app._setForm({ title: "Pilates com a Ana", notes: "Levar a toalha" });
+    await app._saveForm();
+    assert.equal(app._sheet, "scope");
+    fecha(app);
+    assert.deepEqual([app._sheet, app._form.title, app._form.notes, !!app._form.saving], ["form", "Pilates com a Ana", "Levar a toalha", false]);
+    assert.equal(app._mudou(), true, "fechar a janela agora pergunta pelo que foi escrito");
+    app._setForm({ title: "Pilates com o Beto" });
+    await app._saveForm();
+    assert.deepEqual([app._sheet, app._form.title], ["scope", "Pilates com o Beto"]);
+    app.falha = { updateEvent: "o Home Assistant não respondeu" };
+    await app._applyScope("one");
+    assert.deepEqual([app._sheet, app._form.saving], ["scope", false]);
+    fecha(app);
+    assert.deepEqual([app._sheet, app._form.title], ["form", "Pilates com o Beto"]);
+    app.falha = {};
+    await app._saveForm();
+    await app._applyScope("one");
+    assert.deepEqual([app._sheet, app._parentSheet, feito.at(-1)[3].summary], [null, null, "Pilates com o Beto"]);
+  });
+
+  it("um remédio que se repete também", async () => {
+    const { app, evs } = await abrir();
+    const e = evs.find((x) => x.kind && x.kind.kind === "remedio" && x.rid && app._cal(x.cal).canUpdate);
+    assert.ok(e, "um remédio que se repete");
+    app._openForm({ ev: e });
+    app._setForm({ title: "Remédio novo" });
+    await app._saveForm();
+    assert.equal(app._sheet, "scope");
+    fecha(app);
+    assert.deepEqual([app._sheet, app._form.title], ["form", "Remédio novo"]);
+  });
+});
+
 describe("deleting an event", () => {
   it("one that repeats: only this one, this and the next ones, or the whole series", async () => {
     const { app, avisos, feito, evs } = await abrir();

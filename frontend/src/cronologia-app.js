@@ -27,7 +27,7 @@ import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import { KIND_UI, ModelsMixin, byPeriod, partLeft } from "./models.js";
 import { ChatMixin } from "./chat-panel.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
-import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText, CADA_MAX, cadaVale, cadaDaRegra, rruleDe } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText, CADA_MAX, cadaVale, cadaDaRegra, rruleDe, ondeDe } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { plataforma, ordemCalendarios } from "../../cronologia/rootfs/app/lib/cores.js";
 import { seriesDe, comparar } from "../../cronologia/rootfs/app/lib/series.js"; // 1.221.0: o que do .ics já está no calendário
 import { noDiaCerto } from "../../cronologia/rootfs/app/lib/repeticao.js"; // 1.221.0: do dia 29 em diante, o último dos meses curtos
@@ -99,6 +99,7 @@ import {
   abriuNaVez,
   diaDaSerie,
   naoDeu,
+  semResposta,
   prepareImage,
 } from "./util.js";
 
@@ -1231,7 +1232,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     list = list.filter((e) => !this._movedStale(e) && !(copias.has(e.key) && !this._afterDoneOn(e)));
     // a routine done that day whose event stayed there (the calendar did not move it): the event shows it, no copy
     const stuck = list.filter((e) => this._afterDoneOn(e) === ymd(e.start));
-    const moved = this._movedDoneEvents(start, end).filter((e) => !stuck.some((s) => s.cal === e.cal && s.summary === e.summary && ymd(s.start) === ymd(e.start) && (!e.kind.who || e.kind.who === (s.kind.who || ""))));
+    const moved = this._movedDoneEvents(start, end).filter((e) => !stuck.some((s) => s.cal === e.cal && s.summary === e.summary && ymd(s.start) === ymd(e.start) && (!e.kind.who || e.kind.who === (s.kind.who || "")) && (e.movedDone.onde === undefined || e.movedDone.onde === ondeDe(s.kind))));
     // 1.96.0: and on the day it is due again (Agora's "venceu ontem"), to do
     // 1.101.0: from the window this range already has (it holds BACK_DAYS before it), never a window of its own
     const due = this._afterDueEvents(start, end, (a, b) => this._store.query(a, b).filter((e) => !copias.has(e.key))).filter((e) => !moved.some((m) => m.key === e.key && ymd(m.start) === ymd(e.start)));
@@ -2017,8 +2018,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     if (await this._outroMudou(f)) return;
     f = this._form;
     if (f.mode === "edit" && f.rid && cal.canUpdate) {
-      // A repeating event: ask what to change.
-      this._openSheet("scope", { action: "edit", ...f, event: ev });
+      // A repeating event: ask what to change. 1.222.0: por cima da janela: o X da pergunta volta para o que foi escrito
+      this._openSubSheet("scope", { action: "edit", ...f, event: ev });
       return;
     }
     this._setForm({ saving: true });
@@ -2536,15 +2537,32 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     this._setForm({ adding: true });
     let ok = 0;
     let first = null;
-    for (const it of items) {
+    let caiu = "";
+    const ficam = []; // 1.222.0: os que não entraram ficam na janela, com o porquê
+    const vao = items.map((x) => ({ ...x, deNovo: !!x.pedido, pedido: x.pedido || `${Date.now()}-${Math.random()}` })); // (_numeroDoSalvar)
+    for (const [i, it] of vao.entries()) {
       try {
         const ev = this._itemEvent(it);
-        await this.api.createEvent(f.target, ev);
+        await this.api.createEvent(f.target, ev, { pedido: it.pedido, deNovo: it.deNovo });
         ok++;
         if (!first || ev.start < first) first = ev.start;
       } catch (err) {
-        this._showToast(`“${clip(it.title, 24)}”: ${err.message}`);
+        if (!semResposta(err)) {
+          ficam.push({ ...it, erro: err.message });
+          continue;
+        }
+        caiu = naoDeu("Não consegui adicionar", err);
+        ficam.push(...vao.slice(i).map((x) => ({ ...x, erro: "" }))); // os outros também não teriam resposta
+        break;
       }
+    }
+    if (ficam.length) {
+      const aberta = this._sheet === "import" && this._form.adding;
+      if (aberta) this._setForm({ adding: false, items: ficam, note: null, error: caiu || null });
+      if (ok && this._janela) this._janelaSalvo = true;
+      if (ok) this._store.refresh(f.target);
+      const nomes = aberta ? "" : `. Não ${ficam.length === 1 ? "entrou" : "entraram"}: ${clip(ficam.map((x) => x.title).join(", "), 60)}`;
+      return this._showToast(ok ? `${ok} de ${items.length} eventos adicionados ${this._emCal(cal, 20)}${nomes}` : caiu || `Não consegui adicionar: ${ficam[0].erro}`);
     }
     if (this._sheet === "import") this._setForm({ adding: false });
     // 1.188.3 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro também nos eventos lidos: grava e volta
@@ -5393,12 +5411,14 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       const chosen = f.items.filter((i) => i.on && (i.title || "").trim()).length;
       const from = f.provider === "ics" ? `do arquivo ${clip(f.fileName || ".ics", 28)}` : f.provider ? `lidos por ${f.provider}` : "";
       const la = f.items.filter((i) => i.la).length;
+      const sobraram = f.items.length > 0 && f.items.every((i) => i.pedido); // (o _importAdd: os que não entraram)
       const now = new Date();
       return html`
         ${this._sheetHead("Revisar eventos", toPick)}
         ${thumbs}
         ${f.heard ? html`<p class="heard">${icon("mic")}<span>“${f.heard}”</span></p>` : nothing}
-        <p class="sheet-note top">${plural(f.items.length, "evento encontrado", "eventos encontrados")}${f.provider === "ics" && from ? ` · ${from}` : ""}.${la ? ` ${la === f.items.length ? (la === 1 ? "Já está" : "Todos já estão") : la === 1 ? "1 já está" : `${la} já estão`} ${noCal(this, target)}.` : ""}</p>
+        <p class="sheet-note top">${sobraram ? plural(f.items.length, "evento não entrou", "eventos não entraram") : `${plural(f.items.length, "evento encontrado", "eventos encontrados")}${f.provider === "ics" && from ? ` · ${from}` : ""}`}.${la ? ` ${la === f.items.length ? (la === 1 ? "Já está" : "Todos já estão") : la === 1 ? "1 já está" : `${la} já estão`} ${noCal(this, target)}.` : ""}</p>
+        ${error}
         ${f.note ? html`<div class="imp-error soft">${icon(f.provider === "ics" ? "circle-alert" : "sparkles")}<span>${f.note}</span></div>` : nothing}
         <div class="rv-list">
           ${f.items.map(
@@ -5415,6 +5435,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
                   : html`<button class="pick ghost" @click=${() => this._setItem(i, { start: "09:00", end: "10:00" })}>${icon("clock")}<span>Dia todo</span></button>`}
               </div>
               <p class="rv-meta">${cap(dayLabel(fromYmd(it.date), now))}${it.end_date ? ` até ${dateShort(fromYmd(it.end_date), now)}` : ""}${it.location ? ` · ${it.location}` : ""}${it.repeat || it.rrule ? ` · ${it.rrule ? rruleLabel(it.rrule) : REPEATS.find((r) => r.id === it.repeat.toUpperCase()).label}` : ""}${it.la ? " · já está no calendário" : ""}</p>
+              ${it.erro ? html`<div class="imp-error">${icon("circle-alert")}<span>${it.erro}</span></div>` : nothing}
             </div>`,
           )}
         </div>
@@ -5427,7 +5448,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         ${writable.length > 1
           ? html`<div class="field">
               <span class="flabel">Adicionar em</span>
-              <div class="chip-row">${writable.map((c) => html`<button class="pick list ${f.target === c.id ? "on" : ""}" style=${corCal(this, c)} @click=${() => (this._setForm({ target: c.id }), f.provider === "ics" && this._icsConfere())}><span class="dot"></span><span>${this._calLabel(c)}</span></button>`)}</div>
+              <div class="chip-row">${writable.map((c) => html`<button class="pick list ${f.target === c.id ? "on" : ""}" style=${corCal(this, c)} @click=${() => (this._setForm({ target: c.id, items: f.items.map((x) => ({ ...x, erro: "" })) }), f.provider === "ics" && this._icsConfere())}><span class="dot"></span><span>${this._calLabel(c)}</span></button>`)}</div>
             </div>`
           : nothing}
         <div class="sheet-actions">

@@ -1598,6 +1598,9 @@ export const calStyles = css`
     font-size: 13px;
     color: var(--rv-muted);
   }
+  .rv-card .imp-error {
+    margin: 8px 0 0;
+  }
   .help-card {
     border: 1px solid var(--rv-line);
     background: var(--rv-surface-2);

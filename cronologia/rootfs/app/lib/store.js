@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { actor } from "./actor.js";
 import { DadosAviso, TENTAR_DE_NOVO, tirar } from "./dados-aviso.js";
-import { cleanAway, mirrorLists, NOW_CARDS, nowOrder } from "./kinds.js";
+import { cleanAway, mirrorLists, NOW_CARDS, nowOrder, deOutra } from "./kinds.js";
 import { VERSION_RE } from "./data.js";
 import { dadosSeguem } from "./series.js";
 import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
@@ -255,7 +255,8 @@ export function cleanParts(v) {
   if (!v || typeof v !== "object" || !Array.isArray(v.list)) return null;
   const list = v.list.map(cleanPart).filter(Boolean).slice(0, 3);
   const done = list.reduce((a, p) => a + p.frac, 0);
-  return list.length && done < 1 ? { done, list } : null;
+  const dona = typeof v.de === "string" && v.de ? { de: v.de.slice(0, 600), quem: String(v.quem || "").slice(0, 700) } : {}; // (kinds.js, donaDaParte)
+  return list.length && done < 1 ? { done, list, ...dona } : null;
 }
 
 const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
@@ -566,6 +567,7 @@ export class Store {
   setParts(id, value) {
     if (typeof id !== "string" || !id || id.length > 600) fail("item inválido");
     const p = cleanParts(value);
+    if (p && deOutra(this.data.parts[id], p)) id = p.de; // 1.222.0 (o Desfazer): o lugar do nome já é de outra rotina
     if (p) this.data.parts[id] = p;
     else delete this.data.parts[id];
     // a part nobody finished in 30 days is forgotten

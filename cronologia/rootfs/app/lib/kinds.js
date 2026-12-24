@@ -518,11 +518,18 @@ export const awayOn = (away, day) => !!(away && day >= away.from && day <= away.
 /**
  * Feito em parte (1.91.0): where what was done of a routine is kept. One that comes back N days after done moves to the
  * next day with each part: by its name in its calendar (a calendar that can't change events gives it a new uid); one of
- * fixed days: by the occurrence.
+ * fixed days: by the occurrence. 1.222.0: a parte diz de quem é (donaDaParte): outra rotina do mesmo nome guarda a dela pelo evento.
  */
-export function partIdOf(cal, raw, k, key) {
-  return k && k.kind === "rotina" && k.after && !raw.rrule ? `${cal}|name:${raw.summary || raw.uid || ""}` : key;
+export function partIdOf(cal, raw, k, key, parts = {}) {
+  if (!(k && k.kind === "rotina" && k.after && !raw.rrule)) return key;
+  const nome = `${cal}|name:${raw.summary || raw.uid || ""}`;
+  const dona = donaDaParte(cal, raw, k);
+  return Object.keys(parts).find((id) => id === dona.de || parts[id].de === dona.de) || (deOutra(parts[nome], dona) ? dona.de : nome);
 }
+/** De qual rotina é a parte: o evento (que segue com o uid novo: series.js) e, enquanto o novo não aparece, quem faz e onde. */
+export const donaDaParte = (cal, raw, k) => ({ de: `${cal}|${raw.uid || raw.summary || ""}`, quem: `${foldText(k.who || "")}|${ondeDe(k)}` });
+/** A parte é de outra rotina com o mesmo nome (sem dona, a de antes da 1.222.0, é de quem pedir). */
+export const deOutra = (p, dona) => !!(p && p.de && dona.de) && p.de !== dona.de && p.quem !== dona.quem;
 
 /** What the screen shows of the parts: how much was done, the points so far and who. */
 const partInfo = (p) => (p ? { done: p.done, points: p.list.reduce((a, x) => a + x.points, 0), by: [...new Set(p.list.map((x) => x.by).filter(Boolean))] } : null);
@@ -615,7 +622,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       if (!doneToday && stuck === todayYmd) doneToday = [key, { by: "", kind: "rotina", at: null }];
       // Pular feriados (1.190.0): on a national holiday it is not today's to do (done anyway, it shows as done)
       if (!doneToday && pulaFeriado(k, todayYmd)) continue;
-      const common = { kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", skipHolidays: !!k.skipHolidays, after: k.after, history: k.history || [], time: allDay ? "" : hmOf(start), next: due, yesterday: false, part: partInfo(parts[partIdOf(cal, raw, k, key)]) };
+      const common = { kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", skipHolidays: !!k.skipHolidays, after: k.after, history: k.history || [], time: allDay ? "" : hmOf(start), next: due, yesterday: false, part: partInfo(parts[partIdOf(cal, raw, k, key, parts)]) };
       // skipped (Pular) and its next time is already today: it is today's, to do
       const skippedToToday = doneToday && doneToday[1].skipped && dueMs < t1;
       if (doneToday && !skippedToToday) out.routines.push({ ...base, ...common, key: doneToday[0], done: doneToday[1], late: 0 });

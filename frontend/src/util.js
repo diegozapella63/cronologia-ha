@@ -4,6 +4,8 @@ import { rruleDe } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { noDiaCerto, diaDoFim } from "../../cronologia/rootfs/app/lib/repeticao.js";
 
 export const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
+/** 1.222.0: ninguém respondeu (a conexão, a demora): não foi uma recusa, e pode ter entrado. */
+export const semResposta = (err) => err instanceof TypeError || ["ha_fora", "disconnected", "timeout", "ha_error"].includes(err.code);
 /**
  * 1.221.0: o aviso do que não deu certo: o quê e o porquê («Não consegui salvar: esse calendário não deixa mudar eventos»). Sem a
  * conexão, só a frase da família; o porquê que já diz para tentar de novo também vai sozinho, e o da mudança que o app ainda vai

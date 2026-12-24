@@ -105,6 +105,10 @@ export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixi
     this._setForm({ pedido: f.pedido || "janela-1" });
     return { pedido: f.pedido || "janela-1", deNovo: !!f.pedido };
   }
+  // 1.222.0: a pergunta do evento que se repete abre por cima da janela (o X volta para ela)
+  _openSubSheet(name, form) {
+    this._openSheet(name, form);
+  }
   _done(msg, cal, start) {
     this.dones.push([msg, cal, start]);
     this._sheet = null;

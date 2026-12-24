@@ -9,7 +9,7 @@
 import crypto from "node:crypto";
 import os from "node:os";
 import { rotinasEsquecidas } from "./esquecidas.js";
-import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, ondeDe, recriadaDe, outraVez } from "./kinds.js";
+import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, ondeDe, recriadaDe, outraVez, donaDaParte } from "./kinds.js";
 import { toHAEvent } from "./events.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
 import { asActor } from "./actor.js";
@@ -447,7 +447,7 @@ export class Home {
         if (!done.some((v) => v.moved.cal === o.cal && v.moved.day === day && (v.moved.uid === o.raw.uid || v.moved.summary === o.raw.summary))) continue;
         // (a copy leaves once per event; a move is tried once per routine and day, whatever comes of it)
         const copy = copies.has(o.raw);
-        const tried = copy ? `${o.cal}|${o.raw.uid}|${day}` : `${o.cal}|name:${foldText(o.raw.summary || "")}|${day}`;
+        const tried = copy ? `${o.cal}|${o.raw.uid}|${day}` : `${o.cal}|name:${foldText(o.raw.summary || "")}|${donaDaParte(o.cal, o.raw, o.k).quem}|${day}`;
         if (this.healed.has(tried)) continue;
         this.healed.add(tried);
         const feat = this.features(o.cal);
@@ -921,7 +921,7 @@ export class Home {
 
   /** Where what was done of this routine is kept (by its name, for one that moves; by the occurrence, otherwise). */
   partId(o) {
-    return partIdOf(o.cal, o.raw, o.k, o.key);
+    return partIdOf(o.cal, o.raw, o.k, o.key, this.store.data.parts);
   }
 
   /**
@@ -958,7 +958,7 @@ export class Home {
     const passos = [
       ...(moving ? this.soltaMarca(o) : []),
       ...(points > 0 ? [["darPontos", { key: entry, at, points, title: `${o.raw.summary} · ${pct}%`, kind: "rotina" }, who]] : []),
-      ["setParts", id, { list: [...cur.list, { frac, entry, by: person || who || by, points, at }] }],
+      ["setParts", id, { list: [...cur.list, { frac, entry, by: person || who || by, points, at }], ...(moving ? donaDaParte(o.cal, o.raw, o.k) : {}) }],
       ["setCheck", key, { at, by: person || who || by, kind: "rotina", part: { frac, entry, id }, ...(moving ? { moved: this.movedMark(o, event) } : {}) }],
     ];
     // the event first (a calendar that refuses: nothing changes here)
@@ -994,11 +994,12 @@ export class Home {
 
   /** Takes a part out (its points too); returns the one before it, if any. */
   dropPart(part) {
-    const id = part.id || "";
-    const cur = id ? this.store.data.parts[id] : null;
-    const list = cur ? cur.list.filter((p) => p.entry !== part.entry) : [];
+    const { parts } = this.store.data;
+    const tem = (id) => !!parts[id] && parts[id].list.some((p) => p.entry === part.entry);
+    const id = tem(part.id) ? part.id : Object.keys(parts).find(tem); // 1.222.0: a do nome pode ser já a de outra rotina
+    const list = id ? parts[id].list.filter((p) => p.entry !== part.entry) : [];
     this.store.removePoints(part.entry);
-    if (id) this.store.setParts(id, list.length ? { list } : null);
+    if (id) this.store.setParts(id, list.length ? { ...parts[id], list } : null);
     return list[list.length - 1] || null;
   }
 

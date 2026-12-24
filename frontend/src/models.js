@@ -3,7 +3,7 @@
 // app and the "Avisos" settings. Mixed into <cronologia-app>.
 import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, outraVez, personCalendar, CADA_MAX, cadaDaRegra, rruleDe, vezSeguinte } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, outraVez, personCalendar, CADA_MAX, cadaDaRegra, rruleDe, vezSeguinte, ondeDe, parseKind } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { noDiaCerto } from "../../cronologia/rootfs/app/lib/repeticao.js";
 import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
@@ -270,14 +270,15 @@ export const ModelsMixin = (Base) =>
       return Object.values(this._ix().checks || {}).some((c) => {
         const m = c && c.kind !== "manutencao" && c.moved;
         if (!m || m.cal !== e.cal || m.start !== e.raw.start || (k.history || []).includes(m.day)) return false;
-        return m.uid === e.uid || (!!m.recreated && m.summary === e.summary && (m.who === undefined || m.who === (k.who || "")));
+        return m.uid === e.uid || (!!m.recreated && m.summary === e.summary && (m.who === undefined || m.who === (k.who || "")) && (m.onde === undefined || m.onde === ondeDe(k)));
       });
     }
 
-    /** 1.220.1: the line of Agora of a routine that comes back N days after done: by its event, or by its name and person. */
+    /** 1.220.1: the line of Agora of a routine that comes back N days after done: by its event, or by its name and person (1.222.0: e os cômodos e equipamentos). */
     _linhaDela(e, ok = () => true) {
       const rs = (this._ix().routines || []).filter((x) => x.after && x.cal === e.cal && ok(x));
-      return (e.uid && rs.find((x) => x.uid === e.uid)) || rs.find((x) => x.summary === e.summary && (x.who || "") === ((e.kind && e.kind.who) || "")) || null;
+      const k = e.kind || {};
+      return (e.uid && rs.find((x) => x.uid === e.uid)) || rs.find((x) => x.summary === e.summary && (x.who || "") === (k.who || "") && ondeDe(parseKind(x.description) || {}) === ondeDe(k)) || null;
     }
 
     /** That routine's Feito: today's (and its key, for Desfazer), or the day of its history; null for any other. */
@@ -371,7 +372,7 @@ export const ModelsMixin = (Base) =>
         const m = c && c.kind !== "manutencao" && c.moved;
         if (!m || !m.day) continue;
         // 1.220.1: done in part, and more of it on that same day: one line, the last one
-        if (c.part && Object.values(ix.checks).some((x) => (x.part || x.parts) && x.moved && x.moved.cal === m.cal && x.moved.summary === m.summary && x.moved.day === m.day && Date.parse(x.at) > Date.parse(c.at))) continue;
+        if (c.part && Object.values(ix.checks).some((x) => (x.part || x.parts) && x.moved && x.moved.cal === m.cal && x.moved.summary === m.summary && (x.moved.uid === m.uid || (m.recreated && x.moved.who === m.who && x.moved.onde === m.onde)) && x.moved.day === m.day && Date.parse(x.at) > Date.parse(c.at))) continue;
         const due = m.due || (m.start ? (/T/.test(m.start) ? ymd(new Date(m.start)) : String(m.start).slice(0, 10)) : m.day);
         // Pular: on the day it was due (skipped from yesterday to today, today has it to do, once); so does a copy left behind
         const days = c.skipped || m.copy ? [due] : !c.part && due < m.day ? [due, m.day] : [m.day];
@@ -391,7 +392,7 @@ export const ModelsMixin = (Base) =>
             e = new Date(s.getTime() + Math.max(15 * 60000, oe - os || 0));
             allDay = false;
           }
-          out.push({ key, cal: m.cal, uid: null, rid: null, rrule: null, summary, description: "", location: "", allDay, start: s, end: e, raw: {}, kind: { kind: "rotina", points: (r && r.points) || 0, who: (r && r.who) || m.who || "" }, movedDone: { item: r, by: c.by || "", day: c.skipped ? day : m.day } });
+          out.push({ key, cal: m.cal, uid: null, rid: null, rrule: null, summary, description: "", location: "", allDay, start: s, end: e, raw: {}, kind: { kind: "rotina", points: (r && r.points) || 0, who: (r && r.who) || m.who || "" }, movedDone: { item: r, by: c.by || "", day: c.skipped ? day : m.day, ...(m.onde === undefined ? {} : { onde: m.onde }) } });
         }
       }
       return out;
@@ -1722,7 +1723,7 @@ export const ModelsMixin = (Base) =>
         return;
       }
       if (f.mode === "edit" && f.rid && cal.canUpdate) {
-        this._openSheet("scope", { action: "edit", ...f, event: ev });
+        this._openSubSheet("scope", { action: "edit", ...f, event: ev }); // o X da pergunta volta para esta janela
         return;
       }
       this._setForm({ saving: true });

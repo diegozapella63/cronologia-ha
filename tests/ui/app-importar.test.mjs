@@ -184,6 +184,74 @@ describe("1.221.0: trazer de novo o .ics de um calendário não dobra o que já 
     assert.deepEqual(mandados.map(([id, ev]) => [id, ev.summary]), [["calendar.casa", "Festa da Lia"]]);
   });
 
+  describe("1.222.0: um que não entra não some atrás dos que entraram", () => {
+    const tres = async (falha) => {
+      const app = await abrir();
+      await app._openImport("pick");
+      app._form.target = "calendar.casa";
+      app.api.listEvents = async () => ({ events: [] });
+      await app._onIcsFile(arquivo(ics(evento("a", "Consulta", dia(3)), evento("b", "Vacina do Téo", dia(4)), evento("c", "Reunião", dia(5)))));
+      const [avisos, mandados] = [[], []];
+      app._showToast = (t) => avisos.push(t);
+      app.api.createEvent = async (id, ev, mais) => {
+        mandados.push([id, ev.summary, mais]);
+        const erro = falha(ev.summary, mandados.length);
+        if (erro) throw erro;
+      };
+      return { app, avisos, mandados, nomes: () => (app._form ? app._form.items.map((i) => i.title) : null) };
+    };
+    const recusou = (nome) => /Vacina/.test(nome) && new Error("O calendário recusou");
+
+    it("o calendário recusa um: a janela fica com ele e o porquê, e o aviso diz quantos entraram; o segundo toque só manda o que faltou", async () => {
+      let porque = recusou;
+      const { app, avisos, mandados, nomes } = await tres((n) => porque(n));
+      await app._importAdd();
+      assert.deepEqual(avisos, ["2 de 3 eventos adicionados em Casa"]);
+      assert.deepEqual([app._sheet, app._form.step, app._form.adding, nomes()], ["import", "review", false, ["Vacina do Téo"]]);
+      const tela = text(app._renderImportSheet()).replace(/\s+/g, " ");
+      assert.match(tela, /1 evento não entrou\./);
+      assert.match(tela, /O calendário recusou/);
+      porque = () => null;
+      await app._importAdd();
+      assert.deepEqual([app._sheet, avisos.at(-1)], [null, "1 evento adicionado em Casa"]);
+      assert.deepEqual(mandados.map((m) => m[1]), ["Consulta", "Vacina do Téo", "Reunião", "Vacina do Téo"]);
+      // o mesmo pedido de novo: se a resposta é que se perdeu, o servidor acha o que entrou em vez de criar outro
+      const [, primeira, , segunda] = mandados.map((m) => m[2]);
+      assert.deepEqual([primeira.deNovo, segunda.deNovo, segunda.pedido === primeira.pedido], [false, true, true]);
+      assert.equal(new Set(mandados.map((m) => m[2].pedido)).size, 3, "cada evento, um número");
+    });
+
+    it("nenhum entra: a janela fica com todos e diz por quê; em outro calendário, o porquê de antes sai", async () => {
+      const { app, avisos, nomes } = await tres(() => new Error("Esse calendário não deixa criar eventos"));
+      await app._importAdd(true);
+      assert.deepEqual([app._sheet, nomes(), avisos], ["import", ["Consulta", "Vacina do Téo", "Reunião"], ["Não consegui adicionar: Esse calendário não deixa criar eventos"]]);
+      const outro = controls(app._renderImportSheet()).find((c) => c.on.click && /Pessoal/.test(c.text));
+      outro.on.click();
+      assert.deepEqual(app._form.items.map((i) => i.erro), ["", "", ""]);
+    });
+
+    it("ninguém responde: para ali, e o que faltou fica para tentar de novo; o Adicionar e abrir outro também espera", async () => {
+      const caiu = Object.assign(new Error("O Home Assistant não respondeu"), { code: "disconnected" });
+      const { app, avisos, mandados, nomes } = await tres((_, n) => n === 2 && caiu);
+      await app._importAdd(true);
+      assert.deepEqual([app._sheet, nomes(), mandados.length, avisos], ["import", ["Vacina do Téo", "Reunião"], 2, ["1 de 3 eventos adicionados em Casa"]]);
+      assert.match(text(app._renderImportSheet()), /Sem conexão com o Home Assistant\. Tente de novo\./);
+      const { app: nada, avisos: outros } = await tres(() => caiu);
+      await nada._importAdd();
+      assert.deepEqual([outros, nada._form.items.length], [["Sem conexão com o Home Assistant. Tente de novo."], 3]);
+    });
+
+    it("com a janela já fechada, o aviso diz o nome do que não entrou", async () => {
+      const { app, avisos } = await tres((nome) => {
+        app._sheet = null;
+        app._form = null;
+        return recusou(nome);
+      });
+      await app._importAdd();
+      assert.deepEqual([app._sheet, avisos], [null, ["2 de 3 eventos adicionados em Casa. Não entrou: Vacina do Téo"]]);
+    });
+  });
+
   it("outro calendário no meio da leitura vale a última; um tirado no meio lê de novo; a janela fechada não muda nada", async () => {
     const app = await abrir();
     await app._openImport("pick");
