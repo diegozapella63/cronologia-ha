@@ -274,6 +274,11 @@ describe("models: Tomei, Pular, Amanhã and their undo", () => {
     await a._undoCheck({ key: "k1", summary: "Regar" }, "rotina");
     await a.undos[0].run();
     assert.deepEqual([a.toasts[0], a.undos[0].label, api.calls[1], a.haptics], ["Regar: desmarcado", "Refazer", ["setCheck", "k1", true, "rotina"], ["light"]]);
+    // 1.220.1: Refazer puts back what it was (a skipped dose came back as taken)
+    const b = new App({ home: { checks: { d1: { by: "Ana", skipped: true }, r1: { by: "Ana", part: { frac: 0.25 } }, r2: { by: "Todos", frac: 0.5 }, r3: { by: "Ana" } } }, api: fakeApi({ setCheck: null, skipCheck: null, checkPart: null }) });
+    for (const [k, kind] of [["d1", "remedio"], ["r1", "rotina"], ["r2", "rotina"], ["r3", "rotina"]]) await b._undoCheck({ key: k, summary: k }, kind);
+    for (const u of b.undos) await u.run();
+    assert.deepEqual(b.api.calls.slice(4), [["skipCheck", "d1"], ["checkPart", "r1", 0.25, "Ana"], ["setCheck", "r2", true, "rotina", "Todos", 0.5], ["setCheck", "r3", true, "rotina", "Ana", undefined]]);
     await a._skip({ key: "k1", summary: "Regar" });
     await a._skip({ key: "k2", summary: "Colírio" }, "remedio");
     assert.deepEqual(a.toasts.slice(1), ["Regar: pulada, volta sexta, 20 de nov", "Colírio: pulado, volta sexta, 20 de nov"]);

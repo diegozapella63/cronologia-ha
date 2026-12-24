@@ -281,7 +281,8 @@ describe("Home: routines that come back N days after done", () => {
     const moved = { ...raw, start: "2026-11-04", end: "2026-11-05" };
     home.tracked.get(CAL).events = [moved];
     const out = await home.check(keyOf(moved), true, "x", "rotina", "Davi");
-    assert.deepEqual(out, { moved: false });
+    assert.deepEqual(out, { moved: false, ja: true, by: "Davi" }, "1.220.1: it says so, for no screen to say Feito");
+    assert.deepEqual(await home.part(keyOf(moved), 0.5, "x", "Aurora"), { moved: false, ja: true, by: "Davi" }, "nor a part of it");
     assert.equal(sentOf(ha, "calendar/event/update").length, 1);
   });
   it("Desfazer moves it back without today in its history and takes the points", async () => {
@@ -372,6 +373,146 @@ describe("Home: routines that come back N days after done", () => {
     const raw = cama();
     const { home } = setup({ events: { [CAL]: [raw] }, features: 1 });
     await assert.rejects(home.check(keyOf(raw), true, "x", "rotina", "Davi"), { code: "not_supported" });
+  });
+});
+
+// 1.220.1 (o dono: "clico em feito … e não mostra como feito"): the Feito that marked nothing and said it did
+describe("Home: Feito of a routine that comes back, with a copy left behind or a mark of another time", () => {
+  /** The routine done on these days (YYYY-MM-DD, the last one first), now on `start`. */
+  const volta = (uid, start, feitos, extra = {}) => cama({ uid, start, end: start.replace(/\d+$/, (d) => String(+d + 1).padStart(2, "0")), description: `#rotina\nQuem faz: Davi\nPontos: 10\nVolta: 2 dias depois de feita\nFeito em: ${feitos.map((d) => d.split("-").reverse().join("/")).join(", ")}`, ...extra });
+  const antiga = (uid, start, day, at, extra = {}) => ({ by: "Aurora", kind: "rotina", at, moved: { cal: CAL, uid, start, end: start, day, summary: "Arrumar a cama", ...extra } });
+
+  it("a copy left behind: Feito only takes it out of the calendar, with its points; the routine ahead stays; Desfazer too", async () => {
+    const velha = volta("velha", "2026-10-30", ["2026-10-28"]);
+    const nova = volta("nova", "2026-11-03", ["2026-11-01", "2026-10-28"]);
+    const { home, store, ha, log } = setup({ events: { [CAL]: [velha, nova] } });
+    const key = keyOf(velha);
+    assert.deepEqual(await home.check(key, true, "x", "rotina", "Davi"), { moved: true }, "no next date: it is in the other event");
+    assert.deepEqual(ha.sent.map((m) => [m.type, m.uid]), [["calendar/event/delete", "velha"]]);
+    assert.equal(store.data.checks[key].moved.copy, true);
+    assert.equal(store.pointsByKey(key).points, 10);
+    assert.match(log.lines.at(-1)[1], /a cópia que ficou saiu do calendário/);
+    home.tracked.get(CAL).events = [nova];
+    assert.deepEqual(await home.check(key, false, "x", "rotina"), { moved: false });
+    assert.equal(ha.sent.length, 1, "the routine ahead is not moved");
+    assert.deepEqual([store.data.checks, store.pointsByKey(key)], [{}, null]);
+    // a calendar that can't delete: the mark is enough (the screens leave the copy out)
+    const b = setup({ events: { [CAL]: [velha, nova] }, features: 4 });
+    assert.deepEqual(await b.home.check(key, true, "x", "rotina", "Davi"), { moved: true });
+    assert.deepEqual([b.ha.sent, b.store.data.checks[key].moved.copy], [[], true]);
+  });
+  it("cronologia_feito (NFC, automation) marks the routine of today, not its copy nor by a mark of another time", async () => {
+    const velha = volta("velha", "2026-10-30", ["2026-10-28"]);
+    const nova = volta("nova", "2026-11-02", ["2026-10-31", "2026-10-28"]);
+    const { home, store, ha } = setup({ events: { [CAL]: [velha, nova] } });
+    store.setCheck(keyOf(nova), antiga("nova", "2026-11-02", "2026-10-31", at(2026, 10, 31, 9).toISOString()));
+    home.onFeito({ nome: "arrumar a cama", quem: "Davi" });
+    await flushPromises();
+    assert.deepEqual(ha.sent.map((m) => [m.type, m.uid, m.event.dtstart]), [["calendar/event/update", "nova", "2026-11-04"]]);
+    assert.equal(store.data.checks[keyOf(nova)].by, "Davi");
+  });
+  it("the mark of another time under the same key stays, with its points and its line in the Extrato, under its day", async () => {
+    const raw = volta("cama", "2026-11-02", ["2026-10-31"]);
+    const key = keyOf(raw);
+    const { home, store, ha } = setup({ events: { [CAL]: [raw] } });
+    const em = at(2026, 10, 31, 9).toISOString();
+    const outra = () => {
+      store.setCheck(key, antiga("cama", "2026-11-02", "2026-10-31", em));
+      store.addPoints({ key, who: "Aurora", points: 10, title: "Arrumar a cama", kind: "rotina", at: em });
+      store.addPoints({ key: `${key}|+1`, who: "Davi", points: 10, title: "Arrumar a cama", kind: "rotina", at: em });
+    };
+    outra();
+    assert.deepEqual(await home.check(key, true, "x", "rotina", "Davi"), { moved: true, next: "2026-11-04" });
+    const guardada = `${CAL}|cama|2026-10-31|2026-11-02`;
+    assert.deepEqual(Object.keys(store.data.checks).sort(), [guardada, key].sort());
+    assert.deepEqual([store.data.checks[guardada].by, store.data.checks[key].by, store.data.checks[key].moved.day], ["Aurora", "Davi", "2026-11-02"]);
+    assert.deepEqual([guardada, `${guardada}|+1`, key].map((k) => (store.pointsByKey(k) || {}).who), ["Aurora", "Davi", "Davi"]);
+    assert.deepEqual(store.data.score.log.map((l) => l.key), [guardada, `${guardada}|+1`, key]);
+    // Pular and Feito em parte, the same
+    for (const marca of [() => home.skip(key, "x"), () => home.part(key, 0.5, "x", "Davi")]) {
+      store.resetAll();
+      store.setApp({ score: SCORE });
+      outra();
+      ha.sent.length = 0;
+      await marca();
+      assert.equal(ha.sent.length, 1);
+      assert.ok(guardada in store.data.checks && key in store.data.checks);
+    }
+  });
+  it("Quem fez? answered right after midnight, with the calendar still on the old date: the same time, only who changes", async () => {
+    const raw = cama();
+    const { home, store, ha } = setup({ events: { [CAL]: [raw] } });
+    mock.timers.setTime(at(2026, 11, 2, 23, 58).getTime());
+    await home.check(keyOf(raw), true, "App", "rotina", "");
+    mock.timers.setTime(at(2026, 11, 3, 0, 5).getTime());
+    await home.check(keyOf(raw), true, "App", "rotina", "Aurora");
+    assert.deepEqual([store.data.checks[keyOf(raw)].by, store.pointsByKey(keyOf(raw)).who, ha.sent.length], ["Aurora", "Aurora", 1]);
+    // past that, it is another time
+    mock.timers.setTime(at(2026, 11, 3, 0, 30).getTime());
+    await home.check(keyOf(raw), true, "App", "rotina", "Davi");
+    assert.equal(ha.sent.length, 2);
+  });
+  it("Pular or a part of today, the calendar still on the old date: Feito is Feito, with what is left", async () => {
+    const raw = cama();
+    const { home, store, ha } = setup({ events: { [CAL]: [raw] } });
+    const key = keyOf(raw);
+    await home.skip(key, "x");
+    await home.check(key, true, "x", "rotina", "Davi");
+    assert.equal("skipped" in store.data.checks[key], false);
+    assert.equal(store.pointsByKey(key).points, 10);
+    assert.deepEqual(parseKind(ha.sent.at(-1).event.description).history, ["2026-11-02", "2026-10-30"]);
+    const b = setup({ events: { [CAL]: [raw] } });
+    b.store.resetAll();
+    b.store.setApp({ score: SCORE });
+    await b.home.part(key, 0.5, "x", "Aurora");
+    await b.home.check(key, true, "x", "rotina", "Davi");
+    assert.equal(b.store.pointsByKey(key).points, 5, "the rest");
+    assert.deepEqual(b.store.data.parts, {});
+  });
+  it("the same name for two people (Google): each its own event, its own Feito and its own Desfazer", async () => {
+    const dele = volta("dele", "2026-11-02", ["2026-10-31"]);
+    const dela = volta("dela", "2026-11-04", ["2026-10-30"]);
+    dela.description = dela.description.replace("Davi", "Aurora");
+    const { home, store, ha } = setup({ events: { [CAL]: [dele, dela] }, features: 3 });
+    const key = keyOf(dele);
+    await home.check(key, true, "x", "rotina", "Davi");
+    assert.deepEqual(ha.sent.map((m) => m.type), ["calendar/event/delete", "calendar/event/create"], "hers, already on that date, is not taken for his (his was deleted and never created again)");
+    assert.deepEqual(store.data.checks[key].moved, { cal: CAL, uid: "dele", start: "2026-11-02", end: "2026-11-03", day: "2026-11-02", summary: "Arrumar a cama", recreated: true, next: "2026-11-04", who: "Davi" });
+    // hers is still to do; his is done
+    const novo = { ...dele, uid: "dele-2", start: "2026-11-04", end: "2026-11-05", description: ha.sent[1].event.description };
+    home.tracked.get(CAL).events = [dela, novo];
+    assert.equal(home.feitaHoje({ cal: CAL, raw: dela, k: parseKind(dela.description) }), undefined);
+    assert.equal((await home.check(keyOf(novo), true, "x", "rotina", "Aurora")).ja, true);
+    ha.sent.length = 0;
+    await home.check(key, false, "x", "rotina");
+    assert.deepEqual(ha.sent.map((m) => m.uid || m.event.dtstart), ["dele-2", "2026-11-02"], "Desfazer: his");
+  });
+  it("Refazer after a Desfazer that created the event again (Google): the key of before still finds it, for 10 minutes", async () => {
+    const raw = cama();
+    const { home, store, ha } = setup({ events: { [CAL]: [raw] }, features: 3 });
+    const key = keyOf(raw);
+    const volta1 = async () => {
+      await home.check(key, true, "x", "rotina", "Davi");
+      home.tracked.get(CAL).events = [{ ...raw, uid: "uid-2", start: "2026-11-04", end: "2026-11-05", description: ha.sent.at(-1).event.description }];
+      await home.check(key, false, "x", "rotina");
+      home.tracked.get(CAL).events = [{ ...raw, uid: "uid-3", description: ha.sent.at(-1).event.description }];
+    };
+    await volta1();
+    assert.deepEqual(await home.check(key, true, "x", "rotina", "Davi"), { moved: true, next: "2026-11-04" });
+    assert.deepEqual([ha.sent.at(-2).uid, store.data.checks[key].moved.uid, store.pointsByKey(key).points], ["uid-3", "uid-3", 10]);
+    await home.check(key, false, "x", "rotina");
+    mock.timers.tick(11 * 60000);
+    assert.equal(home.findOccurrence(key), null);
+  });
+  it("two maintenances of the same name in two rooms (Google): the one marked goes to its next date", async () => {
+    const outra = filtro({ uid: "outra", start: "2027-05-02", end: "2027-05-03", location: "Lavanderia", description: MAINT.replace("Cozinha", "Lavanderia") });
+    const a = setup({ events: { [CAL]: [filtro(), outra] }, features: 3 });
+    await a.home.maintDone(CAL, "filtro", "x", "Davi");
+    assert.deepEqual(a.ha.sent.map((m) => [m.type, m.uid || m.event.dtstart]), [["calendar/event/delete", "filtro"], ["calendar/event/create", "2027-05-02"]]);
+    // the same room: that one is the copy of an earlier try, reused
+    const b = setup({ events: { [CAL]: [filtro(), { ...outra, location: "Cozinha", description: MAINT }] }, features: 3 });
+    await b.home.maintDone(CAL, "filtro", "x", "Davi");
+    assert.deepEqual(b.ha.sent.map((m) => m.type), ["calendar/event/delete"]);
   });
 });
 

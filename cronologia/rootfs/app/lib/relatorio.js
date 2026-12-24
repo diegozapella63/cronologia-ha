@@ -161,6 +161,8 @@ export function cronologiaReportData({
   let remediosTomados = 0;
   let remediosTotal = 0;
 
+  // 1.220.1: a cópia antiga de uma rotina que ficou no calendário não é uma vez que faltou fazer
+  const copias = new Set((ix && ix.copias) || []);
   for (const cal of scopedCals) {
     const hex = okHex(PALETTE_HEX[cal.color] || cal.color, "#62B5FF");
     const calNome = cal.name || cal.entity_id;
@@ -177,6 +179,7 @@ export function cronologiaReportData({
       const key = occurrenceKey(cal.entity_id, ev);
       const chk = checks[key];
       const feito = !!(chk && !chk.skipped);
+      if (!chk && copias.has(key)) continue;
 
       total += 1;
 

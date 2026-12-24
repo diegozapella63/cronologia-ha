@@ -241,6 +241,12 @@ export const RewardsMixin = (Base) =>
       } else this._showToast(text, undo ? { label: "Desfazer", run: undo } : null);
     }
 
+    /** 1.220.1: the server had it done today already (another person, another screen): no Feito and no points in the message. */
+    _jaFeita(it, by) {
+      this._haptic("light");
+      this._showToast(`${clip(it.summary, 26)}: já foi feita hoje${by ? ` por ${quemTxt(by)}` : ""}`);
+    }
+
     /** Feito em parte (1.91.0): how much of the next routine marked was done; Tudo (1) by default and after each mark. */
     _partFrac() {
       return this._part || 1;
@@ -267,6 +273,7 @@ export const RewardsMixin = (Base) =>
         if (this._sheet === "who") await this._closeSheet();
         try {
           const r = await this.api.checkPart(it.key, frac, who);
+          if (r && r.ja) return this._jaFeita(it, r.by);
           this._haptic("success");
           const got = r && r.points > 0 && who ? ` por ${quemTxt(who)} · +${r.points}${who === TODOS ? " cada" : ""}` : "";
           this._showToast(`${clip(it.summary, 30)}: ${Math.round(frac * 100)}%${got} · o resto amanhã`, { label: "Desfazer", run: () => this.api.setCheck(it.key, false, "rotina").catch((err) => this._showToast(err.message)) });
@@ -301,7 +308,8 @@ export const RewardsMixin = (Base) =>
       return this._withWho(points, it.summary, async (who) => {
         if (this._sheet === "who") await this._closeSheet();
         try {
-          await this.api.setCheck(it.key, true, "rotina", who, frac);
+          const r = await this.api.setCheck(it.key, true, "rotina", who, frac);
+          if (r && r.ja) return this._jaFeita(it, r.by);
           this._haptic("success");
           this._doneToast(it, who, points, { reassignKey: it.key, undo: () => this.api.setCheck(it.key, false, "rotina").catch((err) => this._showToast(err.message)) });
         } catch (err) {
@@ -321,12 +329,15 @@ export const RewardsMixin = (Base) =>
       }
       // the last routine done here: Rotina da casa stays until you leave Agora (then all done = it leaves)
       if (kind === "rotina" && this._view().name === "now") this._choresHold = true;
-      return this._withWho(it.points || 0, it.summary, async (who) => {
+      // 1.220.1: the rest of one done in part gives only what is left, as its line says
+      const points = partLeft(it);
+      return this._withWho(points, it.summary, async (who) => {
         if (this._sheet === "who") await this._closeSheet();
         try {
-          await this.api.setCheck(it.key, true, kind, who);
+          const r = await this.api.setCheck(it.key, true, kind, who);
+          if (r && r.ja) return this._jaFeita(it, r.by);
           this._haptic("success");
-          this._doneToast(it, who, it.points || 0, { reassignKey: it.key, undo: () => this.api.setCheck(it.key, false, kind).catch((err) => this._showToast(err.message)) });
+          this._doneToast(it, who, points, { reassignKey: it.key, undo: () => this.api.setCheck(it.key, false, kind).catch((err) => this._showToast(err.message)) });
         } catch (err) {
           this._showToast(`Não consegui marcar: ${err.message}`);
         }

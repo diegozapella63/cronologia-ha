@@ -486,6 +486,12 @@ export class Store {
         if (m.summary) c.moved.summary = String(m.summary).slice(0, 200);
         // recreated: moved by creating a new event and deleting the old one (calendars that can't change events)
         if (m.recreated) c.moved.recreated = true;
+        // 1.220.1: the date it went to and whose it is (to find the one created again); the day it was due, when the calendar
+        // had left it on the day it was done; a copy left behind, that only left the calendar
+        if (m.next) c.moved.next = String(m.next).slice(0, 10);
+        if (typeof m.who === "string") c.moved.who = m.who.slice(0, 60);
+        if (m.due) c.moved.due = String(m.due).slice(0, 10);
+        if (m.copy) c.moved.copy = true;
       }
       // Feito em parte (1.91.0): this part ({frac, entry, id}); parts: what was done before the rest (for Desfazer)
       const pt = value.part;
@@ -497,6 +503,17 @@ export class Store {
       this.data.checks[key] = c;
     }
     else delete this.data.checks[key];
+    this.save();
+  }
+
+  /** 1.220.1: a mark under another key, with its points and their lines in the Extrato (home.js, soltaMarca). */
+  mudaChave(de, para) {
+    const c = this.data.checks[de];
+    if (!c || para.length > 600) return;
+    delete this.data.checks[de];
+    this.data.checks[para] = c;
+    const sc = this.data.score;
+    for (const e of [...sc.entries, ...sc.log]) if (e.key === de || String(e.key || "").startsWith(`${de}|+`)) e.key = `${para}${e.key.slice(de.length)}`;
     this.save();
   }
 

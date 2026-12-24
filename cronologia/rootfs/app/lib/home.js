@@ -9,7 +9,7 @@
 import crypto from "node:crypto";
 import os from "node:os";
 import { rotinasEsquecidas } from "./esquecidas.js";
-import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel } from "./kinds.js";
+import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, mesmaCoisa, recriadaDe, outraVez } from "./kinds.js";
 import { toHAEvent } from "./events.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
 import { asActor } from "./actor.js";
@@ -95,6 +95,7 @@ export class Home {
     this.trackerDevices = null; // device_tracker.x -> {name, mobile}: from the registries (null: by the id)
     this.byHash = new Map(); // alert hash -> occurrence
     this.undo = new Map(); // cal|uid -> previous event (maintenance)
+    this.voltaram = new Map(); // key -> the routine a Desfazer created again (1.220.1), for its Refazer
     this.index = null;
     this.lastTest = null; // {person, action, at}: a button tapped on the test alert
     this.testNames = new Map(); // phone of a test alert -> the person it was for
@@ -775,7 +776,9 @@ export class Home {
     const now = Date.now();
     // "quem" is who did it (the points go to them); with two items of the same name, theirs comes first
     const mine = (o) => (who && foldText(o.k.who) === who ? 0 : 1);
-    const list = [...this.occurrences()].filter((o) => foldText(o.raw.summary) === name).sort((a, b) => mine(a) - mine(b));
+    const occs = [...this.occurrences()];
+    const copias = afterCopies(occs);
+    const list = occs.filter((o) => foldText(o.raw.summary) === name && !copias.has(o.raw)).sort((a, b) => mine(a) - mine(b));
     const maint = list.find((o) => o.k.kind === "manutencao" && !o.raw.rrule);
     if (maint) {
       return this.maintDone(maint.cal, maint.raw.uid, "Automação", data.quem || "").catch((err) => this.log.warn(`cronologia_feito: ${err.message}`));
@@ -783,13 +786,36 @@ export class Home {
     // Doses and chores: the one of today closest to now that is still open.
     const t0 = startOfDay(new Date()).getTime();
     const open = list
-      .filter((o) => ["remedio", "rotina", "manutencao"].includes(o.k.kind) && o.start < t0 + DAY && (o.end > t0 || (o.k.after && !o.raw.rrule)) && !this.store.data.checks[o.key])
+      .filter((o) => ["remedio", "rotina", "manutencao"].includes(o.k.kind) && o.start < t0 + DAY && (o.end > t0 || (o.k.after && !o.raw.rrule)) && !this.marcaDe(o))
       .sort((a, b) => mine(a) - mine(b) || Math.abs(a.start - now) - Math.abs(b.start - now))[0];
     if (!open) return this.log.warn(`cronologia_feito: nada aberto hoje com o nome "${data.nome || data.tarefa || data.remedio || data.item}"`);
     Promise.resolve(this.check(open.key, true, "Automação", open.k.kind, data.quem || "")).catch((err) => this.log.warn(`cronologia_feito: ${err.message}`));
   }
 
   // ---------------------------------------------------------------- actions
+
+  /** 1.220.1: the mark of an event; none when the one under its key is of another time of the routine (outraVez). */
+  marcaDe(o) {
+    const c = this.store.data.checks[o.key] || null;
+    return c && o.k.after && !o.raw.rrule && outraVez(c) ? null : c;
+  }
+
+  /**
+   * 1.220.1: the mark of a routine that comes back N days after done, all done today, under the key it had then. Pular and
+   * Feito em parte of today are not it: this time is still to do.
+   */
+  feitaHoje({ cal, raw, k }) {
+    const hoje = ymd(new Date());
+    return Object.values(this.store.data.checks).find((v) => v && v.moved && !v.skipped && !v.part && v.moved.day === hoje && v.moved.cal === cal && (v.moved.uid === raw.uid || recriadaDe(v, cal, raw, k)));
+  }
+
+  /** 1.220.1: before a new mark on that key: the one of another time stays, with its points, under a key with its day. */
+  soltaMarca(o) {
+    const c = this.store.data.checks[o.key];
+    if (!c || this.marcaDe(o)) return;
+    const i = o.key.lastIndexOf("|");
+    this.store.mudaChave(o.key, `${o.key.slice(0, i)}|${c.moved.day}${o.key.slice(i)}`);
+  }
 
   /**
    * Marks (or unmarks) an occurrence as done. `who` is the person who did it:
@@ -798,20 +824,18 @@ export class Home {
    */
   check(key, done, by, kind, who = "", frac = 0) {
     frac = done && FRACS.includes(frac) ? frac : 0;
-    const c = this.store.data.checks[key];
+    const o = done ? this.findOccurrence(key) : null;
+    const c = o ? this.marcaDe(o) : this.store.data.checks[key];
     if (c && c.moved) {
       // a routine that already moved to its next date: Desfazer moves it back; a late "Quem fez?" only changes who
       if (!done) return this.afterUndo(key, c);
-      return this.afterWho(key, who, by);
+      // (1.220.1: not of Pular nor of Feito em parte, when the calendar has not moved it yet: this time is still to do)
+      if (!o || !(c.skipped || c.part)) return this.afterWho(key, who, by);
     }
-    if (done) {
-      const o = this.findOccurrence(key);
-      if (o && o.k.kind === "rotina" && o.k.after && !o.raw.rrule) return this.afterDone(o, key, by, who, frac);
-    }
+    if (o && o.k.kind === "rotina" && o.k.after && !o.raw.rrule) return this.afterDone(o, key, by, who, frac);
     // Feito em parte: Desfazer of a part (the one before comes back) or of the rest (the parts come back)
     if (!done && c && (c.part || c.parts)) return this.partUndo(key, c);
     const person = this.quemFez(who);
-    const o = done ? this.findOccurrence(key) : null;
     // the rest of a routine done in part: the points that are left, and the parts kept for Desfazer
     const pid = o && o.k.kind === "rotina" ? this.partId(o) : "";
     const pc = pid ? this.store.data.parts[pid] : null;
@@ -853,7 +877,7 @@ export class Home {
     const id = this.partId(o);
     const cur = this.store.data.parts[id] || { done: 0, list: [] };
     if (cur.done + frac > 0.99) return this.check(key, true, by, "rotina", who);
-    const c = this.store.data.checks[key];
+    const c = this.marcaDe(o);
     if (c && !c.part) throw coded("invalid_format", "Essa rotina já está feita");
     const person = this.quemFez(who);
     const points = o.k.points > 0 && this.quemGanha(who).length ? Math.round(o.k.points * frac) : 0;
@@ -863,9 +887,13 @@ export class Home {
     // the event first (a calendar that refuses: nothing changes here)
     let moved = null;
     if (moving) {
+      const ja = this.feitaHoje(o);
+      if (ja) return { moved: false, ja: true, by: ja.by };
       this.lastMove = Date.now();
-      const recreated = await this.moveRaw(o.cal, o.raw, toTomorrow(o.raw, new Date()));
-      moved = { cal: o.cal, uid: o.raw.uid, start: o.raw.start, end: o.raw.end, day: ymd(new Date()), summary: o.raw.summary || "", ...(recreated ? { recreated: true } : {}) };
+      const event = toTomorrow(o.raw, new Date());
+      const recreated = await this.moveRaw(o.cal, o.raw, event);
+      moved = this.movedMark(o, event, recreated);
+      this.soltaMarca(o);
     }
     if (points > 0) this.darPontos({ key: entry, points, title: `${o.raw.summary} · ${pct}%`, kind: "rotina" }, who);
     this.store.setParts(id, { list: [...cur.list, { frac, entry, by: person || who || by, points, at: new Date().toISOString() }] });
@@ -959,7 +987,8 @@ export class Home {
     } else throw coded("not_supported", "Esse calendário não deixa mudar eventos");
     const pid = this.partId(o);
     const pc = this.store.data.parts[pid];
-    this.store.setCheck(key, { by, kind: "rotina", skipped: true, moved: { cal, uid: raw.uid, start: raw.start, end: raw.end, day: ymd(today), summary: raw.summary || "", ...(recreated ? { recreated: true } : {}) }, ...(pc ? { parts: { ...pc, id: pid } } : {}) });
+    this.soltaMarca(o);
+    this.store.setCheck(key, { by, kind: "rotina", skipped: true, moved: this.movedMark(o, event, recreated), ...(pc ? { parts: { ...pc, id: pid } } : {}) });
     if (pc) this.store.setParts(pid, null);
     this.store.removePoints(key);
     this.log.info(`Rotina pulada: ${raw.summary}; volta em ${event.start.slice(0, 10)}`);
@@ -968,9 +997,17 @@ export class Home {
     return { skipped: true, moved: true, next: event.start.slice(0, 10) };
   }
 
+  /** Where a routine that comes back N days after done was before it moved to `event`, for its mark. */
+  movedMark({ cal, raw, k }, event, recreated) {
+    return { cal, uid: raw.uid, start: raw.start, end: raw.end, day: ymd(new Date()), summary: raw.summary || "", ...(recreated ? { recreated: true, next: event.start.slice(0, 10), who: k.who || "" } : {}) };
+  }
+
   findOccurrence(key) {
     for (const o of this.occurrences()) if (o.key === key) return o;
-    return null;
+    // 1.220.1: a Desfazer that had to create the event again (Google): Refazer still comes with the key of before
+    const m = this.voltaram.get(key);
+    const raw = m && Date.now() - m.at < 10 * 60000 && this.movedRaw(m);
+    return raw ? this.findOccurrence(occurrenceKey(m.cal, raw)) : null;
   }
 
   // ---------------------------------------------------------------- Recompensas
@@ -1286,20 +1323,24 @@ export class Home {
   /**
    * A routine that comes back N days after being done ("Volta: 2 dias depois de feita"):
    * the event moves to today + N (only the next one is ever in the calendar), with today
-   * in its history; the check keeps where it was, for Desfazer.
+   * in its history; the check keeps where it was, for Desfazer. 1.220.1: a copy left behind (the routine is already ahead,
+   * in another event) only leaves the calendar; and one already done today says so (`ja`), for no screen to say Feito.
    */
   async afterDone(o, key, by, who = "", frac = 0) {
     this.lastMove = Date.now();
     const { cal, raw, k } = o;
     const today = new Date();
     // already done today (the moved event marked again from the calendar): nothing to do
-    const same = (v) => v && v.moved && v.moved.cal === cal && v.moved.day === ymd(today) && (v.moved.uid === raw.uid || (v.moved.recreated && v.moved.summary === raw.summary));
-    if (Object.values(this.store.data.checks).some(same)) return { moved: false };
+    const ja = this.feitaHoje(o);
+    if (ja) return { moved: false, ja: true, by: ja.by };
     const event = maintDone(raw, { ...k, every: k.after }, today);
     const feat = this.features(cal);
+    const copia = afterCopies([...this.occurrences()]).has(raw);
     // a calendar that can't change events (Google): a new event on the next date, the old one deleted
     let recreated = false;
-    if (feat & F.UPDATE) await this.ha.send({ type: "calendar/event/update", entity_id: cal, uid: raw.uid, event: toHAEvent(event) });
+    if (copia) {
+      if (feat & F.DELETE) await this.ha.send({ type: "calendar/event/delete", entity_id: cal, uid: raw.uid });
+    } else if (feat & F.UPDATE) await this.ha.send({ type: "calendar/event/update", entity_id: cal, uid: raw.uid, event: toHAEvent(event) });
     else if (feat & F.CREATE && feat & F.DELETE) {
       await this.recreate(cal, raw, event);
       recreated = true;
@@ -1308,24 +1349,29 @@ export class Home {
     // the rest of one done in part: the points that are left; the parts kept for Desfazer
     const pid = this.partId(o);
     const pc = this.store.data.parts[pid];
-    this.store.setCheck(key, { by: person || who || by, kind: "rotina", ...(frac ? { frac } : {}), moved: { cal, uid: raw.uid, start: raw.start, end: raw.end, day: ymd(today), summary: raw.summary || "", ...(recreated ? { recreated: true } : {}) }, ...(pc ? { parts: { ...pc, id: pid } } : {}) });
+    // left by the calendar on the day it was done: this time was due N days after that day
+    const parada = afterStuck(raw, k);
+    const due = parada ? ymd(addEvery(new Date(`${parada}T00:00:00`), k.after)) : "";
+    this.soltaMarca(o);
+    this.store.setCheck(key, { by: person || who || by, kind: "rotina", ...(frac ? { frac } : {}), moved: { ...this.movedMark(o, event, recreated), ...(due ? { due } : {}), ...(copia ? { copy: true } : {}) }, ...(pc ? { parts: { ...pc, id: pid } } : {}) });
     if (pc) this.store.setParts(pid, null);
     const points = frac ? fracPoints(k.points, frac) : partsRest(k.points, pc);
     this.darPontos({ key, points, title: frac ? `${raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${raw.summary} · o resto` : raw.summary, kind: "rotina" }, who);
-    this.log.info(`Rotina feita: ${raw.summary} (${person || who || by}); volta em ${event.start.slice(0, 10)}`);
+    this.log.info(`Rotina feita: ${raw.summary} (${person || who || by}); ${copia ? "a cópia que ficou saiu do calendário" : `volta em ${event.start.slice(0, 10)}`}`);
     this.refreshCalendar(cal);
     this.changed();
-    return { moved: true, next: event.start.slice(0, 10) };
+    return { moved: true, ...(copia ? {} : { next: event.start.slice(0, 10) }) };
   }
 
   /**
    * Moves an event on a calendar that can't change events (Google): the old one is deleted
    * first, so a failure never leaves two; if the new one can't be created, the old one comes
-   * back. A copy already on the new date (left by an earlier try) is reused, not doubled.
+   * back. A copy already on the new date (left by an earlier try) is reused, not doubled. 1.220.1: only a copy of the same
+   * thing: with the same name for two people (or in two rooms), the second one was deleted and never created again.
    */
   async recreate(cal, raw, event) {
     const t = this.tracked.get(cal);
-    const twin = t && t.events.find((e) => e.uid !== raw.uid && e.summary === raw.summary && !e.rrule && String(e.start).slice(0, 10) === String(event.start).slice(0, 10));
+    const twin = t && t.events.find((e) => e.uid !== raw.uid && !e.rrule && String(e.start).slice(0, 10) === String(event.start).slice(0, 10) && mesmaCoisa(e, event));
     await this.ha.send({ type: "calendar/event/delete", entity_id: cal, uid: raw.uid });
     if (twin) return;
     try {
@@ -1337,27 +1383,35 @@ export class Home {
     }
   }
 
-  /** The event of a routine that moved (a recreated one has a new uid: found by its name). */
+  /**
+   * The event of a routine that moved (a recreated one has a new uid: found by its name; 1.220.1: and its person, first the
+   * one with that day or on the date it went to). The old one, only when the new one is not there yet.
+   */
   movedRaw(m) {
     const raw = this.findRaw(m.cal, m.uid);
-    if (raw || !m.recreated) return raw;
     const t = this.tracked.get(m.cal);
-    return (t && t.events.find((e) => e.summary === m.summary && !e.rrule && (parseKind(e.description) || {}).after)) || null;
+    if (!m.recreated || !t) return raw;
+    const list = t.events.filter((e) => e.uid !== m.uid && e.summary === m.summary && !e.rrule).map((e) => [e, parseKind(e.description)]).filter(([, k]) => k && k.after && (m.who === undefined || m.who === (k.who || "")));
+    const achado = list.find(([e, k]) => recriadaDe({ moved: m }, m.cal, e, k)) || (raw ? null : list[0]);
+    return achado ? achado[0] : raw || null;
   }
 
   /** Desfazer of a routine that moved: back to where it was, without today in its history. */
   async afterUndo(key, c) {
     this.lastMove = Date.now();
     const m = c.moved;
-    const raw = this.movedRaw(m);
+    // (a copy left behind only left the calendar: the routine, ahead in another event, stays where it is)
+    const raw = m.copy ? null : this.movedRaw(m);
     if (raw) {
       const k = parseKind(raw.description);
       // (a skipped one did not touch its history)
       // (a skipped one and a part did not touch its history)
       const description = k && k.kind === "rotina" && !c.skipped && !c.part ? buildDescription({ ...k, history: (k.history || []).filter((d) => d !== m.day) }) : raw.description || "";
       const event = { summary: raw.summary, start: m.start, end: m.end, description, ...(raw.location ? { location: raw.location } : {}) };
-      if (m.recreated) await this.recreate(m.cal, raw, event);
-      else await this.ha.send({ type: "calendar/event/update", entity_id: m.cal, uid: raw.uid, event: toHAEvent(event) });
+      if (m.recreated) {
+        await this.recreate(m.cal, raw, event);
+        this.voltaram.set(key, { ...m, next: String(m.start).slice(0, 10), at: Date.now() });
+      } else await this.ha.send({ type: "calendar/event/update", entity_id: m.cal, uid: raw.uid, event: toHAEvent(event) });
       this.refreshCalendar(m.cal);
     }
     this.store.setCheck(key, null);

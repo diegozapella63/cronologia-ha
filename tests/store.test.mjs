@@ -371,6 +371,23 @@ describe("Store: checks, alerts sent, calendars with models", () => {
       moved: { cal: "calendar.casa", uid: "u1", start: "2026-11-02", end: "2026-11-03", day: "2026-11-02", summary: "Cama", recreated: true },
     });
   });
+  it("1.220.1: where it went (recreated), the day it was due and a copy; a mark under another key takes its points and lines", () => {
+    const s = fresh();
+    s.setApp({ score: { enabled: true, participants: ["Davi", "Aurora"] } });
+    s.setCheck("c|u|1", { by: "Todos", kind: "rotina", moved: { cal: "c", uid: "u", start: "2026-11-02", end: "2026-11-03", day: "2026-11-02", summary: "Cama", recreated: true, next: "2026-11-04T08:00:00-03:00", who: "D".repeat(80), due: "2026-11-01", copy: 1 } });
+    const { moved } = s.data.checks["c|u|1"];
+    assert.deepEqual([moved.next, moved.who.length, moved.due, moved.copy], ["2026-11-04", 60, "2026-11-01", true]);
+    s.setCheck("sem", { by: "x", moved: { cal: "c", uid: "u", recreated: true, who: "" } });
+    assert.deepEqual([s.data.checks.sem.moved.who, "next" in s.data.checks.sem.moved, "due" in s.data.checks.sem.moved, "copy" in s.data.checks.sem.moved], ["", false, false, false], "nobody's is kept too");
+    for (const k of ["c|u|1", "c|u|1|+1", "c|u|10"]) s.addPoints({ key: k, who: "Davi", points: 5, title: "Cama", kind: "rotina" });
+    s.mudaChave("c|u|1", "c|u|ontem|1");
+    assert.deepEqual([Object.keys(s.data.checks), s.data.checks["c|u|ontem|1"].by], [["sem", "c|u|ontem|1"], "Todos"]);
+    assert.deepEqual(s.data.score.entries.map((e) => e.key), ["c|u|ontem|1", "c|u|ontem|1|+1", "c|u|10"]);
+    assert.deepEqual(s.data.score.log.map((e) => e.key), ["c|u|ontem|1", "c|u|ontem|1|+1", "c|u|10"]);
+    s.mudaChave("não há", "x");
+    s.mudaChave("sem", "x".repeat(601));
+    assert.deepEqual(Object.keys(s.data.checks), ["sem", "c|u|ontem|1"], "one that is not there, or a key too long: as it was");
+  });
   it("setCheck without skipped/moved has none; a given time is kept; long values are cut", () => {
     const s = fresh();
     s.setCheck("k", { at: "2026-11-01T10:00:00.000Z", by: "x".repeat(100), kind: "remedio-muito-longo-mesmo" });

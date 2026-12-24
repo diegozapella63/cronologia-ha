@@ -84,9 +84,11 @@ export function diaDaChave(key) {
  * Os dias de `desde` a `ate` (os dois inclusive): {dia: {calendário: registro}}, das ocorrências dos calendários e das
  * marcações. Rotina e manutenção: esperada, e feita com a marcação (quem fez, pelo `by` dela); a que voltou depois de feita
  * (o evento já foi para a próxima data) conta pela marcação, no dia dela. Remédio: com a marcação, no horário até `late`
- * minutos depois da hora, atrasada depois disso (os minutos somam); sem ela, esquecida. O Pular não conta em nada.
+ * minutos depois da hora, atrasada depois disso (os minutos somam); sem ela, esquecida. O Pular não conta em nada; a cópia
+ * antiga que ficou no calendário (`copias`, as chaves, do índice; 1.220.1) também não.
  */
-export function resumoDosDias({ calendars = [], checks = {}, desde, ate, late = 30 }) {
+export function resumoDosDias({ calendars = [], checks = {}, desde, ate, late = 30, copias = [] }) {
+  const fora = new Set(copias);
   const out = {};
   const reg = (ymd, cal) => {
     const dia = out[ymd] || (out[ymd] = {});
@@ -107,8 +109,9 @@ export function resumoDosDias({ calendars = [], checks = {}, desde, ate, late = 
       const k = parseKind(ev.description);
       if (!k || !["rotina", "manutencao", "remedio"].includes(k.kind)) continue;
       const key = occurrenceKey(cal.entity_id, ev);
-      vistas.add(key);
       const chk = checks[key];
+      if (!chk && fora.has(key)) continue;
+      vistas.add(key);
       if (chk && chk.skipped) continue;
       const r = reg(ymd, cal.entity_id);
       if (k.kind === "remedio") {

@@ -70,6 +70,16 @@ describe("o dia fechado", () => {
     assert.deepEqual(d["2026-12-12"]["calendar.remedios"].d, { t: 1, a: 0, p: 0, min: 0 }, "o remédio do dia todo: sem atraso");
   });
 
+  it("1.220.1: a cópia antiga que ficou no calendário não é uma vez que faltou; marcada, conta", () => {
+    const calendars = [{ entity_id: "calendar.casa", events: [rotina("velha", "2026-12-10"), rotina("nova", "2026-12-10")] }];
+    const dias = (checks, copias) => resumoDosDias({ calendars, checks, desde: "2026-12-10", ate: "2026-12-10", copias })["2026-12-10"]["calendar.casa"];
+    assert.deepEqual([dias({}, undefined).e, dias({}, ["calendar.casa|velha|2026-12-10"]).e], [2, 1]);
+    const feita = dias({ "calendar.casa|velha|2026-12-10": { at: "2026-12-10T10:00:00-03:00", by: "Ana", kind: "rotina" } }, ["calendar.casa|velha|2026-12-10"]);
+    assert.deepEqual([feita.e, feita.f], [2, 1]);
+    const rep = (ix) => cronologiaReportData({ calendars, checks: {}, startYmd: "2026-12-10", endYmd: "2026-12-10", ix }).resumo.rotinasTotal;
+    assert.deepEqual([rep(null), rep({ copias: ["calendar.casa|velha|2026-12-10"] })], [2, 1], "nem no Relatório");
+  });
+
   it("o dia de uma marcação pela chave", () => {
     assert.equal(diaDaChave("calendar.casa|u|2026-12-20"), "2026-12-20");
     assert.equal(diaDaChave("calendar.casa|u|2026-12-20T08:00:00-03:00"), "2026-12-20");

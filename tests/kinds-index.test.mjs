@@ -3,7 +3,7 @@
 import { at, isoLocal, addDaysYmd } from "./helpers.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildIndex, occurrenceKey, buildDescription, afterStuck, medsList, parseKind } from "../cronologia/rootfs/app/lib/kinds.js";
+import { buildIndex, occurrenceKey, buildDescription, afterStuck, afterCopies, mesmaCoisa, recriadaDe, outraVez, medsList, parseKind } from "../cronologia/rootfs/app/lib/kinds.js";
 
 const NOW = at(2026, 11, 2, 14, 0).getTime(); // Monday, 14:00 (afternoon)
 const TODAY = "2026-11-02";
@@ -661,5 +661,68 @@ describe("buildIndex: Pular feriados (1.190.0, o dono: «a rotina pode pular o f
   it("the catalog of Mais › Rotinas says it", () => {
     const ix = index([allDay("Regar", TODAY, PULA, { uid: "regar" })]);
     assert.equal(ix.catalog.find((r) => r.summary === "Regar").skipHolidays, true);
+  });
+});
+
+// 1.220.1: what is a copy left behind, and what is another routine with the same name
+describe("the copies of a routine that comes back, and the marks of another time", () => {
+  const V = (feitos, extra = "") => `#rotina\nQuem faz: Davi\nPontos: 10${extra}\nVolta: 3 dias depois de feita\nFeito em: ${feitos.map((d) => d.split("-").reverse().join("/")).join(", ")}`;
+  const rot = (uid, day, feitos, extra) => allDay("Regar as plantas", day, V(feitos, extra), { uid });
+  const uids = (occs) => [...afterCopies(occs)].map((r) => r.uid);
+
+  it("a copy: its last day done is in the history of the later one, or before the 8 days that one keeps", () => {
+    const nova = rot("nova", "2026-11-05", ["2026-11-02", "2026-10-24", "2026-10-21"]);
+    assert.deepEqual(uids([rot("velha", "2026-10-24", ["2026-10-21"]), nova]), ["velha"]);
+    assert.deepEqual(uids([rot("outra", "2026-10-25", ["2026-10-22"]), nova]), [], "a day the later one never had: another routine");
+    const oito = ["2026-11-02", "2026-10-30", "2026-10-27", "2026-10-24", "2026-10-21", "2026-10-18", "2026-10-15", "2026-10-12"];
+    assert.deepEqual(uids([rot("velha", "2026-10-09", ["2026-10-06"]), rot("nova", "2026-11-05", oito)]), ["velha"], "older than all the days it keeps");
+    // the same last day: the one ahead stays; on the same date too, the first one
+    assert.deepEqual(uids([rot("frente", "2026-11-05", ["2026-11-02"]), rot("tras", "2026-11-02", ["2026-11-02"])]), ["tras"]);
+    assert.deepEqual(uids([rot("um", "2026-11-05", ["2026-11-02"]), rot("dois", "2026-11-05", ["2026-11-02"])]), ["dois"]);
+    // never done, repeated by the calendar, a maintenance: no copies
+    assert.deepEqual(uids([allDay("Regar as plantas", TODAY, "#rotina\nVolta: 3 dias depois de feita", { uid: "a" }), nova]), []);
+  });
+  it("the copy may have other points and notes; another person, room, equipment, frequency, period or hour is another routine", () => {
+    const nova = rot("nova", "2026-11-05", ["2026-11-02", "2026-10-24", "2026-10-21"]);
+    assert.deepEqual(uids([allDay("Regar as plantas", "2026-10-24", V(["2026-10-21"]).replace("10", "5") + "\nSó as da sala", { uid: "velha" }), nova]), ["velha"]);
+    for (const [de, para] of [["Davi", "Aurora"], ["3 dias", "4 dias"], ["Pontos: 10", "Pontos: 10\nCômodo: Sala"], ["Pontos: 10", "Pontos: 10\nEquipamento: Mangueira"], ["Pontos: 10", "Pontos: 10\nPeríodo: manhã"]]) {
+      const o = allDay("Regar as plantas", "2026-10-24", V(["2026-10-21"]).replace(de, para), { uid: "outra" });
+      assert.notEqual(buildDescription(parseKind(o.raw.description)), buildDescription(parseKind(V(["2026-10-21"]))), para);
+      assert.deepEqual(uids([o, nova]), [], para);
+      assert.equal(mesmaCoisa(o.raw, nova.raw), false, para);
+    }
+    assert.deepEqual(uids([timed("Regar as plantas", at(2026, 10, 24, 8), 30, V(["2026-10-21"]), { uid: "outra" }), nova]), [], "an hour");
+    // without a model: the place and the description
+    const consulta = { summary: "Consulta", start: isoLocal(at(2026, 11, 2, 8)), location: "Clínica", description: "Levar o cartão" };
+    assert.equal(mesmaCoisa(consulta, { ...consulta, uid: "x", summary: "consulta" }), true);
+    assert.equal(mesmaCoisa(consulta, { ...consulta, location: "Hospital" }), false);
+    assert.equal(mesmaCoisa(consulta, { ...consulta, start: isoLocal(at(2026, 11, 2, 9)) }), false);
+  });
+  it("the index leaves the copy out of the day and says which it is; with none, nothing", () => {
+    const velha = rot("velha", "2026-10-24", ["2026-10-21"]);
+    const nova = rot("nova", TODAY, ["2026-10-30", "2026-10-24", "2026-10-21"]);
+    const ix = index([velha, nova]);
+    assert.deepEqual(ix.routines.map((r) => r.uid), ["nova"]);
+    assert.deepEqual(ix.copias, [keyOf(velha)]);
+    assert.equal("copias" in index([nova]), false);
+  });
+  it("recriadaDe: the event a mark created again: the same person, with that day in its history or on the date it went to", () => {
+    const { raw } = rot("nova", "2026-11-05", ["2026-11-02"]);
+    const k = parseKind(raw.description);
+    const m = { cal: CAL, uid: "velho", day: TODAY, summary: "Regar as plantas", recreated: true, next: "2026-11-05", who: "Davi" };
+    assert.equal(recriadaDe({ moved: m }, CAL, raw, k), true);
+    assert.equal(recriadaDe({ moved: { ...m, who: "Aurora" } }, CAL, raw, k), false);
+    assert.equal(recriadaDe({ moved: { ...m, next: "2026-11-09" } }, CAL, raw, k), true, "edited since: by the day");
+    assert.equal(recriadaDe({ skipped: true, moved: { ...m, next: "2026-11-09" } }, CAL, raw, k), false, "a skipped one never put that day there");
+    assert.equal(recriadaDe({ skipped: true, moved: m }, CAL, raw, k), true, "by the date it went to");
+    for (const [c, cal, r, kk] of [[null, CAL, raw, k], [{ moved: { ...m, recreated: false } }, CAL, raw, k], [{ moved: m }, "calendar.outro", raw, k], [{ moved: m }, CAL, { ...raw, summary: "Regar a horta" }, k], [{ moved: m }, CAL, { ...raw, rrule: "FREQ=DAILY" }, k], [{ moved: m }, CAL, raw, null]]) assert.equal(recriadaDe(c, cal, r, kk), false);
+  });
+  it("outraVez: a mark done before today, after 15 minutes", () => {
+    const c = (day, em) => ({ at: em.toISOString(), moved: { day } });
+    assert.equal(outraVez(c("2026-11-01", at(2026, 11, 1, 20)), NOW), true);
+    assert.equal(outraVez(c(TODAY, at(2026, 11, 2, 8)), NOW), false);
+    assert.equal(outraVez(c("2026-11-01", at(2026, 11, 1, 23, 55)), at(2026, 11, 2, 0, 5).getTime()), false);
+    assert.equal(outraVez({ at: at(2026, 11, 1).toISOString() }, NOW), false, "a mark that moved nothing");
+    assert.equal(outraVez(null), false);
   });
 });

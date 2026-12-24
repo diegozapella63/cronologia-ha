@@ -150,6 +150,8 @@ Na **Rotina da casa**, a frequência **Depois de feita** serve para o que conta 
 - Na Agora, ela aparece na **Rotina da casa** no dia em que vence. Se não for feita, continua lá nos dias seguintes, no alto e em vermelho ("atrasada há 2 dias").
 - **Feito** (o círculo, os botões de quem fez, a ficha do evento, o Alexa ou NFC com `cronologia_feito`, ou o ResolvIA) leva a próxima vez para **hoje + N dias**, guarda o dia em "Feito em" e dá os pontos. Ela fica marcada como feita na lista de hoje ("feito por Beto · volta terça").
 - **Desmarcar** (ou **Desfazer**) volta o evento para onde estava e tira os pontos.
+- Já feita hoje, por outra pessoa ou em outro aparelho: o aviso diz quem fez, sem repetir os pontos.
+- Duas pessoas podem ter a mesma rotina, com o mesmo nome: cada uma tem o seu **Feito**.
 - Se o calendário deixar no dia uma rotina já feita (o "Feito em" dela já tem aquele dia; visto no Google), ela aparece feita ali, e não pendente. O app tira essa cópia do calendário, ou, se ela for a única, leva para a próxima data.
 - Ao editar, dá para mudar os dias e a próxima vez. Uma rotina que se repete por calendário (todo dia, dias da semana…) não vira "Depois de feita" pela edição: crie uma nova.
 - Com **Levar para o ResolvIA** ligado, ela vai para a lista com a próxima data (atrasada também); concluir lá faz o mesmo que o Feito daqui.

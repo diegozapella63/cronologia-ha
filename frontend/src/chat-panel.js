@@ -325,7 +325,8 @@ export const ChatMixin = (Base) =>
           await this.api.createEvent(target, ev);
           note = clip((this._cal(target) || {}).name || "", 30);
         } else {
-          await this.api.setCheck(a.id, true, a.tipo === "tomei" ? "remedio" : "rotina");
+          const r = await this.api.setCheck(a.id, true, a.tipo === "tomei" ? "remedio" : "rotina");
+          if (r && r.ja) note = "já estava feita hoje";
         }
         this._haptic && this._haptic("success");
         this._setAction(k, j, { state: "done", note });

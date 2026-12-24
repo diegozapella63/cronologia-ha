@@ -996,6 +996,30 @@ describe("marcar_feito and pular", () => {
     assert.equal(r.texto, "Desfeito: Arrumar a cama volta para 02/11/2026.");
     assert.equal(s.evs["calendar.casa"].find((e) => e.uid === "cama").start, "2026-11-02");
   });
+  it("1.220.1: one already done today, asked again by its next date: it says so, whole or in part, with no other points", async () => {
+    const s = setup();
+    await s.call("marcar_feito", { id: "calendar.casa|cama|2026-11-02" });
+    for (const parte of [undefined, 50]) assert.equal((await s.call("marcar_feito", { id: "calendar.casa|cama|2026-11-04", ...(parte ? { parte } : {}) })).texto, "Já estava feita hoje: Arrumar a cama.");
+    assert.deepEqual(s.store.data.score.entries.map((e) => e.points), [5]);
+    assert.equal(s.evs["calendar.casa"].find((e) => e.uid === "cama").start, "2026-11-04");
+  });
+  it("1.220.1: a mark of another time under the same id is not this one: feito, pular and mudar_dia go on; a copy left behind is out of the agenda", async () => {
+    const id = "calendar.casa|cama|2026-11-02";
+    const outra = { by: "Ana", kind: "rotina", at: "2026-10-31T12:00:00.000Z", moved: { cal: "calendar.casa", uid: "cama", start: "2026-11-02", end: "2026-11-03", day: "2026-10-31", summary: "Arrumar a cama" } };
+    for (const [nome, args, texto] of [["marcar_feito", {}, /^Feita por Ana: Arrumar a cama; volta em 04\/11\/2026/], ["pular", {}, /^Pulado: Arrumar a cama; volta em/], ["mudar_dia", { para: "amanha" }, /^Arrumar a cama: fica para amanhã/]]) {
+      const s = setup();
+      s.store.resetAll();
+      s.store.setApp({ score: { enabled: true, participants: ["Ana", "Beto"] } });
+      s.store.setCheck(id, outra);
+      assert.match((await s.call(nome, { id, ...args })).texto, texto, nome);
+    }
+    const s = setup();
+    s.evs["calendar.casa"].push({ uid: "velha", summary: "Arrumar a cama", start: "2026-11-01", end: "2026-11-02", description: CAMA.replace("31/10/2026", "29/10/2026") });
+    s.evs["calendar.casa"].find((e) => e.uid === "cama").description = CAMA.replace("31/10/2026", "31/10/2026, 29/10/2026");
+    s.home.rebuild();
+    const camas = (await s.read("agenda", { de: "2026-11-01", ate: "2026-11-03", calendario: "Casa" })).eventos.filter((e) => e.titulo === "Arrumar a cama");
+    assert.equal(camas.length, 1, JSON.stringify(camas));
+  });
   it("the bills of the GerencIA: paid and undone there; off or not found is refused", async () => {
     const gerencia = { state: { ligado: true, contas: [{ id: "v:r1:2026-11", descricao: "Aluguel", valor: 1500, vencimento: "2026-11-05", pago: false }] } };
     const s = setup({ app: { gerencia_on: true }, gerencia });

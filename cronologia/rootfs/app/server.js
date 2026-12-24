@@ -636,8 +636,8 @@ class Session {
         // Pular: not done this time (a routine)
         if (msg.skip) return this.result(id, await home.skip(msg.key, this.user.name || ""));
         // frac (1.96.0): Concluir com 25, 50 or 75% (a routine done with only that part, no rest for tomorrow)
-        await home.check(msg.key, !!msg.done, this.user.name || "", String(msg.kind || ""), String(msg.who || home.personOfUser(this.user.id, this.user.name) || ""), Number(msg.frac) || 0);
-        return this.result(id);
+        // 1.220.1: the answer says when it was already done today (`ja`): the screen can't say Feito, nor its points
+        return this.result(id, await home.check(msg.key, !!msg.done, this.user.name || "", String(msg.kind || ""), String(msg.who || home.personOfUser(this.user.id, this.user.name) || ""), Number(msg.frac) || 0));
       }
 
       // Feito em parte (1.91.0): 25, 50 or 75% of a routine; the rest goes to the next day
@@ -1392,7 +1392,7 @@ function fecharHistorico() {
       const fim = new Date(`${somaDias(ate, 1)}T00:00:00`).toISOString();
       const calendars = [];
       for (const id of ids) calendars.push({ entity_id: id, events: await fetchEvents(id, inicio, fim) });
-      historico.fechar(resumoDosDias({ calendars, checks: store.data.checks || {}, desde, ate, late: home.settings().atraso }), desde, ate);
+      historico.fechar(resumoDosDias({ calendars, checks: store.data.checks || {}, desde, ate, late: home.settings().atraso, copias: (home.index || {}).copias }), desde, ate);
       log.info(`Histórico dos gráficos: ${desde === ate ? `o dia ${desde}` : `de ${desde} a ${ate}`} fechado`);
     } catch (err) {
       log.warn(`Histórico dos gráficos: ${err.message} (tento de novo daqui a uma hora)`);

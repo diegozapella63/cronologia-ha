@@ -432,22 +432,65 @@ export function afterStuck(raw, k) {
 }
 
 /**
- * The same routine that comes back N days after done, twice in a calendar: the same name and the same last day done
- * (a copy left behind when it moved). Only the later one counts; returns the ones to leave out.
+ * 1.220.1: what makes two events the same thing of the house: the name, the person, how often, the hour (or the part of the
+ * day), the rooms and the equipment. Two people, or two rooms, may have a routine of the same name in the same calendar;
+ * the points, the notes and the days done may differ (a copy left behind keeps the ones of before).
+ */
+function assinatura(raw, k = parseKind(raw.description)) {
+  const v = k && (k.after || k.every);
+  const nomes = (l, um) => namesOf(l, um).map(foldText).sort().join(",");
+  return [
+    foldText(raw.summary || ""),
+    /^\d{4}-\d{2}-\d{2}$/.test(raw.start || "") ? "" : hmOf(msOf(raw.start)),
+    ...(k ? [k.kind, foldText(k.who || ""), k.period || "", v ? `${v.n} ${v.unit}` : "", nomes(k.rooms, k.room), nomes(k.equips, k.equip)] : [raw.location || "", raw.description || ""]),
+  ].join("\n");
+}
+export const mesmaCoisa = (a, b) => assinatura(a) === assinatura(b);
+
+/**
+ * The same routine that comes back N days after done, twice in a calendar (a copy left behind when it moved). Only the
+ * later one counts; returns the ones to leave out. 1.220.1: a copy is known by its days done: the last one is also in the
+ * history of the later one, or is before all the 8 days that history keeps.
  */
 export function afterCopies(occurrences) {
-  const keep = new Map();
-  const all = [];
+  const grupos = new Map();
   for (const o of occurrences) {
     const k = o.k || parseKind(o.raw.description);
     if (!k || k.kind !== "rotina" || !k.after || o.raw.rrule || !(k.history || []).length) continue;
-    const g = `${o.cal}|${foldText(o.raw.summary || "")}|${k.history[0]}`;
-    all.push([g, o.raw]);
-    const cur = keep.get(g);
-    if (!cur || msOf(o.raw.start) > msOf(cur.start)) keep.set(g, o.raw);
+    const g = `${o.cal}|${assinatura(o.raw, k)}`;
+    if (!grupos.has(g)) grupos.set(g, []);
+    grupos.get(g).push({ raw: o.raw, h: k.history, start: msOf(o.raw.start) });
   }
-  return new Set(all.filter(([g, raw]) => keep.get(g) !== raw).map(([, raw]) => raw));
+  const fora = new Set();
+  for (const l of grupos.values()) {
+    l.forEach((a, i) => {
+      const depois = (b, j) => b.h[0] > a.h[0] || (b.h[0] === a.h[0] && (b.start > a.start || (b.start === a.start && j < i)));
+      const mesma = (b) => b.h.includes(a.h[0]) || (b.h.length >= 8 && a.h[0] < b.h[b.h.length - 1]);
+      if (l.some((b, j) => j !== i && depois(b, j) && mesma(b))) fora.add(a.raw);
+    });
+  }
+  return fora;
 }
+
+/**
+ * 1.220.1: this event is the one a mark (`c`) created again on another date (a calendar that can't change events, as the
+ * Google one): the same name and the same person, with that day in its "Feito em" or on the date it went to.
+ */
+export function recriadaDe(c, cal, raw, k) {
+  const m = c && c.moved;
+  if (!m || !m.recreated || !m.summary || m.cal !== cal || m.summary !== raw.summary || !k || !k.after || raw.rrule) return false;
+  if (m.who !== undefined && m.who !== (k.who || "")) return false;
+  if (!c.skipped && !c.part && (k.history || []).includes(m.day)) return true;
+  // (a mark from before 1.220.1 doesn't say the date it went to: by its name)
+  return !m.next || String(raw.start).slice(0, 10) === m.next;
+}
+
+/**
+ * 1.220.1: the mark (`c`) under the key of a routine that comes back N days after done is of another time: done before
+ * today, and the event is on that same date (done early, or left there by the calendar). In the first 15 minutes it is
+ * still the same time (Quem fez? answered after midnight).
+ */
+export const outraVez = (c, now = Date.now()) => !!(c && c.moved && c.moved.day < ymdOf(new Date(now)) && now - Date.parse(c.at) > 15 * 60000);
 
 /** A day (YYYY-MM-DD) inside the vacation. */
 export const awayOn = (away, day) => !!(away && day >= away.from && day <= away.to);
@@ -505,13 +548,16 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
   const seenMaint = new Set();
   // routines that come back N days after being done: done today = a check that moved the event (by event)
   const movedToday = new Map();
+  const recriadas = [];
   const copies = afterCopies(occurrences);
-  for (const [ck, v] of Object.entries(checks)) {
-    if (!v || !v.moved || Date.parse(v.at) < t0) continue;
+  const deHoje = Object.entries(checks).filter(([, v]) => v && v.moved && Date.parse(v.at) >= t0);
+  for (const [ck, v] of deHoje.sort((a, b) => Date.parse(a[1].at) - Date.parse(b[1].at))) {
     movedToday.set(`${v.moved.cal}|${v.moved.uid}`, [ck, v]);
     // recreated on a calendar that can't change events (Google): the new event has another uid
-    if (v.moved.recreated && v.moved.summary) movedToday.set(`${v.moved.cal}|name:${v.moved.summary}`, [ck, v]);
+    if (v.moved.recreated) recriadas.unshift([ck, v]);
   }
+  // 1.220.1: the copies left behind, for the calendar to leave them out too (only when there are any)
+  if (copies.size) out.copias = occurrences.filter((o) => copies.has(o.raw)).map((o) => o.key || occurrenceKey(o.cal, o.raw));
   for (const o of occurrences) {
     const { cal, raw } = o;
     const k = o.k || parseKind(raw.description);
@@ -544,7 +590,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       const stuck = afterStuck(raw, k);
       const due = stuck ? ymdOf(addEvery(dateOf(stuck), k.after)) : allDay ? raw.start : ymdOf(new Date(start));
       const dueMs = stuck ? dateOf(due).getTime() : start;
-      let doneToday = movedToday.get(id) || movedToday.get(`${cal}|name:${raw.summary || ""}`);
+      let doneToday = movedToday.get(id) || recriadas.find(([, v]) => recriadaDe(v, cal, raw, k));
       if (!doneToday && stuck === todayYmd) doneToday = [key, { by: "", kind: "rotina", at: null }];
       // Pular feriados (1.190.0): on a national holiday it is not today's to do (done anyway, it shows as done)
       if (!doneToday && pulaFeriado(k, todayYmd)) continue;

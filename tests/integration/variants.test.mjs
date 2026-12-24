@@ -28,7 +28,7 @@ describe("a calendar that can't change events (Google-like)", () => {
     await c.call("calendar/event/create", { entity_id: CASA, event: { summary: "Trocar a toalha", start: day(0), end: day(1), description: "#rotina\nVolta: 2 dias depois de feita" } });
     const r = routine(await h.wait((x) => routine(x, "Trocar a toalha"), "the routine"), "Trocar a toalha");
     const out = await c.call("cronologia/check/set", { key: r.key, done: true, kind: "rotina" });
-    assert.equal(out, null);
+    assert.deepEqual(out, { moved: true, next: day(2) });
     const evs = await waitFor(async () => {
       const e = await toalhas();
       return e.length === 1 && e[0].start === day(2) && e;
@@ -39,6 +39,9 @@ describe("a calendar that can't change events (Google-like)", () => {
     const done = routine(ix, "Trocar a toalha");
     assert.equal(done.key, r.key);
     assert.equal(done.done.moved.recreated, true);
+    // 1.220.1: Feito on the new event, the same day: the answer says it was already done, and by whom
+    assert.deepEqual(await c.call("cronologia/check/set", { key: `${CASA}|${evs[0].uid}|${evs[0].start}`, done: true, kind: "rotina" }), { moved: false, ja: true, by: done.done.by });
+    assert.equal((await toalhas())[0].start, day(2));
   });
   it("Desfazer: back on the old date, one event only, without today in its history", async () => {
     const r = routine(h.latest, "Trocar a toalha");

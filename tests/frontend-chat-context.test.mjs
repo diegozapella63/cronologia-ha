@@ -252,6 +252,13 @@ describe("chat: sending and the cards", () => {
     assert.equal(api.calls.length, 2);
   });
 
+  it("1.220.1: a routine someone already did today: the card says so", async () => {
+    const p = new Panel({ api: fakeApi({ setCheck: () => ({ moved: false, ja: true, by: "Ana" }) }) });
+    p._setChat({ messages: [{ role: "ia", text: "", actions: [{ tipo: "feito", id: "k1", nome: "Regar", state: "todo" }] }] });
+    await p._chatDo(0, 0);
+    assert.deepEqual([p._chatState().messages[0].actions[0].state, p._chatState().messages[0].actions[0].note], ["done", "já estava feita hoje"]);
+  });
+
   it("without a calendar to create, the card says why", async () => {
     const p = new Panel({ cal: null, api: fakeApi({ createEvent: () => ({}) }) });
     p._setChat({ messages: [{ role: "ia", text: "", actions: [{ tipo: "evento", titulo: "X", data: "2026-11-20", state: "todo" }] }] });

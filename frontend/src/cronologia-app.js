@@ -1195,13 +1195,15 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     const away = this._away();
     if (away) list = [...list.filter((e) => !(e.kind && (e.kind.kind === "rotina" || e.kind.kind === "manutencao") && this._awayDay(e.start))), ...this._awayBack(away, start, end)];
     // 1.160.2: a routine done here whose event the calendar still shows where it was, unchanged: the copy below shows it done
-    list = list.filter((e) => !this._movedStale(e));
+    // 1.220.1: nor a copy the calendar left behind (the routine is already ahead, in another event), as on Agora
+    const copias = new Set(this._ix().copias || []);
+    list = list.filter((e) => !this._movedStale(e) && !(copias.has(e.key) && !this._afterDoneOn(e)));
     // a routine done that day whose event stayed there (the calendar did not move it): the event shows it, no copy
-    const stuck = new Set(list.filter((e) => this._afterDoneOn(e) === ymd(e.start)).map((e) => `${e.cal}|${e.summary}|${ymd(e.start)}`));
-    const moved = this._movedDoneEvents(start, end).filter((e) => !stuck.has(`${e.cal}|${e.summary}|${ymd(e.start)}`));
+    const stuck = list.filter((e) => this._afterDoneOn(e) === ymd(e.start));
+    const moved = this._movedDoneEvents(start, end).filter((e) => !stuck.some((s) => s.cal === e.cal && s.summary === e.summary && ymd(s.start) === ymd(e.start) && (!e.kind.who || e.kind.who === (s.kind.who || ""))));
     // 1.96.0: and on the day it is due again (Agora's "venceu ontem"), to do
     // 1.101.0: from the window this range already has (it holds BACK_DAYS before it), never a window of its own
-    const due = this._afterDueEvents(start, end, (a, b) => this._store.query(a, b));
+    const due = this._afterDueEvents(start, end, (a, b) => this._store.query(a, b).filter((e) => !copias.has(e.key))).filter((e) => !moved.some((m) => m.key === e.key && ymd(m.start) === ymd(e.start)));
     const bills = [...this._gerenciaEvents(start, end), ...this._todoEvents(start, end), ...moved, ...due];
     return bills.length ? [...list, ...bills].sort((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay) || a.summary.localeCompare(b.summary, "pt-BR")) : list;
   }

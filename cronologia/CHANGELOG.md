@@ -1,5 +1,16 @@
 # Mudanças
 
+## 1.220.1
+
+- **Feito** numa rotina que volta dias depois de feita: agora sempre marca. Às vezes o toque não marcava nada, e mesmo assim o app avisava «Feito», com os pontos.
+  - **Atrasada, no Calendário**: marcada no dia em que venceu, ela aparece feita nesse dia e em hoje.
+  - **Cópia antiga**: às vezes a rotina ia para a próxima data e uma cópia dela ficava no dia que passou, sempre a fazer. Essa cópia não aparece mais no Calendário nem na Conversa, e não conta como rotina que faltou nos **Gráficos** e no **Relatório**.
+  - **A mesma rotina para duas pessoas**, com o mesmo nome: cada uma tem o seu **Feito**. Antes, marcar a de uma podia marcar a da outra e, num calendário do Google, apagar uma delas.
+  - **Pulada, feita em parte ou feita na véspera**: o **Feito** de hoje vale.
+  - **Já feita hoje**: o aviso diz isso e por quem, sem repetir os pontos.
+- **Refazer**, depois do **Desfazer**: volta ao que era, com a mesma pessoa. Antes, um remédio ou uma rotina **pulada** voltava como feita e, num calendário do Google, o **Refazer** não marcava.
+- **Manutenções de mesmo nome em cômodos diferentes**, num calendário do Google: marcar uma não apaga mais a outra.
+
 ## 1.220.0
 
 - **Procurar pelo teclado**: no computador, a seta para baixo vai do **Procurar** ao primeiro da lista e passa por todos, de um cartão para o outro. As setas para o lado andam entre o nome e os botões da linha, e o **Enter** abre. O **Tab** pula a lista e vai para o que vem depois.

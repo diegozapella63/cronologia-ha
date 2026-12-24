@@ -3,7 +3,7 @@
 // app and the "Avisos" settings. Mixed into <cronologia-app>.
 import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, personCalendar, CADA_MAX, cadaDaRegra, rruleDe, vezSeguinte } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, outraVez, personCalendar, CADA_MAX, cadaDaRegra, rruleDe, vezSeguinte } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
 import { toEvent } from "./events.js";
@@ -263,18 +263,26 @@ export const ModelsMixin = (Base) =>
     _movedStale(e) {
       const k = e && e.kind;
       if (!k || k.kind !== "rotina" || !k.after || e.rrule || !e.raw || !e.raw.start || this._afterDoneOn(e)) return false;
+      // 1.220.1: with that day in its "Feito em", the calendar did show the move (done early, it is on the same date again);
+      // and the one of the same name of another person is not it
       return Object.values(this._ix().checks || {}).some((c) => {
         const m = c && c.moved;
-        return !!m && m.cal === e.cal && m.start === e.raw.start && (m.uid === e.uid || (!!m.recreated && m.summary === e.summary));
+        if (!m || m.cal !== e.cal || m.start !== e.raw.start || (k.history || []).includes(m.day)) return false;
+        return m.uid === e.uid || (!!m.recreated && m.summary === e.summary && (m.who === undefined || m.who === (k.who || "")));
       });
+    }
+
+    /** 1.220.1: the line of Agora of a routine that comes back N days after done: by its event, or by its name and person. */
+    _linhaDela(e, ok = () => true) {
+      const rs = (this._ix().routines || []).filter((x) => x.after && x.cal === e.cal && ok(x));
+      return (e.uid && rs.find((x) => x.uid === e.uid)) || rs.find((x) => x.summary === e.summary && (x.who || "") === ((e.kind && e.kind.who) || "")) || null;
     }
 
     /** That routine's Feito: today's (and its key, for Desfazer), or the day of its history; null for any other. */
     _afterDone(e) {
       const day = this._afterDoneOn(e);
       if (!day) return null;
-      const ix = this._ix().routines || [];
-      const r = ix.find((x) => x.cal === e.cal && x.uid === e.uid && x.done) || ix.find((x) => x.cal === e.cal && x.summary === e.summary && x.done);
+      const r = this._linhaDela(e, (x) => x.done);
       return r ? { chk: r.done, key: r.key } : { chk: { at: null, by: "", day }, key: null };
     }
 
@@ -287,21 +295,23 @@ export const ModelsMixin = (Base) =>
       const k = e && e.kind;
       if (!k || k.kind !== "rotina") return null;
       if (e.movedDone) return (e.movedDone.item && e.movedDone.item.part) || null;
-      const rs = this._ix().routines || [];
-      const r = rs.find((x) => x.key === e.key) || (k.after && !e.rrule ? rs.find((x) => x.after && x.cal === e.cal && x.summary === e.summary) : null);
+      const r = (this._ix().routines || []).find((x) => x.key === e.key) || (k.after && !e.rrule ? this._linhaDela(e) : null);
       return (r && r.part) || null;
     }
 
     _checkOf(e) {
       // 1.96.0: the day a routine stuck on the day it was done is due again: as Agora has it (to do, or done today)
       if (e.afterDue) {
-        const r = (this._ix().routines || []).find((x) => x.after && x.cal === e.cal && x.summary === e.summary);
+        const r = this._linhaDela(e);
         return (r && r.done) || null;
       }
       if (e.gerencia) return e.gerencia.pago ? { at: null, by: "" } : null;
       if (e.todo) return e.todo.done ? { at: null, by: "" } : null;
       const c = this._ix().checks[e.key];
-      if (c) return c;
+      const k = typeof e.kind === "string" ? e : e.kind; // (a line of the catalog says it on itself)
+      // 1.220.1: a routine that comes back N days after done, on the same date again (done early): the mark is of the other time
+      const outra = c && c.moved && k && k.after && !e.rrule && !this._afterDoneOn(e) && (outraVez(c, this._now) || (k.history || []).includes(c.moved.day));
+      if (c && !outra) return c;
       const a = this._afterDone(e);
       return a ? a.chk : null;
     }
@@ -348,6 +358,8 @@ export const ModelsMixin = (Base) =>
      * Routines that come back N days after being done: Feito moves the event to its next date,
      * so the day it was done would lose it. The calendar keeps each one there, done (from the
      * check, which has the day, the name and the time it had); a skipped one, on the day it was due.
+     * 1.220.1 (o dono, com o print do dia 15: "clico em feito no … e não mostra como feito"): one done late
+     * shows done on the day it was due too, whose list had it to do; before, it only left that day.
      */
     _movedDoneEvents(start, end) {
       const ix = this._ix();
@@ -356,24 +368,29 @@ export const ModelsMixin = (Base) =>
       for (const [key, c] of Object.entries(ix.checks || {})) {
         const m = c && c.moved;
         if (!m || !m.day) continue;
-        // Pular: on the day it was due (skipped from yesterday to today, today has it to do, once)
-        const day = c.skipped && m.start ? (/T/.test(m.start) ? ymd(new Date(m.start)) : String(m.start).slice(0, 10)) : m.day;
-        const d = fromYmd(day);
-        if (!(d < end && addDays(d, 1) > start)) continue;
+        // 1.220.1: done in part, and more of it on that same day: one line, the last one
+        if (c.part && Object.values(ix.checks).some((x) => (x.part || x.parts) && x.moved && x.moved.cal === m.cal && x.moved.summary === m.summary && x.moved.day === m.day && Date.parse(x.at) > Date.parse(c.at))) continue;
+        const due = m.due || (m.start ? (/T/.test(m.start) ? ymd(new Date(m.start)) : String(m.start).slice(0, 10)) : m.day);
+        // Pular: on the day it was due (skipped from yesterday to today, today has it to do, once); so does a copy left behind
+        const days = c.skipped || m.copy ? [due] : !c.part && due < m.day ? [due, m.day] : [m.day];
         const r = m.day === today ? (ix.routines || []).find((x) => x.key === key) : null;
         const summary = (r && r.summary) || m.summary;
         if (!summary) continue;
-        let s = d;
-        let e = addDays(d, 1);
-        let allDay = true;
-        if (/T/.test(m.start || "")) {
-          const os = new Date(m.start);
-          const oe = new Date(m.end || m.start);
-          s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), os.getHours(), os.getMinutes());
-          e = new Date(s.getTime() + Math.max(15 * 60000, oe - os || 0));
-          allDay = false;
+        for (const day of days) {
+          const d = fromYmd(day);
+          if (!(d < end && addDays(d, 1) > start)) continue;
+          let s = d;
+          let e = addDays(d, 1);
+          let allDay = true;
+          if (/T/.test(m.start || "")) {
+            const os = new Date(m.start);
+            const oe = new Date(m.end || m.start);
+            s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), os.getHours(), os.getMinutes());
+            e = new Date(s.getTime() + Math.max(15 * 60000, oe - os || 0));
+            allDay = false;
+          }
+          out.push({ key, cal: m.cal, uid: null, rid: null, rrule: null, summary, description: "", location: "", allDay, start: s, end: e, raw: {}, kind: { kind: "rotina", points: (r && r.points) || 0, who: (r && r.who) || m.who || "" }, movedDone: { item: r, by: c.by || "", day: c.skipped ? day : m.day } });
         }
-        out.push({ key, cal: m.cal, uid: null, rid: null, rrule: null, summary, description: "", location: "", allDay, start: s, end: e, raw: {}, kind: { kind: "rotina", points: (r && r.points) || 0, who: (r && r.who) || "" }, movedDone: { item: r, by: c.by || "", day } });
       }
       return out;
     }
@@ -384,17 +401,16 @@ export const ModelsMixin = (Base) =>
      * it on that day too, to do (the event keeps showing it done on the day it was done). byQuery(from, to): the events.
      */
     _afterDueEvents(start, end, byQuery) {
-      const out = [];
-      for (const e of byQuery(addDays(start, -62), end)) {
-        const k = e.kind;
-        const doneOn = this._afterDoneOn(e);
-        if (!doneOn || !k || !k.after) continue;
-        const due = startOfDay(addEvery(fromYmd(doneOn), k.after));
-        if (!(due < end && addDays(due, 1) > start) || ymd(due) === ymd(e.start)) continue;
-        const s = e.allDay ? due : new Date(due.getFullYear(), due.getMonth(), due.getDate(), e.start.getHours(), e.start.getMinutes());
-        out.push({ ...e, start: s, end: e.allDay ? addDays(due, 1) : new Date(s.getTime() + Math.max(0, e.end - e.start)), afterDue: true });
-      }
-      return out;
+      return byQuery(addDays(start, -62), end).map((e) => this._noDiaQueVence(e)).filter((e) => e && startOfDay(e.start) < end && addDays(startOfDay(e.start), 1) > start);
+    }
+
+    /** That event on the day it is due again; null for any other. */
+    _noDiaQueVence(e) {
+      const doneOn = this._afterDoneOn(e);
+      if (!doneOn) return null;
+      const due = startOfDay(addEvery(fromYmd(doneOn), e.kind.after));
+      const s = e.allDay ? due : new Date(due.getFullYear(), due.getMonth(), due.getDate(), e.start.getHours(), e.start.getMinutes());
+      return { ...e, start: s, end: e.allDay ? addDays(due, 1) : new Date(s.getTime() + Math.max(0, e.end - e.start)), afterDue: true };
     }
 
     /** Bills of the Agora panel: GerencIA ones and the #conta events, late first. */
@@ -458,7 +474,9 @@ export const ModelsMixin = (Base) =>
     }
 
     _openIndexItem(it) {
-      this._openEvent(this._eventOfItem(it));
+      const e = this._eventOfItem(it);
+      // 1.220.1: to do on Agora, though the calendar left it on the day it was done: on the day it is due, with the Feito
+      this._openEvent((it.done === null && this._noDiaQueVence(e)) || e);
     }
 
     // ------------------------------------------------------------ actions
@@ -510,10 +528,13 @@ export const ModelsMixin = (Base) =>
     }
 
     async _undoCheck(it, kind) {
+      const c = (this._ix().checks || {})[it.key] || {};
       try {
         await this.api.setCheck(it.key, false, kind);
         this._haptic("light");
-        this._showToast(`${clip(it.summary, 26)}: desmarcado`, { label: "Refazer", run: () => this.api.setCheck(it.key, true, kind).catch(() => {}) });
+        // 1.220.1: Refazer puts back what it was: Pular, the part, or done by the same person
+        const refaz = () => (c.skipped ? this.api.skipCheck(it.key) : c.part ? this.api.checkPart(it.key, c.part.frac, c.by) : c.by ? this.api.setCheck(it.key, true, kind, c.by, c.frac) : this.api.setCheck(it.key, true, kind));
+        this._showToast(`${clip(it.summary, 26)}: desmarcado`, { label: "Refazer", run: () => refaz().catch(() => {}) });
       } catch (err) {
         this._showToast(`Não consegui: ${err.message}`);
       }
@@ -1260,9 +1281,10 @@ export const ModelsMixin = (Base) =>
       // a routine that comes back N days after done, done or skipped today: the event is already on its
       // next date (another key); today's check is found by the event, and Desfazer uses its key
       let doneKey = null;
-      if (k.kind === "rotina" && k.after && !e.rrule && !this._ix().checks[e.key]) {
+      if (k.kind === "rotina" && k.after && !e.rrule && (!chk || chk !== this._ix().checks[e.key])) {
         // (one left on a day it was done, 1.86.0: the routine of the same name, done; or what its history says)
-        const a = this._afterDone(e);
+        // (1.220.1: not on the day it is due again, where Agora has it to do)
+        const a = e.afterDue ? null : this._afterDone(e);
         const r = a ? null : (this._ix().routines || []).find((x) => x.cal === e.cal && x.uid === e.uid && x.done);
         if (a) {
           chk = a.chk;

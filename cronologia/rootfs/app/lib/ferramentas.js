@@ -1416,7 +1416,10 @@ export class Ferramentas {
     const cal = a.calendario ? this.calendario(a.calendario) : null;
     const limite = Math.max(1, Math.min(MAX_LISTA, Math.round(Number(a.limite) || 200)));
     const busca = foldText(a.busca);
-    const { lista: evs, falhas } = await this.eventos(de, ate, cal);
+    const { lista, falhas } = await this.eventos(de, ate, cal);
+    // 1.220.1: como no Calendário, sem a cópia antiga de uma rotina que já está na próxima data
+    const copias = new Set((this.home.index || {}).copias || []);
+    const evs = lista.filter((x) => !copias.has(occurrenceKey(x.cal.id, x.e)));
     const achados = busca ? evs.filter((x) => [x.e.summary, x.e.location, x.e.description].some((t) => foldText(t).includes(busca))) : evs;
     const donos = this.donos(now);
     const out = { periodo: { de: ymd(de), ate: ymd(ate) }, encontrados: achados.length, mostrando: Math.min(limite, achados.length), eventos: achados.slice(0, limite).map((x) => this.evento(x, true, donos)) };
@@ -1891,8 +1894,8 @@ export class Ferramentas {
       await this.gerencia.act(feito ? "pagar" : "desfazer", { id: cid });
       return `${feito ? "Paga no GerencIA" : "Voltou para a pagar no GerencIA"}: ${c.descricao} · ${money(c.valor)} · vence ${dm(c.vencimento)}.`;
     }
-    const c = this.store.data.checks[id];
     const o = this.ocorrencia(id);
+    const c = o ? this.home.marcaDe(o) : this.store.data.checks[id];
     if (!o) {
       const p = partesId(id);
       if (!feito && p && this.home.undo.has(`${p.cal}|${p.uid}`)) {
@@ -1931,6 +1934,7 @@ export class Ferramentas {
       if (!feito) throw erro("Para desfazer, use feito false sem parte.");
       if (c && !c.skipped && !c.part) return `Já estava feita: ${nome}.`;
       const r = await this.home.part(o.key, a.parte / 100, by, quem);
+      if (r && r.ja) return `Já estava feita hoje: ${nome}.`;
       // what was left or less: the rest, done
       if (!r || r.moved !== undefined) return `Feita por ${(this.store.data.checks[o.key] || {}).by || quem || by}: ${nome} (era o que faltava)${r && r.next ? `; volta em ${dm(r.next)}` : ""}${this.pontosDe(o.key)}.`;
       return `Feita em parte (${a.parte}%) por ${quem || by}: ${nome}${r.points > 0 ? ` · +${r.points}` : ""}; o resto (${Math.round((1 - r.done) * 100)}%) fica para amanhã.`;
@@ -1938,6 +1942,7 @@ export class Ferramentas {
     if (feito && c && !c.skipped && !c.part) return `Já estava ${feitoTxt}: ${nome}.`;
     if (!feito && !c) return `${nome} já estava ${kind === "remedio" ? "por tomar" : kind === "conta" ? "a pagar" : "a fazer"}.`;
     const r = await this.home.check(o.key, feito, by, kind, quem);
+    if (r && r.ja) return `Já estava feita hoje: ${nome}.`;
     if (!feito) return `Desfeito: ${nome} voltou para ${kind === "remedio" ? "por tomar" : kind === "conta" ? "a pagar" : "a fazer"}.`;
     // a dose: whose it is; a chore: who did it
     const quemTxt = kind === "remedio" ? "" : kind === "conta" ? "" : ` por ${(this.store.data.checks[o.key] || {}).by || quem || by}`;
@@ -1951,7 +1956,7 @@ export class Ferramentas {
     const o = this.ocorrencia(id);
     if (!o) throw erro(`Não achei: ${id}. Os ids das rotinas e dos remédios de hoje estão em cronologia_resumo.`);
     if (!["remedio", "rotina", "manutencao"].includes(o.k.kind)) throw erro(`Só rotina, manutenção ou remédio se pula; este é ${KINDS[o.k.kind].label.toLowerCase()}.`);
-    const c = this.store.data.checks[o.key];
+    const c = this.home.marcaDe(o);
     if (c) throw erro(`Já está ${c.skipped ? (o.k.kind === "remedio" ? "pulado" : "pulada") : o.k.kind === "remedio" ? "tomado" : "feita"}: ${o.raw.summary}. Para desfazer, use cronologia_marcar_feito com feito false.`);
     const r = await this.home.skip(o.key, ctx.nome || ctx.cliente);
     return `Pulado: ${o.raw.summary}${r && r.next ? `; volta em ${dm(r.next)}` : ""}.`;
@@ -1965,7 +1970,7 @@ export class Ferramentas {
     const o = this.ocorrencia(id);
     if (!o) throw erro(`Não achei: ${id}. Os ids das rotinas de hoje e das atrasadas estão em cronologia_resumo.`);
     if (!["rotina", "manutencao"].includes(o.k.kind)) throw erro(`Só uma rotina ou uma manutenção muda de dia assim; este é ${KINDS[o.k.kind].label.toLowerCase()}.`);
-    if (this.store.data.checks[o.key]) throw erro(`Já está feita ou pulada: ${o.raw.summary}.`);
+    if (this.home.marcaDe(o)) throw erro(`Já está feita ou pulada: ${o.raw.summary}.`);
     let r;
     try {
       r = await this.home.toTomorrow(o.cal, o.raw.uid, a.para === "hoje", a.para === "hoje" && o.raw.rrule && o.raw.recurrence_id ? o.raw.recurrence_id : null);
