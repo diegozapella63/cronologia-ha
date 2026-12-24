@@ -123,10 +123,12 @@ const DO_HA = [
   [/(calendar|entity).*not found/i, "O calendário não foi encontrado no Home Assistant. Recarregue e tente de novo."],
   [/minimum event duration|end.*(before|after).*start|must be after/i, "O fim precisa ser depois do começo. Acerte e tente de novo."],
 ];
+/** Os códigos de erro do próprio Home Assistant (os do app são outros). */
+const CODIGOS_HA = new Set(["home_assistant_error", "service_validation_error", "invalid_format", "not_found", "unknown_error", "not_supported", "unauthorized", "template_error"]);
 function dizer(err) {
   if (["ha_fora", "disconnected"].includes(err.code) || (err.message === HA_FORA && !ha.ready)) return SEM_CONEXAO;
   const texto = err.message || String(err);
-  if (!err.doHA) return texto;
+  if (!CODIGOS_HA.has(err.code)) return texto;
   log.warn(`Home Assistant: ${texto}`);
   return (DO_HA.find(([re]) => re.test(texto)) || [0, "O Home Assistant recusou. Veja o motivo no Registro do app e tente de novo."])[1];
 }

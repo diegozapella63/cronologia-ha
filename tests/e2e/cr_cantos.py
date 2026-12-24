@@ -5,6 +5,9 @@ from stack_lib import Stack, URL, SP, check, summary
 from playwright.async_api import async_playwright
 
 st = Stack("crcantos", data={})
+st.create("calendar.casa", {"summary": "Churrasqueira impermeabilização anticongelamento", "dtstart": "2020-01-06", "dtend": "2020-01-07", "rrule": "FREQ=DAILY", "description": "#rotina"})
+# names cut with "…" (one line that does not fit) on the screen
+CORTADOS = """(e) => [...e.renderRoot.querySelectorAll('.page *')].filter((x) => x.children.length === 0 && /Churrasqueira/.test(x.textContent) && x.getClientRects().length && getComputedStyle(x).textOverflow === 'ellipsis' && x.scrollWidth > x.clientWidth + 1).map((x) => x.className || x.tagName)"""
 MEDE = """(e) => { const r = e.renderRoot, raio = (s) => [...new Set([...r.querySelectorAll(s)].filter((x) => x.getClientRects().length).map((x) => getComputedStyle(x).borderTopLeftRadius))];
   const t = r.querySelector('.switch .track'), k = t && getComputedStyle(t, '::after');
   return { cartao: raio('.page .panel'), botao: raio('.page .btn, .sheet .btn'), campo: raio('.sheet .pick, .sheet .field input[type=text]'),
@@ -34,6 +37,17 @@ async def main():
             check(m["campo"] == ["12px"], f"{w}px {cor} Adicionar: choices and fields {m['campo']}")
             await a.locator(".sheet .seg-grid").first.scroll_into_view_if_needed()
             await pg.screenshot(path=f"{SP}/shots/cantos-{w}-{cor}-adicionar.png")
+            await ctx.close()
+        for w in (320, 360):
+            ctx = await b.new_context(viewport={"width": w, "height": 900}, locale="pt-BR")
+            pg = await ctx.new_page(); await pg.goto(URL); await pg.wait_for_timeout(1500)
+            a = pg.locator("cronologia-app")
+            await a.evaluate("e => { const s = document.createElement('style'); s.textContent = '* { letter-spacing: 0.3px !important }'; e.renderRoot.appendChild(s); }")
+            for rota, tela in (("", "agora"), ("/rotinas", "rotinas")):
+                await a.evaluate("(e, r) => { e._go(r); }", rota); await pg.wait_for_timeout(900)
+                cortados = await a.evaluate(CORTADOS)
+                check(not cortados, f"{w}px {tela}: the long name whole ({cortados})")
+                await pg.screenshot(path=f"{SP}/shots/nomes-{w}-{tela}.png")
             await ctx.close()
         ctx = await b.new_context(viewport={"width": 390, "height": 900}, locale="pt-BR")
         pg = await ctx.new_page(); await pg.goto(URL); await pg.wait_for_timeout(1500)
