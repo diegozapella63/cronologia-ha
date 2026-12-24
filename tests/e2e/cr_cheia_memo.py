@@ -159,7 +159,7 @@ async def main():
             check(await a.locator("#gerencia-avisos").count() == 1 and (await a.locator("#tarefas").inner_text()).split("\n")[0].lower() == "tarefas", f"{tag}: saindo, voltam os avisos e as tarefas sem prazo")
             check(await a.locator("#placar-agora").count() == 0, f"{tag}: fora da tela cheia, sem o placar na Agora")
             await ctx.close()
-        # Configurações › Opções › Placar › Na tela cheia da Agora desligado (1.155.0): sem o placar
+        # Configurações › Opções › Placar › Na tela cheia do Agora desligado (1.155.0): sem o placar
         ctx = await b.new_context(viewport={"width": 1280, "height": 800}, timezone_id="America/Sao_Paulo", locale="pt-BR")
         ctx.set_default_timeout(8000)
         A = await ctx.new_page()
@@ -168,7 +168,7 @@ async def main():
         a = A.locator("cronologia-app")
         await A.evaluate("() => document.querySelector('cronologia-app')._go('/config/opcoes')"); await A.wait_for_timeout(700)
         sw = a.locator("input[aria-label='Placar na tela cheia da Agora']")
-        check(await sw.count() == 1 and await sw.is_checked(), "Configurações › Opções: Na tela cheia da Agora, ligado de início")
+        check(await sw.count() == 1 and await sw.is_checked(), "Configurações › Opções: Na tela cheia do Agora, ligado de início")
         await sw.uncheck(); await A.wait_for_timeout(600)
         await A.evaluate("() => document.querySelector('cronologia-app')._go('/')"); await A.wait_for_timeout(900)
         await a.locator(".full-top").click(); await A.wait_for_timeout(600)

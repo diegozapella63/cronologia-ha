@@ -1,5 +1,32 @@
 # Mudanças
 
+## 1.222.0
+
+- **Calendário do Google**: mudar um item no app mantém os anexos e o que já foi marcado como tomado, pago ou feito. Antes, os anexos eram apagados, e a marcação se perdia.
+  - **A janela aberta em outro aparelho** e o botão **Tomei** de um aviso antigo acham o item, mesmo depois da mudança.
+- **O Home Assistant caiu no meio de uma mudança**: quando ele volta, o app termina o que faltou, sem perder nem repetir o evento. A tela avisa: «Quando ele voltar, o app termina a mudança.»
+- **Adicionar sem resposta**: se o Home Assistant demorar, tocar de novo em **Adicionar** ou **Salvar** não cria outro evento igual.
+- **Restaurar** e **Importar**: a cópia de antes guarda também os anexos. Antes, os arquivos postos depois do backup se perdiam de vez.
+  - **Sem espaço no disco**: se não der para guardar a cópia de antes, o app avisa e não muda nada. Vale também para o **Começar do zero**.
+  - **O que você mudou nos últimos 30 dias num calendário do Google**: não volta mais em dobro, com o nome ou o dia de antes.
+  - **Mais de 2.000 eventos num calendário**: a tela diz quantos ficaram de fora. Fazer de novo traz o resto.
+  - **Manutenção para daqui a mais de um ano**: se o calendário não mostrar na hora do backup, o aviso diz.
+- **Trazer eventos**: o que o calendário recusar fica na janela, com o motivo, e o aviso diz «2 de 3 eventos adicionados». Antes, ele sumia sem ninguém ver.
+- **Rotinas com o mesmo nome**: a da suíte e a do lavabo, ou a da Ana e a do Beto, não se misturam mais no **Feito**, no **Desfazer** e no **Feito em parte**.
+- **Mudar um evento que se repete**: o **X** da pergunta volta para a janela, com o que você escreveu. Antes, o texto se perdia.
+- **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.
+- **Os dados não abriram**, a IA ou o **Falar** sem resposta: a tela diz o que aconteceu e oferece **Tentar de novo**, sem erro em inglês.
+- **Procurar**: acha as palavras em qualquer ordem. Nas **Configurações**, o cartão com o nome procurado vem primeiro.
+- **Restaurar**: a semana do placar que já tinha passado fecha sozinha, sem aviso no celular.
+- **Começar do zero**: os **Gráficos** também recomeçam.
+- **Planilha de eventos**: o evento de um dia mostra o fim no próprio dia.
+- **Rotinas** sem nada: um cartão só, com **Cadastre a primeira rotina**.
+- **Adicionar**, no computador: **Volta em** e **A cada** ficam na mesma linha do botão escolhido.
+- **Pontos**: o outro valor abre no botão **Outro**.
+- **Gráficos**, **Relatório** e PDF: **Tudo na agenda**, «8 de 9 feitas» e o mês por extenso. O PDF tem o ícone do app.
+- **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.
+- **Telas**: acertos de letra, de espaço e de nomes cortados.
+
 ## 1.221.0
 
 - **Backup**: o backup, o **Baixar JSON** e o **Baixar ZIP** guardam também os remédios, as rotinas, as contas e as manutenções. O **Restaurar** e o **Importar** criam de novo os que faltarem, com as marcações e os pontos. Antes, os eventos não voltavam.
