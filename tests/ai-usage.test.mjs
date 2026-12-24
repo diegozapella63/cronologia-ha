@@ -204,7 +204,7 @@ describe("ai: AI (with a fake Home Assistant)", () => {
     const st = await new AI({ ha, log: makeLog(), mediaDir: newDir() }).status();
     assert.equal(st.ready, false);
     assert.deepEqual(st.entities, []);
-    assert.equal(st.reason, "Não deu para consultar o Home Assistant: timeout");
+    assert.equal(st.reason, "O Home Assistant não respondeu. Espere um pouco e tente de novo.");
   });
   it("status: a media folder that can't be written turns the photos off", async () => {
     const base = newDir();

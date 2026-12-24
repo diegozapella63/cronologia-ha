@@ -4,7 +4,7 @@
 // Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, css, unsafeCSS } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { BUSCA_NADA } from "./busca.js";
+import { BUSCA_NADA, temTudo } from "./busca.js";
 import { colorById, colorVars } from "./util.js";
 import { outroNaHora, outroFecha } from "./outro.js";
 // the handwriting of the MemorIA (Caveat; the file is loaded by fonts.js, which the tests outside the browser can't import)
@@ -393,7 +393,7 @@ export const MemoriaMixin = (Base) =>
       const pickerOpen = podeEscolher && !!this._memoPicker;
       const normQ = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       const q = normQ(this._memoPickerQ);
-      const filtrados = pickerOpen ? blocos.filter((b) => !q || normQ(b.bloco).includes(q) || normQ(b.titulo).includes(q)) : [];
+      const filtrados = pickerOpen ? blocos.filter((b) => temTudo(`${b.bloco || ""} ${b.titulo || ""}`, q)) : [];
       const picker = pickerOpen
         ? html`<div class="memo-picker" role="listbox" aria-label="Escolher bloco">
             ${blocos.length >= 6

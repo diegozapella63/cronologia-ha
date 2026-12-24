@@ -123,7 +123,8 @@ describe("Falar", () => {
       throw new Error("sem resposta");
     };
     await app._loadVoice(true);
-    assert.deepEqual(app._voice, { ready: false, reason: "sem resposta" });
-    assert.match(text(app.render()), /Sem fala para texto.*Como configurar/s);
+    assert.deepEqual(app._voice, { ready: false, fora: true, reason: "sem resposta" });
+    assert.match(text(app.render()), /Sem fala para texto/);
+    assert.doesNotMatch(text(app.render()), /Como configurar/, "sem resposta, os passos não ajudariam");
   });
 });

@@ -3167,24 +3167,17 @@ export const extraStyles = css`
   .btn.danger.sm {
     color: var(--rv-late);
   }
-  /* Exportar (like the InventarIA and the ResolvIA): one line per file, with a border between them */
+  /* Exportar: one line per file (as in the GerencIA: no line between the options of a card) */
   .opts {
     list-style: none;
-    margin: 0;
+    margin: 0 0 4px;
     padding: 0;
-    border-top: 1px solid var(--rv-line);
   }
   .opts > li {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--rv-line);
-  }
-  /* PADROES.md: a linha fina entre as entradas, sem a do fim; embaixo da última, o respiro do .sec-actions */
-  .opts > li:last-child {
-    padding-bottom: 16px;
-    border-bottom: 0;
+    gap: 10px 14px;
+    padding: 10px 0;
   }
   .opts .ot {
     flex: 1;

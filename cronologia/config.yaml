@@ -13,6 +13,7 @@ startup: application
 boot: auto
 ingress: true
 ingress_port: 8099
+ingress_stream: true
 panel_icon: mdi:calendar-month-outline
 panel_title: CronologIA
 panel_admin: false

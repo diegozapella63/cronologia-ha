@@ -427,7 +427,8 @@ export class AI {
     try {
       states = await this.ha.send({ type: "get_states" }, 15000);
     } catch (err) {
-      return { ...base, reason: `Não deu para consultar o Home Assistant: ${err.message}` };
+      this.log.warn(`IA: ${err.message}`);
+      return { ...base, reason: "O Home Assistant não respondeu. Espere um pouco e tente de novo." };
     }
     const ents = await this.entities(states);
     const ags = await this.agents(states);

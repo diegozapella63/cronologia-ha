@@ -4,6 +4,7 @@
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { plural, clip, hm, ymd, parseWhen, rruleLabel, freqOf, weekDaysOf, withWeekDays } from "./util.js";
+import { naoVeio, deNovo } from "./busca.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
@@ -51,7 +52,7 @@ export const DataMixin = (Base) =>
       try {
         this._backups = await this.api.backups();
       } catch (err) {
-        this._backups = { available: false, error: err.message, backups: [] };
+        this._backups = { erro: naoVeio(err, "CronologIA"), backups: [] };
       }
       this.requestUpdate();
     }
@@ -207,7 +208,9 @@ export const DataMixin = (Base) =>
       const b = this._backups;
       return html`
         ${this._sheetHead("Backups")}
-        ${!b
+        ${b && b.erro
+          ? deNovo(b.erro, () => { this._backups = null; this.requestUpdate(); this._loadBackups(); })
+          : !b
           ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
           : b.available === false
             ? html`<div class="imp-error">${icon("circle-alert")}<span>O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o CronologIA em Configurações › Aplicativos do Home Assistant.</span></div>`
@@ -252,7 +255,7 @@ export const DataMixin = (Base) =>
         const list = await this.api.versions();
         if (this._sheet === "versions") this._setForm({ list });
       } catch (err) {
-        if (this._sheet === "versions") this._setForm({ error: err.message });
+        if (this._sheet === "versions") this._setForm({ error: naoVeio(err, "CronologIA") });
       }
     }
 
@@ -270,7 +273,7 @@ export const DataMixin = (Base) =>
       return html`
         ${this._sheetHead("Versões anteriores")}
         ${f.error
-          ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>`
+          ? deNovo(f.error, () => this._openVersions())
           : f.list == null
             ? html`<div class="imp-loading"><span class="spin">${icon("loader-circle")}</span><span>Carregando…</span></div>`
             : !f.list.length

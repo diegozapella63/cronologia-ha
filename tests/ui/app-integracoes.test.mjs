@@ -57,8 +57,13 @@ describe("Integrações", () => {
     app.api.aiUsage = async () => {
       throw new Error("sem resposta");
     };
+    const antes = app._usage;
     await app._loadUsage();
-    assert.equal(app._usage, null);
+    assert.equal(app._usage, antes, "o que já tinha chegado continua");
+    app._usage = null;
+    await app._loadUsage();
+    assert.match(text(app._renderUsage()), /O CronologIA não respondeu\. Tentar de novo/);
+    app._usageErro = "";
     app.api = { ...app.api, aiUsage: undefined };
     app._usage = "antes";
     await app._loadUsage();

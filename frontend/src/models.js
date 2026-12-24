@@ -12,7 +12,7 @@ import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { datePickField } from "./datepick.js";
 import { offFold } from "./offfold.js";
-import { altoFechado } from "./busca.js";
+import { altoFechado, temTudo } from "./busca.js";
 import { colorPicker } from "./look.js";
 import { outroBotao, outroLinha, outroNaHora, outroFecha, quanto, faixa, vale } from "./outro.js";
 import { PALETTE, colorVars, nearestColor, colorById, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, freqOf, abriuNaVez, diaDaSerie, noMesCurto, naoDeu, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
@@ -844,7 +844,7 @@ export const ModelsMixin = (Base) =>
       const allRooms = this._roomNamesAll();
       const q = (this._catQ || "").trim();
       const needle = foldText(q);
-      const found = needle ? all.filter((c) => foldText(`${c.summary} ${c.who} ${c.dose} ${c.location} ${namesOf(c.rooms, c.room).join(" ")} ${namesOf(c.equips, c.equip).join(" ")}`).includes(needle)) : all;
+      const found = needle ? all.filter((c) => temTudo(`${c.summary} ${c.who} ${c.dose} ${c.location} ${namesOf(c.rooms, c.room).join(" ")} ${namesOf(c.equips, c.equip).join(" ")}`, needle)) : all;
       const low = (t) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : "");
       const daily = (c) => /FREQ=DAILY/.test(c.rrule || "") && !/INTERVAL=([2-9]|\d\d)/.test(c.rrule || "");
       const freq = (c) => (c.kind === "manutencao" ? `a cada ${everyLabel(c.every)}` : c.after ? `volta ${everyLabel(c.after)} depois de feita` : c.rrule ? low(rruleLabel(c.rrule)) : "uma vez");

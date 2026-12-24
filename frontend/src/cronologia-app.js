@@ -12,7 +12,7 @@ import { datePickField } from "./datepick.js";
 import { calendarStyles } from "./calendar.js";
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
-import { BuscaMixin, buscaStyles, naoVeio } from "./busca.js";
+import { BuscaMixin, buscaStyles, naoVeio, temTudo } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
 import { ensureFonts } from "./fonts.js";
@@ -604,6 +604,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       // 1.200.0 (o dono, com o print do Relatório do CorrerIA: "Tirar opção de retrair, relatório não deve ter essa
       // opção"): os cartões do Relatório ficam sempre abertos, sem a seta
       if (card.closest(".relatorio-tela")) continue;
+      // 1.222.0: os cartões do Sobre não dobram (PADROES.md)
+      if (card.closest(".about")) continue;
       const head = card.firstElementChild;
       if (!head || !head.matches(HEAD) || head.matches(".chores-head.sub")) continue;
       head.classList.add("fold-head");
@@ -2179,7 +2181,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     try {
       this._voice = await this.api.voiceStatus(fresh);
     } catch (err) {
-      this._voice = { ready: false, reason: err.message };
+      this._voice = { ready: false, fora: true, reason: semResposta(err) ? SEM_CONEXAO : err.message };
     }
     this.requestUpdate();
   }
@@ -2224,7 +2226,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
           </label>`
         : nothing}
       <div class="ai-actions"><button class="btn outline" ?disabled=${checking} @click=${again}>${icon("rotate-ccw")}Verificar de novo</button></div>
-      ${v && !v.ready
+      ${v && !v.ready && !v.fora
         ? html`<div class="steps-box">
             <b>Como configurar</b>
             <ol class="steps">
@@ -2812,7 +2814,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     if (this._janela) return html`<div class="root" style=${style}><div class="app"></div>${this._renderSheet()} ${this._renderToast()} ${this._renderCamera()} ${this._renderFileInputs()}</div>`;
     let page;
     if (view.name === "calendar") page = this._renderCalendar();
-    else if (view.name === "graficos") {
+    // 1.222.0: sem os dados guardados, os números não são verdade: os Gráficos e o Relatório dizem o porquê (e não pedem nada)
+    else if ((view.name === "graficos" || view.name === "relatorio") && this._dadosNaoAbriu()) {
+      page = html`<section class="page">${this._renderHead(view.name === "graficos" ? "Gráficos" : "Relatório", null, this._dadosCard(), !this._desk)}</section>`;
+    } else if (view.name === "graficos") {
       if (!this._grafData && !this._grafBusy && !this._grafErr) this._loadGrafRel("graf");
       page = renderCronologiaGraficos(this, icon);
     } else if (view.name === "relatorio") {
@@ -4212,7 +4217,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       end = addDays(this._cursor, 30);
     }
     let events = this._events(start, end);
-    if (needle) events = events.filter((e) => fold(`${e.summary} ${e.location} ${e.description}`).includes(needle));
+    if (needle) events = events.filter((e) => temTudo(`${e.summary} ${e.location} ${e.description}`, needle));
     const groups = new Map();
     const add = (d, e) => {
       const k = ymd(d);
@@ -4665,8 +4670,9 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     if (!this.api || !this.api.voosEstado) return;
     try {
       this._voos = await this.api.voosEstado();
-    } catch {
-      this._voos = null;
+      this._voosErro = "";
+    } catch (err) {
+      this._voosErro = naoVeio(err, "CronologIA"); // o que já tinha chegado continua na tela
     }
     this.requestUpdate();
   }
@@ -4841,6 +4847,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   }
 
   _renderAirLabsPanel() {
+    if (this._voosErro && !this._voos) return this._naoChegou("airlabs", this._secHead("plane", "Voos (AirLabs)"), this._voosErro, () => this._loadVoos());
     const st = this._voos || { tem_chave: false, cota: null, voos: [] };
     const c = st.cota;
     const u = c ? Math.max(0, Number(c.usadas) || 0) : 0;
@@ -4915,18 +4922,25 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   }
 
   /** Mais › Configurações › Integrações › Uso da IA: the calls counted by the server (uso_ia.json). */
+  /** 1.222.0: o cartão que não recebeu o que mostra diz por quê, com o Tentar de novo (nunca mudo, nem «nada»). */
+  _naoChegou(id, head, texto, deNovoJa) {
+    return html`<div class="panel nao-veio" id=${id}>${head}<p>${texto}</p><button type="button" class="btn outline" @click=${() => { this.requestUpdate(); deNovoJa(); }}>${icon("rotate-ccw")}Tentar de novo</button></div>`;
+  }
+
   async _loadUsage() {
     if (!this.api.aiUsage) return;
     try {
       this._usage = await this.api.aiUsage();
+      this._usageErro = "";
     } catch (err) {
-      this._usage = null;
+      this._usageErro = naoVeio(err, "CronologIA");
     }
     this.requestUpdate();
   }
 
   _renderUsage() {
     const ai = this._ai || {};
+    if (this._usageErro && !this._usage) return this._naoChegou("uso-ia", this._secHead("chart-column", "Uso da IA"), this._usageErro, () => this._loadUsage());
     return usagePanel({
       u: this._usage,
       day: this._usageDay,

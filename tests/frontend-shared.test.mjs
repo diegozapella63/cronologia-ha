@@ -75,7 +75,7 @@ describe("usage panel", () => {
   it("the last calls: kind, AI (friendly name or from the id), result, seconds, tokens, images, when", () => {
     const t = text(usagePanel({ u: U(), head: "", names: { "ai_task.google_ai_task": "Google AI Task" } }));
     assert.match(t, /Fotos Google AI Task 3,3 s · ≈ 1,5 mil tokens · 2 imagens · hoje 14:05/);
-    assert.match(t, /Mensagens meu ollama recusado pelo limite 0,4 s · ≈ 0 tokens · 30\/10 09:07/);
+    assert.match(t, /Mensagens Meu Ollama recusado pelo limite 0,4 s · ≈ 0 tokens · 30\/10 09:07/);
     assert.match(t, /Sugestões padrão do Home Assistant resposta fora do formato 1 s · ≈ 800 tokens · 1 imagem ·/);
     assert.match(text(usagePanel({ u: U({ ultimas: [] }), head: "" })), /Nenhum pedido\./);
   });
@@ -407,13 +407,16 @@ describe("data panel: Mais › Dados", () => {
     assert.match(text(p._renderBackups()), /Nenhum backup\. Toque em Criar backup\./);
     const bad = P({ backups: new Error("sem share") });
     await bad._openBackups();
-    assert.match(text(bad._renderBackups()), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
+    assert.match(text(bad._renderBackups()), /O CronologIA não respondeu\. Tentar de novo/);
+    const semPasta = P({ backups: { available: false, backups: [] } });
+    await semPasta._openBackups();
+    assert.match(text(semPasta._renderBackups()), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
   });
   it("backups: none in the preview, an error, create (and a failure)", async () => {
     const none = new Base(fakeApi({}));
     await none._loadBackups();
     assert.equal(none._backups, undefined);
-    const bad = P({ backups: new Error("sem share") });
+    const bad = P({ backups: { available: false, backups: [] } });
     await bad._loadBackups();
     assert.match(text(bad._renderDataPanel()), /O app não consegue gravar na pasta do Home Assistant onde ficam os backups\./);
     const p = P();
@@ -669,7 +672,7 @@ describe("data panel: Mais › Dados", () => {
     assert.match(text(none._renderVersions()), /Nenhuma versão anterior\./);
     const bad = P({ versions: new Error("sem dados") });
     await bad._openVersions();
-    assert.match(text(bad._renderVersions()), /sem dados/);
+    assert.match(text(bad._renderVersions()), /O CronologIA não respondeu\. Tentar de novo/);
   });
 });
 

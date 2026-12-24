@@ -10,7 +10,7 @@ import { pathOf } from "./routes.js";
 import { pessoaPorNome } from "../../cronologia/rootfs/app/lib/cores.js";
 import { corPessoa } from "./donos.js";
 import { timeField } from "./whenpick.js";
-import { dobra } from "./busca.js";
+import { dobra, temTudo } from "./busca.js";
 import { quandoBusca } from "./painel.js";
 import { outroNaHora, outroFecha } from "./outro.js";
 
@@ -28,7 +28,7 @@ export function buscaRecompensas(raiz, q) {
     const linhas = [...p.querySelectorAll(REC_LINHAS)];
     let tem = false;
     for (const l of linhas) {
-      const v = !q || dobra(l.textContent).includes(q);
+      const v = !q || temTudo(l.textContent, q);
       l.toggleAttribute("data-busca-fora", !v);
       tem = tem || v;
     }
@@ -41,7 +41,7 @@ export function buscaRecompensas(raiz, q) {
       }
       d.toggleAttribute("data-busca-fora", !!q && !vivo);
     }
-    const fica = !q || tem || (!linhas.length && dobra(p.textContent).includes(q));
+    const fica = !q || tem || (!linhas.length && temTudo(p.textContent, q));
     p.toggleAttribute("data-busca-fora", !fica);
     algum = algum || fica;
   }

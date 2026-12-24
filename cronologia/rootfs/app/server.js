@@ -8,6 +8,7 @@
 // - Models (remédio, conta, rotina, manutenção): doses taken, chores done,
 //   phone alerts for doses, sensors, and the bills of the GerencIA app.
 import { recusa } from "./lib/administra.js";
+import { NAO_ABRIU } from "./lib/dados-aviso.js";
 import { NextSensor } from "./lib/proximo.js";
 import http from "node:http";
 import fs from "node:fs";
@@ -191,7 +192,11 @@ function correriaSync() {
   const now = JSON.stringify([telaPath, novosAgora(), recursosAgora()]);
   if (now === correriaLast) return;
   correriaLast = now;
-  correria.publish();
+  publicarCorreria();
+}
+/** 1.222.0: com os dados que não abriram, as opções são as de casa nova: o correria.json (e a chave) fica como está. */
+function publicarCorreria() {
+  if (!store.arquivo.naoAbriu) correria.publish();
 }
 home.correria = () => correria.state();
 // Modo férias nos calendários que avisam no celular (Google…): the routines out of the days away, back on the day back
@@ -1133,6 +1138,7 @@ const counts = () => ({ calendars: Object.keys(store.data.calendars).length, poi
 function replaced(data, what) {
   log.info(`Dados do app trocados (${what})`);
   pushPrefs();
+  publicarCorreria(); // a opção CorrerIA pode ter vindo no arquivo
   home.resetPeriod();
   home.changed();
 }
@@ -1556,6 +1562,8 @@ function indicadoresAgora({ graficos = false, compromissos = null, semResposta =
 
 async function handleRelatorio(url, res, pdfMode) {
   try {
+    // sem os dados guardados, os números não são verdade
+    if (store.arquivo.naoAbriu) return sendJson(res, 502, { error: NAO_ABRIU });
     await ha.whenReady();
     const periodo = url.searchParams.get("periodo") || "30d";
     const inicio = url.searchParams.get("inicio") || "";
@@ -1810,7 +1818,7 @@ function publishPresence() {
 publishPresence();
 setInterval(publishPresence, 30 * 1000);
 // CorrerIA: the file of this start (the address may change after a restart); removed while off
-correria.publish();
+publicarCorreria();
 correriaLast = JSON.stringify([telaPath, novosAgora(), recursosAgora()]);
 setInterval(() => correria.ensure(), 60 * 1000);
 // Modo férias: a routine made during the days away, a restart, the end of the vacation (every 30 min; first once

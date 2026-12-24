@@ -76,9 +76,9 @@ describe("Voice.options", () => {
   });
   it("nothing at all: no auto", async () => {
     const o = await make({ states: [], pipes: { pipelines: [] } }).options();
-    assert.deepEqual(o, { list: [], auto: null });
+    assert.deepEqual(o, { list: [], auto: null, fora: false });
     const o2 = await make({ failStates: true, failPipes: true }).options();
-    assert.deepEqual(o2, { list: [], auto: null });
+    assert.deepEqual(o2, { list: [], auto: null, fora: true });
   });
   it("is kept a minute; forget() drops it", async () => {
     mock.timers.enable({ apis: ["Date"], now: 1_000_000 });

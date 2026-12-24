@@ -5,6 +5,7 @@
 // to the end of the day, then Amanhã cedo); on the other, Tarefas do dia (what has no time, by when it must be done:
 // Atrasadas, each part of the day, Qualquer hora, Contas a pagar) and the placar as it was; the sheet of the MemorIA,
 // when there is one now, on the right. Out of the Tela cheia, the Agora stays as it is. Mixed into <cronologia-app>.
+import { temTudo } from "./busca.js";
 import { html, nothing, unsafeSVG, css, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { PERIODS, periodInfo, periodOfHour, periodPassed, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
@@ -79,7 +80,7 @@ export function buscaTarefas(ix, q, max = BUSCA_MAX) {
   const out = [];
   const meds = new Map();
   for (const c of (ix && ix.catalog) || []) {
-    if (!foldText(c.summary).includes(f)) continue;
+    if (!temTudo(c.summary, f)) continue;
     const it = { kind: c.kind, ref: c, when: c.next || "", time: c.time || "", late: !!c.late };
     if (c.kind === "remedio") {
       const id = `${c.cal}|${foldText(c.summary)}|${foldText(c.who)}|${foldText(c.dose)}`;
@@ -91,7 +92,7 @@ export function buscaTarefas(ix, q, max = BUSCA_MAX) {
     out.push(it);
   }
   for (const t of (ix && ix.todos && ix.todos.items) || []) {
-    if (t.done || !foldText(t.summary).includes(f)) continue;
+    if (t.done || !temTudo(t.summary, f)) continue;
     out.push({ kind: "tarefa", ref: t, when: t.undated || !t.due ? "" : String(t.due).slice(0, 10), time: t.allDay || !t.due ? "" : hm(new Date(t.due)), late: !!t.overdue });
   }
   out.sort((a, b) => (a.when || "9999").localeCompare(b.when || "9999") || a.time.localeCompare(b.time) || a.ref.summary.localeCompare(b.ref.summary, "pt-BR"));
@@ -145,7 +146,7 @@ export function buscaPainel(ix, q, now = new Date(), porGrupo = BUSCA_POR_GRUPO)
   for (const e of (ix && ix.events) || []) {
     // only the appointments (the models, the tasks and the bills come from the catalog), from now on
     if (e.kind || e.todo || e.gerencia || e.movedDone || e.afterDue || e.awayBack || !(e.end > now)) continue;
-    if (!foldText(`${e.summary || ""} ${e.location || ""}`).includes(f)) continue;
+    if (!temTudo(`${e.summary || ""} ${e.location || ""}`, f)) continue;
     const id = `${e.cal}|${e.uid || e.summary}`;
     const old = prox.get(id);
     if (old && old.ref.start <= e.start) continue;
@@ -156,18 +157,18 @@ export function buscaPainel(ix, q, now = new Date(), porGrupo = BUSCA_POR_GRUPO)
     out.push(it);
   }
   for (const c of (ix && ix.gerencia && ix.gerencia.contas) || []) {
-    if (c.pago || !foldText(c.descricao).includes(f)) continue;
+    if (c.pago || !temTudo(c.descricao, f)) continue;
     out.push({ kind: "conta", ref: { summary: c.descricao, key: `gerencia|${c.id}`, value: c.valor }, gerencia: c, when: c.vencimento || "", time: "", late: !!c.atrasada });
   }
   // the sheets of the MemorIA (now and the next times, today or tomorrow): the line of the text where it is
   for (const t of (ix && ix.memo) || []) {
-    if (!t || !foldText(`${t.titulo || ""} ${t.bloco || ""} ${t.texto || ""}`).includes(f)) continue;
+    if (!t || !temTudo(`${t.titulo || ""} ${t.bloco || ""} ${t.texto || ""}`, f)) continue;
     const nome = String(t.titulo || t.bloco || "Folha");
-    const linha = String(t.texto || "").split("\n").map(semMarcas).find((l) => l && foldText(l).includes(f) && foldText(l) !== foldText(nome)) || "";
+    const linha = String(t.texto || "").split("\n").map(semMarcas).find((l) => l && temTudo(l, f) && foldText(l) !== foldText(nome)) || "";
     out.push({ kind: "anotacao", ref: { summary: nome, key: `memo|${t.bloco_id}|${t.inicio}|${t.amanha ? 1 : 0}`, bloco: t.bloco || "", linha, cor: t.cor, trecho: t }, when: ymd(t.amanha ? addDays(today, 1) : today), time: String(t.inicio || ""), agora: !!t.agora });
   }
   for (const d of (ix && ix.demeritos) || []) {
-    if (!d || !d.id || !foldText(d.title).includes(f)) continue;
+    if (!d || !d.id || !temTudo(d.title, f)) continue;
     out.push({ kind: "demerito", ref: { summary: String(d.title), key: `demerito|${d.id}`, points: Number(d.points) || 0, d }, when: "", time: "" });
   }
   const ordem = (a, b) => Number(!!b.agora) - Number(!!a.agora) || (a.when || "9999").localeCompare(b.when || "9999") || a.time.localeCompare(b.time) || String(a.ref.summary).localeCompare(String(b.ref.summary), "pt-BR");

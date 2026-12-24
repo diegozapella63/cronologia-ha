@@ -58,8 +58,8 @@ describe("the card IA", () => {
     let r = t(app._renderAiPanel());
     assert.match(r, /Só lê mensagens Usando Ollama\./);
     // 1.196.1: a escolhida que saiu fica na caixa só pelo nome (cabe no celular); o porquê vai no alto do cartão
-    assert.match(r, /ai_task\.sumiu/);
-    assert.match(r, /ai_task\.foi/);
+    assert.match(r, /Sumiu/);
+    assert.match(r, /Foi/);
     assert.doesNotMatch(r, /não encontrada/);
     assert.match(r, /Como configurar/);
     await app._saveAppPrefs({ ai_entity: null, ai_photos: null });
@@ -156,7 +156,7 @@ describe("the card Falar", () => {
     const app = await abrir();
     app.api.voiceStatus = async () => Promise.reject(new Error("sem resposta"));
     await app._loadVoice(true);
-    assert.deepEqual(app._voice, { ready: false, reason: "sem resposta" });
+    assert.deepEqual(app._voice, { ready: false, fora: true, reason: "sem resposta" });
     app.api.voiceStatus = undefined;
     app._voice = { ready: true };
     await app._loadVoice(true);
