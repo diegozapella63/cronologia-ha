@@ -1293,13 +1293,13 @@ export class Ferramentas {
     return { cal, raw };
   }
 
-  /** The id of an event just created (Home Assistant doesn't say it): read that day again. */
-  async idCriado(cal, ev) {
+  /** The id of an event just created (Home Assistant doesn't say it): read that day again. uid: the one it has, when known. */
+  async idCriado(cal, ev, uid = "") {
     try {
       const s = msOf(ev.start);
       const d0 = startOfDay(new Date(s));
       const evs = await this.fetchEvents(cal.id, isoWithOffset(d0), isoWithOffset(addDays(d0, 2)));
-      const e = evs.find((x) => x.summary === ev.summary && msOf(x.start) === s);
+      const e = evs.find((x) => (uid ? x.uid === uid : x.summary === ev.summary) && msOf(x.start) === s);
       return e ? occurrenceKey(cal.id, e) : null;
     } catch (err) {
       return null;
@@ -1830,15 +1830,14 @@ export class Ferramentas {
       // 1.114.0: read again (a calendar may give "este e os próximos" another uid): the Desfazer of the Selecionar uses it
       novoId = (await this.idCriado(cal, ev)) || (repeats ? occurrenceKey(cal.id, raw) : occurrenceKey(cal.id, { uid: raw.uid, start: ev.start }));
     } else {
-      // a calendar that can't change events (the Google one in Home Assistant): deleted and created again, like
-      // the screen does; a repeating one is the whole series, starting on the day that was edited
+      // a calendar that can't change events (the Google one in Home Assistant): a new one and the old one out, like
+      // the screen does (lib/trocar.js); a repeating one is the whole series, starting on the day that was edited
       if (raw.rrule || regra !== null) {
         ev.rrule = regra !== null ? regra : certa(raw.rrule);
         nota = " (a série recomeça neste dia)";
       }
-      await this.home.recreate(cal.id, raw, ev);
-      this.home.refreshCalendar(cal.id);
-      novoId = await this.idCriado(cal, ev);
+      const novo = await this.updateEvent(cal.id, raw.uid, ev, { antes: raw });
+      novoId = await this.idCriado(cal, ev, novo && novo.uid);
     }
     this.log.info(`CorrerIA: ${ctx.cliente}${ctx.nome ? ` (${ctx.nome})` : ""} mudou ${raw.summary} em ${cal.id}`);
     return `Alterado${nota}: ${this.linhaEvento(cal, ev)}. Antes: ${antes}.${novoId ? ` id: ${novoId}` : ""}`;

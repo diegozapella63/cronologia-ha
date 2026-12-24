@@ -1917,14 +1917,6 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     }
     // an event that already has a place or notes shows those fields even with Local e observações off
     f.details = !!(String(f.location || "").trim() || String(f.notes || "").trim());
-    // editing on a calendar that can't change events: how it was, to put back if saving fails
-    if (f.mode === "edit") {
-      try {
-        f.before = this._eventFromForm(f);
-      } catch (e) {
-        f.before = null;
-      }
-    }
     if (f.mode === "edit") this._oQueHavia(ev);
     this._openSheet("form", f);
     if (f.mode === "add" && !f.title) {
@@ -2032,19 +2024,12 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     this._setForm({ saving: true });
     try {
       if (f.mode === "add") {
-        await this.api.createEvent(f.cal, ev);
+        await this.api.createEvent(f.cal, ev, this._numeroDoSalvar(f));
         if (outro) this._abrirOutro(() => this._openForm({ date: fromYmd(f.date), cal: f.cal }), f.cal);
         else this._done(`Evento criado ${this._emCal(cal)}`, f.cal, ev.start);
-      } else if (f.cal !== f.origCal) {
-        // Home Assistant has no "move": create in the new calendar, then remove the old one.
-        await this.api.createEvent(f.cal, ev);
-        // a revisão: criado no novo e o antigo não saiu: fecha (o Salvar de novo criaria outro) e diz
-        const apagou = await this.api.deleteEvent(f.origCal, f.uid).then(() => true, () => false);
-        this._store.refresh(f.origCal);
-        this._done(apagou ? `Evento movido ${this._emCal(cal, 24, "para")}` : `Evento copiado ${this._emCal(cal, 24, "para")} · não consegui apagar o de antes`, f.cal, ev.start);
       } else {
-        await this._saveInPlace(f, ev);
-        this._done(f.rid && !cal.canUpdate ? "Evento salvo · a série recomeça neste dia" : "Evento salvo", f.cal, ev.start);
+        await this._mudarEvento(f, ev);
+        this._done(f.cal !== f.origCal ? `Evento movido ${this._emCal(cal, 24, "para")}` : f.rid && !cal.canUpdate ? "Evento salvo · a série recomeça neste dia" : "Evento salvo", f.cal, ev.start);
       }
     } catch (err) {
       if (this._sheet === "form") this._setForm({ saving: false });
@@ -2053,25 +2038,20 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   }
 
   /**
-   * Saves an edited event where it is. A calendar that can't change events (the Google one in
-   * Home Assistant) gets it deleted and created again: deleted first, so a failure never leaves
-   * two, and put back as it was if the new one can't be created. A repeating one is the whole
-   * series, starting on the day that was edited.
+   * 1.222.0: salva um que já existe, numa ordem só. Quem muda no lugar, troca (o Google, onde a série recomeça neste dia) ou leva
+   * para outro calendário é o servidor: nada fica pela metade se a tela fecha ou a conexão cai.
    */
-  async _saveInPlace(f, ev) {
-    const cal = this._cal(f.cal);
-    if (!cal || cal.canUpdate) return this.api.updateEvent(f.cal, f.uid, ev);
-    if (!(cal.canCreate && cal.canDelete)) throw new Error("Esse calendário não deixa mudar eventos");
-    if (!f.saiu) await this.api.deleteEvent(f.cal, f.uid);
-    try {
-      await this.api.createEvent(f.cal, ev);
-    } catch (err) {
-      const voltou = !!f.before && (await this.api.createEvent(f.cal, f.before).then(() => true, () => false));
-      // 1.221.0: o de antes voltou, com outro uid (o Salvar de novo acha: mudou.js); nem ele voltou (a conexão caiu no meio):
-      // está só nesta janela, e o Salvar de novo só cria
-      if (this._sheet === "form") this._setForm(voltou ? { saiu: false, porCima: false, reposto: true, raw: { ...f.before, uid: f.uid, recurrence_id: f.rid } } : { saiu: true });
-      throw err;
-    }
+  async _mudarEvento(f, ev, mais = {}) {
+    this._setForm({ pedi: ev });
+    await this.api.updateEvent(f.origCal, f.uid, ev, { ...(f.cal !== f.origCal ? { para: f.cal } : {}), antes: f.raw, ...mais });
+    if (f.cal !== f.origCal) this._store.refresh(f.origCal);
+  }
+
+  /** O número desta janela: se a resposta se perde, o Salvar de novo é o mesmo pedido, e o servidor não cria outro. */
+  _numeroDoSalvar(f) {
+    const pedido = f.pedido || `${Date.now()}-${Math.random()}`;
+    this._setForm({ pedido });
+    return { pedido, deNovo: !!f.pedido };
   }
 
   /** Editar: calendars that change events, and those that create and delete them (Google). */

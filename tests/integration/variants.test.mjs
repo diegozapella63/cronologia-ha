@@ -37,7 +37,7 @@ describe("a calendar that can't change events (Google-like)", () => {
     assert.deepEqual(parseKind(evs[0].description).history, [day(0)]);
     const ix = await h.wait((x) => routine(x, "Trocar a toalha", (y) => y.done), "shown as done (found by its name)");
     const done = routine(ix, "Trocar a toalha");
-    assert.equal(done.key, r.key);
+    assert.equal(done.key, `${CASA}|${evs[0].uid}|${day(0)}`, "1.222.0: with the uid of the event that is there");
     assert.equal(done.done.moved.recreated, true);
     // 1.220.1: Feito on the new event, the same day: the answer says it was already done, and by whom
     assert.deepEqual(await c.call("cronologia/check/set", { key: `${CASA}|${evs[0].uid}|${evs[0].start}`, done: true, kind: "rotina" }), { moved: false, ja: true, by: done.done.by });

@@ -201,7 +201,9 @@ describe("data: appData and the backup ZIP", () => {
     mock.timers.enable({ apis: ["Date"], now: at(2026, 11, 2, 14).getTime() });
     const casa = store();
     casa.data.longe = { "calendar.casa": { dias: ["2029-12-24"], varrido: "2026-12-24" } };
+    Object.assign(casa.data, { trocas: [{ cal: "calendar.casa" }], caminho: [{ de: "calendar.casa|a", para: "calendar.casa|b" }] });
     const d = appData(casa, "1.37.1");
+    assert.deepEqual(["trocas" in d, "caminho" in d], [false, false], "1.222.0: a change under way is of the calendars here too");
     assert.equal("longe" in d, false, "1.221.0: the days of the maintenance far ahead are of the calendars here");
     assert.equal(d.app_name, "CronologIA");
     assert.equal(d.app_version, "1.37.1");

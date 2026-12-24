@@ -199,6 +199,7 @@ describe("1.221.0: outra pessoa mudou com a janela aberta", () => {
     let solta;
     fecha.app.api.listEvents = () => new Promise((r) => (solta = r));
     const meio = fecha.app._saveForm();
+    for (let i = 0; i < 100 && !solta; i++) await espera(0);
     fecha.app._sairDescartar();
     solta({ events: [] });
     await meio;
@@ -207,7 +208,7 @@ describe("1.221.0: outra pessoa mudou com a janela aberta", () => {
   });
 });
 
-describe("1.221.0: o mesmo compromisso com outro uid (o Google não edita: cada mudança apaga e cria)", () => {
+describe("1.221.0: o mesmo compromisso com outro uid (o Google não edita: cada mudança cria um e apaga o de antes)", () => {
   const HORTA = { summary: "Regar a horta", start: dia(0), end: dia(1), description: "#rotina\nQuem faz: Ana\nVolta: 9 dias depois de feita" };
   const PILATES = { summary: "Pilates", start: `${dia(2)}T09:00:00`, end: `${dia(2)}T10:00:00`, rrule: "FREQ=WEEKLY" };
   const curta = (n) => dateShort(addDays(startOfDay(new Date()), n));
@@ -249,12 +250,12 @@ describe("1.221.0: o mesmo compromisso com outro uid (o Google não edita: cada 
   });
 
   for (const [que, ev, muda, nome] of [["um evento", CONSULTA, { title: "Consulta da Ana às 15h" }, /Consulta/], ["uma rotina", { ...HORTA, start: dia(3), end: dia(4) }, { title: "Regar a horta de cima" }, /horta/]])
-    it(`${que} que o calendário recusou: o de antes voltou, com outro uid; o Salvar de novo salva, sem perguntar, e fica um só`, async () => {
+    it(`${que} que o calendário recusou: o de antes nem saiu; o Salvar de novo salva, sem perguntar, e fica um só`, async () => {
       const { app, avisos, nomes } = await abrir(ev, { google: true });
       app._setForm(muda);
-      const { createEvent } = app.api;
+      const { updateEvent } = app.api;
       let n = 0;
-      app.api.createEvent = async (...a) => { if (++n === 1) throw new Error("O Google recusou"); return createEvent(...a); };
+      app.api.updateEvent = async (...a) => { if (++n === 1) throw new Error("O Google recusou"); return updateEvent(...a); };
       await app._saveForm();
       assert.deepEqual([app._sheet, app._form.title, await nomes(nome)], ["form", muda.title, [[ev.summary, dia(3)]]]);
       assert.match(avisos.at(-1), /Não consegui salvar/);
@@ -263,24 +264,32 @@ describe("1.221.0: o mesmo compromisso com outro uid (o Google não edita: cada 
       assert.match(avisos.at(-1), /^(Evento salvo|Rotina salva)$/);
     });
 
-  it("o de antes que voltou e demora a aparecer: espera por ele; se não aparece, nada se cria nem se diz que saiu", async () => {
-    const { app, nomes, avisos } = await abrir(CONSULTA, { google: true });
-    app._setForm({ title: "Consulta às 15h" });
-    const { createEvent, listEvents } = app.api;
-    let n = 0;
-    app.api.createEvent = async (...a) => { if (++n === 1) throw new Error("O Google recusou"); return createEvent(...a); };
+  it("1.222.0: a mudança desta janela que ficou sem resposta: o Salvar de novo é por cima dela, sem perguntar", async () => {
+    for (const cal of [CASA, "calendar.pessoal"]) {
+      const { app, avisos, model } = await abrir(CONSULTA, { google: true });
+      const { updateEvent } = app.api;
+      app._setForm({ title: "Consulta às 15h", cal });
+      app.api.updateEvent = async (...a) => { await updateEvent(...a); throw Object.assign(new Error("O Home Assistant não respondeu. Quando ele voltar, o app termina a mudança."), { code: "termina" }); };
+      await app._saveForm();
+      assert.deepEqual([app._sheet, avisos.at(-1)], ["form", "O Home Assistant não respondeu. Quando ele voltar, o app termina a mudança."]);
+      app.api.updateEvent = updateEvent;
+      app._setForm({ title: "Consulta às 15h30" });
+      await app._saveForm();
+      assert.deepEqual([app._sheet, avisos.at(-1)], [null, "Evento salvo"]);
+      const la = [CASA, "calendar.pessoal"].flatMap((c) => model.calendars[c].events.filter((e) => /^Consulta (às|da Ana)/.test(e.summary)).map((e) => [c, e.summary]));
+      assert.deepEqual(la, [[cal, "Consulta às 15h30"]]);
+    }
+  });
+  it("1.222.0: outro aparelho mudou o evento pelo app: a janela sabe qual é, também em outro calendário, e Salvar o meu não cria outro", async () => {
+    const { app, raw, model, tela, escolhe } = await abrir(CONSULTA, { google: true });
+    app._setForm({ title: "Consulta da Ana às 15h" });
+    // o nome é outro, o dia é outro e o calendário é outro: pelo que o evento é, ninguém o acharia
+    await MockApi.prototype.updateEvent.call(app.api, CASA, raw.uid, { summary: "Dermatologista", start: dia(6), end: dia(7) }, { para: "calendar.pessoal" });
     await app._saveForm();
-    let vezes = 0;
-    app.api.listEvents = async (...a) => (++vezes < 4 ? { events: [] } : listEvents.apply(app.api, a));
-    await app._saveForm();
-    app.api.listEvents = listEvents;
-    assert.deepEqual([app._sheet, avisos.at(-1), await nomes(/Consulta/)], [null, "Evento salvo", [["Consulta às 15h", dia(3)]]]);
-    const outro = await abrir(CONSULTA, { google: true });
-    outro.app._setForm({ title: "Consulta às 15h", reposto: true });
-    outro.refaz();
-    await outro.app._saveForm();
-    assert.deepEqual([outro.app._sheet, await outro.nomes(/Consulta/)], ["form", []]);
-    assert.match(outro.avisos.at(-1), /Não consegui salvar/);
+    assert.ok(tela().includes(`Outra pessoa mudou o calendário, o nome, a data e as observações com a sua janela aberta. Agora é “Dermatologista”, ${curta(6)}.`), tela());
+    await escolhe(/Salvar o meu/);
+    const la = [CASA, "calendar.pessoal"].flatMap((c) => model.calendars[c].events.filter((e) => /Consulta da Ana|Dermatologista/.test(e.summary)).map((e) => [c, e.summary, ymd(new Date(e.start))]));
+    assert.deepEqual(la, [["calendar.pessoal", "Consulta da Ana às 15h", dia(3)]]);
   });
 
   it("num calendário que edita, o outro mudou Este e os próximos: Salvar o meu pergunta na série nova, e não nasce uma segunda", async () => {

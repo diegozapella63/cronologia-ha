@@ -167,8 +167,12 @@ export class Arquivos {
     return a;
   }
 
-  /** Os arquivos de uma série vão para outra (o item mudou de calendário: um evento novo lá). Devolve quantos. */
-  mover(de, para) {
+  /**
+   * Os arquivos de uma série vão para outra (o item trocou de uid, ou de calendário). fica (1.222.0): só um dia dela virou outro
+   * evento, e ele leva uma cópia. Vão todos, mesmo que passem do limite, e o que já foi numa vez que parou no meio não atrapalha.
+   * Devolve quantos.
+   */
+  mover(de, para, fica = false) {
     if (!CHAVE_RE.test(String(para || "")) || de === para) return 0;
     const c = this.ler();
     const hd = hashDe(de);
@@ -176,17 +180,20 @@ export class Arquivos {
     const it = c.itens[hd];
     if (!it) return 0;
     const alvo = c.itens[hp] || { chave: para, tipo: it.tipo, arquivos: [] };
-    const cabe = it.arquivos.slice(0, Math.max(0, MAX_POR_ITEM - alvo.arquivos.length));
+    const vao = it.arquivos.filter((a) => !alvo.arquivos.some((x) => x.id === a.id));
     fs.mkdirSync(path.join(this.dir, hp), { recursive: true });
-    for (const a of cabe) fs.renameSync(path.join(this.dir, hd, a.arquivo), path.join(this.dir, hp, a.arquivo));
-    alvo.arquivos.push(...cabe);
+    for (const a of vao) {
+      const [daqui, la] = [hd, hp].map((h) => path.join(this.dir, h, a.arquivo));
+      if (fs.existsSync(daqui)) (fica ? fs.copyFileSync : fs.renameSync)(daqui, la);
+    }
+    alvo.arquivos.push(...vao);
     for (const k of ["titulo", "ultimo_dia"]) if (it[k] && !alvo[k]) alvo[k] = it[k];
     delete alvo.sumiu_em;
     c.itens[hp] = alvo;
-    delete c.itens[hd];
-    fs.rmSync(path.join(this.dir, hd), { recursive: true, force: true });
+    if (!fica) delete c.itens[hd];
     this.gravar(c);
-    return cabe.length;
+    if (!fica) fs.rmSync(path.join(this.dir, hd), { recursive: true, force: true });
+    return vao.length;
   }
 
   /** A série apagada (toda): os arquivos dela vão junto. Devolve quantos. */

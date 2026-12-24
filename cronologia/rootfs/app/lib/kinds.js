@@ -458,6 +458,10 @@ function assinatura(raw, k = parseKind(raw.description)) {
 }
 export const mesmaCoisa = (a, b) => assinatura(a) === assinatura(b);
 
+/** Onde é: os cômodos e os equipamentos; ondeDe: numa linha só, para guardar na marcação. */
+export const lugares = (k) => [...namesOf(k.rooms, k.room), ...namesOf(k.equips, k.equip)].map(foldText).sort();
+export const ondeDe = (k) => lugares(k).join(",");
+
 /**
  * The same routine that comes back N days after done, twice in a calendar (a copy left behind when it moved). Only the
  * later one counts; returns the ones to leave out. 1.220.1: a copy is known by its days done: the last one is also in the
@@ -491,6 +495,9 @@ export function afterCopies(occurrences) {
 export function recriadaDe(c, cal, raw, k) {
   const m = c && c.moved;
   if (!m || !m.recreated || !m.summary || m.cal !== cal || m.summary !== raw.summary || !k || raw.rrule) return false;
+  // 1.222.0: o uid do novo é sabido (lib/trocar.js): o nome não decide mais; e o de outro cômodo, ou equipamento, é outro
+  if (m.certo) return m.uid === raw.uid;
+  if (m.onde !== undefined && m.onde !== ondeDe(k)) return false;
   if (c.kind === "manutencao" ? k.kind !== "manutencao" : !k.after) return false;
   if (m.who !== undefined && m.who !== (k.who || "")) return false;
   if (!c.skipped && !c.part && (k.history || []).includes(m.day)) return true;

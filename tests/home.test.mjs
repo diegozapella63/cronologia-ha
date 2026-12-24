@@ -51,6 +51,7 @@ const PLAYERS = {
 
 /** A Home with the given calendars' events, app settings and HA persons. */
 function setup({ app = { score: SCORE }, events = {}, features = 7, persons = [], targets = [], todos = null } = {}) {
+  fs.rmSync(`${dir}/cronologia.json`, { force: true }); // (1.222.0: a move writes the file at once; each setup starts empty)
   const store = new Store(dir, makeLog());
   store.setApp(app);
   const ha = fakeHA();
@@ -317,15 +318,15 @@ describe("Home: routines that come back N days after done", () => {
     assert.equal(store.data.score.log.at(-1).type, "trocou");
     assert.equal(sentOf(ha, "calendar/event/update").length, 1, "the event is not moved again");
   });
-  it("a calendar that can't change events (Google): the old one deleted, a new one created", async () => {
+  it("a calendar that can't change events (Google): a new one created, and only then the old one deleted (1.222.0)", async () => {
     const raw = cama();
     const { home, store, ha } = setup({ events: { [CAL]: [raw] }, features: 3 });
     await home.check(keyOf(raw), true, "x", "rotina", "Davi");
     assert.deepEqual(
       ha.sent.map((m) => m.type),
-      ["calendar/event/delete", "calendar/event/create"],
+      ["calendar/event/create", "calendar/event/delete"],
     );
-    assert.equal(ha.sent[1].event.dtstart, "2026-11-04");
+    assert.equal(ha.sent[0].event.dtstart, "2026-11-04");
     assert.equal(store.data.checks[keyOf(raw)].moved.recreated, true);
   });
   it("recreated: Desfazer finds the new event by its name and recreates the old date", async () => {
@@ -333,22 +334,22 @@ describe("Home: routines that come back N days after done", () => {
     const { home, store, ha } = setup({ events: { [CAL]: [raw] }, features: 3 });
     const key = keyOf(raw);
     await home.check(key, true, "x", "rotina", "Davi");
-    const created = ha.sent[1].event;
+    const created = ha.sent[0].event;
     home.tracked.get(CAL).events = [{ uid: "novo-uid", summary: raw.summary, start: created.dtstart, end: created.dtend, description: created.description }];
     ha.sent.length = 0;
     await home.check(key, false, "x", "rotina");
     assert.deepEqual(
       ha.sent.map((m) => [m.type, m.uid || m.event.dtstart]),
       [
-        ["calendar/event/delete", "novo-uid"],
         ["calendar/event/create", "2026-11-02"],
+        ["calendar/event/delete", "novo-uid"],
       ],
     );
     assert.equal(key in store.data.checks, false);
   });
-  it("recreate: a copy already on the new date is reused; a failed create brings the old one back", async () => {
+  it("recreate: a copy already on the new date is reused; when the create is refused, the old one never leaves (1.222.0)", async () => {
     const raw = cama();
-    const twin = { uid: "twin", summary: raw.summary, start: "2026-11-04", end: "2026-11-05", description: AFTER };
+    const twin = { uid: "twin", summary: raw.summary, start: "2026-11-04", end: "2026-11-05", description: AFTER.replace("Feito em: ", "Feito em: 02/11/2026, ") };
     const a = setup({ events: { [CAL]: [raw, twin] }, features: 3 });
     await a.home.check(keyOf(raw), true, "x", "rotina", "Davi");
     assert.deepEqual(
@@ -361,22 +362,18 @@ describe("Home: routines that come back N days after done", () => {
     await assert.rejects(b.home.check(keyOf(raw), true, "x", "rotina", "Davi"));
     assert.deepEqual(
       b.ha.sent.map((m) => [m.type, m.event ? m.event.dtstart : m.uid]),
-      [
-        ["calendar/event/delete", "cama"],
-        ["calendar/event/create", "2026-11-04"],
-        ["calendar/event/create", "2026-11-02"],
-      ],
+      [["calendar/event/create", "2026-11-04"]],
     );
     assert.equal(keyOf(raw) in b.store.data.checks, false, "not marked done");
   });
-  it("1.221.0: a repeating one whose create fails comes back with its repetition (it became a single event)", async () => {
+  it("a repeating one whose create is refused stays as it was, with its repetition (1.222.0)", async () => {
     const raw = { uid: "lixo", summary: "Tirar o lixo", start: "2026-11-03", end: "2026-11-04", rrule: "FREQ=WEEKLY", recurrence_id: "20261103", description: "#rotina\nQuem faz: Beto", location: "Garagem" };
     const { home, ha } = setup({ events: { [CAL]: [raw] }, features: 3 });
     let creates = 0;
     ha.fail = (m) => m.type === "calendar/event/create" && ++creates === 1;
-    await assert.rejects(home.recreate(CAL, raw, { ...raw, summary: "Tirar o lixo e o reciclável" }));
-    assert.deepEqual(ha.sent.map((m) => [m.type, m.uid || m.event.summary]), [["calendar/event/delete", "lixo"], ["calendar/event/create", "Tirar o lixo e o reciclável"], ["calendar/event/create", "Tirar o lixo"]]);
-    assert.deepEqual(ha.sent[2].event, { summary: "Tirar o lixo", description: "#rotina\nQuem faz: Beto", location: "Garagem", rrule: "FREQ=WEEKLY", dtstart: "2026-11-03", dtend: "2026-11-04" });
+    await assert.rejects(home.moveRaw(CAL, raw, { ...raw, summary: "Tirar o lixo e o reciclável" }));
+    assert.deepEqual(ha.sent.map((m) => [m.type, m.uid || m.event.summary]), [["calendar/event/create", "Tirar o lixo e o reciclável"]]);
+    assert.deepEqual(ha.sent[0].event, { summary: "Tirar o lixo e o reciclável", description: "#rotina\nQuem faz: Beto", location: "Garagem", rrule: "FREQ=WEEKLY", dtstart: "2026-11-03", dtend: "2026-11-04" });
   });
   it("a read-only calendar refuses", async () => {
     const raw = cama();
@@ -485,30 +482,31 @@ describe("Home: Feito of a routine that comes back, with a copy left behind or a
     const { home, store, ha } = setup({ events: { [CAL]: [dele, dela] }, features: 3 });
     const key = keyOf(dele);
     await home.check(key, true, "x", "rotina", "Davi");
-    assert.deepEqual(ha.sent.map((m) => m.type), ["calendar/event/delete", "calendar/event/create"], "hers, already on that date, is not taken for his (his was deleted and never created again)");
-    assert.deepEqual(store.data.checks[key].moved, { cal: CAL, uid: "dele", start: "2026-11-02", end: "2026-11-03", day: "2026-11-02", summary: "Arrumar a cama", recreated: true, next: "2026-11-04", who: "Davi" });
+    assert.deepEqual(ha.sent.map((m) => m.type), ["calendar/event/create", "calendar/event/delete"], "hers, already on that date, is not taken for his (his was deleted and never created again)");
+    assert.deepEqual(store.data.checks[key].moved, { cal: CAL, uid: "dele", start: "2026-11-02", end: "2026-11-03", day: "2026-11-02", summary: "Arrumar a cama", recreated: true, next: "2026-11-04", who: "Davi", onde: "" });
     // hers is still to do; his is done
-    const novo = { ...dele, uid: "dele-2", start: "2026-11-04", end: "2026-11-05", description: ha.sent[1].event.description };
+    const novo = { ...dele, uid: "dele-2", start: "2026-11-04", end: "2026-11-05", description: ha.sent[0].event.description };
     home.tracked.get(CAL).events = [dela, novo];
     assert.equal(home.feitaHoje({ cal: CAL, raw: dela, k: parseKind(dela.description) }), undefined);
     assert.equal((await home.check(keyOf(novo), true, "x", "rotina", "Aurora")).ja, true);
     ha.sent.length = 0;
     await home.check(key, false, "x", "rotina");
-    assert.deepEqual(ha.sent.map((m) => m.uid || m.event.dtstart), ["dele-2", "2026-11-02"], "Desfazer: his");
+    assert.deepEqual(ha.sent.map((m) => m.uid || m.event.dtstart), ["2026-11-02", "dele-2"], "Desfazer: his");
   });
   it("Refazer after a Desfazer that created the event again (Google): the key of before still finds it, for 10 minutes", async () => {
     const raw = cama();
     const { home, store, ha } = setup({ events: { [CAL]: [raw] }, features: 3 });
     const key = keyOf(raw);
+    const criado = () => sentOf(ha, "calendar/event/create").at(-1).event.description;
     const volta1 = async () => {
       await home.check(key, true, "x", "rotina", "Davi");
-      home.tracked.get(CAL).events = [{ ...raw, uid: "uid-2", start: "2026-11-04", end: "2026-11-05", description: ha.sent.at(-1).event.description }];
+      home.tracked.get(CAL).events = [{ ...raw, uid: "uid-2", start: "2026-11-04", end: "2026-11-05", description: criado() }];
       await home.check(key, false, "x", "rotina");
-      home.tracked.get(CAL).events = [{ ...raw, uid: "uid-3", description: ha.sent.at(-1).event.description }];
+      home.tracked.get(CAL).events = [{ ...raw, uid: "uid-3", description: criado() }];
     };
     await volta1();
     assert.deepEqual(await home.check(key, true, "x", "rotina", "Davi"), { moved: true, next: "2026-11-04" });
-    assert.deepEqual([ha.sent.at(-2).uid, store.data.checks[key].moved.uid, store.pointsByKey(key).points], ["uid-3", "uid-3", 10]);
+    assert.deepEqual([ha.sent.at(-1).uid, store.data.checks[key].moved.uid, store.pointsByKey(key).points], ["uid-3", "uid-3", 10]);
     await home.check(key, false, "x", "rotina");
     mock.timers.tick(11 * 60000);
     assert.equal(home.findOccurrence(key), null);
@@ -517,11 +515,15 @@ describe("Home: Feito of a routine that comes back, with a copy left behind or a
     const outra = filtro({ uid: "outra", start: "2027-05-02", end: "2027-05-03", location: "Lavanderia", description: MAINT.replace("Cozinha", "Lavanderia") });
     const a = setup({ events: { [CAL]: [filtro(), outra] }, features: 3 });
     await a.home.maintDone(CAL, "filtro", "x", "Davi");
-    assert.deepEqual(a.ha.sent.map((m) => [m.type, m.uid || m.event.dtstart]), [["calendar/event/delete", "filtro"], ["calendar/event/create", "2027-05-02"]]);
-    // the same room: that one is the copy of an earlier try, reused
-    const b = setup({ events: { [CAL]: [filtro(), { ...outra, location: "Cozinha", description: MAINT }] }, features: 3 });
+    assert.deepEqual(a.ha.sent.map((m) => [m.type, m.uid || m.event.dtstart]), [["calendar/event/create", "2027-05-02"], ["calendar/event/delete", "filtro"]]);
+    // the same room, with today already in its history: that one is the copy of an earlier try, reused
+    const b = setup({ events: { [CAL]: [filtro(), { ...outra, location: "Cozinha", description: MAINT.replace("Feito em: ", "Feito em: 02/11/2026, ") }] }, features: 3 });
     await b.home.maintDone(CAL, "filtro", "x", "Davi");
     assert.deepEqual(b.ha.sent.map((m) => m.type), ["calendar/event/delete"]);
+    // 1.222.0: without it, it is another one (two of the same name, done on the same day): neither leaves
+    const c = setup({ events: { [CAL]: [filtro(), { ...outra, location: "Cozinha", description: MAINT }] }, features: 3 });
+    await c.home.maintDone(CAL, "filtro", "x", "Davi");
+    assert.deepEqual(c.ha.sent.map((m) => m.type), ["calendar/event/create", "calendar/event/delete"]);
   });
 });
 
@@ -719,8 +721,8 @@ describe("Home: a routine the calendar left on the day it was done (1.86.0)", ()
     const s = setup({ events: { [CAL]: [stuck()] }, features: 3 });
     s.store.data.checks = { ...doneHere };
     await heal(s);
-    assert.deepEqual(s.ha.sent.map((m) => [m.type, m.uid || m.event.dtstart]), [["calendar/event/delete", "lixo2"], ["calendar/event/create", "2026-11-03"]]);
-    assert.deepEqual(parseKind(s.ha.sent[1].event.description).history, ["2026-11-02", "2026-10-25"], "its history as it was");
+    assert.deepEqual(s.ha.sent.map((m) => [m.type, m.uid || m.event.dtstart]), [["calendar/event/create", "2026-11-03"], ["calendar/event/delete", "lixo2"]]);
+    assert.deepEqual(parseKind(s.ha.sent[0].event.description).history, ["2026-11-02", "2026-10-25"], "its history as it was");
     await heal(s);
     assert.equal(s.ha.sent.length, 2, "not again");
   });
@@ -758,10 +760,10 @@ describe("Home: a routine the calendar left on the day it was done (1.86.0)", ()
   it("runs after the index is built (and a failure is only logged)", async () => {
     const s = setup({ events: { [CAL]: [stuck()] }, features: 3 });
     s.store.data.checks = { ...doneHere };
-    s.ha.fail = (m) => m.type === "calendar/event/delete";
+    s.ha.fail = (m) => m.type === "calendar/event/create";
     s.home.rebuild();
     await flushPromises();
-    assert.equal(s.ha.sent[0].type, "calendar/event/delete");
+    assert.deepEqual(s.ha.sent.map((m) => m.type), ["calendar/event/create"]);
     assert.equal(s.home.healing, false);
   });
 });
@@ -817,8 +819,8 @@ describe("Home: Pular", () => {
     assert.deepEqual(
       g.ha.sent.map((m) => [m.type, m.uid || m.event.dtstart]),
       [
-        ["calendar/event/delete", "cama"],
         ["calendar/event/create", "2026-11-02"],
+        ["calendar/event/delete", "cama"],
       ],
     );
     assert.equal(g.store.data.checks[keyOf(raw)].moved.recreated, true);
@@ -907,7 +909,7 @@ describe("Home: maintenance", () => {
     assert.equal(parseKind(sentOf(late.ha, "calendar/event/update")[0].event.description).history[0], "2026-05-07", "history as it was");
     const g = setup({ events: { [CAL]: [cama()] }, features: 3 });
     assert.equal((await g.home.toTomorrow(CAL, "cama")).undo, false);
-    assert.deepEqual(g.ha.sent.map((m) => m.type), ["calendar/event/delete", "calendar/event/create"]);
+    assert.deepEqual(g.ha.sent.map((m) => m.type), ["calendar/event/create", "calendar/event/delete"]);
   });
   it("Hoje (1.122.0): a late one comes to today, not done; one of today or after does not", async () => {
     const late = setup({ events: { [CAL]: [filtro({ start: "2026-10-20", end: "2026-10-21" })] } });
@@ -938,10 +940,10 @@ describe("Home: maintenance", () => {
     assert.deepEqual(await r.home.toTomorrow(CAL, "vaso", true, "20261103"), { moved: true, next: "2026-11-02", undo: false });
     const [upd] = sentOf(r.ha, "calendar/event/update");
     assert.deepEqual([upd.uid, upd.recurrence_id, upd.event.dtstart, upd.event.rrule], ["vaso", "20261103", "2026-11-02", undefined]);
-    // a Google-like calendar: this time deleted, a single one created today
+    // a Google-like calendar: a single one created today, this time deleted
     const g = setup({ events: { [CAL]: [occ] }, features: 3 });
     await g.home.toTomorrow(CAL, "vaso", true, "20261103");
-    assert.deepEqual(g.ha.sent.map((m) => [m.type, m.recurrence_id]), [["calendar/event/delete", "20261103"], ["calendar/event/create", undefined]]);
+    assert.deepEqual(g.ha.sent.map((m) => [m.type, m.recurrence_id]), [["calendar/event/create", undefined], ["calendar/event/delete", "20261103"]]);
     // the series without the rid, a time not found, a read-only calendar
     await assert.rejects(r.home.toTomorrow(CAL, "vaso", true), { code: "not_supported", message: "Esse se repete na agenda: use Pular" });
     // 1.181.0 (o dono: "veja que não aparece a opção 'amanhã'"): Amanhã with the rid moves this time too, the series stays
@@ -973,7 +975,7 @@ describe("Home: maintenance", () => {
     const g = setup({ events: { [CAL]: [filtro()] }, features: 3 });
     const out = await g.home.maintSkip(CAL, "filtro", "App");
     assert.equal(out.undo, false);
-    assert.deepEqual(g.ha.sent.map((m) => m.type), ["calendar/event/delete", "calendar/event/create"]);
+    assert.deepEqual(g.ha.sent.map((m) => m.type), ["calendar/event/create", "calendar/event/delete"]);
   });
   it("undo is only possible for 30 minutes", async () => {
     const { home } = setup({ events: { [CAL]: [filtro()] } });
@@ -1008,7 +1010,7 @@ describe("Home: maintenance", () => {
     assert.equal(out.undo, false);
     assert.deepEqual(
       ha.sent.map((m) => m.type),
-      ["calendar/event/delete", "calendar/event/create"],
+      ["calendar/event/create", "calendar/event/delete"],
     );
   });
   // 1.221.0 (o Relatório e os gráficos não contavam a manutenção feita: o evento já tinha ido para a próxima data)

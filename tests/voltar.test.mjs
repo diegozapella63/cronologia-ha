@@ -96,7 +96,7 @@ describe("os eventos do app voltam aos calendários", () => {
     assert.deepEqual(Object.keys(data.checks), [n, "todo|a"]);
     assert.deepEqual(data.checks[n], { at: "x", moved: { cal: "calendar.casa", uid: n.split("|")[1] }, part: { frac: 0.5, entry: `${n}|parte|1`, id: n }, parts: { id: n, done: 0.5, list: [{ frac: 0.5, entry: `${n}|parte|1` }, { frac: 0.25 }] } });
     assert.deepEqual(data.parts, { [n2]: { done: 0.5, list: [{ entry: `${n2}|parte|2` }] } });
-    assert.deepEqual(data.sent, { [n]: { on: "x" } });
+    assert.deepEqual(data.sent, { [n]: { on: "x", era: [k] } }, "1.222.0: o botão do aviso que já está no celular diz a chave de antes");
     assert.deepEqual(data.score, { entries: [{ key: n }, { key: `${n}|+1` }, { key: "extra|1" }], log: [{ key: n }, { type: "fechou" }] });
     const mesmo = {};
     assert.equal(dadosSeguem(mesmo, new Map()), mesmo, "sem trocas, os dados ficam como estão");

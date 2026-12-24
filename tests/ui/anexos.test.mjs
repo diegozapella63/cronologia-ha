@@ -236,11 +236,14 @@ describe("os Anexos no formulário e no Paguei", () => {
     await espera(5);
     await app._anxEscolheu(escolher(pdf("manual.pdf")), ctx);
     assert.match(text(app._renderKindForm()), /Anexos · 1 manual\.pdf PDF/);
-    const movidos = [];
-    app.api.moverAnexos = async (q) => (movidos.push(q), { movidos: 1 });
-    assert.equal(await app._moverAnexos({ ...app._form, cal: "calendar.pessoal" }, { summary: "Trocar o filtro", start: "2026-12-20" }), 1);
-    assert.deepEqual(movidos, [{ de: "calendar.casa|u-filtro", cal: "calendar.pessoal", titulo: "Trocar o filtro", inicio: "2026-12-20" }]);
-    assert.equal(await app._moverAnexos({ origCal: "calendar.casa", uid: "outro" }, {}), 0, "sem anexos: nada a mover");
+    // 1.222.0: quem leva é o servidor, na mesma ordem que muda o evento
+    app.api.model.create("calendar.casa", { ...FILTRO.raw, summary: "Trocar o filtro" });
+    app.api.model.calendars["calendar.casa"].events.at(-1).uid = "u-filtro";
+    app._setForm({ cal: "calendar.pessoal" });
+    await app._saveKindForm();
+    assert.equal(app.toasts.at(-1), "Manutenção movida para Pessoal");
+    const { uid } = app.api.model.calendars["calendar.pessoal"].events.at(-1);
+    assert.deepEqual([...app.api._anx()].filter(([, l]) => l.some((a) => a.nome === "manual.pdf")).map(([k]) => k), [`calendar.pessoal|${uid}`]);
   });
 
   it("o Paguei de uma conta do calendário: anexar o comprovante? (Agora não pula)", async () => {
@@ -366,7 +369,7 @@ describe("os Anexos quando algo falha, e os cantos", () => {
     assert.equal(app._anxSt.sug, null);
   });
 
-  it("no formulário: o arquivo recusado, o sétimo, o anexo que não sobe, a mudança de calendário que falha, o comprovante que falha", async () => {
+  it("no formulário: o arquivo recusado, o sétimo, o anexo que não sobe, o comprovante que falha", async () => {
     const app = await novoApp();
     app._openKindForm({ kind: "remedio" });
     app._anxNovos({ target: null });
@@ -386,22 +389,13 @@ describe("os Anexos quando algo falha, e os cantos", () => {
     await app._anexarNovos(app._form, { summary: "Cálcio", start: "2026-12-20T08:00:00" });
     assert.ok(app.toasts.includes("Anexei 0 de 1: grande demais"));
     assert.equal(await app._anexarNovos({ anexosNovos: [] }, {}), 0);
-    // o Editar sem anexos mostra a seção; a mudança que falha avisa
+    // o Editar sem anexos mostra a seção
     app.api.anexar = anexar;
     app._openKindForm({ ev: FILTRO });
     const ctx = app._anexosDoForm(app._form);
     app._renderKindForm();
     await espera(5);
     await app._anxEscolheu(escolher(pdf("manual.pdf")), ctx);
-    app.api.moverAnexos = async () => {
-      throw new Error("sem rede");
-    };
-    assert.equal(await app._moverAnexos({ ...app._form, cal: "calendar.pessoal" }, { summary: "Trocar o filtro", start: "2026-12-20" }), 0);
-    assert.ok(app.toasts.includes("Os anexos ficaram no item de antes: sem rede"));
-    app.api.moverAnexos = async () => ({});
-    app._anxEstado(ctx);
-    await espera(5);
-    assert.equal(await app._moverAnexos({ ...app._form, cal: "calendar.pessoal" }, { summary: "Trocar o filtro", start: "2026-12-20" }), 0);
     // o comprovante: na janela (o Paguei de dentro do app em janela) não pergunta; o arquivo recusado; o que falha
     app._janela = true;
     app._pedirComprovante({ key: "calendar.casa|u-luz|2026-12-20" });
@@ -532,22 +526,17 @@ describe("os Anexos: os caminhos que faltavam", () => {
     assert.equal(app.toasts.at(-1), "Anexo salvo");
   });
 
-  it("mudar de calendário: sem anexos abertos, de outro item ou a lista vazia não pede nada; o servidor sem o número", async () => {
+  it("mudar de calendário com a janela ainda sem a lista dos anexos: eles vão junto (antes ficavam no item de antes)", async () => {
     const app = await novoApp();
-    let pedidos = 0;
-    app.api.moverAnexos = async () => (pedidos++, {});
-    const f = { origCal: "calendar.casa", uid: "u-m", cal: "calendar.pessoal" };
-    const ev = { summary: "Filtro", start: "2026-12-20" };
+    app.api.model.create("calendar.casa", { ...FILTRO.raw, summary: "Trocar o filtro" });
+    app.api.model.calendars["calendar.casa"].events.at(-1).uid = "u-filtro";
+    app.api._anx().set("calendar.casa|u-filtro", [{ id: "a", nome: "nota.pdf" }]);
+    app._openKindForm({ ev: FILTRO });
     app._anxSt = null;
-    assert.equal(await app._moverAnexos(f, ev), 0);
-    app._anxSt = { chave: "calendar.casa|outro", lista: [{ id: "a" }] };
-    assert.equal(await app._moverAnexos(f, ev), 0);
-    app._anxSt = { chave: "calendar.casa|u-m", lista: null };
-    assert.equal(await app._moverAnexos(f, ev), 0);
-    assert.equal(pedidos, 0);
-    app._anxSt = { chave: "calendar.casa|u-m", lista: [{ id: "a" }] };
-    assert.equal(await app._moverAnexos(f, ev), 0);
-    assert.deepEqual([pedidos, app._anxSt], [1, null]);
+    app._setForm({ cal: "calendar.pessoal" });
+    await app._saveKindForm();
+    const { uid } = app.api.model.calendars["calendar.pessoal"].events.at(-1);
+    assert.deepEqual([app.api._anx().has("calendar.casa|u-filtro"), app.api._anx().get(`calendar.pessoal|${uid}`).map((a) => a.nome)], [false, ["nota.pdf"]]);
   });
 
   it("o comprovante: sem lista aberta, a de outra conta e a da mesma (fechar a janela relê); a janela sem formulário", async () => {

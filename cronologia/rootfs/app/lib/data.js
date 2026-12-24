@@ -28,11 +28,12 @@ const csvCell = (v) => {
 const csv = (rows) => Buffer.from("﻿" + rows.map((r) => r.map(csvCell).join(";")).join("\r\n") + "\r\n", "utf8");
 
 /**
- * What the app keeps (without the alerts already sent), and its events of each calendar: [{entity_id, name, events: séries}].
+ * What the app keeps (without the alerts already sent and the changes under way: lib/trocar.js), and its events of each calendar:
+ * [{entity_id, name, events: séries}].
  * fora: the calendars that did not answer (their events are not in the file).
  */
 export function appData(store, version, events = [], fora = []) {
-  const { sent, mirror, longe, ...rest } = store.data;
+  const { sent, mirror, longe, trocas, caminho, ...rest } = store.data;
   return { app_name: "CronologIA", app_version: version, exported_at: new Date().toISOString(), ...rest, events, ...(fora.length ? { calendarios_fora: fora } : {}) };
 }
 

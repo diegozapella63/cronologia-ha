@@ -283,15 +283,28 @@ export class Api {
     return this.call("cronologia/events/list", { entity_id: entityId, start, end });
   }
 
-  createEvent(entityId, event) {
-    return this.call("calendar/event/create", { entity_id: entityId, event });
+  /** pedido (1.222.0): o número da janela; com ele, o Salvar de novo (deNovo) acha o que já entrou, em vez de criar outro. */
+  createEvent(entityId, event, { pedido, deNovo } = {}) {
+    return this.call("calendar/event/create", { entity_id: entityId, event, ...(pedido ? { pedido, de_novo: !!deNovo } : {}) });
   }
 
-  updateEvent(entityId, uid, event, { recurrenceId, range } = {}) {
+  /**
+   * Mudar um evento, numa ordem só: {entity_id, uid} do que ficou. Onde o calendário não deixa mudar, o servidor troca (lib/trocar.js).
+   * para: vai para outro calendário; outro: vira outro evento (a série que passa a voltar depois de feita); antes: como a janela o abriu.
+   */
+  updateEvent(entityId, uid, event, { recurrenceId, range, para, outro, antes } = {}) {
     const msg = { entity_id: entityId, uid, event };
     if (recurrenceId) msg.recurrence_id = recurrenceId;
     if (range) msg.recurrence_range = range;
+    if (para) msg.para = para;
+    if (outro) msg.outro = true;
+    if (antes) msg.antes = antes;
     return this.call("calendar/event/update", msg);
+  }
+
+  /** 1.222.0: onde está agora, e com que uid, o evento que a janela aberta conhece: {entity_id, uid, recurrence_id}. */
+  eventoAtual(entityId, uid, recurrenceId) {
+    return this.call("cronologia/event/atual", { entity_id: entityId, uid, ...(recurrenceId ? { recurrence_id: recurrenceId } : {}) });
   }
 
   deleteEvent(entityId, uid, { recurrenceId, range } = {}) {
@@ -638,11 +651,6 @@ export class Api {
   /** Mandar ao Gemini Notebook: deixa na pasta de entrada daqui; o CorrerIA manda. */
   anexoNotebook(a) {
     return this._anexoPedido(`api/anexos/${a.hash}/${a.id}/notebook`, { method: "POST" });
-  }
-
-  /** O item foi para outro calendário: q = {de, cal, titulo, inicio}. */
-  moverAnexos(q) {
-    return this._anexoPedido(`api/anexos/mover?${new URLSearchParams(q)}`, { method: "POST" });
   }
 
   /** 1.176.0: dados para Gráficos e Relatório (e URL do PDF). */

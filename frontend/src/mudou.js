@@ -1,7 +1,8 @@
 // 1.221.0: dois editando o mesmo compromisso. Antes valia o último Salvar, e o que o outro mudou se perdia sem ninguém saber. Agora o
 // Salvar de um que já existe lê o de agora no calendário e compara com o que a janela abriu. Se mudou, ou se não está mais lá,
 // pergunta por cima da janela: a seta e o X voltam para ela, com o que a pessoa escreveu. O calendário do Google não edita: a
-// mudança do outro apaga e cria, e o evento tem outro uid; ele é achado pelo que é, entre os que não havia ao abrir a janela.
+// mudança do outro cria e apaga, e o evento tem outro uid. 1.222.0: o servidor sabe de qual uid veio qual (lib/trocar.js); o que
+// mudou por fora do app é achado pelo que é, entre os que não havia ao abrir a janela.
 import { html, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { toEvent } from "./events.js";
@@ -46,8 +47,8 @@ function pista(a, b) {
   const igual = (campo) => !!texto(a[campo]) && texto(a[campo]) === texto(b[campo]);
   return (!x.allDay && !y.allDay && +x.start === +y.start && +x.end === +y.end) || igual("location") || (!x.kind && igual("description"));
 }
-/** A janela passa a ser deste evento: o Salvar grava nele, e é ele que volta se o calendário recusar. */
-const passaASer = (e) => ({ uid: e.uid, rid: e.recurrence_id || null, raw: e, reposto: false, before: Object.fromEntries(["summary", "start", "end", "description", "location", "rrule"].filter((k) => e[k]).map((k) => [k, e[k]])) });
+/** A janela f passa a ser deste evento: o Salvar grava nele. Se ele foi para outro calendário, e a pessoa não escolheu um, fica lá. */
+const passaASer = (f, e, cal) => ({ uid: e.uid, rid: e.recurrence_id || null, raw: e, origCal: cal, ...(f.cal === f.origCal ? { cal } : {}) });
 /** A janela aberta num dia de uma série, sem a repetição: a série continua no calendário. */
 const soEsteDia = (f) => (!f.rid || f.freq === "depois" ? {} : !f.kind ? { repeat: "", rrule: "", cada: null } : f.kind === "conta" ? { repeat: "nao" } : { ...rruleToForm("", fromYmd(f.date)), regra: "" });
 
@@ -114,64 +115,53 @@ export const MudouMixin = (Base) =>
     }
 
     /**
-     * O compromisso da janela como está agora no calendário: {agora: o evento}; {talvez: um que pode ser ele} ou {}, não está mais
-     * lá; null, não deu para ler. continua: a série de antes segue depois deste dia.
+     * O compromisso da janela como está agora: {agora: o evento, cal: o calendário dele}; {talvez: um que pode ser ele} ou {}, não
+     * está mais lá; null, não deu para ler. continua: a série de antes segue depois deste dia.
      */
     async _comoEsta(f) {
-      const ler = async (de, ate) => (await this.api.listEvents(f.origCal, de.toISOString(), ate.toISOString())).events;
-      const doDia = (d) => ler(startOfDay(d), addDays(startOfDay(d), 1));
-      const hoje = startOfDay(new Date());
-      const [de, ate] = [addDays(hoje, -200), addDays(hoje, 600)];
       const era = comeco(f.raw);
-      const este = (e) => e.uid === f.uid && (e.recurrence_id || null) === (f.rid || null);
-      const doUid = (l) => l.filter((e) => e.uid === f.uid).sort((a, b) => Math.abs(comeco(a) - era) - Math.abs(comeco(b) - era))[0];
       const procura = async () => {
+        const { entity_id: cal, uid, recurrence_id: rid = null } = await this.api.eventoAtual(f.origCal, f.uid, f.rid);
+        const ler = async (de, ate) => (await this.api.listEvents(cal, de.toISOString(), ate.toISOString())).events;
+        const doDia = (d) => ler(startOfDay(d), addDays(startOfDay(d), 1));
+        const hoje = startOfDay(new Date());
+        const [de, ate] = [addDays(hoje, -200), addDays(hoje, 600)];
+        const este = (e) => e.uid === uid && (e.recurrence_id || null) === rid;
+        const doUid = (l) => l.filter((e) => e.uid === uid).sort((a, b) => Math.abs(comeco(a) - era) - Math.abs(comeco(b) - era))[0];
         // no dia dele (com outra hora, a vez da série tem outro id); se não está ali, foi para outro: o que o app já sabe (uma
         // manutenção feita vai para daqui a anos) ou a procura
-        const catalogo = (this._ix().catalog || []).filter((c) => c.cal === f.origCal).map((c) => ({ ...c, recurrence_id: c.rid }));
+        const catalogo = (this._ix().catalog || []).filter((c) => c.cal === cal).map((c) => ({ ...c, recurrence_id: c.rid }));
         const noDia = await doDia(era);
-        const daqui = catalogo.find((c) => c.uid === f.uid);
+        const daqui = catalogo.find((c) => c.uid === uid);
         const agora = noDia.find(este) || doUid(noDia) || (daqui && (await doDia(comeco(daqui))).find(este));
-        if (agora) return { agora };
+        if (agora) return { agora, cal };
         const todos = await ler(de, ate);
-        const foi = todos.find(este) || (!f.rid && doUid(todos));
-        if (foi) return { agora: foi };
+        const foi = todos.find(este) || (!rid && doUid(todos));
+        if (foi) return { agora: foi, cal };
         const longe = catalogo.filter((c) => comeco(c) < de || comeco(c) >= ate);
-        return { ...this._comOutroUid(f, [...noDia, ...todos, ...longe].filter((e) => e.uid !== f.uid)), continua: todos.some((e) => e.uid === f.uid && comeco(e) > era) };
-      };
-      let espera = true;
-      const achar = async () => {
-        for (;;) {
-          const r = await procura();
-          // o que o app acabou de repor (o Salvar recusado) às vezes demora a aparecer: ele não saiu
-          if (!f.reposto || r.agora || !espera) return r;
-          await new Promise((ok) => setTimeout(ok, 500));
-        }
+        return { ...this._comOutroUid(f, [...noDia, ...todos, ...longe].filter((e) => e.uid !== uid)), cal, continua: todos.some((e) => e.uid === uid && comeco(e) > era) };
       };
       let t;
       const demorou = new Promise((r) => (t = setTimeout(() => r(null), ESPERA_MS)));
-      return Promise.race([achar().catch(() => null), demorou]).finally(() => {
-        clearTimeout(t);
-        espera = false;
-      });
+      return Promise.race([procura().catch(() => null), demorou]).finally(() => clearTimeout(t));
     }
 
     /** Antes de salvar um que já existe: true quando a pergunta abriu (ou a janela fechou no meio), e o Salvar para ali. */
     async _outroMudou(f) {
-      if (f.mode !== "edit" || !f.raw || !f.uid || f.porCima || f.saiu) return false;
+      if (f.mode !== "edit" || !f.raw || !f.uid || f.porCima) return false;
       this._setForm({ saving: true });
       const r = await this._comoEsta(f);
       if (this._sheet !== "form" || !this._form || this._form.raw !== f.raw) return true;
       this._setForm({ saving: false });
       if (!r) return false;
-      const { agora = null, talvez = null, continua = false } = r;
-      const oQue = agora ? oQueMudou(f.raw, agora) : [];
-      if (agora && !oQue.length) {
-        // o mesmo, com outro id (o app repôs o de antes): a janela passa a ser dele, sem perguntar
-        if (agora.uid !== f.uid || (agora.recurrence_id || null) !== (f.rid || null)) this._setForm(passaASer(agora));
+      const { agora = null, talvez = null, continua = false, cal } = r;
+      const oQue = agora ? [...(cal === f.origCal ? [] : ["o calendário"]), ...oQueMudou(f.raw, agora)] : [];
+      if (agora && (!oQue.length || (f.pedi && !oQueMudou(f.pedi, agora).length))) {
+        // o mesmo, com outro id, ou como esta janela já tinha pedido (a resposta se perdeu): a janela passa a ser dele, sem perguntar
+        if (oQue.length || agora.uid !== f.uid || (agora.recurrence_id || null) !== (f.rid || null)) this._setForm(passaASer(f, agora, cal));
         return false;
       }
-      this._openSubSheet("mudou", { saiu: !agora, oQue, agora, talvez, outro: !!agora && agora.uid !== f.uid, umDia: !!f.rid, continua, cal: f.origCal, dia: comeco(talvez || f.raw), tipo: f.kind || "" });
+      this._openSubSheet("mudou", { saiu: !agora, oQue, agora, talvez, outro: !!agora && agora.uid !== f.uid, umDia: !!f.rid, continua, cal, dia: comeco(talvez || f.raw), tipo: f.kind || "" });
       return true;
     }
 
@@ -187,9 +177,10 @@ export const MudouMixin = (Base) =>
      * outra série ao lado da que continua).
      */
     _salvarMeu() {
-      const { saiu, agora, continua } = this._form;
-      const umDia = soEsteDia(this._parentSheet.form);
-      this._voltarAoPai(saiu ? { mode: "add", dup: true, deNovo: true, uid: null, rid: null, raw: null, ...umDia } : { porCima: true, ...passaASer(agora), ...(continua && !agora.rrule ? umDia : {}) });
+      const { saiu, agora, continua, cal } = this._form;
+      const pai = this._parentSheet.form;
+      const umDia = soEsteDia(pai);
+      this._voltarAoPai(saiu ? { mode: "add", dup: true, deNovo: true, uid: null, rid: null, raw: null, ...umDia } : { porCima: true, ...passaASer(pai, agora, cal), ...(continua && !agora.rrule ? umDia : {}) });
       return this._saveForm();
     }
 

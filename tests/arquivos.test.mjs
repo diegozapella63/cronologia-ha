@@ -164,13 +164,14 @@ describe("o evento recriado e a mudança de calendário", () => {
     assert.deepEqual(arq.lista("calendar.casa|novo2"), [], "outro calendário: não");
     assert.equal(arq.ler().itens[b.hash].ultimo_dia, "2027-06-01");
   });
-  it("mover: o item foi para outro calendário (até 6 no destino)", () => {
+  it("mover: o item foi para outro calendário, e nenhum arquivo fica pelo caminho", () => {
     const de = "calendar.casa|a";
     const para = "calendar.ana|b";
     for (let i = 0; i < 4; i++) arq.adicionar(de, { tipo: "remedio", titulo: "Losartana", buf: PDF });
     for (let i = 0; i < 3; i++) arq.adicionar(para, { tipo: "remedio", buf: JPG });
-    assert.equal(arq.mover(de, para), 3);
-    assert.equal(arq.lista(para).length, 6);
+    // 1.222.0: antes iam até completar 6, e o resto saía do disco
+    assert.equal(arq.mover(de, para), 4);
+    assert.equal(arq.lista(para).length, 7);
     assert.deepEqual(arq.lista(de), []);
     assert.equal(arq.ler().itens[hashDe(para)].titulo, "Losartana");
     assert.equal(arq.mover(de, para), 0, "nada mais lá");

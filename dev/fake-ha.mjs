@@ -5,7 +5,9 @@
 // entity registry, an AI Task, people with phones (notify.mobile_app_*), the
 // event bus and the REST states API (sensors).
 //   Test helpers: GET /dev/notifications, POST /dev/fire {event_type, data},
-//   POST /dev/falhas {ws: [commands], rest: [calendars]} (what fails from now on), GET /api/states/<entity>.
+//   POST /dev/falhas {ws: [commands], rest: [calendars], como: {command: "cai" | "cai_depois" | "demora"}} (what fails from now
+//   on; como, only the next one: Home Assistant goes away before doing it, after doing it, or does it and never answers. Away
+//   until the next POST: the calendars stay), GET /api/states/<entity>.
 //   Variants for the tests (env): FAKE_NO_UPDATE=calendar.x (creates and deletes, no
 //   update, like Google), FAKE_FEATURES=calendar.x=0,calendar.y=1 (supported_features),
 //   FAKE_EXTRA_CALENDARS=1 (a CalDAV, a Google and a read-only Outlook calendar too),
@@ -27,6 +29,8 @@ const MEDIA_DIR = process.env.FAKE_MEDIA_DIR || process.env.MEDIA_DIR || "./.dat
 const WITH_AI = process.env.FAKE_HA_NO_AI !== "1";
 const FAILS = new Set((process.env.FAKE_FAIL || "").split(",").filter(Boolean));
 const FAILS_REST = new Set((process.env.FAKE_FAIL_REST || "").split(",").filter(Boolean));
+const COMO = new Map();
+let fora = false;
 
 const model = createCalendars();
 // FAKE_EXTRA_CALENDARS=1: the integrations that allow less (CalDAV creates only; Google creates and
@@ -207,7 +211,16 @@ class Conn {
       this.send({ type: "auth_invalid", message: "Invalid access token" });
       return this.ws.close();
     }
-    const ok = (result = null) => this.send({ id: msg.id, type: "result", success: true, result });
+    const como = COMO.get(msg.type);
+    COMO.delete(msg.type);
+    const cai = () => {
+      console.log("fake Home Assistant away", msg.type);
+      fora = true;
+      for (const c of conns) c.ws.close();
+      conns.clear();
+    };
+    const ok = (result = null) => (como === "cai_depois" ? cai() : como !== "demora" && this.send({ id: msg.id, type: "result", success: true, result }));
+    if (como === "cai") return cai();
     try {
       if (FAILS.has(msg.type)) fail("home_assistant_error", `${msg.type} failed (FAKE_FAIL)`);
       switch (msg.type) {
@@ -371,8 +384,12 @@ const server = http.createServer(async (req, res) => {
       quais.clear();
       for (const x of novas || []) quais.add(x);
     }
+    COMO.clear();
+    for (const [x, v] of Object.entries(b.como || {})) COMO.set(x, v);
+    fora = false;
     return sendJson(res, { ok: true });
   }
+  if (fora) return req.socket.destroy();
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return res.writeHead(401).end("401: Unauthorized");
   // Falar: speech-to-text like Home Assistant's REST API (the transcript is FAKE_STT_TEXT)
   const stt = url.pathname.match(/^\/api\/stt\/(stt\.[a-z0-9_]+)$/);
@@ -425,6 +442,7 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(404).end();
 });
 server.on("upgrade", (req, socket, head) => {
+  if (fora) return socket.destroy();
   const ws = acceptUpgrade(req, socket, head);
   if (ws) new Conn(ws);
 });

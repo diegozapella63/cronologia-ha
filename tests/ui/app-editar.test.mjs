@@ -76,7 +76,7 @@ function permite(app, cal, features) {
 }
 
 describe("editing an event", () => {
-  it("another calendar: created in the new one, deleted from the old one", async () => {
+  it("another calendar: one order, with where it was and where it goes (1.222.0)", async () => {
     const { app, avisos, feito, evs } = await abrir();
     const e = simples(app, evs, false);
     assert.ok(e, "a plain event in the preview");
@@ -85,24 +85,22 @@ describe("editing an event", () => {
     const outro = app._writable().find((c) => c.id !== e.cal && c.canUpdate && c.canDelete);
     app._setForm({ cal: outro.id, title: "Consulta" });
     await app._saveForm();
-    assert.deepEqual(feito.map((f) => [f[0], f[1]]), [["createEvent", outro.id], ["deleteEvent", e.cal]]);
-    assert.equal(feito[0][2].summary, "Consulta");
+    assert.deepEqual(feito.map((f) => [f[0], f[1], f[2], f[3].summary, f[4].para, f[4].antes.uid]), [["updateEvent", e.cal, e.uid, "Consulta", outro.id, e.uid]]);
     assert.match(avisos.at(-1)[0], /^Evento movido para /);
     assert.equal(app._sheet, null, "the sheet closes");
   });
 
-  it("revisão: created in the new calendar and the old one did not go: it closes and says so; the Enter again while saving does nothing", async () => {
+  it("revisão: the calendar refuses the change: it says so, and the sheet stays with what was written; the Enter again while saving does nothing", async () => {
     const { app, avisos, feito, evs } = await abrir();
     const e = simples(app, evs, false);
     app._openForm({ ev: e });
     const outro = app._writable().find((c) => c.id !== e.cal && c.canUpdate && c.canDelete);
     app._setForm({ cal: outro.id, title: "Consulta" });
-    app.falha = { deleteEvent: "fora do ar" };
+    app.falha = { updateEvent: "fora do ar" };
     await app._saveForm();
     app.falha = null;
-    assert.deepEqual(feito.map((f) => f[0]), ["createEvent", "deleteEvent"]);
-    assert.match(avisos.at(-1)[0], /^Evento copiado para .* · não consegui apagar o de antes$/);
-    assert.equal(app._sheet, null, "the sheet closes: saving again would create another");
+    assert.deepEqual([feito.map((f) => f[0]), avisos.at(-1)[0]], [["updateEvent"], "Não consegui salvar: fora do ar"]);
+    assert.deepEqual([app._sheet, app._form.title, app._form.saving], ["form", "Consulta", false]);
     feito.length = 0;
     app._openForm({ ev: e });
     app._setForm({ title: "Outra", saving: true });
@@ -110,7 +108,7 @@ describe("editing an event", () => {
     assert.deepEqual(feito, []);
   });
 
-  it("a calendar that only creates and deletes (the Google one): deleted and created again; if creating fails, the old one comes back", async () => {
+  it("a calendar that only creates and deletes (the Google one): one order too, and the server does the rest; refused, the sheet stays", async () => {
     const { app, avisos, feito, evs } = await abrir();
     const l = todos(app, evs, false);
     const e = l[0];
@@ -122,26 +120,25 @@ describe("editing an event", () => {
     app._openForm({ ev: e });
     app._setForm({ title: "Consulta nova" });
     await app._saveForm();
-    assert.deepEqual(feito.map((f) => f[0]), ["deleteEvent", "createEvent"], "deleted first: a failure never leaves two");
+    assert.deepEqual(feito.map((f) => [f[0], f[4].para, f[4].antes.uid]), [["updateEvent", undefined, e.uid]]);
     assert.equal(avisos.at(-1)[0], "Evento salvo");
     feito.length = 0;
     app._openForm({ ev: e2 });
     app._setForm({ title: "Outra" });
-    app.falha = { createEvent: "sem conexão" };
+    app.falha = { updateEvent: "sem conexão" };
     await app._saveForm();
     app.falha = null;
-    assert.deepEqual(feito.map((f) => f[0]), ["deleteEvent", "createEvent", "createEvent"], "the one before, put back");
-    assert.equal(feito[2][2].summary, e2.summary);
+    assert.deepEqual(feito.map((f) => f[0]), ["updateEvent"]);
     assert.equal(avisos.at(-1)[0], "Não consegui salvar: sem conexão");
     assert.equal(app._sheet, "form", "the sheet stays, with what was written");
     assert.equal(app._form.saving, false);
   });
 
-  it("1.221.0: sem conexão, a frase da família e o que foi escrito na janela; o que saiu do calendário antes da queda, o Salvar de novo cria", async () => {
+  it("1.221.0: sem conexão, a frase da família e o que foi escrito na janela; a mudança que o app ainda vai terminar diz isso, e o Salvar de novo não repete", async () => {
     const { app, avisos, feito, evs } = await abrir();
     const [e, e2] = todos(app, evs, false);
     const queda = async () => { throw Object.assign(new Error("Sem conexão com o Home Assistant. Tente de novo."), { code: "ha_fora" }); };
-    const { createEvent, updateEvent } = app.api;
+    const { updateEvent } = app.api;
     app._openForm({ ev: e });
     app._setForm({ title: "Consulta nova", notes: "Levar o exame" });
     app.api.updateEvent = queda;
@@ -149,17 +146,37 @@ describe("editing an event", () => {
     app.api.updateEvent = updateEvent;
     assert.equal(avisos.at(-1)[0], "Sem conexão com o Home Assistant. Tente de novo.");
     assert.deepEqual([app._sheet, app._form.saving, app._form.title, app._form.notes], ["form", false, "Consulta nova", "Levar o exame"]);
-    // o Google: o de antes sai, a conexão cai, e nem o novo nem o de antes entram
+    // 1.222.0: o Google: o Home Assistant caiu no meio da troca, e o app a terminou quando ele voltou
     permite(app, e2.cal, 3);
     app._openForm({ ev: e2 });
     app._setForm({ title: "Outra" });
-    app.api.createEvent = queda;
+    const frase = "O Home Assistant não respondeu. Quando ele voltar, o app termina a mudança.";
+    app.api.updateEvent = async (...a) => { await updateEvent(...a); throw Object.assign(new Error(frase), { code: "termina" }); };
     await app._saveForm();
-    app.api.createEvent = createEvent;
-    assert.deepEqual([feito.map((f) => f[0]), app._sheet], [["deleteEvent"], "form"]);
-    feito.length = 0;
+    app.api.updateEvent = updateEvent;
+    assert.deepEqual([avisos.at(-1)[0], app._sheet, app._form.title, app._form.uid], [frase, "form", "Outra", e2.uid]);
+    app._setForm({ notes: "Levar o exame" });
     await app._saveForm();
-    assert.deepEqual([feito.map((f) => [f[0], f[2].summary]), avisos.at(-1)[0]], [[["createEvent", "Outra"]], "Evento salvo"]);
+    assert.deepEqual([app._sheet, avisos.at(-1)[0]], [null, "Evento salvo"], "sem perguntar: quem mudou foi esta janela");
+    const la = app.api.model.calendars[e2.cal].events.filter((x) => ["Outra", e2.summary].includes(x.summary) && !x.rrule);
+    assert.deepEqual(la.map((x) => [x.summary, x.description]), [["Outra", "Levar o exame"]]);
+  });
+
+  it("1.222.0: o Adicionar sem resposta: o Salvar de novo é o mesmo pedido, com o mesmo número; outra janela tem outro", async () => {
+    const { app, feito } = await abrir();
+    const feira = async () => {
+      app._openForm({ date: new Date() });
+      app._setForm({ title: "Feira" });
+      await app._saveForm();
+    };
+    app.falha = { createEvent: "O Home Assistant não respondeu. Espere um pouco e tente de novo." };
+    await feira();
+    app.falha = null;
+    await app._saveForm();
+    await feira();
+    const [a, b, c] = feito.map((f) => f[3]);
+    assert.match(a.pedido, /^\d+-0\.\d+$/);
+    assert.deepEqual([a.deNovo, b, c.deNovo, c.pedido === a.pedido], [false, { pedido: a.pedido, deNovo: true }, false, false]);
   });
 
   it("a calendar that changes nothing: it says so", async () => {
@@ -167,10 +184,11 @@ describe("editing an event", () => {
     const e = simples(app, evs, false);
     app._openForm({ ev: e });
     permite(app, e.cal, 1);
+    app.api.model.calendars[e.cal].features = 1;
     assert.equal(app._canEdit(e.cal), false);
     app._setForm({ title: "Nada" });
     await app._saveForm();
-    assert.deepEqual(feito, []);
+    assert.equal(feito.length, 1);
     assert.equal(avisos.at(-1)[0], "Não consegui salvar: Esse calendário não deixa mudar eventos");
   });
 

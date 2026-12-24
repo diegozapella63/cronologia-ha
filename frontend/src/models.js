@@ -1544,14 +1544,6 @@ export const ModelsMixin = (Base) =>
         f.regra = String(ev.rrule || "").replace(/^RRULE:/, "");
         f.regraDe = daRepeticao(f);
         Object.assign(f, abriuNaVez(f.regra, f.date));
-        // editing on a calendar that can't change events: how it was, to put back if saving fails
-        if (f.mode === "edit") {
-          try {
-            f.before = this._kindEvents(f)[0];
-          } catch (e) {
-            f.before = null;
-          }
-        }
       }
       if (f.mode === "edit" && this._oQueHavia) this._oQueHavia(ev);
       this._openSheet("form", f);
@@ -1717,14 +1709,12 @@ export const ModelsMixin = (Base) =>
       const ev = evs[0];
       // 1.182.0 (o dono: "o 'depois de feita' não consigo alterar para depois de feita em uma tarefa já cadastrada, deve
       // deixar"): uma rotina que se repete vira a que volta N dias depois de feita: um evento só, no dia desta vez (o ev,
-      // sem a regra), e a série sai daqui em diante (com o rid; sem ele, a série toda); cria antes, para nada se perder
+      // sem a regra), e a série sai daqui em diante (com o rid; sem ele, a série toda)
       if (f.mode === "edit" && f.kind === "rotina" && f.freq === "depois" && !f.wasAfter && f.serie) {
         this._setForm({ saving: true });
         try {
-          await this.api.createEvent(f.cal, ev);
-          const saiu = await this.api.deleteEvent(f.origCal, f.uid, f.rid ? { recurrenceId: f.rid, range: "THISANDFUTURE" } : {}).then(() => true, () => false);
-          this._store.refresh(f.origCal);
-          this._done(saiu ? `Rotina salva · volta ${quanto({ n: f.afterN, unit: f.afterU || "dias" })} depois de feita` : "Rotina salva · não consegui tirar a série de antes", f.cal, ev.start);
+          await this._mudarEvento(f, ev, { outro: true, ...(f.rid ? { recurrenceId: f.rid, range: "THISANDFUTURE" } : {}) });
+          this._done(`Rotina salva · volta ${quanto({ n: f.afterN, unit: f.afterU || "dias" })} depois de feita`, f.cal, ev.start);
         } catch (err) {
           if (this._sheet === "form") this._setForm({ saving: false });
           this._showToast(naoDeu("Não consegui salvar", err));
@@ -1743,9 +1733,10 @@ export const ModelsMixin = (Base) =>
       const chave = (e) => `${f.cal}|${e.summary}|${e.start}`;
       try {
         if (f.mode === "add") {
+          const { pedido, deNovo } = this._numeroDoSalvar(f);
           for (const e of evs) {
             if (criados.includes(chave(e))) continue;
-            await this.api.createEvent(f.cal, e);
+            await this.api.createEvent(f.cal, e, { pedido: `${pedido}|${e.start}`, deNovo });
             criados.push(chave(e));
           }
           // 1.193.0: os anexos escolhidos vão para o item novo (o primeiro horário; os outros veem os mesmos)
@@ -1762,18 +1753,10 @@ export const ModelsMixin = (Base) =>
               }
             }, f.cal);
           } else this._done(evs.length > 1 ? `${label} criad${o}: ${evs.length} horários ${emCal(this, cal, 20)}` : `${label} criad${o} ${emCal(this, cal)}`, f.cal, ev.start);
-        } else if (f.cal !== f.origCal) {
-          await this.api.createEvent(f.cal, ev);
-          if (this._moverAnexos) await this._moverAnexos(f, ev); // 1.193.0: os anexos vão junto, antes de o de antes sair
-          if (f.kind === "remedio" && this._saveMedInfoFromForm) await this._saveMedInfoFromForm(f);
-          // a revisão: criado no novo e o antigo não saiu: fecha (o Salvar de novo criaria outro) e diz
-          const apagou = await this.api.deleteEvent(f.origCal, f.uid).then(() => true, () => false);
-          this._store.refresh(f.origCal);
-          this._done(apagou ? `${label} movid${o} ${emCal(this, cal, 24, "para")}` : `${label} copiad${o} ${emCal(this, cal, 24, "para")} · não consegui apagar o de antes`, f.cal, ev.start);
         } else {
-          await this._saveInPlace(f, ev);
+          await this._mudarEvento(f, ev);
           if (f.kind === "remedio" && this._saveMedInfoFromForm) await this._saveMedInfoFromForm(f);
-          this._done(`${label} salv${o}${f.rid && !cal.canUpdate ? " · a série recomeça neste dia" : ""}`, f.cal, ev.start);
+          this._done(f.cal !== f.origCal ? `${label} movid${o} ${emCal(this, cal, 24, "para")}` : `${label} salv${o}${f.rid && !cal.canUpdate ? " · a série recomeça neste dia" : ""}`, f.cal, ev.start);
         }
       } catch (err) {
         if (this._sheet === "form") this._setForm({ saving: false, criados });

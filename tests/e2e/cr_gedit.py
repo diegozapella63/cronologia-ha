@@ -1,4 +1,4 @@
-# CronologIA: Editar on a calendar that can't change events (Google): deleted and created again; a repeating one restarts on the day edited; Apagar still asks which ones.
+# CronologIA: Editar on a calendar that can't change events (Google): the new one created, then the old one deleted (1.222.0); a repeating one restarts on the day edited; Apagar still asks which ones.
 import os, sys, asyncio, datetime, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stack_lib import Stack, URL, SP, check, wait_for, summary
@@ -26,7 +26,7 @@ async def main():
         await a.locator(".seg.compact button", has_text="Lista").click(); await A.wait_for_timeout(900)
         rows = lambda name: a.locator(".panel.agenda .ev-row", has_text=name)
 
-        # a plain event: Editar is there (delete + create), and it saves without asking
+        # a plain event: Editar is there (create + delete), and it saves without asking
         cinema = evs("Cinema")[0]
         await rows("Cinema").first.click(); await A.wait_for_timeout(400)
         check(await sheet.locator(".btn", has_text="Editar").count() == 1 and await sheet.locator(".btn.danger[aria-label='Apagar']").count() == 1 and "Só leitura" not in await sheet.inner_text(), "Google: Editar and Apagar on the sheet")
@@ -38,7 +38,7 @@ async def main():
         await wait_for(lambda: len(evs("Cinema")) == 1 and evs("Cinema")[0]["summary"] == "Cinema (sessão das 21h)", "saved")
         new = evs("Cinema")[0]
         log = st.fake_log()[mark:]
-        check("event updated" not in log and log.index("event deleted calendar.pessoal " + cinema["uid"]) < log.index("event created calendar.pessoal"), "deleted first, then created (never updated)")
+        check("event updated" not in log and log.index("event created calendar.pessoal") < log.index("event deleted calendar.pessoal " + cinema["uid"]), "created first, then the old one deleted (never updated)")
         check(new["uid"] != cinema["uid"] and new["start"] == T(3, 21) and new.get("location") == "Shopping Center Norte", f"a new event at 21:00, the place kept ({new['start']}, {new.get('location')})")
         check(await a.locator(".sheet .imp-opt").count() == 0 and "Evento salvo" in await toast(), f"no question asked; toast ({await toast()!r})")
 

@@ -22,9 +22,9 @@ import { medKey, cleanMedCtx } from "./lib/medinfo.js";
 import * as memoriaIa from "./lib/memoria-ia.js";
 import { csp } from "./lib/seguranca.js";
 import { AiUsage } from "./lib/usage.js";
-import { normalizeApiEvent, toICS, toHAEvent, cleanEvent, cleanExcecoes } from "./lib/events.js";
+import { normalizeApiEvent, toICS, cleanEvent } from "./lib/events.js";
 import { seriesDe, doApp, donoDe, msDe } from "./lib/series.js";
-import { eventosDoArquivo, criarSeries, voltarEventos, SEM_RESPOSTA } from "./lib/voltar.js";
+import { eventosDoArquivo, voltarEventos, SEM_RESPOSTA } from "./lib/voltar.js";
 import { parseKind, medsList, novosDaqui, foldText, KINDS, cleanAway } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
 import { Historico, resumoDosDias, somaDias, ymdDe, indicadores, DIAS_MARCAS } from "./lib/historico.js";
@@ -37,7 +37,7 @@ import { Memoria } from "./lib/memoria.js";
 import { Todos } from "./lib/todos.js";
 import { Mirror } from "./lib/mirror.js";
 import { appData, eventsCSV, backupZip, parseImport, zipEntries, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
-import { Arquivos, ROTULOS, MAX_BYTES as MAX_ANEXO, MAX_POR_ITEM, notebookEstado, deixarNoNotebook, slugDe } from "./lib/arquivos.js";
+import { Arquivos, ROTULOS, MAX_BYTES as MAX_ANEXO, MAX_POR_ITEM, hashDe, notebookEstado, deixarNoNotebook, slugDe } from "./lib/arquivos.js";
 import { asActor } from "./lib/actor.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { Correria, ROTA as FERRAMENTAS_ROTA, lembrarTela, telaGuardada } from "./lib/correria.js";
@@ -114,7 +114,7 @@ const pedido = (fn) => {
 };
 const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
 /** O que a pessoa lê do que falhou: sem a conexão, a frase da família (a demora tem a dela: HA_FORA). */
-const dizer = (err) => (["ha_fora", "disconnected"].includes(err.code) ? SEM_CONEXAO : err.message || String(err));
+const dizer = (err) => (["ha_fora", "disconnected"].includes(err.code) || (err.message === HA_FORA && !ha.ready) ? SEM_CONEXAO : err.message || String(err));
 // Falar: the speech-to-text of Home Assistant (Assist)
 const voice = new Voice({ ha, rest: HA_REST, token: TOKEN, log, pick: () => store.data.app.voice_engine || "" });
 const usage = new AiUsage({ dir: DATA_DIR, sensor: "sensor.cronologia_ia_hoje", label: "CronologIA", rest: HA_REST, token: TOKEN, log, enabled: () => store.data.app.sensors_on === true && !store.data.app.ai_off });
@@ -267,6 +267,7 @@ ha.on("ready", async () => {
   try {
     await loadStates();
     log.info(`${calStates.size} calendários encontrados`);
+    home.trocas.terminar(true); // 1.222.0: a mudança que ele deixou no meio
     // 1.213.0: the groups of the calendars, for the colors of the people (share/cronologia/integracao.json, pessoas)
     registry().catch(() => {});
     nextSensor.schedule();
@@ -330,40 +331,27 @@ function checkRange(start, end) {
 }
 
 /** Novo › Evento (and the tools of the CorrerIA): a new event; a model one makes the app follow that calendar. */
-async function createEvent(entityId, ev) {
+async function createEvent(entityId, ev, { pedido, de_novo } = {}) {
   if (!isCal(entityId)) throw coded("invalid_format", "Não é um calendário");
   const event = cleanEvent(ev);
-  // 1.221.0: a série de um .ics, com os dias tirados e os mudados
-  const excecoes = event.rrule ? cleanExcecoes(ev) : null;
-  let out = null;
-  if (excecoes) {
-    const dias = [...excecoes.fora, ...excecoes.mudadas.map((m) => m.de)].sort();
-    const [de, fim] = [dias[0], somaDias(dias[dias.length - 1], 1)].map((d) => new Date(`${d}T00:00:00`).toISOString());
-    const { criadas, erro } = await criarSeries(entityId, [{ ...event, ...excecoes }], { ...casa(), ler: (id) => fetchEvents(id, de, fim) });
-    if (!criadas.length) throw erro;
-  } else out = await ha.send({ type: "calendar/event/create", entity_id: entityId, event: toHAEvent(event) });
+  const out = await home.trocas.criar(entityId, ev, typeof pedido === "string" ? pedido.slice(0, 80) : "", de_novo === true);
   if (parseKind(event.description)) home.noteCalendar(entityId);
   home.refreshCalendar(entityId);
   return out;
 }
 
-/** Editar and Apagar (one day, this and the next ones, or the whole series of a repeating event). */
-async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_range } = {}) {
-  if (!isCal(entityId)) throw coded("invalid_format", "Não é um calendário");
+/**
+ * Editar and Apagar (one day, this and the next ones, or the whole series of a repeating event). 1.222.0: also para, another
+ * calendar, and outro, a series that turns into another event («depois de feita»); antes: the event as the screen knows it
+ * (lib/trocar.js, mudar). The uid may be the one of before.
+ */
+async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_range, para, outro, antes } = {}) {
+  if (!isCal(entityId) || (para && !isCal(para))) throw coded("invalid_format", "Não é um calendário");
   if (typeof uid !== "string" || !uid) throw coded("invalid_format", "Evento sem identificador");
-  const out = { type, entity_id: entityId, uid };
-  if (typeof recurrence_id === "string" && recurrence_id) out.recurrence_id = recurrence_id;
-  if (recurrence_range === "THISANDFUTURE") out.recurrence_range = "THISANDFUTURE";
   const event = type === "calendar/event/update" ? cleanEvent(ev) : null;
-  if (event) out.event = toHAEvent(event);
-  const res = await ha.send(out);
-  // 1.193.0: a série apagada (toda) leva os anexos dela; um dia só, ou este e os próximos, não
-  if (type === "calendar/event/delete" && !out.recurrence_id) {
-    const n = arquivos.apagarItem(`${entityId}|${uid}`);
-    if (n) log.info(`Anexos: ${n} ${n === 1 ? "arquivo saiu" : "arquivos saíram"} com o item apagado`);
-  }
-  if (event && parseKind(event.description)) home.noteCalendar(entityId);
-  home.refreshCalendar(entityId);
+  const raw = antes && !Number.isNaN(Date.parse(antes.start)) ? antes : null;
+  const res = await home.trocas.mudar({ cal: entityId, uid, rid: typeof recurrence_id === "string" ? recurrence_id : "", proximos: recurrence_range === "THISANDFUTURE", para, outro: outro === true, event, raw });
+  if (event && parseKind(event.description)) home.noteCalendar(res.entity_id);
   return res;
 }
 
@@ -378,6 +366,7 @@ const daquiA = (dias, anos = 0) => {
 };
 const nomeDoCal = (id) => (store.data.calendars[id] || {}).name || ((calStates.get(id) || {}).attributes || {}).friendly_name || id;
 
+const vez = (e) => `${e.uid || e.summary}|${e.recurrence_id || ""}|${e.start}`;
 /**
  * As vezes de um calendário, de um ano atrás a 400 dias à frente, e o que o app vê fora disso (a manutenção de 2 em 2 anos).
  * desde (ms): o primeiro dia de um backup mais velho; até ele, em pedaços de 800 dias, no máximo 12 (como a tela no .ics):
@@ -387,7 +376,6 @@ async function lerCalendario(id, desde = Infinity) {
   let de = daquiA(0, -1);
   const fim = daquiA(400);
   const events = await fetchEvents(id, de.toISOString(), fim.toISOString());
-  const vez = (e) => `${e.uid || e.summary}|${e.recurrence_id || ""}|${e.start}`;
   const vistas = new Set(events.map(vez));
   for (let n = 0; n < 12 && +de > desde; n++) {
     const ate = de;
@@ -399,6 +387,14 @@ async function lerCalendario(id, desde = Infinity) {
   return [...events, ...(await home.maisLonge(id, de, fim)).filter((e) => !tem.has(e.uid))];
 }
 
+/** 1.222.0: as vezes em volta dos dias ditos e, com serie, também as de um ano atrás a 400 dias à frente (lib/trocar.js). */
+async function lerPerto(id, dias, serie) {
+  const janelas = dias.map((d) => [-1, 2].map((n) => new Date(`${somaDias(d, n)}T00:00:00`)));
+  if (serie) janelas.push([daquiA(0, -1), daquiA(400)]);
+  const lidas = await Promise.all(janelas.map(([de, ate]) => fetchEvents(id, de.toISOString(), ate.toISOString())));
+  return [...new Map(lidas.flat().map((e) => [vez(e), e])).values()];
+}
+
 /** Os calendários daqui, para o lib/voltar.js criar o que falta. */
 const casa = () => ({
   calendarios: () => [...calStates].map(([id, st]) => ({ id, responde: !!st && st.state !== "unavailable", nomes: [nomeDoCal(id), String(((st && st.attributes) || {}).friendly_name || "")] })),
@@ -407,6 +403,12 @@ const casa = () => ({
   mandar: (msg) => ha.send(msg),
   ate: ymdDe(daquiA(399)),
   log,
+});
+// 1.222.0: a troca e o Adicionar esperam a resposta por mais tempo que a pessoa: um calendário lento não cria em dobro
+Object.assign(home.trocas, {
+  casa: () => ({ ...casa(), perto: lerPerto, mandar: (msg) => ha.send(msg, 5 * 60000) }),
+  anexos: arquivos,
+  espera: Number(process.env.CRONOLOGIA_ESPERA_MS) || 30000, // o env: só nos testes
 });
 
 /**
@@ -1067,11 +1069,18 @@ class Session {
       }
 
       case "calendar/event/create":
-        return this.result(id, await createEvent(msg.entity_id, msg.event));
+        return this.result(id, await createEvent(msg.entity_id, msg.event, msg));
 
       case "calendar/event/update":
       case "calendar/event/delete":
-        return this.result(id, await changeEvent(type, msg.entity_id, msg.uid, msg.event, { recurrence_id: msg.recurrence_id, recurrence_range: msg.recurrence_range }));
+        return this.result(id, await changeEvent(type, msg.entity_id, msg.uid, msg.event, msg));
+
+      // 1.222.0: o uid de agora de um evento que a janela aberta ainda chama pelo de antes
+      case "cronologia/event/atual": {
+        if (!isCal(msg.entity_id) || typeof msg.uid !== "string") return this.error(id, "invalid_format", "Item inválido");
+        const { cal, uid, rid } = await home.trocas.onde({ cal: msg.entity_id, uid: msg.uid, rid: typeof msg.recurrence_id === "string" ? msg.recurrence_id : "" });
+        return this.result(id, { entity_id: cal, uid, recurrence_id: rid || null });
+      }
 
       default:
         return this.error(id, "unknown_command", `Comando desconhecido: ${type}`);
@@ -1267,8 +1276,8 @@ const isDia = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
 const mesmoInicio = (a, b) => (isDia(a) || isDia(b) ? String(a).slice(0, 10) === String(b).slice(0, 10) : Math.abs(Date.parse(a) - Date.parse(b)) < 60000);
 
 /**
- * O item novo do formulário (os anexos escolhidos antes de salvar) ou o que mudou de calendário: o Home Assistant não
- * devolve o uid do evento criado, então ele é achado pelo calendário, o título e o início.
+ * O item novo do formulário (os anexos escolhidos antes de salvar): o Home Assistant não devolve o uid do evento criado,
+ * então ele é achado pelo calendário, o título e o início.
  */
 async function acharChave(cal, titulo, inicio) {
   if (!isCal(cal) || !titulo || !inicio || Number.isNaN(Date.parse(inicio))) throw coded("invalid_format", "Item inválido.");
@@ -1282,6 +1291,12 @@ async function acharChave(cal, titulo, inicio) {
     await new Promise((r) => setTimeout(r, 300 * (i + 1)));
   }
   throw coded("not_found", "Não achei o item no calendário: abra-o e anexe de novo.");
+}
+
+/** A pasta de agora dos anexos que uma janela ainda aberta chama pela de antes (o item trocou de uid). */
+function pastaDeAgora(hash) {
+  const c = store.data.caminho.find((x) => hashDe(x.de) === hash);
+  return c && !c.parte ? hashDe(home.trocas.chave(c.de)) : hash;
 }
 
 /** A faxina dos anexos: as séries de conta, manutenção e remédio dos calendários lidos (o último dia de cada uma). */
@@ -1311,30 +1326,26 @@ function baixarAnexo(res, a, buf) {
 
 /**
  * /api/anexos (só pela tela, com o ingress): GET ?chave= a lista; POST ?chave= (ou ?cal=&titulo=&inicio=, o item novo)
- * &tipo=&rotulo=&dia=&titulo= com o arquivo no corpo; POST /mover?de=&cal=&titulo=&inicio=; GET e DELETE /<hash>/<id>;
+ * &tipo=&rotulo=&dia=&titulo= com o arquivo no corpo; GET e DELETE /<hash>/<id>;
  * POST /<hash>/<id>/ler (a IA lê e devolve sugestões; nada muda sozinho) e /<hash>/<id>/notebook (a pasta de entrada).
  */
 async function handleAnexos(req, res, url) {
-  const m = url.pathname.match(/^\/api\/anexos(?:\/(mover)|\/([a-f0-9]{16})\/([a-f0-9]{12})(?:\/(ler|notebook))?)?$/);
+  const m = url.pathname.match(/^\/api\/anexos(?:\/([a-f0-9]{16})\/([a-f0-9]{12})(?:\/(ler|notebook))?)?$/);
   if (!m) return sendJson(res, 404, { error: "Não encontrado" });
-  const [, mover, hash, id, acao] = m;
+  const [, era, id, acao] = m;
+  const hash = era && pastaDeAgora(era);
   const q = url.searchParams;
+  const pedida = home.trocas.chave(q.get("chave") || "");
   try {
-    if (mover && req.method === "POST") {
-      const para = await acharChave(q.get("cal"), q.get("titulo"), q.get("inicio"));
-      const n = arquivos.mover(String(q.get("de") || ""), para);
-      if (n) log.info(`Anexos: ${n} ${n === 1 ? "arquivo foi" : "arquivos foram"} com o item para outro calendário`);
-      return sendJson(res, 200, { movidos: n });
-    }
-    if (!hash && req.method === "GET") return sendJson(res, 200, anexosDe(String(q.get("chave") || "")));
-    if (!hash && !mover && req.method === "POST") {
+    if (!hash && req.method === "GET") return sendJson(res, 200, anexosDe(pedida));
+    if (!hash && req.method === "POST") {
       let buf;
       try {
         buf = await readRaw(req, MAX_ANEXO);
       } catch (err) {
         return sendJson(res, err.code === "too_big" ? 413 : 400, { error: err.code === "too_big" ? "Arquivo grande demais: até 15 MB." : "Não recebi o arquivo.", code: err.code || "failed" });
       }
-      const chave = q.get("chave") || (await acharChave(q.get("cal"), q.get("titulo"), q.get("inicio")));
+      const chave = pedida || (await acharChave(q.get("cal"), q.get("titulo"), q.get("inicio")));
       if (chavesDoItem(chave).flatMap((c) => arquivos.lista(c)).length >= MAX_POR_ITEM) throw coded("limit", `Até ${MAX_POR_ITEM} anexos por item: apague um antes.`);
       let nome = "";
       try {

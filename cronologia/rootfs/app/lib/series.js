@@ -2,7 +2,7 @@
 // eventos vão no backup, no .zip, no .json e no .ics, e é por elas que o Restaurar e o Importar sabem o que já está no
 // calendário (antes, a rotina de todo dia virava um evento por dia no .ics, e importar de novo dobrava tudo). Puro (nada do
 // Node): a tela também importa.
-import { parseKind, foldText, namesOf, ymdOf, isoWithOffset } from "./kinds.js";
+import { parseKind, foldText, lugares, ymdOf, isoWithOffset } from "./kinds.js";
 import { diasDaSerie, soDia } from "./repeticao.js";
 
 const DIAS_A_FRENTE = 800; // até onde duas séries são comparadas
@@ -13,12 +13,14 @@ export const diaDe = (s) => (soDia(s) ? s : ymdOf(new Date(s)));
 const horaDe = (s) => (soDia(s) ? "" : new Date(s).toTimeString().slice(0, 5));
 const regraDe = (e) => String(e.rrule || "").trim().replace(/^RRULE:/i, "");
 
-/** O dia da vez que um recurrence_id diz: 20261224, 20261224T190000, 20261224T220000Z, o do Google (id_20261224T220000Z) ou a data. */
-export function diaDaVez(rid) {
+/** O instante da vez que um recurrence_id diz: 20261224, 20261224T190000, 20261224T220000Z, o do Google (id_20261224T220000Z) ou a data. */
+function msDaVez(rid) {
   const m = /(?:^|_)(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(String(rid || ""));
-  if (m) return m[7] ? ymdOf(new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]))) : `${m[1]}-${m[2]}-${m[3]}`;
-  return /^\d{4}-\d{2}-\d{2}(T|$)/.test(String(rid || "")) && Number.isFinite(msDe(rid)) ? diaDe(rid) : "";
+  if (m) return m[7] ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
+  return /^\d{4}-\d{2}-\d{2}(T|$)/.test(String(rid || "")) ? msDe(rid) : NaN;
 }
+/** O dia dela (AAAA-MM-DD). */
+export const diaDaVez = (rid) => (Number.isFinite(msDaVez(rid)) ? ymdOf(new Date(msDaVez(rid))) : "");
 
 /** O começo da série noutro dia, na mesma hora daqui. */
 export function noDia(inicio, dia) {
@@ -97,9 +99,6 @@ export const vezesDe = (eventos, dono) => new Map((eventos || []).filter((e) => 
 
 /** A manutenção e a rotina que volta depois de feita: um evento só, que muda de dia a cada Feito. */
 export const esperaFeito = (s, k = parseKind(s.description)) => !!k && !s.rrule && (k.kind === "manutencao" || (k.kind === "rotina" && !!k.after));
-
-/** Onde é: os cômodos e os equipamentos. */
-const lugares = (k) => [...namesOf(k.rooms, k.room), ...namesOf(k.equips, k.equip)].map(foldText).sort();
 
 /** O que faz de dois eventos o mesmo, fora o dia: o nome, a hora, o tipo e a pessoa; no que muda de dia, o nome e onde é. */
 function marca(s) {
@@ -189,7 +188,8 @@ export function parecidas(pares, atuais) {
 
 /**
  * As chaves guardadas (as marcações, as partes, os pontos, o extrato) têm o uid do evento e o id da vez: quando ele volta
- * com outro uid, elas seguem com ele. trocas: Map("cal|uid" → {para: "cal|uid", vezes: Map(dia → "cal|uid|vez")}).
+ * com outro uid, elas seguem com ele. trocas: Map("cal|uid" → {para: "cal|uid", vezes: Map(dia → "cal|uid|vez")}); parte
+ * (1.222.0): só as vezes ditas trocaram de evento, e a série continua com o uid dela.
  */
 export function chaveSegue(chave, trocas) {
   const p = String(chave || "").split("|");
@@ -197,24 +197,33 @@ export function chaveSegue(chave, trocas) {
   const t = i >= 0 && trocas.get(`${p[i]}|${p[i + 1]}`);
   if (!t) return chave;
   const vez = p[0] !== "maint" && p[i + 2] && t.vezes.get(diaDaVez(p[i + 2]));
+  if (t.parte && !vez) return chave;
   return [...p.slice(0, i), vez || t.para, ...p.slice(i + (vez ? 3 : 2))].join("|");
 }
 
-/** Os dados do app (lib/store.js) com as chaves dos eventos que voltaram: muda e devolve os mesmos dados. */
-export function dadosSeguem(data, trocas) {
+/** O aviso de uma dose que mudou de chave (1.222.0): o botão que já está no celular tem a de antes (era); noutra hora, ela avisa de novo. */
+function avisada(v, de, para) {
+  const [antes, agora] = [de, para].map((k) => msDaVez(k.split("|").pop()));
+  const era = [...(v.era || []), de].slice(-9);
+  return antes === agora ? { ...v, era } : { targets: v.targets || [], era, mudou: v.on || v.late || new Date().toISOString() };
+}
+
+/** Os dados do app (lib/store.js) com as chaves dos eventos que trocaram de uid: muda e devolve os mesmos dados. */
+export function dadosSeguem(data, trocas, segue = (k) => chaveSegue(k, trocas)) {
   if (!trocas || !trocas.size) return data;
-  const segue = (k) => chaveSegue(k, trocas);
   const chaves = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [segue(k), v]));
   const partes = (p) => ({ ...p, list: (p.list || []).map((x) => (x.entry ? { ...x, entry: segue(x.entry) } : x)) });
   data.checks = chaves(data.checks);
   for (const c of Object.values(data.checks)) {
-    const t = c.moved && trocas.get(`${c.moved.cal}|${c.moved.uid}`);
-    if (t) [c.moved.cal, c.moved.uid] = [t.para.slice(0, t.para.indexOf("|")), t.para.slice(t.para.indexOf("|") + 1)];
+    const m = c.moved;
+    const foi = m ? segue(`${m.cal}|${m.uid}`) : "";
+    // certo: o uid é o do evento novo (sem ele, o recriado se acha pelo nome: home.js, movedRaw)
+    if (m && foi !== `${m.cal}|${m.uid}`) Object.assign(m, { cal: foi.slice(0, foi.indexOf("|")), uid: foi.slice(foi.indexOf("|") + 1), ...(m.recreated ? { certo: true } : {}) });
     if (c.part) c.part = { ...c.part, entry: segue(c.part.entry), id: segue(c.part.id) };
     if (c.parts) c.parts = { ...partes(c.parts), id: segue(c.parts.id) };
   }
   data.parts = Object.fromEntries(Object.entries(data.parts || {}).map(([k, v]) => [segue(k), partes(v)]));
-  data.sent = chaves(data.sent);
+  data.sent = Object.fromEntries(Object.entries(data.sent || {}).map(([k, v]) => (segue(k) === k ? [k, v] : [segue(k), avisada(v, k, segue(k))])));
   for (const x of [...data.score.entries, ...data.score.log]) if (x.key) x.key = segue(x.key);
   return data;
 }

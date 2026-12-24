@@ -376,20 +376,6 @@ export const AnexosMixin = (Base) =>
       return ok;
     }
 
-    /** O item mudou de calendário (um evento novo lá): os anexos vão junto, antes de o de antes sair. */
-    async _moverAnexos(f, ev) {
-      const de = `${f.origCal}|${f.uid}`;
-      if (!this._anxSt || this._anxSt.chave !== de || !(this._anxSt.lista || []).length) return 0;
-      try {
-        const r = await this.api.moverAnexos({ de, cal: f.cal, titulo: ev.summary, inicio: ev.start });
-        this._anxSt = null;
-        return r.movidos || 0;
-      } catch (err) {
-        this._showToast(`Os anexos ficaram no item de antes: ${err.message}`);
-        return 0;
-      }
-    }
-
     // ---------------------------------------------------------------- o comprovante do Paguei
 
     /** Depois do Paguei de uma conta do calendário: anexar o comprovante? (dá para pular) */

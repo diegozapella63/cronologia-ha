@@ -258,7 +258,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], longe: {}, away_cal: { splits: [], moved: [] }, med_info: {}, score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -302,6 +302,10 @@ function normalize(raw, strict = false) {
   for (const [id, v] of Object.entries(obj(raw.longe))) {
     if (CAL_RE.test(id) && v && Array.isArray(v.dias)) out.longe[id] = { dias: v.dias.filter((d) => YMD_RE.test(d)), varrido: YMD_RE.test(v.varrido || "") ? v.varrido : "" };
   }
+  // 1.222.0: as trocas de evento que ainda não acabaram, e de qual uid veio qual (lib/trocar.js)
+  const lista = (v, vale) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object" && vale(x));
+  out.trocas = lista(raw.trocas, (t) => CAL_RE.test(t.cal || "") && CAL_RE.test(t.para || "") && t.uid && obj(t.antes).start && obj(t.depois).start);
+  out.caminho = lista(raw.caminho, (c) => typeof c.de === "string" && typeof c.para === "string");
   // 1.204.0: Informações médicas dos remédios, por "nome|quem" (até MAX_MED_INFO entradas)
   for (const [k, v] of Object.entries(obj(raw.med_info)).slice(0, MAX_MED_INFO)) {
     const s = KEY_RE.test(k) ? cleanSaved(v) : null;
@@ -405,6 +409,8 @@ export class Store {
       next.mirror = this.data.mirror; // the tasks already in the ResolvIA list stay linked
       next.longe = this.data.longe; // são dos calendários daqui, não do arquivo
     }
+    // (as trocas de um arquivo são de outro dia: refazê-las mudaria o calendário de agora)
+    [next.trocas, next.caminho] = [this.data.trocas, this.data.caminho];
     if (this.timer) this.flush({ version: false });
     // 1.221.0: os eventos que vão sair dos calendários só saem com a cópia deles guardada
     if (!this.version(reason, true, extra) && extra) throw Object.assign(new Error("Não consegui guardar a cópia de antes. Confira se há espaço livre e tente de novo."), { code: "no_copy" });
@@ -415,10 +421,10 @@ export class Store {
     return this.data;
   }
 
-  /** 1.221.0: o evento que a pessoa mandou voltar depois do Restaurar: as marcações e os pontos dele vão para o uid novo. */
-  seguir(trocas) {
+  /** 1.221.0: o evento com outro uid: as marcações, os pontos e os avisos dele vão para o novo (segue: outra conta, chave a chave). */
+  seguir(trocas, segue) {
     if (!trocas.size) return;
-    dadosSeguem(this.data, trocas);
+    dadosSeguem(this.data, trocas, segue);
     this.save();
   }
 
@@ -504,6 +510,9 @@ export class Store {
         if (m.summary) c.moved.summary = String(m.summary).slice(0, 200);
         // recreated: moved by creating a new event and deleting the old one (calendars that can't change events)
         if (m.recreated) c.moved.recreated = true;
+        // 1.222.0: o uid é o do evento novo; e os cômodos e os equipamentos dele, para o achado pelo nome não ser o de outro lugar
+        if (m.certo) c.moved.certo = true;
+        if (typeof m.onde === "string") c.moved.onde = m.onde.slice(0, 600);
         // 1.220.1: the date it went to and whose it is (to find the one created again); the day it was due, when the calendar
         // had left it on the day it was done; a copy left behind, that only left the calendar
         if (m.next) c.moved.next = String(m.next).slice(0, 10);
@@ -746,7 +755,7 @@ export class Store {
     for (const k of Object.keys(sc.prizes)) if (k < oldest) delete sc.prizes[k];
     for (const [k, v] of Object.entries(this.data.checks)) if (!(now - Date.parse(v && v.at) < KEEP_CHECKS_DAYS * 86400000)) delete this.data.checks[k];
     for (const [k, v] of Object.entries(this.data.sent)) {
-      const last = Math.max(...["on", "late", "snoozed", "snooze_until"].map((s) => Date.parse(v && v[s]) || 0));
+      const last = Math.max(...["on", "late", "snoozed", "snooze_until", "mudou"].map((s) => Date.parse(v && v[s]) || 0));
       if (now - last > 3 * 86400000) delete this.data.sent[k];
     }
   }

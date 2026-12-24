@@ -25,26 +25,56 @@ const primeiro = (series) => series.flatMap((s) => [s, ...(Array.isArray(s.mudad
 /** Um dia de uma série, para a pessoa ler: «Fisioterapia em 01/01/2027». */
 const oDia = (serie, dia) => ({ summary: `${String(serie.summary || "").slice(0, 44)} em ${dia.split("-").reverse().join("/")}` });
 
+const criar = (casa, id, e) => casa.mandar({ type: "calendar/event/create", entity_id: id, event: toHAEvent(cleanEvent(e)) });
+
+/**
+ * De uma série criada (c: {serie, la, vezes}), os dias tirados saem, e os mudados entram à parte antes de o da série sair: se o
+ * calendário recusa, o dia não some. ja(m) (1.222.0): o dia mudado já entrou, numa troca que parou no meio. Devolve {iguais,
+ * aMais: os dias que não saíram, mudadas: os que entraram, caiu: o Home Assistant parou de responder}.
+ */
+export async function tirarDias(id, c, casa, ja = () => false) {
+  const out = { iguais: [], aMais: [], mudadas: [], caiu: false };
+  const deixa = c.la && c.la.uid && casa.pode(id) & APAGAR;
+  for (const dia of [...(c.serie.fora || []), ...(c.serie.mudadas || []).map((m) => m.de)]) {
+    const vez = c.vezes.get(dia);
+    if (deixa && !vez) continue;
+    const m = (c.serie.mudadas || []).find((x) => x.de === dia);
+    let entrou = !m;
+    try {
+      if (!deixa) throw new Error("o calendário não deixa tirar um dia da série");
+      if (m && !ja(m)) await criar(casa, id, m);
+      if (m) out.mudadas.push(m);
+      entrou = true;
+      await casa.mandar({ type: "calendar/event/delete", entity_id: id, uid: c.la.uid, recurrence_id: vez });
+      c.vezes.delete(dia);
+    } catch (err) {
+      (entrou ? out.aMais : out.iguais).push(oDia(c.serie, dia));
+      if (SEM_RESPOSTA.has(err.code)) out.caiu = true;
+      casa.log.warn(`O dia ${dia} de «${c.serie.summary}» ${entrou ? "continua na série" : "ficou como os outros"}: ${err.message}`);
+    }
+  }
+  return out;
+}
+
 /**
  * Cria as séries num calendário, com os dias tirados e os mudados (que viram um evento à parte: vale em qualquer calendário).
  * casa: {ler(id, desde) → as vezes, mandar(msg), pode(id) → supported_features, ate: o último dia lido, espera(ms), log}.
  * Devolve {criadas: [{serie, la, vezes}], recusadas: [série], semResposta: [série], iguais: [os dias mudados que ficaram como
- * os outros], aMais: [os dias que sobraram na série], erro: o último}; la: a série criada, como o calendário a mostra (null:
- * ele ainda não mostrou). lidos: o que o calendário tinha, se já foi lido; chaves: achar também os dias mudados, para as
+ * os outros], aMais: [os dias que sobraram na série], erro: o último, caiu: parou de responder nos dias de uma}; la: a série
+ * criada, como o calendário a mostra (null: ele ainda não mostrou). lidos: o que o calendário tinha, se já foi lido; chaves: achar também os dias mudados, para as
  * marcações deles seguirem.
  */
 export async function criarSeries(id, series, casa, { lidos: tinha = null, chaves = false } = {}) {
   const espera = casa.espera || ((ms) => new Promise((r) => setTimeout(r, ms)));
   const desde = primeiro(series);
   const antes = new Set((tinha || (await casa.ler(id, desde))).map((e) => e.uid));
-  const criar = (e) => casa.mandar({ type: "calendar/event/create", entity_id: id, event: toHAEvent(cleanEvent(e)) });
   let erro = null;
   const novas = [];
   const recusadas = [];
   let semResposta = [];
   for (const [i, serie] of series.entries()) {
     try {
-      await criar(serie);
+      await criar(casa, id, serie);
       novas.push(serie);
     } catch (err) {
       erro = err;
@@ -75,38 +105,25 @@ export async function criarSeries(id, series, casa, { lidos: tinha = null, chave
     if (criadas[novas.length].la) semResposta = semResposta.slice(1);
     else criadas.pop();
   }
-  // os dias tirados saem, e os mudados entram à parte antes de o da série sair: se o calendário recusa, o dia não some
   const mudadas = [];
   const [iguais, aMais] = [[], []];
+  let caiu = false;
   for (const c of criadas) {
-    const deixa = c.la && c.la.uid && casa.pode(id) & APAGAR;
-    for (const dia of [...(c.serie.fora || []), ...(c.serie.mudadas || []).map((m) => m.de)]) {
-      const vez = c.vezes.get(dia);
-      if (deixa && !vez) continue;
-      const m = (c.serie.mudadas || []).find((x) => x.de === dia);
-      let entrou = !m;
-      try {
-        if (!deixa) throw new Error("o calendário não deixa tirar um dia da série");
-        if (m) await criar(m);
-        if (m) mudadas.push({ c, m });
-        entrou = true;
-        await casa.mandar({ type: "calendar/event/delete", entity_id: id, uid: c.la.uid, recurrence_id: vez });
-        c.vezes.delete(dia);
-      } catch (err) {
-        (entrou ? aMais : iguais).push(oDia(c.serie, dia));
-        casa.log.warn(`O dia ${dia} de «${c.serie.summary}» ${entrou ? "continua na série" : "ficou como os outros"}: ${err.message}`);
-      }
-    }
+    const r = await tirarDias(id, c, casa);
+    caiu = caiu || r.caiu;
+    iguais.push(...r.iguais);
+    aMais.push(...r.aMais);
+    mudadas.push(...r.mudadas.map((m) => ({ c, m })));
   }
   if (chaves && mudadas.length) {
     const dias = await achar(mudadas.map((x) => x.m));
     dias.pares.forEach(({ la }, i) => la && mudadas[i].c.vezes.set(mudadas[i].m.de, { uid: donoDe(la), vez: la.start }));
   }
-  return { criadas, recusadas, semResposta, iguais, aMais, erro };
+  return { criadas, recusadas, semResposta, iguais, aMais, erro, caiu };
 }
 
 /** Para onde vão as chaves de uma série que está no calendário com outro uid (lib/series.js, chaveSegue). */
-const troca = (id, uid, vezes) => ({
+export const troca = (id, uid, vezes) => ({
   para: `${id}|${uid}`,
   vezes: new Map([...vezes].map(([dia, v]) => [dia, typeof v === "string" ? `${id}|${uid}|${v}` : `${id}|${v.uid}|${v.vez}`])),
 });

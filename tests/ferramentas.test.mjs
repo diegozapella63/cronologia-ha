@@ -95,6 +95,7 @@ function setup({ app = {}, gerencia = null } = {}) {
   g.act = async (action, body) => g.calls.push([action, body]);
   const home = new Home({ ha, store, log: makeLog(), rest: "http://ha/api", token: "", calState: () => calStates, gerencia: g, todos: null, onChange: () => {} });
   home.tracked.set("calendar.casa", { sub: null, poll: null, events: evs["calendar.casa"], day: "2026-11-02" });
+  home.trocas.casa = () => ({ ler: async (id) => evs[id], pode: (id) => FEATURES[id], mandar: (msg) => ha.send(msg), espera: async () => {}, log: makeLog() });
   home.persons.set("person.ana", { id: "person.ana", name: "Ana", user_id: "u-ana", trackers: [] });
   const calls = [];
   const log = makeLog();
@@ -116,6 +117,7 @@ function setup({ app = {}, gerencia = null } = {}) {
     },
     updateEvent: async (cal, uid, ev, opts) => {
       calls.push(["update", cal, uid, ev, opts]);
+      if (!(FEATURES[cal] & 4)) return home.trocas.mudar({ cal, uid, event: ev, raw: opts.antes }); // (o do Google: lib/trocar.js)
       model.update(cal, uid, ev, opts.recurrence_id);
     },
     deleteEvent: async (cal, uid, opts) => {
@@ -846,17 +848,22 @@ describe("editar_compromisso", () => {
     await refused("editar_compromisso", { id: "calendar.casa|net|2026-11-04", dose: "1" }, /dose só vale num evento de remédio; este é conta a pagar/);
     await refused("editar_compromisso", { id: "calendar.pessoal|dent|2026-11-03T15:00:00-03:00", quem: "Ana" }, /quem só vale num evento de remédio ou rotina da casa ou manutenção\.$/);
   });
-  it("a calendar that can't change events (Google): deleted and created again; a repeating one starts again on that day", async () => {
+  it("a calendar that can't change events (Google): created again, and only then the old one deleted; a repeating one starts again on that day", async () => {
     const s = setup();
     const r = await s.call("editar_compromisso", { id: "calendar.familia|nat|2026-11-02T07:00:00-03:00", inicio: "06:30" });
     const types = s.ha.sent.map((m) => m.type);
-    assert.deepEqual(types, ["calendar/event/delete", "calendar/event/create"]);
-    assert.equal(s.ha.sent[1].event.dtstart, "2026-11-02T06:30:00-03:00");
+    assert.deepEqual(types, ["calendar/event/create", "calendar/event/delete"]);
+    assert.equal(s.ha.sent[0].event.dtstart, "2026-11-02T06:30:00-03:00");
     assert.match(r.texto, /^Alterado: Natação · 02\/11\/2026 \(segunda\) 06:30–07:30 · Família\. Antes: .*id: calendar\.familia\|novo-1\|2026-11-02T06:30:00-03:00$/);
     s.evs["calendar.familia"].push({ uid: "coral", summary: "Coral", start: "2026-11-02T20:00:00-03:00", end: "2026-11-02T21:00:00-03:00", rrule: "FREQ=WEEKLY", recurrence_id: "20261102T200000" });
     const r2 = await s.call("editar_compromisso", { id: "calendar.familia|coral|20261102T200000", inicio: "20:30" });
-    assert.equal(s.ha.sent.at(-1).event.rrule, "FREQ=WEEKLY");
+    assert.equal(s.ha.sent.at(-2).event.rrule, "FREQ=WEEKLY");
     assert.match(r2.texto, /a série recomeça neste dia/);
+    // 1.222.0: um solto da mesma pessoa, com o mesmo nome e a mesma hora, no mesmo dia: a série saía e não voltava
+    s.evs["calendar.familia"].push({ uid: "solto", summary: "Coral", start: "2026-11-02T20:30:00-03:00", end: "2026-11-02T21:30:00-03:00" });
+    const serie = s.evs["calendar.familia"].find((e) => e.rrule && e.summary === "Coral");
+    await s.call("editar_compromisso", { id: `calendar.familia|${serie.uid}|${serie.recurrence_id || serie.start}`, local: "Igreja" });
+    assert.deepEqual(s.evs["calendar.familia"].filter((e) => e.summary === "Coral").map((e) => [e.rrule || "", e.location || ""]).sort(), [["", ""], ["FREQ=WEEKLY", "Igreja"]]);
   });
   it("refused: nothing to change, a read-only calendar, an event without uid, an id that isn't there or is wrong, a bill of the GerencIA", async () => {
     const { refused } = setup();

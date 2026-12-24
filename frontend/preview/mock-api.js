@@ -539,15 +539,40 @@ export class MockApi {
     return null;
   }
 
-  async updateEvent(id, uid, event, { recurrenceId, range } = {}) {
+  /** Como o servidor (lib/trocar.js): onde o calendário não deixa mudar, ou para ir a outro, o novo entra e só então o de antes sai. */
+  async updateEvent(de, deUid, event, { recurrenceId, range, para, outro } = {}) {
     await wait(80);
-    this.model.update(id, { uid, event, recurrence_id: recurrenceId, recurrence_range: range });
-    this._changed(id);
-    return null;
+    const { entity_id: id, uid } = await this.eventoAtual(de, deUid);
+    const onde = para || id;
+    const dele = { uid, recurrence_id: recurrenceId, recurrence_range: range };
+    if (onde === id && !outro && this.model.calendars[id].features & 4) {
+      this.model.update(id, { ...dele, event });
+      this._changed(id);
+      return { entity_id: id, uid };
+    }
+    if (!(this.model.calendars[onde].features & 1 && this.model.calendars[id].features & 2)) throw Object.assign(new Error("Esse calendário não deixa mudar eventos"), { code: "not_supported" });
+    this.model.create(onde, event);
+    const novo = this.model.calendars[onde].events.at(-1).uid;
+    this.model.remove(id, dele);
+    if (!recurrenceId) {
+      this.caminho.set(`${id}|${uid}`, { entity_id: onde, uid: novo });
+      if (this._anx().has(`${id}|${uid}`)) this._anx().set(`${onde}|${novo}`, this._anx().get(`${id}|${uid}`));
+      this._anx().delete(`${id}|${uid}`);
+    }
+    for (const c of new Set([id, onde])) this._changed(c);
+    return { entity_id: onde, uid: novo };
   }
 
-  async deleteEvent(id, uid, { recurrenceId, range } = {}) {
+  async eventoAtual(id, uid, rid) {
+    this.caminho = this.caminho || new Map(); // de qual uid veio qual
+    let e = { entity_id: id, uid };
+    while (this.caminho.has(`${e.entity_id}|${e.uid}`)) e = this.caminho.get(`${e.entity_id}|${e.uid}`);
+    return { ...e, recurrence_id: rid || null };
+  }
+
+  async deleteEvent(de, deUid, { recurrenceId, range } = {}) {
     await wait(80);
+    const { entity_id: id, uid } = await this.eventoAtual(de, deUid);
     this.model.remove(id, { uid, recurrence_id: recurrenceId, recurrence_range: range });
     this._changed(id);
     return null;
@@ -655,12 +680,5 @@ export class MockApi {
   async anexoNotebook(a) {
     for (const l of this._anx().values()) for (const x of l) if (x.id === a.id) x.notebook = { estado: "na_fila" };
     return { slug: `${a.hash}-${a.id}`, notebook: { estado: "na_fila" } };
-  }
-
-  async moverAnexos(q) {
-    const l = this._anx().get(q.de) || [];
-    this._anx().delete(q.de);
-    this._anx().set(`${q.cal}|novo-${String(q.titulo || "").toLowerCase()}`, l);
-    return { movidos: l.length };
   }
 }

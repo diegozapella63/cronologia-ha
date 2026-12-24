@@ -183,21 +183,18 @@ describe("1.193.0: os Anexos", () => {
     fs.rmSync(path.join(stack.dirs.share, "cronologia", "notebook", "entrada"), { recursive: true, force: true });
     estado({ conectado: true, ultimo: { [`cronologia/${slug}`]: { estado: "erro", em: "2026-12-13T10:00:00-03:00", motivo: "limite de fontes" } } });
     assert.deepEqual((await lista(chave)).anexos[0].notebook, { estado: "erro", em: "2026-12-13T10:00:00-03:00", motivo: "limite de fontes" });
-    // apagar sem rótulo; nada a mover
+    // apagar sem rótulo
     assert.equal((await fetch(`${stack.url}/api/anexos/${anexo.hash}/${anexo.id}`, { method: "DELETE" })).status, 200);
-    const mv = await fetch(`${stack.url}/api/anexos/mover?${q({ de: chave, cal: "calendar.pessoal", titulo: "Vacina do Rex", inicio: `${day(12)}T09:30:00` })}`, { method: "POST" });
-    assert.ok([200, 404].includes(mv.status));
     assert.equal((await fetch(`${stack.url}/api/anexos?${q({ chave: "x" })}`)).status, 200);
   });
 
   it("mudou de calendário: os anexos vão junto", async () => {
     await c.call("calendar/event/create", { entity_id: "calendar.casa", event: { summary: "Revisar o aquecedor", start: day(30), end: day(31), description: "#manutenção\nA cada: 1 ano" } });
     const { chave: de } = await (await enviar({ cal: "calendar.casa", titulo: "Revisar o aquecedor", inicio: day(30), tipo: "manutencao", rotulo: "manual" }, PDF, "manual.pdf")).json();
-    await c.call("calendar/event/create", { entity_id: "calendar.pessoal", event: { summary: "Revisar o aquecedor", start: day(30), end: day(31), description: "#manutenção\nA cada: 1 ano" } });
-    const r = await fetch(`${stack.url}/api/anexos/mover?${q({ de, cal: "calendar.pessoal", titulo: "Revisar o aquecedor", inicio: day(30) })}`, { method: "POST" });
-    assert.deepEqual(await r.json(), { movidos: 1 });
-    await c.call("calendar/event/delete", { entity_id: "calendar.casa", uid: de.split("|")[1] });
+    // 1.222.0: numa ordem só, com a mudança
+    const r = await c.call("calendar/event/update", { entity_id: "calendar.casa", uid: de.split("|")[1], para: "calendar.pessoal", event: { summary: "Revisar o aquecedor", start: day(30), end: day(31), description: "#manutenção\nA cada: 1 ano" } });
     const para = `calendar.pessoal|${await uidDe("calendar.pessoal", "Revisar o aquecedor")}`;
+    assert.equal(`${r.entity_id}|${r.uid}`, para);
     assert.deepEqual((await lista(para)).anexos.map((a) => a.nome), ["manual.pdf"]);
   });
 
@@ -234,7 +231,7 @@ describe("1.193.0: os Anexos", () => {
   });
 
   // 1.194.0 (o CI: «94.98% branch coverage does not meet threshold of 95%»): os caminhos que faltavam
-  it("os caminhos que faltavam: a lista sem chave, mover sem o de antes e dois de uma vez, o item sem título no Gemini Notebook", async () => {
+  it("os caminhos que faltavam: a lista sem chave, dois de uma vez para outro calendário, o item sem título no Gemini Notebook", async () => {
     assert.deepEqual((await (await fetch(`${stack.url}/api/anexos`)).json()).anexos, [], "sem a chave: nada");
     await c.call("calendar/event/create", { entity_id: "calendar.casa", event: { summary: "Limpar a calha", start: day(40), end: day(41), description: "#manutenção\nA cada: 6 meses" } });
     const de = `calendar.casa|${await uidDe("calendar.casa", "Limpar a calha")}`;
@@ -250,11 +247,8 @@ describe("1.193.0: os Anexos", () => {
     fs.rmSync(entrada, { recursive: true, force: true });
     estado({ conectado: true, ultimo: { [`cronologia/${slug}`]: {} } });
     assert.deepEqual((await lista(de)).anexos.find((a) => a.id === anexo.id).notebook, { estado: "", em: "" });
-    // mover sem o de antes: nada; os dois de uma vez
-    await c.call("calendar/event/create", { entity_id: "calendar.pessoal", event: { summary: "Limpar a calha", start: day(40), end: day(41), description: "#manutenção\nA cada: 6 meses" } });
-    const para = { cal: "calendar.pessoal", titulo: "Limpar a calha", inicio: day(40) };
-    assert.deepEqual(await (await fetch(`${stack.url}/api/anexos/mover?${q(para)}`, { method: "POST" })).json(), { movidos: 0 });
-    assert.deepEqual(await (await fetch(`${stack.url}/api/anexos/mover?${q({ de, ...para })}`, { method: "POST" })).json(), { movidos: 2 });
-    await waitFor(() => /Anexos: 2 arquivos foram com o item para outro calendário/.test(stack.logs()), { what: "o log do mover" });
+    // os dois de uma vez
+    await c.call("calendar/event/update", { entity_id: "calendar.casa", uid: de.split("|")[1], para: "calendar.pessoal", event: { summary: "Limpar a calha", start: day(40), end: day(41), description: "#manutenção\nA cada: 6 meses" } });
+    assert.deepEqual((await lista(`calendar.pessoal|${await uidDe("calendar.pessoal", "Limpar a calha")}`)).anexos.map((a) => a.nome).sort(), ["foto.png", "nota.pdf"]);
   });
 });

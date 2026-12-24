@@ -20,7 +20,7 @@ export const REX = { name: "Rex", pet: true, phone: false, reach: true, care: "A
 export const SCORE = { enabled: true, period: "semana", participants: ["Ana", "Davi"], leader: "Ana", current: { key: "k", label: "16 a 22/11", start: "2026-11-16", end: "2026-11-22" }, rows: [], entries: [] };
 
 export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixin, MudouMixin) {
-  constructor({ home = {}, app = {}, api = fakeApi(), me = "Ana", cals = [CASA, SAUDE], away = null, full = false, form = {}, now = NOW, def = null } = {}) {
+  constructor({ home = {}, app = {}, api = fakeApi(), me = "Ana", cals = [CASA, SAUDE], away = null, full = false, form = {}, now = NOW, def = null, saveFails = null } = {}) {
     super(api);
     this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [ANA, DAVI], caregivers: [], gerencia: { ligado: false, contas: [] }, catalog: [], todos: { lists: [], items: [] }, score: null, ...home };
     this._app_ = { ...app };
@@ -35,6 +35,7 @@ export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixi
     this.opened = [];
     this.went = [];
     this.saved = [];
+    this.saveFails = saveFails;
     this.refreshed = [];
     this.dones = [];
     this._store = { refresh: (c) => this.refreshed.push(c), query: () => [] }; // 1.181.0: o _serieNoDia
@@ -96,8 +97,13 @@ export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixi
   async _go(path) {
     this.went.push(path);
   }
-  async _saveInPlace(f, ev) {
-    this.saved.push([f.uid, ev]);
+  async _mudarEvento(f, ev, mais = {}) {
+    if (this.saveFails) throw this.saveFails;
+    this.saved.push([f.uid, ev, ...(f.cal !== f.origCal ? [{ para: f.cal }] : []), ...(Object.keys(mais).length ? [mais] : [])]);
+  }
+  _numeroDoSalvar(f) {
+    this._setForm({ pedido: f.pedido || "janela-1" });
+    return { pedido: f.pedido || "janela-1", deNovo: !!f.pedido };
   }
   _done(msg, cal, start) {
     this.dones.push([msg, cal, start]);

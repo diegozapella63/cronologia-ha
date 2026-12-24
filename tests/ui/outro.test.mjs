@@ -306,7 +306,7 @@ describe("o Repete do compromisso com o Outro", () => {
     assert.deepEqual([app._form.repeat, app._form.cada, salva()], ["MONTHLY", null, `FREQ=MONTHLY${FIM31}`]);
     assert.equal(salva(app._repeteCada(app._form, { n: 2, unit: "meses" })), `FREQ=MONTHLY;INTERVAL=2${FIM31}`);
     assert.equal(salva({ date: "2027-03-10" }), "FREQ=MONTHLY");
-    assert.equal(app._form.before.rrule, `FREQ=MONTHLY${FIM31}`);
+    assert.equal(app._form.raw.rrule, `FREQ=MONTHLY${FIM31}`, "o de antes, que vai com o pedido");
   });
 
   it("um «a cada 1» é a pronta da unidade; o fim da repetição fica", async () => {

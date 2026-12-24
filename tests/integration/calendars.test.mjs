@@ -134,12 +134,11 @@ describe("what each calendar allows (CalDAV, Google, Outlook without editing)", 
     await assert.rejects(c.call("calendar/event/update", { entity_id: "calendar.nextcloud", uid: ev.uid, event: { summary: "Feira livre", start: isoAt(2, 8), end: isoAt(2, 9) } }), { code: "not_supported" });
     await assert.rejects(c.call("calendar/event/delete", { entity_id: "calendar.nextcloud", uid: ev.uid }), { code: "not_supported" });
   });
-  it("Google creates and deletes (so the app edits by deleting and creating), but does not update", async () => {
+  it("Google creates and deletes, but does not update: the app creates the new one and deletes the old one, in one order (1.222.0)", async () => {
     const ev = (await stack.events("calendar.familia", 0, 3)).find((e) => e.summary === "Consulta do Theo");
-    await assert.rejects(c.call("calendar/event/update", { entity_id: "calendar.familia", uid: ev.uid, event: { summary: "Consulta", start: isoAt(0, 16), end: isoAt(0, 17) } }), { code: "not_supported" });
-    await c.call("calendar/event/delete", { entity_id: "calendar.familia", uid: ev.uid });
-    await c.call("calendar/event/create", { entity_id: "calendar.familia", event: { summary: "Consulta do Theo (pediatra)", start: isoAt(0, 16), end: isoAt(0, 17), description: "Levar a carteirinha" } });
+    const novo = await c.call("calendar/event/update", { entity_id: "calendar.familia", uid: ev.uid, event: { summary: "Consulta do Theo (pediatra)", start: isoAt(0, 16), end: isoAt(0, 17), description: "Levar a carteirinha" }, antes: ev });
     const now = (await stack.events("calendar.familia", 0, 3)).filter((e) => e.summary.startsWith("Consulta do Theo"));
+    assert.deepEqual([novo, novo.uid === ev.uid], [{ entity_id: "calendar.familia", uid: now[0].uid }, false]);
     assert.deepEqual(
       now.map((e) => [e.summary, e.description]),
       [["Consulta do Theo (pediatra)", "Levar a carteirinha"]],
@@ -148,8 +147,7 @@ describe("what each calendar allows (CalDAV, Google, Outlook without editing)", 
   it("Google: a repeating one edited is the whole series starting on that day", async () => {
     const occ = (await stack.events("calendar.familia", -15, 15)).filter((e) => e.summary === "Natação");
     assert.ok(occ.length >= 4);
-    await c.call("calendar/event/delete", { entity_id: "calendar.familia", uid: occ[0].uid });
-    await c.call("calendar/event/create", { entity_id: "calendar.familia", event: { summary: "Natação (piscina nova)", start: isoAt(1, 7), end: isoAt(1, 8), rrule: "FREQ=WEEKLY" } });
+    await c.call("calendar/event/update", { entity_id: "calendar.familia", uid: occ[0].uid, event: { summary: "Natação (piscina nova)", start: isoAt(1, 7), end: isoAt(1, 8), rrule: "FREQ=WEEKLY" }, antes: occ[0] });
     const now = (await stack.events("calendar.familia", -15, 15)).filter((e) => e.summary.startsWith("Natação"));
     assert.ok(now.every((e) => e.summary === "Natação (piscina nova)"));
     assert.equal(now[0].start, isoAt(1, 7), "nothing before the day edited");
