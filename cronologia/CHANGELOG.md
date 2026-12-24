@@ -1,5 +1,48 @@
 # Mudanças
 
+## 1.221.0
+
+- **Backup**: o backup, o **Baixar JSON** e o **Baixar ZIP** guardam também os remédios, as rotinas, as contas e as manutenções. O **Restaurar** e o **Importar** criam de novo os que faltarem, com as marcações e os pontos. Antes, os eventos não voltavam.
+  - **Backup antigo**: continua abrindo, e a tela diz o que falta nesse arquivo.
+  - **Arquivo quebrado ou de outro app**: o **Importar** recusa antes de mexer nos dados e diz por quê. Antes, as pessoas, os pontos e as marcações podiam sumir.
+- **Agenda (.ics)**: o que se repete vai no arquivo uma vez só, com a repetição. Antes, cada dia ia separado, e trazer o arquivo de volta enchia o calendário de cópias.
+  - **Escolher .ics**: o que já está no calendário vem desmarcado.
+- **Começar do zero**: sem o Home Assistant, o app avisa e não apaga nada. Se um evento não sair do calendário, a tela diz qual.
+- **Dia 29, 30 ou 31**: a conta, a rotina ou o evento de todo mês aparece também nos meses curtos, no último dia. Antes, esses meses ficavam sem.
+  - **Os que você já tinha**: abra cada um e toque em **Salvar** para valer.
+- **Manutenção**: a de 3 em 3 anos e a vencida há mais de 200 dias não somem mais do app.
+  - **Editar pela lista do Agora**: abre com a data da próxima vez. Antes, abria com a da última, e o **Salvar** mudava a próxima vez para lá.
+- **Contas pelo CorrerIA**: a conta de R$ 1.000 ou mais, criada ou mudada pelo CorrerIA, guarda o valor certo. Antes, R$ 1.234,56 virava R$ 1,23.
+  - **As que ficaram erradas**: voltam ao valor certo sozinhas.
+- **Salvar sem o Home Assistant**: o aviso vem na hora, e o que você escreveu fica na janela. Antes, tocar em **Salvar** de novo criava o evento duas vezes.
+  - **Demérito, pessoa, calendário e dias fora**: sem conseguir salvar, a janela continua aberta. Antes, a janela fechava dizendo que tinha salvado.
+- **Duas pessoas no mesmo evento**: se alguém mudar ou apagar o evento enquanto você edita, o **Salvar** pergunta: **Ver o novo** ou **Salvar o meu**. Antes, a mudança da outra pessoa sumia.
+- **Relatório**, **Gráficos** e PDF: os três mostram a mesma porcentagem, contada só até agora. O resto do período aparece à parte, como «mais 8 até o dia 31». Antes, o compromisso de amanhã contava como não feito.
+  - **Último ano**: quem tomou o remédio todos os dias vê 100%. Antes, só as marcações dos últimos 120 dias contavam.
+  - **Pontos por pessoa** e **Deméritos**: aparecem nas duas telas e no PDF.
+  - **Depois de feita** e manutenção: contam no dia em que venceram. Antes, a rotina feita aparecia como não feita, e a manutenção ficava de fora.
+  - **Marcado no dia seguinte**: a dose e a rotina deixam de contar como esquecidas.
+  - **Férias e feriados**: a rotina pausada nesses dias não conta como não feita.
+  - **Resumo**: o nome de cada número cabe inteiro, com a conta em palavras: «8 de 9 feitas».
+  - **Remédios**: a barra tem o tamanho da porcentagem de cada um.
+  - **Doses de remédio**: o calendário tem os dias da semana e as datas. Embaixo, a lista dos dias com dose esquecida.
+  - **Calendário sem resposta**: a tela e o PDF dizem qual ficou de fora.
+- **Família**: cada pessoa e cada pet numa linha, com um resumo e o lápis. Um toque abre a janela da pessoa, com o **Tipo**, o **Perfil**, o **Calendário**, os **Avisos no celular** e a **Cor**.
+- **Cor de cada pessoa**: igual em todas as janelas, nos **Gráficos**, no **Relatório** e no PDF.
+- **Agora no computador**: o **Procurar** fica numa linha em cima. A folhinha e o **Resumo** começam juntos, sem o espaço vazio em volta.
+- **Tela cheia**: o que acontece ao mesmo tempo aparece inteiro, com o número de compromissos. O **Depois** mostra só linhas inteiras, e o placar grande fica com o espaço que sobrar.
+  - **Conversar**: um número vermelho diz quantas mensagens você não leu.
+  - **Procurar**: a lista abre inteira dentro da tela. Sem resultado, o **Limpar** apaga o que você escreveu.
+  - **Recolher a Conversa sozinha**, do CorrerIA: as **Anotações** seguem o tempo escolhido, até 120 minutos.
+- **Calendário**, na **Semana**, em **3 dias** e no **Dia**: os nomes aparecem em linhas inteiras. Antes, a última linha saía cortada.
+- **No celular**: o título de um cartão não fica mais em cima da contagem. Com **Marcar por outras pessoas** ligado, o nome da rotina cabe inteiro.
+  - **Recompensas** em tela estreita: quem venceu, o placar e o prêmio aparecem inteiros.
+- **Mais fácil de ler**: as letras claras demais ficaram mais fortes, no tema claro e no escuro. São os dias da semana, os dias verdes, a linha já feita e os pontos.
+- **Mais fácil de tocar**: o círculo de feito, os botões de quem fez, o **Desfazer** e o **Abrir tudo** das janelas aceitam o toque em volta. O desenho é igual.
+- **Um nome para cada coisa**: **Rotina**, **Começa**, **Repete** e **Observações** em todas as janelas. Antes, a repetição tinha três nomes: **Repetir**, **Repete** e **Frequência**.
+  - **Repete**: no evento, as escolhas são **Todo dia**, **Toda semana**, **Todo mês** e **Todo ano**.
+- **Teclado no computador**: o Tab pula **Pausadas**, **Ocultos**, **Tomados** e **Ver mais**, como os outros títulos que abrem.
+
 ## 1.220.1
 
 - **Feito** numa rotina que volta dias depois de feita: agora sempre marca. Às vezes o toque não marcava nada, e mesmo assim o app avisava «Feito», com os pontos.

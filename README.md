@@ -41,7 +41,7 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Cômodos e equipamentos** do [InventarIA](https://github.com/diegozapella63/inventario-ha), pelo ResolvIA: etiquetas curtas nas rotinas, manutenções e tarefas.
 - **Recompensas**: placar da casa com pontos por tarefa feita, **deméritos** que tiram pontos, pontos avulsos, quem está na frente, o prêmio da semana (ou do mês), o extrato de cada ponto, o histórico de quem venceu e um **lembrete diário** no celular com quem está ganhando (o toque abre as Recompensas).
 - **Férias**: de quando até quando rotinas, tarefas, deméritos e manutenção ficam pausados (os remédios continuam), com um card na Agora para ninguém achar que sumiu tudo.
-- **Aviso de remédio no celular** (liga em **Mais › Avisos**) pelo app Home Assistant, com **Tomei** e **Adiar 15 min** no aviso, e de novo se atrasar, também para quem cuida (o remédio do pet vai para o celular de alguém).
+- **Aviso de remédio no celular** (liga em **Mais › Configurações › Opções**) pelo app Home Assistant, com **Tomei** e **Adiar 15 min** no aviso, e de novo se atrasar, também para quem cuida (o remédio do pet vai para o celular de alguém).
 - **Contas do GerencIA**: com o [GerencIA](https://github.com/diegozapella63/gerencia-ha) instalado, as contas e faturas aparecem aqui e o **Paguei** dá baixa lá.
 - **Remédios no EconomIA**: o [EconomIA](https://github.com/diegozapella63/economia-ha) pode pôr um remédio daqui na **Reposição** dele (só o nome e a dose).
 - **MemorIA no Agora**: com o [MemorIA](https://github.com/diegozapella63/memoria-ha) instalado, a anotação que vale agora e as duas próximas aparecem na Agora.
@@ -52,10 +52,10 @@ A primeira instalação leva alguns minutos, porque o app é montado no próprio
 - **Criar, editar e apagar** nos calendários que permitem, com **repetição** (só este ou este e os próximos) e **Desfazer**.
 - **Anexos** nas contas (boleto, fatura, comprovante), nas manutenções (nota, laudo, garantia, manual) e nos remédios (receita, bula): PDF ou foto, com **Baixar**, **Ler com a IA** (só sugestões, que você confere) e **Mandar ao Gemini Notebook** pelo CorrerIA.
 - **Gráficos e Relatório** (com PDF) que dizem se a casa vai bem ou mal: quem faz o quê, as doses de remédio no horário, atrasadas e esquecidas, o feito × esperado de cada mês, as rotinas atrasadas de cada cômodo e, com o placar, os pontos por pessoa.
-- **Arquivos .ics**: importar convites e exportar os calendários.
+- **Arquivos .ics**: importar convites e exportar os calendários, com as repetições.
 - **Sensores** de remédios, rotinas, manutenção, férias e do próximo compromisso (para avisar antes), e o evento `cronologia_feito` para automações e etiquetas NFC.
-- **Dados**: exportar em ZIP, CSV ou JSON, backup em `share/cronologia`, importar, versões anteriores automáticas e começar do zero (apaga também os eventos dos calendários ligados aqui, com uma cópia para voltar).
-- **Mais, um menu**: Calendários (nome, cor e mostrar/ocultar de cada um, sincronizados entre aparelhos), Rotinas (com o **Agrupar por** tipo, quem faz, cômodo ou frequência, o **Selecionar** para mudar ou apagar várias de uma vez e, no fim, as **Mais puladas** e as **Esquecidas**), Recompensas, Avisos, Férias, Configurações (Integrações, Dados, Aparência e Opções) e **Sobre**.
+- **Dados**: exportar em ZIP, CSV ou JSON, backup em `share/cronologia` (com os remédios, as rotinas, as contas e as manutenções dos calendários), importar, versões anteriores automáticas e começar do zero (apaga também os eventos dos calendários ligados aqui, com uma cópia para voltar).
+- **Mais, um menu**: Calendários (nome, cor e mostrar/ocultar de cada um, sincronizados entre aparelhos), Rotinas (com o **Agrupar por** tipo, quem faz, cômodo ou repetição, o **Selecionar** para mudar ou apagar várias de uma vez e, no fim, as **Mais puladas** e as **Esquecidas**), Pontuação, Família (as pessoas, os pets e os dias fora), Configurações (Integrações, Dados, Aparência e Opções) e **Sobre**.
 - **Outlook, Google e Alexa**: o Outlook entra pelo MS365 Calendar (HACS) ou por um link .ics; o Google, pela integração oficial; e o que você pede para a Alexa aparece quando ela usa uma dessas agendas.
 - **Celular e computador**: feito para o celular; com a tela larga, barra lateral com um mês pequeno e os calendários.
 - **Tema claro e escuro** seguindo o Home Assistant, e a **Cor do dia**: a cor do app muda todo dia, a mesma em todos os apps da família (ou fica fixa na que você escolher).
