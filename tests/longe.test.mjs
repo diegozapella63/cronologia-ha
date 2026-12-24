@@ -159,11 +159,11 @@ describe("Longe: a procura das que já tinham sumido", () => {
 
   it("o backup não espera: procura na hora, sem as pausas; sem resposta, tenta de novo em 1 hora", async () => {
     const c = casa({ varrido: "", pausa: 60000, eventos: [manut(-400)] });
-    await c.longe.garante(CAL);
+    assert.equal(await c.longe.garante(CAL), true);
     await c.longe.procura(CAL);
     assert.equal(c.lidas.length, 0, "um calendário que o app não acompanha");
     await c.chega();
-    await Promise.all([c.longe.garante(CAL), c.longe.garante(CAL)]);
+    assert.deepEqual(await Promise.all([c.longe.garante(CAL), c.longe.garante(CAL)]), [true, true]);
     assert.deepEqual(c.lista(), [["extintor", dia(-400)]]);
     const n = c.lidas.length;
     await c.longe.garante(CAL);
@@ -172,7 +172,7 @@ describe("Longe: a procura das que já tinham sumido", () => {
     const f = casa({ varrido: "", eventos: [manut(-400)] });
     f.cai = () => true;
     await f.chega();
-    await f.longe.garante(CAL);
+    assert.equal(await f.longe.garante(CAL), false, "1.222.0: quem pediu fica sabendo que falta");
     assert.deepEqual([f.lista(), f.longe.sabe(CAL), f.store.data.longe[CAL].varrido], [[], false, ""]);
     assert.match(JSON.stringify(f.log.lines || f.log), /não consegui procurar em calendar\.casa/);
   });

@@ -5,7 +5,7 @@
 // entity registry, an AI Task, people with phones (notify.mobile_app_*), the
 // event bus and the REST states API (sensors).
 //   Test helpers: GET /dev/notifications, POST /dev/fire {event_type, data},
-//   POST /dev/falhas {ws: [commands], rest: [calendars], como: {command: "cai" | "cai_depois" | "demora"}} (what fails from now
+//   POST /dev/falhas {ws: [commands], rest: [calendars], longe: [calendars] (only the reads of over 500 days from now), como: {command: "cai" | "cai_depois" | "demora"}} (what fails from now
 //   on; como, only the next one: Home Assistant goes away before doing it, after doing it, or does it and never answers. Away
 //   until the next POST: the calendars stay), GET /api/states/<entity>.
 //   Variants for the tests (env): FAKE_NO_UPDATE=calendar.x (creates and deletes, no
@@ -29,6 +29,7 @@ const MEDIA_DIR = process.env.FAKE_MEDIA_DIR || process.env.MEDIA_DIR || "./.dat
 const WITH_AI = process.env.FAKE_HA_NO_AI !== "1";
 const FAILS = new Set((process.env.FAKE_FAIL || "").split(",").filter(Boolean));
 const FAILS_REST = new Set((process.env.FAKE_FAIL_REST || "").split(",").filter(Boolean));
+const LONGE = new Set();
 const COMO = new Map();
 let fora = false;
 
@@ -380,7 +381,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === "/dev/falhas" && req.method === "POST") {
     const b = await readBody(req);
-    for (const [quais, novas] of [[FAILS, b.ws], [FAILS_REST, b.rest]]) {
+    for (const [quais, novas] of [[FAILS, b.ws], [FAILS_REST, b.rest], [LONGE, b.longe]]) {
       quais.clear();
       for (const x of novas || []) quais.add(x);
     }
@@ -426,8 +427,8 @@ const server = http.createServer(async (req, res) => {
   const m = url.pathname.match(/^\/api\/calendars\/(calendar\.[a-z0-9_]+)$/);
   if (m && req.method === "GET") {
     if (!model.calendars[m[1]]) return res.writeHead(400).end();
-    if (FAILS_REST.has(m[1])) return res.writeHead(500).end("500: Internal Server Error");
     const from = Date.parse(url.searchParams.get("start"));
+    if (FAILS_REST.has(m[1]) || (LONGE.has(m[1]) && from > Date.now() + 500 * 86400000)) return res.writeHead(500).end("500: Internal Server Error");
     const to = Date.parse(url.searchParams.get("end"));
     if (!(to > from)) return res.writeHead(400).end();
     const api = model.occurrences(m[1], from, to).map((e) => ({

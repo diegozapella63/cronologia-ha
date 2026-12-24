@@ -143,6 +143,7 @@ const todos = new Todos({ ha, log, onChange: () => (home.changed(), mirror.sched
 const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia") });
 // 1.193.0 (o dono: «Pode fazer conforme todas suas sugestões»): os Anexos das contas, das manutenções e dos remédios
 const arquivos = new Arquivos({ dir: path.join(DATA_DIR, "anexos"), log });
+store.anexos = arquivos;
 // 1.194.0 (o dono, sobre os gráficos: «Gostei de todas as sugestões, faça todas»): o histórico dos gráficos que importam
 const historico = new Historico({ arquivo: path.join(DATA_DIR, "historico.json"), log });
 const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, calReg: () => regKnown, gerencia, todos, onChange: pushHome, pausaLonge: Number(process.env.CRONOLOGIA_LONGE_MS) || undefined }); // o env: só nos testes
@@ -372,7 +373,7 @@ const vez = (e) => `${e.uid || e.summary}|${e.recurrence_id || ""}|${e.start}`;
  * desde (ms): o primeiro dia de um backup mais velho; até ele, em pedaços de 800 dias, no máximo 12 (como a tela no .ics):
  * o que passou de um ano atrás voltava em dobro.
  */
-async function lerCalendario(id, desde = Infinity) {
+async function lerCalendario(id, desde = Infinity, semLonge = null) {
   let de = daquiA(0, -1);
   const fim = daquiA(400);
   const events = await fetchEvents(id, de.toISOString(), fim.toISOString());
@@ -384,8 +385,14 @@ async function lerCalendario(id, desde = Infinity) {
     events.push(...(await fetchEvents(id, de.toISOString(), ate.toISOString())).filter((e) => !vistas.has(vez(e)) && vistas.add(vez(e))));
   }
   const tem = new Set(events.map((e) => e.uid));
-  return [...events, ...(await home.maisLonge(id, de, fim)).filter((e) => !tem.has(e.uid))];
+  const longe = await home.maisLonge(id, de, fim, () => {
+    if (!semLonge) throw coded("ha_error", HA_FORA); // o Restaurar criaria de novo a que já está lá
+    semLonge();
+  });
+  return [...events, ...longe.filter((e) => !tem.has(e.uid))];
 }
+/** 1.222.0: o que o backup, ou o Começar do zero, diz que ficou de fora quando só as de longe não responderam. */
+const deLonge = (name) => `as manutenções de ${name} para daqui a mais de um ano`;
 
 /** 1.222.0: as vezes em volta dos dias ditos e, com serie, também as de um ano atrás a 400 dias à frente (lib/trocar.js). */
 async function lerPerto(id, dias, serie) {
@@ -399,7 +406,7 @@ async function lerPerto(id, dias, serie) {
 const casa = () => ({
   calendarios: () => [...calStates].map(([id, st]) => ({ id, responde: !!st && st.state !== "unavailable", nomes: [nomeDoCal(id), String(((st && st.attributes) || {}).friendly_name || "")] })),
   pode: (id) => home.features(id),
-  ler: lerCalendario,
+  ler: (id, desde) => lerCalendario(id, desde),
   mandar: (msg) => ha.send(msg),
   ate: ymdDe(daquiA(399)),
   log,
@@ -423,7 +430,7 @@ async function allEvents() {
     const name = nomeDoCal(id);
     try {
       if (!st || st.state === "unavailable") throw new Error("indisponível");
-      const events = await lerCalendario(id);
+      const events = await lerCalendario(id, Infinity, () => fora.push(deLonge(name)));
       cals.push({ entity_id: id, name, events, series: seriesDe(events, { ate }) });
     } catch (err) {
       log.warn(`Backup: ${id} ficou de fora (${err.message})`);
@@ -445,8 +452,19 @@ async function trocarDados(fn) {
     return await fn();
   } finally {
     trocando = home.quieto = false;
+    arquivos.largar();
   }
 }
+
+/** Os anexos de um .zip (o Importar e o backup), ou da pasta ao lado de uma versão anterior, um a um. */
+const anexosDoZip = (buf) => {
+  const porNome = new Map(zipEntries(buf).map((e) => [e.name, e.data]));
+  return (nome) => porNome.get(`anexos/${nome}`);
+};
+const anexosDaVersao = (name) => (nome) => {
+  const arq = path.join(store.versionsDir, name.replace(/json$/, "anexos"), nome);
+  return fs.existsSync(arq) ? fs.readFileSync(arq) : null;
+};
 
 /** Os eventos que voltaram: os anexos vão com eles, e as telas leem de novo os calendários que mudaram. */
 function voltaram(v) {
@@ -460,15 +478,19 @@ function voltaram(v) {
 /**
  * Importar, Restaurar e Versões anteriores: primeiro voltam aos calendários os eventos do app que faltam, depois entram os
  * dados do arquivo, com as marcações, os pontos e os anexos nas chaves deles. Os parecidos com um do calendário, em outro dia
- * ou horário, ficam de fora: a resposta diz quais, e o botão deles chama o porTambem.
+ * ou horário, ficam de fora: a resposta diz quais, e o botão deles chama o porTambem. 1.222.0: antes de tudo, os anexos do
+ * arquivo (lerAnexo: lib/arquivos.js, preparar) e a cópia de antes já no disco; sem espaço para um dos dois, nada muda.
  */
-const trazerDados = (raw, motivo, oque, buf = null) =>
+const trazerDados = (raw, motivo, oque, lerAnexo) =>
   trocarDados(async () => {
     const cals = eventosDoArquivo(raw);
     if (cals.length) await conectado();
+    arquivos.preparar(lerAnexo);
+    const copia = store.copiaDeAntes(motivo);
     const v = await voltarEventos(cals, casa());
-    replaced(store.replaceAll(raw, motivo, null, v.trocas), oque);
-    if (buf) voltarAnexos(buf);
+    replaced(store.replaceAll(raw, motivo, null, v.trocas, copia), oque);
+    const n = arquivos.entrar();
+    if (n) log.info(`Anexos: ${n} ${n === 1 ? "arquivo voltou" : "arquivos voltaram"} do backup`);
     voltaram(v);
     if (cals.length) log.info(`Dados do app trocados: ${v.voltaram} eventos de volta aos calendários, ${v.haviam} já estavam lá, ${v.parecidos.length} em outro dia ou horário`);
     return { ...counts(), events: v.voltaram, haviam: v.haviam, faltou: v.faltou, parecidos: v.parecidos, traz_eventos: Array.isArray(raw.events) };
@@ -506,7 +528,8 @@ const comecarDoZero = () =>
       try {
         if (!st || st.state === "unavailable") throw new Error("indisponível");
         if (!(home.features(id) & 2)) continue;
-        const events = doApp(seriesDe(await lerCalendario(id), { ate })).filter((e) => e.uid);
+        const lidos = await lerCalendario(id, Infinity, () => ficou.push({ nome: deLonge(name), eventos: 0, motivo: "sem_resposta", quais: [] }));
+        const events = doApp(seriesDe(lidos, { ate })).filter((e) => e.uid);
         if (events.length) cals.push({ entity_id: id, name, events });
       } catch (err) {
         log.warn(`Começar do zero: ${id} ficou de fora (${err.message})`);
@@ -907,7 +930,7 @@ class Session {
       case "cronologia/versions/restore": {
         // 1.128.0: the copy of before Começar do zero has the events: they come back to the calendars
         const raw = readVersion(store.versionsDir, String(msg.name || ""));
-        return this.result(id, await trazerDados(raw, "antes-de-restaurar", `versão ${msg.name}`));
+        return this.result(id, await trazerDados(raw, "antes-de-restaurar", `versão ${msg.name}`, anexosDaVersao(msg.name)));
       }
 
       // 1.221.0: o que o Restaurar deixou de fora por já estar no calendário em outro dia ou horário, e a pessoa quer também
@@ -927,7 +950,7 @@ class Session {
 
       case "cronologia/backups/restore": {
         const raw = backups.read(String(msg.name || ""));
-        return this.result(id, await trazerDados(raw, "antes-de-restaurar", `backup ${msg.name}`, backups.bytes(String(msg.name))));
+        return this.result(id, await trazerDados(raw, "antes-de-restaurar", `backup ${msg.name}`, anexosDoZip(backups.bytes(String(msg.name)))));
       }
 
       // the tests go to a person (on the phones tied to them in Home Assistant), never to a device picked here
@@ -1230,12 +1253,6 @@ function handleExtract(req, res) {
 
 // ------------------------------------------------------------------ Anexos (1.193.0)
 
-/** Os anexos do .zip do Importar e do Restaurar (um backup de antes, sem a pasta anexos: os de agora ficam). */
-function voltarAnexos(buf) {
-  const n = arquivos.restaurar(zipEntries(buf));
-  if (n) log.info(`Anexos: ${n} ${n === 1 ? "arquivo voltou" : "arquivos voltaram"} do backup`);
-}
-
 /**
  * As séries de um item: a dele e, num remédio, as dos outros horários (cada horário é um evento: o mesmo nome e quem
  * toma, no mesmo calendário), para a receita aparecer em todos.
@@ -1461,7 +1478,7 @@ function handleImport(req, res) {
     try {
       const buf = Buffer.concat(chunks);
       const raw = parseImport(buf, name);
-      sendJson(res, 200, await pedidoDaTela(() => trazerDados(raw, "antes-de-importar", `importado de ${name || "arquivo"}`, buf)));
+      sendJson(res, 200, await pedidoDaTela(() => trazerDados(raw, "antes-de-importar", `importado de ${name || "arquivo"}`, anexosDoZip(buf))));
     } catch (err) {
       log.warn(`Importação falhou: ${err.message}`);
       sendJson(res, 400, { error: err.message, code: err.code || "failed" });

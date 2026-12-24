@@ -272,9 +272,12 @@ export class Home {
     return (await res.json()).map((e) => ({ ...e, start: pick(e.start), end: pick(e.end) }));
   }
 
-  /** 1.221.0: os do app que não se repetem, fora do que o backup lê (de `de` a `fim`): a manutenção de 2 em 2 anos, a vencida há mais de um. */
-  async maisLonge(id, de, fim) {
-    await this.longe.garante(id);
+  /**
+   * 1.221.0: os do app que não se repetem, fora do que o backup lê (de `de` a `fim`): a manutenção de 2 em 2 anos, a vencida há
+   * mais de um. semResposta (1.222.0): o calendário não respondeu por eles, e a lista pode não estar inteira.
+   */
+  async maisLonge(id, de, fim, semResposta = () => {}) {
+    if (!(await this.longe.garante(id))) semResposta();
     return this.eventosDe(id).filter((e) => e.uid && !e.rrule && (msOf(e.start) < +de || msOf(e.start) >= +fim) && parseKind(e.description));
   }
 

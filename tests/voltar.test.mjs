@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createCalendars } from "../frontend/preview/fake-calendars.js";
 import { seriesDe, doApp, dadosSeguem } from "../cronologia/rootfs/app/lib/series.js";
-import { eventosDoArquivo, criarSeries, voltarEventos } from "../cronologia/rootfs/app/lib/voltar.js";
+import { eventosDoArquivo, criarSeries, voltarEventos, MAX_EVENTOS } from "../cronologia/rootfs/app/lib/voltar.js";
 import { occurrenceKey, ymdOf, isoWithOffset } from "../cronologia/rootfs/app/lib/kinds.js";
 
 const daqui = (n, anos = 0) => {
@@ -242,6 +242,15 @@ describe("o que não volta é dito, e nada é criado às cegas", () => {
     recusa.mandar = async (m) => (m.event.summary === "Pia" ? Promise.reject(Object.assign(new Error("Invalid rrule"), { code: "invalid_format" })) : mandar(m));
     const v = await voltarEventos(doArquivo(), recusa);
     assert.deepEqual([v.voltaram, v.faltou], [1, [{ nome: "Casa", eventos: 1, motivo: "recusou", quais: ["Pia"] }]]);
+  });
+  it("1.222.0: mais eventos do que o app traz de uma vez: diz quantos ficaram, de qual calendário, e o de novo traz o resto", async () => {
+    const casa = casaDe();
+    const muitos = Array.from({ length: MAX_EVENTOS + 5 }, (_, i) => ({ uid: `b${i}`, summary: `Regar a planta ${i}`, start: dia(i % 300), end: dia((i % 300) + 1), description: "#rotina" }));
+    const cals = eventosDoArquivo({ events: [{ entity_id: "calendar.casa", name: "Casa", events: muitos }] });
+    const v = await voltarEventos(cals, casa);
+    assert.deepEqual([v.voltaram, v.faltou], [MAX_EVENTOS, [{ nome: "Casa", eventos: 5, motivo: "limite", quais: [0, 1, 2].map((n) => `Regar a planta ${MAX_EVENTOS + n}`) }]]);
+    const outra = await voltarEventos(cals, casa);
+    assert.deepEqual([outra.voltaram, outra.haviam, outra.faltou], [5, MAX_EVENTOS, []]);
   });
   it("a conexão que cai no meio para ali: o que foi conta, o resto é dito", async () => {
     const casa = casaDe();

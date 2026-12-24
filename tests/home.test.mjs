@@ -2161,6 +2161,10 @@ describe("Home.start: the events of the Home Assistant, the people when it is re
     const janela = [at(2025, 11, 2), at(2027, 12, 7)];
     assert.deepEqual((await home.maisLonge(CAL, ...janela)).map((e) => e.uid), ["caldeira", "hora", "velha"]);
     assert.deepEqual(await home.maisLonge("calendar.outro", ...janela), []);
+    let falta = 0;
+    home.longe.garante = async () => false;
+    await home.maisLonge(CAL, ...janela, () => falta++);
+    assert.equal(falta, 1, "1.222.0: o backup diz que elas não vieram");
   });
 
   it("1.221.0: a manutenção de longe: na primeira leitura, a lista espera por ela; uma vez só na lista, e o Feito a acha", async () => {

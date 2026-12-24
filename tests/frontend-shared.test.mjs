@@ -605,6 +605,10 @@ describe("data panel: Mais › Dados", () => {
     assert.match(t, /Feriados · 1 evento O calendário só deixa ler\. Libere a edição no Home Assistant e tente de novo\./);
     assert.match(t, /Casa · 5 eventos O calendário não aceitou Lavar a louça, Regar as plantas, Pia e outros\. Crie de novo no Adicionar\./);
     assert.match(t, /Pets · 1 evento O calendário não respondeu\./, "um motivo que a tela não conhece");
+    const muitos = P({ restoreBackup: { events: 2000, faltou: [x("Casa", 5, "limite", ["Pia"])] } });
+    muitos._confirmRestoreBackup({ name: "b", date: 0 });
+    await muitos._form.run();
+    assert.match(text(muitos._renderFaltou()), /O resto, não: Casa · 5 eventos O app traz até 2\.000 de cada vez\. Faça de novo para trazer o resto\./, "1.222.0");
     click(p._renderFaltou(), "Entendi");
     assert.equal(p._sheet, null);
     const z = P({ resetData: { events: 9, ficou: [x("Casa", 1, "ficou", ["Pia"]), x("Escola", 0, "sem_resposta"), x("Remédios", 4, "ficou", ["Vitamina D", "Dipirona"])] } });

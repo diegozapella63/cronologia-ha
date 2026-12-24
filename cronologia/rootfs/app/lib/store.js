@@ -355,6 +355,7 @@ export class Store {
     this.lastVersion = 0;
     this.data = empty();
     this.arquivo = new DadosAviso(this.file, log); // o arquivo que não abre, a gravação que falha e o recado na tela
+    this.anexos = null; // o lib/arquivos.js: a cópia de antes leva os anexos (1.222.0)
     fs.mkdirSync(dir, { recursive: true });
     let porque = "";
     try {
@@ -398,10 +399,23 @@ export class Store {
   }
 
   /**
-   * Swaps everything for `raw` (import, restore), keeping a copy of what was there. trocas (1.221.0): the events that came
-   * back to the calendars with another uid; their marks and points follow them (lib/series.js).
+   * 1.222.0: a cópia de antes do Restaurar, do Importar e do Começar do zero, com os anexos. Sem ela (o disco cheio é o caso comum),
+   * nada é trocado nem apagado. extra: {events}, os que vão sair dos calendários. nome: a mesma cópia outra vez, com o que a casa
+   * marcou enquanto os eventos voltavam. Devolve o nome dela ("": o app não tem dados ainda, ou os dele não abriram).
    */
-  replaceAll(raw, reason, extra = null, trocas = null) {
+  copiaDeAntes(reason, extra = null, nome = "") {
+    if (this.timer) this.flush({ version: false });
+    if (!extra && (this.arquivo.ruim || !fs.existsSync(this.file))) return "";
+    const feita = this.version(reason, true, extra || {}, nome || undefined);
+    if (!feita && !nome) throw Object.assign(new Error("Não consegui guardar a cópia de antes. Confira se há espaço livre e tente de novo."), { code: "no_copy" });
+    return feita || nome;
+  }
+
+  /**
+   * Swaps everything for `raw` (import, restore), keeping a copy of what was there (copia: the one already made). trocas
+   * (1.221.0): the events that came back to the calendars with another uid; their marks and points follow them (lib/series.js).
+   */
+  replaceAll(raw, reason, extra = null, trocas = null, copia = "") {
     const next = normalize(raw, true);
     // the house that did not open has neither: they come from the file
     if (!this.arquivo.naoAbriu) {
@@ -411,9 +425,7 @@ export class Store {
     }
     // (as trocas de um arquivo são de outro dia: refazê-las mudaria o calendário de agora)
     [next.trocas, next.caminho] = [this.data.trocas, this.data.caminho];
-    if (this.timer) this.flush({ version: false });
-    // 1.221.0: os eventos que vão sair dos calendários só saem com a cópia deles guardada
-    if (!this.version(reason, true, extra) && extra) throw Object.assign(new Error("Não consegui guardar a cópia de antes. Confira se há espaço livre e tente de novo."), { code: "no_copy" });
+    this.copiaDeAntes(reason, extra, copia);
     this.arquivo.trocados();
     this.data = dadosSeguem(next, trocas);
     this.prune();
@@ -440,38 +452,44 @@ export class Store {
 
   /**
    * Keeps in /data/versoes the newest MAX_VERSIONS automatic copies and, apart, the newest MAX_VERSIONS of before (the
-   * revisão completa de 9/12: the copies made every 10 minutes never push out the one of before Começar do zero).
+   * revisão completa de 9/12: the copies made every 10 minutes never push out the one of before Começar do zero). The attachments
+   * of a copy (1.222.0) go with it.
    */
   trimVersions() {
     try {
-      const all = fs.readdirSync(this.versionsDir).filter((f) => /^cronologia-.*\.json$/.test(f)).sort();
+      const todos = fs.readdirSync(this.versionsDir);
+      const all = todos.filter((f) => /^cronologia-.*\.json$/.test(f)).sort();
       const auto = all.filter((f) => ((VERSION_RE.exec(f) || [])[3] || "auto") === "auto");
       const antes = all.filter((f) => !auto.includes(f));
-      for (const group of [auto, antes]) for (const old of group.slice(0, Math.max(0, group.length - MAX_VERSIONS))) fs.rmSync(path.join(this.versionsDir, old), { force: true });
+      const fica = new Set([auto, antes].flatMap((group) => group.slice(-MAX_VERSIONS)));
+      const sai = [...all, ...todos.filter((f) => /^cronologia-.*\.anexos$/.test(f))].filter((f) => !fica.has(f.replace(/anexos$/, "json")));
+      for (const old of sai) fs.rmSync(path.join(this.versionsDir, old), { recursive: true, force: true });
     } catch (e) {
       /* no versions yet */
     }
   }
 
   /** Copies the file as it is now to /data/versoes (at most every 10 min unless forced). */
-  version(reason = "auto", force = false, extra = null) {
+  version(reason = "auto", force = false, extra = null, name = `cronologia-${stamp()}-${reason}.json`) {
     if (!force && Date.now() - this.lastVersion < VERSION_EVERY) return null;
     // o arquivo que não abre não vira versão (ele já está guardado ao lado e tiraria uma boa das 3); com extra (os eventos),
     // a cópia é do que está aberto: num app reinstalado, sem arquivo, os eventos também precisam dela
     if (!extra && (this.arquivo.ruim || !fs.existsSync(this.file))) return null;
-    const name = `cronologia-${stamp()}-${reason}.json`;
+    const full = path.join(this.versionsDir, name);
+    const tmp = `${full}.tmp`; // cortada no meio, ela tiraria uma boa das 3
     try {
       fs.mkdirSync(this.versionsDir, { recursive: true });
-      if (extra) {
-        const full = path.join(this.versionsDir, name);
-        fs.writeFileSync(full, JSON.stringify({ ...this.data, ...extra }), { mode: 0o600 });
-      } else fs.copyFileSync(this.file, path.join(this.versionsDir, name));
+      if (/^antes-/.test(reason) && this.anexos) this.anexos.copiarPara(full.replace(/json$/, "anexos"));
+      if (extra) fs.writeFileSync(tmp, JSON.stringify({ ...this.data, ...extra }), { mode: 0o600 });
+      else fs.copyFileSync(this.file, tmp);
+      fs.renameSync(tmp, full);
       this.lastVersion = Date.now();
       this.trimVersions();
       return name;
     } catch (err) {
       this.log.warn(`Não consegui guardar uma versão: ${err.message}`);
-      tirar(path.join(this.versionsDir, name)); // cortada no meio, tiraria uma boa das 3
+      tirar(tmp);
+      this.trimVersions(); // (os anexos dela saem também)
       return null;
     }
   }

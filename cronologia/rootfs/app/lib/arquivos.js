@@ -50,6 +50,8 @@ export class Arquivos {
     this.dir = dir;
     this.log = log;
     this.arq = path.join(dir, "indice.json");
+    this.novos = `${dir}.novos`; // os de um backup, até entrarem no lugar dos de agora
+    if (!fs.existsSync(dir)) this.entrar(); // o app parou no meio da troca
   }
 
   ler() {
@@ -292,38 +294,80 @@ export class Arquivos {
   }
 
   /**
-   * Do .zip (Importar e Restaurar): troca os anexos pelos do backup. entries: [{name, data}] do readZip; sem a pasta anexos
-   * (um backup de antes da 1.193.0), nada muda. Só entram os arquivos do índice, com o tipo conferido pelos bytes.
+   * 1.222.0: a cópia de antes do Restaurar, do Importar e do Começar do zero (lib/store.js) leva os anexos: são os mesmos arquivos
+   * do disco (um link; onde não dá, uma cópia), e saem quando ela sai de Versões anteriores. Nada aqui grava por cima de um arquivo.
    */
-  restaurar(entries) {
-    const idx = entries.find((e) => e.name === "anexos/indice.json");
-    if (!idx) return 0;
+  copiarPara(pasta) {
+    const c = this.ler();
+    if (!Object.keys(c.itens).length) return;
+    for (const [h, it] of Object.entries(c.itens)) {
+      fs.mkdirSync(path.join(pasta, h), { recursive: true });
+      for (const { arquivo } of it.arquivos) {
+        const [daqui, la] = [this.dir, pasta].map((d) => path.join(d, h, arquivo));
+        if (fs.existsSync(la) || !fs.existsSync(daqui)) continue;
+        try {
+          fs.linkSync(daqui, la);
+        } catch {
+          fs.copyFileSync(daqui, la);
+        }
+      }
+    }
+    fs.writeFileSync(path.join(pasta, "indice.json"), JSON.stringify(c), { mode: 0o600 });
+  }
+
+  /**
+   * Os anexos de um backup, ou da cópia de antes, conferidos e gravados ao lado dos de agora, até o entrar. ler(nome): os bytes de
+   * «indice.json» e de «<hash>/<arquivo>», ou nada. Sem o índice (um backup de antes da 1.193.0), os de agora ficam. Só entram os
+   * arquivos do índice, com o tipo conferido pelos bytes.
+   */
+  preparar(ler) {
+    this.largar();
     let c;
     try {
-      c = JSON.parse(idx.data.toString("utf8"));
+      c = JSON.parse(ler("indice.json").toString("utf8"));
     } catch {
-      return 0;
+      return;
     }
-    if (!c || !c.itens || typeof c.itens !== "object") return 0;
-    const porNome = new Map(entries.map((e) => [e.name, e.data]));
-    const novo = { versao: 1, itens: {} };
+    if (!c || !c.itens || typeof c.itens !== "object") return;
+    try {
+      this._preparar(c, ler);
+    } catch (err) {
+      this.largar();
+      this.log.warn(`Anexos: não consegui gravar os do backup: ${err.message}`);
+      throw erro("no_space", "Não consegui guardar os anexos do backup. Confira se há espaço livre e tente de novo.");
+    }
+  }
+
+  /** Os que o preparar deixou prontos no lugar dos de agora. Devolve quantos. */
+  entrar() {
+    if (!fs.existsSync(path.join(this.novos, "indice.json"))) return 0;
     fs.rmSync(this.dir, { recursive: true, force: true });
-    let n = 0;
+    fs.renameSync(this.novos, this.dir);
+    return Object.values(this.contagens()).reduce((a, b) => a + b, 0);
+  }
+
+  largar() {
+    fs.rmSync(this.novos, { recursive: true, force: true });
+  }
+
+  _preparar(c, ler) {
+    const novo = { versao: 1, itens: {} };
+    fs.mkdirSync(this.novos, { recursive: true });
     for (const [h, it] of Object.entries(c.itens)) {
       if (!HASH_RE.test(h) || !it || !CHAVE_RE.test(String(it.chave || "")) || hashDe(it.chave) !== h || !ROTULOS[it.tipo] || !Array.isArray(it.arquivos)) continue;
       const arquivos = [];
-      for (const a of it.arquivos.slice(0, MAX_POR_ITEM)) {
-        const buf = porNome.get(`anexos/${h}/${a && a.arquivo}`);
-        if (!a || !ID_RE.test(String(a.id)) || !buf || buf.length > MAX_BYTES || tipoDoArquivo(buf) !== a.mime || a.arquivo !== `${a.id}.${EXT[a.mime]}`) continue;
-        fs.mkdirSync(path.join(this.dir, h), { recursive: true });
-        fs.writeFileSync(path.join(this.dir, h, a.arquivo), buf, { mode: 0o600 });
+      for (const a of it.arquivos) {
+        if (!a || !ID_RE.test(String(a.id)) || a.arquivo !== `${a.id}.${EXT[a.mime]}`) continue;
+        const buf = ler(`${h}/${a.arquivo}`);
+        if (!buf || buf.length > MAX_BYTES || tipoDoArquivo(buf) !== a.mime) continue;
+        fs.mkdirSync(path.join(this.novos, h), { recursive: true });
+        fs.writeFileSync(path.join(this.novos, h, a.arquivo), buf, { mode: 0o600 });
         arquivos.push({ id: a.id, arquivo: a.arquivo, nome: nomeLimpo(a.nome, a.mime), mime: a.mime, tamanho: buf.length, em: String(a.em || new Date().toISOString()), ...(a.rotulo && ROTULOS[it.tipo][a.rotulo] ? { rotulo: a.rotulo } : {}), ...(DIA_RE.test(a.dia || "") ? { dia: a.dia } : {}) });
-        n++;
       }
-      if (arquivos.length) novo.itens[h] = { chave: it.chave, tipo: it.tipo, arquivos };
+      // (o nome e o último dia: sem eles, a faxina tomaria por apagado o item que só envelheceu)
+      if (arquivos.length) novo.itens[h] = { chave: it.chave, tipo: it.tipo, arquivos, ...(it.titulo ? { titulo: String(it.titulo).slice(0, 200) } : {}), ...(DIA_RE.test(it.ultimo_dia || "") ? { ultimo_dia: it.ultimo_dia } : {}) };
     }
-    this.gravar(novo);
-    return n;
+    fs.writeFileSync(path.join(this.novos, "indice.json"), JSON.stringify(novo), { mode: 0o600 });
   }
 }
 

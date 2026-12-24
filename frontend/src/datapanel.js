@@ -17,6 +17,7 @@ const PORQUE = {
   sem_resposta: () => "O calendário não respondeu. Tente de novo daqui a pouco.",
   so_leitura: () => "O calendário só deixa ler. Libere a edição no Home Assistant e tente de novo.",
   recusou: (x) => `O calendário não aceitou ${quais(x)}. Crie de novo no Adicionar.`,
+  limite: () => "O app traz até 2.000 de cada vez. Faça de novo para trazer o resto.",
   ficou: (x) => `${x.eventos === 1 ? "Continua" : "Continuam"} no calendário: ${quais(x)}. Toque em Apagar tudo de novo.`,
   // o dia mudado, ou o tirado, de uma série que voltou
   dia_igual: (x) => `${x.eventos === 1 ? "Ficou" : "Ficaram"} como nos outros dias: ${quais(x)}. Mude de novo no Calendário.`,

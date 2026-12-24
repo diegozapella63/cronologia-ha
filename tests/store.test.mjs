@@ -884,15 +884,34 @@ describe("Store: versions and replaceAll (import, restore)", () => {
     assert.equal(v.length, 1);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[0]), "utf8")).events, eventos);
   });
-  it("resetAll(extra) that can't keep the copy refuses, says what to do and changes nothing; without the events, it goes on as before", () => {
+  it("without the copy of before (a full disk), nothing is swapped nor erased, and it says what to do (1.222.0: in Restaurar and Importar too)", () => {
     const s = fresh();
     s.setCheck("k", { by: "Ana" });
     s.flush();
     fs.writeFileSync(path.join(dir, "versoes"), "um arquivo no lugar da pasta");
-    assert.throws(() => s.resetAll({ events: eventos }), (e) => e.code === "no_copy" && e.message === "Não consegui guardar a cópia de antes. Confira se há espaço livre e tente de novo.");
+    const semCopia = { code: "no_copy", message: "Não consegui guardar a cópia de antes. Confira se há espaço livre e tente de novo." };
+    for (const troca of [() => s.resetAll({ events: eventos }), () => s.resetAll(), () => s.replaceAll({ app: {}, calendars: {} }, "antes-de-restaurar"), () => s.copiaDeAntes("antes-de-importar")]) assert.throws(troca, semCopia);
     assert.deepEqual([Object.keys(s.data.checks), Object.keys(onDisk().checks)], [["k"], ["k"]]);
-    s.resetAll();
-    assert.deepEqual(s.data.checks, {});
+  });
+  it("1.222.0: the copy of before is made first, takes the attachments and what was marked until the swap, and they leave with it", () => {
+    const s = fresh();
+    s.setCheck("k", { by: "Ana" });
+    const pedidos = [];
+    s.anexos = { copiarPara: (pasta) => (pedidos.push(path.basename(pasta)), fs.mkdirSync(pasta, { recursive: true }), fs.writeFileSync(path.join(pasta, "indice.json"), "{}")) };
+    const nome = s.copiaDeAntes("antes-de-restaurar");
+    s.setCheck("k2", { by: "Beto" }); // na hora em que os eventos voltavam
+    s.replaceAll({ app: {}, calendars: {} }, "antes-de-restaurar", null, null, nome);
+    const versoes = () => fs.readdirSync(path.join(dir, "versoes")).filter((f) => !/-auto\.json$/.test(f)).sort();
+    assert.deepEqual([versoes(), pedidos], [[nome.replace("json", "anexos"), nome], Array(2).fill(nome.replace("json", "anexos"))]);
+    assert.deepEqual([Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "versoes", nome), "utf8")).checks), s.data.checks], [["k", "k2"], {}]);
+    for (const n of [1, 2, 3]) fs.writeFileSync(path.join(dir, "versoes", `cronologia-2999010${n}-000000-antes-de-zerar.json`), "{}");
+    s.trimVersions();
+    assert.equal(versoes().length, 3, "a mais antiga saiu, com os anexos dela");
+    // a cópia que não coube não deixa os anexos para trás, e a troca já começada segue com a primeira
+    s.anexos.copiarPara = (pasta) => { fs.mkdirSync(pasta, { recursive: true }); throw new Error("ENOSPC"); };
+    assert.throws(() => s.copiaDeAntes("antes-de-importar"), { code: "no_copy" });
+    assert.equal(versoes().length, 3);
+    assert.equal(s.copiaDeAntes("antes-de-importar", null, "a-primeira.json"), "a-primeira.json");
   });
   it("replaceAll with the events that came back with another uid: the marks and the points follow them", () => {
     const s = fresh();

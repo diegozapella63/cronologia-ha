@@ -69,7 +69,7 @@ export function casaViva({ google = true, cals = ["calendar.casa", "calendar.rem
     for (const id of cals) casa.home.tracked.set(id, { sub: null, poll: null, events: [], day: "", lido: true });
     casa.home.refreshCalendar = () => casa.ligado && !casa.quieto && sincroniza();
     casa.home.changed = () => {};
-    casa.home.longe.garante = async () => {};
+    casa.home.longe.garante = async () => true;
     Object.assign(casa.home.trocas, {
       casa: () => ({
         ler: (id) => (casa.quieto ? Promise.resolve(casa.home.tracked.get(id).events) : ler(id, ...janela())),

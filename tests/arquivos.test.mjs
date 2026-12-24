@@ -187,20 +187,82 @@ describe("o .zip do backup", () => {
     const b = arq.adicionar("calendar.casa|filtro", { tipo: "manutencao", rotulo: "garantia", buf: JPG });
     const zip = arq.paraZip();
     assert.deepEqual(zip.map((f) => f.name).sort(), ["anexos/indice.json", `anexos/${a.hash}/${a.arquivo}`, `anexos/${b.hash}/${b.arquivo}`].sort());
-    const entries = zip.map((f) => ({ name: f.name, data: Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data) }));
+    /** O Importar: o que o servidor faz com os arquivos do .zip. */
+    const traz = (arqs, onde) => {
+      const porNome = new Map(arqs.map((f) => [f.name, Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data)]));
+      onde.preparar((nome) => porNome.get(`anexos/${nome}`));
+      return onde.entrar();
+    };
     const outro = new Arquivos({ dir: path.join(dir, "outro") });
     outro.adicionar("calendar.casa|velho", { tipo: "conta", buf: PNG });
     // um arquivo trocado (outro tipo) e um que não está no índice
-    const mexido = entries.map((e) => (e.name.endsWith(b.arquivo) ? { ...e, data: PDF } : e)).concat([{ name: "anexos/0123456789abcdef/aaaaaaaaaaaa.pdf", data: PDF }]);
-    assert.equal(outro.restaurar(mexido), 1);
+    const mexido = zip.map((e) => (e.name.endsWith(b.arquivo) ? { ...e, data: PDF } : e)).concat([{ name: "anexos/0123456789abcdef/aaaaaaaaaaaa.pdf", data: PDF }]);
+    assert.equal(traz(mexido, outro), 1);
     assert.deepEqual(outro.lista("calendar.casa|velho"), [], "o de antes sai: o backup manda");
     const [r] = outro.lista(CONTA);
     assert.deepEqual([r.nome, r.rotulo, r.dia], ["pago.pdf", "comprovante", "2026-12-10"]);
     assert.deepEqual(outro.lista("calendar.casa|filtro"), [], "o JPG trocado por um PDF não entra");
-    assert.equal(outro.restaurar([{ name: "cronologia.json", data: Buffer.from("{}") }]), 0, "um backup de antes: nada muda");
+    assert.equal(traz([{ name: "cronologia.json", data: "{}" }], outro), 0, "um backup de antes: nada muda");
     assert.equal(outro.lista(CONTA).length, 1);
-    assert.equal(outro.restaurar([{ name: "anexos/indice.json", data: Buffer.from("não é json") }]), 0);
-    assert.equal(outro.restaurar([{ name: "anexos/indice.json", data: Buffer.from("{}") }]), 0);
+    assert.equal(traz([{ name: "anexos/indice.json", data: "não é json" }], outro), 0);
+    assert.equal(traz([{ name: "anexos/indice.json", data: "{}" }], outro), 0);
+    assert.equal(outro.lista(CONTA).length, 1);
+  });
+
+  it("1.222.0: voltam todos (o que mudou de item pode ter mais de 6), com o nome e o último dia, que a faxina usa", () => {
+    for (let n = 0; n < 6; n++) arq.adicionar(CONTA, { tipo: "conta", titulo: "Luz", dia: "2025-01-10", buf: PDF });
+    arq.adicionar("calendar.casa|outra", { tipo: "conta", buf: PNG });
+    arq.mover("calendar.casa|outra", CONTA);
+    const ler = (nome) => fs.readFileSync(path.join(dir, "anexos", nome));
+    const outro = new Arquivos({ dir: path.join(dir, "outro") });
+    outro.preparar(ler);
+    assert.deepEqual([outro.entrar(), outro.lista(CONTA).length], [7, 7]);
+    const [it] = Object.values(outro.ler().itens);
+    assert.deepEqual([it.titulo, it.ultimo_dia], ["Luz", "2025-01-10"]);
+  });
+
+  it("1.222.0: sem espaço para os do backup, os de agora ficam e a pessoa lê o que fazer; parado no meio da troca, o app acaba ao abrir", () => {
+    arq.adicionar(CONTA, { tipo: "conta", nome: "luz.pdf", buf: PDF });
+    const ler = (nome) => fs.readFileSync(path.join(dir, "anexos", nome));
+    const casa = path.join(dir, "casa");
+    const outro = new Arquivos({ dir: casa });
+    outro.adicionar("calendar.casa|agua", { tipo: "conta", nome: "agua.pdf", buf: PDF });
+    fs.mkdirSync(`${casa}.novos`, { recursive: true });
+    const { writeFileSync } = fs;
+    fs.writeFileSync = () => { throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" }); };
+    try {
+      assert.throws(() => outro.preparar(ler), { code: "no_space", message: "Não consegui guardar os anexos do backup. Confira se há espaço livre e tente de novo." });
+    } finally {
+      fs.writeFileSync = writeFileSync;
+    }
+    assert.deepEqual([outro.entrar(), outro.lista("calendar.casa|agua").length, fs.existsSync(`${casa}.novos`)], [0, 1, false]);
+    outro.preparar(ler);
+    fs.rmSync(casa, { recursive: true });
+    assert.deepEqual(new Arquivos({ dir: casa }).lista(CONTA).map((a) => a.nome), ["luz.pdf"]);
+  });
+
+  it("1.222.0: a cópia de antes leva os arquivos sem ocupar o dobro, e eles não dependem mais dos de agora", () => {
+    const pasta = path.join(dir, "copia");
+    arq.copiarPara(pasta);
+    assert.equal(fs.existsSync(pasta), false, "sem anexos, sem pasta");
+    const a = arq.adicionar(CONTA, { tipo: "conta", nome: "luz.pdf", buf: PDF });
+    const some = arq.adicionar(CONTA, { tipo: "conta", nome: "sumiu.pdf", buf: PDF });
+    fs.rmSync(path.join(dir, "anexos", some.hash, some.arquivo));
+    arq.copiarPara(pasta);
+    arq.copiarPara(pasta); // outra vez: só o que faltar
+    assert.equal(fs.statSync(path.join(pasta, a.hash, a.arquivo)).nlink, 2, "o mesmo arquivo do disco");
+    arq.apagar(a.hash, a.id);
+    assert.ok(fs.readFileSync(path.join(pasta, a.hash, a.arquivo)).equals(PDF));
+    // onde o disco não faz o link, uma cópia
+    const { linkSync } = fs;
+    fs.linkSync = () => { throw new Error("EPERM"); };
+    try {
+      const b = arq.adicionar(CONTA, { tipo: "conta", nome: "agosto.pdf", buf: PDF });
+      arq.copiarPara(pasta);
+      assert.equal(fs.statSync(path.join(pasta, b.hash, b.arquivo)).nlink, 1);
+    } finally {
+      fs.linkSync = linkSync;
+    }
   });
 });
 
@@ -237,8 +299,8 @@ describe("os anexos: os cantos", () => {
     const b = new Arquivos({ dir: path.join(dir, "b") });
     const h = hashDe(CONTA);
     const indice = { versao: 1, itens: { [h]: { chave: CONTA, tipo: "conta", arquivos: [{ id: "aaaaaaaaaaaa", arquivo: "aaaaaaaaaaaa.pdf", nome: "x.pdf", mime: "application/pdf" }] }, ["0".repeat(16)]: { chave: CONTA, tipo: "conta", arquivos: [] }, [hashDe("calendar.casa|y")]: { chave: "calendar.casa|y", tipo: "conta" } } };
-    const n = b.restaurar([{ name: "anexos/indice.json", data: Buffer.from(JSON.stringify(indice)) }, { name: `anexos/${h}/aaaaaaaaaaaa.pdf`, data: PDF }]);
-    assert.equal(n, 1);
+    b.preparar((nome) => ({ "indice.json": Buffer.from(JSON.stringify(indice)), [`${h}/aaaaaaaaaaaa.pdf`]: PDF })[nome]);
+    assert.equal(b.entrar(), 1);
     assert.match(b.lista(CONTA)[0].em, /^\d{4}-\d{2}-\d{2}T/);
     // o Notebook sem título: o nome do arquivo
     const share = path.join(dir, "share");

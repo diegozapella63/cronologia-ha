@@ -181,11 +181,16 @@ export class Longe {
     await this._naFila(() => this._reler(cal, true));
   }
 
-  /** Para o backup e o Começar do zero: a procura agora, sem as pausas, se não foi feita. */
+  /** Para o backup, o Restaurar e o Começar do zero: a procura agora, sem as pausas, se não foi feita. false: alguma ficou sem ler. */
   async garante(cal) {
-    if (!this.cals.has(cal) || this.guardado(cal).varrido) return;
-    this.pressa = true;
-    await this.procura(cal);
-    this.pressa = false;
+    const c = this.cals.get(cal);
+    if (!c) return true;
+    if (!this.guardado(cal).varrido) {
+      this.pressa = true;
+      await this.procura(cal);
+      this.pressa = false;
+    }
+    if (!c.lido) await this.reler(cal);
+    return this.sabe(cal);
   }
 }

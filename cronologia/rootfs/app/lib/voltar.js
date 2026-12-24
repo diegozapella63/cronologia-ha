@@ -6,7 +6,7 @@ import { seriesDe, vezesDe, donoDe, comparar, parecidas, msDe } from "./series.j
 import { foldText } from "./kinds.js";
 import { toHAEvent, cleanEvent } from "./events.js";
 
-const MAX_EVENTOS = 2000; // por calendário
+export const MAX_EVENTOS = 2000; // que voltam por calendário, de cada vez
 const [CRIAR, APAGAR] = [1, 2]; // o que o calendário deixa fazer (supported_features)
 /** Os erros de quem não respondeu (o lib/ha.js): insistir no próximo evento não adianta. */
 export const SEM_RESPOSTA = new Set(["ha_fora", "disconnected", "timeout", "ha_error"]);
@@ -16,7 +16,7 @@ export function eventosDoArquivo(raw) {
   const cals = (raw && raw.calendars && typeof raw.calendars === "object" && raw.calendars) || {};
   return (Array.isArray(raw && raw.events) ? raw.events : [])
     .filter((c) => c && /^calendar\.[a-z0-9_]+$/.test(c.entity_id || "") && Array.isArray(c.events))
-    .map((c) => ({ entity_id: c.entity_id, name: String(c.name || (cals[c.entity_id] || {}).name || "").slice(0, 120), events: c.events.filter((e) => e && typeof e === "object" && e.start && e.end).slice(0, MAX_EVENTOS) }))
+    .map((c) => ({ entity_id: c.entity_id, name: String(c.name || (cals[c.entity_id] || {}).name || "").slice(0, 120), events: c.events.filter((e) => e && typeof e === "object" && e.start && e.end) }))
     .filter((c) => c.events.length);
 }
 
@@ -175,6 +175,7 @@ export async function voltarEventos(cals, casa, { todos = false } = {}) {
       falta("so_leitura", faltam);
       continue;
     }
+    falta("limite", faltam.splice(MAX_EVENTOS)); // 1.222.0: os outros vêm no Restaurar de novo
     const { criadas, recusadas, semResposta, iguais, aMais } = await criarSeries(la.id, faltam, casa, { lidos, chaves: true });
     out.voltaram += criadas.length;
     if (criadas.length) out.calendarios.push(la.id);
