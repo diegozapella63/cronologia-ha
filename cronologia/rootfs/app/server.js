@@ -378,10 +378,23 @@ const daquiA = (dias, anos = 0) => {
 };
 const nomeDoCal = (id) => (store.data.calendars[id] || {}).name || ((calStates.get(id) || {}).attributes || {}).friendly_name || id;
 
-/** As vezes de um calendário, de um ano atrás a 400 dias à frente, e o que o app vê fora disso (a manutenção de 2 em 2 anos). */
-async function lerCalendario(id) {
-  const [de, fim] = [daquiA(0, -1), daquiA(400)];
+/**
+ * As vezes de um calendário, de um ano atrás a 400 dias à frente, e o que o app vê fora disso (a manutenção de 2 em 2 anos).
+ * desde (ms): o primeiro dia de um backup mais velho; até ele, em pedaços de 800 dias, no máximo 12 (como a tela no .ics):
+ * o que passou de um ano atrás voltava em dobro.
+ */
+async function lerCalendario(id, desde = Infinity) {
+  let de = daquiA(0, -1);
+  const fim = daquiA(400);
   const events = await fetchEvents(id, de.toISOString(), fim.toISOString());
+  const vez = (e) => `${e.uid || e.summary}|${e.recurrence_id || ""}|${e.start}`;
+  const vistas = new Set(events.map(vez));
+  for (let n = 0; n < 12 && +de > desde; n++) {
+    const ate = de;
+    de = new Date(ate.getFullYear(), ate.getMonth(), ate.getDate() - 800);
+    // o que cruza os dois pedaços vem nos dois
+    events.push(...(await fetchEvents(id, de.toISOString(), ate.toISOString())).filter((e) => !vistas.has(vez(e)) && vistas.add(vez(e))));
+  }
   const tem = new Set(events.map((e) => e.uid));
   return [...events, ...(await home.maisLonge(id, de, fim)).filter((e) => !tem.has(e.uid))];
 }
@@ -433,9 +446,19 @@ async function trocarDados(fn) {
   }
 }
 
+/** Os eventos que voltaram: os anexos vão com eles, e as telas leem de novo os calendários que mudaram. */
+function voltaram(v) {
+  for (const [de, t] of v.trocas) arquivos.mover(de, t.para);
+  for (const id of v.calendarios) {
+    home.noteCalendar(id);
+    home.refreshCalendar(id);
+  }
+}
+
 /**
  * Importar, Restaurar e Versões anteriores: primeiro voltam aos calendários os eventos do app que faltam, depois entram os
- * dados do arquivo, com as marcações, os pontos e os anexos nas chaves deles.
+ * dados do arquivo, com as marcações, os pontos e os anexos nas chaves deles. Os parecidos com um do calendário, em outro dia
+ * ou horário, ficam de fora: a resposta diz quais, e o botão deles chama o porTambem.
  */
 const trazerDados = (raw, motivo, oque, buf = null) =>
   trocarDados(async () => {
@@ -444,13 +467,22 @@ const trazerDados = (raw, motivo, oque, buf = null) =>
     const v = await voltarEventos(cals, casa());
     replaced(store.replaceAll(raw, motivo, null, v.trocas), oque);
     if (buf) voltarAnexos(buf);
-    for (const [de, t] of v.trocas) arquivos.mover(de, t.para);
-    for (const id of v.calendarios) {
-      home.noteCalendar(id);
-      home.refreshCalendar(id);
-    }
-    if (cals.length) log.info(`Dados do app trocados: ${v.voltaram} eventos de volta aos calendários, ${v.haviam} já estavam lá`);
-    return { ...counts(), events: v.voltaram, haviam: v.haviam, faltou: v.faltou, traz_eventos: Array.isArray(raw.events) };
+    voltaram(v);
+    if (cals.length) log.info(`Dados do app trocados: ${v.voltaram} eventos de volta aos calendários, ${v.haviam} já estavam lá, ${v.parecidos.length} em outro dia ou horário`);
+    return { ...counts(), events: v.voltaram, haviam: v.haviam, faltou: v.faltou, parecidos: v.parecidos, traz_eventos: Array.isArray(raw.events) };
+  });
+
+/** O Adicionar de um que ficou de fora: a pessoa quer os dois. events: [{entity_id, name, events: [a série]}], como a resposta trouxe. */
+const porTambem = (events) =>
+  trocarDados(async () => {
+    const cals = eventosDoArquivo({ events });
+    if (!cals.length) throw coded("invalid_format", "Evento inválido");
+    await conectado();
+    const v = await voltarEventos(cals, casa(), { todos: true });
+    store.seguir(v.trocas);
+    voltaram(v);
+    home.changed();
+    return { events: v.voltaram, haviam: v.haviam, faltou: v.faltou };
   });
 
 /**
@@ -875,6 +907,10 @@ class Session {
         const raw = readVersion(store.versionsDir, String(msg.name || ""));
         return this.result(id, await trazerDados(raw, "antes-de-restaurar", `versão ${msg.name}`));
       }
+
+      // 1.221.0: o que o Restaurar deixou de fora por já estar no calendário em outro dia ou horário, e a pessoa quer também
+      case "cronologia/data/bring":
+        return this.result(id, await porTambem(msg.events));
 
       // Começar do zero (1.128.0): the marks, the placar and the app's events in the calendars that are on here go (only
       // those with its mark, 1.176.16); the settings stay. The copy in Versões anteriores keeps them, and restoring brings them back.

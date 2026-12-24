@@ -103,6 +103,38 @@ async def main():
         await opts.filter(has_text="Adicionar de novo").click()
         await wait_for(lambda: [e["summary"] for e in evs(P, "Cinema")] == ["Cinema de novo"], "Adicionar de novo: created with what was typed")
         await wait_for(fechou, "and the window closes")
+        # the app of the other person on the Google calendar deletes and creates: another uid, and it is still the same event
+        await A.wait_for_timeout(600)
+        def refaz(cal, ev, **muda):
+            st._ws({"type": "calendar/event/delete", "entity_id": cal, "uid": ev["uid"]})
+            novo = {"summary": ev["summary"], "dtstart": ev["start"], "dtend": ev["end"], "description": ev.get("description", ""), "location": ev.get("location", ""), **muda}
+            m = st._ws({"type": "calendar/event/create", "entity_id": cal, "event": novo})
+            assert m.get("success"), m
+        cinema = evs(P, "Cinema")[0]
+        await editar("Cinema"); await titulo.fill("Cinema às 20h")
+        refaz(P, cinema, summary="Cinema de novo (Beto leva)")
+        await salvar()
+        check(await cab() == "Este evento mudou" and "Agora é “Cinema de novo (Beto leva)”" in await sheet.inner_text(), f"deleted and created again: it changed, it is not gone ({await cab()!r})")
+        await opts.filter(has_text="Salvar o meu").click()
+        await wait_for(lambda: [e["summary"] for e in evs(P, "Cinema")] == ["Cinema às 20h"], "Salvar o meu: only mine is left")
+        await wait_for(fechou, "and the window closes")
+
+        # only one day of one that repeats, deleted meanwhile: add it again makes only that day
+        await A.wait_for_timeout(600)
+        dias = lambda: sorted(e["start"][:10] for e in evs(P, "Corrida no parque", 0))
+        antes = dias()
+        await rows("Corrida no parque").nth(1).click(); await A.wait_for_timeout(400)  # the first one is on its own since the beginning
+        await sheet.locator(".btn", has_text="Editar").click(); await A.wait_for_timeout(400)
+        await titulo.fill("Corrida no parque com o Beto")
+        dela = await a.evaluate("(el) => [el._form.uid, el._form.rid, el._form.date]")
+        check(bool(dela[1]) and dela[2] in antes, f"the window of one day of it ({dela})")
+        st._ws({"type": "calendar/event/delete", "entity_id": P, "uid": dela[0], "recurrence_id": dela[1]})
+        await salvar()
+        check(await cab() == "Este evento saiu do calendário" and "Cria só este dia" in await sheet.inner_text(), f"only that day is gone ({await cab()!r})")
+        await opts.filter(has_text="Adicionar de novo").click()
+        await wait_for(lambda: [(e["start"][:10], bool(e.get("rrule"))) for e in evs(P, "Corrida no parque com o Beto")] == [(dela[2], False)], "Adicionar de novo: only that day, with no repetition")
+        check(dias() == antes and len(set(antes)) == len(antes) >= 4, f"every day once, as before ({len(antes)})")
+        await wait_for(fechou, "and the window closes")
         check(not errs, f"no page errors {errs}")
         await b.close()
 try:

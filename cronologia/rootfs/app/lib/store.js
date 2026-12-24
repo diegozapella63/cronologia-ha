@@ -415,6 +415,13 @@ export class Store {
     return this.data;
   }
 
+  /** 1.221.0: o evento que a pessoa mandou voltar depois do Restaurar: as marcações e os pontos dele vão para o uid novo. */
+  seguir(trocas) {
+    if (!trocas.size) return;
+    dadosSeguem(this.data, trocas);
+    this.save();
+  }
+
   /**
    * Começar do zero (Mais › Configurações › Dados): the marks (Tomei, Paguei, Feito) and the placar (points,
    * prizes, history, Extrato) go; the calendars, the settings (people, deméritos too), what was sent and what the

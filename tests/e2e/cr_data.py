@@ -161,6 +161,45 @@ async def main():
         await a.locator("#cr-data-import").set_input_files(os.path.join(SP, "crd.zip")); await A.wait_for_timeout(300)
         await a.locator(".sheet .btn.primary", has_text="Importar").click()
         await wait_for(lambda: stored(data)["calendars"]["calendar.pessoal"]["name"] == "Minha agenda", "ZIP import")
+        # 1.221.0: the question closed while it restores, and another window open: the end of it does not touch that window
+        async def fechou(): return await a.locator(".sheet").count() == 0
+        async def aviso(): return (await a.locator(".toast").inner_text()) if await a.locator(".toast").count() else ""
+        await wait_for(fechou, "the question closes when it ends")
+        await a.evaluate("(el) => { const vai = el.api.restoreBackup.bind(el.api); el.api.restoreBackup = async (n) => { await new Promise((r) => setTimeout(r, 2500)); return vai(n); }; }")
+        await a.locator("#dados .btn", has_text="Ver backups").click(); await A.wait_for_timeout(500)
+        await a.locator(".sheet .data-item .btn", has_text="Restaurar").first.click(); await A.wait_for_timeout(300)
+        await a.locator(".sheet .btn.primary", has_text="Restaurar").click(); await A.wait_for_timeout(300)
+        check("Restaurando…" in await a.locator(".sheet").inner_text(), "Restaurando…")
+        await A.go_back(); await wait_for(fechou, "the Back of the phone closes the question")
+        await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
+        await a.locator(".sheet .ev-title-input").fill("Aniversário do Beto")
+        async def restaurou(): return (await aviso()).startswith("Backup restaurado")
+        await wait_for(restaurou, "the notice says it was restored")
+        await A.wait_for_timeout(600)
+        check(await a.locator(".sheet .ev-title-input").input_value() == "Aniversário do Beto", "and what was typed in the other window stays")
+        await a.evaluate("(el) => el._sairDescartar()"); await wait_for(fechou, "the window closed")
+        # 1.221.0: a medicine that went to another hour after the export, with another uid (the Google calendar): said, with the two hours
+        await A.wait_for_timeout(400)
+        nome = await a.evaluate("""async (el) => { const id = "calendar.remedios", d = new Date(); d.setHours(0, 0, 0, 0); const f = new Date(d); f.setDate(f.getDate() + 1);
+          const x = (await el.api.listEvents(id, d.toISOString(), f.toISOString())).events.find((e) => e.rrule === "FREQ=DAILY");
+          const mais = (s) => new Date(Date.parse(s) + 75 * 60000).toISOString();
+          await el.api.deleteEvent(id, x.uid); await el.api.createEvent(id, { summary: x.summary, description: x.description, start: mais(x.start), end: mais(x.end), rrule: x.rrule }); return x.summary; }""")
+        await A.wait_for_timeout(700)
+        await a.locator("#cr-data-import").set_input_files(os.path.join(SP, "crd.zip")); await A.wait_for_timeout(300)
+        await a.locator(".sheet .btn.primary", has_text="Importar").click()
+        linha = a.locator(".sheet .data-item", has_text=nome)
+        async def dito(): return await linha.count() == 1
+        await wait_for(dito, f"{nome}: not put in again by itself")
+        texto = " ".join((await a.locator(".sheet").inner_text()).split())
+        check("já está no calendário em outro dia ou horário" in texto and re.search(r"No arquivo: todo dia às \d\d:\d\d\. No calendário: todo dia às \d\d:\d\d\.", texto), f"the two hours ({texto[:240]})")
+        doses = lambda: a.evaluate("""async (el, nome) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 2); const f = new Date(d); f.setDate(f.getDate() + 1);
+          return (await el.api.listEvents("calendar.remedios", d.toISOString(), f.toISOString())).events.filter((e) => e.summary === nome).length; }""", nome)
+        check(await doses() == 1, "once a day in the calendar")
+        await linha.locator(".btn", has_text="Adicionar").click()
+        async def posto(): return "Adicionado" in await linha.inner_text()
+        await wait_for(posto, "Adicionar puts it in too")
+        check(await doses() == 2, "now the two hours")
+        await a.locator(".sheet .btn.primary", has_text="Entendi").click(); await wait_for(fechou, "Entendi closes")
         print("errors:", [e for e in errs if "status of 4" not in e] or "none")
         print(f"{n_ok} checks passed")
         await b.close()

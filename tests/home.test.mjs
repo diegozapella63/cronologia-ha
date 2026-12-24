@@ -369,6 +369,15 @@ describe("Home: routines that come back N days after done", () => {
     );
     assert.equal(keyOf(raw) in b.store.data.checks, false, "not marked done");
   });
+  it("1.221.0: a repeating one whose create fails comes back with its repetition (it became a single event)", async () => {
+    const raw = { uid: "lixo", summary: "Tirar o lixo", start: "2026-11-03", end: "2026-11-04", rrule: "FREQ=WEEKLY", recurrence_id: "20261103", description: "#rotina\nQuem faz: Beto", location: "Garagem" };
+    const { home, ha } = setup({ events: { [CAL]: [raw] }, features: 3 });
+    let creates = 0;
+    ha.fail = (m) => m.type === "calendar/event/create" && ++creates === 1;
+    await assert.rejects(home.recreate(CAL, raw, { ...raw, summary: "Tirar o lixo e o reciclável" }));
+    assert.deepEqual(ha.sent.map((m) => [m.type, m.uid || m.event.summary]), [["calendar/event/delete", "lixo"], ["calendar/event/create", "Tirar o lixo e o reciclável"], ["calendar/event/create", "Tirar o lixo"]]);
+    assert.deepEqual(ha.sent[2].event, { summary: "Tirar o lixo", description: "#rotina\nQuem faz: Beto", location: "Garagem", rrule: "FREQ=WEEKLY", dtstart: "2026-11-03", dtend: "2026-11-04" });
+  });
   it("a read-only calendar refuses", async () => {
     const raw = cama();
     const { home } = setup({ events: { [CAL]: [raw] }, features: 1 });

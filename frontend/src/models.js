@@ -204,7 +204,7 @@ const EVERY_MAX = { dias: 999, semanas: 999, meses: 999, anos: 99 };
 const WARN_PRONTAS = [1, 3, 7, 15, 30];
 const WARN_MAX = { dias: 365 };
 
-function rruleToForm(rrule, start) {
+export function rruleToForm(rrule, start) {
   const p = Object.fromEntries(String(rrule || "").replace(/^RRULE:/, "").split(";").filter(Boolean).map((x) => x.split("=")));
   const out = { freq: "uma", byday: [start.getDay()], interval: 3, intervalU: "dias", dur: "sempre", until: ymd(addDays(start, 30)), days: 7 };
   // 1.219.0: o «a cada N» de qualquer unidade (antes, o de 2 semanas ou de 3 meses se perdia ao editar)
@@ -1553,6 +1553,7 @@ export const ModelsMixin = (Base) =>
           }
         }
       }
+      if (f.mode === "edit" && this._oQueHavia) this._oQueHavia(ev);
       this._openSheet("form", f);
       if (f.mode === "add") {
         this.updateComplete.then(() => {
@@ -1668,7 +1669,7 @@ export const ModelsMixin = (Base) =>
     }
 
     async _saveKindForm(outro = false) {
-      const f = this._form;
+      let f = this._form;
       // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
       if (f.saving) return;
       if (f.kind === "tarefa") return this._saveTodoForm(outro);
@@ -1702,7 +1703,8 @@ export const ModelsMixin = (Base) =>
       }
       let evs;
       try {
-        evs = this._kindEvents(f);
+        // 1.221.0: o Adicionar de novo (mudou.js) põe de volta o da janela, com o dia e os dias feitos dela
+        evs = this._kindEvents(f.deNovo ? { ...f, mode: "edit" } : f);
       } catch (err) {
         this._showToast(err.message);
         this._recusar(err.campo);
@@ -1711,6 +1713,7 @@ export const ModelsMixin = (Base) =>
       const cal = this._cal(f.cal);
       if (!cal) return this._showToast("Escolha o calendário");
       if (await this._outroMudou(f)) return;
+      f = this._form;
       const ev = evs[0];
       // 1.182.0 (o dono: "o 'depois de feita' não consigo alterar para depois de feita em uma tarefa já cadastrada, deve
       // deixar"): uma rotina que se repete vira a que volta N dias depois de feita: um evento só, no dia desta vez (o ev,

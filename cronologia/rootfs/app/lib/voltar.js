@@ -1,7 +1,8 @@
 // 1.221.0: os eventos do app que voltam aos calendários. Um backup, um .zip, um .json e a cópia de antes do Começar do zero
 // levam as séries dos remédios, das rotinas, das contas e das manutenções (lib/series.js); o Restaurar e o Importar criam só as
-// que faltam, e as marcações, os pontos e os anexos seguem com elas (o Home Assistant dá outro uid ao evento criado).
-import { seriesDe, vezesDe, donoDe, comparar } from "./series.js";
+// que faltam, e as marcações, os pontos e os anexos seguem com elas (o Home Assistant dá outro uid ao evento criado). A que já
+// tem uma parecida no calendário, em outro dia ou horário, só volta se a pessoa pedir.
+import { seriesDe, vezesDe, donoDe, comparar, parecidas, msDe } from "./series.js";
 import { foldText } from "./kinds.js";
 import { toHAEvent, cleanEvent } from "./events.js";
 
@@ -19,16 +20,23 @@ export function eventosDoArquivo(raw) {
     .filter((c) => c.events.length);
 }
 
+/** O começo da primeira (ms): o calendário é lido desde ali, porque um backup velho traz eventos de mais de um ano atrás. */
+const primeiro = (series) => series.flatMap((s) => [s, ...(Array.isArray(s.mudadas) ? s.mudadas : [])]).map((s) => msDe(String((s || {}).start))).filter(Number.isFinite).reduce((a, b) => Math.min(a, b), Infinity);
+/** Um dia de uma série, para a pessoa ler: «Fisioterapia em 01/01/2027». */
+const oDia = (serie, dia) => ({ summary: `${String(serie.summary || "").slice(0, 44)} em ${dia.split("-").reverse().join("/")}` });
+
 /**
  * Cria as séries num calendário, com os dias tirados e os mudados (que viram um evento à parte: vale em qualquer calendário).
- * casa: {ler(id) → as vezes, mandar(msg), pode(id) → supported_features, ate: o último dia lido, espera(ms), log}. Devolve
- * {criadas: [{serie, la, vezes}], recusadas: [série], semResposta: [série], erro: o último}; la: a série criada, como o
- * calendário a mostra (null: ele ainda não mostrou). lidos: o que o calendário tinha, se já foi lido; chaves: achar também
- * os dias mudados, para as marcações deles seguirem.
+ * casa: {ler(id, desde) → as vezes, mandar(msg), pode(id) → supported_features, ate: o último dia lido, espera(ms), log}.
+ * Devolve {criadas: [{serie, la, vezes}], recusadas: [série], semResposta: [série], iguais: [os dias mudados que ficaram como
+ * os outros], aMais: [os dias que sobraram na série], erro: o último}; la: a série criada, como o calendário a mostra (null:
+ * ele ainda não mostrou). lidos: o que o calendário tinha, se já foi lido; chaves: achar também os dias mudados, para as
+ * marcações deles seguirem.
  */
 export async function criarSeries(id, series, casa, { lidos: tinha = null, chaves = false } = {}) {
   const espera = casa.espera || ((ms) => new Promise((r) => setTimeout(r, ms)));
-  const antes = new Set((tinha || (await casa.ler(id))).map((e) => e.uid));
+  const desde = primeiro(series);
+  const antes = new Set((tinha || (await casa.ler(id, desde))).map((e) => e.uid));
   const criar = (e) => casa.mandar({ type: "calendar/event/create", entity_id: id, event: toHAEvent(cleanEvent(e)) });
   let erro = null;
   const novas = [];
@@ -54,7 +62,7 @@ export async function criarSeries(id, series, casa, { lidos: tinha = null, chave
     let pares = [];
     for (let n = 0; n < 5; n++) {
       if (n) await espera(300 * n);
-      lidos = await casa.ler(id).catch(() => lidos);
+      lidos = await casa.ler(id, desde).catch(() => lidos);
       pares = comparar(pedidas, seriesDe(lidos.filter((e) => !e.uid || !antes.has(e.uid)), { ate: casa.ate }));
       if (pares.every((p) => p.la)) break;
     }
@@ -67,22 +75,26 @@ export async function criarSeries(id, series, casa, { lidos: tinha = null, chave
     if (criadas[novas.length].la) semResposta = semResposta.slice(1);
     else criadas.pop();
   }
-  // os dias tirados saem, e os mudados saem e entram à parte
+  // os dias tirados saem, e os mudados entram à parte antes de o da série sair: se o calendário recusa, o dia não some
   const mudadas = [];
+  const [iguais, aMais] = [[], []];
   for (const c of criadas) {
-    if (!c.la || !c.la.uid || !(casa.pode(id) & APAGAR)) continue;
+    const deixa = c.la && c.la.uid && casa.pode(id) & APAGAR;
     for (const dia of [...(c.serie.fora || []), ...(c.serie.mudadas || []).map((m) => m.de)]) {
       const vez = c.vezes.get(dia);
-      if (!vez) continue;
+      if (deixa && !vez) continue;
+      const m = (c.serie.mudadas || []).find((x) => x.de === dia);
+      let entrou = !m;
       try {
+        if (!deixa) throw new Error("o calendário não deixa tirar um dia da série");
+        if (m) await criar(m);
+        if (m) mudadas.push({ c, m });
+        entrou = true;
         await casa.mandar({ type: "calendar/event/delete", entity_id: id, uid: c.la.uid, recurrence_id: vez });
         c.vezes.delete(dia);
-        const m = (c.serie.mudadas || []).find((x) => x.de === dia);
-        if (!m) continue;
-        await criar(m);
-        mudadas.push({ c, m });
       } catch (err) {
-        casa.log.warn(`O dia ${dia} de «${c.serie.summary}» ficou como os outros: ${err.message}`);
+        (entrou ? aMais : iguais).push(oDia(c.serie, dia));
+        casa.log.warn(`O dia ${dia} de «${c.serie.summary}» ${entrou ? "continua na série" : "ficou como os outros"}: ${err.message}`);
       }
     }
   }
@@ -90,7 +102,7 @@ export async function criarSeries(id, series, casa, { lidos: tinha = null, chave
     const dias = await achar(mudadas.map((x) => x.m));
     dias.pares.forEach(({ la }, i) => la && mudadas[i].c.vezes.set(mudadas[i].m.de, { uid: donoDe(la), vez: la.start }));
   }
-  return { criadas, recusadas, semResposta, erro };
+  return { criadas, recusadas, semResposta, iguais, aMais, erro };
 }
 
 /** Para onde vão as chaves de uma série que está no calendário com outro uid (lib/series.js, chaveSegue). */
@@ -102,10 +114,12 @@ const troca = (id, uid, vezes) => ({
 /**
  * Os eventos de um arquivo de volta aos calendários. casa: a do criarSeries e {calendarios() → [{id, nomes, responde}], pode(id)}.
  * O calendário que não existe mais é procurado pelo nome; o que não respondeu fica de fora (criar tudo dobraria o que ele tem).
- * Devolve {voltaram, haviam, faltou: [{nome, eventos, motivo, quais}], calendarios: [os que mudaram], trocas}.
+ * Devolve {voltaram, haviam, faltou: [{nome, eventos, motivo, quais}], parecidos: [{entity_id, name, serie, la}], calendarios:
+ * [os que mudaram], trocas}. Os parecidos (la: o que já está no calendário, em outro dia ou horário) não são criados; com
+ * todos, são: a pessoa pediu.
  */
-export async function voltarEventos(cals, casa) {
-  const out = { voltaram: 0, haviam: 0, faltou: [], calendarios: [], trocas: new Map() };
+export async function voltarEventos(cals, casa, { todos = false } = {}) {
+  const out = { voltaram: 0, haviam: 0, faltou: [], parecidos: [], calendarios: [], trocas: new Map() };
   const daqui = casa.calendarios();
   const usados = new Set(cals.map((c) => c.entity_id));
   for (const c of cals) {
@@ -119,7 +133,7 @@ export async function voltarEventos(cals, casa) {
     let lidos;
     try {
       if (!la.responde) throw new Error("indisponível");
-      lidos = await casa.ler(la.id);
+      lidos = await casa.ler(la.id, primeiro(c.events));
     } catch (err) {
       casa.log.warn(`Restaurar: ${la.id} ficou de fora (${err.message})`);
       falta("sem_resposta", c.events);
@@ -127,24 +141,31 @@ export async function voltarEventos(cals, casa) {
     }
     const segue = (serie, uid, vezes) => (uid !== donoDe(serie) || la.id !== c.entity_id) && out.trocas.set(`${c.entity_id}|${donoDe(serie)}`, troca(la.id, uid, vezes));
     const faltam = [];
-    for (const { serie, la: igual } of comparar(c.events.map((e) => ({ ...e, start: String(e.start), end: String(e.end) })), seriesDe(lidos, { ate: casa.ate }))) {
-      if (!igual) faltam.push(serie);
-      else {
+    const cria = casa.pode(la.id) & CRIAR;
+    const atuais = seriesDe(lidos, { ate: casa.ate });
+    const pares = comparar(c.events.map((e) => ({ ...e, start: String(e.start), end: String(e.end) })), atuais);
+    const outras = todos || !cria ? new Map() : parecidas(pares, atuais);
+    for (const { serie, la: igual } of pares) {
+      const outra = outras.get(serie);
+      if (igual) {
         out.haviam++;
         segue(serie, donoDe(igual), vezesDe(lidos, donoDe(igual)));
-      }
+      } else if (outra) out.parecidos.push({ entity_id: c.entity_id, name: nome, serie, la: { start: outra.start, end: outra.end, ...(outra.rrule ? { rrule: outra.rrule } : {}) } });
+      else faltam.push(serie);
     }
     if (!faltam.length) continue;
-    if (!(casa.pode(la.id) & CRIAR)) {
+    if (!cria) {
       falta("so_leitura", faltam);
       continue;
     }
-    const { criadas, recusadas, semResposta } = await criarSeries(la.id, faltam, casa, { lidos, chaves: true });
+    const { criadas, recusadas, semResposta, iguais, aMais } = await criarSeries(la.id, faltam, casa, { lidos, chaves: true });
     out.voltaram += criadas.length;
     if (criadas.length) out.calendarios.push(la.id);
     for (const x of criadas) if (x.la) segue(x.serie, donoDe(x.la), x.vezes);
     falta("recusou", recusadas);
     falta("sem_resposta", semResposta);
+    falta("dia_igual", iguais);
+    falta("dia_a_mais", aMais);
   }
   return out;
 }

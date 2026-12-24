@@ -372,6 +372,8 @@ describe("api: fetch calls", () => {
     assert.deepEqual(sent(), { type: "cronologia/check/set", key: "k1", done: true, kind: "rotina", frac: 0.75 });
     api.resetData();
     assert.deepEqual(sent(), { type: "cronologia/data/reset" });
+    api.bringEvents([{ entity_id: "calendar.casa", name: "Casa", events: [] }]);
+    assert.deepEqual(sent(), { type: "cronologia/data/bring", events: [{ entity_id: "calendar.casa", name: "Casa", events: [] }] });
     api.memoriaNow(false, new Date(2026, 10, 4, 7, 5));
     assert.deepEqual(sent(), { type: "cronologia/memoria/agora", fresh: false, hora: "07:05", dia: "2026-11-04" });
     api.memoriaNow(true, new Date(2026, 0, 9, 23, 59), true);

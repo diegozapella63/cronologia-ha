@@ -77,7 +77,7 @@ describe("Mais › Dados: import, versions, backups", () => {
     const res = await post("/api/import", JSON.stringify(changed), { "x-file-name": encodeURIComponent("meu backup.json") });
     assert.equal(res.status, 200);
     // 1.221.0: e os eventos do app, que já estavam todos nos calendários
-    assert.deepEqual(await res.json(), { calendars: 1, points: 0, checks: 1, events: 0, haviam: exported.events.flatMap((x) => x.events).length, faltou: [], traz_eventos: true });
+    assert.deepEqual(await res.json(), { calendars: 1, points: 0, checks: 1, events: 0, haviam: exported.events.flatMap((x) => x.events).length, faltou: [], parecidos: [], traz_eventos: true });
     await waitFor(() => pushed.length, { what: "the new settings pushed" });
     const b = await c.call("cronologia/bootstrap");
     assert.equal(b.prefs.app.accent, "rosa");

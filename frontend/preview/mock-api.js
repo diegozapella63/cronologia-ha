@@ -356,6 +356,12 @@ export class MockApi {
     return { calendars: 2, points: 12, checks: 4, events: 0, haviam: 0, faltou: [], traz_eventos: false };
   }
 
+  async bringEvents(events) {
+    await wait(200);
+    for (const c of events) for (const e of c.events) this.model.create(c.entity_id, e);
+    return { events: events.length, haviam: 0, faltou: [] };
+  }
+
   /** Começar do zero: in the preview nothing is saved, so it only answers. */
   async resetData() {
     await wait(200);

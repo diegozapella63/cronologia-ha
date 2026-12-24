@@ -1415,7 +1415,8 @@ export class Home {
     try {
       await this.ha.send({ type: "calendar/event/create", entity_id: cal, event: toHAEvent(event) });
     } catch (err) {
-      const back = { summary: raw.summary, start: raw.start, end: raw.end, description: raw.description || "", ...(raw.location ? { location: raw.location } : {}) };
+      // 1.221.0: com a repetição: a série que a IA mudou voltava como um evento só
+      const back = { summary: raw.summary, start: raw.start, end: raw.end, description: raw.description || "", ...(raw.location ? { location: raw.location } : {}), ...(raw.rrule ? { rrule: raw.rrule } : {}) };
       await this.ha.send({ type: "calendar/event/create", entity_id: cal, event: toHAEvent(back) }).catch(() => {});
       throw err;
     }

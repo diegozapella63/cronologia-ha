@@ -3,6 +3,7 @@
 ## 1.221.0
 
 - **Backup**: o backup, o **Baixar JSON** e o **Baixar ZIP** guardam também os remédios, as rotinas, as contas e as manutenções. O **Restaurar** e o **Importar** criam de novo os que faltarem, com as marcações e os pontos. Antes, os eventos não voltavam.
+  - **O que mudou de dia ou de horário depois do backup**: fica como está no calendário. A tela mostra os dois horários, e o **Adicionar** põe também o do backup.
   - **Backup antigo**: continua abrindo, e a tela diz o que falta nesse arquivo.
   - **Arquivo quebrado ou de outro app**: o **Importar** recusa antes de mexer nos dados e diz por quê. Antes, as pessoas, os pontos e as marcações podiam sumir.
 - **Agenda (.ics)**: o que se repete vai no arquivo uma vez só, com a repetição. Antes, cada dia ia separado, e trazer o arquivo de volta enchia o calendário de cópias.
@@ -14,9 +15,11 @@
   - **Editar pela lista do Agora**: abre com a data da próxima vez. Antes, abria com a da última, e o **Salvar** mudava a próxima vez para lá.
 - **Contas pelo CorrerIA**: a conta de R$ 1.000 ou mais, criada ou mudada pelo CorrerIA, guarda o valor certo. Antes, R$ 1.234,56 virava R$ 1,23.
   - **As que ficaram erradas**: voltam ao valor certo sozinhas.
+- **Evento que se repete, mudado pelo CorrerIA**: se o Google recusar a mudança, todos os dias voltam ao calendário. Antes, voltava um dia só.
 - **Salvar sem o Home Assistant**: o aviso vem na hora, e o que você escreveu fica na janela. Antes, tocar em **Salvar** de novo criava o evento duas vezes.
   - **Demérito, pessoa, calendário e dias fora**: sem conseguir salvar, a janela continua aberta. Antes, a janela fechava dizendo que tinha salvado.
 - **Duas pessoas no mesmo evento**: se alguém mudar ou apagar o evento enquanto você edita, o **Salvar** pergunta: **Ver o novo** ou **Salvar o meu**. Antes, a mudança da outra pessoa sumia.
+  - **Evento apagado**: o **Adicionar de novo** cria com o que está na sua janela. Num evento que se repete, cria só o dia que estava aberto.
 - **Relatório**, **Gráficos** e PDF: os três mostram a mesma porcentagem, contada só até agora. O resto do período aparece à parte, como «mais 8 até o dia 31». Antes, o compromisso de amanhã contava como não feito.
   - **Último ano**: quem tomou o remédio todos os dias vê 100%. Antes, só as marcações dos últimos 120 dias contavam.
   - **Pontos por pessoa** e **Deméritos**: aparecem nas duas telas e no PDF.

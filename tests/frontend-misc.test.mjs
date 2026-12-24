@@ -193,6 +193,23 @@ describe("events: EventStore", () => {
     assert.deepEqual(s.query(at(2026, 11, 2), at(2026, 12, 2)).map((e) => e.summary), ["Consulta"]);
     assert.deepEqual(s.query(addDays(at(2026, 11, 2), -BACK_DAYS), at(2026, 12, 2)).map((e) => e.summary), ["Rotina feita", "Consulta"]);
   });
+  it("1.221.0: lidos: the ids and the days read, only of the readings that have the event", () => {
+    mock.timers.enable({ apis: ["Date"], now: at(2026, 11, 2, 14).getTime() });
+    const api = fakeApi();
+    const s = new EventStore(api, () => {});
+    s.setCalendars(["calendar.a"]);
+    s.ensure(at(2026, 11, 2), at(2026, 11, 3));
+    s.ensure(at(2027, 5, 1), at(2027, 5, 2));
+    const vazio = { uids: new Set(), dias: [] };
+    assert.deepEqual(s.lidos("calendar.a", "Consulta"), vazio, "nothing read yet");
+    api.subs[0].cb({ events: [raw("Consulta", at(2026, 11, 3, 9), at(2026, 11, 3, 10)), raw("Pia", at(2026, 11, 4, 9), at(2026, 11, 4, 10))] });
+    api.subs[1].cb({ events: [raw("Viagem", at(2027, 5, 1, 9), at(2027, 5, 1, 10))] });
+    const { uids, dias } = s.lidos("calendar.a", "Consulta");
+    assert.deepEqual([[...uids], dias], [["Consulta", "Pia"], [[at(2026, 9, 1), at(2026, 11, 11)]]]);
+    assert.deepEqual([s.lidos("calendar.a", "Outro"), s.lidos("calendar.b", "Consulta")], [vazio, vazio]);
+    api.subs[0].cb({ nope: 1 });
+    assert.deepEqual(s.lidos("calendar.a", "Consulta"), vazio, "a reading that failed says nothing");
+  });
   it("a bad answer or a refused subscription is an error of that calendar", async () => {
     const api = fakeApi({ refuse: { code: "not_found", message: "Calendário sumiu" } });
     const s = new EventStore(api, () => {});

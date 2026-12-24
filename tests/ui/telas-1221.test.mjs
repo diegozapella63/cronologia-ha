@@ -295,6 +295,47 @@ describe("1.221.0: os consertos das telas", () => {
     assert.equal(pedidos.length, 2);
   });
 
+  it("o Restaurar que termina com outra janela aberta não mexe nela: o que a pessoa escreveu fica, e o que faltou abre quando ela fechar", async () => {
+    const app = await novoApp();
+    app.toggleAttribute = app.setAttribute = app.removeAttribute = () => {};
+    const avisos = [];
+    app._showToast = (t) => avisos.push(t);
+    const espera = async (pronto) => {
+      for (let i = 0; i < 100 && !pronto(); i++) await new Promise((r) => setTimeout(r, 10));
+      assert.ok(pronto());
+    };
+    /** Restaura, fecha a pergunta no meio, abre o Adicionar e escreve; só então o servidor responde. */
+    const noMeio = async (resposta) => {
+      let responde;
+      app.api.restoreBackup = () => new Promise((ok) => (responde = () => ok(resposta)));
+      app._confirmRestoreBackup({ name: "cronologia.json", date: Date.now() });
+      const fim = app._form.run();
+      assert.equal(app._form.andando, "Restaurando…");
+      app._closeSheet();
+      await espera(() => !app._sheet);
+      app._openForm();
+      await espera(() => app._sheet === "form");
+      app._setForm({ title: "Aniversário do Beto", notes: "levar o bolo" });
+      responde();
+      await fim;
+      assert.deepEqual([app._sheet, app._form.title, app._form.notes], ["form", "Aniversário do Beto", "levar o bolo"]);
+    };
+    await noMeio({ events: 3, faltou: [] });
+    assert.deepEqual(avisos, ["Backup restaurado. 3 eventos voltaram aos calendários"]);
+    app._sairDescartar();
+    await espera(() => !app._sheet);
+    await noMeio({ events: 3, faltou: [{ nome: "Casa", eventos: 1, motivo: "recusou", quais: ["Pia"] }] });
+    assert.equal(avisos.at(-1), "Backup restaurado. Nem tudo voltou: feche esta janela para ver.");
+    app.updated(new Map());
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(app._sheet, "form");
+    app._sairDescartar();
+    await espera(() => !app._sheet);
+    app.updated(new Map()); // a tela sem a janela
+    await espera(() => app._sheet === "faltou");
+    assert.match(render(app._renderFaltou()).html, /Casa · 1 evento/);
+  });
+
   it("o Placar compacto dos blocos do CorrerIA com o respiro de baixo igual ao de cima", () => {
     assert.match(CAL, /\.now-board\.compacto \.ranking \{ gap: 6px; padding-bottom: 16px;/);
   });

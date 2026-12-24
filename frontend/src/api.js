@@ -445,6 +445,11 @@ export class Api {
     return this.call("cronologia/backups/restore", { name });
   }
 
+  /** 1.221.0: o que o Restaurar deixou de fora por já estar no calendário em outro dia ou horário, e a pessoa quer também. */
+  bringEvents(events) {
+    return this.call("cronologia/data/bring", { events });
+  }
+
   /** Mais › Configurações › Dados › Começar do zero. */
   resetData() {
     return this.call("cronologia/data/reset");

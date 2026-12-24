@@ -20,16 +20,21 @@ await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
 const { toEvent } = await import("../../frontend/src/events.js");
 const { oQueMudou, ESPERA_MS } = await import("../../frontend/src/mudou.js");
-const { ymd, addDays, startOfDay } = await import("../../frontend/src/util.js");
+const { ymd, addDays, startOfDay, dateShort } = await import("../../frontend/src/util.js");
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const dia = (n) => ymd(addDays(startOfDay(new Date()), n));
 const CASA = "calendar.casa";
 
-/** O app aberto, com um evento novo (de Aurora) e o que ele diz e manda anotado. */
-async function abrir(ev) {
+/**
+ * O app aberto, com um evento novo (de Aurora), que a tela e o índice já conhecem, na janela dele; o que o app diz e manda fica
+ * anotado. google: o Casa cria e apaga, não edita; vez: a janela aberta em qual das vezes de um que se repete.
+ */
+async function abrir(ev, { google = false, vez = 0, outros = [] } = {}) {
   const app = new defs["cronologia-app"]();
   if (!app.renderRoot) Object.defineProperty(app, "renderRoot", { value: { querySelector: () => null, querySelectorAll: () => [] }, configurable: true });
   app.api = new MockApi();
+  const { model } = app.api;
+  if (google) model.calendars[CASA].features = 3;
   await app._start();
   for (let i = 0; i < 100 && !app._ready; i++) await espera(10);
   const avisos = [];
@@ -39,14 +44,30 @@ async function abrir(ev) {
     const orig = app.api[m].bind(app.api);
     app.api[m] = async (...a) => (feito.push([m, ...a]), orig(...a));
   }
-  const { model } = app.api;
-  model.create(CASA, ev);
+  for (const e of [ev, ...outros]) model.create(CASA, e);
   const agora = async () => (await app.api.listEvents(CASA, new Date(`${dia(0)}T00:00:00`).toISOString(), new Date(`${dia(30)}T00:00:00`).toISOString())).events;
-  const raw = (await agora()).find((e) => e.summary === ev.summary);
+  const raw = (await agora()).filter((e) => e.summary === ev.summary)[vez];
   assert.ok(raw && raw.uid);
+  const semana = [startOfDay(new Date()), addDays(new Date(), 8)];
+  app._store.ensure(...semana);
+  app.api._changed(CASA);
+  const conhecido = () => app._store.query(...semana).some((e) => e.uid === raw.uid) && (!/^#/.test(ev.description) || (app._ix().catalog || []).some((c) => c.uid === raw.uid));
+  for (let i = 0; i < 100 && !conhecido(); i++) await espera(10);
+  assert.ok(conhecido());
   app._openForm({ ev: toEvent(CASA, raw) });
   const outra = (event, opts = {}) => model.update(CASA, { uid: raw.uid, event: { summary: raw.summary, start: raw.start, end: raw.end, description: raw.description, ...event }, ...opts });
-  return { app, avisos, feito, raw, model, agora, outra, tela: () => text(app.render()) };
+  /** O app do outro no calendário do Google: apaga e cria, com outro uid. */
+  const refaz = (novo) => {
+    model.remove(CASA, { uid: raw.uid });
+    if (novo) model.create(CASA, { ...ev, ...novo });
+  };
+  /** Toca numa das opções da pergunta e espera a janela fechar (ou a outra abrir). */
+  const escolhe = async (qual) => {
+    click(app._renderMudou(), qual);
+    for (let i = 0; i < 100 && app._sheet && app._sheet !== "scope"; i++) await espera(10);
+  };
+  const nomes = async (nome) => (await agora()).filter((e) => nome.test(e.summary)).map((e) => [e.summary, e.start.slice(0, 16)]);
+  return { app, avisos, feito, raw, model, agora, outra, refaz, escolhe, nomes, tela: () => text(app.render()) };
 }
 const CONSULTA = { summary: "Consulta da Ana", start: dia(3), end: dia(4), description: "Levar o exame" };
 
@@ -183,5 +204,189 @@ describe("1.221.0: outra pessoa mudou com a janela aberta", () => {
     await meio;
     assert.deepEqual([fecha.feito, fecha.app._sheet], [[], null]);
     app.api.listEvents = listEvents;
+  });
+});
+
+describe("1.221.0: o mesmo compromisso com outro uid (o Google não edita: cada mudança apaga e cria)", () => {
+  const HORTA = { summary: "Regar a horta", start: dia(0), end: dia(1), description: "#rotina\nQuem faz: Ana\nVolta: 9 dias depois de feita" };
+  const PILATES = { summary: "Pilates", start: `${dia(2)}T09:00:00`, end: `${dia(2)}T10:00:00`, rrule: "FREQ=WEEKLY" };
+  const curta = (n) => dateShort(addDays(startOfDay(new Date()), n));
+
+  it("o outro mudou o nome: é mudou, com o de agora, e não saiu; Salvar o meu deixa um só", async () => {
+    const { app, refaz, escolhe, tela, nomes, avisos } = await abrir(CONSULTA, { google: true });
+    app._setForm({ title: "Consulta da Ana às 15h" });
+    refaz({ summary: "Consulta da Ana (Beto leva)" });
+    await app._saveForm();
+    assert.match(tela(), /Este evento mudou /);
+    assert.ok(tela().includes(`Outra pessoa mudou o nome com a sua janela aberta. Agora é “Consulta da Ana (Beto leva)”, ${curta(3)}.`));
+    await escolhe(/Salvar o meu/);
+    assert.deepEqual([await nomes(/Consulta/), avisos.at(-1)], [[["Consulta da Ana às 15h", dia(3)]], "Evento salvo"]);
+  });
+
+  it("uma rotina feita pelo outro, que foi para daqui a 9 dias: mudou; Ver o novo abre a de agora; Salvar o meu deixa uma só", async () => {
+    const feita = { start: dia(9), end: dia(10), description: `${HORTA.description}\nFeito em: 24/12/2026` };
+    const um = await abrir(HORTA, { google: true });
+    um.app._setForm({ notes: "com a mangueira" });
+    um.refaz(feita);
+    await um.app._saveForm();
+    assert.match(um.tela(), /Esta rotina mudou /);
+    assert.ok(um.tela().includes(`Outra pessoa mudou a data e os detalhes com a sua janela aberta. Agora é “Regar a horta”, ${curta(9)}.`));
+    await um.escolhe(/Salvar o meu/);
+    assert.deepEqual(await um.nomes(/horta/), [["Regar a horta", dia(0)]]);
+    const dois = await abrir(HORTA, { google: true });
+    dois.refaz(feita);
+    await dois.app._saveForm();
+    click(dois.app._renderMudou(), /Ver o novo/);
+    assert.deepEqual([dois.app._sheet, dois.app._form.date, dois.app._form.uid === dois.raw.uid, dois.feito], ["form", dia(9), false, []]);
+  });
+
+  it("uma manutenção feita pelo outro, que foi para daqui a 3 anos: acha pelo índice", async () => {
+    const { app, refaz, tela } = await abrir({ summary: "Trocar extintor", start: dia(1), end: dia(2), description: "#manutenção\nA cada: 3 anos" }, { google: true });
+    refaz({ start: dia(1095), end: dia(1096), description: "#manutenção\nA cada: 3 anos\nFeito em: 24/12/2026" });
+    app._home = { ...app._ix(), catalog: [{ cal: CASA, uid: "outro", rid: null, summary: "Trocar extintor", description: "#manutenção\nA cada: 3 anos\nFeito em: 24/12/2026", start: dia(1095), end: dia(1096) }] };
+    await app._saveForm();
+    assert.ok(tela().includes(`Outra pessoa mudou a data e os detalhes com a sua janela aberta. Agora é “Trocar extintor”, ${curta(1095)}.`));
+  });
+
+  for (const [que, ev, muda, nome] of [["um evento", CONSULTA, { title: "Consulta da Ana às 15h" }, /Consulta/], ["uma rotina", { ...HORTA, start: dia(3), end: dia(4) }, { title: "Regar a horta de cima" }, /horta/]])
+    it(`${que} que o calendário recusou: o de antes voltou, com outro uid; o Salvar de novo salva, sem perguntar, e fica um só`, async () => {
+      const { app, avisos, nomes } = await abrir(ev, { google: true });
+      app._setForm(muda);
+      const { createEvent } = app.api;
+      let n = 0;
+      app.api.createEvent = async (...a) => { if (++n === 1) throw new Error("O Google recusou"); return createEvent(...a); };
+      await app._saveForm();
+      assert.deepEqual([app._sheet, app._form.title, await nomes(nome)], ["form", muda.title, [[ev.summary, dia(3)]]]);
+      assert.match(avisos.at(-1), /Não consegui salvar/);
+      await app._saveForm();
+      assert.deepEqual([app._sheet, await nomes(nome)], [null, [[muda.title, dia(3)]]]);
+      assert.match(avisos.at(-1), /^(Evento salvo|Rotina salva)$/);
+    });
+
+  it("o de antes que voltou e demora a aparecer: espera por ele; se não aparece, nada se cria nem se diz que saiu", async () => {
+    const { app, nomes, avisos } = await abrir(CONSULTA, { google: true });
+    app._setForm({ title: "Consulta às 15h" });
+    const { createEvent, listEvents } = app.api;
+    let n = 0;
+    app.api.createEvent = async (...a) => { if (++n === 1) throw new Error("O Google recusou"); return createEvent(...a); };
+    await app._saveForm();
+    let vezes = 0;
+    app.api.listEvents = async (...a) => (++vezes < 4 ? { events: [] } : listEvents.apply(app.api, a));
+    await app._saveForm();
+    app.api.listEvents = listEvents;
+    assert.deepEqual([app._sheet, avisos.at(-1), await nomes(/Consulta/)], [null, "Evento salvo", [["Consulta às 15h", dia(3)]]]);
+    const outro = await abrir(CONSULTA, { google: true });
+    outro.app._setForm({ title: "Consulta às 15h", reposto: true });
+    outro.refaz();
+    await outro.app._saveForm();
+    assert.deepEqual([outro.app._sheet, await outro.nomes(/Consulta/)], ["form", []]);
+    assert.match(outro.avisos.at(-1), /Não consegui salvar/);
+  });
+
+  it("num calendário que edita, o outro mudou Este e os próximos: Salvar o meu pergunta na série nova, e não nasce uma segunda", async () => {
+    const { app, raw, model, tela, escolhe, nomes } = await abrir(PILATES, { vez: 1 });
+    app._setForm({ title: "Pilates da Ana" });
+    model.update(CASA, { uid: raw.uid, recurrence_id: raw.recurrence_id, recurrence_range: "THISANDFUTURE", event: { summary: "Pilates", start: `${dia(9)}T10:00:00`, end: `${dia(9)}T11:00:00`, rrule: "FREQ=WEEKLY" } });
+    await app._saveForm();
+    assert.ok(tela().includes(`Outra pessoa mudou o horário com a sua janela aberta. Agora é “Pilates”, ${curta(9)} às 10:00.`));
+    await escolhe(/Salvar o meu/);
+    assert.equal(app._sheet, "scope");
+    await app._applyScope("future");
+    assert.deepEqual(await nomes(/Pilates/), [["Pilates", `${dia(2)}T09:00`], ...[9, 16, 23].map((d) => ["Pilates da Ana", `${dia(d)}T09:00`])]);
+  });
+
+  it("o outro mudou Só este, e o dia ficou solto: Salvar o meu muda só ele, sem outra série", async () => {
+    const { app, raw, model, tela, escolhe, nomes, agora } = await abrir(PILATES, { vez: 1 });
+    app._setForm({ title: "Pilates da Ana" });
+    model.update(CASA, { uid: raw.uid, recurrence_id: raw.recurrence_id, event: { summary: "Pilates (sala 2)", start: raw.start, end: raw.end } });
+    await app._saveForm();
+    assert.match(tela(), /Este evento mudou .*Agora é “Pilates \(sala 2\)”/);
+    await escolhe(/Salvar o meu/);
+    assert.deepEqual([app._sheet, await nomes(/Pilates/)], [null, [["Pilates", `${dia(2)}T09:00`], ["Pilates da Ana", `${dia(9)}T09:00`], ...[16, 23].map((d) => ["Pilates", `${dia(d)}T09:00`])]]);
+    assert.ok(!(await agora()).find((e) => e.summary === "Pilates da Ana").rrule);
+  });
+
+  it("o mesmo uid no mesmo dia, com outro id da vez: mudou, e não saiu", async () => {
+    const { app, raw, model, tela, escolhe, feito } = await abrir(PILATES, { vez: 1 });
+    app._setForm({ title: "Pilates da Ana" });
+    // o calendário do Home Assistant: Este e os próximos deixa duas séries com o mesmo uid
+    const serie = model.calendars[CASA].events.find((e) => e.uid === raw.uid);
+    model.update(CASA, { uid: raw.uid, recurrence_id: raw.recurrence_id, recurrence_range: "THISANDFUTURE", event: { summary: "Pilates", start: `${dia(9)}T10:00:00`, end: `${dia(9)}T11:00:00`, rrule: "FREQ=WEEKLY" } });
+    model.calendars[CASA].events.at(-1).uid = serie.uid;
+    await app._saveForm();
+    assert.match(tela(), /Este evento mudou Outra pessoa mudou o horário com a sua janela aberta\. Ver o novo/);
+    await escolhe(/Salvar o meu/);
+    assert.deepEqual([app._sheet, app._form.uid, app._form.rid === raw.recurrence_id, feito], ["scope", raw.uid, false, []]);
+  });
+
+  for (const [que, ev, titulo, criado] of [
+    ["um evento", PILATES, "Pilates da Ana", "Evento criado em Casa"],
+    ["uma rotina", { ...PILATES, summary: "Varrer a varanda", description: "#rotina\nQuem faz: Ana" }, "Varrer a varanda e a área", "Rotina criada em Casa"],
+    ["uma conta", { summary: "Mensalidade da natação", start: dia(2), end: dia(3), rrule: "FREQ=WEEKLY", description: "#conta\nValor: R$ 90,00" }, "Natação", "Conta criada em Casa"],
+  ])
+    it(`${que} que se repete, com Só este apagado pelo outro: Adicionar de novo cria só este dia, e a série continua a de antes`, async () => {
+      const { app, raw, model, tela, escolhe, agora, avisos } = await abrir(ev, { vez: 1 });
+      app._setForm({ title: titulo });
+      model.remove(CASA, { uid: raw.uid, recurrence_id: raw.recurrence_id });
+      await app._saveForm();
+      assert.match(tela(), /saiu do calendário Outra pessoa apagou ou mudou de calendário com a sua janela aberta\. Ver o dia .*Adicionar de novo Cria só este dia, com o que está na sua janela\./);
+      await escolhe(/Adicionar de novo/);
+      const la = (await agora()).filter((e) => [ev.summary, titulo].includes(e.summary)).map((e) => [e.summary, e.start.slice(0, 10), !!e.rrule]);
+      assert.deepEqual([la, avisos.at(-1)], [[[ev.summary, dia(2), true], [titulo, dia(9), false], [ev.summary, dia(16), true], [ev.summary, dia(23), true]], criado]);
+    });
+
+  it("o que já estava no calendário quando a janela abriu é outro: a dose das 20 h não é a das 8 h que o outro apagou", async () => {
+    const dose = (h) => ({ summary: "Amoxicilina", start: `${dia(1)}T${h}:00:00`, end: `${dia(1)}T${h}:15:00`, description: "#remédio\nPara: Ana" });
+    const { app, refaz, escolhe, tela, nomes } = await abrir(dose("08"), { google: true, outros: [dose("20")] });
+    refaz();
+    await app._saveForm();
+    assert.match(tela(), /Este remédio saiu do calendário Outra pessoa apagou ou mudou de calendário com a sua janela aberta\. Ver o dia/);
+    await escolhe(/Adicionar de novo/);
+    assert.deepEqual(await nomes(/Amoxicilina/), [["Amoxicilina", `${dia(1)}T08:00`], ["Amoxicilina", `${dia(1)}T20:00`]]);
+  });
+
+  it("sem saber se ele já estava lá, a pergunta diz que pode ser ele, e o Ver o dia abre o dia dele; o mesmo com outro nome na mesma hora", async () => {
+    const { app, refaz, tela } = await abrir(CONSULTA, { google: true });
+    app._havia = null;
+    refaz({ start: dia(12), end: dia(13) });
+    await app._saveForm();
+    assert.ok(tela().includes(`saiu do calendário Outra pessoa apagou ou mudou de calendário com a sua janela aberta. Talvez agora seja “Consulta da Ana”, ${curta(12)}.`));
+    click(app._renderMudou(), /Ver o dia/);
+    for (let i = 0; i < 50 && app._sheet; i++) await espera(10);
+    assert.equal(ymd(app._cursor), dia(12));
+    const outro = await abrir({ ...CONSULTA, start: `${dia(3)}T15:00:00`, end: `${dia(3)}T16:00:00` }, { google: true });
+    outro.refaz({ summary: "Dentista do Beto", description: "" });
+    await outro.app._saveForm();
+    assert.ok(outro.tela().includes(`Talvez agora seja “Dentista do Beto”, ${curta(3)} às 15:00.`));
+    // o nome e o dia mudados de uma vez, e outra pessoa em outro dia: pode ser, e não vale como o mesmo
+    const os_dois = await abrir(CONSULTA, { google: true });
+    os_dois.refaz({ summary: "Consulta da Ana (Beto leva)", start: dia(4), end: dia(5) });
+    await os_dois.app._saveForm();
+    assert.ok(os_dois.tela().includes(`Talvez agora seja “Consulta da Ana (Beto leva)”, ${curta(4)}.`));
+    const passou = await abrir(HORTA, { google: true });
+    passou.refaz({ start: dia(5), end: dia(6), description: "#rotina\nQuem faz: Beto\nVolta: 9 dias depois de feita" });
+    await passou.app._saveForm();
+    assert.match(passou.tela(), /Esta rotina saiu do calendário /);
+    assert.ok(passou.tela().includes(`Talvez agora seja “Regar a horta”, ${curta(5)}.`));
+  });
+
+  it("aberta com o que a tela ainda não sabia que mudou: o novo já lido não passa por outro", async () => {
+    const { app, raw, refaz, tela } = await abrir(CONSULTA, { google: true });
+    refaz({ summary: "Consulta da Ana (Beto leva)" });
+    app.api._changed(CASA);
+    await espera(200);
+    app._openForm({ ev: toEvent(CASA, raw) });
+    await app._saveForm();
+    assert.ok(tela().includes(`Talvez agora seja “Consulta da Ana (Beto leva)”, ${curta(3)}.`));
+  });
+
+  it("Adicionar de novo de uma manutenção guarda o dia e os dias feitos da janela", async () => {
+    const { app, raw, model, escolhe, agora } = await abrir({ summary: "Trocar extintor", start: dia(1), end: dia(2), description: "#manutenção\nA cada: 3 anos\nFeito em: 01/12/2023" });
+    app._setForm({ notes: "o da cozinha" });
+    model.remove(CASA, { uid: raw.uid });
+    await app._saveForm();
+    await escolhe(/Adicionar de novo/);
+    const novo = (await agora()).find((e) => e.summary === "Trocar extintor");
+    assert.deepEqual([novo.start, /o da cozinha/.test(novo.description), /Feito em: 01\/12\/2023/.test(novo.description)], [dia(1), true, true]);
   });
 });

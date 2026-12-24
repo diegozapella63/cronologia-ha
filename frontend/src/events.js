@@ -100,6 +100,12 @@ export class EventStore {
     return out;
   }
 
+  /** 1.221.0: o que já foi lido de um calendário, nas leituras em que o evento uid está: os uids e os trechos de dias, [de, até). */
+  lidos(id, uid) {
+    const lidas = this.windows.map((w) => [w, w.cals.get(id)]).filter(([, c]) => c && c.loaded && !c.error && c.events.some((e) => e.uid === uid));
+    return { uids: new Set(lidas.flatMap(([, c]) => c.events.map((e) => e.uid))), dias: lidas.map(([w]) => [w.start, w.end]) };
+  }
+
   /** After a change made here, refresh calendars that are read by polling. */
   refresh(entityId) {
     for (const w of this.windows) {

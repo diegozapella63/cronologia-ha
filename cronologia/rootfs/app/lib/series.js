@@ -98,10 +98,13 @@ export const vezesDe = (eventos, dono) => new Map((eventos || []).filter((e) => 
 /** A manutenção e a rotina que volta depois de feita: um evento só, que muda de dia a cada Feito. */
 export const esperaFeito = (s, k = parseKind(s.description)) => !!k && !s.rrule && (k.kind === "manutencao" || (k.kind === "rotina" && !!k.after));
 
+/** Onde é: os cômodos e os equipamentos. */
+const lugares = (k) => [...namesOf(k.rooms, k.room), ...namesOf(k.equips, k.equip)].map(foldText).sort();
+
 /** O que faz de dois eventos o mesmo, fora o dia: o nome, a hora, o tipo e a pessoa; no que muda de dia, o nome e onde é. */
 function marca(s) {
   const k = parseKind(s.description);
-  if (esperaFeito(s, k)) return JSON.stringify([k.kind, foldText(s.summary), [...namesOf(k.rooms, k.room), ...namesOf(k.equips, k.equip)].map(foldText).sort()]);
+  if (esperaFeito(s, k)) return JSON.stringify([k.kind, foldText(s.summary), lugares(k)]);
   return JSON.stringify([k ? k.kind : "", foldText(s.summary), foldText((k && k.who) || ""), horaDe(s.start)]);
 }
 
@@ -151,6 +154,35 @@ export function comparar(novas, atuais) {
     const dia = diaDe(serie.start);
     return { serie, la: (!serie.rrule && iguais.find((s) => s.rrule && (diasDaSerie(s.start, s.rrule, { de: dia, ate: dia }) || []).length)) || null };
   });
+}
+
+/**
+ * As do arquivo sem igual (os pares do comparar) que têm no calendário uma do mesmo tipo, nome e pessoa em outro dia ou
+ * horário: Map(a do arquivo → a do calendário). Pode ser a mesma, mudada depois do backup (no Google, mudar dá outro uid):
+ * quem decide é a pessoa. Cada uma do calendário vale por uma só, primeiro a que se repete como ela, no horário (ou no dia)
+ * mais perto; a de outro cômodo, ou de outro equipamento, é outra.
+ */
+export function parecidas(pares, atuais) {
+  const quem = (s) => {
+    const k = parseKind(s.description) || {};
+    return JSON.stringify([k.kind || "", foldText(s.summary), foldText(k.who || "")]);
+  };
+  const outroLugar = (a, b) => {
+    const [x, y] = [a, b].map((s) => lugares(parseKind(s.description) || {}));
+    return x.length > 0 && y.length > 0 && !x.some((l) => y.includes(l));
+  };
+  const minuto = (s) => new Date(msDe(s.start)).getHours() * 60 + new Date(msDe(s.start)).getMinutes();
+  const longe = (a, b) => (!a.rrule !== !b.rrule ? Number.MAX_VALUE : Math.abs(a.rrule ? minuto(a) - minuto(b) : msDe(a.start) - msDe(b.start)));
+  const usadas = new Set(pares.map((p) => p.la));
+  const livres = grupos(atuais.filter((s) => !usadas.has(s)), quem);
+  const out = new Map();
+  const possiveis = pares.filter((p) => !p.la).flatMap(({ serie }) => (livres.get(quem(serie)) || []).filter((la) => !outroLugar(serie, la)).map((la) => ({ serie, la, d: longe(serie, la) })));
+  for (const { serie, la } of possiveis.sort((a, b) => a.d - b.d)) {
+    if (out.has(serie) || usadas.has(la)) continue;
+    out.set(serie, la);
+    usadas.add(la);
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ o que o app guarda delas

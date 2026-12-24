@@ -910,6 +910,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     this.toggleAttribute("full", this._fullOn());
     this.toggleAttribute("janela", !!this._janela);
     this._novoPasso(); // 1.151.0: the window of /novo/<tipo> or of ?novo=<tipo>&janela=1, once the data came
+    this._faltouAbre(); // 1.221.0: o que o Restaurar não trouxe, com outra janela aberta no fim dele
     // 1.97.0: inside the CorrerIA, where its Conversa goes (after the layout of this render)
     if (this._embedChat) requestAnimationFrame(() => this._tellChatSlot());
     // 1.124.0: the Placar can be a list of a block of the CorrerIA only when it has something to show (the scoreboard on,
@@ -1924,6 +1925,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         f.before = null;
       }
     }
+    if (f.mode === "edit") this._oQueHavia(ev);
     this._openSheet("form", f);
     if (f.mode === "add" && !f.title) {
       this.updateComplete.then(() => {
@@ -2006,7 +2008,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
 
   /** outro (1.187.0): o Adicionar e abrir outro, que adiciona e deixa a janela aberta, limpa (o _abrirOutro). */
   async _saveForm(outro = false) {
-    const f = this._form;
+    let f = this._form;
     // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
     if (f.saving) return;
     if (f.kind) return this._saveKindForm(outro);
@@ -2021,6 +2023,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const cal = this._cal(f.cal);
     if (!cal) return this._showToast("Escolha o calendário");
     if (await this._outroMudou(f)) return;
+    f = this._form;
     if (f.mode === "edit" && f.rid && cal.canUpdate) {
       // A repeating event: ask what to change.
       this._openSheet("scope", { action: "edit", ...f, event: ev });
@@ -2064,8 +2067,9 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       await this.api.createEvent(f.cal, ev);
     } catch (err) {
       const voltou = !!f.before && (await this.api.createEvent(f.cal, f.before).then(() => true, () => false));
-      // 1.221.0: nem o de antes voltou (a conexão caiu no meio): ele está só nesta janela, e o Salvar de novo só cria
-      if (!voltou && this._sheet === "form") this._setForm({ saiu: true });
+      // 1.221.0: o de antes voltou, com outro uid (o Salvar de novo acha: mudou.js); nem ele voltou (a conexão caiu no meio):
+      // está só nesta janela, e o Salvar de novo só cria
+      if (this._sheet === "form") this._setForm(voltou ? { saiu: false, porCima: false, reposto: true, raw: { ...f.before, uid: f.uid, recurrence_id: f.rid } } : { saiu: true });
       throw err;
     }
   }

@@ -463,6 +463,137 @@ describe("data panel: Mais › Dados", () => {
     await anda;
     assert.deepEqual([p.toasts, p._form.andando], [["caiu"], "Restaurando…"]);
   });
+  describe("1.221.0: a pergunta fechada enquanto o app restaura: o fim não mexe na janela que a pessoa abriu", () => {
+    const recusou = { events: 3, faltou: [{ nome: "Casa", eventos: 1, motivo: "recusou", quais: ["Pia"] }] };
+    /** Restaurar, fechar a pergunta e abrir outra janela no meio; a resposta (ou o erro) chega depois. */
+    async function noMeio(resposta, abrir, pergunta = "_confirmRestoreBackup", api = "restoreBackup") {
+      let fim;
+      const p = P({ [api]: () => new Promise((ok, no) => (fim = () => (resposta instanceof Error ? no(resposta) : ok(resposta)))) });
+      if (pergunta === "_onDataImport") p._onDataImport({ target: { files: [{ name: "x.zip" }] } });
+      else p[pergunta]({ name: "b", date: 0, when: 0 });
+      const anda = p._form.run();
+      p._closeSheet();
+      p._form = null;
+      if (abrir) p._openSheet(...abrir);
+      fim();
+      await anda;
+      return p;
+    }
+    const novo = () => ["form", { mode: "add", title: "Festa da Lia" }];
+    it("nos quatro, o texto escrito fica, e o aviso diz o que voltou (ou o que falhou)", async () => {
+      for (const [pergunta, api, resposta, aviso] of [
+        ["_confirmRestoreBackup", "restoreBackup", { events: 3, faltou: [] }, "Backup restaurado. 3 eventos voltaram aos calendários"],
+        ["_confirmRestoreVersion", "restoreVersion", { events: 0, faltou: [] }, "Versão restaurada"],
+        ["_onDataImport", "importData", { events: 1, faltou: [] }, "Dados importados. 1 evento voltou aos calendários"],
+        ["_confirmReset", "resetData", { events: 9, ficou: [] }, "Pronto: começou do zero"],
+        ["_confirmRestoreBackup", "restoreBackup", new Error("caiu"), "caiu"],
+      ]) {
+        const p = await noMeio(resposta, novo(), pergunta, api);
+        assert.deepEqual([p._sheet, p._form, p.toasts], ["form", novo()[1], [aviso]], `${pergunta} ${aviso}`);
+      }
+    });
+    it("outra pergunta aberta no meio não é a dele: nem fecha, nem perde o andando", async () => {
+      for (const resposta of [{ events: 0, faltou: [] }, new Error("caiu")]) {
+        const p = await noMeio(resposta, ["confirm", { title: "Apagar evento?", andando: "Apagando…" }]);
+        assert.deepEqual([p._sheet, p._form], ["confirm", { title: "Apagar evento?", andando: "Apagando…" }]);
+      }
+    });
+    it("o que não voltou espera: o aviso diz, e a lista abre quando a janela da pessoa fecha", async () => {
+      const p = await noMeio(recusou, novo());
+      assert.deepEqual([p._sheet, p._form.title, p.toasts], ["form", "Festa da Lia", ["Backup restaurado. Nem tudo voltou: feche esta janela para ver."]]);
+      mock.timers.reset();
+      mock.timers.enable({ apis: ["setTimeout"] });
+      p._faltouAbre(); // com a janela aberta, nada
+      p._closeSheet();
+      p._faltouAbre();
+      p._openSheet("backups", {}); // a pessoa abriu outra em seguida
+      mock.timers.tick(400);
+      assert.equal(p._sheet, "backups");
+      p._closeSheet();
+      p._faltouAbre();
+      p._faltouAbre();
+      mock.timers.tick(400);
+      assert.equal(p._sheet, "faltou");
+      assert.match(text(p._renderFaltou()), /^Nem tudo voltou 3 eventos voltaram aos calendários\. O resto, não: Casa · 1 evento O calendário não aceitou Pia\./);
+      p._closeSheet();
+      p._faltouAbre();
+      mock.timers.tick(400);
+      assert.equal(p._sheet, null, "uma vez só");
+    });
+    it("sem outra janela, a lista abre em seguida, sem o aviso", async () => {
+      mock.timers.reset();
+      mock.timers.enable({ apis: ["setTimeout"] });
+      const p = await noMeio({ events: 0, traz_eventos: false }, null);
+      mock.timers.tick(400);
+      assert.deepEqual([p._sheet, p._form.titulo, p.toasts], ["faltou", "Backup restaurado", []]);
+    });
+  });
+  describe("1.221.0: o que já está no calendário em outro dia ou horário não volta sozinho", () => {
+    const e = (start, extra = {}) => ({ summary: "Vitamina C", start, end: start, ...extra });
+    const parecido = (serie, la, name = "Casa") => ({ entity_id: "calendar.casa", name, serie, la });
+    const dose = parecido(e("2026-12-01T08:00:00", { uid: "a", rrule: "FREQ=DAILY" }), { start: "2026-12-20T09:00:00", end: "2026-12-20T09:15:00", rrule: "FREQ=DAILY" });
+    const restaurado = async (over) => {
+      const p = P(over);
+      p._confirmRestoreBackup({ name: "b", date: 0 });
+      await p._form.run();
+      return p;
+    };
+    it("a janela diz quais, com os dois horários, de onde vieram e o que o Adicionar faz", async () => {
+      const p = await restaurado({ restoreBackup: { events: 2, faltou: [], parecidos: [dose] } });
+      assert.equal(p._sheet, "faltou");
+      assert.equal(text(p._renderFaltou()), "Backup restaurado 2 eventos voltaram aos calendários. Este não voltou: já está no calendário em outro dia ou horário. Se você adicionar, ficam os dois. Vitamina C · Casa No backup: todo dia às 08:00. No calendário: todo dia às 09:00. Adicionar Entendi");
+      const casos = [
+        [e("2026-12-22T19:00:00", { rrule: "RRULE:FREQ=WEEKLY" }), e("2026-12-23T19:00:00", { rrule: "FREQ=WEEKLY;BYDAY=WE,FR" }), "toda semana (ter) às 19:00. No calendário: toda semana (qua, sex) às 19:00."],
+        [e("2026-12-01T08:00:00", { rrule: "FREQ=DAILY;UNTIL=20261207T110000Z" }), e("2026-12-20T08:00:00", { rrule: "FREQ=DAILY;COUNT=10" }), "todo dia às 08:00 até 7/12/2026. No calendário: todo dia às 08:00, 10 vezes."],
+        [e("2026-12-05", { rrule: "FREQ=MONTHLY" }), e("2026-12-10", { rrule: "FREQ=MONTHLY" }), "todo mês, desde 05/12/2026. No calendário: todo mês, desde 10/12/2026."],
+        [e("2026-12-24T15:00:00"), e("2026-12-26"), "24/12/2026 às 15:00. No calendário: 26/12/2026."],
+      ];
+      const v = P({ restoreVersion: { events: 0, faltou: [], parecidos: casos.map(([a, b]) => parecido(a, b)) } });
+      v._confirmRestoreVersion({ name: "v", when: 0 });
+      await v._form.run();
+      const t = text(v._renderFaltou());
+      assert.match(t, /^Versão restaurada Estes não voltaram: já estão nos calendários em outro dia ou horário\. Se você adicionar, ficam os dois\. /);
+      for (const [, , frase] of casos) assert.ok(t.includes(`Na versão: ${frase}`), `${frase}\n${t}`);
+      const i = P({ importData: { events: 0, faltou: [{ nome: "Casa", eventos: 2, motivo: "dia_igual", quais: ["Pia em 01/01/2027", "Pia em 08/01/2027"] }, { nome: "Pets", eventos: 1, motivo: "dia_a_mais", quais: ["Banho em 02/01/2027"] }], parecidos: [dose] } });
+      i._onDataImport({ target: { files: [{ name: "x.zip" }] } });
+      await i._form.run();
+      assert.match(text(i._renderFaltou()), /^Nem tudo voltou Casa · 2 dias Ficaram como nos outros dias: Pia em 01\/01\/2027 e Pia em 08\/01\/2027\. Mude de novo no Calendário\. Pets · 1 dia Ficou a mais: Banho em 02\/01\/2027\. Apague no Calendário\. Este também não voltou: já está no calendário em outro dia ou horário\..*No arquivo: todo dia às 08:00\./);
+    });
+    it("Adicionar põe um de cada vez, com os outros esperando; o que não foi diz por quê e pode tentar de novo", async () => {
+      let resposta;
+      const p = await restaurado({ restoreBackup: { events: 0, faltou: [], parecidos: [dose, parecido(e("2026-12-24", { summary: "Pia" }), e("2026-12-25"))] }, bringEvents: () => new Promise((ok, no) => (resposta = { ok, no })) });
+      const botoes = () => controls(p._renderFaltou()).filter((c) => /^Adicion/.test(c.text)).map((c) => `${c.text}${/disabled/.test(c.attrs) ? " -" : ""}`);
+      const tocar = (i) => controls(p._renderFaltou()).filter((c) => /^Adicion/.test(c.text))[i].on.click();
+      let anda = tocar(0);
+      assert.deepEqual(botoes(), ["Adicionando… -", "Adicionar -"]);
+      resposta.ok({ events: 1, haviam: 0, faltou: [] });
+      await anda;
+      assert.deepEqual(p.api.calls.at(-1), ["bringEvents", [{ entity_id: "calendar.casa", name: "Casa", events: [dose.serie] }]]);
+      assert.deepEqual([botoes(), p.haptics.at(-1)], [["Adicionado -", "Adicionar"], "success"]);
+      anda = tocar(1);
+      resposta.no(new Error("Sem conexão com o Home Assistant. Tente de novo."));
+      await anda;
+      assert.deepEqual([botoes(), p.haptics.at(-1)], [["Adicionado -", "Adicionar"], "warning"]);
+      assert.match(text(p._renderFaltou()), /Pia · Casa Sem conexão com o Home Assistant\. Tente de novo\. Adicionar/);
+      anda = tocar(1);
+      resposta.ok({ events: 0, haviam: 0, faltou: [{ nome: "Casa", eventos: 1, motivo: "recusou", quais: ["Pia"] }] });
+      await anda;
+      assert.match(text(p._renderFaltou()), /Pia · Casa O calendário não aceitou Pia\. Crie de novo no Adicionar\. Adicionar/);
+      assert.deepEqual(p.toasts, [], "tudo na própria linha");
+    });
+    it("fechada a lista no meio, o aviso diz, e a janela aberta não muda", async () => {
+      for (const [r, aviso] of [[{ events: 1 }, "“Vitamina C” voltou ao calendário"], [{ faltou: [{ motivo: "sem_resposta", eventos: 1, quais: [] }] }, "O calendário não respondeu. Tente de novo daqui a pouco."]]) {
+        let fim;
+        const p = await restaurado({ restoreBackup: { parecidos: [dose] }, bringEvents: () => new Promise((ok) => (fim = () => ok(r))) });
+        const anda = click(p._renderFaltou(), "Adicionar");
+        p._closeSheet();
+        p._openSheet("form", { title: "Festa da Lia" });
+        fim();
+        await anda;
+        assert.deepEqual([p._sheet, p._form, p.toasts], ["form", { title: "Festa da Lia" }, [aviso]]);
+      }
+    });
+  });
   it("1.221.0: what did not come back (or did not go) is listed with the reason and what to do", async () => {
     const x = (nome, eventos, motivo, quais = []) => ({ nome, eventos, motivo, quais });
     const p = P({ restoreBackup: { events: 3, faltou: [x("Sítio", 2, "sem_calendario"), x("Escola", 1, "sem_resposta"), x("Feriados", 1, "so_leitura"), x("Casa", 5, "recusou", ["Lavar a louça", "Regar as plantas", "Pia"]), x("Pets", 1, "outro_motivo")] } });

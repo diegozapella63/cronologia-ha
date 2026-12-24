@@ -134,6 +134,65 @@ describe("o backup traz os eventos do app de volta", () => {
   });
 });
 
+describe("um item mudado depois do backup, num calendário que não edita (o Google): Restaurar não o põe em dobro", () => {
+  let stack;
+  let c;
+  let h;
+  before(async () => {
+    stack = await startStack({ fakeEnv: { FAKE_NO_UPDATE: CASA } });
+    c = await stack.client();
+    h = await stack.home(c);
+    await h.wait((x) => x.tracked.length >= 2 && x.maint.length >= 4, "a casa de mentira");
+  });
+  after(async () => {
+    if (stack) await stack.stop();
+  });
+  const dose = (hora) => ({ summary: "Vitamina K", start: isoAt(0, hora), end: isoAt(0, hora, 15), rrule: "FREQ=DAILY", description: "#remédio\nDose: 1 comprimido\nQuem toma: Ana" });
+  const hojeNo = async (nome) => (await stack.events(CASA, 0, 1)).filter((e) => e.summary === nome);
+  it("o remédio das 8 que passou para as 9 fica só às 9, e a resposta traz os dois horários; o Adicionar põe também o das 8, com o Tomei dele", async () => {
+    await c.call("calendar/event/create", { entity_id: CASA, event: dose(8) });
+    const [das8] = await hojeNo("Vitamina K");
+    const tomada = `${CASA}|${das8.uid}|${das8.recurrence_id}`;
+    await c.call("cronologia/check/set", { key: tomada, done: true, kind: "remedio", who: "Ana" });
+    const feito = await c.call("cronologia/backups/create");
+    // o Salvar da tela no Google: apaga e cria, e o evento ganha outro uid
+    await c.call("calendar/event/delete", { entity_id: CASA, uid: das8.uid });
+    await c.call("calendar/event/create", { entity_id: CASA, event: dose(9) });
+    const horas = async () => (await hojeNo("Vitamina K")).map((e) => e.start.slice(11, 16)).sort();
+    for (let i = 0; i < 2; i++) {
+      const r = await c.call("cronologia/backups/restore", { name: feito.name });
+      assert.deepEqual([r.events, r.faltou, r.parecidos.map((x) => [x.name, x.serie.uid, x.serie.start, x.la.start])], [0, [], [["Casa", das8.uid, dose(8).start, dose(9).start]]]);
+      assert.deepEqual(await horas(), ["09:00"]);
+    }
+    const [p] = (await c.call("cronologia/backups/restore", { name: feito.name })).parecidos;
+    const sim = await c.call("cronologia/data/bring", { events: [{ entity_id: p.entity_id, name: p.name, events: [p.serie] }] });
+    assert.deepEqual([sim.events, sim.faltou, await horas()], [1, [], ["08:00", "09:00"]]);
+    const novo = (await hojeNo("Vitamina K")).find((e) => e.start === dose(8).start);
+    assert.notEqual(novo.uid, das8.uid);
+    const { checks } = JSON.parse(await exportar(stack, "json"));
+    assert.equal(checks[`${CASA}|${novo.uid}|${novo.recurrence_id}`].by, "Ana", JSON.stringify(checks));
+    assert.equal(tomada in checks, false);
+    // dois toques: o segundo acha o primeiro
+    assert.deepEqual([(await c.call("cronologia/data/bring", { events: [{ entity_id: p.entity_id, name: p.name, events: [p.serie] }] })).haviam, await horas()], [1, ["08:00", "09:00"]]);
+    await assert.rejects(c.call("cronologia/data/bring", { events: [{ entity_id: "light.sala", events: [p.serie] }] }), { code: "invalid_format", message: "Evento inválido" });
+  });
+  it("um backup de meses atrás, com o que já passou de um ano: nada volta em dobro", async () => {
+    const soltos = [["Conta de luz", -390, "#conta\nValor: R$ 210,00"], ["Conta de luz", -370, "#conta\nValor: R$ 198,40"], ["Limpar a caixa d'água", -1300, "#rotina\nQuem faz: Beto"]];
+    for (const [summary, n, description] of soltos) await c.call("calendar/event/create", { entity_id: CASA, event: { summary, start: day(n), end: day(n + 1), description } });
+    const velhos = async () => [...(await stack.events(CASA, -1400, -1200)), ...(await stack.events(CASA, -400, -369))].filter((e) => soltos.some(([s]) => s === e.summary)).map((e) => ({ uid: e.uid, summary: e.summary, start: e.start, end: e.end, description: e.description }));
+    const dados = JSON.parse(await exportar(stack, "json"));
+    const casa = dados.events.find((x) => x.entity_id === CASA);
+    const antes = await velhos();
+    assert.equal(antes.length, 3);
+    casa.events.push(...antes);
+    for (let i = 0; i < 2; i++) {
+      const r = await (await importar(stack, JSON.stringify(dados), "casa.json")).json();
+      assert.deepEqual([r.events, r.faltou, r.parecidos], [0, [], []]);
+      assert.deepEqual(await velhos(), antes);
+    }
+  });
+});
+
 describe("a agenda (.ics): o que se repete vai uma vez, e volta sem dobrar", () => {
   let stack;
   let c;

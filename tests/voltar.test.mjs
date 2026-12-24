@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createCalendars } from "../frontend/preview/fake-calendars.js";
 import { seriesDe, doApp, dadosSeguem } from "../cronologia/rootfs/app/lib/series.js";
 import { eventosDoArquivo, criarSeries, voltarEventos } from "../cronologia/rootfs/app/lib/voltar.js";
-import { occurrenceKey, ymdOf } from "../cronologia/rootfs/app/lib/kinds.js";
+import { occurrenceKey, ymdOf, isoWithOffset } from "../cronologia/rootfs/app/lib/kinds.js";
 
 const daqui = (n, anos = 0) => {
   const t = new Date();
@@ -22,7 +22,7 @@ function casaDe(modelo = createCalendars()) {
     mandadas,
     calendarios: () => modelo.ids().map((id) => ({ id, responde: true, nomes: [modelo.calendars[id].name] })),
     pode: (id) => modelo.calendars[id].features,
-    ler: async (id) => modelo.occurrences(id, +daqui(0, -1), +daqui(400)),
+    ler: async (id, desde = Infinity) => modelo.occurrences(id, Math.min(+daqui(0, -1), desde), +daqui(400)),
     mandar: async ({ type, entity_id, event, ...msg }) => {
       mandadas.push({ type, entity_id, event, ...msg });
       if (type === "calendar/event/create") modelo.create(entity_id, { ...event, start: event.dtstart, end: event.dtend });
@@ -126,6 +126,88 @@ describe("os eventos do app voltam aos calendários", () => {
     casa.mandar = async (m) => (m.type === "calendar/event/delete" && m.recurrence_id === dia(1).replace(/-/g, "") ? Promise.reject(new Error("recusado")) : mandar(m));
     const { criadas } = await criarSeries("calendar.casa", [{ summary: "Pia", start: dia(0), end: dia(1), rrule: "FREQ=DAILY", fora: [dia(1), dia(2)] }], casa);
     assert.deepEqual([criadas[0].vezes.has(dia(1)), criadas[0].vezes.has(dia(2))], [true, false]);
+  });
+  it("o dia mudado que o calendário recusa não some: fica como os outros, e a pessoa lê", async () => {
+    const fisio = { uid: "velho", summary: "Fisioterapia da Ana", start: dia(1), end: dia(2), rrule: "FREQ=WEEKLY", description: "#rotina\nQuem faz: Ana", mudadas: [{ de: dia(8), summary: "Fisioterapia da Ana", start: dia(9), end: dia(10), description: "#rotina\nQuem faz: Ana" }] };
+    const noDia = (n) => `Fisioterapia da Ana em ${dia(n).split("-").reverse().join("/")}`;
+    const volta = async (recusa) => {
+      const casa = casaDe();
+      const mandar = casa.mandar;
+      casa.mandar = async (m) => (recusa(m) ? Promise.reject(new Error("limite por minuto")) : mandar(m));
+      const v = await voltarEventos([{ entity_id: "calendar.casa", name: "Casa", events: [fisio] }], casa);
+      return { v, dias: (await casa.ler("calendar.casa")).filter((e) => e.summary === fisio.summary).map((e) => e.start).slice(0, 5) };
+    };
+    const semCriar = await volta((m) => m.type === "calendar/event/create" && !m.event.rrule);
+    assert.deepEqual(semCriar.dias, [1, 8, 15, 22, 29].map(dia), "o dia continua na série");
+    assert.deepEqual([semCriar.v.voltaram, semCriar.v.faltou], [1, [{ nome: "Casa", eventos: 1, motivo: "dia_igual", quais: [noDia(8)] }]]);
+    const semTirar = await volta((m) => m.type === "calendar/event/delete");
+    assert.deepEqual(semTirar.dias, [1, 8, 9, 15, 22].map(dia));
+    assert.deepEqual(semTirar.v.faltou, [{ nome: "Casa", eventos: 1, motivo: "dia_a_mais", quais: [noDia(8)] }]);
+    assert.match(semTirar.v.trocas.get("calendar.casa|velho").vezes.get(dia(8)), new RegExp(`\\|${dia(9)}$`), "as marcações vão para o dia mudado");
+    const inteira = await volta(() => false);
+    assert.deepEqual([inteira.dias, inteira.v.faltou], [[1, 9, 15, 22, 29].map(dia), []]);
+  });
+  it("num calendário que só cria, os dias que a série não perdeu são ditos", async () => {
+    const casa = casaDe();
+    casa.modelo.calendars["calendar.casa"].features = 1;
+    const pia = { uid: "p", summary: "Pia", start: dia(0), end: dia(1), description: "#rotina", rrule: "FREQ=DAILY", fora: [dia(1), dia(2)], mudadas: [{ de: dia(3), summary: "Pia e fogão", start: dia(4), end: dia(5) }] };
+    const v = await voltarEventos([{ entity_id: "calendar.casa", name: "Casa", events: [pia] }], casa);
+    assert.deepEqual(v.faltou.map((x) => [x.motivo, x.eventos]), [["dia_igual", 1], ["dia_a_mais", 2]]);
+  });
+});
+
+describe("o que já está no calendário em outro dia ou horário só volta se a pessoa pedir", () => {
+  const as = (n, h, m = 0) => isoWithOffset(new Date(daqui(n).getFullYear(), daqui(n).getMonth(), daqui(n).getDate(), h, m));
+  const dose = (h, extra = {}) => ({ uid: `d${h}`, summary: "Vitamina C", start: as(0, h), end: as(0, h, 15), rrule: "FREQ=DAILY", description: "#remedio\nQuem toma: Ana", ...extra });
+  const doArquivo = (...events) => [{ entity_id: "calendar.casa", name: "Casa", events }];
+  const horas = async (casa, nome = "Vitamina C") => (await casa.ler("calendar.casa")).filter((e) => e.summary === nome && e.start.startsWith(dia(1))).map((e) => e.start.slice(11, 16)).sort();
+  it("o remédio das 8 que passou para as 9 (no Google, com outro uid) não volta em dobro: a resposta traz os dois horários", async () => {
+    const casa = casaDe();
+    casa.modelo.create("calendar.casa", dose(9, { summary: "VITAMINA C", uid: undefined }));
+    const v = await voltarEventos(doArquivo(dose(8)), casa);
+    assert.deepEqual([v.voltaram, v.haviam, v.faltou, casa.mandadas.length, v.trocas.size], [0, 0, [], 0, 0]);
+    assert.deepEqual(v.parecidos, [{ entity_id: "calendar.casa", name: "Casa", serie: dose(8), la: { start: as(0, 9), end: as(0, 9, 15), rrule: "FREQ=DAILY" } }]);
+    // a pessoa quer os dois: volta, com as chaves dele; de novo, já está lá
+    const sim = await voltarEventos(doArquivo(v.parecidos[0].serie), casa, { todos: true });
+    assert.deepEqual([sim.voltaram, sim.parecidos, [...sim.trocas.keys()]], [1, [], ["calendar.casa|d8"]]);
+    assert.deepEqual([await horas(casa), await horas(casa, "VITAMINA C")], [["08:00"], ["09:00"]]);
+    const outra = await voltarEventos(doArquivo(dose(8)), casa, { todos: true });
+    assert.deepEqual([outra.voltaram, outra.haviam], [0, 1]);
+  });
+  it("cada um do calendário vale por um só: o horário que falta de um remédio de três volta", async () => {
+    const casa = casaDe();
+    for (const h of [8, 21]) casa.modelo.create("calendar.casa", dose(h, { uid: undefined }));
+    const v = await voltarEventos(doArquivo(dose(8), dose(14), dose(20)), casa);
+    assert.deepEqual([v.haviam, v.voltaram, v.parecidos.map((x) => [x.serie.start, x.la.start])], [1, 1, [[as(0, 20), as(0, 21)]]]);
+    assert.deepEqual(await horas(casa), ["08:00", "14:00", "21:00"]);
+  });
+  it("de outra pessoa, de outro tipo, com outro nome ou em outro cômodo não é o mesmo: volta", async () => {
+    const casa = casaDe();
+    const filtro = (onde, n) => ({ uid: onde, summary: "Trocar o filtro", start: dia(n), end: dia(n + 1), description: `#manutenção\nA cada: 6 meses\nCômodo: ${onde}` });
+    for (const e of [dose(9, { description: "#remedio\nQuem toma: Beto" }), dose(10, { description: "" }), dose(11, { summary: "Vitamina D3" }), filtro("Quintal", 30)]) casa.modelo.create("calendar.casa", { ...e, uid: undefined });
+    const v = await voltarEventos(doArquivo(dose(8), filtro("Banheiro", 20)), casa);
+    assert.deepEqual([v.voltaram, v.parecidos, v.faltou], [2, [], []]);
+  });
+  it("a conta solta de um mês, com outra no outro mês: dita, e o calendário que só deixa ler continua dito como antes", async () => {
+    const casa = casaDe(); // já tem a Conta de luz de todo mês
+    const luz = (n, uid) => ({ uid, summary: "Conta de luz", start: dia(n), end: dia(n + 1), description: "#conta\nValor: R$ 210,00" });
+    for (const n of [40, 11]) casa.modelo.create("calendar.casa", luz(n));
+    const v = await voltarEventos(doArquivo(luz(10, "a")), casa);
+    assert.deepEqual([v.voltaram, v.parecidos.map((x) => x.la)], [0, [{ start: dia(11), end: dia(12) }]], "a solta de data mais perto");
+    casa.modelo.calendars["calendar.casa"].features = 0;
+    const le = await voltarEventos(doArquivo(luz(10, "a")), casa);
+    assert.deepEqual([le.parecidos, le.faltou.map((x) => x.motivo)], [[], ["so_leitura"]]);
+  });
+  it("um backup velho: o calendário é lido desde o primeiro dia dele, e o que passou de um ano atrás não dobra", async () => {
+    const casa = casaDe();
+    const velhos = [-700, -420].map((n) => ({ summary: "Limpar a caixa d'água", start: dia(n), end: dia(n + 1), description: "#rotina\nQuem faz: Beto" }));
+    for (const e of velhos) casa.modelo.create("calendar.casa", e);
+    const lidos = [];
+    const ler = casa.ler;
+    casa.ler = async (id, desde) => (lidos.push(ymdOf(new Date(desde))), ler(id, desde));
+    const v = await voltarEventos(doArquivo(...velhos.map((e, i) => ({ ...e, uid: `v${i}`, mudadas: i ? "x" : [null] }))), casa);
+    assert.deepEqual([v.voltaram, v.haviam, v.parecidos, casa.mandadas.length], [0, 2, [], 0]);
+    assert.deepEqual(lidos, [dia(-700)]);
   });
 });
 
