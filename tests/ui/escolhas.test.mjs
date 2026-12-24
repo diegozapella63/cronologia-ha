@@ -63,7 +63,8 @@ describe("1.153.0: the choices as buttons with a border", () => {
     assert.match(seg, /gap: 8px/);
   });
   it("each button has the border of the .pick, and the marked one is filled in the colour of the app", () => {
-    const pick = regra(css, "\n  .pick"); // a dele, não a de um .pick dentro de uma grade
+    const pick = /^ {2}\.pick \{([^}]*)\}/m.exec(css)?.[1]; // a dele, não a de um .pick dentro de uma grade
+    assert.ok(pick, "the rule .pick");
     const bt = regra(css, ".seg button");
     assert.match(pick, /border: 1\.5px solid var\(--rv-line-strong\)/);
     assert.match(bt, /border: 1\.5px solid var\(--rv-line-strong\)/);

@@ -772,6 +772,55 @@ describe("teclas: fora da tela, o realce da busca e o toque fora da janela", () 
     }
   });
 
+  it("a marca da busca volta quando a tela se desenha de novo, e sai quando o campo esvazia ou some", async () => {
+    const sv = { CSS: globalThis.CSS, Highlight: globalThis.Highlight, Range: globalThis.Range };
+    let marcado = false, vezes = 0; // vezes: quantas a tela foi marcada ou limpa
+    try {
+      globalThis.CSS = { highlights: { set() { marcado = true; }, delete() { marcado = false; vezes++; } } };
+      globalThis.Highlight = class {};
+      globalThis.Range = class { setStart() {} setEnd() {} };
+      const { p, raiz, $ } = app('<div id="tela"><input id="q" type="search"><p>Leite</p></div>');
+      p.doc.createTreeWalker = () => {
+        const ns = [...raiz.querySelectorAll("p")].map((e) => ({ nodeValue: e.textContent, parentElement: e }));
+        let i = 0;
+        return { nextNode: () => ns[i++] || null };
+      };
+      const quadro = async () => { await new Promise((r) => setTimeout(r, 0)); p.quadros(); };
+      const tela = (h, v) => { $("#tela").remove(); p.html(`<div id="tela">${h}</div>`, raiz); if ($("#q")) $("#q").value = v; };
+      $("#q").value = "leite";
+      p.evento("input", $("#q"));
+      await new Promise((r) => setTimeout(r, 180));
+      assert.deepEqual([marcado, vezes], [true, 1]);
+      // chega um dado: a lista ganha uma linha
+      p.html("<p>Leite de coco</p>", $("#tela"));
+      await quadro();
+      assert.deepEqual([marcado, vezes], [true, 2], "no quadro seguinte, marcada de novo");
+      await quadro();
+      assert.deepEqual([marcado, vezes], [true, 2], "sem mudança, nada");
+      // a tela inteira de novo: outro campo, com o mesmo id e o termo escrito
+      tela('<input id="q" type="search"><p>Leite</p>', "leite");
+      await quadro();
+      assert.deepEqual([marcado, vezes], [true, 3]);
+      // o Limpar esvazia o campo e desenha a tela: a marca sai, e ninguém mais vigia
+      tela('<input id="q" type="search"><p>Leite</p><p>Café</p>', "");
+      await quadro();
+      assert.deepEqual([marcado, vezes], [false, 4]);
+      p.html("<p>Pão</p>", $("#tela"));
+      await quadro();
+      assert.deepEqual([marcado, vezes], [false, 4]);
+      // a janela da busca fecha com o termo escrito: a marca sai também
+      $("#q").value = "leite";
+      p.evento("input", $("#q"));
+      await new Promise((r) => setTimeout(r, 180));
+      assert.deepEqual([marcado, vezes], [true, 5]);
+      tela("<p>Leite</p>");
+      await quadro();
+      assert.deepEqual([marcado, vezes], [false, 6]);
+    } finally {
+      for (const [k, v] of Object.entries(sv)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
+  });
+
   it("closedby=any onde falta: o toque fora passa pelo cancel (que pode segurar); dentro, nada; com o nativo, nada", () => {
     const { p, raiz } = app("<div></div>");
     const dlg = p.html('<dialog id="dm" closedby="any"></dialog>', raiz);
