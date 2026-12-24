@@ -1282,7 +1282,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     padding: 10px 0;
   }
   .quick input::placeholder {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
   }
   .add-btn {
     width: 42px;
@@ -1384,7 +1384,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     transition: color 0.2s;
   }
   .item.done .it-text {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     text-decoration: line-through;
     text-decoration-thickness: 1.5px;
   }
@@ -2796,7 +2796,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     padding: 10px 0;
   }
   .imp-row.off input {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     text-decoration: line-through;
   }
   .icon-btn.mini {
@@ -3256,7 +3256,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .result .r-meta {
     font-size: 13px;
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     margin-top: 4px;
   }
 
@@ -4085,7 +4085,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .sm-wd {
     font-size: 11px;
     font-weight: 600;
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     padding: 4px 0;
   }
   .sm-day {
@@ -4096,7 +4096,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     color: var(--rv-text);
   }
   .sm-day.out {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
   }
   .sm-day.today {
     color: var(--rv-accent-ink);
@@ -4140,7 +4140,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     opacity: 0.45;
   }
   .sm-day.all-done:not(.sel) .num {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     background: var(--rv-ok-soft);
   }
   .sm-day.left:not(.sel) .num {
@@ -4149,7 +4149,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .sm-day.out.all-done:not(.sel) .num,
   .sm-day.out.left:not(.sel) .num {
-    opacity: 0.6;
+    background: none;
   }
   .sm-day.sel .dots i {
     box-shadow: 0 0 0 1px var(--rv-on-accent);
@@ -5023,7 +5023,6 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .ev-sub .ev-cal {
     font-size: 0.86em;
     font-style: italic;
-    opacity: 0.85;
   }
   .ev-sub {
     font-size: 14px;
@@ -5043,6 +5042,11 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .ev-row.live {
     background: var(--cs);
+  }
+  .ev-row.live .ev-time small,
+  .ev-row.live .ev-sub,
+  .ev-row.live .ev-cal {
+    color: var(--rv-text-2);
   }
   .now-line {
     display: flex;
@@ -5192,7 +5196,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     font-weight: 600;
   }
   .empty-line.all-done .i {
@@ -5656,7 +5660,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .ad-chip small {
     font-size: 13px;
     font-weight: 500;
-    color: var(--rv-muted);
+    color: var(--rv-text-2);
   }
   .ad-chip {
     display: inline-flex;
@@ -5799,7 +5803,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     font-variant-numeric: tabular-nums;
   }
   .cell.out .num {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     font-weight: 500;
   }
   /* 1.190.0: o feriado nacional, o número em vermelho como nas folhinhas */
@@ -5845,16 +5849,17 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   /* Mês: everything done that day (green), something left behind (red) */
   .cell.all-done:not(.sel) .num {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     background: var(--rv-ok-soft);
   }
   .cell.left:not(.sel) .num {
     color: var(--rv-late);
     background: var(--rv-late-soft);
   }
+  /* 1.221.0: os dias do outro mês, sem o círculo (com 60% de força, o número dava 2,7) */
   .cell.out.all-done:not(.sel) .num,
   .cell.out.left:not(.sel) .num {
-    opacity: 0.6;
+    background: none;
   }
   .cell .dots {
     display: flex;
@@ -5872,7 +5877,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     line-height: 6px;
     color: var(--rv-muted);
   }
-  .cell.out .dots {
+  .cell.out .dots i {
     opacity: 0.5;
   }
   .cell:active {
@@ -5953,7 +5958,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   /* everything done that day (green), something left behind (red), as in the Mês */
   .ws-day.all-done:not(.sel) b {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     background: var(--rv-ok-soft);
   }
   .ws-day.left:not(.sel) b {
@@ -5992,7 +5997,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   /* all done that day: green */
   .tg-any.all {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     background: var(--rv-ok-soft);
   }
   .any-bar {
@@ -6021,7 +6026,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .any-bar.all {
     background: var(--rv-ok-soft);
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
   }
   .any-list .chore .chk.ro {
     display: grid;
@@ -6565,12 +6570,14 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   /* ---------- modelos: remédios, contas, rotina, manutenção ---------- */
   :host {
     --rv-ok: #1f9d63;
+    --rv-ok-ink: #167547; /* 1.221.0: o verde das letras, 4,5:1 também sobre o --rv-ok-soft (o #1f9d63 dava 2,9) */
     --rv-ok-soft: rgba(31, 157, 99, 0.13);
     --rv-warn: #9a5d00;
     --rv-warn-soft: rgba(232, 163, 23, 0.16);
   }
   :host([dark]) {
     --rv-ok: #4fd18f;
+    --rv-ok-ink: #4fd18f;
     --rv-ok-soft: rgba(79, 209, 143, 0.15);
     --rv-warn: #ffbe4d;
     --rv-warn-soft: rgba(255, 190, 77, 0.15);
@@ -6661,7 +6668,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     stroke: var(--rv-ok);
   }
   .ring2.ok {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
   }
   .ring2.warn .r-fg {
     stroke: var(--rv-warn);
@@ -6720,6 +6727,10 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .avatar.pc {
     background: var(--cs, var(--rv-accent-soft));
     color: var(--ci, var(--rv-accent-ink));
+  }
+  /* 1.221.0: no botão marcado (tingido), o fundo da letra por cima do cartão, para ela se ler */
+  .pick.list.on .avatar.sm {
+    background: linear-gradient(var(--cs, var(--rv-accent-soft)), var(--cs, var(--rv-accent-soft))), var(--rv-surface);
   }
 
   /* Remédios de hoje: the critical card */
@@ -6881,7 +6892,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .dose.tomado .dose-time,
   .dose.pulado .dose-time {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
   }
   /* Pular: a dose skipped on purpose: gray, the yellow skip mark in place of the check */
   .dose.pulado .dose-tx b {
@@ -7297,8 +7308,11 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     color: var(--rv-today);
   }
   .due-tag.late {
-    background: color-mix(in srgb, var(--rv-late) 16%, transparent);
+    background: color-mix(in srgb, var(--rv-late) 12%, transparent);
     color: var(--rv-late);
+  }
+  :host([dark]) .due-tag.late {
+    color: color-mix(in srgb, var(--rv-late) 85%, #fff);
   }
   .chore.done .chore-tx b {
     color: var(--rv-muted);
@@ -7462,7 +7476,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--aw-sky);
+    color: color-mix(in srgb, var(--aw-sky) 60%, var(--aw-ink));
   }
   .aw-title {
     font-family: var(--rv-display);
@@ -7647,7 +7661,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .aw-voo-st.ok {
     background: color-mix(in srgb, var(--rv-ok, #16a34a) 14%, transparent);
-    color: var(--rv-ok, #15803d);
+    color: var(--rv-ok-ink);
   }
   .aw-voo-st.live {
     background: color-mix(in srgb, var(--rv-accent) 16%, transparent);
@@ -7872,7 +7886,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     margin: 0 0 12px;
   }
   .airlabs-st.ok {
-    color: var(--rv-ok, #1a7f37);
+    color: var(--rv-ok-ink);
   }
   .airlabs-help {
     margin: 0 0 12px;
@@ -7989,14 +8003,15 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     color: var(--rv-muted);
   }
   /* done or skipped: faded (only these: one whose time passed but is not done stays clear) */
-  /* 1.92.0: everything faded but the mark, which stays as on Agora */
-  .ev-row.done > .ev-time > b,
-  .ev-row.done > .ev-time > small,
+  /* 1.92.0: everything faded but the mark, which stays as on Agora; 1.221.0: as letras no cinza médio, que se lê (com 50%
+     de força, davam 1,9 a 3,3), e a barra e os ícones com 60% */
+  .ev-row.done > .ev-time > b {
+    color: var(--rv-muted);
+  }
   .ev-row.done > .ev-bar,
   .ev-row.done > .ev-rep,
-  .ev-row.done .ev-sub,
   .ev-row.done .kind-ic {
-    opacity: 0.5;
+    opacity: 0.6;
   }
   /* done in the grid: green (the color comes from the element), a bit faded */
   /* Mais › Rotinas: everything registered, one line each */
@@ -8501,7 +8516,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   .duel-x {
     font-family: var(--rv-display);
     font-size: 22px;
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     padding: 0 6px;
   }
   .crown {
@@ -8884,7 +8899,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     font-weight: 700;
     font-size: 15px;
     background: rgba(242, 193, 78, 0.2);
-    color: #9a6b00;
+    color: #8a6100;
     font-variant-numeric: tabular-nums;
   }
   :host([dark]) .pts {
@@ -8892,7 +8907,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .pts.got {
     background: var(--cs, var(--rv-ok-soft));
-    color: var(--ci, var(--rv-ok));
+    color: var(--ci, var(--rv-ok-ink));
   }
   .chore.done .pts.got {
     text-decoration: none;
@@ -8907,7 +8922,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     padding: 3px 10px 3px 3px;
     border-radius: 12px;
     background: var(--cs, var(--rv-ok-soft));
-    color: var(--ci, var(--rv-ok));
+    color: var(--ci, var(--rv-ok-ink));
     font-family: var(--rv-display);
     font-weight: 700;
     font-size: 15px;
@@ -8936,7 +8951,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .won.todos {
     background: var(--rv-ok-soft);
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
   }
   .won.todos .won-who {
     background: var(--rv-ok);
@@ -9887,7 +9902,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .pts-inline {
     font-weight: 700;
-    color: #9a6b00;
+    color: #8a6100;
     font-variant-numeric: tabular-nums;
   }
   :host([dark]) .pts-inline {
@@ -11475,7 +11490,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     --paper-back: #f4eddb;
     --paper-edge: #e3d9bf;
     --ink: #253354;
-    --ink-soft: #7a7f90;
+    --ink-soft: #5f6977; /* 1.221.0: como no MemorIA (o #7a7f90 dava 3,9 sobre o papel) */
     --rule: rgba(72, 125, 200, 0.3);
     --rule-dot: rgba(72, 105, 160, 0.38);
     --margin: rgba(226, 88, 88, 0.55);
@@ -11861,7 +11876,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   :host([dark]) .memo-ink .c-lilas { --fc: #b99bff; }
   .memo-ink .ck.done .box ~ span {
     text-decoration: line-through;
-    opacity: 0.55;
+    opacity: 0.7;
   }
   .memo-spiral {
     position: absolute;
@@ -12596,7 +12611,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .pn-vh.so:not(.alerta) b,
   .pn-vh.so:not(.alerta) .i {
-    color: var(--rv-ok, #1f9d63);
+    color: var(--rv-ok-ink);
   }
   .pn-vh.alerta {
     background: var(--rv-late-soft, color-mix(in srgb, var(--rv-late) 14%, transparent));
@@ -12965,7 +12980,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     background: color-mix(in srgb, var(--rv-text) 7%, transparent); color: var(--rv-muted); }
   .pn-voo-st { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
     background: color-mix(in srgb, var(--rv-accent) 16%, transparent); color: var(--rv-accent-ink); }
-  .pn-voo.hoje .pn-voo-st { background: color-mix(in srgb, #1f9d63 16%, transparent); color: #1a8a56; }
+  .pn-voo.hoje .pn-voo-st { background: color-mix(in srgb, var(--rv-ok) 14%, transparent); color: var(--rv-ok-ink); }
   .pn-voo.alerta .pn-voo-st { background: color-mix(in srgb, var(--rv-late) 16%, transparent); color: var(--rv-late); }
   .pn-voo-tempo { display: grid; gap: 2px; text-align: center; padding: 4px 0; }
   .pn-voo-tempo small { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rv-muted); }
@@ -13346,7 +13361,13 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     background: var(--rv-late-soft);
     color: var(--rv-late);
   }
-  .pn-line.soon {
+  /* 1.221.0: o Amanhã cedo com as letras no cinza médio (com tudo a 60%, a linha de baixo dava 2,6) */
+  .pn-line.soon .pn-t,
+  .pn-line.soon .pn-tx b {
+    color: var(--rv-muted);
+  }
+  .pn-line.soon .pn-dot,
+  .pn-line.soon .pn-ic {
     opacity: 0.6;
   }
   .pn-av {
@@ -16273,7 +16294,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
         ${this._feriadoLinha(t)}
         ${h.length?c`<div class="mes-linhas" data-resultados>${this._renderDayRows(h,t,{grupos:!0})}</div>`:p.length?u:c`<p class="empty-line">${this._store.loading(i,r)?"Carregando\u2026":"Nada marcado."}</p>`}
       </div>
-    `}_renderTimeGrid(e,t){let a=new Date(this._now),o=Array.from({length:t},(x,A)=>j(e,A)),i=this._events(o[0],j(o[t-1],1)),r=Array.from({length:24},(x,A)=>A),n=this._app("week_start",1),l=x=>x.allDay&&!this._realEvent(x),d=x=>!l(x)&&(x.allDay||x.end-x.start>=12*36e5),p=o.map(x=>Ct(i,x).filter(d)),h=Math.max(0,...p.map(x=>x.length)),m=o.map(x=>Ct(i,x).filter(l)),f={fill:this._dark?"#4fd18f":"#1f9d63",ink:"#167a4b"},g=(x,A)=>{let S=A.filter(y=>this._rowDone(y)).length;return{done:S,total:A.length,all:S===A.length}},v=t>1?o:Array.from({length:7},(x,A)=>j(ea(this._cursor,n),A)),w=t>1?i:this._events(v[0],j(v[6],1)),b=x=>{let A=this._dayState(Ct(w,x),x,a),S=ya(x);return c`<button class="ws-day ${Ce(x,a)?"today":""} ${Ce(x,this._cursor)?"sel":""} ${S?"fer":""} ${A}" title=${S||u} @click=${()=>this._cursor=x} aria-label="${_e(x,a)}${S?`, feriado: ${S}`:""}${A==="all-done"?", tudo feito":A==="left"?", algo ficou para tr\xE1s":""}">
+    `}_renderTimeGrid(e,t){let a=new Date(this._now),o=Array.from({length:t},(x,A)=>j(e,A)),i=this._events(o[0],j(o[t-1],1)),r=Array.from({length:24},(x,A)=>A),n=this._app("week_start",1),l=x=>x.allDay&&!this._realEvent(x),d=x=>!l(x)&&(x.allDay||x.end-x.start>=12*36e5),p=o.map(x=>Ct(i,x).filter(d)),h=Math.max(0,...p.map(x=>x.length)),m=o.map(x=>Ct(i,x).filter(l)),f={fill:this._dark?"#4fd18f":"#1f9d63",ink:"#167547"},g=(x,A)=>{let S=A.filter(y=>this._rowDone(y)).length;return{done:S,total:A.length,all:S===A.length}},v=t>1?o:Array.from({length:7},(x,A)=>j(ea(this._cursor,n),A)),w=t>1?i:this._events(v[0],j(v[6],1)),b=x=>{let A=this._dayState(Ct(w,x),x,a),S=ya(x);return c`<button class="ws-day ${Ce(x,a)?"today":""} ${Ce(x,this._cursor)?"sel":""} ${S?"fer":""} ${A}" title=${S||u} @click=${()=>this._cursor=x} aria-label="${_e(x,a)}${S?`, feriado: ${S}`:""}${A==="all-done"?", tudo feito":A==="left"?", algo ficou para tr\xE1s":""}">
         <span>${Qe[x.getDay()]}</span><b>${x.getDate()}</b>
       </button>`};return c`
       ${t>1?c`<div class="week-strip" style="--n:${t}">${v.map(b)}</div>`:c`<div class="week-strip day-strip">${v.map(b)}</div>`}

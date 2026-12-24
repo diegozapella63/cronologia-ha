@@ -95,7 +95,6 @@ export const calStyles = css`
   .ev-sub .ev-cal {
     font-size: 0.86em;
     font-style: italic;
-    opacity: 0.85;
   }
   .ev-sub {
     font-size: 14px;
@@ -115,6 +114,11 @@ export const calStyles = css`
   }
   .ev-row.live {
     background: var(--cs);
+  }
+  .ev-row.live .ev-time small,
+  .ev-row.live .ev-sub,
+  .ev-row.live .ev-cal {
+    color: var(--rv-text-2);
   }
   .now-line {
     display: flex;
@@ -264,7 +268,7 @@ export const calStyles = css`
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     font-weight: 600;
   }
   .empty-line.all-done .i {
@@ -728,7 +732,7 @@ export const calStyles = css`
   .ad-chip small {
     font-size: 13px;
     font-weight: 500;
-    color: var(--rv-muted);
+    color: var(--rv-text-2);
   }
   .ad-chip {
     display: inline-flex;
@@ -871,7 +875,7 @@ export const calStyles = css`
     font-variant-numeric: tabular-nums;
   }
   .cell.out .num {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     font-weight: 500;
   }
   /* 1.190.0: o feriado nacional, o número em vermelho como nas folhinhas */
@@ -917,16 +921,17 @@ export const calStyles = css`
   }
   /* Mês: everything done that day (green), something left behind (red) */
   .cell.all-done:not(.sel) .num {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     background: var(--rv-ok-soft);
   }
   .cell.left:not(.sel) .num {
     color: var(--rv-late);
     background: var(--rv-late-soft);
   }
+  /* 1.221.0: os dias do outro mês, sem o círculo (com 60% de força, o número dava 2,7) */
   .cell.out.all-done:not(.sel) .num,
   .cell.out.left:not(.sel) .num {
-    opacity: 0.6;
+    background: none;
   }
   .cell .dots {
     display: flex;
@@ -944,7 +949,7 @@ export const calStyles = css`
     line-height: 6px;
     color: var(--rv-muted);
   }
-  .cell.out .dots {
+  .cell.out .dots i {
     opacity: 0.5;
   }
   .cell:active {
@@ -1025,7 +1030,7 @@ export const calStyles = css`
   }
   /* everything done that day (green), something left behind (red), as in the Mês */
   .ws-day.all-done:not(.sel) b {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     background: var(--rv-ok-soft);
   }
   .ws-day.left:not(.sel) b {
@@ -1064,7 +1069,7 @@ export const calStyles = css`
   }
   /* all done that day: green */
   .tg-any.all {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     background: var(--rv-ok-soft);
   }
   .any-bar {
@@ -1093,7 +1098,7 @@ export const calStyles = css`
   }
   .any-bar.all {
     background: var(--rv-ok-soft);
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
   }
   .any-list .chore .chk.ro {
     display: grid;
@@ -1637,12 +1642,14 @@ export const calStyles = css`
   /* ---------- modelos: remédios, contas, rotina, manutenção ---------- */
   :host {
     --rv-ok: #1f9d63;
+    --rv-ok-ink: #167547; /* 1.221.0: o verde das letras, 4,5:1 também sobre o --rv-ok-soft (o #1f9d63 dava 2,9) */
     --rv-ok-soft: rgba(31, 157, 99, 0.13);
     --rv-warn: #9a5d00;
     --rv-warn-soft: rgba(232, 163, 23, 0.16);
   }
   :host([dark]) {
     --rv-ok: #4fd18f;
+    --rv-ok-ink: #4fd18f;
     --rv-ok-soft: rgba(79, 209, 143, 0.15);
     --rv-warn: #ffbe4d;
     --rv-warn-soft: rgba(255, 190, 77, 0.15);
@@ -1733,7 +1740,7 @@ export const calStyles = css`
     stroke: var(--rv-ok);
   }
   .ring2.ok {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
   }
   .ring2.warn .r-fg {
     stroke: var(--rv-warn);
@@ -1792,6 +1799,10 @@ export const calStyles = css`
   .avatar.pc {
     background: var(--cs, var(--rv-accent-soft));
     color: var(--ci, var(--rv-accent-ink));
+  }
+  /* 1.221.0: no botão marcado (tingido), o fundo da letra por cima do cartão, para ela se ler */
+  .pick.list.on .avatar.sm {
+    background: linear-gradient(var(--cs, var(--rv-accent-soft)), var(--cs, var(--rv-accent-soft))), var(--rv-surface);
   }
 
   /* Remédios de hoje: the critical card */
@@ -1953,7 +1964,7 @@ export const calStyles = css`
   }
   .dose.tomado .dose-time,
   .dose.pulado .dose-time {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
   }
   /* Pular: a dose skipped on purpose: gray, the yellow skip mark in place of the check */
   .dose.pulado .dose-tx b {
@@ -2369,8 +2380,11 @@ export const calStyles = css`
     color: var(--rv-today);
   }
   .due-tag.late {
-    background: color-mix(in srgb, var(--rv-late) 16%, transparent);
+    background: color-mix(in srgb, var(--rv-late) 12%, transparent);
     color: var(--rv-late);
+  }
+  :host([dark]) .due-tag.late {
+    color: color-mix(in srgb, var(--rv-late) 85%, #fff);
   }
   .chore.done .chore-tx b {
     color: var(--rv-muted);
@@ -2534,7 +2548,7 @@ export const calStyles = css`
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--aw-sky);
+    color: color-mix(in srgb, var(--aw-sky) 60%, var(--aw-ink));
   }
   .aw-title {
     font-family: var(--rv-display);
@@ -2719,7 +2733,7 @@ export const calStyles = css`
   }
   .aw-voo-st.ok {
     background: color-mix(in srgb, var(--rv-ok, #16a34a) 14%, transparent);
-    color: var(--rv-ok, #15803d);
+    color: var(--rv-ok-ink);
   }
   .aw-voo-st.live {
     background: color-mix(in srgb, var(--rv-accent) 16%, transparent);
@@ -2944,7 +2958,7 @@ export const calStyles = css`
     margin: 0 0 12px;
   }
   .airlabs-st.ok {
-    color: var(--rv-ok, #1a7f37);
+    color: var(--rv-ok-ink);
   }
   .airlabs-help {
     margin: 0 0 12px;
@@ -3061,14 +3075,15 @@ export const calStyles = css`
     color: var(--rv-muted);
   }
   /* done or skipped: faded (only these: one whose time passed but is not done stays clear) */
-  /* 1.92.0: everything faded but the mark, which stays as on Agora */
-  .ev-row.done > .ev-time > b,
-  .ev-row.done > .ev-time > small,
+  /* 1.92.0: everything faded but the mark, which stays as on Agora; 1.221.0: as letras no cinza médio, que se lê (com 50%
+     de força, davam 1,9 a 3,3), e a barra e os ícones com 60% */
+  .ev-row.done > .ev-time > b {
+    color: var(--rv-muted);
+  }
   .ev-row.done > .ev-bar,
   .ev-row.done > .ev-rep,
-  .ev-row.done .ev-sub,
   .ev-row.done .kind-ic {
-    opacity: 0.5;
+    opacity: 0.6;
   }
   /* done in the grid: green (the color comes from the element), a bit faded */
   /* Mais › Rotinas: everything registered, one line each */
@@ -3573,7 +3588,7 @@ export const calStyles = css`
   .duel-x {
     font-family: var(--rv-display);
     font-size: 22px;
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     padding: 0 6px;
   }
   .crown {
@@ -3956,7 +3971,7 @@ export const calStyles = css`
     font-weight: 700;
     font-size: 15px;
     background: rgba(242, 193, 78, 0.2);
-    color: #9a6b00;
+    color: #8a6100;
     font-variant-numeric: tabular-nums;
   }
   :host([dark]) .pts {
@@ -3964,7 +3979,7 @@ export const calStyles = css`
   }
   .pts.got {
     background: var(--cs, var(--rv-ok-soft));
-    color: var(--ci, var(--rv-ok));
+    color: var(--ci, var(--rv-ok-ink));
   }
   .chore.done .pts.got {
     text-decoration: none;
@@ -3979,7 +3994,7 @@ export const calStyles = css`
     padding: 3px 10px 3px 3px;
     border-radius: 12px;
     background: var(--cs, var(--rv-ok-soft));
-    color: var(--ci, var(--rv-ok));
+    color: var(--ci, var(--rv-ok-ink));
     font-family: var(--rv-display);
     font-weight: 700;
     font-size: 15px;
@@ -4008,7 +4023,7 @@ export const calStyles = css`
   }
   .won.todos {
     background: var(--rv-ok-soft);
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
   }
   .won.todos .won-who {
     background: var(--rv-ok);
@@ -4959,7 +4974,7 @@ export const calStyles = css`
   }
   .pts-inline {
     font-weight: 700;
-    color: #9a6b00;
+    color: #8a6100;
     font-variant-numeric: tabular-nums;
   }
   :host([dark]) .pts-inline {

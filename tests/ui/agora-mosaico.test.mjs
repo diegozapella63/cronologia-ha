@@ -523,7 +523,7 @@ describe("1.159.0: a barra lateral", () => {
     assert.equal((render(app._renderSide({ name: "now" })).html.match(/>Rotinas</g) || []).length, 1, "Recompensas off: Rotinas is the fourth tab, once");
     const css = ler("frontend/src/styles.js");
     assert.match(css, /@media \(min-width: 1000px\) \{\s+\.cal-page \.month \{\s+display: none;/);
-    assert.match(css, /\.sm-day\.all-done:not\(\.sel\) \.num \{\s+color: var\(--rv-ok\);/);
+    assert.match(css, /\.sm-day\.all-done:not\(\.sel\) \.num \{\s+color: var\(--rv-ok-ink\);/);
   });
 });
 

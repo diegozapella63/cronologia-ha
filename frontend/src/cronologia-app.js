@@ -4107,7 +4107,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const maxAllDay = Math.max(0, ...allDayRows.map((r) => r.length));
     const anyRows = days.map((d) => eventsOfDay(events, d).filter(anyTime));
     // done (a dose taken, a routine or task marked): green, like the ✓ of the lists
-    const okColor = { fill: this._dark ? "#4fd18f" : "#1f9d63", ink: "#167a4b" };
+    const okColor = { fill: this._dark ? "#4fd18f" : "#1f9d63", ink: "#167547" }; // (o --rv-ok e o --rv-ok-ink do cal-styles)
     const counter = (d, list) => {
       const done = list.filter((e) => this._rowDone(e)).length;
       return { done, total: list.length, all: done === list.length };

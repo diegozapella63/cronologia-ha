@@ -704,7 +704,7 @@ describe("the panel on the screen", () => {
     const css = painelStyles.cssText;
     assert.match(css, /\.pn-vest li:only-child \{\s*grid-column: 1 \/ -1;/);
     assert.match(css, /\.pn-vh\.so:not\(\.alerta\) \{\s*background: color-mix\(in srgb, var\(--rv-ok, #1f9d63\) 14%, transparent\);/);
-    assert.match(css, /\.pn-vh\.so:not\(\.alerta\) b,\s*\.pn-vh\.so:not\(\.alerta\) \.i \{\s*color: var\(--rv-ok, #1f9d63\);/);
+    assert.match(css, /\.pn-vh\.so:not\(\.alerta\) b,\s*\.pn-vh\.so:not\(\.alerta\) \.i \{\s*color: var\(--rv-ok-ink\);/);
     assert.match(css, /\.pn-vb-t \{\s*position: relative;/);
     assert.match(css, /\.pn-vb-t u \{\s*position: absolute;[^}]*width: 3px;[^}]*background: var\(--rv-text\);\s*opacity: 0\.55;/);
     // nada cortado com «…» nos desenhos próprios (da .pn-vh até as barras das linhas de sempre): o texto quebra entre as palavras

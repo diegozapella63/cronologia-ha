@@ -752,7 +752,7 @@ export const styles = css`
     padding: 10px 0;
   }
   .quick input::placeholder {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
   }
   .add-btn {
     width: 42px;
@@ -854,7 +854,7 @@ export const styles = css`
     transition: color 0.2s;
   }
   .item.done .it-text {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     text-decoration: line-through;
     text-decoration-thickness: 1.5px;
   }
@@ -2266,7 +2266,7 @@ export const styles = css`
     padding: 10px 0;
   }
   .imp-row.off input {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     text-decoration: line-through;
   }
   .icon-btn.mini {
@@ -2728,7 +2728,7 @@ export const extraStyles = css`
   }
   .result .r-meta {
     font-size: 13px;
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     margin-top: 4px;
   }
 
@@ -3557,7 +3557,7 @@ export const extraStyles = css`
   .sm-wd {
     font-size: 11px;
     font-weight: 600;
-    color: var(--rv-faint);
+    color: var(--rv-muted);
     padding: 4px 0;
   }
   .sm-day {
@@ -3568,7 +3568,7 @@ export const extraStyles = css`
     color: var(--rv-text);
   }
   .sm-day.out {
-    color: var(--rv-faint);
+    color: var(--rv-muted);
   }
   .sm-day.today {
     color: var(--rv-accent-ink);
@@ -3612,7 +3612,7 @@ export const extraStyles = css`
     opacity: 0.45;
   }
   .sm-day.all-done:not(.sel) .num {
-    color: var(--rv-ok);
+    color: var(--rv-ok-ink);
     background: var(--rv-ok-soft);
   }
   .sm-day.left:not(.sel) .num {
@@ -3621,7 +3621,7 @@ export const extraStyles = css`
   }
   .sm-day.out.all-done:not(.sel) .num,
   .sm-day.out.left:not(.sel) .num {
-    opacity: 0.6;
+    background: none;
   }
   .sm-day.sel .dots i {
     box-shadow: 0 0 0 1px var(--rv-on-accent);

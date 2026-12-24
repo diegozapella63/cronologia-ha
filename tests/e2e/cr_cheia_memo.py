@@ -378,7 +378,7 @@ async def main():
         await A.evaluate("""postMessage({blocos: {esquerda: null, meio: {titulo: 'Segurança', estilo: 'proprio', vis: 'estado', ic: 'trava', n: 1, de: 1,
             linhas: [{nome: 'Tudo certo', valor: 'tudo fechado', destaque: true}]}}}, location.origin)"""); await A.wait_for_timeout(400)
         so = await A.evaluate("""(() => { const p = document.querySelector('cronologia-app').shadowRoot.querySelector('#quadro-meio .pn-vh.so'), b = p.querySelector('b');
-            const d = document.createElement('i'); d.style.color = 'var(--rv-ok, #1f9d63)'; p.appendChild(d); const ok = getComputedStyle(d).color; d.remove();
+            const d = document.createElement('i'); d.style.color = 'var(--rv-ok-ink)'; p.appendChild(d); const ok = getComputedStyle(d).color; d.remove();
             return {b: getComputedStyle(b).color, ok, fundo: getComputedStyle(p).backgroundColor}; })()""")
         check(so["b"] == so["ok"] and so["fundo"] not in ("rgba(0, 0, 0, 0)", "transparent"), f"o resumo sozinho que está tudo bem, em verde ({so})")
         await A.evaluate("postMessage({blocos: null}, location.origin)"); await A.wait_for_timeout(300)

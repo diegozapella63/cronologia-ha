@@ -1,4 +1,4 @@
-# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the names in the hours of the Calendario in whole lines (CR-T18), the top of Agora on the computer with no holes: the Procurar across, the folhinha and the Resumo side by side and the first card under the folhinha (CR-T21, FA-V07), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
+# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the names in the hours of the Calendario in whole lines (CR-T18), the top of Agora on the computer with no holes: the Procurar across, the folhinha and the Resumo side by side and the first card under the folhinha (CR-T21, FA-V07), the letters of the calendar, the done lines and the score with 4.5 of contrast (CR-T22), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
 import os, sys, asyncio, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stack_lib import Stack, URL, SP, check, wait_for, summary
@@ -53,6 +53,17 @@ ALTO = """(e) => { const r = e.renderRoot, cx = (x) => { const b = x.getBounding
   for (const x of [G.l, s.l]) { const col = cs.filter((c) => largo(c) || c.l === x).sort((a, b) => a.t - b.t); col.forEach((c, i) => { const v = i ? c.t - col[i - 1].b : c.t - G.t + 18; if (v < 17 || v > 21) buracos.push([i ? col[i - 1].id : 'alto', c.id, v]); }); }
   const ic = (q) => Math.round(r.querySelector(q).getBoundingClientRect().left);
   return { busca: [B.l - G.l, G.r - B.r, G.t - B.b], dois: [cs[0].id, s.id, cs[0].t - s.t], embaixo: cs.filter((c) => c.l === G.l).sort((a, b) => a.t - b.t)[1].id, buracos, icones: ic('.home-resumo .fact-row .sec-ic') - ic('.home-resumo > .sec-head .sec-ic'), cartoes: cs.length }; }"""
+# the letters with less than 4.5 of contrast (the color, the opacity of all around and what is behind), of the ones that the review found; a day all done and a done line, put in by hand
+CLAROS = """(e) => { const r = e.renderRoot, cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), ruins = new Map(); let n = 0;
+  r.querySelectorAll('.sm-day.left, .cell.left').forEach((x, i) => { if (i % 2) { x.classList.remove('left'); x.classList.add('all-done'); } }); r.querySelectorAll('.ev-row').forEach((x, i) => { if (i % 3 === 0) x.classList.add('done'); });
+  const cor = (s) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const mistura = (a, b, k) => [0, 1, 2].map((i) => a[i] * k + b[i] * (1 - k)), luz = (c) => { const f = c.map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  for (const x of r.querySelectorAll('.sm-wd, .sm-day .num, .cell .num, .cell .dots b, .ev-row b, .ev-row small, .ev-title, .ev-sub, .ev-cal, .pts-inline, .duel-x, .pts, .due-tag, .dose-time, .pn-line b, .pn-line small, .pn-t')) {
+    if (!x.getClientRects().length || !x.textContent.trim()) continue; const pais = []; for (let p = x; p; p = p.parentElement || p.getRootNode().host) pais.unshift(p);
+    let fundo = [255, 255, 255]; const veus = []; for (const p of pais) { const c = getComputedStyle(p); if (+c.opacity < 1) veus.unshift([fundo, +c.opacity]); const b = cor(c.backgroundColor); if (b[3]) fundo = mistura(b, fundo, b[3]); }
+    const t = cor(getComputedStyle(x).color); let letra = mistura(t, fundo, t[3]); for (const [f, k] of veus) { letra = mistura(letra, f, k); fundo = mistura(fundo, f, k); }
+    const a = luz(letra), b = luz(fundo), q = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); n++; if (q < 4.45) ruins.set((x.className || x.tagName) + ' < ' + x.parentElement.className, Math.round(q * 100) / 100); }
+  return { n, ruins: [...ruins] }; }"""
 VOOS = """(e, [hoje, depois]) => { e._loadVoos = async () => {}; e._voos = { tem_chave: true, cota: { usadas: 134, limite: 1000, restam: 866 }, voos: [
   { id: 'v1', codigo: 'XX3045', data: hoje, nota: 'Ida da Ana', status: { origem: 'AAA', destino: 'BBB', partida_prev: hoje + ' 14:30', partida_est: hoje + ' 15:05', terminal_partida: '2', portao_partida: '14', situacao_txt: 'Programado', atraso_min: 35 } },
   { id: 'v2', codigo: 'XX4100', data: depois, nota: '', status: null }] }; e.requestUpdate(); return e.updateComplete.then(() => true); }"""
@@ -79,6 +90,8 @@ async def main():
                 check(len(nomes) > 0 and not ruins, f"{w}px {tela}: the {len(nomes)} names beside the buttons of who did it have 140 px ({ruins})")
                 await cabe(tela)
                 await pg.screenshot(path=f"{SP}/shots/crt21-{w}-{tela}.png", full_page=True)
+                claros = await a.evaluate(CLAROS)
+                check(claros["n"] > 5 and not claros["ruins"], f"{w}px {tela}: the letters with 4.5 of contrast ({claros})")
             # CR-T21, FA-V07 (we are in Agora)
             for ordem in (None, ["away", "search", "home", "todos", "day", "gavisos", "meds", "memoria", "bills", "now"]) if w >= 1000 else ():
                 if ordem:
@@ -93,6 +106,11 @@ async def main():
                 bl = await a.evaluate(BLOCOS)
                 check(bl["blocos"] >= 6 and not bl["ruins"] and (bl["horas"] >= 4 if modo == "dia" else bl["horas"] == 0 if modo == "semana" and w < 700 else True), f"{w}px Calendário, {modo}: the names in whole lines, the time under them, only the name where it is narrow ({bl})")
                 await cabe(f"Calendário, {modo}")
+            for modo in ("mes", "lista"):  # CR-T22
+                await a.evaluate("(e, m) => { e._setMode(m); e._cursor = new Date(); }", modo); await pg.wait_for_timeout(600)
+                claros = await a.evaluate(CLAROS)
+                check(claros["n"] > 40 and not claros["ruins"], f"{w}px Calendário, {modo}: the letters with 4.5 of contrast, also in a day all done and in a done line ({claros})")
+                await pg.screenshot(path=f"{SP}/shots/crt21-{w}-{modo}.png")
             await a.evaluate("(e) => { e._setMode('mes'); e._cursor = new Date(); }")
             # CR-T06
             await vai("/config/integracoes"); await a.evaluate(VOOS, [D(0), D(4)]); await pg.wait_for_timeout(300)

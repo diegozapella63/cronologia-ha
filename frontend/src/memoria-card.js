@@ -563,7 +563,7 @@ export const memoriaStyles = css`
     --paper-back: #f4eddb;
     --paper-edge: #e3d9bf;
     --ink: #253354;
-    --ink-soft: #7a7f90;
+    --ink-soft: #5f6977; /* 1.221.0: como no MemorIA (o #7a7f90 dava 3,9 sobre o papel) */
     --rule: rgba(72, 125, 200, 0.3);
     --rule-dot: rgba(72, 105, 160, 0.38);
     --margin: rgba(226, 88, 88, 0.55);
@@ -949,7 +949,7 @@ export const memoriaStyles = css`
   :host([dark]) .memo-ink .c-lilas { --fc: #b99bff; }
   .memo-ink .ck.done .box ~ span {
     text-decoration: line-through;
-    opacity: 0.55;
+    opacity: 0.7;
   }
   .memo-spiral {
     position: absolute;

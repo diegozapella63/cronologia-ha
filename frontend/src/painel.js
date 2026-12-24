@@ -1860,7 +1860,7 @@ export const painelStyles = css`
   }
   .pn-vh.so:not(.alerta) b,
   .pn-vh.so:not(.alerta) .i {
-    color: var(--rv-ok, #1f9d63);
+    color: var(--rv-ok-ink);
   }
   .pn-vh.alerta {
     background: var(--rv-late-soft, color-mix(in srgb, var(--rv-late) 14%, transparent));
@@ -2229,7 +2229,7 @@ export const painelStyles = css`
     background: color-mix(in srgb, var(--rv-text) 7%, transparent); color: var(--rv-muted); }
   .pn-voo-st { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
     background: color-mix(in srgb, var(--rv-accent) 16%, transparent); color: var(--rv-accent-ink); }
-  .pn-voo.hoje .pn-voo-st { background: color-mix(in srgb, #1f9d63 16%, transparent); color: #1a8a56; }
+  .pn-voo.hoje .pn-voo-st { background: color-mix(in srgb, var(--rv-ok) 14%, transparent); color: var(--rv-ok-ink); }
   .pn-voo.alerta .pn-voo-st { background: color-mix(in srgb, var(--rv-late) 16%, transparent); color: var(--rv-late); }
   .pn-voo-tempo { display: grid; gap: 2px; text-align: center; padding: 4px 0; }
   .pn-voo-tempo small { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rv-muted); }
@@ -2610,7 +2610,13 @@ export const painelStyles = css`
     background: var(--rv-late-soft);
     color: var(--rv-late);
   }
-  .pn-line.soon {
+  /* 1.221.0: o Amanhã cedo com as letras no cinza médio (com tudo a 60%, a linha de baixo dava 2,6) */
+  .pn-line.soon .pn-t,
+  .pn-line.soon .pn-tx b {
+    color: var(--rv-muted);
+  }
+  .pn-line.soon .pn-dot,
+  .pn-line.soon .pn-ic {
     opacity: 0.6;
   }
   .pn-av {

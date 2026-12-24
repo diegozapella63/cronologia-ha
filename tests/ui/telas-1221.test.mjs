@@ -145,6 +145,45 @@ describe("1.221.0: os consertos das telas", () => {
     assert.match(CAL, /@container \(max-width: 52px\) \{ \.tg-ev b, \.tg-ev\.uma b \{ display: block; max-height: calc\(var\(--ls, 1\) \* 14\.4px\);[^}]*\} \.tg-ev small \{ display: none; \} \.tg-ev\.med b \{ word-break: break-all; \} \.tg-ev\.med b \.i \{ width: 10px;/, "o ícone do remédio fica, com o nome ao lado");
   });
 
+  it("CR-T22: as letras com 4,5 de contraste, no claro e no escuro; o cinza mais claro, só em ícones e riscos", () => {
+    const semCodigo = (s) => s.replace(/\$\{[^}]*\}/g, "");
+    const tema = (escuro) => {
+      const v = {};
+      for (const s of [EST, CAL].map(semCodigo))
+        for (const [, sel, corpo] of s.matchAll(/(:host|:host\(\[dark\]\)) \{([^{}]*)\}/g))
+          if (sel === ":host" || escuro) for (const [, nome, cor] of corpo.matchAll(/--rv-([\w-]+): ([^;]+);/g)) v[nome] = (/#[0-9a-f]{6}|rgba\([^)]*\)/.exec(cor) || [""])[0];
+      return v;
+    };
+    const rgba = (c) => (c[0] === "#" ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat(1) : c.match(/[\d.]+/g).map(Number));
+    const sobre = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+    const luz = (c) => [0.2126, 0.7152, 0.0722].reduce((s, k, i) => s + k * (c[i] / 255 <= 0.03928 ? c[i] / 255 / 12.92 : ((c[i] / 255 + 0.055) / 1.055) ** 2.4), 0);
+    const contraste = (a, b) => (Math.max(luz(a), luz(b)) + 0.05) / (Math.min(luz(a), luz(b)) + 0.05);
+    for (const escuro of [false, true]) {
+      const t = tema(escuro);
+      for (const fundo of ["bg", "surface"]) {
+        const f = rgba(t[fundo]);
+        for (const [letra, tinta] of [["ok-ink", "ok-soft"], ["late", "late-soft"], ["warn", "warn-soft"], ["muted", null], ["text-2", null]]) {
+          const c = contraste(rgba(t[letra]), tinta ? sobre(rgba(t[tinta]), f) : f);
+          assert.ok(c >= 4.5, `${escuro ? "escuro" : "claro"}, --rv-${letra} em ${tinta || fundo}: ${c.toFixed(2)}`);
+        }
+      }
+    }
+    // nenhuma letra no cinza mais claro (2,3) nem no verde dos fundos (2,9 num dia do mês)
+    const tudo = ["styles.js", "cal-styles.js", "painel.js", "memoria-card.js", "about.js", "agora-resumo.js", "graficos-relatorio.js"].map((f) => semCodigo(css(f))).join(" ");
+    let claros = 0;
+    for (const [, sel, corpo] of tudo.matchAll(/([^{};]+) \{([^{}]*)\}/g)) {
+      if (/(^|[; ])color: var\(--rv-faint\)/.test(corpo)) {
+        claros++;
+        assert.match(sel.replace(/\/\*.*?\*\//g, "").trim(), /(\.i|\.grip|\.ev-rep|\.gav-chev|\.icon-btn\.mini)$/, `${sel}: só ícones`);
+      }
+      if (/(^|[; ])color: var\(--(ci, var\(--)?rv-ok[,)]/.test(corpo)) assert.match(sel.trim(), /(\.i|-ic|\.sec-ic\.ok)$/, `${sel}: o verde das letras é o --rv-ok-ink`);
+    }
+    assert.ok(claros >= 6);
+    // a linha feita: as letras no cinza médio, inteiras; só a barra e os ícones ficam mais fracos
+    assert.match(CAL, /\.ev-row\.done > \.ev-time > b \{ color: var\(--rv-muted\); \} \.ev-row\.done > \.ev-bar, \.ev-row\.done > \.ev-rep, \.ev-row\.done \.kind-ic \{ opacity: 0\.6; \}/);
+    assert.match(css("painel.js"), /\.pn-line\.soon \.pn-t, \.pn-line\.soon \.pn-tx b \{ color: var\(--rv-muted\); \} \.pn-line\.soon \.pn-dot, \.pn-line\.soon \.pn-ic \{ opacity: 0\.6; \}/);
+  });
+
   it("o X de toda busca diz «Limpar a busca», e o título que abre uma lista (Tomados, Pausadas, Ver mais) fica fora do Tab", () => {
     const src = (f) => readFileSync(new URL(`../../frontend/src/${f}`, import.meta.url), "utf8");
     let xis = 0;
