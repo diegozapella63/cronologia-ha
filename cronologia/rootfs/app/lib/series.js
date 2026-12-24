@@ -96,7 +96,7 @@ export const vezesDe = (eventos, dono) => new Map((eventos || []).filter((e) => 
 // ------------------------------------------------------------------ o que já está no calendário
 
 /** A manutenção e a rotina que volta depois de feita: um evento só, que muda de dia a cada Feito. */
-const esperaFeito = (s, k = parseKind(s.description)) => !!k && !s.rrule && (k.kind === "manutencao" || (k.kind === "rotina" && !!k.after));
+export const esperaFeito = (s, k = parseKind(s.description)) => !!k && !s.rrule && (k.kind === "manutencao" || (k.kind === "rotina" && !!k.after));
 
 /** O que faz de dois eventos o mesmo, fora o dia: o nome, a hora, o tipo e a pessoa; no que muda de dia, o nome e onde é. */
 function marca(s) {

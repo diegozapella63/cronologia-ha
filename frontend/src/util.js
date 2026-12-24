@@ -1,6 +1,17 @@
 // Pure helpers shared by the CronologIA screens.
 import { CAL_AUTO } from "../../cronologia/rootfs/app/lib/cores.js";
 import { rruleDe } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { noDiaCerto, diaDoFim } from "../../cronologia/rootfs/app/lib/repeticao.js";
+
+export const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
+/**
+ * 1.221.0: o aviso do que não deu certo: o quê e o porquê («Não consegui salvar: esse calendário não deixa mudar eventos»). Sem a
+ * conexão, só a frase da família; o porquê que já diz para tentar de novo também vai sozinho.
+ */
+export function naoDeu(oQue, err) {
+  const porque = err instanceof TypeError || ["ha_fora", "disconnected"].includes(err.code) ? SEM_CONEXAO : err.message;
+  return /tente de novo\.$/i.test(porque) ? porque : `${oQue}: ${porque}`;
+}
 
 export const PALETTE = [
   { id: "vermelho", label: "Vermelho", fill: "#FF5A4F", ink: "#C42A1F" },
@@ -114,6 +125,8 @@ export const soNumero = (e, negativo = false) => {
 };
 
 export const clip = (s, n = 38) => (s && s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s || "");
+/** "o nome", "o nome e a data", "o nome, a data e o local". */
+export const comE = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l.at(-1)}` : l[0] || "");
 export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 /** Splits text into plain parts and links (for descriptions). */
@@ -228,6 +241,17 @@ export function comCada(rrule, cada) {
   const igual = freqOf(rrule) === freqOf(nova);
   const resto = String(rrule || "").replace(/^RRULE:/, "").split(";").filter((x) => x && !/^(FREQ|INTERVAL)=/.test(x) && (igual || /^(UNTIL|COUNT)=/.test(x)));
   return [nova, ...resto].join(";");
+}
+
+// 1.221.0: a janela que abre uma vez de uma série guarda o dia do mês dela (diaMes) e a data em que abriu (abriuEm): sem trocar
+// a data, a conta do dia 31 aberta em 28 de fevereiro continua do dia 31
+export const abriuNaVez = (rrule, date) => ({ diaMes: diaDoFim(rrule), abriuEm: date });
+export const diaDaSerie = (f) => (f.date === f.abriuEm && f.diaMes) || 0;
+
+/** O que acontece nos meses (ou anos) sem o dia escolhido, para dizer embaixo do Repetir; nos outros dias, "". */
+export function noMesCurto(freq, f) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || "") || !diaDoFim(noDiaCerto(`FREQ=${freq}`, f.date, diaDaSerie(f)))) return "";
+  return freq === "YEARLY" ? "Nos anos sem 29 de fevereiro, no dia 28." : "Nos meses curtos, no último dia.";
 }
 
 /** "FREQ=WEEKLY;INTERVAL=2" -> "A cada 2 semanas". */

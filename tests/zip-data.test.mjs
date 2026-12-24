@@ -199,7 +199,10 @@ describe("data: appData and the backup ZIP", () => {
   const store = () => ({ data: { version: 1, calendars: { "calendar.casa": { name: "Casa" } }, app: { accent: "azul" }, checks: { k: { at: "2026-11-02T12:00:00.000Z" } }, sent: { x: {} }, mirror: { y: {} }, kind_cals: [], score: { entries: [] } } });
   it("appData leaves out the alerts sent and the ResolvIA links", () => {
     mock.timers.enable({ apis: ["Date"], now: at(2026, 11, 2, 14).getTime() });
-    const d = appData(store(), "1.37.1");
+    const casa = store();
+    casa.data.longe = { "calendar.casa": { dias: ["2029-12-24"], varrido: "2026-12-24" } };
+    const d = appData(casa, "1.37.1");
+    assert.equal("longe" in d, false, "1.221.0: the days of the maintenance far ahead are of the calendars here");
     assert.equal(d.app_name, "CronologIA");
     assert.equal(d.app_version, "1.37.1");
     assert.equal(d.exported_at, at(2026, 11, 2, 14).toISOString());

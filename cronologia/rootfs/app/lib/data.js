@@ -32,7 +32,7 @@ const csv = (rows) => Buffer.from("﻿" + rows.map((r) => r.map(csvCell).join(";
  * fora: the calendars that did not answer (their events are not in the file).
  */
 export function appData(store, version, events = [], fora = []) {
-  const { sent, mirror, ...rest } = store.data;
+  const { sent, mirror, longe, ...rest } = store.data;
   return { app_name: "CronologIA", app_version: version, exported_at: new Date().toISOString(), ...rest, events, ...(fora.length ? { calendarios_fora: fora } : {}) };
 }
 

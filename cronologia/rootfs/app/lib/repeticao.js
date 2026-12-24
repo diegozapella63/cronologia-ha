@@ -123,10 +123,26 @@ export function diasDaSerie(inicio, rrule, { de = "", ate = "9999-12-31", max = 
  */
 export const regraDoMes = (dia) => (dia > 28 ? `;BYMONTHDAY=${Array.from({ length: dia - 27 }, (_, i) => 28 + i).join(",")};BYSETPOS=-1` : "");
 
-/** O dia (29, 30 ou 31) de uma regra feita com a regraDoMes; 0 nas outras. */
+/** O mesmo para a data do começo: todo mês, ou todo ano em 29 de fevereiro (nos anos sem ele, o dia 28). */
+const fimDaData = (freq, mes, dia) => (freq === "MONTHLY" ? regraDoMes(dia) : freq === "YEARLY" && mes === 2 && dia === 29 ? `;BYMONTH=2${regraDoMes(dia)}` : "");
+
+/** O dia (29, 30 ou 31) de uma regra com o fim da fimDaData; 0 nas outras. */
 export function diaDoFim(rrule) {
   const p = partesDaRegra(rrule);
   const dias = String(p.BYMONTHDAY || "").split(",").map(Number).sort((a, b) => a - b);
   const dia = dias[dias.length - 1];
-  return p.FREQ === "MONTHLY" && p.BYSETPOS === "-1" && !p.BYDAY && dia > 28 && dias.every((n, i) => n === 28 + i) ? dia : 0;
+  const certa = p.FREQ === "MONTHLY" ? !p.BYMONTH : p.FREQ === "YEARLY" && p.BYMONTH === "2" && dia === 29;
+  return certa && p.BYSETPOS === "-1" && !p.BYDAY && dia > 28 && dias.every((n, i) => n === 28 + i) ? dia : 0;
+}
+
+/**
+ * A regra de todo mês (ou de todo ano) no dia da data (AAAA-MM-DD), com o último dia nos meses que não o têm. dia: o da série,
+ * quando a data é a de uma vez dela (a conta do dia 31 aberta em 28 de fevereiro continua do dia 31). Uma regra com outros dias
+ * (a segunda terça, os dias 5 e 20) fica como está.
+ */
+export function noDiaCerto(rrule, data, dia = 0) {
+  const p = partesDaRegra(rrule);
+  if (!["MONTHLY", "YEARLY"].includes(p.FREQ) || p.BYDAY || (!diaDoFim(rrule) && (p.BYMONTHDAY || p.BYMONTH || p.BYSETPOS))) return rrule;
+  const sem = String(rrule).split(";").filter((x) => !/^(BYMONTHDAY|BYMONTH|BYSETPOS)=/.test(x)).join(";");
+  return sem + fimDaData(p.FREQ, Number(data.slice(5, 7)), dia || Number(data.slice(8, 10)));
 }

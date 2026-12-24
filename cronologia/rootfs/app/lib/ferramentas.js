@@ -5,6 +5,7 @@
 // manutenção feita e pontos pelo Home), e a tela se atualiza como quando outra pessoa muda algo.
 // Each tool: {nome, titulo, descricao, entrada (JSON Schema), grava, apaga}. chamar() -> {texto, grava}.
 import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar, cadaVale, cadaDaRegra, rruleDe, vezSeguinte, CADA_MAX } from "./kinds.js";
+import { noDiaCerto, diaDoFim } from "./repeticao.js";
 import { scoreSettings, scoreEvery } from "./score.js";
 import { asActor } from "./actor.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
@@ -606,6 +607,9 @@ export function repeteTexto(rrule) {
     const map = { SU: "dom", MO: "seg", TU: "ter", WE: "qua", TH: "qui", FR: "sex", SA: "sáb" };
     s += ` (${p.BYDAY.split(",").map((d) => map[d] || d).join(", ")})`;
   }
+  // 1.221.0: do dia 29 em diante, o último dia nos meses sem ele: a vez de 28/02 também é da conta do dia 31
+  const dia = diaDoFim(rrule);
+  if (dia) s += p.FREQ === "YEARLY" ? " (29/02; nos anos sem ele, 28/02)" : ` (dia ${dia}; nos meses curtos, o último)`;
   if (p.COUNT) s += `, ${plural(Number(p.COUNT), "vez", "vezes")}`;
   else if (p.UNTIL && Number.isFinite(quandoMs(p.UNTIL))) s += ` até ${dm(ymd(new Date(quandoMs(p.UNTIL))))}`; // 23:59 here is already tomorrow in UTC
   return s;
@@ -1684,7 +1688,7 @@ export class Ferramentas {
         if (end < first) throw erro("repete_ate vem antes do começo.");
         r += allDay ? `;UNTIL=${ymd(end).replace(/-/g, "")}` : `;UNTIL=${utcStamp(new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59))}`;
       }
-      ev.rrule = r;
+      ev.rrule = noDiaCerto(r, ymd(dia)); // a data pedida: a dose do dia 31 pode começar no último do mês seguinte
     }
     await this.createEvent(cal.id, ev);
     const id = await this.idCriado(cal, ev);
@@ -1782,6 +1786,9 @@ export class Ferramentas {
     const antes = this.linhaEvento(cal, raw);
     // 1.113.0: a repetição nova, deste dia em diante (nao: a série acaba neste dia)
     let regra = null;
+    // 1.221.0: a conta do dia 31, aberta em 28 de fevereiro, continua do dia 31; em outra data, é do dia dela
+    const mudouDia = ymd(day) !== ymd(s0);
+    const certa = (r) => noDiaCerto(r, ymd(day), mudouDia ? 0 : diaDoFim(raw.rrule));
     const cada = manut ? null : this.cadaPedido(a);
     if ("repete" in a || "repete_ate" in a || cada) {
       // 1.219.0: só com o repete_ate, a regra de agora inteira (os dias da semana e o «a cada 2»), sem o fim dela
@@ -1795,7 +1802,7 @@ export class Ferramentas {
       if (fim && fim < day) throw erro("repete_ate vem antes deste dia.");
       const base = r === "nao" ? freq : cada ? rruleDe(cada) : r === "igual" ? agora : REPETE[r];
       if (!base) throw erro("Diga a repetição: repete.");
-      regra = base + (!fim ? "" : allDay ? `;UNTIL=${ymd(fim).replace(/-/g, "")}` : `;UNTIL=${utcStamp(new Date(fim.getFullYear(), fim.getMonth(), fim.getDate(), 23, 59, 59))}`);
+      regra = certa(base + (!fim ? "" : allDay ? `;UNTIL=${ymd(fim).replace(/-/g, "")}` : `;UNTIL=${utcStamp(new Date(fim.getFullYear(), fim.getMonth(), fim.getDate(), 23, 59, 59))}`));
     }
     // one day of a series (as the screen asks Só este / Este e os próximos)
     const repeats = !!raw.recurrence_id;
@@ -1807,10 +1814,10 @@ export class Ferramentas {
         opts.recurrence_id = raw.recurrence_id;
         if (escopo === "este_e_proximos") {
           opts.recurrence_range = "THISANDFUTURE";
-          ev.rrule = raw.rrule;
+          ev.rrule = certa(raw.rrule);
           nota = " (este e os próximos)";
         } else nota = " (só este dia)";
-      } else if (raw.rrule) ev.rrule = raw.rrule;
+      } else if (raw.rrule) ev.rrule = mudouDia ? certa(raw.rrule) : raw.rrule; // a série toda: no mesmo dia, as vezes que já foram ficam
       if (regra !== null) {
         ev.rrule = regra;
         if (repeats) {
@@ -1826,7 +1833,7 @@ export class Ferramentas {
       // a calendar that can't change events (the Google one in Home Assistant): deleted and created again, like
       // the screen does; a repeating one is the whole series, starting on the day that was edited
       if (raw.rrule || regra !== null) {
-        ev.rrule = regra !== null ? regra : raw.rrule;
+        ev.rrule = regra !== null ? regra : certa(raw.rrule);
         nota = " (a série recomeça neste dia)";
       }
       await this.home.recreate(cal.id, raw, ev);

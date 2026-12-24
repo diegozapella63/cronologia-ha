@@ -403,7 +403,8 @@ describe("buildIndex: maintenance", () => {
     assert.equal(m.due, "2026-11-07");
     assert.equal(m.days, 5);
     assert.equal(m.state, "perto");
-    assert.equal(m.start, "2026-05-07");
+    // 1.221.0: o dia dela na agenda, não o começo do ciclo (07/05): a janela aberta pela lista edita a data certa
+    assert.deepEqual([m.start, m.end], ["2026-11-07", "2026-11-08"]);
     assert.equal(m.points, 30);
     assert.equal(m.room, "Cozinha");
     assert.equal(m.equip, "Filtro");

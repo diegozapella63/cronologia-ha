@@ -4,7 +4,7 @@ import { html, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { foldText, everyLabel, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { PERIODS, SCORE_MAX, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
-import { colorById, colorVars, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, WEEKDAYS } from "./util.js";
+import { colorById, colorVars, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, comE, naoDeu, WEEKDAYS } from "./util.js";
 import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI, anelDe } from "./models.js";
 import { pathOf } from "./routes.js";
 import { pessoaPorNome } from "../../cronologia/rootfs/app/lib/cores.js";
@@ -278,7 +278,7 @@ export const RewardsMixin = (Base) =>
           const got = r && r.points > 0 && who ? ` por ${quemTxt(who)} · +${r.points}${who === TODOS ? " cada" : ""}` : "";
           this._showToast(`${clip(it.summary, 30)}: ${Math.round(frac * 100)}%${got} · o resto amanhã`, { label: "Desfazer", run: () => this.api.setCheck(it.key, false, "rotina").catch((err) => this._showToast(err.message)) });
         } catch (err) {
-          this._showToast(`Não consegui marcar: ${err.message}`);
+          this._showToast(naoDeu("Não consegui marcar", err));
         }
       }, by);
     }
@@ -313,7 +313,7 @@ export const RewardsMixin = (Base) =>
           this._haptic("success");
           this._doneToast(it, who, points, { reassignKey: it.key, undo: () => this.api.setCheck(it.key, false, "rotina").catch((err) => this._showToast(err.message)) });
         } catch (err) {
-          this._showToast(`Não consegui marcar: ${err.message}`);
+          this._showToast(naoDeu("Não consegui marcar", err));
         }
       }, by);
     }
@@ -339,7 +339,7 @@ export const RewardsMixin = (Base) =>
           this._haptic("success");
           this._doneToast(it, who, points, { reassignKey: it.key, undo: () => this.api.setCheck(it.key, false, kind).catch((err) => this._showToast(err.message)) });
         } catch (err) {
-          this._showToast(`Não consegui marcar: ${err.message}`);
+          this._showToast(naoDeu("Não consegui marcar", err));
         }
       }, by);
     }
@@ -355,7 +355,7 @@ export const RewardsMixin = (Base) =>
           if (r && r.key) this._doneToast(m, who, m.points, { reassignKey: r.key });
           else this._showToast(next ? `Feito. ${next}` : "Feito", r && r.undo ? { label: "Desfazer", run: () => this.api.maintUndo(m.cal, m.uid).catch((err) => this._showToast(err.message)) } : null);
         } catch (err) {
-          this._showToast(`Não consegui: ${err.message}`);
+          this._showToast(naoDeu("Não consegui", err));
         }
       }, by);
     }
@@ -370,7 +370,7 @@ export const RewardsMixin = (Base) =>
         const undo = r && r.undo ? () => this.api.maintUndo(m.cal, m.uid) : r && r.key ? () => this.api.setCheck(r.key, false, "manutencao") : null;
         this._showToast(`${clip(m.summary, 24)}: pulada${next}`, undo ? { label: "Desfazer", run: () => undo().catch((err) => this._showToast(err.message)) } : null);
       } catch (err) {
-        this._showToast(`Não consegui: ${err.message}`);
+        this._showToast(naoDeu("Não consegui", err));
       }
     }
 
@@ -612,7 +612,7 @@ export const RewardsMixin = (Base) =>
         this._haptic("success");
         this._showToast(shared || Object.keys(per).length ? (Object.keys(per).length ? "Prêmios salvos" : "Prêmio salvo") : "Prêmio apagado");
       } catch (err) {
-        this._showToast(`Não consegui salvar: ${err.message}`);
+        this._showToast(naoDeu("Não consegui salvar", err));
       }
     }
 
@@ -1393,7 +1393,6 @@ export const RewardsMixin = (Base) =>
       const reach = (n) => !!(people.find((p) => foldText(p.name) === foldText(n)) || {}).reach;
       const to = Array.isArray(s.remind_to) ? s.participants.filter((n) => s.remind_to.includes(n)) : s.participants;
       const without = to.filter((n) => !reach(n));
-      const list = (ns) => (ns.length > 1 ? `${ns.slice(0, -1).join(", ")} e ${ns.at(-1)}` : ns[0]);
       const mine = reach(this._me ? this._me() : "");
       const toggle = (n) => {
         const next = to.includes(n) ? to.filter((x) => x !== n) : s.participants.filter((x) => x === n || to.includes(x));
@@ -1411,7 +1410,7 @@ export const RewardsMixin = (Base) =>
           return html`<button class="pick quem-p list ${on ? "on" : ""} ${reach(n) ? "" : "sem"}" style=${corPessoa(this, n)} aria-pressed=${on ? "true" : "false"} @click=${() => toggle(n)}>${icon("user-round", "dot-ic")}<b>${n}</b>${reach(n) ? nothing : html`<small>sem celular</small>`}</button>`;
         })}</div>
         ${to.length && without.length
-            ? html`<span class="field-hint">${icon("info")}<span>Sem celular para ${list(without)}: ligue o celular à pessoa no Home Assistant.</span></span>`
+            ? html`<span class="field-hint">${icon("info")}<span>Sem celular para ${comE(without)}: ligue o celular à pessoa no Home Assistant.</span></span>`
             : nothing}
         <button class="btn outline remind-test" ?disabled=${!mine} @click=${() => this._testScoreReminder()}>${icon("send")}Testar no meu celular</button>
         ${/* o porquê na tela, embaixo do botão (a skill textos, regra 6) */ ""}${mine ? nothing : html`<p class="field-hint test-why">${icon("info")}<span>Nenhum celular ligado a você no Home Assistant.</span></p>`}
@@ -1423,7 +1422,7 @@ export const RewardsMixin = (Base) =>
         await this.api.testScoreReminder();
         this._showToast("Lembrete enviado para o seu celular. Toque no lembrete para abrir Recompensas.");
       } catch (err) {
-        this._showToast(`Não consegui enviar o lembrete: ${err.message}`);
+        this._showToast(naoDeu("Não consegui enviar o lembrete", err));
       }
     }
   };

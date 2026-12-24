@@ -15,6 +15,7 @@ import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
 import { asActor } from "./actor.js";
 import { appTitle, trackerDevices, trackerPhones } from "./phones.js";
 import { calendariosComCor, coresDasPessoas } from "./cores.js";
+import { Longe } from "./longe.js";
 
 // Every alert says which app sent it (on the phone they all arrive as Home Assistant), as in every app of the family:
 // the name of the app in front of the title ("CronologIA · 💊 Cálcio") and the icon of the app (the small one, on
@@ -78,7 +79,7 @@ function partsRest(points, pc) {
 }
 
 export class Home {
-  constructor({ ha, store, log, rest, token, calState, calReg, gerencia, todos, onChange }) {
+  constructor({ ha, store, log, rest, token, calState, calReg, gerencia, todos, onChange, pausaLonge }) {
     this.ha = ha;
     this.store = store;
     this.log = log;
@@ -90,6 +91,8 @@ export class Home {
     this.todos = todos;
     this.onChange = onChange;
     this.tracked = new Map(); // cal -> {sub, events, day, poll}
+    // 1.221.0: a manutenção e a rotina que volta depois de feita fora dos dias que o app acompanha
+    this.longe = new Longe({ store, log, pausa: pausaLonge, ler: (cal, de, ate) => this.fetchRange(cal, de.toISOString(), ate.toISOString()), mudou: () => this.changed() });
     this.persons = new Map(); // person.x -> {id, name, trackers}
     this.targets = new Set(); // mobile_app_x
     this.trackerDevices = null; // device_tracker.x -> {name, mobile}: from the registries (null: by the id)
@@ -210,24 +213,51 @@ export class Home {
     const end = addDays(today, AHEAD_DAYS).toISOString();
     t.sub = this.ha.subscribe(
       { type: "calendar/event/subscribe", entity_id: id, start, end },
-      (ev) => {
-        t.events = (ev && ev.events) || [];
-        t.lido = true;
-        this.changed();
-      },
+      (ev) => this.chegou(id, t, (ev && ev.events) || []),
       (err) => {
         // Older Home Assistant (no live subscription): read every 2 minutes.
         if (err && err.code === "unknown_command" && !t.poll) {
-          const read = () => this.fetchRange(id, start, end).then((evs) => {
-            t.events = evs;
-            t.lido = true;
-            this.changed();
-          }).catch(() => {});
+          const read = () => this.fetchRange(id, start, end).then((evs) => this.chegou(id, t, evs)).catch(() => {});
           read();
           t.poll = setInterval(read, 120000);
         }
       },
     );
+  }
+
+  /**
+   * Os eventos da janela de um calendário (t: como ele está no tracked). A lista muda já; na primeira leitura, espera até 8
+   * segundos pelos de fora da janela, para a manutenção de longe não sumir e voltar.
+   */
+  chegou(id, t, events) {
+    if (this.tracked.get(id) !== t) return null; // a leitura do dia de antes, que chegou depois da de hoje
+    const antes = t.events;
+    t.events = events;
+    const hoje = new Date(msOf(t.day));
+    const longe = this.longe.chegou(id, { de: ymd(addDays(hoje, -BACK_DAYS)), ate: ymd(addDays(hoje, AHEAD_DAYS)), antes, eventos: events });
+    if (t.lido) return this.changed();
+    let relogio;
+    const demorou = new Promise((r) => (relogio = setTimeout(r, 8000)));
+    return Promise.race([longe, demorou]).then(() => {
+      clearTimeout(relogio);
+      t.lido = true;
+      this.changed();
+    });
+  }
+
+  /** Os eventos de um calendário que o app acompanha: os da janela e, de fora dela, as que esperam o Feito (lib/longe.js). */
+  eventosDe(id) {
+    const { events } = this.tracked.get(id) || { events: [] };
+    const longe = this.longe.eventos(id);
+    if (!longe.length) return events;
+    const uids = new Set(longe.map((e) => e.uid));
+    return [...events.filter((e) => e.rrule || !uids.has(e.uid)), ...longe];
+  }
+
+  /** O calendário já foi lido, ou não existe mais: o que não está na lista saiu mesmo. */
+  leu(id) {
+    const estados = this.calState();
+    return !!(this.tracked.get(id) || {}).lido || (estados.size > 0 && !estados.has(id));
   }
 
   async fetchRange(id, start, end) {
@@ -238,9 +268,10 @@ export class Home {
     return (await res.json()).map((e) => ({ ...e, start: pick(e.start), end: pick(e.end) }));
   }
 
-  /** 1.221.0: os do app que não se repetem e começam de `fim` em diante, além do que o backup lê (a manutenção de 2 em 2 anos). */
-  maisLonge(id, fim) {
-    return ((this.tracked.get(id) || {}).events || []).filter((e) => e.uid && !e.rrule && msOf(e.start) >= +fim && parseKind(e.description));
+  /** 1.221.0: os do app que não se repetem, fora do que o backup lê (de `de` a `fim`): a manutenção de 2 em 2 anos, a vencida há mais de um. */
+  async maisLonge(id, de, fim) {
+    await this.longe.garante(id);
+    return this.eventosDe(id).filter((e) => e.uid && !e.rrule && (msOf(e.start) < +de || msOf(e.start) >= +fim) && parseKind(e.description));
   }
 
   /** After a change made through the app on a polled calendar. */
@@ -346,8 +377,8 @@ export class Home {
 
   /** All model occurrences of the followed calendars. */
   *occurrences() {
-    for (const [cal, t] of this.tracked) {
-      for (const raw of t.events) {
+    for (const cal of this.tracked.keys()) {
+      for (const raw of this.eventosDe(cal)) {
         const k = parseKind(raw.description);
         if (!k) continue;
         yield { cal, raw, k, key: occurrenceKey(cal, raw), start: msOf(raw.start), end: msOf(raw.end), allDay: /^\d{4}-\d{2}-\d{2}$/.test(raw.start) };
@@ -1210,8 +1241,7 @@ export class Home {
   }
 
   findRaw(cal, uid) {
-    const t = this.tracked.get(cal);
-    return t && t.events.find((e) => e.uid === uid);
+    return this.eventosDe(cal).find((e) => e.uid === uid);
   }
 
   /** Maintenance done today: the event moves to today + interval, with today in its history. */
@@ -1279,8 +1309,7 @@ export class Home {
    */
   async toTomorrow(cal, uid, hoje = false, rid = null) {
     // rid (1.180.0): this time of one the calendar repeats (its recurrence_id), for Fazer hoje; 1.181.0: for Amanhã too
-    const t = this.tracked.get(cal);
-    const raw = rid ? t && t.events.find((e) => e.uid === uid && e.recurrence_id === rid) : this.findRaw(cal, uid);
+    const raw = rid ? this.eventosDe(cal).find((e) => e.uid === uid && e.recurrence_id === rid) : this.findRaw(cal, uid);
     if (!raw) throw coded("not_found", "Não achei esse compromisso no calendário");
     const k = parseKind(raw.description);
     if (!k || !["rotina", "manutencao"].includes(k.kind)) throw coded("invalid_format", "Só uma rotina ou uma manutenção fica para amanhã");
@@ -1380,8 +1409,7 @@ export class Home {
    * thing: with the same name for two people (or in two rooms), the second one was deleted and never created again.
    */
   async recreate(cal, raw, event) {
-    const t = this.tracked.get(cal);
-    const twin = t && t.events.find((e) => e.uid !== raw.uid && !e.rrule && String(e.start).slice(0, 10) === String(event.start).slice(0, 10) && mesmaCoisa(e, event));
+    const twin = this.eventosDe(cal).find((e) => e.uid !== raw.uid && !e.rrule && String(e.start).slice(0, 10) === String(event.start).slice(0, 10) && mesmaCoisa(e, event));
     await this.ha.send({ type: "calendar/event/delete", entity_id: cal, uid: raw.uid });
     if (twin) return;
     try {
@@ -1400,10 +1428,9 @@ export class Home {
    */
   movedRaw(m, kind = "rotina") {
     const raw = this.findRaw(m.cal, m.uid);
-    const t = this.tracked.get(m.cal);
-    if (!m.recreated || !t) return raw;
+    if (!m.recreated) return raw;
     const mesma = (k) => !!k && (kind === "manutencao" ? k.kind === kind : !!k.after) && (m.who === undefined || m.who === (k.who || ""));
-    const list = t.events.filter((e) => e.uid !== m.uid && e.summary === m.summary && !e.rrule).map((e) => [e, parseKind(e.description)]).filter(([, k]) => mesma(k));
+    const list = this.eventosDe(m.cal).filter((e) => e.uid !== m.uid && e.summary === m.summary && !e.rrule).map((e) => [e, parseKind(e.description)]).filter(([, k]) => mesma(k));
     const achado = list.find(([e, k]) => recriadaDe({ kind, moved: m }, m.cal, e, k)) || (raw ? null : list[0]);
     return achado ? achado[0] : raw || null;
   }

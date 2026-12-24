@@ -1,6 +1,8 @@
 // Connection to the MemorIA app server (/ws) plus helpers to talk to the
 // Home Assistant frontend around us (theme, user, haptics, navigation).
 
+import { SEM_CONEXAO } from "./util.js";
+
 /** Home Assistant away from the app for this long, the screen says so (a short drop is not noticed). */
 const HA_FORA_MS = 3000;
 
@@ -72,7 +74,7 @@ class AppConnection {
       // (o Começar do zero ou o Apagar minutos depois; tentar de novo criava em dobro)
       this.queue = this.queue.filter((q) => !this.pending.has(q.id));
       for (const [, p] of this.pending) {
-        const err = new Error("Sem conexão com o CronologIA");
+        const err = new Error(SEM_CONEXAO);
         err.code = "disconnected";
         p.reject(err);
       }

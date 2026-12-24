@@ -21,6 +21,7 @@ const { render, click, fire, controls, text } = await import("../_lit.mjs");
 const { nothing } = await import("../../frontend/vendor/lit-all.min.js");
 await import("../../frontend/src/cronologia-app.js");
 const { MockApi } = await import("../../frontend/preview/mock-api.js");
+const { toEvent } = await import("../../frontend/src/events.js");
 const { quanto, vale, faixa, outroBotao, outroLinha, outroNaHora, outroFecha, outroSai, ateDe, datasTexto, datasLinha } = await import("../../frontend/src/outro.js");
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -284,6 +285,28 @@ describe("o Repetir do compromisso com o Outro", () => {
     assert.deepEqual([app._form.cada, app._form.repeat, app._form.rrule], [{ n: 2, unit: "meses" }, "MONTHLY", "FREQ=MONTHLY;INTERVAL=2"], "os dias da semana saem com a unidade");
     const ev = app._eventFromForm({ ...app._form, title: "Jantar" });
     assert.equal(ev.rrule, "FREQ=MONTHLY;INTERVAL=2");
+  });
+
+  it("1.221.0: do dia 29 em diante, o último dia nos meses curtos, e a janela diz", async () => {
+    const app = await novoApp();
+    const FIM31 = ";BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
+    const salva = (muda = {}) => app._eventFromForm({ ...app._form, title: "Fechamento", ...muda }).rrule;
+    app._openForm({ date: new Date(2026, 11, 31) });
+    await espera(0);
+    assert.equal(salva(), undefined);
+    click(app._renderFormSheet(), "Mensal");
+    assert.equal(salva(), `FREQ=MONTHLY${FIM31}`);
+    assert.match(text(app._renderFormSheet()), /Outro Nos meses curtos, no último dia\./);
+    click(app._renderFormSheet(), "Anual");
+    assert.equal(salva(), "FREQ=YEARLY");
+    assert.doesNotMatch(text(app._renderFormSheet()), /meses curtos/);
+    // a vez de 28 de fevereiro de um compromisso do dia 31: abre no Mensal e continua dele; noutra data, é do dia novo
+    app._openForm({ ev: toEvent("calendar.casa", { start: "2027-02-28", end: "2027-03-01", summary: "Fechamento", uid: "f", recurrence_id: "20270228", rrule: `FREQ=MONTHLY${FIM31}` }) });
+    await espera(0);
+    assert.deepEqual([app._form.repeat, app._form.cada, salva()], ["MONTHLY", null, `FREQ=MONTHLY${FIM31}`]);
+    assert.equal(salva(app._repeteCada(app._form, { n: 2, unit: "meses" })), `FREQ=MONTHLY;INTERVAL=2${FIM31}`);
+    assert.equal(salva({ date: "2027-03-10" }), "FREQ=MONTHLY");
+    assert.equal(app._form.before.rrule, `FREQ=MONTHLY${FIM31}`);
   });
 
   it("um «a cada 1» é a pronta da unidade; o fim da repetição fica", async () => {

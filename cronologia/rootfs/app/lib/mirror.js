@@ -225,6 +225,7 @@ export class Mirror {
         const d = want.get(src);
         if (d && r.list === d.list) continue;
         if (this.pending.has(src)) continue;
+        if (!d && r.cal && !this.home.leu(r.cal)) continue; // 1.221.0: o app acabou de abrir, e o calendário dela não chegou
         await this.remove(r);
         delete recs[src];
         changed = true;

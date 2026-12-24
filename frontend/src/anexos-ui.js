@@ -6,7 +6,7 @@
 // O que está escrito nos arquivos nunca vai para as observações. Mixed into <cronologia-app>.
 import { html, nothing, css, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { ymd, fromYmd, addDays, clip } from "./util.js";
+import { ymd, fromYmd, addDays, clip, naoDeu } from "./util.js";
 import { camposLidos } from "./lidos.js";
 import { everyLabel, addEvery } from "../../cronologia/rootfs/app/lib/kinds.js";
 
@@ -159,7 +159,7 @@ export const AnexosMixin = (Base) =>
           s.lista = [anexo, ...(s.lista || [])];
           if (this._haptic) this._haptic("success");
         } catch (err) {
-          this._showToast(`Não anexei ${clip(file.name || "o arquivo", 30)}: ${err.message}`);
+          this._showToast(naoDeu(`Não anexei ${clip(file.name || "o arquivo", 30)}`, err));
         }
         s.enviando--;
         this.requestUpdate();
@@ -174,7 +174,7 @@ export const AnexosMixin = (Base) =>
         if (s.sug && s.sug.id === a.id) s.sug = null;
         this._showToast(`${clip(a.nome, 30)}: apagado`);
       } catch (err) {
-        this._showToast(`Não apaguei: ${err.message}`);
+        this._showToast(naoDeu("Não apaguei", err));
       }
       s.apagar = null;
       this.requestUpdate();
@@ -191,7 +191,7 @@ export const AnexosMixin = (Base) =>
         if (!itens.length) this._showToast("Não achei nada para sugerir nesse arquivo");
         else s.sug = { id: a.id, nome: a.nome, itens, marcados: new Set() };
       } catch (err) {
-        this._showToast(err.code === "ai_off" ? "A IA está desligada em Mais › Configurações › Integrações" : `Não li: ${err.message}`);
+        this._showToast(err.code === "ai_off" ? "A IA está desligada em Mais › Configurações › Integrações" : naoDeu("Não li", err));
       }
       s.lendo = null;
       this.requestUpdate();
@@ -210,7 +210,7 @@ export const AnexosMixin = (Base) =>
           await this.api.createEvent(ctx.cal, { summary: l.lembrete.summary, start: l.lembrete.date, end: ymd(addDays(fromYmd(l.lembrete.date), 1)) });
           lembretes++;
         } catch (err) {
-          this._showToast(`O lembrete não foi: ${err.message}`);
+          this._showToast(naoDeu("O lembrete não foi", err));
         }
       }
       if (lembretes && this._store) this._store.refresh(ctx.cal);
@@ -230,7 +230,7 @@ export const AnexosMixin = (Base) =>
         a.notebook = r.notebook || { estado: "na_fila" };
         this._showToast("Na fila do CorrerIA para o Gemini Notebook");
       } catch (err) {
-        this._showToast(`Não consegui mandar ao Gemini Notebook: ${err.message}`);
+        this._showToast(naoDeu("Não consegui mandar ao Gemini Notebook", err));
       }
       s.mandando = null;
       this.requestUpdate();
@@ -415,7 +415,7 @@ export const AnexosMixin = (Base) =>
         this._showToast("Comprovante anexado");
       } catch (err) {
         if (this._sheet === "comprovante") this._setForm({ enviando: false });
-        this._showToast(`Não anexei: ${err.message}`);
+        this._showToast(naoDeu("Não anexei", err));
       }
     }
 

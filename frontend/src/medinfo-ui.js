@@ -5,7 +5,7 @@
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
-import { hm, dateShort, rruleLabel } from "./util.js";
+import { hm, dateShort, rruleLabel, naoDeu } from "./util.js";
 import { quanto } from "./outro.js";
 
 export const PERFIL_PESSOA = [
@@ -127,7 +127,7 @@ export const MedInfoMixin = (Base) =>
         this._haptic("light");
         this._showToast("Informações médicas apagadas");
       } catch (err) {
-        this._showToast(`Não consegui apagar: ${err.message}`);
+        this._showToast(naoDeu("Não consegui apagar", err));
       } finally {
         this._medBusy = false;
         this.requestUpdate();

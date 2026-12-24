@@ -1,7 +1,7 @@
 // lib/repeticao.js: a regra de repetição da agenda em dias. Os exemplos são os da RFC 5545 (3.8.5.3), a que o Home Assistant segue.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { diasDaSerie, lerRegra, fimDaRegra, partesDaRegra, regraDoMes, diaDoFim, MAX_VEZES } from "../cronologia/rootfs/app/lib/repeticao.js";
+import { diasDaSerie, lerRegra, fimDaRegra, partesDaRegra, regraDoMes, diaDoFim, noDiaCerto, MAX_VEZES } from "../cronologia/rootfs/app/lib/repeticao.js";
 
 const dias = (inicio, regra, n = 12, ate) => diasDaSerie(inicio, regra, { max: n, ...(ate ? { ate } : {}) });
 
@@ -41,6 +41,24 @@ describe("a repetição da agenda: o que o app grava", () => {
     for (const d of [29, 30, 31]) assert.equal(diaDoFim(`FREQ=MONTHLY${regraDoMes(d)}`), d);
     assert.equal(diaDoFim("RRULE:BYSETPOS=-1;FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=31,30,29,28;UNTIL=20281231"), 31, "em qualquer ordem, com o resto da regra");
     for (const outra of ["", "FREQ=MONTHLY", "FREQ=MONTHLY;BYMONTHDAY=31", "FREQ=MONTHLY;BYMONTHDAY=30,31;BYSETPOS=-1", "FREQ=YEARLY;BYMONTHDAY=28,29;BYSETPOS=-1", "FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=28,29;BYSETPOS=-1"]) assert.equal(diaDoFim(outra), 0, outra);
+  });
+  it("a regra no dia certo: do dia 29 em diante, o último dos meses curtos; em outra data, o dia dela", () => {
+    const FIM31 = ";BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
+    assert.equal(noDiaCerto("FREQ=MONTHLY", "2027-01-31"), `FREQ=MONTHLY${FIM31}`);
+    assert.equal(noDiaCerto("FREQ=MONTHLY;INTERVAL=2;UNTIL=20281231", "2027-04-30"), "FREQ=MONTHLY;INTERVAL=2;UNTIL=20281231;BYMONTHDAY=28,29,30;BYSETPOS=-1");
+    assert.equal(noDiaCerto("FREQ=MONTHLY", "2027-01-28"), "FREQ=MONTHLY");
+    // a conta do dia 31 aberta na vez de 28 de fevereiro: continua do 31; mudada para o dia 10, é do dia 10
+    assert.equal(noDiaCerto(`FREQ=MONTHLY${FIM31}`, "2027-02-28", 31), `FREQ=MONTHLY${FIM31}`);
+    assert.equal(noDiaCerto(`FREQ=MONTHLY${FIM31};UNTIL=20281231`, "2027-02-10"), "FREQ=MONTHLY;UNTIL=20281231");
+    // todo ano em 29 de fevereiro: nos anos sem ele, no dia 28
+    const bissexto = noDiaCerto("FREQ=YEARLY", "2028-02-29");
+    assert.deepEqual(dias("2028-02-29", bissexto, 5), ["2028-02-29", "2029-02-28", "2030-02-28", "2031-02-28", "2032-02-29"]);
+    assert.equal(diaDoFim(bissexto), 29);
+    assert.equal(noDiaCerto(bissexto, "2029-02-28", 29), bissexto);
+    assert.equal(noDiaCerto(bissexto, "2029-03-01"), "FREQ=YEARLY");
+    assert.equal(noDiaCerto("FREQ=YEARLY", "2027-01-31"), "FREQ=YEARLY");
+    // o que tem outros dias fica como está
+    for (const r of ["FREQ=DAILY", "FREQ=WEEKLY;BYDAY=MO", "FREQ=MONTHLY;BYDAY=2TU", "FREQ=MONTHLY;BYMONTHDAY=5,20", "FREQ=MONTHLY;BYMONTHDAY=-1", "FREQ=YEARLY;BYMONTH=6,7", ""]) assert.equal(noDiaCerto(r, "2027-01-31"), r, r);
   });
   it("o fim: até um dia (incluído), até um instante, tantas vezes, até onde se quer ver", () => {
     assert.deepEqual(dias("2026-12-01", "FREQ=DAILY;UNTIL=20261203"), ["2026-12-01", "2026-12-02", "2026-12-03"]);

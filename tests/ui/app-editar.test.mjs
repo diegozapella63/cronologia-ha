@@ -137,6 +137,31 @@ describe("editing an event", () => {
     assert.equal(app._form.saving, false);
   });
 
+  it("1.221.0: sem conexão, a frase da família e o que foi escrito na janela; o que saiu do calendário antes da queda, o Salvar de novo cria", async () => {
+    const { app, avisos, feito, evs } = await abrir();
+    const [e, e2] = todos(app, evs, false);
+    const queda = async () => { throw Object.assign(new Error("Sem conexão com o Home Assistant. Tente de novo."), { code: "ha_fora" }); };
+    const { createEvent, updateEvent } = app.api;
+    app._openForm({ ev: e });
+    app._setForm({ title: "Consulta nova", notes: "Levar o exame" });
+    app.api.updateEvent = queda;
+    await app._saveForm();
+    app.api.updateEvent = updateEvent;
+    assert.equal(avisos.at(-1)[0], "Sem conexão com o Home Assistant. Tente de novo.");
+    assert.deepEqual([app._sheet, app._form.saving, app._form.title, app._form.notes], ["form", false, "Consulta nova", "Levar o exame"]);
+    // o Google: o de antes sai, a conexão cai, e nem o novo nem o de antes entram
+    permite(app, e2.cal, 3);
+    app._openForm({ ev: e2 });
+    app._setForm({ title: "Outra" });
+    app.api.createEvent = queda;
+    await app._saveForm();
+    app.api.createEvent = createEvent;
+    assert.deepEqual([feito.map((f) => f[0]), app._sheet], [["deleteEvent"], "form"]);
+    feito.length = 0;
+    await app._saveForm();
+    assert.deepEqual([feito.map((f) => [f[0], f[2].summary]), avisos.at(-1)[0]], [[["createEvent", "Outra"]], "Evento salvo"]);
+  });
+
   it("a calendar that changes nothing: it says so", async () => {
     const { app, avisos, feito, evs } = await abrir();
     const e = simples(app, evs, false);

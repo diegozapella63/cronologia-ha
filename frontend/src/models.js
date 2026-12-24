@@ -4,6 +4,7 @@
 import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, outraVez, personCalendar, CADA_MAX, cadaDaRegra, rruleDe, vezSeguinte } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { noDiaCerto } from "../../cronologia/rootfs/app/lib/repeticao.js";
 import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
 import { toEvent } from "./events.js";
@@ -14,7 +15,7 @@ import { offFold } from "./offfold.js";
 import { altoFechado } from "./busca.js";
 import { colorPicker } from "./look.js";
 import { outroBotao, outroLinha, outroNaHora, outroFecha, quanto, faixa, vale } from "./outro.js";
-import { PALETTE, colorVars, nearestColor, colorById, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
+import { PALETTE, colorVars, nearestColor, colorById, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, isoLocal, dayLabel, dateShort, rruleLabel, freqOf, abriuNaVez, diaDaSerie, noMesCurto, naoDeu, WEEKDAYS, WEEKDAYS_SHORT, MONTHS_SHORT } from "./util.js";
 import { calLabel, emCal, calOpcoes, corPessoa } from "./donos.js";
 import { perfilOpts, PERFIL_LABEL } from "./medinfo-ui.js";
 
@@ -187,6 +188,7 @@ const cadaCerto = (e, max, oQue) => {
   if (!vale(e, max)) throw new Error(`${oQue}: ${faixa(e, max).toLowerCase()}`);
   return { n: Number(e.n), unit: e.unit };
 };
+const freqDaUnidade = (unit) => freqOf(rruleDe({ n: 1, unit }));
 const diasDaRegra = (byday) => (byday.length ? `;BYDAY=${byday.toSorted().map((d) => WD_CODES[d]).join(",")}` : "");
 /** O que a janela diz da repetição: igual ao de quando abriu, a regra da agenda fica como estava. */
 const daRepeticao = (f) => JSON.stringify([f.freq, f.interval, f.intervalU, f.byday, f.dur, f.until, f.days, f.repeat, f.cada, f.date, f.allDay]);
@@ -491,7 +493,7 @@ export const ModelsMixin = (Base) =>
         // 1.193.0 (os Anexos): depois do Paguei, anexar o comprovante? (dá para pular)
         if (kind === "conta" && this._pedirComprovante) this._pedirComprovante(it);
       } catch (err) {
-        this._showToast(`Não consegui marcar: ${err.message}`);
+        this._showToast(naoDeu("Não consegui marcar", err));
       }
     }
 
@@ -503,7 +505,7 @@ export const ModelsMixin = (Base) =>
         const next = r && r.next ? dayLabel(fromYmd(r.next), new Date(this._now), { long: false, cap: false }) : "";
         this._showToast(`${clip(it.summary, 24)}: ${kind === "remedio" ? "pulado" : "pulada"}${next ? `, volta ${next}` : ""}`, { label: "Desfazer", run: () => this.api.setCheck(it.key, false, kind).catch(() => {}) });
       } catch (err) {
-        this._showToast(`Não consegui: ${err.message}`);
+        this._showToast(naoDeu("Não consegui", err));
       }
     }
 
@@ -517,7 +519,7 @@ export const ModelsMixin = (Base) =>
         this._haptic("light");
         this._showToast(`${clip(e.summary, 24)}: fica para ${hoje ? "hoje" : "amanhã"}`, r && r.undo ? { label: "Desfazer", run: () => this.api.maintUndo(e.cal, e.uid).catch((err) => this._showToast(err.message)) } : null);
       } catch (err) {
-        this._showToast(`Não consegui: ${err.message}`);
+        this._showToast(naoDeu("Não consegui", err));
       }
     }
 
@@ -536,7 +538,7 @@ export const ModelsMixin = (Base) =>
         const refaz = () => (c.skipped ? this.api.skipCheck(it.key) : c.part ? this.api.checkPart(it.key, c.part.frac, c.by) : c.by ? this.api.setCheck(it.key, true, kind, c.by, c.frac) : this.api.setCheck(it.key, true, kind));
         this._showToast(`${clip(it.summary, 26)}: desmarcado`, { label: "Refazer", run: () => refaz().catch(() => {}) });
       } catch (err) {
-        this._showToast(`Não consegui: ${err.message}`);
+        this._showToast(naoDeu("Não consegui", err));
       }
     }
 
@@ -550,7 +552,7 @@ export const ModelsMixin = (Base) =>
         this._haptic("success");
         this._showToast(`${clip(b.title, 26)}: paga no GerencIA`, { label: "Desfazer", run: () => this.api.unpayBill(b.id).catch((err) => this._showToast(err.message)) });
       } catch (err) {
-        this._showToast(`O GerencIA não deu baixa: ${err.message}`);
+        this._showToast(naoDeu("O GerencIA não deu baixa", err));
       }
     }
 
@@ -560,7 +562,7 @@ export const ModelsMixin = (Base) =>
         await this.api.unpayBill(b.id);
         this._showToast(`${clip(b.title, 26)}: volta para a pagar`);
       } catch (err) {
-        this._showToast(`Não consegui: ${err.message}`);
+        this._showToast(naoDeu("Não consegui", err));
       }
     }
 
@@ -569,7 +571,7 @@ export const ModelsMixin = (Base) =>
         await this.api.testAlert(person);
         this._showToast(`Aviso de teste enviado para ${mine ? "o seu celular" : `o celular de ${this._phoneOwner(person) || person}`}. Toque em Tomei no aviso para conferir o botão.`);
       } catch (err) {
-        this._showToast(`Não consegui enviar o aviso: ${err.message}`);
+        this._showToast(naoDeu("Não consegui enviar o aviso", err));
       }
     }
 
@@ -1227,7 +1229,7 @@ export const ModelsMixin = (Base) =>
           : null);
       } catch (err) {
         if (this._sheet === "catbulk") this._setForm({ saving: false });
-        this._showToast(`Não consegui: ${err.message}`);
+        this._showToast(naoDeu("Não consegui", err));
       }
     }
 
@@ -1250,7 +1252,7 @@ export const ModelsMixin = (Base) =>
             for (const c of new Set(picked.map((r) => r.c.cal))) this._store.refresh(c);
             this._cselToast(res, plural(n, "cadastro apagado", "cadastros apagados"));
           } catch (err) {
-            this._showToast(`Não consegui apagar: ${err.message}`);
+            this._showToast(naoDeu("Não consegui apagar", err));
           }
         },
       });
@@ -1343,7 +1345,6 @@ export const ModelsMixin = (Base) =>
         ? html`<button class="btn outline kind-tomorrow" @click=${() => this._toTomorrow(e)}>${icon("sunrise")}Amanhã</button>`
         : nothing;
       // 1.122.0 (o dono: "para um atrasado ter a opção do lado do amanhã de marcar como hoje"): Hoje, só no atrasado
-      // (a maintenance opened from the Agora brings the start of its cycle in e.start: its lateness is the one of the index)
       const mLate = k.kind === "manutencao" ? (this._ix().maint || []).find((x) => x.cal === e.cal && x.uid === e.uid) : null;
       // 1.180.0 (o dono: "quando é uma atividade futura, ter o botão ao lado do pular: Agendar para hoje, algo assim, para
       // indicar que eu vou fazer hoje"): Fazer hoje, numa rotina ou manutenção de outro dia ainda não feita; na que a agenda
@@ -1493,6 +1494,7 @@ export const ModelsMixin = (Base) =>
           origCal: ev.cal,
           uid: ev.uid,
           rid: copy ? null : ev.rid,
+          raw: ev.raw, // 1.221.0: como estava ao abrir, para o Salvar saber se outra pessoa mudou (mudou.js)
           title: ev.summary,
           date: ymd(ev.start),
           times: ev.allDay ? ["09:00"] : [hm(ev.start)],
@@ -1541,6 +1543,7 @@ export const ModelsMixin = (Base) =>
         // 1.219.0: a regra como está na agenda (os dias, o fim, o que a janela não mostra): fica, se a repetição não muda
         f.regra = String(ev.rrule || "").replace(/^RRULE:/, "");
         f.regraDe = daRepeticao(f);
+        Object.assign(f, abriuNaVez(f.regra, f.date));
         // editing on a calendar that can't change events: how it was, to put back if saving fails
         if (f.mode === "edit") {
           try {
@@ -1560,7 +1563,8 @@ export const ModelsMixin = (Base) =>
     }
 
     _kindRrule(f, allDay, start) {
-      if (f.regra && f.regraDe === daRepeticao(f)) return f.regra;
+      const certa = (r) => noDiaCerto(r, ymd(start), diaDaSerie(f)); // 1.221.0: do dia 29 em diante, o último dos meses curtos
+      if (f.regra && f.regraDe === daRepeticao(f)) return certa(f.regra);
       let r;
       if (f.freq === "diario") r = "FREQ=DAILY";
       else if (f.freq === "alternado") r = "FREQ=DAILY;INTERVAL=2";
@@ -1575,7 +1579,7 @@ export const ModelsMixin = (Base) =>
         if (end < start) throw new Error("A data final é antes do começo");
         r += allDay ? `;UNTIL=${ymd(end).replace(/-/g, "")}` : `;UNTIL=${utcStamp(new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59))}`;
       }
-      return r;
+      return certa(r);
     }
 
     /** The form as Home Assistant events (one per time of day). */
@@ -1621,7 +1625,8 @@ export const ModelsMixin = (Base) =>
         const d = fromYmd(f.date);
         const ev = { ...base, start: ymd(d), end: ymd(addDays(d, 1)) };
         // 1.219.0: sem mexer na repetição, a regra de antes inteira (uma conta com fim perdia o fim ao mudar o valor)
-        if (keepRrule && f.repeat !== "nao") ev.rrule = f.regra && f.regraDe === daRepeticao(f) ? f.regra : f.repeat === "outro" ? rruleDe(cadaCerto(f.cada, CADA_MAX, "Repete a cada")) : f.repeat === "anual" ? "FREQ=YEARLY" : "FREQ=MONTHLY";
+        const regra = () => (f.regra && f.regraDe === daRepeticao(f) ? f.regra : f.repeat === "outro" ? rruleDe(cadaCerto(f.cada, CADA_MAX, "Repete a cada")) : f.repeat === "anual" ? "FREQ=YEARLY" : "FREQ=MONTHLY");
+        if (keepRrule && f.repeat !== "nao") ev.rrule = noDiaCerto(regra(), f.date, diaDaSerie(f));
         return [ev];
       }
       let day = fromYmd(f.date);
@@ -1691,7 +1696,7 @@ export const ModelsMixin = (Base) =>
           this._showToast("Conta criada no GerencIA");
         } catch (err) {
           if (this._sheet === "form") this._setForm({ saving: false });
-          this._showToast(`O GerencIA não criou: ${err.message}`);
+          this._showToast(naoDeu("O GerencIA não criou", err));
         }
         return;
       }
@@ -1705,6 +1710,7 @@ export const ModelsMixin = (Base) =>
       }
       const cal = this._cal(f.cal);
       if (!cal) return this._showToast("Escolha o calendário");
+      if (await this._outroMudou(f)) return;
       const ev = evs[0];
       // 1.182.0 (o dono: "o 'depois de feita' não consigo alterar para depois de feita em uma tarefa já cadastrada, deve
       // deixar"): uma rotina que se repete vira a que volta N dias depois de feita: um evento só, no dia desta vez (o ev,
@@ -1718,7 +1724,7 @@ export const ModelsMixin = (Base) =>
           this._done(saiu ? `Rotina salva · volta ${quanto({ n: f.afterN, unit: f.afterU || "dias" })} depois de feita` : "Rotina salva · não consegui tirar a série de antes", f.cal, ev.start);
         } catch (err) {
           if (this._sheet === "form") this._setForm({ saving: false });
-          this._showToast(`Não consegui salvar: ${err.message}`);
+          this._showToast(naoDeu("Não consegui salvar", err));
         }
         return;
       }
@@ -1769,7 +1775,7 @@ export const ModelsMixin = (Base) =>
       } catch (err) {
         if (this._sheet === "form") this._setForm({ saving: false, criados });
         const feitos = evs.filter((e) => criados.includes(chave(e))).length;
-        this._showToast(feitos && f.mode === "add" ? `Criei ${feitos} de ${evs.length} horários. Não consegui o resto: ${err.message}` : `Não consegui salvar: ${err.message}`);
+        this._showToast(feitos && f.mode === "add" ? `Criei ${feitos} de ${evs.length} horários. ${naoDeu("Não consegui o resto", err)}` : naoDeu("Não consegui salvar", err));
       }
     }
 
@@ -1849,6 +1855,7 @@ export const ModelsMixin = (Base) =>
         ${/* 1.219.0: em dias, semanas, meses ou anos (o Outro das frequências); a de semanas também com os dias */ ""}
         ${f.freq === "intervalo" ? outroLinha({ e: cada, max: CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo", muda: (e) => this._setForm({ interval: e.n, intervalU: e.unit }) }) : nothing}
         ${f.freq === "depois" ? outroLinha({ e: volta, max: CADA_MAX, antes: "Volta em", rotulo: "Tempo depois de feita", muda: (e) => this._setForm({ afterN: e.n, afterU: e.unit }) }) : nothing}
+        ${this._curtos(f.freq === "mensal" ? "MONTHLY" : f.freq === "intervalo" ? freqDaUnidade(cada.unit) : "")}
         ${f.freq === "semana" || (f.freq === "intervalo" && cada.unit === "semanas")
           ? html`<div class="wdp-row" role="group" aria-label="Dias da semana">
               ${[0, 1, 2, 3, 4, 5, 6].map((d) => {
@@ -1858,6 +1865,12 @@ export const ModelsMixin = (Base) =>
             </div>`
           : nothing}
       </div>`;
+    }
+
+    /** 1.221.0: do dia 29 em diante, o que acontece nos meses sem o dia (embaixo do Repete). */
+    _curtos(freq) {
+      const t = noMesCurto(freq, this._form);
+      return t ? html`<div class="field-hint">${icon("info")}<span>${t}</span></div>` : nothing;
     }
 
     /** Points for whoever does it (Recompensas). */
@@ -1949,6 +1962,7 @@ export const ModelsMixin = (Base) =>
           <div class="field"><span class="flabel">Repete</span>
             <div class="chip-row ${contaOutro ? "c4" : "c3"}">${[["nao", "Não"], ["mensal", "Todo mês"], ["anual", "Todo ano"]].map(([k, l]) => html`<button class="pick ${f.repeat === k ? "on" : ""}" @click=${() => this._setForm({ repeat: k })}>${icon(k !== "nao" ? "repeat" : "x")}<span>${l}</span></button>`)}${contaOutro ? outroBotao({ on: f.repeat === "outro", dito: `A cada ${quanto(f.cada)}`, abre: () => this._setForm({ repeat: "outro" }) }) : nothing}</div>
             ${f.repeat === "outro" ? outroLinha({ e: f.cada, max: toGerencia ? CADA_CONTA : CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo a conta vence", muda: (cada) => this._setForm({ cada }) }) : nothing}
+            ${this._curtos(f.repeat === "mensal" ? "MONTHLY" : f.repeat === "anual" ? "YEARLY" : f.repeat === "outro" ? freqDaUnidade(f.cada.unit) : "")}
           </div>
           ${/* 1.117.2 (o dono: "tirar onde guardar, se está ativo a integração GerencIA, sempre vai guardar no GerencIA") */ ""}
           ${toGerencia && (g.categorias || []).length

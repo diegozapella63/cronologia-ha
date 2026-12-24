@@ -45,6 +45,13 @@ describe("util: colors", () => {
 });
 
 describe("util: text", () => {
+  it("1.221.0 naoDeu: o quê e o porquê; sem a conexão, só a frase da família", () => {
+    const e = (message, code) => Object.assign(new Error(message), { code });
+    const SEM = "Sem conexão com o Home Assistant. Tente de novo.";
+    assert.equal(U.naoDeu("Não consegui salvar", e("Esse calendário não deixa mudar eventos")), "Não consegui salvar: Esse calendário não deixa mudar eventos");
+    for (const err of [e("O Home Assistant não respondeu.", "ha_fora"), e("caiu", "disconnected"), new TypeError("Failed to fetch")]) assert.equal(U.naoDeu("Não consegui salvar", err), SEM);
+    assert.equal(U.naoDeu("Não li", e("A IA não respondeu. Tente de novo.")), "A IA não respondeu. Tente de novo.");
+  });
   it("fold drops accents and case (keeps spaces)", () => {
     assert.equal(U.fold("Ação Já "), "acao ja ");
     assert.equal(U.fold(null), "");

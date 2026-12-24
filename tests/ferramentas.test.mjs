@@ -278,6 +278,7 @@ describe("dates, times and ids as the AI writes them", () => {
     assert.equal(repeteTexto("FREQ=WEEKLY;BYDAY=MO,WE"), "toda semana (seg, qua)");
     assert.equal(repeteTexto("FREQ=MONTHLY;COUNT=3"), "todo mês, 3 vezes");
     assert.equal(repeteTexto("FREQ=YEARLY;UNTIL=20271231"), "todo ano até 31/12/2027");
+    assert.equal(repeteTexto("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1"), "todo ano (29/02; nos anos sem ele, 28/02)");
     // 23:59:59 of 15/12 here is 02:59:59 of 16/12 in UTC
     assert.equal(repeteTexto("FREQ=WEEKLY;UNTIL=20261216T025959Z"), "toda semana até 15/12/2026");
     assert.equal(repeteTexto("FREQ=HOURLY"), "repete");
@@ -628,14 +629,43 @@ describe("criar_compromisso", () => {
     await refused("criar_compromisso", { titulo: "x", tipo: "rotina", volta_dias: 3, a_cada: "2 dias" }, /Rotina com volta_dias não usa a_cada\./);
     await refused("criar_compromisso", { titulo: "Luz", tipo: "conta", valor: 10, repete: "semanal" }, /nao, mensal ou anual \(ou a_cada\)/);
   });
-  it("revisão: on the 31st (and on 29/02) the next one of the rule skips the months without that day", async () => {
+  it("1.221.0: on the 31st (and on 29/02) the next one of the rule, the last day of a shorter month, and the rule of that day", async () => {
     mock.timers.setTime(at(2027, 1, 31, 14, 0).getTime());
     const s = setup();
     await s.call("criar_compromisso", { titulo: "Conta mensal", tipo: "rotina", inicio: "07:00", repete: "mensal" });
-    assert.equal(s.calls.at(-1)[2].start.slice(0, 10), "2027-03-31", "not 03/03");
+    assert.deepEqual([s.calls.at(-1)[2].start.slice(0, 10), s.calls.at(-1)[2].rrule], ["2027-02-28", "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1"], "a de 28/02 é a do dia 31");
     mock.timers.setTime(at(2028, 2, 29, 14, 0).getTime());
     await s.call("criar_compromisso", { titulo: "Bissexto", tipo: "rotina", inicio: "07:00", repete: "anual" });
-    assert.equal(s.calls.at(-1)[2].start.slice(0, 10), "2032-02-29", "not 01/03");
+    assert.deepEqual([s.calls.at(-1)[2].start.slice(0, 10), s.calls.at(-1)[2].rrule], ["2029-02-28", "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1"]);
+  });
+  it("1.221.0: a conta do dia 30 ou 31 vale o último dia nos meses curtos; mudar a de 28/02 não muda o dia dela, e em outra data ela é do dia novo", async () => {
+    const { call, calls, evs } = setup();
+    let r = await call("criar_compromisso", { titulo: "Aluguel", tipo: "conta", valor: 900, data: "2026-12-30" });
+    assert.equal(calls[0][2].rrule, "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1");
+    assert.match(r.texto, /todo mês \(dia 30; nos meses curtos, o último\)/);
+    r = await call("criar_compromisso", { titulo: "Revisão", data: "2027-01-31", a_cada: "3 meses", repete_ate: "2028-01-31" });
+    assert.equal(calls[1][2].rrule, "FREQ=MONTHLY;INTERVAL=3;UNTIL=20280131;BYMONTHDAY=28,29,30,31;BYSETPOS=-1");
+    assert.match(r.texto, /a cada 3 meses \(dia 31; nos meses curtos, o último\) até 31\/01\/2028/);
+    const DIA31 = "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
+    // a regra gravada ao mudar, com este e os próximos, a vez de um dia
+    const muda = async (dia, rrule, args) => {
+      const rid = dia.replaceAll("-", "");
+      evs["calendar.pessoal"] = [{ uid: "luz", summary: "Luz", start: dia, end: addDaysYmd(dia, 1), description: "#conta\nValor: R$ 100,00", rrule, recurrence_id: rid }];
+      await call("editar_compromisso", { id: `calendar.pessoal|luz|${rid}`, escopo: "este_e_proximos", ...args });
+      return calls.at(-1)[3].rrule;
+    };
+    assert.equal(await muda("2026-11-30", DIA31, { valor: 120 }), DIA31, "aberta na vez de 30/11, continua do dia 31");
+    assert.equal(await muda("2026-11-30", DIA31, { a_cada: "2 meses" }), "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=28,29,30,31;BYSETPOS=-1");
+    assert.equal(await muda("2026-11-30", DIA31, { data: "2026-12-10" }), "FREQ=MONTHLY");
+    assert.equal(await muda("2026-11-30", DIA31, { data: "2026-12-29" }), "FREQ=MONTHLY;BYMONTHDAY=28,29;BYSETPOS=-1");
+    assert.equal(await muda("2026-10-31", "FREQ=MONTHLY", { valor: 120 }), DIA31, "a de antes da 1.221.0, que pulava os meses curtos");
+    assert.equal(await muda("2026-11-10", "FREQ=MONTHLY", { valor: 120 }), "FREQ=MONTHLY");
+    // uma série que o calendário dá sem as vezes: no mesmo dia, a regra dela; no Google (sem mudar evento), ela recomeça
+    evs["calendar.pessoal"] = [{ uid: "luz", summary: "Luz", start: "2026-10-31", end: "2026-11-01", description: "#conta\nValor: R$ 100,00", rrule: "FREQ=MONTHLY" }];
+    await call("editar_compromisso", { id: "calendar.pessoal|luz|2026-10-31", valor: 120 });
+    assert.equal(calls.at(-1)[3].rrule, "FREQ=MONTHLY", "as vezes que já foram não mudam");
+    await call("editar_compromisso", { id: "calendar.pessoal|luz|2026-10-31", data: "2026-12-31" });
+    assert.equal(calls.at(-1)[3].rrule, DIA31);
   });
   it("a chore: all day with a part of the day, points; or one that comes back N days after done (no repetition rule)", async () => {
     const { call, calls, refused } = setup();

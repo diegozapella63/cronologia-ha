@@ -152,10 +152,15 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
   const appPort = await freePort();
   const clean = { ...process.env };
   for (const k of ["SUPERVISOR_TOKEN", "HA_TOKEN", "NODE_TEST_CONTEXT", "NODE_OPTIONS"]) delete clean[k];
-  const fake = launch("fake-ha", path.join(ROOT, "dev", "fake-ha.mjs"), { ...clean, TZ: "America/Sao_Paulo", FAKE_HA_PORT: String(haPort), FAKE_MEDIA_DIR: dirs.media, ...fakeEnv });
-  const stack = { dirs, haPort, appPort, fake, app: null, clients: [] };
+  const subirHa = async () => {
+    const p = launch("fake-ha", path.join(ROOT, "dev", "fake-ha.mjs"), { ...clean, TZ: "America/Sao_Paulo", FAKE_HA_PORT: String(haPort), FAKE_MEDIA_DIR: dirs.media, ...fakeEnv });
+    stack.fake = p;
+    await waitFor(() => p.lines.some((l) => l.includes("fake Home Assistant on")) || (p.exitCode != null && Promise.reject(new Error("fake HA exited"))), { what: "the fake Home Assistant" });
+  };
+  const stack = { dirs, haPort, appPort, fake: null, app: null, clients: [] };
   stack.stop = async () => {
     for (const c of stack.clients) c.close();
+    const { fake } = stack;
     for (const p of [stack.app, fake]) {
       if (!p || p.exitCode != null) continue;
       if (p === stack.app && p.connected) p.send("SIGTERM");
@@ -168,9 +173,47 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
     if (vivos.length) await Promise.race([Promise.all(vivos.map((p) => p.exited)), new Promise((r) => setTimeout(r, 3000).unref())]);
     fs.rmSync(base, { recursive: true, force: true, maxRetries: 10 });
   };
-  stack.logs = () => [...fake.lines.map((l) => `[ha] ${l}`), ...(stack.app ? stack.app.lines.map((l) => `[app] ${l}`) : [])].join("\n");
-  try {
-    await waitFor(() => fake.lines.some((l) => l.includes("fake Home Assistant on")) || (fake.exitCode != null && Promise.reject(new Error("fake HA exited"))), { what: "the fake Home Assistant" });
+  /** The fake HA goes away (the app notices), and comes back on the same port with the calendars it starts with. */
+  stack.derrubarHa = async () => {
+    const quedas = () => stack.app.lines.filter((l) => /Disconnected from Home Assistant/.test(l)).length;
+    const antes = quedas();
+    stack.fake.kill("SIGKILL");
+    await waitFor(() => quedas() > antes, { what: "a queda" });
+  };
+  stack.levantarHa = async () => {
+    await subirHa();
+    const c = stack.clients[0] || (await stack.client());
+    await waitFor(() => c.call("cronologia/registry").then((r) => Object.keys(r).length > 0), { what: "o app ligado de novo ao Home Assistant", timeout: 40000 });
+  };
+  /** The app closes and opens again (the same data and port); mudar(dados): changes its cronologia.json in between. */
+  stack.reabrirApp = async (mudar = null) => {
+    for (const c of stack.clients.splice(0)) c.close();
+    if (stack.app.connected) stack.app.send("SIGTERM");
+    else stack.app.kill("SIGTERM");
+    await stack.app.exited;
+    const arq = path.join(dirs.data, "cronologia.json");
+    if (mudar) {
+      const dados = JSON.parse(fs.readFileSync(arq, "utf8"));
+      mudar(dados);
+      fs.writeFileSync(arq, JSON.stringify(dados));
+    }
+    await subirApp();
+  };
+  /** What another app does, straight in the fake HA: stack.porFora("calendar/event/create", {entity_id, event}). */
+  stack.porFora = (type, payload) =>
+    new Promise((resolve, reject) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${haPort}/api/websocket`);
+      ws.onerror = () => reject(new Error("the fake Home Assistant did not answer"));
+      ws.onmessage = (ev) => {
+        const m = JSON.parse(ev.data);
+        if (m.type === "auth_required") return ws.send(JSON.stringify({ type: "auth", access_token: "dev" }));
+        if (m.type === "auth_ok") return ws.send(JSON.stringify({ id: 1, type, ...payload }));
+        ws.close();
+        return m.success ? resolve(m.result) : reject(new Error((m.error || {}).message));
+      };
+    });
+  stack.logs = () => [...stack.fake.lines.map((l) => `[ha] ${l}`), ...(stack.app ? stack.app.lines.map((l) => `[app] ${l}`) : [])].join("\n");
+  const subirApp = async () => {
     stack.app = launch("app", path.join(ROOT, "cronologia", "rootfs", "app", "server.js"), {
       ...clean,
       TZ: "America/Sao_Paulo",
@@ -189,6 +232,10 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
       ...env,
     }, WIN);
     await waitFor(() => stack.app.lines.some((l) => ready.test(l)) || (stack.app.exitCode != null && Promise.reject(new Error("server exited"))), { what: "the server to load the calendars", timeout: 15000 });
+  };
+  try {
+    await subirHa();
+    await subirApp();
   } catch (err) {
     const logs = stack.logs();
     await stack.stop();

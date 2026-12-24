@@ -2144,12 +2144,54 @@ describe("Home.start: the events of the Home Assistant, the people when it is re
     assert.deepEqual(feito, ["rollover", "rebuild", "sendAlerts", "scoreReminder"]);
   });
 
-  it("1.221.0: maisLonge: the events of the app that do not repeat and begin after what the backup reads", () => {
+  it("1.221.0: maisLonge: the events of the app that do not repeat, out of what the backup reads (before and after)", async () => {
     const longe = filtro({ uid: "caldeira", start: "2028-06-10", end: "2028-06-11" });
-    const { home } = setup({ events: { [CAL]: [filtro(), longe, lixo("2028-06-10"), { ...longe, uid: "festa", description: "Levar o bolo" }, { ...longe, uid: undefined }, filtro({ uid: "hora", start: "2028-06-10T09:00:00-03:00", end: "2028-06-10T10:00:00-03:00" })] } });
-    const fim = at(2027, 12, 7);
-    assert.deepEqual(home.maisLonge(CAL, fim).map((e) => e.uid), ["caldeira", "hora"]);
-    assert.deepEqual(home.maisLonge("calendar.outro", fim), []);
+    const { home } = setup({ events: { [CAL]: [filtro(), longe, lixo("2028-06-10"), { ...longe, uid: "festa", description: "Levar o bolo" }, { ...longe, uid: undefined }, filtro({ uid: "hora", start: "2028-06-10T09:00:00-03:00", end: "2028-06-10T10:00:00-03:00" }), filtro({ uid: "velha", start: "2025-10-01", end: "2025-10-02" })] } });
+    const janela = [at(2025, 11, 2), at(2027, 12, 7)];
+    assert.deepEqual((await home.maisLonge(CAL, ...janela)).map((e) => e.uid), ["caldeira", "hora", "velha"]);
+    assert.deepEqual(await home.maisLonge("calendar.outro", ...janela), []);
+  });
+
+  it("1.221.0: a manutenção de longe: na primeira leitura, a lista espera por ela; uma vez só na lista, e o Feito a acha", async () => {
+    const { home, ha, store } = setup({ events: { [CAL]: [] } });
+    const telhado = filtro({ uid: "telhado", summary: "Revisar o telhado", start: "2029-11-02", end: "2029-11-03", description: "#manutenção\nA cada: 3 anos" });
+    const lidas = [];
+    let solta;
+    home.fetchRange = (cal, de) => (lidas.push(de.slice(0, 10)), new Promise((r) => (solta = () => r([telhado]))));
+    store.data.longe = { [CAL]: { dias: ["2029-11-02"], varrido: "2026-11-01" } };
+    let changed = 0;
+    home.changed = () => changed++;
+    const t = home.tracked.get(CAL);
+    const chegou = home.chegou(CAL, t, [filtro()]);
+    await flushPromises();
+    assert.deepEqual([lidas, t.lido, changed], [["2029-11-02"], undefined, 0], "a lista espera");
+    solta();
+    await chegou;
+    assert.deepEqual([t.lido, home.leu(CAL), [...home.occurrences()].map((o) => o.raw.uid)], [true, true, ["filtro", "telhado"]]);
+    assert.equal(home.findRaw(CAL, "telhado").start, "2029-11-02");
+    const r = await home.maintDone(CAL, "telhado", "Davi", "Davi");
+    assert.deepEqual([r.moved, r.next, sentOf(ha, "calendar/event/update").map((m) => m.uid)], [true, "2029-11-02", ["telhado"]]);
+    // o app acabou de mudá-la de dia, e a janela ainda traz a de antes: vale a nova, e uma só
+    home.longe.mandou({ type: "calendar/event/update", entity_id: CAL, uid: "filtro", event: { summary: "Trocar o filtro", dtstart: "2030-01-10", dtend: "2030-01-11", description: MAINT } });
+    assert.deepEqual([...home.occurrences()].map((o) => [o.raw.uid, o.raw.start]), [["telhado", "2029-11-02"], ["filtro", "2030-01-10"]]);
+    // uma leitura que não termina não segura a lista: 8 segundos; e a do dia de antes, que chega depois, não vale
+    const lento = setup({ events: { [CAL]: [] } });
+    lento.home.fetchRange = () => new Promise(() => {});
+    lento.store.data.longe = { [CAL]: { dias: ["2029-11-02"], varrido: "2026-11-01" } };
+    const tl = lento.home.tracked.get(CAL);
+    const espera = lento.home.chegou(CAL, tl, [filtro()]);
+    mock.timers.tick(8000);
+    await espera;
+    assert.equal(tl.lido, true);
+    assert.equal(lento.home.chegou(CAL, { events: [], day: "2026-11-01" }, []), null);
+    assert.equal(tl.events.length, 1);
+  });
+
+  it("1.221.0: leu: o calendário lido, ou o que não existe mais; sem nenhum estado, não se sabe", () => {
+    const { home } = setup({ events: { [CAL]: [] } });
+    assert.deepEqual([home.leu(CAL), home.leu("calendar.saiu")], [false, true]);
+    home.calState = () => new Map();
+    assert.equal(home.leu("calendar.saiu"), false);
   });
 
   it("an old Home Assistant without the live calendar: read by the REST every 2 minutes (the dates as they come)", async () => {

@@ -12,6 +12,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { fileURLToPath } from "node:url";
 import { acceptUpgrade } from "./lib/ws.js";
 import { HAClient, HA_FORA, ESPERA_DA_TELA, pedidoDaTela } from "./lib/ha.js";
@@ -94,6 +95,26 @@ const memoriaOn = () => store.data.app.memoria_on === true;
 // dev only (tests written before 1.16.0): start with both on
 if (DEV && process.env.CRONOLOGIA_DEV_INTEGRATIONS === "1" && store.data.app.resolvia_on == null && store.data.app.gerencia_on == null) store.setApp({ resolvia_on: true, gerencia_on: true });
 const ha = new HAClient(HA_URL, TOKEN, log);
+/**
+ * 1.221.0: o pedido que chega com o Home Assistant fora não grava quando ele volta: falha na hora. Antes esperava: a pessoa lia
+ * «Salvando…», fechava a janela, tentava de novo, e ele voltava e criava os dois. A leitura espera um pouco (pedidoDaTela), e
+ * o que o app faz sozinho espera o quanto for preciso.
+ */
+const semHA = new AsyncLocalStorage();
+const grava = (m) => /^calendar\/event\/(create|update|delete)$/.test(m.type) || (m.type === "call_service" && !m.return_response);
+const mandar = ha.send.bind(ha);
+ha.send = async (msg, limite) => {
+  const out = await (!ha.ready && (semHA.getStore() || {}).aberto && grava(msg) ? ha.sendNow(msg, limite) : mandar(msg, limite));
+  home.longe.mandou(msg); // a manutenção que foi para daqui a 3 anos segue na lista (lib/longe.js)
+  return out;
+};
+const pedido = (fn) => {
+  const p = { aberto: !ha.ready };
+  return semHA.run(p, () => pedidoDaTela(fn)).finally(() => (p.aberto = false));
+};
+const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
+/** O que a pessoa lê do que falhou: sem a conexão, a frase da família (a demora tem a dela: HA_FORA). */
+const dizer = (err) => (["ha_fora", "disconnected"].includes(err.code) ? SEM_CONEXAO : err.message || String(err));
 // Falar: the speech-to-text of Home Assistant (Assist)
 const voice = new Voice({ ha, rest: HA_REST, token: TOKEN, log, pick: () => store.data.app.voice_engine || "" });
 const usage = new AiUsage({ dir: DATA_DIR, sensor: "sensor.cronologia_ia_hoje", label: "CronologIA", rest: HA_REST, token: TOKEN, log, enabled: () => store.data.app.sensors_on === true && !store.data.app.ai_off });
@@ -124,7 +145,7 @@ const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia") });
 const arquivos = new Arquivos({ dir: path.join(DATA_DIR, "anexos"), log });
 // 1.194.0 (o dono, sobre os gráficos: «Gostei de todas as sugestões, faça todas»): o histórico dos gráficos que importam
 const historico = new Historico({ arquivo: path.join(DATA_DIR, "historico.json"), log });
-const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, calReg: () => regKnown, gerencia, todos, onChange: pushHome });
+const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, calReg: () => regKnown, gerencia, todos, onChange: pushHome, pausaLonge: Number(process.env.CRONOLOGIA_LONGE_MS) || undefined }); // o env: só nos testes
 // Levar para o ResolvIA: maintenance and routines as tasks in a to-do list
 const mirror = new Mirror({ ha, store, todos, home, log, onChange: () => home.changed(), enabled: resolviaOn, scored: () => home.placarInfo().ativo });
 home.mirror = mirror;
@@ -348,7 +369,6 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
 
 // ------------------------------------------------------------------ os eventos do app nos dados (1.221.0)
 
-const SEM_CONEXAO = "Sem conexão com o Home Assistant. Tente de novo.";
 /** Com o Home Assistant fora, nada é trocado nem apagado pela metade: a pessoa lê o porquê e tenta de novo. */
 const conectado = () => ha.whenReady(ESPERA_DA_TELA).catch(() => Promise.reject(coded("ha_fora", SEM_CONEXAO)));
 
@@ -358,12 +378,12 @@ const daquiA = (dias, anos = 0) => {
 };
 const nomeDoCal = (id) => (store.data.calendars[id] || {}).name || ((calStates.get(id) || {}).attributes || {}).friendly_name || id;
 
-/** As vezes de um calendário, de um ano atrás a 400 dias à frente, e o que o app vê mais longe (a manutenção de 2 em 2 anos). */
+/** As vezes de um calendário, de um ano atrás a 400 dias à frente, e o que o app vê fora disso (a manutenção de 2 em 2 anos). */
 async function lerCalendario(id) {
-  const fim = daquiA(400);
-  const events = await fetchEvents(id, daquiA(0, -1).toISOString(), fim.toISOString());
+  const [de, fim] = [daquiA(0, -1), daquiA(400)];
+  const events = await fetchEvents(id, de.toISOString(), fim.toISOString());
   const tem = new Set(events.map((e) => e.uid));
-  return [...events, ...home.maisLonge(id, fim).filter((e) => !tem.has(e.uid))];
+  return [...events, ...(await home.maisLonge(id, de, fim)).filter((e) => !tem.has(e.uid))];
 }
 
 /** Os calendários daqui, para o lib/voltar.js criar o que falta. */
@@ -651,9 +671,9 @@ class Session {
     try {
       // the Extrato of the placar says who did it: the person of this Home Assistant user
       const person = home.personOfUser(this.user.id, this.user.name) || this.user.name || "";
-      await asActor({ by: home.participant(person) || person }, () => pedidoDaTela(() => this.handle(id, type, msg)));
+      await asActor({ by: home.participant(person) || person }, () => pedido(() => this.handle(id, type, msg)));
     } catch (err) {
-      this.error(id, err.code || "failed", err.message || String(err));
+      this.error(id, err.code || "failed", dizer(err));
     }
   }
 
@@ -1115,7 +1135,7 @@ function handleChat(req, res) {
     } catch (err) {
       log.warn(`Conversa com arquivo falhou: ${err.message}`);
       const code = err.code || "failed";
-      sendJson(res, code === "invalid_format" ? 400 : ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(code) ? 409 : 502, { error: err.message, code });
+      sendJson(res, code === "invalid_format" ? 400 : ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(code) ? 409 : 502, { error: dizer(err), code });
     }
   });
 }
@@ -1158,7 +1178,7 @@ function handleExtract(req, res) {
     } catch (err) {
       log.warn(`Leitura por IA falhou: ${err.message}`);
       const setup = ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(err.code);
-      sendJson(res, err.code === "bad_kind" ? 400 : setup ? 409 : 502, { error: err.message, code: err.code || "failed" });
+      sendJson(res, err.code === "bad_kind" ? 400 : setup ? 409 : 502, { error: dizer(err), code: err.code || "failed" });
     }
   });
 }
@@ -1240,7 +1260,8 @@ function varrerAnexos() {
     }
     const d = new Date(Date.now() - 190 * 86400000);
     const desde = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    arquivos.varrer({ vistas, lidos: (cal) => !!(home.tracked.get(cal) && home.tracked.get(cal).lido), desde });
+    // 1.221.0: e com as de longe lidas (a manutenção de 3 em 3 anos, feita, perdia os anexos em 30 dias)
+    arquivos.varrer({ vistas, lidos: (cal) => home.leu(cal) && home.longe.sabe(cal), desde });
   } catch (err) {
     log.warn(`Anexos: a faxina falhou: ${err.message}`);
   }
@@ -1320,7 +1341,7 @@ async function handleAnexos(req, res, url) {
     const setup = ["no_ai", "no_vision", "gone", "unavailable", "no_media"].includes(err.code);
     const st = { not_found: 404, too_big: 413, invalid_format: 400, limit: 400, bad_kind: 400 }[err.code] || (setup ? 409 : 502);
     if (st >= 500) log.warn(`Anexos: ${err.message}`);
-    return sendJson(res, st, { error: err.message, code: err.code || "failed" });
+    return sendJson(res, st, { error: dizer(err), code: err.code || "failed" });
   }
 }
 
@@ -1336,7 +1357,7 @@ async function handleVoice(req, res) {
     sendJson(res, 200, out);
   } catch (err) {
     log.warn(`Falar: ${err.message}`);
-    sendJson(res, err.code === "too_big" ? 413 : err.code === "no_stt" ? 409 : err.code === "invalid_format" || err.code === "not_understood" ? 422 : 502, { error: err.message, code: err.code || "failed" });
+    sendJson(res, err.code === "too_big" ? 413 : err.code === "no_stt" ? 409 : err.code === "invalid_format" || err.code === "not_understood" ? 422 : 502, { error: dizer(err), code: err.code || "failed" });
   }
 }
 
@@ -1569,12 +1590,12 @@ async function handleTools(req, res) {
   } catch (err) {
     if (err.status === 400 || err.status === 404) return sendJson(res, err.status, { erro: err.message });
     log.warn(`CorrerIA: ${nome} falhou: ${err.message}`);
-    return sendJson(res, 500, { erro: `Não deu certo: ${err.message}` });
+    return sendJson(res, 500, { erro: `Não deu certo: ${dizer(err)}` });
   }
 }
 
 const server = http.createServer((req, res) => {
-  const safeAsync = (fn) => pedidoDaTela(fn).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { erro: "Erro interno." }); });
+  const safeAsync = (fn) => pedido(fn).catch((err) => { log.warn(`HTTP: ${err.message}`); if (!res.headersSent) sendJson(res, 500, { erro: "Erro interno." }); });
   // the CorrerIA reaches this app through the network of the apps, with its key (not through ingress)
   if (req.url && req.url.split("?")[0] === FERRAMENTAS_ROTA) return safeAsync(() => handleTools(req, res));
   if (!allowed(req)) {

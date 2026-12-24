@@ -42,6 +42,7 @@ function setup({ mirror = { list: LIST, maint: true, routine: true }, features =
   const home = {
     index: { maint },
     occurrences: () => occurrences,
+    leu: () => true,
     calls: [],
     maintResult: { moved: true },
     check(...a) {
@@ -250,6 +251,16 @@ describe("Mirror: sync", () => {
     await s.m.sync();
     assert.deepEqual(services(s.ha), [["remove_item", { item: ["t1"] }]]);
     assert.deepEqual(s.store.data.mirror, {});
+  });
+  it("1.221.0: the app has just opened and the calendar has not arrived: its task stays in the list", async () => {
+    const s = setup({ maint: [], items: [marked()] });
+    s.store.data.mirror[src] = { list: LIST, uid: "t1", tag, type: "manutencao", cal: "calendar.casa", evUid: "filtro" };
+    s.home.leu = (cal) => cal !== "calendar.casa";
+    await s.m.sync();
+    assert.deepEqual([services(s.ha), Object.keys(s.store.data.mirror)], [[], [src]]);
+    s.home.leu = () => true;
+    await s.m.sync();
+    assert.deepEqual(services(s.ha), [["remove_item", { item: ["t1"] }]], "read, and it is not there: it left");
   });
   it("integration off: every task leaves", async () => {
     const s = setup({ maint: [maintItem()], items: [marked()], enabled: false });

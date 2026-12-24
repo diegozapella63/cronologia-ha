@@ -630,6 +630,7 @@ describe("Store: reading a saved file (normalize)", () => {
       calendars: { "calendar.casa": { color: "whatever-was-saved" } },
       app: { anything: 1 },
       kind_cals: ["calendar.casa", "todo.x", 5],
+      longe: { "calendar.casa": { dias: ["2029-12-24", "24/12/2029", 5], varrido: "ontem", outro: 1 }, "todo.x": { dias: [] }, "calendar.ruim": "x" },
       checks: [],
       score: {
         entries: [{ key: "a", at: new Date(NOW).toISOString(), who: "Davi", points: 5 }, { key: "", at: "x", who: "D" }, { key: "c", at: new Date(NOW).toISOString(), who: 5 }],
@@ -644,6 +645,7 @@ describe("Store: reading a saved file (normalize)", () => {
     assert.deepEqual(s.data.calendars, { "calendar.casa": { color: "whatever-was-saved" } });
     assert.deepEqual(s.data.app, { anything: 1 });
     assert.deepEqual(s.data.kind_cals, ["calendar.casa"]);
+    assert.deepEqual(s.data.longe, { "calendar.casa": { dias: ["2029-12-24"], varrido: "" } }, "1.221.0: the days of the maintenance far ahead");
     assert.deepEqual(s.data.checks, {});
     assert.deepEqual(
       s.data.score.entries.map((e) => e.key),
@@ -812,6 +814,7 @@ describe("Store: versions and replaceAll (import, restore)", () => {
     s.setApp({ accent: "azul" });
     s.markSent("dose", "on", ["mobile_app_a"]);
     s.data.mirror = { "maint|calendar.casa|u1": { list: "todo.casa", uid: "t1" } };
+    s.data.longe = { "calendar.casa": { dias: ["2029-12-24"], varrido: "2026-12-24" } };
     s.flush();
     const out = s.replaceAll(
       {
@@ -829,6 +832,7 @@ describe("Store: versions and replaceAll (import, restore)", () => {
     assert.deepEqual(s.data.app, { accent: "rosa", people: { Ana: { notify: "mobile_app_x" } } });
     assert.deepEqual(Object.keys(s.data.sent), ["dose"], "alerts already sent stay sent");
     assert.deepEqual(Object.keys(s.data.mirror), ["maint|calendar.casa|u1"]);
+    assert.deepEqual(s.data.longe, { "calendar.casa": { dias: ["2029-12-24"], varrido: "2026-12-24" } }, "1.221.0: they are of the calendars here, not of the file");
     assert.equal(s.data.score.entries.length, 1);
     assert.equal(onDisk().app.accent, "rosa", "written right away");
     const v = versions();

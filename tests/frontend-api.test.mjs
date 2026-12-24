@@ -95,7 +95,7 @@ describe("api: connection", () => {
     await subP;
     const waiting = api.call("lento");
     ws.drop();
-    await assert.rejects(waiting, (e) => e.code === "disconnected" && e.message === "Sem conexão com o CronologIA");
+    await assert.rejects(waiting, (e) => e.code === "disconnected" && e.message === "Sem conexão com o Home Assistant. Tente de novo.");
     assert.deepEqual(status, [true, false]);
     mock.timers.tick(1000);
     const ws2 = FakeWS.all.at(-1);

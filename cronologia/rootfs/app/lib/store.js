@@ -258,7 +258,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], away_cal: { splits: [], moved: [] }, med_info: {}, score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], longe: {}, away_cal: { splits: [], moved: [] }, med_info: {}, score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -298,6 +298,10 @@ function normalize(raw, strict = false) {
   out.away_cal = { splits: Array.isArray(ac.splits) ? ac.splits.filter((x) => x && CAL_RE.test(x.cal || "") && Array.isArray(x.starts)) : [], moved: Array.isArray(ac.moved) ? ac.moved.filter((x) => x && CAL_RE.test(x.cal || "") && x.from && x.to) : [] };
   for (const [k, v] of Object.entries(out.checks)) if (!v || typeof v !== "object" || !Number.isFinite(Date.parse(v.at))) delete out.checks[k];
   out.kind_cals = Array.isArray(raw.kind_cals) ? raw.kind_cals.filter((id) => CAL_RE.test(id)) : [];
+  // 1.221.0: os dias das manutenções e das rotinas que voltam depois de feitas (lib/longe.js); sem ele, o app procura de novo
+  for (const [id, v] of Object.entries(obj(raw.longe))) {
+    if (CAL_RE.test(id) && v && Array.isArray(v.dias)) out.longe[id] = { dias: v.dias.filter((d) => YMD_RE.test(d)), varrido: YMD_RE.test(v.varrido || "") ? v.varrido : "" };
+  }
   // 1.204.0: Informações médicas dos remédios, por "nome|quem" (até MAX_MED_INFO entradas)
   for (const [k, v] of Object.entries(obj(raw.med_info)).slice(0, MAX_MED_INFO)) {
     const s = KEY_RE.test(k) ? cleanSaved(v) : null;
@@ -399,6 +403,7 @@ export class Store {
     if (!this.arquivo.naoAbriu) {
       next.sent = this.data.sent; // alerts already sent today stay sent
       next.mirror = this.data.mirror; // the tasks already in the ResolvIA list stay linked
+      next.longe = this.data.longe; // são dos calendários daqui, não do arquivo
     }
     if (this.timer) this.flush({ version: false });
     // 1.221.0: os eventos que vão sair dos calendários só saem com a cópia deles guardada

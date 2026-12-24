@@ -54,6 +54,20 @@ describe("Trazer eventos", () => {
     assert.deepEqual(app._form.items.map((i) => [i.title, i.on]), [["Festa da Lia", true]]);
   });
 
+  it("1.221.0: a repetição do arquivo vai como está nele; mudando a data na revisão, ela é do dia novo", async () => {
+    const app = await abrir();
+    const fim = ";BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
+    const evento = (uid, nome, dia, regra) => `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${nome}\r\nDTSTART;VALUE=DATE:${dia}\r\nRRULE:${regra}\r\nEND:VEVENT\r\n`;
+    await app._onIcsFile(arquivo(`BEGIN:VCALENDAR\r\n${evento("1", "Aluguel", "20301231", `FREQ=MONTHLY${fim}`)}${evento("2", "Fechamento", "20301231", "FREQ=MONTHLY")}END:VCALENDAR\r\n`));
+    const regras = () => app._form.items.map((it) => app._itemEvent(it).rrule);
+    assert.deepEqual(regras(), [`FREQ=MONTHLY${fim}`, "FREQ=MONTHLY"], "o de outro app pode pular os meses curtos de propósito");
+    app._setItem(0, { date: "2030-12-10" });
+    app._setItem(1, { date: "2030-12-30" });
+    assert.deepEqual(regras(), ["FREQ=MONTHLY", "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1"]);
+    // o que a IA leu («todo mês»), no dia 31
+    assert.equal(app._itemEvent({ title: "Aluguel", date: "2030-12-31", repeat: "monthly" }).rrule, `FREQ=MONTHLY${fim}`);
+  });
+
   it("the waiting text of the reading: the PDF, several photos, one photo; more photos on the review keep the others", async () => {
     const app = await abrir();
     const lidas = [];

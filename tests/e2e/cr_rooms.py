@@ -101,6 +101,7 @@ async def main():
         row = sheet.locator(".maint", has_text="Limpar o filtro do exaustor")
         tags = [" ".join(t.split()) for t in await row.locator(".place-tags .tag").all_inner_texts()]
         check(tags == ["Vários equipamentos"] and "Fogão" not in await row.locator("small").inner_text(), f"Manutenção da casa: several equipments, one tag, Vários equipamentos (1.60.4), no rooms ({tags})")
+        vence = m["due"]
         await row.locator(".maint-main").click(); await pg.wait_for_timeout(500)
         facts = [t.strip() for t in await sheet.locator(".fact").all_inner_texts()]
         check("Todos os cômodos" in facts and "Fogão" in facts and "Carro" in facts, f"its sheet: the rooms (both: the whole house of the test), then one line per equipment ({facts})")
@@ -116,6 +117,8 @@ async def main():
             await sheet.locator(".btn.primary").last.click(); await pg.wait_for_timeout(1500)
             m = await a.evaluate("(el) => (el._ix().maint || []).find((x) => x.summary === 'Limpar o filtro do exaustor')")
             check(m and m.get("equips") == ["Fogão"] and m.get("rooms") == ["Cozinha"], f"one equipment out: saved with the other ({m and (m.get('rooms'), m.get('equips'))})")
+            # 1.221.0: opened from the list, the date is the one it is due, not the day of the last time
+            check(m and m.get("due") == vence and vence > datetime.date.today().isoformat(), f"and still due on the same day ({m and m.get('due')}, {vence})")
         else:
             check(False, "an Editar button on the maintenance sheet")
         if await sheet.locator(".icon-btn[aria-label='Fechar']").count():

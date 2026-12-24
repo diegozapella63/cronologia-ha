@@ -171,6 +171,35 @@ describe("a agenda (.ics): o que se repete vai uma vez, e volta sem dobrar", () 
   });
 });
 
+describe("1.221.0: salvar com o Home Assistant fora", () => {
+  let stack;
+  let c;
+  before(async () => {
+    stack = await startStack();
+    c = await stack.client();
+  });
+  after(async () => {
+    if (stack) await stack.stop();
+  });
+  it("falha na hora, com a frase da família, e nada é criado sozinho quando ele volta; a leitura espera por ele", async () => {
+    const novo = () => c.call("calendar/event/create", { entity_id: CASA, event: { summary: "Dentista na queda", start: isoAt(1, 10), end: isoAt(1, 11) } }).then(() => "criado", (e) => e.message);
+    const daQueda = async () => (await stack.events(CASA, 0, 3)).filter((e) => e.summary === "Dentista na queda").length;
+    await stack.derrubarHa();
+    // quem via «Salvando…» fechava a janela e tentava de novo: os dois esperavam, e os dois entravam
+    const tentativas = [novo(), novo()];
+    const aviso = c.call("cronologia/todo/add", { entity_id: "todo.casa", task: { summary: "Comprar pilhas" } }).then(() => "criada", (e) => e.message);
+    const lista = c.call("cronologia/registry");
+    const primeira = await Promise.race([...tentativas, lista.then(() => "leu"), new Promise((r) => setTimeout(() => r("esperando"), 2500))]);
+    assert.equal(primeira, "Sem conexão com o Home Assistant. Tente de novo.");
+    await stack.levantarHa();
+    assert.deepEqual([...(await Promise.all(tentativas)), await aviso], Array(3).fill("Sem conexão com o Home Assistant. Tente de novo."));
+    assert.equal(await daQueda(), 0);
+    assert.equal(await novo(), "criado");
+    assert.equal(await daQueda(), 1);
+    assert.ok(await lista);
+  });
+});
+
 describe("com o Home Assistant fora, nada é trocado nem apagado pela metade", () => {
   let stack;
   let c;
@@ -185,8 +214,7 @@ describe("com o Home Assistant fora, nada é trocado nem apagado pela metade", (
   it("Começar do zero, Restaurar, Importar, Criar backup e Exportar dizem que não há conexão, e os dados ficam como estavam", async () => {
     const feito = await c.call("cronologia/backups/create");
     const json = await exportar(stack, "json");
-    stack.fake.kill("SIGKILL");
-    await waitFor(() => stack.app.lines.some((l) => /Disconnected from Home Assistant/.test(l)), { what: "a queda" });
+    await stack.derrubarHa();
     const guardado = () => {
       const { calendars, checks, score, app } = JSON.parse(fs.readFileSync(path.join(stack.dirs.data, "cronologia.json"), "utf8"));
       return { calendars, checks, entries: (score || {}).entries || [], accent: app.accent };

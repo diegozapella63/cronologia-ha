@@ -857,7 +857,7 @@ describe("models: the form as events of the Home Assistant", () => {
     const semanas = (byday, over = {}) => next({ freq: "intervalo", interval: 2, intervalU: "semanas", byday, ...over });
     assert.deepEqual([semanas([3]), semanas([3, 5]), semanas([1, 3]), semanas([4], { times: ["20:00"] }), next({ freq: "intervalo", interval: 1, intervalU: "anos" })], ["2026-12-02", "2026-11-20", "2026-11-30", "2026-11-19", "2027-11-18"]);
     assert.equal(evs("remedio", { freq: "semana", byday: [5, 1], date: "2026-11-19", times: ["08:00"] })[0].start.slice(0, 10), "2026-11-20", "the first of the days of the week chosen");
-    assert.equal(evs("remedio", { freq: "mensal", date: "2026-10-31", times: ["08:00"] })[0].start.slice(0, 10), "2026-12-31", "revisão: the 31st skips November (not 01/12)");
+    assert.equal(evs("remedio", { freq: "mensal", date: "2026-10-31", times: ["08:00"] })[0].start.slice(0, 10), "2026-11-30", "1.221.0: the 31st in November is the 30th (not 01/12)");
     assert.equal(evs("remedio", { alert: false, notes: "em jejum" })[0].description, "#remédio\nAviso no celular: não\nem jejum");
     assert.equal(evs("remedio", {}, {}, { keepRrule: false })[0].rrule, undefined);
     const fails = (kind, over, o) => { try { evs(kind, over, o); } catch (err) { return err.message; } return ""; };
@@ -904,6 +904,44 @@ describe("models: the form as events of the Home Assistant", () => {
     assert.equal(edita(CONTA({ rrule: conta }), { value: "99,90" }), conta, "a conta com fim continua com o fim");
     assert.equal(edita(CONTA({ rrule: conta }), { repeat: "outro", cada: { n: 3, unit: "meses" } }), "FREQ=MONTHLY;INTERVAL=3");
     assert.equal(edita(CONTA({ rrule: conta }), { repeat: "nao" }), undefined);
+  });
+
+  // 1.221.0: a conta do dia 31 não aparecia em fevereiro, abril, junho, setembro e novembro
+  it("the 29th, the 30th and the 31st: the last day in the shorter months, and the window says it", () => {
+    const FIM = { 29: ";BYMONTHDAY=28,29;BYSETPOS=-1", 30: ";BYMONTHDAY=28,29,30;BYSETPOS=-1", 31: ";BYMONTHDAY=28,29,30,31;BYSETPOS=-1" };
+    const CURTOS = /Nos meses curtos, no último dia\./;
+    const regra = (kind, over) => evs(kind, { value: "10", ...over })[0].rrule;
+    assert.deepEqual([28, 29, 30, 31].map((d) => regra("conta", { date: `2026-12-${d}` })), ["FREQ=MONTHLY", ...[29, 30, 31].map((d) => `FREQ=MONTHLY${FIM[d]}`)]);
+    assert.equal(regra("conta", { date: "2026-12-31", repeat: "outro", cada: { n: 6, unit: "meses" } }), `FREQ=MONTHLY;INTERVAL=6${FIM[31]}`);
+    assert.equal(regra("rotina", { date: "2026-12-31", freq: "mensal", dur: "ate", until: "2027-12-31" }), `FREQ=MONTHLY;UNTIL=20271231${FIM[31]}`);
+    assert.deepEqual([regra("conta", { date: "2028-02-29", repeat: "anual" }), regra("conta", { date: "2026-12-31", repeat: "anual" })], ["FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1", "FREQ=YEARLY"]);
+    // a dose do dia 31 com a hora de hoje já passada começa no último dia do mês seguinte, e a regra é a do dia 31
+    mock.timers.setTime(at(2027, 1, 31, 10).getTime());
+    const [dose] = evs("remedio", { freq: "intervalo", interval: 1, intervalU: "meses", date: "2027-01-31", times: ["08:00"] });
+    assert.deepEqual([dose.start.slice(0, 10), dose.rrule], ["2027-02-28", `FREQ=MONTHLY${FIM[31]}`]);
+    mock.timers.setTime(NOW.getTime());
+
+    // a que já existe, aberta na vez de 28 de fevereiro: é de todo mês, do dia 31, e continua dele; noutra data, é do dia novo
+    const abre = (over) => { const a = new App(); a._openKindForm({ ev: CONTA({ start: "2027-02-28", end: "2027-03-01", rrule: `FREQ=MONTHLY${FIM[31]}`, recurrence_id: "20270228", ...over }) }); return a; };
+    const salva = (a, muda = {}) => (Object.assign(a._form, muda), a._kindEvents(a._form)[0].rrule);
+    assert.deepEqual([abre()._form.repeat, abre()._form.date], ["mensal", "2027-02-28"]);
+    assert.equal(salva(abre(), { value: "99,90" }), `FREQ=MONTHLY${FIM[31]}`);
+    assert.equal(salva(abre(), { repeat: "outro", cada: { n: 2, unit: "meses" } }), `FREQ=MONTHLY;INTERVAL=2${FIM[31]}`);
+    assert.equal(salva(abre(), { date: "2027-02-10" }), "FREQ=MONTHLY");
+    assert.equal(salva(abre({ start: "2027-03-31", end: "2027-04-01", rrule: "FREQ=MONTHLY;UNTIL=20281231" }), { value: "99,90" }), `FREQ=MONTHLY;UNTIL=20281231${FIM[31]}`, "a de antes da 1.221.0, ao salvar");
+    const dias5e20 = "FREQ=MONTHLY;BYMONTHDAY=5,20";
+    assert.equal(salva(abre({ start: "2027-03-20", end: "2027-03-21", rrule: dias5e20 }), { value: "99,90" }), dias5e20, "feita em outro app: fica");
+
+    // a frase embaixo do Repete: só quando muda algo
+    const frase = (a, muda = {}) => (Object.assign(a._form, muda), text(a._renderKindForm()));
+    const nova = (kind, over) => form(kind, { value: "10", ...over });
+    assert.match(frase(nova("conta", { date: "2026-12-31" })), /Outro Nos meses curtos, no último dia\./);
+    assert.match(frase(abre()), CURTOS, "na vez de 28 de fevereiro, também");
+    for (const a of [nova("conta", { date: "2026-12-28" }), nova("conta", { date: "2026-12-31", repeat: "nao" }), nova("conta", { date: "2026-12-31", repeat: "anual" }), nova("rotina", { date: "2026-12-31", freq: "diario" }), nova("conta", { date: "2026-12-31", repeat: "outro", cada: { n: 2, unit: "semanas" } })]) assert.doesNotMatch(frase(a), CURTOS);
+    assert.match(frase(nova("rotina", { date: "2026-12-31", freq: "mensal" })), CURTOS);
+    assert.match(frase(nova("remedio", { date: "2026-12-30", freq: "intervalo", interval: 3, intervalU: "meses" })), CURTOS);
+    assert.match(frase(nova("conta", { date: "2028-02-29", repeat: "anual" })), /Nos anos sem 29 de fevereiro, no dia 28\./);
+    assert.doesNotMatch(frase(nova("conta", { date: "" })), CURTOS, "sem a data");
   });
 
   it("a routine: all day (with its part of the day) or at a time, its points and rooms; one that comes back after done", () => {
@@ -971,6 +1009,12 @@ describe("models: saving the form", () => {
     await meio._saveKindForm();
     assert.deepEqual(meio.api.calls.map((c) => c[2].start.slice(11, 16)), ["08:00", "12:00", "12:00", "20:00"], "the second try creates only the rest");
     assert.equal(meio.dones[0][0], "Remédio criado: 3 horários em Saúde");
+    // 1.221.0: sem a conexão, a frase da família depois dos criados
+    const queda = ready("remedio", { times: ["08:00", "12:00", "20:00"] });
+    let q = 0;
+    queda.api = fakeApi({ createEvent: () => { if (++q === 2) throw Object.assign(new Error("caiu"), { code: "disconnected" }); } });
+    await queda._saveKindForm();
+    assert.equal(queda.toasts.at(-1), "Criei 1 de 3 horários. Sem conexão com o Home Assistant. Tente de novo.");
     const nada = ready("rotina");
     nada.api = fakeApi({ createEvent: new Error("sem conexão") });
     nada._sheet = "form";

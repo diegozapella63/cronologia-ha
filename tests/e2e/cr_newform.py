@@ -90,7 +90,8 @@ async def main():
         await sheet.locator(".ev-title-input").fill("Fechamento do mês")
         await sheet.locator(".seg.rep-seg button", has_text="Mensal").click(); await A.wait_for_timeout(200)
         await sheet.locator(".ev-title-input").press("Enter")
-        await wait_for(lambda: evs("Fechamento do mês") and evs("Fechamento do mês")[0].get("rrule") == "FREQ=MONTHLY", "Mensal, saved with Enter")
+        # (1.221.0: in the last days of the month the rule also says the day: the short months use their last one)
+        await wait_for(lambda: evs("Fechamento do mês") and (evs("Fechamento do mês")[0].get("rrule") or "").startswith("FREQ=MONTHLY"), "Mensal, saved with Enter")
         # 1.103.0: Semanal with the days of the week (every Tuesday and Thursday): starts with the day of the date, and the
         # event starts on the first chosen day from the date
         await A.wait_for_timeout(600)

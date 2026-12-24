@@ -187,21 +187,21 @@ describe("1.219.0: o «a cada N» de uma repetição da agenda (o Outro)", () =>
     assert.deepEqual(cadaDaRegra("FREQ=DAILY;INTERVAL=x"), { n: 1, unit: "dias" });
     for (const r of ["", null, "FREQ=HOURLY", "BYDAY=MO"]) assert.equal(cadaDaRegra(r), null, String(r));
   });
-  it("a vez seguinte, na mesma hora; os meses pulam o que não tem o dia, como a agenda", () => {
+  it("a vez seguinte, na mesma hora; no mês sem o dia, o último, como a regra que o app grava", () => {
     assert.deepEqual(vezSeguinte(at(2026, 11, 2, 8, 30), { n: 10, unit: "dias" }), at(2026, 11, 12, 8, 30));
     assert.deepEqual(vezSeguinte(at(2026, 11, 2, 8, 30), { n: 2, unit: "semanas" }), at(2026, 11, 16, 8, 30));
     assert.deepEqual(vezSeguinte(at(2026, 11, 2, 8, 30), { n: 3, unit: "meses" }), at(2027, 2, 2, 8, 30));
     assert.deepEqual(vezSeguinte(at(2026, 11, 2, 8, 30), { n: 2, unit: "anos" }), at(2028, 11, 2, 8, 30));
-    assert.deepEqual(vezSeguinte(at(2026, 12, 31, 8, 0), { n: 2, unit: "meses" }), at(2027, 8, 31, 8, 0), "fevereiro, abril e junho não têm 31");
+    assert.deepEqual(vezSeguinte(at(2026, 12, 31, 8, 0), { n: 2, unit: "meses" }), at(2027, 2, 28, 8, 0), "1.221.0: fevereiro não tem 31");
   });
 });
 
 describe("mesmoDiaDepois (a revisão)", () => {
-  it("keeps the day and the time, skipping the months without that day", () => {
+  it("keeps the day and the time; 1.221.0: in a month without that day, the last one of it", () => {
     assert.deepEqual(mesmoDiaDepois(at(2026, 11, 2, 8, 0), 1), at(2026, 12, 2, 8, 0));
-    assert.deepEqual(mesmoDiaDepois(at(2027, 1, 31, 7, 30), 1), at(2027, 3, 31, 7, 30));
-    assert.deepEqual(mesmoDiaDepois(at(2026, 8, 31), 1), at(2026, 10, 31));
-    assert.deepEqual(mesmoDiaDepois(at(2028, 2, 29, 9, 0), 12), at(2032, 2, 29, 9, 0));
+    assert.deepEqual(mesmoDiaDepois(at(2027, 1, 31, 7, 30), 1), at(2027, 2, 28, 7, 30));
+    assert.deepEqual(mesmoDiaDepois(at(2026, 8, 31), 1), at(2026, 9, 30));
+    assert.deepEqual(mesmoDiaDepois(at(2028, 2, 29, 9, 0), 12), at(2029, 2, 28, 9, 0));
     assert.deepEqual(mesmoDiaDepois(at(2026, 12, 15), 12), at(2027, 12, 15));
   });
 });

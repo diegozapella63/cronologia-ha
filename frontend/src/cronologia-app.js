@@ -30,6 +30,7 @@ import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText, CADA_MAX, cadaVale, cadaDaRegra, rruleDe } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { plataforma, ordemCalendarios } from "../../cronologia/rootfs/app/lib/cores.js";
 import { seriesDe, comparar } from "../../cronologia/rootfs/app/lib/series.js"; // 1.221.0: o que do .ics já está no calendário
+import { noDiaCerto } from "../../cronologia/rootfs/app/lib/repeticao.js"; // 1.221.0: do dia 29 em diante, o último dos meses curtos
 import { RewardsMixin } from "./rewards.js";
 import { definir as definirFeriados, feriado as feriadoNacional } from "../../cronologia/rootfs/app/lib/feriados.js"; // 1.190.0
 // 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): Opções › Feriados desligado, nenhum feriado na tela nem
@@ -41,6 +42,7 @@ import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
 import { AgoraResumoMixin, agoraResumoStyles } from "./agora-resumo.js"; // 1.182.0: o caderno e o Resumo do Agora
 import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
 import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Informações médicas nos remédios
+import { MudouMixin } from "./mudou.js"; // 1.221.0: outra pessoa mudou o compromisso com a janela aberta
 import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles, TEMPO_IC } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
 import { aboutPage, aboutStyles } from "./about.js";
@@ -93,6 +95,9 @@ import {
   REPEATS,
   rruleLabel,
   freqOf,
+  abriuNaVez,
+  diaDaSerie,
+  naoDeu,
   prepareImage,
 } from "./util.js";
 
@@ -227,7 +232,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))) {
+class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))) {
   static properties = {
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
     _sair: { state: true }, // 1.131.0: «Salvar as mudanças?»
@@ -1328,7 +1333,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     try {
       this._setPrefs(await this.api.setCalendarPrefs(id, changes));
     } catch (err) {
-      this._showToast(`Não consegui salvar: ${err.message}`);
+      this._showToast(naoDeu("Não consegui salvar", err));
     }
   }
 
@@ -1338,7 +1343,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       // 1.196.0: the Claude and the Gemini of the CorrerIA come and go in the AI selects with the CorrerIA option
       if ("correria_on" in changes && this._aiOn()) this._refreshAi();
     } catch (err) {
-      this._showToast(`Não consegui salvar: ${err.message}`);
+      this._showToast(naoDeu("Não consegui salvar", err));
     }
   }
 
@@ -1845,6 +1850,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
         origCal: ev.cal,
         uid: ev.uid,
         rid: copy ? null : ev.rid,
+        raw: ev.raw, // 1.221.0: como estava ao abrir, para o Salvar saber se outra pessoa mudou (mudou.js)
         title: ev.summary,
         allDay: ev.allDay,
         date: ymd(ev.start),
@@ -1856,6 +1862,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
         cada: ((c) => (c && c.n > 1 ? c : null))(cadaDaRegra(ev.rrule)), // 1.219.0: de N em N, o Outro do Repetir
         location: ev.location,
         notes: ev.description,
+        ...abriuNaVez(ev.rrule, ymd(ev.start)),
       };
     } else {
       const d = date ? startOfDay(date) : startOfDay(new Date());
@@ -1963,7 +1970,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     if ((f.notes || "").trim()) ev.description = f.notes.trim();
     if (keepRrule) {
       const keep = f.rrule && freqOf(f.rrule) === f.repeat ? f.rrule : f.repeat ? `FREQ=${f.repeat}` : "";
-      if (keep) ev.rrule = keep;
+      if (keep) ev.rrule = noDiaCerto(keep, f.date, diaDaSerie(f));
     }
     return ev;
   }
@@ -1984,6 +1991,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     }
     const cal = this._cal(f.cal);
     if (!cal) return this._showToast("Escolha o calendário");
+    if (await this._outroMudou(f)) return;
     if (f.mode === "edit" && f.rid && cal.canUpdate) {
       // A repeating event: ask what to change.
       this._openSheet("scope", { action: "edit", ...f, event: ev });
@@ -2008,7 +2016,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       }
     } catch (err) {
       if (this._sheet === "form") this._setForm({ saving: false });
-      this._showToast(`Não consegui salvar: ${err.message}`);
+      this._showToast(naoDeu("Não consegui salvar", err));
     }
   }
 
@@ -2022,11 +2030,13 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     const cal = this._cal(f.cal);
     if (!cal || cal.canUpdate) return this.api.updateEvent(f.cal, f.uid, ev);
     if (!(cal.canCreate && cal.canDelete)) throw new Error("Esse calendário não deixa mudar eventos");
-    await this.api.deleteEvent(f.cal, f.uid);
+    if (!f.saiu) await this.api.deleteEvent(f.cal, f.uid);
     try {
       await this.api.createEvent(f.cal, ev);
     } catch (err) {
-      if (f.before) await this.api.createEvent(f.cal, f.before).catch(() => {});
+      const voltou = !!f.before && (await this.api.createEvent(f.cal, f.before).then(() => true, () => false));
+      // 1.221.0: nem o de antes voltou (a conexão caiu no meio): ele está só nesta janela, e o Salvar de novo só cria
+      if (!voltou && this._sheet === "form") this._setForm({ saiu: true });
       throw err;
     }
   }
@@ -2068,7 +2078,9 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
 
   async _applyScope(choice) {
     const f = this._form;
+    if (f.saving) return; // 1.221.0: o segundo toque, enquanto grava, não muda de novo
     const opts = { recurrenceId: f.rid, range: choice === "future" ? "THISANDFUTURE" : undefined };
+    this._setForm({ saving: true });
     try {
       if (f.action === "edit") {
         let ev = f.event;
@@ -2080,7 +2092,8 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
         this._done(choice === "all" ? "A série toda foi apagada" : choice === "one" ? "Evento apagado" : "Este e os próximos foram apagados", f.cal);
       }
     } catch (err) {
-      this._showToast(`Não consegui: ${err.message}`);
+      if (this._sheet === "scope") this._setForm({ saving: false });
+      this._showToast(naoDeu("Não consegui", err));
     }
   }
 
@@ -2108,7 +2121,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
             run: () => this.api.createEvent(e.cal, back).then(() => this._store.refresh(e.cal)).catch((err) => this._showToast(err.message)),
           });
         } catch (err) {
-          this._showToast(`Não consegui apagar: ${err.message}`);
+          this._showToast(naoDeu("Não consegui apagar", err));
         }
       },
     });
@@ -2474,7 +2487,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
   _setItem(i, changes) {
     const items = this._form.items.slice();
     // 1.221.0: mudar um que já estava no calendário faz dele outro evento, para adicionar
-    items[i] = { ...items[i], ...(items[i].la && !("on" in changes) ? { la: false, on: true, mexido: true } : {}), ...changes };
+    items[i] = { ...items[i], ...(items[i].la && !("on" in changes) ? { la: false, on: true, mexido: true } : {}), ...changes, ...(changes.date && items[i].rrule ? { rrule: noDiaCerto(items[i].rrule, changes.date) } : {}) };
     this._setForm({ items });
   }
 
@@ -2499,7 +2512,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       location: it.location,
       notes: it.notes,
     });
-    return { ...ev, ...excecoes };
+    return { ...ev, ...(it.rrule ? { rrule: it.rrule } : {}), ...excecoes }; // a regra do arquivo, como está nele
   }
 
   async _importAdd(outro = false) {
@@ -4628,7 +4641,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       if (r.cota && this._voos) this._voos = { ...this._voos, cota: r.cota };
       this._showToast(r.ok ? "Chave da AirLabs salva e testada." : r.msg || "Chave salva, mas o teste falhou.");
     } catch (e) {
-      this._showToast(`Não consegui salvar: ${e.message}`);
+      this._showToast(naoDeu("Não consegui salvar", e));
     } finally {
       this._airlabsBusy = false;
       this.requestUpdate();
@@ -4661,7 +4674,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
       this._airlabsMsg = "";
       this._showToast("Chave da AirLabs apagada.");
     } catch (e) {
-      this._showToast(`Não consegui apagar: ${e.message}`);
+      this._showToast(naoDeu("Não consegui apagar", e));
     } finally {
       this._airlabsBusy = false;
       this.requestUpdate();
@@ -5033,6 +5046,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
     if (this._sheet === "event") body = this._renderEventSheet();
     else if (this._sheet === "form") body = this._renderFormSheet();
     else if (this._sheet === "scope") body = this._renderScope();
+    else if (this._sheet === "mudou") body = this._renderMudou();
     else if (this._sheet === "confirm") body = this._renderConfirm();
     else if (this._sheet === "comprovante") body = this._renderComprovanteSheet();
     else if (this._sheet === "catbulk") body = this._renderCatBulkSheet();
@@ -5265,6 +5279,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
         ${f.cada ? outroLinha({ e: f.cada, max: CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo se repete", muda: (e) => this._setForm(this._repeteCada(f, e)) }) : nothing}
         ${f.repeat === "WEEKLY" ? this._renderWeekDays(f) : nothing}
         ${f.rrule && freqOf(f.rrule) === f.repeat && f.repeat !== "WEEKLY" && (!f.cada || cadaVale(f.cada)) && rruleLabel(f.rrule) !== (f.cada ? `A cada ${quanto(f.cada)}` : (REPEATS.find((r) => r.id === f.repeat) || {}).label) ? html`<div class="field-hint">${icon("repeat")}<span>${rruleLabel(f.rrule)}</span></div>` : nothing}
+        ${this._curtos(f.repeat)}
       </div>
       ${this._app("event_details", false) === true || f.details
         ? html`<div class="field fold-txt">
@@ -5286,7 +5301,7 @@ class CronologiaApp extends MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAviso
   _renderScope() {
     const f = this._form;
     const edit = f.action === "edit";
-    const opt = (k, title, sub, danger = false) => html`<button class="imp-opt ${danger ? "danger" : ""}" @click=${() => this._applyScope(k)}>
+    const opt = (k, title, sub, danger = false) => html`<button class="imp-opt ${danger ? "danger" : ""}" ?disabled=${!!f.saving} @click=${() => this._applyScope(k)}>
       <span class="imp-ic">${icon(k === "one" ? "calendar-check" : k === "future" ? "calendar-range" : "calendar-x")}</span>
       <span class="imp-tx"><b>${title}</b><small>${sub}</small></span>${icon("chevron-right")}
     </button>`;

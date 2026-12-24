@@ -3,7 +3,7 @@
 // the settings in Mais. Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, repeat, live } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { colorById, colorVars, nearestColor, plural, clip, cap, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, dayLabel, dateShort, splitLinks, shortNames, alturaDentro } from "./util.js";
+import { colorById, colorVars, nearestColor, plural, clip, cap, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, dayLabel, dateShort, splitLinks, shortNames, alturaDentro, naoDeu } from "./util.js";
 import { foldText, mirrorLists } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { renderEquipPicker } from "./equip-picker.js";
 import { placeTags, roomsShown } from "./place-tags.js";
@@ -201,7 +201,7 @@ export const TasksMixin = (Base) =>
           if (done && r && r.points) this._doneToast(t, r.who, r.points, { reassignKey: r.key });
           else this._showToast(`${clip(t.summary, 28)}: ${done ? "concluída" : "reaberta"}`, { label: "Desfazer", run: () => this.api.setTodo(t.list, t.uid, !done).catch((err) => this._showToast(err.message)) });
         } catch (err) {
-          this._showToast(`Não consegui: ${err.message}`);
+          this._showToast(naoDeu("Não consegui", err));
         }
       };
       if (done && t.points > 0) return by ? run(by) : this._withWho(t.points, t.summary, run);
@@ -540,7 +540,7 @@ export const TasksMixin = (Base) =>
         this._showToast(`Tarefa criada em ${clip(l.name, 24)}${other ? ` (lista de ${other})` : l.hidden ? " (lista oculta aqui)" : ""}`);
       } catch (err) {
         if (this._sheet === "form") this._setForm({ saving: false });
-        this._showToast(`Não consegui criar: ${err.message}`);
+        this._showToast(naoDeu("Não consegui criar", err));
       }
     }
 

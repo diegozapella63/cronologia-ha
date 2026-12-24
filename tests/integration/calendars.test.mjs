@@ -12,6 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { tmpDir } from "../helpers.mjs";
+import { noDiaCerto } from "../../cronologia/rootfs/app/lib/repeticao.js";
 
 const P = "calendar.pessoal";
 
@@ -62,6 +63,13 @@ describe("a repeating event: Editar and Apagar with each scope", () => {
     );
     assert.notEqual(now[2].uid, third.uid, "a new series");
     assert.match(now[0].rrule, /UNTIL=/, "the old one ends the day before");
+  });
+  it("1.221.0: todo mês no dia 31: a agenda também mostra os meses curtos, no último dia", async () => {
+    const ano = new Date().getFullYear() + 1;
+    await c.call("calendar/event/create", { entity_id: P, event: { summary: "Aluguel", start: `${ano}-01-31`, end: `${ano}-02-01`, description: "#conta\nValor: R$ 900,00", rrule: noDiaCerto("FREQ=MONTHLY", `${ano}-01-31`) } });
+    const { events } = await c.call("cronologia/events/list", { entity_id: P, start: new Date(ano, 0, 1).toISOString(), end: new Date(ano, 6, 1).toISOString() });
+    const ultimo = (m) => `${ano}-${String(m).padStart(2, "0")}-${new Date(ano, m, 0).getDate()}`;
+    assert.deepEqual(events.filter((e) => e.summary === "Aluguel").map((e) => e.start), [1, 2, 3, 4, 5, 6].map(ultimo));
   });
   it("Apagar › Só este evento: only that day leaves", async () => {
     await c.call("calendar/event/create", { entity_id: P, event: { summary: "Violão", start: isoAt(1, 7), end: isoAt(1, 8), rrule: "FREQ=DAILY;COUNT=6" } });

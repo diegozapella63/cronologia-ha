@@ -92,7 +92,7 @@ export function cadaDaRegra(rrule) {
   const unit = Object.keys(FREQ_DE).find((u) => FREQ_DE[u] === p.FREQ);
   return unit ? { n: Math.max(1, Math.floor(Number(p.INTERVAL)) || 1), unit } : null;
 }
-/** A vez seguinte de quem se repete a cada {n, unit}, na mesma hora (os meses, como a agenda faz: o mesmoDiaDepois). */
+/** A vez seguinte de quem se repete a cada {n, unit}, na mesma hora (os meses, como a regra da agenda: o mesmoDiaDepois). */
 export function vezSeguinte(d, e) {
   if (e.unit === "meses" || e.unit === "anos") return mesmoDiaDepois(d, e.unit === "anos" ? 12 * e.n : e.n);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (e.unit === "semanas" ? 7 : 1) * e.n, d.getHours(), d.getMinutes(), d.getSeconds());
@@ -154,13 +154,11 @@ export const periodPassed = (period, now = new Date()) => periodRank(period, now
 
 export const everyLabel = (e) => (e ? `${e.n} ${e.n === 1 ? UNITS[e.unit][1] : UNITS[e.unit][2]}` : "");
 
-/** A revisão: o mesmo dia e a mesma hora `meses` meses depois (12: um ano), pulando os meses sem esse dia, como a regra
- * de repetição do calendário faz (31/01 → 31/03; 29/02 → o próximo 29/02). Antes, o 31/01 mais um mês caía em 03/03. */
+/** O mesmo dia e a mesma hora `meses` meses depois (12: um ano); no mês sem esse dia, o último dele, como a regra que o app
+ * grava (1.221.0, a noDiaCerto do lib/repeticao.js): 31/01 → 28/02. */
 export function mesmoDiaDepois(d, meses) {
-  for (let k = meses; ; k += meses) {
-    const n = new Date(d.getFullYear(), d.getMonth() + k, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds());
-    if (n.getDate() === d.getDate()) return n;
-  }
+  const ultimo = new Date(d.getFullYear(), d.getMonth() + meses + 1, 0).getDate();
+  return new Date(d.getFullYear(), d.getMonth() + meses, Math.min(d.getDate(), ultimo), d.getHours(), d.getMinutes(), d.getSeconds());
 }
 
 /** Date (local midnight) plus an interval. Months keep the day, clamped to the month's end. */
@@ -648,7 +646,8 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       seenMaint.add(id);
       const st = maintStatus(k, allDay ? raw.start : ymdOf(new Date(start)), today);
       const f = features(cal);
-      out.maint.push({ ...base, kind: "manutencao", who: k.who, points: k.points || 0, every: k.every, warn: k.warn, history: k.history, room: k.room || "", equip: k.equip || "", rooms: k.rooms || [], equips: k.equips || [], ...st, repeating: !!raw.rrule, canMove: !!(f & 4) || (!!(f & 1) && !!(f & 2)) });
+      // 1.221.0: o start é o dia dela na agenda (o começo do ciclo só serve para o anel): quem abria a janela pela lista e salvava levava a data para o dia da última vez
+      out.maint.push({ ...base, kind: "manutencao", who: k.who, points: k.points || 0, every: k.every, warn: k.warn, history: k.history, room: k.room || "", equip: k.equip || "", rooms: k.rooms || [], equips: k.equips || [], ...st, start: raw.start, repeating: !!raw.rrule, canMove: !!(f & 4) || (!!(f & 1) && !!(f & 2)) });
     }
   }
   // Modo férias (1.59.0): a routine paused in a calendar that alerts on the phone is two series (until the day
