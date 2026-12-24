@@ -4484,6 +4484,16 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const nada = this.renderRoot && this.renderRoot.querySelector("#config-nada");
     // sem nada escrito não há a caixa dos resultados: a frase do que não achou sai junto
     const algum = !raiz || this._buscaCartoes(raiz, "config");
+    // 1.222.0 (CR-T40): o cartão que tem a palavra no nome vem primeiro (no celular, a caixa vira coluna para a ordem valer)
+    if (raiz && raiz.style) {
+      const coluna = this._buscando("config") && !this._desk;
+      raiz.style.display = coluna ? "flex" : "";
+      raiz.style.flexDirection = coluna ? "column" : "";
+    }
+    for (const c of raiz ? raiz.querySelectorAll(".panel") : []) {
+      const nome = c.querySelector("h2");
+      c.style.order = this._buscando("config") && nome && temTudo(nome.textContent, this._busca.config) ? "-1" : "";
+    }
     if (nada) nada.hidden = algum || !this._buscando("config");
   }
 

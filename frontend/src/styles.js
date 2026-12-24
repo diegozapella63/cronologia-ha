@@ -5,6 +5,9 @@ export const styles = css`
   :host {
     --rv-body: ${unsafeCSS(FONT_BODY)};
     --rv-display: ${unsafeCSS(FONT_DISPLAY)};
+    /* 1.222.0: os mesmos cantos nos 8 apps: o cartão, e o botão, a escolha e o campo */
+    --rv-r-card: 20px;
+    --rv-r-ctl: 12px;
     /* the background and the cards are the ones of the Home Assistant theme (hatema.js, the same in all the apps); the
        grays come from them and the text, so every app of the family has the same background */
     --rv-bg: var(--ha-bg-light, #fafafa);
@@ -253,7 +256,7 @@ export const styles = css`
   .panel {
     background: var(--rv-surface);
     border: 1px solid var(--rv-line);
-    border-radius: 22px;
+    border-radius: var(--rv-r-card);
     padding: 6px 18px;
     margin-bottom: 18px;
   }
@@ -735,7 +738,7 @@ export const styles = css`
   .add-btn {
     width: 42px;
     height: 42px;
-    border-radius: 14px;
+    border-radius: var(--rv-r-ctl);
     background: var(--rv-accent);
     color: var(--rv-on-accent);
     display: grid;
@@ -1642,7 +1645,7 @@ export const styles = css`
     width: 100%;
     border: 1.5px solid var(--rv-line-strong);
     background: var(--rv-bg);
-    border-radius: 14px;
+    border-radius: var(--rv-r-ctl);
     padding: 12px 14px;
     font-size: 16px;
     outline: 0;
@@ -1778,7 +1781,7 @@ export const styles = css`
     justify-content: center;
     gap: 8px;
     min-height: 50px; /* o PADROES.md: uma altura só, 50 px */
-    border-radius: 15px;
+    border-radius: var(--rv-r-ctl);
     font-weight: 500;
     font-size: 15px;
     padding: 0 18px;
@@ -1910,7 +1913,7 @@ export const styles = css`
     margin-left: 26px;
     padding: 2px 12px;
     border: 1px solid var(--rv-line);
-    border-radius: 14px;
+    border-radius: var(--rv-r-ctl);
     background: var(--rv-surface-2);
   }
   .sheet .opt-rows > .row {
@@ -3000,7 +3003,7 @@ export const extraStyles = css`
     color: var(--rv-text);
     background-color: var(--rv-surface-2);
     border: 1.5px solid var(--rv-line-strong);
-    border-radius: 14px;
+    border-radius: var(--rv-r-ctl);
     padding: 12px 40px 12px 14px;
     appearance: none;
     -webkit-appearance: none;
@@ -3028,7 +3031,7 @@ export const extraStyles = css`
     min-height: 50px;
     padding: 0 12px 0 14px;
     border: 1.5px solid var(--rv-line-strong);
-    border-radius: 14px;
+    border-radius: var(--rv-r-ctl);
     background: var(--rv-bg);
     color: var(--rv-text);
     font-size: 16px;
@@ -3726,7 +3729,7 @@ export const extraStyles = css`
     }
     .top-acts .btn {
       min-height: 40px;
-      border-radius: 10px;
+      border-radius: var(--rv-r-ctl);
       padding: 0 16px;
     }
     .mic-top {

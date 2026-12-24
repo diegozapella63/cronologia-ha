@@ -427,7 +427,7 @@ export const calStyles = css`
     text-align: left;
     padding: 16px 18px 16px;
     margin-bottom: 14px;
-    border-radius: 22px;
+    border-radius: var(--rv-r-card);
     background: linear-gradient(135deg, var(--cs), transparent 140%), var(--rv-surface);
     border: 1px solid var(--rv-line);
     border-left: 6px solid var(--c);
@@ -832,7 +832,7 @@ export const calStyles = css`
   .month {
     background: var(--rv-surface);
     border: 1px solid var(--rv-line);
-    border-radius: 22px;
+    border-radius: var(--rv-r-card);
     padding: 10px 8px 8px;
     margin-bottom: 14px;
     touch-action: pan-y;
@@ -1678,7 +1678,7 @@ export const calStyles = css`
     min-width: 0;
     min-height: 42px;
     padding: 6px 6px;
-    border-radius: 13px;
+    border-radius: var(--rv-r-ctl);
     border: 1.5px solid var(--rv-line-strong);
     font-size: 13.5px;
     font-weight: 600;
@@ -2518,7 +2518,7 @@ export const calStyles = css`
     overflow: hidden;
     margin: -2px 0 16px;
     padding: 16px 16px 14px;
-    border-radius: 22px;
+    border-radius: var(--rv-r-card);
     border: 1px solid #bae6fd;
     background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 52%, #fef3c7 100%);
     color: var(--aw-ink);
@@ -3314,7 +3314,7 @@ export const calStyles = css`
     align-items: center;
     gap: 2px;
     padding: 2px 4px 2px 2px;
-    border-radius: 14px;
+    border-radius: var(--rv-r-ctl);
     border: 1.5px solid var(--rv-line-strong);
   }
   .time-pill .pickf {
@@ -3476,7 +3476,7 @@ export const calStyles = css`
     align-items: center;
     gap: 8px;
     border: 1.5px solid var(--rv-line-strong);
-    border-radius: 14px;
+    border-radius: var(--rv-r-ctl);
     padding: 0 14px;
     background: var(--rv-surface-2);
   }

@@ -498,6 +498,8 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   const novaPagina = () => {
     pdf.addPage();
     y = M;
+    pdf.text(M, y + 10, "Relatório · CronologIA", { size: 9, color: "#667085" });
+    y += 26;
   };
   const cabe = (h) => {
     if (y + h > BOTTOM) novaPagina();
@@ -508,15 +510,23 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   // o período, a contagem e quando
   pdf.rect(M, y, W, 74, { fill: "#F7F8FA", stroke: "#E2E6EC", width: 0.8, r: 10 });
   pdf.rect(M, y, 6, 74, { fill: cor, r: 3 });
+  // 1.222.0 (FA-X26): o ícone do app no alto, como no ResolvIA
+  const u = 44 / 32;
+  const P = (px, py) => [M + 16 + px * u, y + 15 + py * u];
+  pdf.path([P(8, 6), P(24, 6), P(29, 11), P(29, 23.5), P(22.5, 30), P(8, 30), P(3, 25), P(3, 11)], { fill: cor, close: true });
+  pdf.path([P(22.5, 30), P(22.5, 25.4), P(24.4, 23.5), P(29, 23.5)], { fill: "#a9b0ba", close: true });
+  for (const py of [15.2, 19.8, 24.4]) for (const px of [6.6, 11.6, 16.6, 21.6]) if (py < 24 || px < 20) pdf.rect(...P(px, py), 3.6 * u, 3.2 * u, { fill: px === 16.6 && py === 19.8 ? "#10262b" : "#ffffff" });
+  for (const px of [11, 21]) pdf.line(...P(px, 2.8), ...P(px, 9.2), { color: "#151922", width: 2.2 * u, cap: 1 });
+  const tx0 = M + 72;
   const wm = textWidth("Cronolog", 12, true);
-  pdf.text(M + 18, y + 18, "Cronolog", { size: 12, bold: true, color: "#151922" });
-  pdf.text(M + 18 + wm, y + 18, "IA", { size: 12, bold: true, color: cor });
-  pdf.text(M + 18 + wm + textWidth("IA", 12, true), y + 18, "  ·  agenda da família", { size: 9.5, color: "#667085" });
-  pdf.text(M + 18, y + 42, "Relatório", { // 1.202.0 (o dono: "deve se chamar Relatório só.")
+  pdf.text(tx0, y + 18, "Cronolog", { size: 12, bold: true, color: "#151922" });
+  pdf.text(tx0 + wm, y + 18, "IA", { size: 12, bold: true, color: cor });
+  pdf.text(tx0 + wm + textWidth("IA", 12, true), y + 18, "  ·  agenda da família", { size: 9.5, color: "#667085" });
+  pdf.text(tx0, y + 42, "Relatório", { // 1.202.0 (o dono: "deve se chamar Relatório só.")
     size: 19, bold: true, color: "#151922" });
   const quando = `${brOf(ymdOf(now))} às ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, umMuitos(rep.resumo.total, "registro", "registros"), quando].filter(Boolean);
-  pdf.text(M + 18, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });
+  pdf.text(tx0, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });
   y += 90;
 
   // KPIs: os mesmos cartões da tela (1.221.0: cartoesDoResumo), com a conta e o que falta do período em duas linhas

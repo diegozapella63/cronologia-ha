@@ -65,9 +65,9 @@ CLAROS = """(e) => { const r = e.renderRoot, cv = document.createElement('canvas
     const a = luz(letra), b = luz(fundo), q = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); n++; if (q < 4.45) ruins.set((x.className || x.tagName) + ' < ' + x.parentElement.className, Math.round(q * 100) / 100); }
   return { n, ruins: [...ruins] }; }"""
 # the small buttons: 21 px from the middle of each one, on the four sides, is still it (the Abrir tudo of a window: 14 px on the left and 8 on the right of the icon, its box ends 44 px after); and the edges of the others in the line are still theirs
-TOQUE = """(e, onde) => { const r = e.renderRoot, em = (x, y) => r.elementFromPoint(x, y), ruins = [], roubados = []; let n = 0;
+TOQUE = """async (e, onde) => { const r = e.renderRoot, em = (x, y) => r.elementFromPoint(x, y), ruins = [], roubados = []; let n = 0;
   const visivel = (x) => x.getClientRects().length && !x.disabled && getComputedStyle(x).visibility === 'visible';
-  for (const x of [...r.querySelectorAll(onde)].filter(visivel)) { x.scrollIntoView({ block: 'center' }); n++; const b = x.getBoundingClientRect(), cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2;
+  for (const x of [...r.querySelectorAll(onde)].filter(visivel)) { x.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); n++; const b = x.getBoundingClientRect(), cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2;
     const f = (x.matches('.dt-cab') ? [[b.right - 43, cy], [b.right - 1, cy], [cx, cy - 21], [cx, cy + 21]] : [[cx - 21, cy], [cx + 21, cy], [cx, cy - 21], [cx, cy + 21]]).map(([a, c]) => { const d = em(a, c); return !!d && (d === x || x.contains(d)); });
     if (f.includes(false)) ruins.push([x.className, (x.getAttribute('aria-label') || '').slice(0, 30), f.map(Number).join('')]);
     const linha = x.closest('.chore, .ev-line, .dm-top, .maint, .pn-line, .dose, .bill, .ext-row, .hist-row, .sheet-head, .ev-head'); if (!linha) continue;

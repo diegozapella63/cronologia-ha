@@ -1020,7 +1020,13 @@ export const ModelsMixin = (Base) =>
               ${offAll.length ? html`<div class="panel cat-sec cat-grp" data-resultados>${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}
 `
           : nothing}
-        ${como !== "tipo" ? nothing : secs.map(({ sec, list, off, rows }) => {
+        ${/* 1.222.0 (CR-T38): sem nada cadastrado, um cartão só com o primeiro passo */ ""}
+        ${!all.length && !needle
+          ? html`<div class="panel cat-primeira">
+              ${this._secHead("spray-can", "Cadastre a primeira rotina")}
+              <div class="ai-actions"><button type="button" class="btn primary" @click=${() => this._openKindForm({ kind: "rotina" })}>${icon("plus")}Adicionar</button></div>
+            </div>`
+          : como !== "tipo" ? nothing : secs.map(({ sec, list, off, rows }) => {
           const n = rows.length + off.length;
           if (needle && !n) return nothing;
           return html`<div class="panel cat-sec" id="cat-${sec.kind}" data-resultados>
