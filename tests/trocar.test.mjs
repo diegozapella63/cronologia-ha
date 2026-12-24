@@ -117,6 +117,25 @@ describe("a troca no Google: o Salvar da janela", () => {
       assert.equal(pontos(casa).length, 1);
     }
   });
+  it("1.222.1: Feito na tela que ainda não mostrou o Desfazer (o evento já é outro, no dia de antes): fica feito, e a resposta diz a chave", async () => {
+    const casa = casaViva();
+    casa.criar(cama());
+    const vez = () => casa.chave(casa.vez("Arrumar a cama"));
+    await casa.home.check(vez(), true, "App", "rotina", "Beto");
+    const daTela = vez(); // no dia para onde ela tinha ido
+    await casa.home.check(Object.keys(casa.store.data.checks)[0], false, "App", "rotina");
+    const agora = vez();
+    assert.notEqual(agora.split("|")[1], daTela.split("|")[1]);
+    assert.equal(casa.home.findOccurrence(daTela), null);
+    const r = await casa.home.check(daTela, true, "App", "rotina", "Ana");
+    assert.deepEqual(r, { key: agora, moved: true, next: dia(2) });
+    const e = umSo(casa, "Arrumar a cama");
+    assert.equal(ymd(new Date(e.start)), dia(2));
+    assert.deepEqual(pontos(casa).map(([, ...p]) => p), [["Ana", 10]]);
+    // o Desfazer do aviso vai com a chave da resposta
+    await casa.home.check(r.key, false, "App", "rotina");
+    assert.deepEqual([ymd(new Date(umSo(casa, "Arrumar a cama").start)), pontos(casa)], [hoje, []]);
+  });
   it("dois aparelhos: o mesmo Feito e o mesmo Salvar ao mesmo tempo contam uma vez, e nada dobra", async () => {
     const casa = casaViva();
     casa.criar(cama());

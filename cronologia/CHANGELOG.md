@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.222.1
+
+- **Feito logo depois do Desfazer**: a rotina fica feita e dá os pontos. Antes, num celular lento, aparecia «Feito por…», e ela continuava por fazer.
+
 ## 1.222.0
 
 - **Calendário do Google**: mudar um item no app mantém os anexos e o que já foi marcado como tomado, pago ou feito. Antes, os anexos eram apagados, e a marcação se perdia.

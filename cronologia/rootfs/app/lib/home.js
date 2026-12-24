@@ -896,6 +896,9 @@ export class Home {
     key = this.trocas.chave(key); // 1.222.0: a tela, o ResolvIA ou o celular ainda com o uid de antes
     const o = done ? this.findOccurrence(key) : null;
     const c = o ? this.marcaDe(o) : this.store.data.checks[key];
+    // 1.222.1: a tela ainda com o dia de antes: o Feito é do dia em que ele está, e a resposta diz a chave (o Foi…, o Desfazer)
+    const agora = done && !o && !c ? this.noDiaDeAgora(key) : key;
+    if (agora !== key) return Promise.resolve(this.check(agora, done, by, kind, who, frac)).then((r) => ({ key: agora, ...r }));
     if (c && c.moved) {
       // a routine that already moved to its next date: Desfazer moves it back; a late "Quem fez?" only changes who
       if (!done) return this.afterUndo(key, c);
@@ -1069,6 +1072,16 @@ export class Home {
     const m = this.voltaram.get(key);
     const raw = m && Date.now() - m.at < 10 * 60000 && this.movedRaw(m);
     return raw ? this.findOccurrence(occurrenceKey(m.cal, raw)) : null;
+  }
+
+  /**
+   * 1.222.1: the key of an event that went to another day since the screen was drawn (a Desfazer a slow phone has not shown
+   * yet): one that doesn't repeat is found by its uid, on the day it is now. The key itself, when it is not one of those.
+   */
+  noDiaDeAgora(key) {
+    const [i, f] = [key.indexOf("|"), key.lastIndexOf("|")];
+    const raw = this.findRaw(key.slice(0, i), key.slice(i + 1, f));
+    return raw && !raw.rrule && !raw.recurrence_id ? occurrenceKey(key.slice(0, i), raw) : key;
   }
 
   // ---------------------------------------------------------------- Recompensas

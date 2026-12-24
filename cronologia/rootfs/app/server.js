@@ -813,6 +813,7 @@ class Session {
         if (msg.skip) return this.result(id, await home.skip(msg.key, this.user.name || ""));
         // frac (1.96.0): Concluir com 25, 50 or 75% (a routine done with only that part, no rest for tomorrow)
         // 1.220.1: the answer says when it was already done today (`ja`): the screen can't say Feito, nor its points
+        // 1.222.1: and the key the mark got, when the event was on another day than the screen had
         return this.result(id, await home.check(msg.key, !!msg.done, this.user.name || "", String(msg.kind || ""), String(msg.who || home.personOfUser(this.user.id, this.user.name) || ""), Number(msg.frac) || 0));
       }
 

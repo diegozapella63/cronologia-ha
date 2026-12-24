@@ -60,6 +60,10 @@ async def main():
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, timezone_id="America/Sao_Paulo", locale="pt-BR", device_scale_factor=2, color_scheme="dark")
         ctx.set_default_timeout(8000)
         A = await ctx.new_page(); errs = []
+        # 1.222.1: com window.__atraso (ms), o que o servidor manda chega depois à tela, como num celular lento
+        await A.add_init_script("""(() => { window.__atraso = 0; const W = window.WebSocket, depois = (f, w) => (e) => (window.__atraso ? setTimeout(() => f.call(w, e), window.__atraso) : f.call(w, e));
+          window.WebSocket = class extends W { set onmessage(f) { super.onmessage = depois(f, this); } get onmessage() { return super.onmessage; }
+            addEventListener(t, f, o) { super.addEventListener(t, t === "message" ? depois(f, this) : f, o); } }; })()""")
         A.on("pageerror", lambda e: errs.append(str(e)))
         print("goto", flush=True); await A.goto("http://127.0.0.1:8099/"); await A.wait_for_timeout(1500); print("loaded", flush=True)
         await A.evaluate("() => { const e = document.querySelector('cronologia-app'); e._choresDoneOpen = true; e.requestUpdate(); }")  # Rotina da casa: the done ones unfolded
@@ -98,15 +102,20 @@ async def main():
         await a.locator(".toast button", has_text="Foi Aurora").click()
         await wait_for(lambda: any(e["title"] == "Limpar o banheiro" and e["who"] == "Aurora" for e in entries()) and not any(e["title"] == "Limpar o banheiro" and e["who"] == "Davi" for e in entries()), "Foi Aurora moves the points")
         await A.wait_for_timeout(500)
+        await A.evaluate("() => { window.__atraso = 800; }")
         await a.locator(".panel.chores .chore.done", has_text="Limpar o banheiro").locator(".chk").click()
         await wait_for(lambda: events("Limpar o banheiro")[0]["start"] == D(0) and BR(0) not in events("Limpar o banheiro")[0]["description"], "unchecking brings it back to today, out of the history")
         await wait_for(lambda: not any(e["title"] == "Limpar o banheiro" for e in entries()), "and takes the points back")
-        # 4) done from the event sheet, then Desfazer there
+        # 4) done from the event sheet, then Desfazer there. 1.222.1: with the screen still on the day it had gone to (the
+        # Desfazer has not arrived), the Feito was lost, with «Feito por Aurora · +10» on the screen
+        check(await a.locator(".panel.chores .chore.done", has_text="Limpar o banheiro").count() == 1, "the slow screen still shows it done")
         await a.locator(".panel.chores .chore", has_text="Limpar o banheiro").locator(".chore-tx").click(); await A.wait_for_timeout(400)
         await tap_done(A, a, a.locator(".sheet .kind-act"), "Aurora")
         await wait_for(lambda: events("Limpar o banheiro")[0]["start"] == D(2), "Feito in the event sheet moves it too")
         await wait_for(lambda: any(e["title"] == "Limpar o banheiro" and e["who"] == "Aurora" for e in entries()), "points to who was picked")
-        await A.wait_for_timeout(500)
+        await a.locator(".toast button", has_text="Foi Davi").click()
+        await wait_for(lambda: [e["who"] for e in entries() if e["title"] == "Limpar o banheiro"] == ["Davi"], "Foi Davi, in the toast, moves the points")
+        await A.wait_for_timeout(1000); await A.evaluate("() => { window.__atraso = 0; }")
         await a.locator(".panel.chores .chore.done", has_text="Limpar o banheiro").locator(".chk").click()
         await wait_for(lambda: events("Limpar o banheiro")[0]["start"] == D(0), "and unchecking undoes it")
         # 5) late: first time 3 days ago, every 3 days

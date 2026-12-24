@@ -487,10 +487,11 @@ export const ModelsMixin = (Base) =>
     async _check(it, kind) {
       if (kind === "remedio") this._medsHold = true;
       try {
-        await this.api.setCheck(it.key, true, kind);
+        const r = await this.api.setCheck(it.key, true, kind);
+        const key = (r && r.key) || it.key; // 1.222.1: a tela podia estar com o dia de antes
         this._haptic("success");
         const ui = KIND_UI[kind];
-        this._showToast(`${clip(it.summary, 26)}: ${ui.done}`, { label: "Desfazer", run: () => this.api.setCheck(it.key, false, kind).catch((err) => this._showToast(err.message)) });
+        this._showToast(`${clip(it.summary, 26)}: ${ui.done}`, { label: "Desfazer", run: () => this.api.setCheck(key, false, kind).catch((err) => this._showToast(err.message)) });
         // 1.193.0 (os Anexos): depois do Paguei, anexar o comprovante? (dá para pular)
         if (kind === "conta" && this._pedirComprovante) this._pedirComprovante(it);
       } catch (err) {

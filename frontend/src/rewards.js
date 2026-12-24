@@ -301,6 +301,12 @@ export const RewardsMixin = (Base) =>
         </div>`;
     }
 
+    /** O aviso do Feito: o «Foi…» e o Desfazer vão com a chave da resposta (1.222.1: a tela podia estar com o dia de antes). */
+    _feitoToast(it, kind, who, points, r) {
+      const key = (r && r.key) || it.key;
+      this._doneToast(it, who, points, { reassignKey: key, undo: () => this.api.setCheck(key, false, kind).catch((err) => this._showToast(err.message)) });
+    }
+
     /** Concluir com uma parte (1.96.0): done now, with only that part of the points; no rest for the next day. */
     _finishPart(it, frac, by = null) {
       this._part = 1;
@@ -312,7 +318,7 @@ export const RewardsMixin = (Base) =>
           const r = await this.api.setCheck(it.key, true, "rotina", who, frac);
           if (r && r.ja) return this._jaFeita(it, r.by);
           this._haptic("success");
-          this._doneToast(it, who, points, { reassignKey: it.key, undo: () => this.api.setCheck(it.key, false, "rotina").catch((err) => this._showToast(err.message)) });
+          this._feitoToast(it, "rotina", who, points, r);
         } catch (err) {
           this._showToast(naoDeu("Não consegui marcar", err));
         }
@@ -338,7 +344,7 @@ export const RewardsMixin = (Base) =>
           const r = await this.api.setCheck(it.key, true, kind, who);
           if (r && r.ja) return this._jaFeita(it, r.by);
           this._haptic("success");
-          this._doneToast(it, who, points, { reassignKey: it.key, undo: () => this.api.setCheck(it.key, false, kind).catch((err) => this._showToast(err.message)) });
+          this._feitoToast(it, kind, who, points, r);
         } catch (err) {
           this._showToast(naoDeu("Não consegui marcar", err));
         }

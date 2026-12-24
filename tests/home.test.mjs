@@ -511,6 +511,31 @@ describe("Home: Feito of a routine that comes back, with a copy left behind or a
     mock.timers.tick(11 * 60000);
     assert.equal(home.findOccurrence(key), null);
   });
+
+  it("1.222.1: Feito from a screen that has not shown the Desfazer yet: of the day it is on now, with its points, and the answer has the key", async () => {
+    const raw = cama();
+    const { home, store, ha } = setup({ events: { [CAL]: [raw] } });
+    const key = keyOf(raw);
+    const muda = () => sentOf(ha, "calendar/event/update").at(-1).event;
+    await home.check(key, true, "x", "rotina", "Davi");
+    const la = { ...raw, start: muda().dtstart, end: muda().dtend, description: muda().description };
+    home.tracked.get(CAL).events = [la];
+    await home.check(key, false, "x", "rotina");
+    home.tracked.get(CAL).events = [{ ...raw, description: muda().description }];
+    // the screen still shows it done, on the day it had gone to
+    assert.deepEqual(await home.check(keyOf(la), true, "x", "rotina", "Aurora"), { key, moved: true, next: "2026-11-04" });
+    assert.deepEqual([Object.keys(store.data.checks), store.data.checks[key].by, store.pointsByKey(key).points], [[key], "Aurora", 10]);
+  });
+  it("1.222.1: the same for one marked where it is; one that repeats, and one the app doesn't know, stay under the key that came", async () => {
+    const umDia = { uid: "vaso", summary: "Regar o vaso", start: "2026-11-05", end: "2026-11-06", description: "#rotina\nPontos: 5" };
+    const { home, store } = setup({ events: { [CAL]: [umDia, { ...lixo(), rrule: "FREQ=WEEKLY" }] } });
+    assert.deepEqual(await home.check(keyOf({ ...umDia, start: "2026-11-02" }), true, "x", "rotina", "Davi"), { key: keyOf(umDia) });
+    assert.equal(store.pointsByKey(keyOf(umDia)).points, 5);
+    for (const key of [keyOf(lixo("2026-12-07")), `${CAL}|outro|2026-11-02`, "solta"]) {
+      assert.equal(home.check(key, true, "x", "rotina", "Davi"), undefined);
+      assert.equal(store.data.checks[key].by, "Davi");
+    }
+  });
   it("two maintenances of the same name in two rooms (Google): the one marked goes to its next date", async () => {
     const outra = filtro({ uid: "outra", start: "2027-05-02", end: "2027-05-03", location: "Lavanderia", description: MAINT.replace("Cozinha", "Lavanderia") });
     const a = setup({ events: { [CAL]: [filtro(), outra] }, features: 3 });
