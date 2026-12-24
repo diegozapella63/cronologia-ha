@@ -7,6 +7,7 @@
 //   Home Assistant, and exports calendars as .ics.
 // - Models (remédio, conta, rotina, manutenção): doses taken, chores done,
 //   phone alerts for doses, sensors, and the bills of the GerencIA app.
+import { recusa } from "./lib/administra.js";
 import { NextSensor } from "./lib/proximo.js";
 import http from "node:http";
 import fs from "node:fs";
@@ -683,6 +684,11 @@ const pushPrefs = () => {
 
 // ------------------------------------------------------------------ browser side
 
+/** O que só quem administra o Home Assistant faz (lib/administra.js): Restaurar e Começar do zero (o Importar é no /api/import). */
+const SO_QUEM_ADMINISTRA = { "cronologia/versions/restore": "restaurar", "cronologia/backups/restore": "restaurar", "cronologia/data/reset": "zerar" };
+/** null quando a pessoa pode; senão, o que responder: {code, status, message}. */
+const soQuemAdministra = (userId, acao) => recusa(ha, userId, acao, DEV);
+
 class Session {
   constructor(ws, headers) {
     this.ws = ws;
@@ -740,6 +746,9 @@ class Session {
   }
 
   async handle(id, type, msg) {
+    // 1.222.0 (o dono, 24/12: «sim para todos»): restaurar e começar do zero, só quem administra; antes de qualquer outra coisa
+    const nao = Object.hasOwn(SO_QUEM_ADMINISTRA, type) && (await soQuemAdministra(this.user.id, SO_QUEM_ADMINISTRA[type]));
+    if (nao) return this.error(id, nao.code, nao.message);
     switch (type) {
       case "ping":
         return this.send({ id, type: "pong" });
@@ -1453,7 +1462,13 @@ async function handleData(fmt, res) {
 }
 
 /** POST /api/import (body = the .zip or .json file, header x-file-name). */
-function handleImport(req, res) {
+async function handleImport(req, res) {
+  // só quem administra; a pergunta vem antes de ler o arquivo, que é jogado fora enquanto chega
+  const nao = await soQuemAdministra(req.headers["x-remote-user-id"] || (DEV && process.env.CRONOLOGIA_DEV_USER_ID) || "", "importar");
+  if (nao) {
+    req.resume();
+    return sendJson(res, nao.status, { error: nao.message, code: nao.code });
+  }
   const chunks = [];
   let size = 0;
   let aborted = false;

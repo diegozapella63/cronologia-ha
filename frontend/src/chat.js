@@ -87,7 +87,7 @@ export async function chatFiles(list, current = []) {
       const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.86));
       out.push({ nome: f.name || `Foto ${out.length + 1}.jpg`, pdf: false, mime: "image/jpeg", data: await b64(blob), url: URL.createObjectURL(blob) });
     } catch (e) {
-      errors.push("Não deu para abrir esta foto. Use JPG ou PNG.");
+      errors.push("Não consegui abrir essa foto. Use JPG ou PNG.");
     }
   }
   return { files: out, error: errors[0] || "" };
@@ -324,9 +324,9 @@ export const chatStyles = `
   .chat-error { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--rv-late, #e5484d); }
   .chat-error .i { width: 18px; height: 18px; flex: none; }
   .chat-input { display: flex; align-items: flex-end; gap: 8px; padding-top: 10px; border-top: 1px solid var(--rv-line); }
-  .chat-input textarea { flex: 1; min-width: 0; resize: none; max-height: 120px; min-height: 46px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--rv-line-strong, var(--rv-line)); background: var(--rv-input-bg, transparent); color: var(--rv-text); font: inherit; font-size: 16px; line-height: 1.35; field-sizing: content; }
+  .chat-input textarea { flex: 1; min-width: 0; resize: none; max-height: 120px; min-height: 46px; padding: 12px 14px; border-radius: var(--rv-r-ctl, 12px); border: 1.5px solid var(--rv-line-strong, var(--rv-line)); background: var(--rv-input-bg, transparent); color: var(--rv-text); font: inherit; font-size: 16px; line-height: 1.35; field-sizing: content; }
   .chat-input textarea:focus { outline: none; border-color: var(--rv-accent); }
-  .chat-input .icon-btn { width: 46px; height: 46px; flex: none; border-radius: 14px; }
+  .chat-input .icon-btn { width: 46px; height: 46px; flex: none; border-radius: var(--rv-r-ctl, 12px); }
   /* PADROES.md (o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões, isso vale para
      todos os apps"): com a barra larga (600 px ou mais), cada botão com o nome ao lado do ícone; estreita (o celular, a
      Conversa na lateral do computador), só o ícone */

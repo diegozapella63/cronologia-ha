@@ -123,7 +123,7 @@ export const equipPickerStyles = `
   .eq-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--rv-muted) 14%, transparent); color: var(--rv-text-2, var(--rv-muted)); }
   .eq-ic .i { width: 18px; height: 18px; }
   .eq-tx { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .eq-tx b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eq-tx b { font-weight: 600; font-size: 15px; overflow-wrap: break-word; }
   .eq-tx small { font-size: 13px; color: var(--rv-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .eq-tx mark { background: none; color: var(--rv-accent-ink); font-weight: 700; }
   .eq-head { font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--rv-text-2); padding: 4px 2px 0; }

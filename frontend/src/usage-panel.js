@@ -40,9 +40,16 @@ export const kTokens = (n) => (n >= 1000 ? `${n1(n / 1000)} mil` : String(Math.r
 const calls = (n) => `${n} ${n === 1 ? "pedido" : "pedidos"}`;
 // the Claude and the Gemini of the CorrerIA (lib/correria.js, CENTRAL_IAS): the same name in every app
 const CENTRAL = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": "Gemini pelo CorrerIA" };
-/** The id of the AI chosen, in words, when it is not in the list any more (correria.claude: Claude pelo CorrerIA). */
-export const aiLabel = (id) => CENTRAL[id] || id;
-const aiName = (id, names = {}) => CENTRAL[id] || names[id] || (id || "").replace(/^ai_task\./, "").replace(/_/g, " ") || "padrão do Home Assistant";
+/** The id of the AI chosen, in words, when it is not in the list any more: the ones of the CorrerIA (correria.claude: Claude
+ *  pelo CorrerIA) and one that left Home Assistant, its code written as a name (ai_task.google_ai_task: Google AI Task). */
+export const aiLabel = (id) =>
+  CENTRAL[id] ||
+  String(id || "")
+    .replace(/^[^.]*\./, "")
+    .split("_")
+    .map((p) => (p === "ai" ? "AI" : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join(" ");
+const aiName = (id, names = {}) => CENTRAL[id] || names[id] || aiLabel(id) || "padrão do Home Assistant";
 /** US$ 0,0042: what a call by the CorrerIA cost (the estimate of the CorrerIA); the sign and the number never apart. */
 export const usd = (v) => `US$\u00a0${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
 const when = (iso, now) => {
@@ -154,6 +161,11 @@ export const usageStyles = `
   .uso-tile .v { font-family: var(--rv-display); font-weight: 700; font-size: 30px; line-height: 1.05; color: var(--rv-text); font-variant-numeric: tabular-nums; }
   .uso-tile .s { font-size: 13px; color: var(--rv-muted); line-height: 1.3; }
   .uso-tile .s.alert { color: var(--rv-late); font-weight: 600; }
+  /* num celular de 320 px, o «US$ 0,43» cabe na caixinha */
+  @media (max-width: 360px) {
+    .uso-tile { padding: 10px 8px; }
+    .uso-tile.din .v { font-size: 17px; }
+  }
   .uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; padding-top: 6px; border-bottom: 1px solid var(--rv-line); }
   .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; background: none; border: 0; padding: 0 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .uso-bar i { display: block; width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--rv-muted) 50%, transparent); transition: background 0.15s; }

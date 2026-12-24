@@ -375,7 +375,7 @@ describe("chatFiles: what goes to the AI", () => {
     assert.equal(CHAT_MAX_FILES, 6);
     assert.equal((await chatFiles([file("planilha.xlsx", "application/vnd.ms-excel")])).error, "Escolha uma foto ou um PDF.");
     assert.equal((await chatFiles([file("enorme.pdf", "application/pdf", 16 * 1024 * 1024)])).error, "Arquivo grande demais (até 15 MB).");
-    assert.equal((await chatFiles([file("quebrada.jpg", "image/jpeg")])).error, "Não deu para abrir esta foto. Use JPG ou PNG.");
+    assert.equal((await chatFiles([file("quebrada.jpg", "image/jpeg")])).error, "Não consegui abrir essa foto. Use JPG ou PNG.");
     const cheio = Array.from({ length: CHAT_MAX_FILES }, (_, i) => ({ nome: `Foto ${i}.jpg`, pdf: false }));
     const d = await chatFiles([file("mais.jpg", "image/jpeg")], cheio);
     assert.equal(d.error, `Até ${CHAT_MAX_FILES} arquivos por mensagem.`);

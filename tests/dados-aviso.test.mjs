@@ -324,4 +324,18 @@ describe("o que a tela conta", () => {
     assert.equal(diaEHora("2026-01-05T12:00:00.000Z").length, "05/01/2026, 00:00".length);
     assert.match(dadosAvisoStyles, /min-height: 50px/);
   });
+
+  it("quem não administra o Home Assistant lê quem pode restaurar, sem os botões que levam às cópias", () => {
+    const beto = (d) => Object.assign(tela(d), { _administra: () => false });
+    const fora = beto({ voltou: "", nao_abriu: true, falha: "" });
+    const frase = "Os dados não abriram Não consegui abrir os dados guardados. Nada foi apagado. Quem administra o Home Assistant pode restaurar uma versão.";
+    assert.equal(textoDe(fora._dadosCard()), frase);
+    assert.equal(textoDe(fora._dadosCard(true)), `${frase} Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma casa vazia.`);
+    assert.deepEqual(botoesDe(fora._dadosCard(), "click"), []);
+    const voltou = beto({ voltou: new Date(2026, 11, 22, 22, 10).toISOString(), nao_abriu: false, falha: "" });
+    assert.equal(textoDe(voltou._dadosCard()), "Os dados não abriram O arquivo dos dados estragou. Voltei à versão de 22/12/2026, 22:10. O que mudou depois dela se perdeu. Entendi");
+    toca(voltou._dadosCard());
+    assert.deepEqual(voltou.pedidos, ["entendi"], "o recado, qualquer um tira");
+    assert.equal(tela()._administra(), true, "sem saber quem é, sim: quem decide é o servidor");
+  });
 });

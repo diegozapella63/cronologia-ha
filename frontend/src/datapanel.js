@@ -101,7 +101,8 @@ export const DataMixin = (Base) =>
         n = (await chama()) || {};
       } catch (err) {
         if (aberta()) this._setForm({ andando: "" });
-        this._showToast(falha ? `${falha} ${err.message}` : err.message);
+        // a recusa de quem não administra já é a frase inteira
+        this._showToast(falha && !/quem administra/.test(err.message) ? `${falha} ${err.message}` : err.message);
         return;
       }
       this._haptic("success");
@@ -294,6 +295,7 @@ export const DataMixin = (Base) =>
         naoAbriu
           ? html`<button class="btn outline sm" disabled>${icon("download")}${label}</button>`
           : html`<a class="btn outline sm" href=${(this.api.dataUrl && this.api.dataUrl(fmt)) || "#"} download @click=${(e) => this._exportData(fmt, e)}>${icon("download")}${label}</a>`;
+      const pode = this._administra();
       return html`<div id="dados" class="cfg-junto">
         ${this._dadosCard(true)}
         <div class="panel">
@@ -307,13 +309,13 @@ export const DataMixin = (Base) =>
         </div>
         <div class="panel">
           ${this._secHead("archive", "Backup na pasta share", "Uma cópia completa do app, para restaurar quando precisar.")}
-          <div class="btn-row sec-actions two">
+          <div class="btn-row sec-actions ${pode ? "two" : ""}">
             <button class="btn primary sm" ?disabled=${naoAbriu || this._busy === "backup" || (b && b.available === false)} @click=${() => this._createBackup()}>${icon("archive")}${this._busy === "backup" ? "Criando…" : "Criar backup"}</button>
-            <button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>
+            ${pode ? html`<button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>` : nothing}
           </div>
           ${b && b.available === false ? html`<p class="data-note">O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o CronologIA em Configurações › Aplicativos do Home Assistant.</p>` : nothing}
         </div>
-        <div class="panel" id="importar">
+        ${pode ? html`<div class="panel" id="importar">
           ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo CronologIA, ou um .ics com eventos, como um convite ou outra agenda.")}
           <div class="btn-row sec-actions">
             <button class="btn outline sm" @click=${() => this._pickDataImport()}>${icon("upload")}Escolher arquivo</button>
@@ -324,14 +326,15 @@ export const DataMixin = (Base) =>
           ${this._secHead("archive-restore", "Versões anteriores", "O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.")}
           <div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openVersions()}>${icon("archive-restore")}Ver versões</button></div>
         </div>
+` : nothing}
         <div class="panel">
           ${this._secHead("database", "Onde ficam os dados", "Os eventos ficam nos calendários. Os backups do Home Assistant guardam os ajustes do app.")}
         </div>
-        <div class="panel" id="zerar">
+        ${pode ? html`<div class="panel" id="zerar">
           ${this._secHead("trash", "Começar do zero", "Apaga os remédios, rotinas, contas e manutenções do app nos calendários ligados aqui, as marcações e o placar. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.")}
           <div class="btn-row sec-actions"><button class="btn danger sm" @click=${() => this._confirmReset()}>${icon("trash")}Apagar tudo</button></div>
         </div>
-        <input id="cr-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />
+        <input id="cr-data-import" class="sr" type="file" accept=".zip,.json,application/zip,application/json" tabindex="-1" aria-hidden="true" @change=${(e) => this._onDataImport(e)} />` : nothing}
       </div>`;
     }
   };

@@ -11,6 +11,8 @@ import http from "node:http";
 import https from "node:https";
 
 const coded = (code, message) => Object.assign(new Error(message), { code });
+const SEM_RESPOSTA = "O Home Assistant não respondeu. Espere um pouco e tente de novo.";
+const SEM_MOTOR = "Para falar em vez de digitar, o Home Assistant precisa de um assistente de voz com fala para texto. Crie um no Home Assistant, em Configurações › Assistentes de voz. Com o Home Assistant Cloud, ele já vem pronto.";
 
 /**
  * POST with the header names exactly as written. The Supervisor's proxy (http://supervisor/core/api)
@@ -63,19 +65,28 @@ export class Voice {
     if (this.optCache && Date.now() - this.optCache.at < 60000) return this.optCache.value;
     let pipes = [];
     let preferred = null;
-    try {
-      const r = await this.ha.send({ type: "assist_pipeline/pipeline/list" });
-      pipes = (r && r.pipelines) || [];
-      preferred = r && r.preferred_pipeline;
-    } catch (err) {
-      this.log.warn(`Assistentes de voz: ${err.message}`);
-    }
     let states = [];
-    try {
-      states = (await this.ha.send({ type: "get_states" }, 15000)) || [];
-    } catch (err) {
-      this.log.warn(`Fala para texto: ${err.message}`);
-    }
+    let mudo = false; // Home Assistant did not answer: what it has is not known
+    // the two at once: with Home Assistant away each one waits for it (lib/ha.js), and one after the other took twice as long
+    await Promise.all([
+      this.ha.send({ type: "assist_pipeline/pipeline/list" }).then(
+        (r) => {
+          pipes = (r && r.pipelines) || [];
+          preferred = r && r.preferred_pipeline;
+        },
+        (err) => {
+          if (err.code !== "unknown_command") mudo = true; // without the assistants in it, it says so
+          this.log.warn(`Assistentes de voz: ${err.message}`);
+        },
+      ),
+      this.ha.send({ type: "get_states" }, 15000).then(
+        (r) => (states = r || []),
+        (err) => {
+          mudo = true;
+          this.log.warn(`Fala para texto: ${err.message}`);
+        },
+      ),
+    ]);
     const list = [];
     for (const st of states) {
       if (/^stt\.[a-z0-9_]+$/.test(st.entity_id) && !list.some((x) => x.id === st.entity_id)) {
@@ -95,8 +106,8 @@ export class Voice {
       const e = list.find((x) => x.id === p.stt_engine);
       auto = { engine: p.stt_engine, language: p.stt_language || p.language || null, name: (e && !/\(assistente de voz\)$/.test(e.name) && e.name) || p.name || p.stt_engine };
     } else if (list[0]) auto = { engine: list[0].id, language: list[0].language, name: list[0].name };
-    const value = { list, auto };
-    this.optCache = { at: Date.now(), value };
+    const value = { list, auto, fora: mudo && !list.length };
+    if (!mudo) this.optCache = { at: Date.now(), value };
     return value;
   }
 
@@ -116,16 +127,16 @@ export class Voice {
     return lang;
   }
 
-  /** {engine, language, name, chosen} of the speech-to-text to use, or null. Kept a minute. */
-  async engine() {
+  /** {engine, language, name, chosen} of the speech-to-text to use, or null. Kept a minute. o: the options(), when at hand. */
+  async engine(o = null) {
     const want = this.pick() || "";
     if (this.cache && this.cache.want === want && Date.now() - this.cache.at < 60000) return this.cache.value;
-    const o = await this.options();
+    if (!o) o = await this.options();
     const chosen = want && o.list.find((x) => x.id === want);
     let value = null;
     if (chosen) value = { engine: chosen.id, language: chosen.language || (await this.languageFor(chosen.id)), name: chosen.name, chosen: true };
     else if (o.auto) value = { ...o.auto, language: o.auto.language || (await this.languageFor(o.auto.engine)), chosen: false };
-    this.cache = { at: Date.now(), want, value };
+    if (!o.fora) this.cache = { at: Date.now(), want, value };
     return value;
   }
 
@@ -134,14 +145,16 @@ export class Voice {
     if (fresh) this.forget();
     const want = this.pick() || "";
     const o = await this.options();
-    const e = await this.engine();
+    const e = await this.engine(o);
     const base = {
       selected: want,
       missing: !!want && !o.list.some((x) => x.id === want),
       options: o.list.map(({ id, name }) => ({ id, name })),
       auto: o.auto ? { engine: o.auto.engine, name: o.auto.name } : null,
     };
-    if (!e) return { ready: false, reason: "Para falar em vez de digitar, o Home Assistant precisa de um assistente de voz com fala para texto. Crie um no Home Assistant, em Configurações › Assistentes de voz. Com o Home Assistant Cloud, ele já vem pronto.", ...base };
+    // fora: not known; the steps to set it up would not help
+    if (!e && o.fora) return { ready: false, fora: true, reason: SEM_RESPOSTA, ...base };
+    if (!e) return { ready: false, reason: SEM_MOTOR, ...base };
     return { ready: true, engine: e.engine, language: e.language, name: e.name, chosen: e.chosen, ...base };
   }
 
@@ -149,8 +162,9 @@ export class Voice {
   async text(pcm) {
     if (!pcm || pcm.length < MIN_BYTES) throw coded("invalid_format", "Não ouvi nada. Toque no microfone e fale.");
     if (pcm.length > MAX_VOICE_BYTES) throw coded("invalid_format", "Fale até 2 minutos de cada vez.");
-    const e = await this.engine();
-    if (!e) throw coded("no_stt", (await this.status()).reason);
+    const o = await this.options();
+    const e = await this.engine(o);
+    if (!e) throw o.fora ? coded("failed", SEM_RESPOSTA) : coded("no_stt", SEM_MOTOR);
     // the technical part goes to the log; the screen says what to do (as in the CorrerIA and the OdisseIA)
     let res;
     try {
@@ -167,11 +181,13 @@ export class Voice {
     } catch (err) {
       this.forget();
       this.log.warn(`Fala para texto (${e.engine}): ${err.message}`);
-      throw coded("failed", "O Home Assistant não respondeu. Espere um pouco e tente de novo.");
+      throw coded("failed", SEM_RESPOSTA);
     }
     if (res.status < 200 || res.status >= 300) {
       this.forget();
       this.log.warn(`Fala para texto (${e.engine}): ${res.status} ${res.text.slice(0, 200)}`);
+      // 502, 503 and 504 are of the proxy in front of it (the Supervisor): Home Assistant is restarting
+      if ([502, 503, 504].includes(res.status)) throw coded("failed", SEM_RESPOSTA);
       throw coded("failed", res.status === 415 || res.status === 400 ? "A fala para texto não aceitou o áudio. Tente de novo." : "A fala para texto do Home Assistant falhou. Tente de novo.");
     }
     let j = {};

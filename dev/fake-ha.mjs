@@ -227,6 +227,13 @@ class Conn {
       switch (msg.type) {
         case "ping":
           return this.send({ id: msg.id, type: "pong" });
+        // quem administra (lib/administra.js): o Davi e a Ana; o Beto, não
+        case "config/auth/list":
+          return ok([
+            { id: "u-ana", name: "Ana", is_owner: true, group_ids: ["system-admin"] },
+            { id: "u-davi", name: "Davi", is_owner: false, group_ids: ["system-admin"] },
+            { id: "u-beto", name: "Beto", is_owner: false, group_ids: ["system-users"] },
+          ]);
         case "get_states":
           return ok([
             ...model.ids().map(model.stateOf),

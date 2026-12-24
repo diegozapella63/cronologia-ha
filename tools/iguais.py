@@ -58,6 +58,10 @@ GRUPOS = [
     ("a cor das pessoas e pets da CronologIA (o pessoas do integracao.json, no Python)", [
         "inventario-ha/inventario/app/pessoas_cor.py", "odisseia/odisseia/app/pessoas_cor.py", "gerencia-ha/gerencia/app/pessoas_cor.py",
         "economia-ha/economia/app/pessoas_cor.py", "correria-ha/correria/app/pessoas_cor.py"]),
+    ("só quem administra importa, restaura e apaga tudo (Node)", _lib("administra.js")),
+    ("só quem administra importa, restaura e apaga tudo (Python)", [
+        "gerencia-ha/gerencia/app/administra.py", "inventario-ha/inventario/app/administra.py", "economia-ha/economia/app/administra.py",
+        "correria-ha/correria/app/administra.py", "odisseia/odisseia/app/administra.py"]),
     ("a tela numa aba nova (o botão do meio do mouse)", [
         "gerencia-ha/gerencia/app/www/abanova.js", "inventario-ha/inventario/app/web/abanova.js",
         "economia-ha/economia/pagina/abanova.js", "correria-ha/correria/app/www/abanova.js", "odisseia/odisseia/app/www/abanova.js", *_src("abanova.js")]),
@@ -105,6 +109,8 @@ GRUPOS = [
     ("a fala para texto do Home Assistant (Python, a do CorrerIA)", ["correria-ha/correria/app/fala.py", "odisseia/odisseia/app/fala.py"]),
     ("o Uso da IA (Python, o do CorrerIA)", ["correria-ha/correria/app/uso.py", "odisseia/odisseia/app/uso.py"]),
     ("o Falar e o WebSocket do Home Assistant (Python)", ["gerencia-ha/gerencia/app/voz.py", "economia-ha/economia/app/voz.py"]),
+    ("o pedido que chega duas vezes é feito uma só", ["gerencia-ha/gerencia/app/uma_vez.py", "correria-ha/correria/app/uma_vez.py", "odisseia/odisseia/app/uma_vez.py"]),
+    ("o teste do pedido que chega duas vezes", ["gerencia-ha/tests/test_uma_vez.py", "correria-ha/tests/test_uma_vez.py", "odisseia/tests/test_uma_vez.py"]),
     # o Claude e o Gemini do CorrerIA nas caixas das IAs, como o correria.js dos apps em Node (o CorrerIA não tem: é ele quem
     # serve a central)
     ("a central do CorrerIA: o Claude e o Gemini de lá nas caixas das IAs (Python)", [

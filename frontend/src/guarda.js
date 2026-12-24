@@ -112,7 +112,7 @@ export const GuardaMixin = (Base) =>
       }}>
         <div class="sair-caixa" role="alertdialog" aria-modal="true" aria-labelledby="sair-t">
           <div class="sair-cab"><span class="ic">${icon("circle-alert")}</span><h2 id="sair-t">Salvar as mudanças?</h2></div>
-          <p>Você mudou e ainda não salvou.</p>
+          <p>Você mudou e não salvou.</p>
           <div class="sair-bts">
             <button class="sair-descartar" @click=${() => this._sairDescartar()}>${icon("x")}Descartar</button>
             <button class="sair-salvar" @click=${() => this._sairSalvar()}>${icon("check")}Salvar</button>

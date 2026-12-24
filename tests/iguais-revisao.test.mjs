@@ -19,7 +19,7 @@ test("revisão: zip bomb: o que diz um tamanho pequeno e abre muito mais é recu
   assert.ok(bomba.length < 200 * 1024);
   const p = central(bomba);
   bomba.writeUInt32LE(100, p + 24);
-  assert.throws(() => readZip(bomba), /^Error: O arquivo passa de 200 MB, o máximo para importar\.$/);
+  assert.throws(() => readZip(bomba), /^Error: O arquivo está danificado\. Exporte de novo e tente outra vez\.$/);
   // e o total: muitas entradas pequenas que, somadas, passam do limite
   const varias = makeZip(Array.from({ length: 5 }, (_, i) => ({ name: `f${i}.txt`, data: "Ana ".repeat(100) })));
   assert.equal(readZip(varias, { maxTotal: 2000 }).length, 5);
@@ -44,7 +44,7 @@ test("revisão: o arquivo que existe e não abre não é gravado por cima (lembr
   for (const ruim of [cortado, "", JSON.stringify({ versao: 2, frases: ["outro formato"] }), "null"]) {
     fs.writeFileSync(arq, ruim);
     assert.deepEqual(M.ler(arq, Date.now(), true), [], "a leitura: nada (a IA segue sem a memória)");
-    assert.throws(() => M.lembrar("O café é o da marca azul", "CronologIA", "Ana", arq), (e) => e instanceof M.ErroMemoria && e.message === "Não consegui ler a memória na pasta share (arquivo estragado). Nada mudou.");
+    assert.throws(() => M.lembrar("O café é o da marca azul", "CronologIA", "Ana", arq), (e) => e instanceof M.ErroMemoria && e.message === "Não consegui ler a memória na pasta share. Nada mudou. Veja o motivo no Registro do app.");
     assert.throws(() => M.esquecer("a1", arq), /Nada mudou/);
     assert.throws(() => M.comando("add", { texto: "O café é o da marca azul" }, "CronologIA", "", arq), M.ErroMemoria);
     assert.equal(fs.readFileSync(arq, "utf8"), ruim, "o arquivo fica como estava");
@@ -53,7 +53,7 @@ test("revisão: o arquivo que existe e não abre não é gravado por cima (lembr
   // uma pasta no lugar do arquivo (EISDIR): o código do erro
   const pasta = novo();
   fs.mkdirSync(pasta, { recursive: true });
-  assert.throws(() => M.lembrar("O café é o da marca azul", "CronologIA", "", pasta), /Não consegui ler a memória na pasta share \(E[A-Z]+\)\. Nada mudou\./);
+  assert.throws(() => M.lembrar("O café é o da marca azul", "CronologIA", "", pasta), /Não consegui ler a memória na pasta share\. Nada mudou\./);
   // sem o arquivo, grava como sempre
   fs.rmSync(arq);
   assert.equal(M.lembrar("O café é o da marca azul", "CronologIA", "", arq).length, 1);

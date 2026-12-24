@@ -148,15 +148,43 @@ describe("semcorte: os passos da fileira", () => {
     assert.deepEqual(cortados(document), []);
   });
 
-  it("3: sem o ícone, a fileira toda, só depois da letra em 80%", () => {
+  it("3: sem o ícone, a fileira toda, só depois da letra em 80%; sem ele, a letra volta ao maior tamanho que cabe", () => {
     pagina();
-    // «Lançamentos» em 96: com o ícone, nem com 80% (84,48 + 20); sem ele, cabe
-    p.html(fileira(["Lançamentos", "Fluxo"], { w: 96 }));
+    // «Categoria» em 88: com o ícone, nem com 80% (69,12 + 20); sem ele, cabe com a letra de sempre (86,4)
+    const cat = p.html(fileira(["Categoria", "Cômodo"], { w: 88 }));
+    // «Lançamentos» em 96: com o ícone, nem com 80% (84,48 + 20); sem ele, cabe com 90% (95,04)
+    const lan = p.html(fileira(["Lançamentos", "Fluxo"], { w: 96 }));
     semCorte.conferir(document);
-    const [b] = botoes(document);
-    assert.equal(b.style.getPropertyValue("font-size"), "12.80px");
+    const letras = (f) => f.querySelectorAll("button").map((b) => b.style.getPropertyValue("font-size"));
+    assert.deepEqual(letras(cat), ["16.00px", "16.00px"], "a letra de sempre: ficava em 12,8 px sem precisar");
+    assert.deepEqual(letras(lan), ["14.40px", "14.40px"]);
     assert.ok(botoes(document).every((x) => x.classList.contains("sc-sem-ic")), "a fileira toda sem o ícone");
-    assert.ok(!b.classList.contains("sc-parte"));
+    assert.ok(!botoes(document).some((x) => x.classList.contains("sc-parte")));
+    assert.deepEqual(cortados(document), []);
+    // só subindo: um nome maior entrou na fileira sem os ícones: a letra desce de novo antes de a palavra quebrar
+    p.html(`<button w="96" fs="16"><svg></svg>Recebimentos</button>`, lan);
+    semCorte.conferir(document, false);
+    assert.deepEqual(letras(lan), ["12.80px", "12.80px", "12.80px"], "a 12,8 px, «Recebimentos» (92,16) cabe");
+    assert.ok(lan.querySelectorAll("button").every((x) => x.classList.contains("sc-sem-ic") && !x.classList.contains("sc-parte")));
+    assert.deepEqual(cortados(document), []);
+  });
+
+  it("2: com o ícone, a letra para nos 12 px; sem ele, só passa disso para não partir uma palavra", () => {
+    pagina();
+    // «Lançamentos» com 14 px: 92,4, mais 20 do ícone. Em 100, cabe com o ícone e 12 px (99,2)
+    const um = p.html(fileira(["Lançamentos", "Fluxo"], { w: 100, fs: 14 }));
+    // em 95 cabia com o ícone e 11,2 px (93,92): agora o ícone sai, e a letra volta aos 14
+    const dois = p.html(fileira(["Lançamentos", "Fluxo"], { w: 95, fs: 14 }));
+    // em 75, nem sem o ícone cabe com 12 (79,2): vai a 11,2 (73,92), e a palavra fica inteira
+    const tres = p.html(fileira(["Lançamentos", "Fluxo"], { w: 75, fs: 14 }));
+    // a letra que já é de 12 px não diminui com o ícone
+    const quatro = p.html(fileira(["Lançamentos", "Fluxo"], { w: 95, fs: 12 }));
+    semCorte.conferir(document);
+    const como = (f) => f.querySelectorAll("button").map((b) => [b.style.getPropertyValue("font-size"), b.classList.contains("sc-sem-ic"), b.classList.contains("sc-parte")]);
+    assert.deepEqual(como(um), [["12.00px", false, false], ["12.00px", false, false]]);
+    assert.deepEqual(como(dois), [["14.00px", true, false], ["14.00px", true, false]]);
+    assert.deepEqual(como(tres), [["11.20px", true, false], ["11.20px", true, false]]);
+    assert.deepEqual(como(quatro), [["", true, false], ["", true, false]]);
     assert.deepEqual(cortados(document), []);
   });
 
@@ -287,6 +315,51 @@ describe("semcorte: numa linha quando cabe", () => {
     p.html(`<button class="pick" pos="0 0 100 40">A</button><button class="pick" pos="0 50 100 40">B</button>`, raiz);
     window.matchMedia = () => ({ matches: true });
     assert.equal(semCorte.conferir(raiz), 0);
+  });
+});
+
+// O dono: "botões devem ocupar a largura inteira da tela."
+describe("semcorte: a última sozinha", () => {
+  // quatro por linha, com 110 px de uma a outra
+  const grade = (n, { extra = "", d = "grid", cls = "pick" } = {}) =>
+    `<div style="display: ${d}" ${extra}>${Array.from({ length: n }, (_, i) =>
+      `<button class="${cls}" fs="10" pos="${(i % 4) * 110} ${Math.floor(i / 4) * 50} 100 40">Opção ${i + 1}</button>`).join("")}</div>`;
+  const so = (g) => g.querySelectorAll("button").map((b, i) => (b.classList.contains("sc-so") ? i + 1 : 0)).filter(Boolean);
+
+  it("a escolha que sobra sozinha na última linha vai até a borda; com duas, ou numa linha só, não", () => {
+    pagina();
+    const cinco = p.html(grade(5)), nove = p.html(grade(9, { d: "inline-grid" })), seis = p.html(grade(6)), quatro = p.html(grade(4));
+    semCorte.conferir(document);
+    assert.deepEqual([so(cinco), so(nove), so(seis), so(quatro)], [[5], [9], [], []]);
+    assert.match(document.head.querySelector("style[data-semcorte]").textContent, /\.sc-so \{ grid-column: 1 \/ -1 !important; \}/);
+  });
+
+  it("não: os botões de ação, a grade marcada, as abas, sem grade, uma por linha, outra coisa no meio", () => {
+    pagina();
+    const gs = [grade(5, { cls: "btn" }), grade(5, { cls: "pick ghost" }), grade(5, { extra: "data-sc-grade" }), grade(5, { extra: 'role="tablist"' }), grade(5, { d: "block" }),
+      `<div style="display: grid">${[0, 1, 2].map((i) => `<button class="pick" pos="0 ${i * 50} 100 40">Uma ${i}</button>`).join("")}</div>`,
+      grade(5).replace("</div>", "<input></div>")].map((h) => p.html(h));
+    semCorte.conferir(document);
+    assert.deepEqual(gs.map(so), gs.map(() => []));
+  });
+
+  it("um botão novo na mesma linha: a última volta ao tamanho das outras; a largura que muda confere do começo", () => {
+    pagina();
+    const g = p.html(grade(5));
+    semCorte.conferir(document);
+    semCorte.conferir(document, false);
+    assert.deepEqual(so(g), [5], "com os mesmos botões, fica");
+    p.html(`<button class="pick" fs="10" pos="110 50 100 40">Nova</button>`, g);
+    semCorte.conferir(document, false);
+    assert.deepEqual(so(g), []);
+    p.html(["220 50", "330 50", "0 100"].map((o, i) => `<button class="pick" fs="10" pos="${o} 100 40">Mais ${i}</button>`).join(""), g);
+    semCorte.conferir(document, false);
+    assert.deepEqual(so(g), [9]);
+    // numa linha só (o computador): sai
+    window.midias.push("(min-width: 1000px)");
+    g.querySelectorAll("button").slice(6).forEach((b) => b.remove());
+    semCorte.conferir(document);
+    assert.deepEqual([so(g), g.classList.contains("sc-linha")], [[], true]);
   });
 });
 

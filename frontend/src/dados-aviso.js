@@ -27,6 +27,12 @@ export const DadosAvisoMixin = (Base) =>
       return !!(this._dados && this._dados.nao_abriu);
     }
 
+    /** Quem administra o Home Assistant: só ele importa, restaura e apaga tudo (o servidor confere). Cada app diz como sabe;
+     *  sem saber, sim. */
+    _administra() {
+      return true;
+    }
+
     /** A faixa do alto, em toda tela. */
     _dadosFaixa() {
       const d = this._dados || {};
@@ -40,21 +46,23 @@ export const DadosAvisoMixin = (Base) =>
       return texto ? html`<div class="offline" role="alert">${icon("triangle-alert")}<span>${texto}</span></div>` : nothing;
     }
 
-    /** O cartão do alto do Agora; sem nenhuma versão boa, também o da aba Dados (`aba`). */
+    /** O cartão do alto do Agora; sem nenhuma versão boa, também o da aba Dados (`aba`). Quem não administra lê quem pode
+     *  restaurar, sem os botões que levam às cópias. */
     _dadosCard(aba = false) {
       const d = this._dados || {};
+      const pode = this._administra();
       const cab = (texto) => this._secHead("triangle-alert", "Os dados não abriram", texto);
       if (d.nao_abriu)
         return html`<div class="panel dados-aviso">
-          ${cab(`Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.${aba ? " Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma casa vazia." : ""}`)}
-          ${aba ? nothing : html`<div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button></div>`}
+          ${cab(`Não consegui abrir os dados guardados. Nada foi apagado. ${pode ? "Restaure um backup ou importe um arquivo." : "Quem administra o Home Assistant pode restaurar uma versão."}${aba ? " Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma casa vazia." : ""}`)}
+          ${aba || !pode ? nothing : html`<div class="btn-row sec-actions"><button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button></div>`}
         </div>`;
       if (!d.voltou || aba) return nothing;
       return html`<div class="panel dados-aviso">
         ${cab(`O arquivo dos dados estragou. Voltei à versão de ${diaEHora(d.voltou)}. O que mudou depois dela se perdeu.`)}
-        <div class="btn-row sec-actions two">
+        <div class="btn-row sec-actions ${pode ? "two" : ""}">
           <button class="btn outline sm" @click=${() => this._dadosEntendi()}>${icon("check")}Entendi</button>
-          <button class="btn outline sm" @click=${() => this._openVersions()}>${icon("archive-restore")}Ver versões</button>
+          ${pode ? html`<button class="btn outline sm" @click=${() => this._openVersions()}>${icon("archive-restore")}Ver versões</button>` : nothing}
         </div>
       </div>`;
     }

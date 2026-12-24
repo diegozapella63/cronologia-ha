@@ -68,7 +68,7 @@ export const aboutStyles = css`
     text-align: center;
     padding: 30px 20px 26px;
     margin-bottom: 18px;
-    border-radius: 22px;
+    border-radius: var(--rv-r-card, 20px);
     border: 1px solid var(--rv-line);
     background:
       radial-gradient(120% 90% at 50% 0%, var(--rv-accent-soft), transparent 70%),

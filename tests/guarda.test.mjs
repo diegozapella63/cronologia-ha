@@ -61,7 +61,7 @@ describe("guarda: o X, o Cancelar e o toque fora da janela", () => {
     app._fechar();
     assert.equal(app.fechou, 1, "não fechou");
     assert.equal(app._sheet, "form");
-    assert.equal(pergunta(app), "Salvar as mudanças? Você mudou e ainda não salvou. Descartar Salvar");
+    assert.equal(pergunta(app), "Salvar as mudanças? Você mudou e não salvou. Descartar Salvar");
     assert.deepEqual(botoesDe(app._renderSair()).map((b) => b.classe), ["sair-fundo", "sair-descartar", "sair-salvar"], "o fundo e os dois botões");
   });
 

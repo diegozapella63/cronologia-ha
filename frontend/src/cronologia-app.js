@@ -1839,6 +1839,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     return name.trim().split(/\s+/)[0];
   }
 
+  /** Quem administra importa, restaura e apaga tudo (dados-aviso.js e a aba Dados); o servidor confere. */
+  _administra() {
+    return this._isAdmin();
+  }
+
   _isAdmin() {
     const p = parentHass();
     return p && p.user ? !!p.user.is_admin : true;
