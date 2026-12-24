@@ -38,7 +38,7 @@ import { definir as definirFeriados, feriado as feriadoNacional } from "../../cr
 let feriadosOn = true;
 const feriado = (d) => (feriadosOn ? feriadoNacional(d) : null);
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
-import { MemoriaMixin, memoriaStyles } from "./memoria-card.js";
+import { MemoriaMixin, memoriaStyles, recolherMs } from "./memoria-card.js";
 import { AgoraResumoMixin, agoraResumoStyles } from "./agora-resumo.js"; // 1.182.0: o caderno e o Resumo do Agora
 import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
 import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Informações médicas nos remédios
@@ -119,7 +119,7 @@ const EMBED = (() => {
 })();
 // 1.97.0: ?conversa=1 (the CorrerIA 1.4.0): the buttons of its Conversa and of its Sair da tela cheia in the top of the
 // panel, in place of its strip at the side; they tell the page around (postMessage {painel: "conversa" | "sair"}), and it
-// tells back whether its Conversa is open or has a new answer ({conversa: {aberta, novidade}})
+// tells back whether its Conversa is open and how many of its answers are new ({conversa: {aberta, novidade, novas}})
 const EMBED_CHAT = (() => {
   try {
     return EMBED && new URLSearchParams(location.search).has("conversa");
@@ -329,7 +329,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     // 1.87.0: Tela cheia of Agora; leaving the fullscreen of the browser (its own Esc, the Voltar of the phone) leaves it too.
     // 1.92.2: only on a big screen (1100 px or more, like the MemorIA): the button, and a screen that gets narrow leaves it
     this._embed = EMBED;
-    this._conv = null; // {aberta, novidade}: the Conversa of the CorrerIA around, for its button (1.97.0)
+    this._conv = null; // {aberta, novidade, novas}: the Conversa of the CorrerIA around, for its button (1.97.0)
     this._embedChat = EMBED_CHAT;
     this._quadro = null; // 1.121.0: {titulo, linhas: [{nome, valor, destaque}], n, de}: what the CorrerIA shows in the panel now
     // 1.124.0: the two blocks of the CorrerIA 1.50.0 ({esquerda, meio}); undefined: nothing came (the panel of always)
@@ -352,13 +352,13 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       const c = ev.data && ev.data.conversa;
       if (!c || typeof c !== "object") return;
       // 1.150.0: recolher_ms, the Recolher of its Conversa (the CorrerIA 1.85.0), also the time of the Anotações opened here
-      const rec = Number(c.recolher_ms);
       // 1.152.0: adicionar, o Adicionar daqui do alto (o CorrerIA 1.87.0 diz quando há um app da família para criar algo)
       // 1.184.0: fixa, a Conversa fixada lá (o alfinete; o CorrerIA 1.114.0): o Anotações não a fecha, e as duas ficam uma embaixo da outra
       // 1.193.0: o YouTube do CorrerIA 1.120.0 (youtube: ligado lá; youtube_aberto: no lugar da Conversa)
-      const now = { aberta: !!c.aberta, novidade: !!c.novidade, pedir: !!c.pedir, recolher_ms: rec >= 60000 && rec <= 3600000 ? rec : 0, adicionar: !!c.adicionar, fixa: !!c.fixa, youtube: !!c.youtube, youtube_aberto: !!c.youtube_aberto };
+      // 1.221.0: novas, quantas mensagens a pessoa não leu (o CorrerIA 1.158.0; um de antes só manda a novidade)
+      const now = { aberta: !!c.aberta, novidade: !!c.novidade, novas: Math.max(0, Math.trunc(Number(c.novas)) || 0), pedir: !!c.pedir, recolher_ms: recolherMs(c.recolher_ms), adicionar: !!c.adicionar, fixa: !!c.fixa, youtube: !!c.youtube, youtube_aberto: !!c.youtube_aberto };
       const antes = this._conv;
-      if (!antes || ["aberta", "novidade", "pedir", "recolher_ms", "adicionar", "fixa", "youtube", "youtube_aberto"].some((k) => antes[k] !== now[k])) this._conv = now;
+      if (!antes || ["aberta", "novidade", "novas", "pedir", "recolher_ms", "adicionar", "fixa", "youtube", "youtube_aberto"].some((k) => antes[k] !== now[k])) this._conv = now;
       this._memoConversa(antes, now);
     };
     this._full = EMBED;
@@ -3167,8 +3167,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       // 1.97.0: inside the CorrerIA, its Conversa and its Sair da tela cheia here at the top (no strip at its side)
       const tell = (acao, extra) => this._tellParent(acao, extra);
       const c = this._conv || {};
+      // 1.221.0 (o dono, no CorrerIA: "deve mostrar do lado em vermelho a quantidade de mensagens não lidas na conversa"): o
+      // número, com o desenho do número do Agora; com um CorrerIA de antes, só o ponto
+      const conversar = c.novas ? `Conversar: ${c.novas} ${c.novas === 1 ? "mensagem não lida" : "mensagens não lidas"}` : "Conversar";
       const chat = EMBED_CHAT
-        ? html`<button class="full-btn conv ${c.aberta ? "on" : ""} ${c.novidade ? "novo" : ""}" aria-pressed=${c.aberta ? "true" : "false"} @click=${() => tell("conversa")} aria-label="Conversar" title="Conversar">${icon("message-circle")}<span class="top-lbl">Conversar</span></button>
+        ? html`<button class="full-btn conv ${c.aberta ? "on" : ""} ${c.novidade && !c.novas ? "novo" : ""}" aria-pressed=${c.aberta ? "true" : "false"} @click=${() => tell("conversa")} aria-label=${conversar} title=${conversar}>${icon("message-circle")}<span class="top-lbl">Conversar</span>${c.novas ? html`<span class="side-badge" aria-hidden="true">${c.novas > 99 ? "99+" : c.novas}</span>` : nothing}</button>
             <button class="full-btn" @click=${() => tell("sair")} aria-label="Sair da tela cheia" title="Sair da tela cheia">${icon("minimize")}<span class="top-lbl">Sair da tela cheia</span></button>${c.adicionar ? this._renderAddPainel(tell) : nothing}`
         : nothing;
       // 1.125.0: the quick request (the CorrerIA 1.51.0 says it takes it: pedir). 1.139.0 (o dono: "o pedir algo deve ficar
@@ -4194,7 +4197,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       <label class="search-box">
         ${icon("search")}
         <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todos os eventos" />
-        ${this._query ? html`<button class="icon-btn" @click=${() => (this._query = "")} aria-label="Limpar">${icon("x")}</button>` : nothing}
+        ${this._query ? html`<button class="icon-btn" @click=${() => (this._query = "")} aria-label="Limpar a busca">${icon("x")}</button>` : nothing}
       </label>
       ${needle ? html`<p class="page-sub" style="margin-top:0">${loading ? "Buscando…" : plural(events.length, "evento encontrado", "eventos encontrados")} · ${BUSCA_LISTA}</p>` : nothing}
       ${byDay.length

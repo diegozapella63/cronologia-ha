@@ -664,7 +664,7 @@ export const RewardsMixin = (Base) =>
       const n = chores.length + tasks.length;
       if (!n) return nothing;
       const open = !!this._scoreDoneOpen;
-      return html`<button class="add-line done-fold score-done-fold" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._scoreDoneOpen = !open), this.requestUpdate())}>
+      return html`<button class="add-line done-fold score-done-fold" tabindex="-1" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._scoreDoneOpen = !open), this.requestUpdate())}>
           ${icon(open ? "chevron-down" : "chevron-right")}<span>Concluídas hoje (${n})</span>
         </button>
         ${open

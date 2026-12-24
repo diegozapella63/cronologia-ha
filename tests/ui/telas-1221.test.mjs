@@ -122,4 +122,28 @@ describe("1.221.0: os consertos das telas", () => {
     assert.match(CAL, /\.aw-voo-atraso \{[^}]*white-space: nowrap;/);
     assert.match(CAL, /\.voos-head \.label \{ display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500;/);
   });
+
+  it("o X de toda busca diz «Limpar a busca», e o título que abre uma lista (Tomados, Pausadas, Ver mais) fica fora do Tab", () => {
+    const src = (f) => readFileSync(new URL(`../../frontend/src/${f}`, import.meta.url), "utf8");
+    let xis = 0;
+    let dobras = 0;
+    for (const f of ["cronologia-app.js", "models.js", "painel.js", "busca.js", "selectsheet.js", "rewards.js", "memoria-card.js", "offfold.js", "tasks.js"]) {
+      const s = src(f);
+      assert.doesNotMatch(s, /aria-label="Limpar"/, f);
+      xis += (s.match(/aria-label="Limpar a busca"/g) || []).length;
+      for (const m of s.matchAll(/class="add-line done-fold[^"]*"([^>]{0,20})/g)) {
+        dobras++;
+        assert.match(m[1], /^ tabindex="-1"/, `${f}: ${m[0]}`);
+      }
+    }
+    assert.ok(xis >= 5 && dobras >= 5, `${xis} e ${dobras}`);
+  });
+
+  it("em 320 px, o «2 de 5 tomados» do cartão dos remédios com a letra da contagem, e não a do título", () => {
+    assert.match(CAL, /@media \(max-width: 359px\) \{ \.meds-tt b \{ font-family: inherit; font-size: 15px; font-weight: 400; line-height: 1\.3; color: var\(--rv-muted\); \} \}/);
+  });
+
+  it("o Placar compacto dos blocos do CorrerIA com o respiro de baixo igual ao de cima", () => {
+    assert.match(CAL, /\.now-board\.compacto \.ranking \{ gap: 6px; padding-bottom: 16px;/);
+  });
 });

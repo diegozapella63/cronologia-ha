@@ -7,7 +7,7 @@ import { describe, it, mock, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, click, fakeApi, hostOf } from "../_lit.mjs";
-import { MemoriaMixin, memoAbrirEm, MEMO_ULTIMA_KEY, MEMO_FIXA_KEY, memoriaStyles } from "../../frontend/src/memoria-card.js";
+import { MemoriaMixin, memoAbrirEm, recolherMs, MEMO_ULTIMA_KEY, MEMO_FIXA_KEY, memoriaStyles } from "../../frontend/src/memoria-card.js";
 import { PainelMixin, cleanBlocos } from "../../frontend/src/painel.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -98,6 +98,17 @@ describe("1.150.0: Anotações dentro do CorrerIA", () => {
     click(app._renderMemoBtn(), "Anotações");
     assert.match(text(app._renderMemoriaPanel(true)), /Nenhum bloco do MemorIA abre sozinho\./);
     assert.equal(render(new App({ memo: OK([]) })._renderMemoriaPanel(true)).html.trim(), "", "fechada: nada");
+  });
+
+  it("1.221.0: o Recolher do CorrerIA vale de 1 a 120 minutos (acima de 1 hora, a folha fechava em 3 minutos)", () => {
+    for (const [v, ms] of [[60000, 60000], [3600000, 3600000], [3600001, 3600001], [7200000, 7200000], ["90000", 90000], [59999, 0], [7200001, 0], [0, 0], ["x", 0], [undefined, 0]])
+      assert.equal(recolherMs(v), ms, String(v));
+    const app = new App({ conv: { aberta: false, recolher_ms: 120 * 60000 } });
+    click(app._renderMemoBtn(), "Anotações");
+    mock.timers.tick(119 * 60000);
+    assert.equal(app._memoForce, true, "119 minutos: ainda aberta");
+    mock.timers.tick(60000);
+    assert.equal(app._memoForce, false, "120 minutos sem mexer: fecha");
   });
 
   it("fecha sozinha no tempo do Recolher da Conversa do CorrerIA, sem mexer nela; o Fixar segura", () => {

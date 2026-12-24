@@ -1,4 +1,4 @@
-# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11).
+# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
 import os, sys, asyncio, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stack_lib import Stack, URL, SP, check, wait_for, summary
@@ -30,6 +30,13 @@ QUANTOS = "(e) => [...e.renderRoot.querySelectorAll('.sec-head')].filter((h) => 
 NOMES = """(e) => [...e.renderRoot.querySelectorAll('.qwho')].filter((q) => q.getClientRects().length).map((q) => { const p = q.parentElement, n = p.querySelector('.chore-tx, .ev-main, .dm-tx, .maint-tx');
   const a = n.getBoundingClientRect(), b = q.getBoundingClientRect(), c = p.getBoundingClientRect(); return [n.textContent.trim().slice(0, 24), Math.round(a.width), b.right <= c.right + 1 && b.left >= c.left - 1, b.top >= a.bottom - 2 || b.left >= a.right - 1]; })"""
 PASSA = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
+# the left column of the Tela cheia: of each list, how many lines it has, how many are whole and how many are cut
+COLUNA = """(e) => { const r = e.renderRoot, col = r.querySelector('.pn-col.pn-time').getBoundingClientRect();
+  const linhas = (sel, dentro) => { const c = r.querySelector(sel); if (!c) return null; const b = c.getBoundingClientRect(), l = c.querySelector(dentro).getBoundingClientRect(); const ls = [...c.querySelectorAll('.pn-line')].map((x) => x.getBoundingClientRect());
+    return { tem: ls.length, inteiras: ls.filter((x) => x.top >= b.top - 1 && x.bottom <= l.bottom + 2).length, cortadas: ls.filter((x) => x.top < l.bottom - 2 && x.bottom > l.bottom + 2).length }; };
+  const ultimo = [...r.querySelector('.pn-col.pn-time').children].filter((x) => x.getClientRects().length).at(-1), pl = r.querySelector('.pn-time > #placar-agora');
+  return { agora: linhas('.pn-now', '.pn-now-body'), seguir: linhas('.hero-ev.many', '.tk-list'), depois: linhas('#depois', '.pn-tl'), sobra: Math.round(col.bottom - ultimo.getBoundingClientRect().bottom), baixo: !!pl && pl.hasAttribute('data-apertado'),
+    nomes: [...r.querySelectorAll('.pn-now .pn-tx b')].map((x) => x.scrollHeight <= x.clientHeight + 1 && x.scrollWidth <= x.clientWidth + 1), conta: [...r.querySelectorAll('.pn-time .pn-nav small')].filter((x) => x.getClientRects().length).length }; }"""
 VOOS = """(e, [hoje, depois]) => { e._loadVoos = async () => {}; e._voos = { tem_chave: true, cota: { usadas: 134, limite: 1000, restam: 866 }, voos: [
   { id: 'v1', codigo: 'XX3045', data: hoje, nota: 'Ida da Ana', status: { origem: 'AAA', destino: 'BBB', partida_prev: hoje + ' 14:30', partida_est: hoje + ' 15:05', terminal_partida: '2', portao_partida: '14', situacao_txt: 'Programado', atraso_min: 35 } },
   { id: 'v2', codigo: 'XX4100', data: depois, nota: '', status: null }] }; e.requestUpdate(); return e.updateComplete.then(() => true); }"""
@@ -93,6 +100,41 @@ async def main():
             check(caixa and caixa[0] >= 0 and caixa[1] <= caixa[2], f"{w}px: the finds of the Tela cheia inside the screen ({caixa})")
             await pg.screenshot(path=f"{SP}/shots/crt21-{w}-achados.png")
             await ctx.close()
+
+        # CR-T17, CO-T22: at 10:30 (the clock of the page; no doses, whose times follow the clock of the computer), two at the same time, one at 11:00 and four after it
+        for uid in {e["uid"] for e in st.events("calendar.remedios", f"{D(-1)}T00:00:00-03:00", f"{D(8)}T00:00:00-03:00")}:
+            st._ws({"type": "calendar/event/delete", "entity_id": "calendar.remedios", "uid": uid})
+        for nome, de, ate in (("Reuniao da escola da Ana com a professora", "09:30", "11:30"), ("Entrega do sofa novo", "09:00", "12:00"), ("Pilates da Ana", "11:00", "12:00"), ("Dentista do Beto", "14:00", "15:00"), ("Aula de violao", "15:00", "16:00"), ("Mercado", "16:00", "17:00"), ("Jantar na casa da avo", "19:00", "21:00")):
+            st.create("calendar.casa", {"summary": nome, "dtstart": f"{D(0)}T{de}:00-03:00", "dtend": f"{D(0)}T{ate}:00-03:00"})
+        TEMPO = "{titulo: 'Tempo', n: 1, de: 3, linhas: [{nome: 'Agora', valor: 'Chuva · 20 °C', destaque: true}], tempo: {un: '°C', agora: {cond: 'rainy', texto: 'Chuva', temp: 20}, dias: [{curto: 'Hoje', cond: 'rainy', texto: 'Chuva', max: 20, min: 18, chuva: 65}, {curto: 'Dom', cond: 'sunny', texto: 'Sol', max: 24, min: 21, chuva: 15}]}}"
+        for w, h, tres in ((390, 844, 0), (1180, 820, 2), (1280, 900, 3), (1920, 1080, 3)):
+            for dentro in (True,) if w < 1100 else (False, True):  # on a phone, only inside the CorrerIA, one card under the other
+                ctx = await b.new_context(viewport={"width": w, "height": h}, timezone_id="America/Sao_Paulo", locale="pt-BR", color_scheme="dark" if w == 1920 else "light")
+                ctx.set_default_timeout(8000)
+                pg = await ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+                await pg.clock.install(time=datetime.datetime.fromisoformat(f"{D(0)}T10:30:00-03:00"))
+                await pg.goto(URL + ("?painel=1&conversa=1" if dentro else "")); await pg.wait_for_timeout(1500)
+                a = pg.locator("cronologia-app")
+                if dentro:
+                    await pg.evaluate("postMessage({blocos: {esq_cima: {fixo: 'aseguir', titulo: 'A seguir'}, esq_meio: {fixo: 'depois', titulo: 'Depois'}, esq_baixo: " + TEMPO + ", meio_cima: {fixo: 'tarefasdia', titulo: 'Tarefas do dia'}, dir_cima: {fixo: 'folha', titulo: 'Anotações'}}, conversa: {aberta: true, novidade: true, novas: 3}}, location.origin)")
+                else:
+                    await a.evaluate("(e) => { e._setFull(true); }")
+                await pg.wait_for_timeout(1200)
+                c = await a.evaluate(COLUNA); onde = f"{w}px{', inside the CorrerIA' if dentro else ''}"
+                so = 1 if dentro and w == 1180 else 2  # with the Tempo of the CorrerIA, a low screen has room for one (the other scrolls, and the title says there are two)
+                conta2 = await a.locator(".pn-now-head small").inner_text()
+                check(c["agora"] and c["agora"]["tem"] == 2 and c["agora"]["inteiras"] >= so and c["agora"]["cortadas"] == 0 and conta2 == "2" and all(c["nomes"]), f"{onde}: {'the two' if so == 2 else 'the first of the two'} at the same time whole, with the name, and how many they are ({c})")
+                check(c["depois"]["cortadas"] == 0 and (not c["seguir"] or c["seguir"]["cortadas"] == 0) and c["sobra"] >= 0, f"{onde}: no line cut in Depois nor in A seguir, and the last card inside the column ({c['depois']}, {c['sobra']})")
+                if dentro:
+                    num = await a.evaluate("(e) => { const b = e.renderRoot.querySelector('.full-btn.conv .side-badge'), r = b.getBoundingClientRect(); return [b.textContent, Math.round(r.height), r.width >= 22, r.top >= 0 && r.right <= innerWidth]; }")
+                    check(num == ["3", 20, True, True] and c["conta"] == (1 if w == 1920 else 0), f"{onde}: the 3 messages not read on the Conversar, and the «1 de 3» only where it fits ({num}, {c['conta']})")
+                    if w < 1100:
+                        altos = await a.evaluate("(e) => [...e.renderRoot.querySelectorAll('.pn-tl .pn-line')].filter((x) => x.querySelector('.qwho')).map((x) => [Math.round(x.getBoundingClientRect().height), new Set([...x.querySelectorAll('.pn-act .pts, .pn-act .qw-btn')].map((b) => { const r = b.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })).size])")
+                        check(len(altos) > 0 and all(x[0] <= 100 and x[1] == 1 for x in altos) and await pg.evaluate(PASSA) <= 0, f"{onde}: the points and who did it in one line under the name, inside the screen ({altos})")
+                else:
+                    check(c["depois"]["inteiras"] >= tres, f"{onde}: at least {tres} of the Depois in sight ({c['depois']}, the low placar: {c['baixo']})")
+                await pg.screenshot(path=f"{SP}/shots/crt21-{w}-coluna{'-correria' if dentro else ''}.png")
+                await ctx.close()
         check(not errs, f"no errors in the page ({errs[:3]})")
         summary()
         await b.close()

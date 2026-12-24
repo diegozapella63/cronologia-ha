@@ -75,7 +75,7 @@ async def main():
         await box.fill("xyzw"); await A.wait_for_timeout(300)
         check("Nada com esse nome. Tente outra palavra." in await a.locator(".page").first.inner_text(), "nothing found: says so")
         check(await a.locator(".esq-card").count() == 0, "and the Esquecidas hides too (the Procurar is for the whole screen)")
-        await a.locator(".cat-search button[aria-label='Limpar']").click(); await A.wait_for_timeout(300)
+        await a.locator(".cat-search button[aria-label='Limpar a busca']").click(); await A.wait_for_timeout(300)
         check(await a.locator(SECS).count() == 4 and await a.locator("#cat-esquecidas").count() == 1, "Limpar: all sections back, and the Esquecidas")
         # a tap opens it
         await a.locator("#cat-rotina .cat-row", has_text="Regar as plantas").click(); await A.wait_for_timeout(600)

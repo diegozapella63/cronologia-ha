@@ -653,7 +653,7 @@ export const ModelsMixin = (Base) =>
           : nothing}
         ${shown.map((g) => html`${whoHead(g)}${repeat(left(g), (m) => m.key, (m) => this._renderDose(m))}`)}
         ${doneN && !full
-          ? html`<button class="add-line done-fold" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._medsDoneOpen = !open), this.requestUpdate())}>
+          ? html`<button class="add-line done-fold" tabindex="-1" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._medsDoneOpen = !open), this.requestUpdate())}>
               ${icon(open ? "chevron-down" : "chevron-right")}<span>Tomados (${doneN})</span>
             </button>
             ${tomados.length ? html`<div class="meds-tomados">${tomados.map((g) => html`${whoHead(g)}${repeat(g.list.filter((m) => m.taken), (m) => m.key, (m) => this._renderDose(m))}`)}</div>` : nothing}`
@@ -772,7 +772,7 @@ export const ModelsMixin = (Base) =>
               ${repeat(open, (r) => r.key, row)}
               ${!open.length ? html`<p class="empty-line all-done">${icon("circle-check")}Tudo feito hoje.</p>` : nothing}
               ${shut.length
-                ? html`<button class="add-line done-fold" aria-expanded=${this._choresDoneOpen ? "true" : "false"} @click=${() => ((this._choresDoneOpen = !this._choresDoneOpen), this.requestUpdate())}>
+                ? html`<button class="add-line done-fold" tabindex="-1" aria-expanded=${this._choresDoneOpen ? "true" : "false"} @click=${() => ((this._choresDoneOpen = !this._choresDoneOpen), this.requestUpdate())}>
                       ${icon(this._choresDoneOpen ? "chevron-down" : "chevron-right")}<span>Concluídas (${shut.length})</span>
                     </button>
                     ${this._choresDoneOpen ? repeat(shut, (r) => r.key, row) : nothing}`
@@ -1004,7 +1004,7 @@ export const ModelsMixin = (Base) =>
         <label class="search-box cat-search">
           ${icon("search")}
           <input type="search" placeholder="Procurar" .value=${q} @input=${(e) => ((this._catQ = e.target.value), this.requestUpdate())} enterkeyhint="search" aria-label="Procurar nas rotinas, remédios e manutenções" />
-          ${q ? html`<button class="icon-btn" @click=${() => ((this._catQ = ""), this.requestUpdate())} aria-label="Limpar">${icon("x")}</button>` : nothing}
+          ${q ? html`<button class="icon-btn" @click=${() => ((this._catQ = ""), this.requestUpdate())} aria-label="Limpar a busca">${icon("x")}</button>` : nothing}
         </label>
         ${sel ? nothing : html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button>`}
         </div>

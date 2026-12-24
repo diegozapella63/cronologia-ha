@@ -510,6 +510,14 @@ export const calStyles = css`
     height: 80px;
     overflow: visible;
   }
+  /* 1.221.0: em 320 px, o relógio menor: o «A seguir» quebrava em duas linhas ao lado do «em 1 h 56 min» */
+  @media (max-width: 359px) {
+    .tk-clock,
+    .tk-clock svg {
+      width: 64px;
+      height: 64px;
+    }
+  }
   .tk-clock .dial {
     fill: var(--rv-surface);
   }
@@ -1803,6 +1811,16 @@ export const calStyles = css`
     font-size: 21px;
     font-weight: 600;
     line-height: 1.15;
+  }
+  /* 1.221.0: em 320 px, a letra da contagem, e não a do título, que ficava espremido em cima dela */
+  @media (max-width: 359px) {
+    .meds-tt b {
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.3;
+      color: var(--rv-muted);
+    }
   }
   .meds-alert {
     display: flex;
@@ -3624,7 +3642,7 @@ export const calStyles = css`
   /* 1.145.0: o Placar compacto (o CorrerIA 1.76.0, para um bloco menor): as linhas mais baixas, a barra fina e os pontos menores */
   .now-board.compacto .ranking {
     gap: 6px;
-    padding-bottom: 0;
+    padding-bottom: 16px; /* 1.221.0: o respiro de baixo igual ao de cima (a última barra encostava na borda) */
   }
   .now-board.compacto .rank-row .avatar {
     width: 28px;

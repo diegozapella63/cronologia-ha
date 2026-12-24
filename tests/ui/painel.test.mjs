@@ -496,7 +496,11 @@ describe("the panel on the screen", () => {
   });
   it("Acontecendo agora: big, with the live dot and how much of the appointment went by (1.97.0)", () => {
     const h = render(view()).html;
-    assert.match(h, /class="pn-now" role="group" aria-label="Acontecendo agora"/);
+    assert.match(h, /class="pn-now varios" role="group" aria-label="Acontecendo agora"/, "1.221.0: the Plantão and the Magnésio at the same time, a lower line each");
+    const app = new App();
+    assert.match(render(app._pnNow({ current: app._painelPlan(EVENTS).current.slice(0, 1) }, new Date(NOW))).html, /class="pn-now" role="group" aria-label="Acontecendo agora"/, "only one: big");
+    assert.match(h, /<span class="overline">Acontecendo agora<\/span><small>2<\/small>/, "1.221.0: how many at the same time, as in the groups of the Tarefas do dia (in a low screen the list scrolls)");
+    assert.match(render(app._pnNow({ current: app._painelPlan(EVENTS).current.slice(0, 1) }, new Date(NOW))).html, /<span class="overline">Acontecendo agora<\/span>\s*<\/div>/, "one: no number");
     assert.match(h, /class="pn-now-badge"/, "the big round icon (1.99.0)");
     assert.match(h, /class="pn-went" aria-hidden="true"><i style="width:53%"/, "Plantão 16:00–18:30 at 17:20: 53%");
     assert.equal((h.match(/class="pn-went"/g) || []).length, 1, "only the appointment (not the dose)");
@@ -839,19 +843,19 @@ describe("the panel on the screen", () => {
     let h = painel();
     const esq = col(h, "esquerda");
     const meio = col(h, "meio");
-    assert.equal((h.match(/class="pn-now"/g) || []).length, 1, "once");
+    assert.equal((h.match(/class="pn-now varios"/g) || []).length, 1, "once");
     assert.doesNotMatch(esq, /pn-now|Acontecendo agora/, "the A seguir without it");
     assert.match(esq, /class="hero-ev ticket many pn-hero"/);
     assert.match(text(app._pnSlot("esq_cima", app._blocos.esq_cima, app._painelPlan(EVENTS), new Date(NOW), nothing, true)), /^A seguir/, "the A seguir first in its block");
     assert.ok(meio.indexOf('id="acontecendo-agora"') > meio.indexOf("pn-tasks"), "in the block of the CorrerIA: under the Tarefas do dia");
-    assert.match(text(app._pnNow(app._painelPlan(EVENTS), new Date(NOW))), /Acontecendo agora\s*Plantão[\s\S]*Magnésio/);
+    assert.match(text(app._pnNow(app._painelPlan(EVENTS), new Date(NOW))), /Acontecendo agora\s*2\s*Plantão[\s\S]*Magnésio/);
     assert.equal(app._fixosTem().agora, true, "the CorrerIA is told it has something to show");
     // the CorrerIA of before (no agora), or the Acontecendo agora off there: the A seguir with it on top, as it was
     app._blocos = cleanBlocos(base);
     h = painel();
     const esq2 = col(h, "esquerda");
     assert.ok(esq2.indexOf("pn-now") >= 0 && esq2.indexOf("pn-now") < esq2.indexOf("pn-hero"), "Acontecendo agora, then A seguir, in the same block");
-    assert.equal((h.match(/class="pn-now"/g) || []).length, 1);
+    assert.equal((h.match(/class="pn-now varios"/g) || []).length, 1);
     // nothing going on now (15:00): the block of the Acontecendo agora with nothing, and the CorrerIA is told (it skips it)
     app._now = at(2026, 11, 17, 15, 0).getTime();
     app._blocos = cleanBlocos({ ...base, meio_meio: { fixo: "agora", titulo: "Acontecendo agora" } });

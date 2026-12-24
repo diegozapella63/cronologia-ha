@@ -58,7 +58,7 @@ describe("offFold: the section of the off ones", () => {
     const h = host();
     const view = () => offFold(h, "cals", "Ocultos", 2, () => "Trabalho Pessoal");
     assert.equal(text(view()), "Ocultos (2)");
-    assert.match(render(view()).html, /data-fold="cals" aria-expanded="false"/);
+    assert.match(render(view()).html, /tabindex="-1" data-fold="cals" aria-expanded="false"/, "1.221.0: fora do Tab, como todo título que abre");
     click(view(), "Ocultos (2)");
     assert.equal(text(view()), "Ocultos (2) Trabalho Pessoal");
     assert.equal(h.updates, 1);

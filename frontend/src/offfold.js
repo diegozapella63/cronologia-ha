@@ -1,6 +1,7 @@
 // Inativos no fim, recolhidos (a regra de todos os apps da família): o que está desligado, oculto ou pausado de
 // propósito sai do meio da lista e vai para uma seção no fim dela, fechada até tocar, com o nome e quantos são
-// ("Ocultos (2)"). Fechada de novo a cada vez que o app abre; o mesmo jeito do "Tomados (n)" da Agora.
+// ("Ocultos (2)"). Fechada de novo a cada vez que o app abre; o mesmo jeito do "Tomados (n)" da Agora. Fora do Tab, como
+// todo título que abre (1.221.0; o PADROES.md, Teclado no computador).
 import { html, nothing, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 
@@ -15,6 +16,6 @@ export function offFold(host, key, label, n, rows) {
     host._folds = { ...(host._folds || {}), [key]: !open };
     host.requestUpdate();
   };
-  return html`<button class="add-line done-fold off-fold" data-fold=${key} aria-expanded=${open ? "true" : "false"} @click=${toggle}>${icon(open ? "chevron-down" : "chevron-right")}<span>${label} (${n})</span></button>
+  return html`<button class="add-line done-fold off-fold" tabindex="-1" data-fold=${key} aria-expanded=${open ? "true" : "false"} @click=${toggle}>${icon(open ? "chevron-down" : "chevron-right")}<span>${label} (${n})</span></button>
     ${open ? rows() : nothing}`;
 }

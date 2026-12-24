@@ -13,8 +13,8 @@ import { PALETTE, colorById, colorVars, plural, hm, ymd, fromYmd, startOfDay, ad
 import { routineSub, partLeft, placeText, pagarTxt } from "./models.js";
 import { TODO_COLOR } from "./tasks.js";
 import { memoKey } from "./memoria-card.js";
-
 import { calLabel, emCal, calOpcoes } from "./donos.js";
+import { arrumaColuna } from "./coluna-tempo.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
@@ -56,34 +56,6 @@ export function pnGuardar(chave, valor) {
 }
 
 /**
- * 1.127.0 (the owner: "no modo Full screen na parte de tarefas uma opção para pesquisa rápida de alguma tarefa, pois pode
- * ser que ela esteja para período futuro"): the search of Tarefas do dia, over what the screen already has: the models
- * (rotinas, manutenções, remédios and contas, with the next date of each; a medicine once, at its first time) and the
- * tasks of the ResolvIA (not done). By the name, without accents. {lista: [{kind, ref, when, time, late}], total} or null
- * (less than 2 letters).
- */
-/**
- * 1.183.3: o placar completo (pl, embaixo do Depois) cabe grande na coluna? As listas que encolhem (flex-shrink e
- * min-height: o Acontecendo agora e o Depois) contam com a altura mínima, o resto com a de agora, e o placar com a altura
- * do grande (a de agora, sem o data-apertado; senão a guardada). Devolve {cabe, grande}; estilo é o getComputedStyle.
- */
-export function placarCabe(pl, guardado, estilo) {
-  const grande = pl.hasAttribute("data-apertado") ? guardado || pl.offsetHeight : pl.offsetHeight;
-  const col = pl.parentElement;
-  let soma = grande;
-  for (const c of col.children) {
-    if (c === pl) continue;
-    const cs = estilo(c);
-    if (cs.display === "none") continue;
-    const minimo = parseFloat(cs.minHeight) || 0;
-    const encolhe = parseFloat(cs.flexShrink) > 0 && minimo > 0;
-    soma += (encolhe ? minimo : c.offsetHeight) + (parseFloat(cs.marginBottom) || 0);
-  }
-  return { cabe: soma <= col.clientHeight, grande };
-}
-
-export const BUSCA_MAX = 12;
-/**
  * 1.221.0: o left (px) da lista dos achados da Tela cheia, dentro do campo (com 1 px de borda): junto da borda esquerda dele;
  * sem lugar à direita, junto da borda direita; numa tela estreita, a `margem` px da borda da tela.
  */
@@ -92,6 +64,15 @@ export function achadosEsquerda(campo, lista, tela, margem = 16) {
   if (x + lista > tela - margem) x = Math.max(margem, campo.right - lista);
   return Math.round(x - campo.left) - 1;
 }
+
+/**
+ * 1.127.0 (the owner: "no modo Full screen na parte de tarefas uma opção para pesquisa rápida de alguma tarefa, pois pode
+ * ser que ela esteja para período futuro"): the search of Tarefas do dia, over what the screen already has: the models
+ * (rotinas, manutenções, remédios and contas, with the next date of each; a medicine once, at its first time) and the
+ * tasks of the ResolvIA (not done). By the name, without accents. {lista: [{kind, ref, when, time, late}], total} or null
+ * (less than 2 letters).
+ */
+export const BUSCA_MAX = 12;
 export function buscaTarefas(ix, q, max = BUSCA_MAX) {
   const f = foldText(String(q || "")).trim();
   if (f.length < 2) return null;
@@ -715,6 +696,7 @@ export const PainelMixin = (Base) =>
         const c = bar.parentElement;
         c.classList.add("alto");
         c.style.setProperty("--pn-alto", `${n}px`);
+        this._placarCabe(); // 1.221.0: as listas de cima acompanham a divisória
         return n;
       };
       return html`<div class="pn-split pn-split-h" role="separator" aria-orientation="horizontal" aria-label="Mudar a altura" title="Arraste para mudar a altura. Dois cliques voltam ao tamanho de sempre." tabindex="0"
@@ -993,16 +975,14 @@ export const PainelMixin = (Base) =>
     }
 
     /**
-     * 1.183.3: o placar completo da Tela cheia, embaixo do Depois, fica grande quando cabe na coluna e fica com o duelo
-     * mais baixo (data-apertado) quando não cabe: as listas que encolhem (o Acontecendo agora e o Depois) contam com a
-     * altura mínima delas, o resto com a de agora. A altura do grande é a da última vez que ele foi desenhado.
+     * 1.221.0: cada coluna da Tela cheia em linhas inteiras (coluna-tempo.js): o que acontece agora inteiro, três linhas do
+     * Depois e só então o placar grande (1.183.3); sem lugar, o mesmo duelo mais baixo (data-apertado). Nos nove blocos do
+     * CorrerIA, o mesmo com o que cada coluna tiver.
      */
     _placarCabe() {
-      const pl = this.renderRoot && this.renderRoot.querySelector && this.renderRoot.querySelector(".painel .pn-col.pn-time > #placar-agora:not(.compacto)");
-      if (!pl || typeof getComputedStyle !== "function") return;
-      const r = placarCabe(pl, this._placarGrande, getComputedStyle);
-      this._placarGrande = r.grande;
-      if (r.cabe === pl.hasAttribute("data-apertado")) pl.toggleAttribute("data-apertado", !r.cabe);
+      const r = this.renderRoot;
+      if (!r || !r.querySelectorAll || typeof getComputedStyle !== "function") return;
+      for (const col of r.querySelectorAll(".painel .pn-col")) arrumaColuna(col, (x) => getComputedStyle(x));
     }
 
     /** 1.221.0: a lista dos achados do Procurar (520 px) presa ao campo e sempre dentro da tela (o achadosEsquerda). */
@@ -1069,10 +1049,11 @@ export const PainelMixin = (Base) =>
       if (!p.current.length) return nothing;
       // 1.97.0: Acontecendo agora, the first thing (above A seguir), big, with the live dot and how much of it went by
       // 1.99.0: with its big round icon at the side (that pulses), like the clock of A seguir
-      return html`<div class="pn-now" role="group" aria-label="Acontecendo agora" id="acontecendo-agora" style=${colorVars(this._pnColor(p.current[0]), this._dark)}>
+      // 1.221.0: dois ou mais dizem quantos são, como os grupos das Tarefas do dia: numa tela baixa a lista rola
+      return html`<div class="pn-now${p.current.length > 1 ? " varios" : ""}" role="group" aria-label="Acontecendo agora" id="acontecendo-agora" style=${colorVars(this._pnColor(p.current[0]), this._dark)}>
         <span class="pn-now-badge" aria-hidden="true">${icon("activity")}</span>
         <div class="pn-now-body">
-          <div class="pn-now-head"><span class="overline">Acontecendo agora</span></div>
+          <div class="pn-now-head"><span class="overline">Acontecendo agora</span>${p.current.length > 1 ? html`<small>${p.current.length}</small>` : nothing}</div>
           ${repeat(p.current, (x) => this._pnKey(x), (x) => this._pnLine(x, now, { live: true }))}
         </div>
       </div>`;
@@ -1552,6 +1533,10 @@ export const painelStyles = css`
     background: var(--rv-late);
     border: 2px solid var(--rv-bg);
   }
+  /* 1.221.0: o número das mensagens não lidas do CorrerIA, no lugar do ponto */
+  .painel > .brand-head .full-btn.conv > .side-badge {
+    margin: 0 -4px 0 0;
+  }
   /* the columns: the time (A seguir, Depois), the day (Tarefas do dia, the placar) and the sheet of the MemorIA */
   .pn-col {
     min-width: 0;
@@ -1583,9 +1568,10 @@ export const painelStyles = css`
      o placar completo, com o duelo; quando o grande não cabe na coluna (_placarCabe põe o data-apertado), o mesmo duelo
      mais baixo: o avatar ao lado do nome e dos pontos, o × no meio, a barra e a linha de baixo */
   .painel #placar-agora[data-apertado] {
-    padding-top: 6px;
+    padding-top: 0;
   }
   .painel #placar-agora[data-apertado] > .chores-head {
+    padding-top: 10px;
     padding-bottom: 4px;
   }
   .painel #placar-agora[data-apertado] .duel-side {
@@ -1609,7 +1595,7 @@ export const painelStyles = css`
   }
   .painel #placar-agora[data-apertado] .duel-side > .avatar {
     grid-column: 1;
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 2;
     width: 44px;
     height: 44px;
     font-size: 19px;
@@ -1633,9 +1619,12 @@ export const painelStyles = css`
     grid-row: 2;
     font-size: 36px;
   }
-  .painel #placar-agora[data-apertado] .duel-side small {
+  /* 1.221.0: «5 tarefas · 1 demérito» na largura do lado (ao lado do avatar, quebrava em duas linhas) */
+  .painel #placar-agora[data-apertado] .duel-side > small,
+  .painel #placar-agora[data-apertado] .duel-side.right > small {
+    grid-column: 1 / -1;
     grid-row: 3;
-    font-size: 12.5px;
+    font-size: 13px;
   }
   .painel #placar-agora[data-apertado] .tug {
     height: 8px;
@@ -2372,7 +2361,6 @@ export const painelStyles = css`
   /* 1.97.0: Acontecendo agora, the first thing (above A seguir): what goes on now */
   .pn-now {
     display: flex;
-    align-items: center;
     gap: 6px;
     margin-bottom: 14px;
     padding: 12px 8px 10px 16px;
@@ -2395,9 +2383,16 @@ export const painelStyles = css`
   :host([dark]) .pn-now-head .overline {
     color: var(--c);
   }
+  .pn-now-head small {
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rv-text-2);
+  }
   /* the big round icon, the size of the clock of A seguir, with its ring and a pulse around it */
   .pn-now-badge {
     flex: none;
+    align-self: center;
     width: 80px;
     height: 80px;
     border-radius: 50%;
@@ -2443,6 +2438,16 @@ export const painelStyles = css`
   .pn-now .pn-line.big .pn-tx b {
     font-size: 30px;
   }
+  /* 1.221.0 (CR-T17): dois ou mais ao mesmo tempo, cada um numa linha mais baixa, para todos ficarem à vista */
+  .pn-now.varios .pn-line.big .pn-tx b {
+    font-size: 21px;
+  }
+  .pn-now.varios .pn-line.big .pn-tx small {
+    font-size: 14px;
+  }
+  .pn-now.varios .pn-went {
+    margin-top: 5px;
+  }
   .pn-went {
     display: block;
     width: 100%;
@@ -2458,10 +2463,12 @@ export const painelStyles = css`
     border-radius: 3px;
     background: var(--c);
   }
+  /* 1.221.0: sem lugar ao lado da hora, o «1 remédio» inteiro embaixo dela */
   .pn-big {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 10px;
+    gap: 0 10px;
     margin-top: 2px;
   }
   .pn-big b {
@@ -2474,6 +2481,7 @@ export const painelStyles = css`
   .pn-big small {
     font-size: 18px;
     color: var(--rv-text-2);
+    white-space: nowrap;
   }
   /* one line: the time (Depois), the icon, the text, who, the button */
   .pn-line {
@@ -2587,6 +2595,14 @@ export const painelStyles = css`
   .pn-line.big .pn-tx small {
     font-size: 16px;
   }
+  /* 1.221.0: o nome do que acontece agora e do que vem a seguir, em até duas linhas (antes, «Chamada co…») */
+  .pn-line.big .pn-tx b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .pn-line.late .pn-tx small {
     color: var(--rv-late);
   }
@@ -2697,7 +2713,13 @@ export const painelStyles = css`
   .pn-tasks .part-pick {
     margin-top: 4px;
   }
-  /* 1.127.0: the Tempo of the CorrerIA as a forecast */
+  /* 1.127.0: the Tempo of the CorrerIA as a forecast; 1.221.0: o azul da chuva mais escuro no claro (dava 2,8 de contraste) */
+  .painel {
+    --pn-chuva: #1d6aa8;
+  }
+  :host([dark]) .painel {
+    --pn-chuva: #4a9fe0;
+  }
   .pn-tp-agora {
     display: flex;
     align-items: center;
@@ -2756,7 +2778,7 @@ export const painelStyles = css`
   }
   .pn-tp-hoje .ch,
   .pn-tp-dias .ch {
-    color: #4a9fe0;
+    color: var(--pn-chuva);
   }
   .pn-tp-dias {
     list-style: none;
@@ -2789,7 +2811,7 @@ export const painelStyles = css`
     color: var(--rv-accent-ink, var(--rv-accent));
   }
   .pn-tp-dias li.chove .i {
-    color: #4a9fe0;
+    color: var(--pn-chuva);
   }
   .pn-tp-dias .ch {
     font-size: 12px;
@@ -2982,6 +3004,9 @@ export const painelStyles = css`
     height: 18px;
     color: var(--rv-muted);
   }
+  .pn-cols > .pn-col {
+    container: pn-col / inline-size;
+  }
   @media (min-width: 1100px) {
     /* each column goes down on its own; the sheet fits the screen (1.93.0) */
     /* 1.96.0: with the sheet, the column of A seguir narrower (30% less than in 1.94.0) and the sheet 20% wider */
@@ -3026,37 +3051,44 @@ export const painelStyles = css`
       margin-top: auto;
       flex: none; /* 1.124.0: whole, also in the middle column (the Tarefas do dia give the room) */
     }
-    /* 1.180.0: o placar embaixo do Depois sempre à vista: o Depois cede o lugar (até só o título) */
-    .painel .pn-col.pn-time:has(> #placar-agora) > .panel.pn-later {
-      min-height: 64px;
+    /* 1.221.0 (coluna-tempo.js): a coluna medida: o Acontecendo agora, o A seguir com vários na mesma hora (1.194.1) e o
+       Depois com a altura das linhas que cabem inteiras; o resto rola na lista de cada um (o título fica), e o placar fica
+       sempre à vista (1.180.0). O respiro de baixo é o do cartão, e não o da lista: nele apareceria um pedaço da próxima */
+    .painel .pn-col[data-medida] > .pn-now,
+    .painel .pn-col[data-medida] > .hero-ev.many,
+    .painel .pn-col[data-medida] > .panel.pn-later {
+      flex: none;
+      min-height: 0;
+      max-height: var(--pn-max, none);
+      overflow: hidden;
     }
-    /* (e, numa tela mais baixa, o Acontecendo agora também rola dentro dele) */
-    .painel .pn-col.pn-time:has(> #placar-agora) > .pn-now {
-      flex: 0 1 auto;
-      min-height: 120px;
+    .painel .pn-col[data-medida] > .panel.pn-later:not(.fechada) {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 12px;
+    }
+    .painel .pn-col[data-medida] > .hero-ev.many {
+      padding-bottom: 8px;
+    }
+    .painel .pn-col[data-medida] > .hero-ev.many > :not(.tk-list),
+    .painel .pn-col[data-medida] > .pn-later > :not(.pn-tl) {
+      flex: none;
+    }
+    .painel .pn-col[data-medida] > .pn-now > .pn-now-body,
+    .painel .pn-col[data-medida] > .hero-ev.many > .tk-list,
+    .painel .pn-col[data-medida] > .pn-later > .pn-tl {
       overflow-y: auto;
       overscroll-behavior: contain;
     }
-    /* 1.194.1 (o CI, à meia-noite: quatro remédios na mesma hora deixavam o A seguir com 593 px e o placar fora da tela):
-       o A seguir com vários na mesma hora (os remédios das 8 da casa toda) também cede o lugar: o alto dele fica, e a
-       lista rola dentro do cartão */
-    .painel .pn-col.pn-time:has(> #placar-agora) > .hero-ev.many {
-      flex: 0 1 auto;
-      min-height: 200px;
-      overflow: hidden;
-    }
-    .painel .pn-col.pn-time:has(> #placar-agora) > .hero-ev.many > :not(.tk-list) {
-      flex: none;
-    }
-    .painel .pn-col.pn-time:has(> #placar-agora) > .hero-ev.many > .tk-list {
+    .painel .pn-col[data-medida] > .hero-ev.many > .tk-list,
+    .painel .pn-col[data-medida] > .pn-later > .pn-tl {
       flex: 0 1 auto;
       min-height: 0;
       align-self: stretch;
-      overflow-y: auto;
-      overscroll-behavior: contain;
+      padding-bottom: 0;
     }
     /* (cada linha inteira: quem encolhe é a lista, não as linhas) */
-    .painel .pn-col.pn-time:has(> #placar-agora) > .hero-ev.many > .tk-list > * {
+    .painel .pn-col[data-medida] > .hero-ev.many > .tk-list > * {
       flex: none;
     }
     .painel .pn-col > .panel:last-child,
@@ -3078,6 +3110,125 @@ export const painelStyles = css`
     .painel .pn-col.nove > .full-memo:last-child,
     .painel .pn-col.nove > .pn-chat-slot:last-child {
       margin-bottom: 0;
+    }
+  }
+
+  /* 1.221.0 (CR-T17, CO-T22): numa coluna estreita (a da esquerda a 1280 px, com a folha, e a do celular), as linhas do
+     Depois põem quem fez e os pontos embaixo, numa linha só, na largura toda */
+  @container pn-col (max-width: 380px) {
+    .pn-tl .pn-line {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    .pn-tl .pn-main {
+      display: contents;
+    }
+    .pn-tl .pn-tx {
+      flex-basis: 110px;
+    }
+    .pn-tl .pn-act {
+      flex: 1 0 100%;
+    }
+    /* os pontos junto de quem fez, à direita */
+    .pn-act .qwho {
+      margin-left: 0;
+    }
+  }
+  /* (num celular de 320 px o nome desce para a largura toda: sem a linha das horas por cima dele) */
+  @container pn-col (max-width: 290px) {
+    .pn-tl::before {
+      display: none;
+    }
+  }
+  /* mais estreita, o Acontecendo agora fica sem o desenho grande (cada linha tem o ícone dela), e o «1 de 3» sai de cima do
+     título (as setas ficam) */
+  @container pn-col (max-width: 360px) {
+    .pn-now {
+      padding-left: 10px;
+    }
+    .pn-now-badge,
+    .pn-nav small {
+      display: none;
+    }
+    .tk-list .pn-line.big .pn-main {
+      row-gap: 4px;
+    }
+    .tk-list .pn-line.big .pn-tx b {
+      font-size: 23px;
+    }
+    .tk-list .pn-line.big .pn-tx small {
+      font-size: 14px;
+    }
+    /* sem o × no meio, «6 tarefas · 1 demérito» cabe numa linha */
+    .painel #placar-agora[data-apertado] .duel {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+    }
+    .painel #placar-agora[data-apertado] .duel-x {
+      display: none;
+    }
+  }
+  /* 1.221.0: numa tela baixa (um computador de 900 px), a coluna do tempo mais junta, para caber mais do Depois; mais baixa
+     ainda (um tablet de 820 px, uma TV de 768 px), o placar fica sem a linha de baixo, que repete os números */
+  @media (min-width: 1100px) and (max-height: 960px) {
+    .painel .pn-time > .pn-now,
+    .painel .pn-time > .hero-ev {
+      margin-bottom: 12px;
+    }
+    .pn-time > .pn-now {
+      padding-top: 8px;
+      padding-bottom: 4px;
+    }
+    .pn-time > .pn-now .pn-now-head {
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+    .pn-time > .hero-ev .tk-main {
+      padding-top: 12px;
+      padding-bottom: 10px;
+    }
+    .pn-time > .hero-ev .tk-clock,
+    .pn-time > .hero-ev .tk-clock svg {
+      width: 64px;
+      height: 64px;
+    }
+    .pn-time > .hero-ev .pn-big b {
+      font-size: 44px;
+    }
+    .painel .pn-time > .pn-later:not(.fechada) > .chores-head.sec-head,
+    .painel .pn-time > .pn-quadro:not(.fechada) > .chores-head.sec-head,
+    .painel .pn-time > #placar-agora[data-apertado]:not(.fechada) > .chores-head.sec-head {
+      margin-bottom: 4px;
+      padding-top: 8px;
+      padding-bottom: 4px;
+    }
+    .pn-time > .pn-later .pn-line {
+      min-height: 50px;
+      padding-top: 3px;
+      padding-bottom: 3px;
+    }
+    .painel .pn-time[data-medida] > .panel.pn-later:not(.fechada) {
+      padding-top: 4px;
+      padding-bottom: 8px;
+    }
+  }
+  @media (min-width: 1100px) and (max-height: 840px) {
+    .painel .pn-time > .pn-later:not(.fechada) > .chores-head.sec-head {
+      margin-bottom: 0;
+      padding-bottom: 2px;
+    }
+    .pn-time > .hero-ev .tk-main {
+      padding-top: 8px;
+      padding-bottom: 6px;
+    }
+    .pn-time > .hero-ev .pn-big b {
+      font-size: 36px;
+    }
+    .painel #placar-agora[data-apertado] {
+      padding-bottom: 14px;
+    }
+    .painel #placar-agora[data-apertado] .board-foot {
+      display: none;
     }
   }
 
@@ -3227,6 +3378,14 @@ export const painelStyles = css`
     .painel > .brand-head .full-btn .top-lbl {
       display: none;
     }
+    /* sem o nome, o número das não lidas no canto do botão */
+    .painel > .brand-head .full-btn.conv > .side-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      margin: 0;
+      box-shadow: 0 0 0 2px var(--rv-bg);
+    }
   }
   /* com o Procurar e o Pedir algo lado a lado, o nome a partir de 1400 px: com o nome, abaixo disso, os dois campos ficavam
      com menos de 240 px; a partir dele, os dois com 240 px ou mais */
@@ -3238,6 +3397,13 @@ export const painelStyles = css`
     }
     .painel > .brand-head:has(.pn-pedir) .full-btn .top-lbl {
       display: none;
+    }
+    .painel > .brand-head:has(.pn-pedir) .full-btn.conv > .side-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      margin: 0;
+      box-shadow: 0 0 0 2px var(--rv-bg);
     }
   }
   @media (min-width: 1400px) {

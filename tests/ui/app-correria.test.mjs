@@ -72,6 +72,35 @@ describe("inside the CorrerIA: what the page around says and what the app tells 
     assert.equal(app._conv.fixa, true);
   });
 
+  it("1.221.0: quantas mensagens da Conversa a pessoa não leu, no botão Conversar; zero, sem número; um CorrerIA de antes, o ponto", async () => {
+    const app = await abrir();
+    const conv = () => controls(app.render()).find((c) => /full-btn conv/.test(c.attrs));
+    manda(app, { conversa: { aberta: false, novidade: true, novas: 3 } });
+    assert.equal(app._conv.novas, 3);
+    assert.equal(conv().aria, "Conversar: 3 mensagens não lidas");
+    assert.match(render(app.render()).html, /<span class="top-lbl">Conversar<\/span><span class="side-badge" aria-hidden="true">3<\/span>/, "com o desenho do número do Agora");
+    assert.doesNotMatch(conv().attrs, /novo/, "com o número, sem o ponto");
+    // só o número mudou: desenha de novo; o mesmo, não
+    const antes = app._conv;
+    manda(app, { conversa: { aberta: false, novidade: true, novas: 3 } });
+    assert.equal(app._conv, antes);
+    manda(app, { conversa: { aberta: false, novidade: true, novas: 1 } });
+    assert.notEqual(app._conv, antes);
+    assert.equal(conv().aria, "Conversar: 1 mensagem não lida");
+    manda(app, { conversa: { aberta: false, novidade: true, novas: 120 } });
+    assert.match(render(app.render()).html, /class="side-badge" aria-hidden="true">99\+</);
+    for (const novas of [0, -2, "x", undefined]) {
+      manda(app, { conversa: { aberta: false, novidade: false, novas } });
+      assert.deepEqual([app._conv.novas, conv().aria], [0, "Conversar"], `novas ${novas}`);
+      assert.doesNotMatch(conv().attrs, /novo/);
+    }
+    // um CorrerIA de antes da 1.158.0: só a novidade
+    manda(app, { conversa: { aberta: false, novidade: true } });
+    assert.match(conv().attrs, /class="full-btn conv\s+novo"/);
+    const css = readFileSync(new URL("../../frontend/src/painel.js", import.meta.url), "utf8").replace(/\s+/g, " ");
+    assert.equal((css.match(/\.full-btn\.conv > \.side-badge \{ position: absolute; top: -6px; right: -6px;/g) || []).length, 2, "sem o nome no botão, no canto dele");
+  });
+
   it("1.152.0: o Adicionar do CorrerIA no alto, depois do Sair, só quando ele diz que há o que criar; o toque manda o lugar dele", async () => {
     const app = await abrir();
     manda(app, { conversa: { aberta: false } });

@@ -24,6 +24,14 @@ const SHOWN_LINES = 6;
 export const MEMO_BACK_MS = 3 * 60 * 1000;
 export const MEMO_BACK = [1, 3, 5, 10];
 const MEMO_BACK_MAX = { minutos: 120 };
+/**
+ * O Recolher a Conversa sozinha que o CorrerIA manda ({conversa: {recolher_ms}}), em ms: de 1 a 120 minutos, como ele deixa
+ * escolher (1.221.0: aqui, mais de 1 hora valia por nada); fora disso, 0.
+ */
+export function recolherMs(v) {
+  const n = Number(v);
+  return n >= 60000 && n <= MEMO_BACK_MAX.minutos * 60000 ? n : 0;
+}
 /** A time of the MemorIA, the same across the answers of the minute (to keep the one shown). */
 export const memoKey = (t) => `${t.bloco_id}|${t.inicio}|${t.amanha ? 1 : 0}`;
 // 1.150.0 (o dono, no CorrerIA: "ele deve abrir a anotação atual do memoria ou a última que estava aberta… e também deve ter o
@@ -141,8 +149,8 @@ export const MemoriaMixin = (Base) =>
      * Recolher of its Conversa (Configurações › Opções › Tela cheia), that it tells in {conversa: {recolher_ms}}.
      */
     _memoBackMs() {
-      const rec = this._embedChat && this._conv ? Number(this._conv.recolher_ms) : 0;
-      if (rec >= 60000 && rec <= 3600000) return rec;
+      const rec = this._embedChat && this._conv ? recolherMs(this._conv.recolher_ms) : 0;
+      if (rec) return rec;
       const mins = Number(this._app ? this._app("memo_back", null) : null);
       return Number.isInteger(mins) && mins >= 1 && mins <= MEMO_BACK_MAX.minutos ? mins * 60000 : MEMO_BACK_MS;
     }
@@ -457,7 +465,7 @@ export const MemoriaMixin = (Base) =>
       return html`<div class="panel memo" id="memoria" style=${style}>
         <div class="chores-head sec-head"><span class="sec-ic memo-ic">${icon("notebook-pen")}</span><span class="sec-tx"><span class="overline">MemorIA</span><small>${since}</small></span></div>
         ${pad}
-        ${long ? html`<button class="add-line done-fold memo-more" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._memoOpen = !open), this.requestUpdate())}>${icon(open ? "chevron-down" : "chevron-right")}<span>${open ? "Ver menos" : "Ver mais"}</span></button>` : nothing}
+        ${long ? html`<button class="add-line done-fold memo-more" tabindex="-1" aria-expanded=${open ? "true" : "false"} @click=${() => ((this._memoOpen = !open), this.requestUpdate())}>${icon(open ? "chevron-down" : "chevron-right")}<span>${open ? "Ver menos" : "Ver mais"}</span></button>` : nothing}
       </div>`;
     }
 
