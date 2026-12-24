@@ -1,4 +1,4 @@
-# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the names in the hours of the Calendario in whole lines (CR-T18), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
+# CronologIA 1.221.0: the screens, measured in the browser (320, 390, 1000 and 1280 px): the title and the count of a card never one over the other (CR-T04), the name with room beside the buttons of who did it (CR-T05), the buttons of the Voos inside the card (CR-T06), the finds of the Procurar of the Tela cheia inside the screen (CR-T07), the flight in a short line (CR-T09), one line for each person in Familia (CR-T10, CR-T11), the names in the hours of the Calendario in whole lines (CR-T18), the top of Agora on the computer with no holes: the Procurar across, the folhinha and the Resumo side by side and the first card under the folhinha (CR-T21, FA-V07), the lines of the left column of the Tela cheia whole, also with two at the same time (CR-T17) and inside the CorrerIA (CO-T22).
 import os, sys, asyncio, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stack_lib import Stack, URL, SP, check, wait_for, summary
@@ -46,6 +46,13 @@ COLUNA = """(e) => { const r = e.renderRoot, col = r.querySelector('.pn-col.pn-t
   const ultimo = [...r.querySelector('.pn-col.pn-time').children].filter((x) => x.getClientRects().length).at(-1), pl = r.querySelector('.pn-time > #placar-agora');
   return { agora: linhas('.pn-now', '.pn-now-body'), seguir: linhas('.hero-ev.many', '.tk-list'), depois: linhas('#depois', '.pn-tl'), sobra: Math.round(col.bottom - ultimo.getBoundingClientRect().bottom), baixo: !!pl && pl.hasAttribute('data-apertado'),
     nomes: [...r.querySelectorAll('.pn-now .pn-tx b')].map((x) => x.scrollHeight <= x.clientHeight + 1 && x.scrollWidth <= x.clientWidth + 1), conta: [...r.querySelectorAll('.pn-time .pn-nav small')].filter((x) => x.getClientRects().length).length }; }"""
+# the top of Agora on the computer: the Procurar as wide as the cards; the folhinha and the Resumo first, on the same line; in each column, only the 18 px between a card and the next (a hole is more), and the icons of the Resumo under the one of its title
+ALTO = """(e) => { const r = e.renderRoot, cx = (x) => { const b = x.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; };
+  const g = r.querySelector('.now-grade'), G = cx(g), B = cx(r.querySelector('.now-busca')), cs = [...g.children].map((c) => ({ id: c.id || c.className, ...cx(c) })), s = cs[1], buracos = [];
+  const largo = (c) => c.r - c.l > (G.r - G.l) * 0.75;
+  for (const x of [G.l, s.l]) { const col = cs.filter((c) => largo(c) || c.l === x).sort((a, b) => a.t - b.t); col.forEach((c, i) => { const v = i ? c.t - col[i - 1].b : c.t - G.t + 18; if (v < 17 || v > 21) buracos.push([i ? col[i - 1].id : 'alto', c.id, v]); }); }
+  const ic = (q) => Math.round(r.querySelector(q).getBoundingClientRect().left);
+  return { busca: [B.l - G.l, G.r - B.r, G.t - B.b], dois: [cs[0].id, s.id, cs[0].t - s.t], embaixo: cs.filter((c) => c.l === G.l).sort((a, b) => a.t - b.t)[1].id, buracos, icones: ic('.home-resumo .fact-row .sec-ic') - ic('.home-resumo > .sec-head .sec-ic'), cartoes: cs.length }; }"""
 VOOS = """(e, [hoje, depois]) => { e._loadVoos = async () => {}; e._voos = { tem_chave: true, cota: { usadas: 134, limite: 1000, restam: 866 }, voos: [
   { id: 'v1', codigo: 'XX3045', data: hoje, nota: 'Ida da Ana', status: { origem: 'AAA', destino: 'BBB', partida_prev: hoje + ' 14:30', partida_est: hoje + ' 15:05', terminal_partida: '2', portao_partida: '14', situacao_txt: 'Programado', atraso_min: 35 } },
   { id: 'v2', codigo: 'XX4100', data: depois, nota: '', status: null }] }; e.requestUpdate(); return e.updateComplete.then(() => true); }"""
@@ -72,6 +79,13 @@ async def main():
                 check(len(nomes) > 0 and not ruins, f"{w}px {tela}: the {len(nomes)} names beside the buttons of who did it have 140 px ({ruins})")
                 await cabe(tela)
                 await pg.screenshot(path=f"{SP}/shots/crt21-{w}-{tela}.png", full_page=True)
+            # CR-T21, FA-V07 (we are in Agora)
+            for ordem in (None, ["away", "search", "home", "todos", "day", "gavisos", "meds", "memoria", "bills", "now"]) if w >= 1000 else ():
+                if ordem:
+                    await a.evaluate("(e, o) => { e._nowOrder = () => o; e.requestUpdate(); }", ordem); await pg.wait_for_timeout(500)
+                alto = await a.evaluate(ALTO)
+                check(alto["busca"] == [0, 0, 18] and alto["dois"] == ["folhinha now-hero", "agora-resumo", 0] and alto["cartoes"] >= 5 and not alto["buracos"] and alto["icones"] == 0 and alto["embaixo"] == ("panel agenda dobra" if ordem else "remedios-hoje"),
+                      f"{w}px Agora{', the Rotina first' if ordem else ''}: the Procurar across, the folhinha and the Resumo on one line, the first card under the folhinha and no holes ({alto})")
             # CR-T18
             await vai("/calendario")
             for modo in ("semana", "3dias", "dia"):

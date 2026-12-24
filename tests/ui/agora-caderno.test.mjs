@@ -212,17 +212,20 @@ describe("1.182.0: o caderno e o Resumo do Agora", () => {
     assert.ok(v.fns.every((f) => f === nothing), "no click and no keydown (lit binds nothing)");
   });
 
-  it("Agora: the notebook with the search and the Resumo on the computer; the notebook alone on the phone; none in Tela cheia", async () => {
+  it("Agora: the search in a line of its own, the notebook and the Resumo on top of the cards on the computer; the notebook alone on the phone; none in Tela cheia", async () => {
     const app = await novoApp();
     app._home = casa();
     app._desk = true;
     const h = render(app._renderNow()).html;
-    assert.match(h, /<div class="home-top"><div class="folhinha now-hero">[\s\S]*?<div class="home-side"><div class="busca-linha now-busca">[\s\S]*?<section class="panel home-resumo" id="agora-resumo">/);
-    assert.ok(h.indexOf("home-top") < h.indexOf("now-grade"), "the notebook above the cards");
+    // 1.221.0 (CR-T21, FA-V07: a folhinha solta no meio de um vazio): o Procurar em cima, e a folhinha e o Resumo, os dois
+    // primeiros da grade dos cartões
+    assert.match(h, /<div class="busca-linha now-busca">[\s\S]*?<div class="now-grade "><div class="folhinha now-hero">[\s\S]*?<\/div><section class="panel home-resumo" id="agora-resumo">[\s\S]*?<\/section>\s*<div class="panel meds/);
+    assert.equal((h.match(/now-busca/g) || []).length, 1);
+    assert.doesNotMatch(h, /home-top|home-side/);
     app._desk = false;
     const c = render(app._renderNow()).html;
     assert.match(c, /<div class="folhinha now-hero">/);
-    assert.doesNotMatch(c, /agora-resumo|home-top/);
+    assert.doesNotMatch(c, /agora-resumo|now-grade/);
     app._fullOn = () => true;
     const t = render(app._renderNow()).html;
     assert.doesNotMatch(t, /now-hero|agora-resumo/);
@@ -230,10 +233,13 @@ describe("1.182.0: o caderno e o Resumo do Agora", () => {
 
   it("the CSS: the Resumo only on the computer, beside the notebook, as in the ResolvIA", () => {
     const css = ler("frontend/src/agora-resumo.js");
-    assert.match(css, /\.facts,\s+\.home-side > \.panel\.home-resumo \{\s+display: none;/);
-    // 1.202.0 (o dono: "deixar alinhado"): as colunas da grade dos cartões (duas iguais, 18 px), o Resumo e o Procurar
-    // alinhados com os cartões da direita
-    assert.match(css, /@media \(min-width: 1000px\) \{[\s\S]*?\.home-top \{\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);\s+gap: 18px;/);
+    assert.match(css, /\.facts \{\s+display: none;/);
+    // 1.202.0 (o dono: "deixar alinhado"): as colunas dos cartões; 1.221.0: na própria grade deles, a folhinha à esquerda, o
+    // Resumo à direita e o primeiro cartão embaixo da folhinha; para a altura do Resumo, quem cresce é a folha do dia
+    assert.match(css, /@media \(min-width: 1000px\) \{[\s\S]*?\.now-grade > \.folhinha \{\s+grid-column: 1;\s+display: flex;\s+flex-direction: column;/);
+    assert.match(css, /\.now-grade > \.folhinha > \.fl-folha \{\s+flex: 1 0 auto;/);
+    assert.match(css, /\.now-grade > \.panel\.home-resumo \{\s+grid-column: 2;[\s\S]*?\.now-grade > \.home-resumo \+ \* \{\s+grid-column: 1;/);
+    assert.match(ler("frontend/src/styles.js"), /\.now-page > \.now-busca \{\s+margin-bottom: 18px;/);
     assert.match(css, /\.fact-row \{\s+display: grid;\s+grid-template-columns: 150px minmax\(0, 1fr\) auto;/);
     assert.match(css, /\.fact-row:last-child \{\s+border-bottom: 0;/);
     assert.doesNotMatch(css, /:hover/, "passing the mouse paints nothing");

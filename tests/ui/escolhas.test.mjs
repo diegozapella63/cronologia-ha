@@ -119,10 +119,17 @@ describe("1.153.0: the Agora on the computer with one column only", () => {
   it("two cards or more: one grid, the mosaic of two columns", async () => {
     const app = await agora();
     app._renderMedsPanel = () => html`<section class="panel meds">Remédios de hoje</section>`;
-    app._renderTodosPanel = () => html`<section class="panel todos">Tarefas</section>`;
+    app._renderBillsPanel = () => html`<section class="panel bills">Contas a pagar</section>`;
     const h = render(app._renderNow()).html;
     assert.match(h, /class="now-grade "/);
     assert.doesNotMatch(h, /now-main|now-side|now-cols/);
+  });
+  // 1.221.0: as Tarefas já ficam na largura toda; os Remédios com elas ficavam com a coluna do lado vazia
+  it("one card of half width and the Tarefas (across the page): both across", async () => {
+    const app = await agora();
+    app._renderMedsPanel = () => html`<section class="panel meds">Remédios de hoje</section>`;
+    app._renderTodosPanel = () => html`<section class="panel todos">Tarefas</section>`;
+    assert.match(render(app._renderNow()).html, /class="now-grade solo"/);
   });
   it("one card only (the Remédios de hoje in the férias): across the page", async () => {
     const app = await agora();
@@ -135,8 +142,9 @@ describe("1.153.0: the Agora on the computer with one column only", () => {
   });
   it("the doses of the card alone: two columns, the name of each person and the rest across the card", () => {
     const css = ler("frontend/src/styles.js");
-    assert.match(css, /\.now-grade\.solo \{\s+grid-template-columns: minmax\(0, 1fr\);/);
-    assert.match(css, /\.now-grade\.solo \.panel\.meds \{\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    assert.match(css, /\.now-grade\.solo \.panel\.meds > :not\(\.dose\) \{\s+grid-column: 1 \/ -1;/);
+    // 1.221.0: a folhinha e o Resumo em cima, lado a lado; e vale também para o que ficou sozinho entre dois largos (.larga)
+    assert.match(css, /\.now-grade\.solo > :not\(\.folhinha\):not\(\.home-resumo\),\s+\.now-grade > \.larga \{\s+grid-column: 1 \/ -1;/);
+    assert.match(css, /\.now-grade\.solo \.panel\.meds,\s+\.now-grade > \.panel\.meds\.larga \{\s+display: grid;\s+grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    assert.match(css, /\.now-grade\.solo \.panel\.meds > :not\(\.dose\),\s+\.now-grade > \.panel\.meds\.larga > :not\(\.dose\) \{\s+grid-column: 1 \/ -1;/);
   });
 });

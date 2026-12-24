@@ -3855,19 +3855,26 @@ export const extraStyles = css`
       box-shadow: inset -1px 0 0 var(--rv-line);
       margin-right: 0;
     }
-    /* 1.153.0: um cartão só, na largura toda; os Remédios de hoje com as doses em duas colunas; o nome de cada pessoa, o
-       aviso dos atrasados e o resto na largura do cartão */
-    .now-grade.solo {
-      grid-template-columns: minmax(0, 1fr);
+    /* 1.153.0: um cartão só (1.221.0: ou sozinho entre dois largos), na largura toda; os Remédios de hoje com as doses em duas
+       colunas; o nome de cada pessoa, o aviso dos atrasados e o resto na largura do cartão */
+    .now-grade.solo > :not(.folhinha):not(.home-resumo),
+    .now-grade > .larga {
+      grid-column: 1 / -1;
     }
-    .now-grade.solo .panel.meds {
+    .now-grade.solo .panel.meds,
+    .now-grade > .panel.meds.larga {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 12px;
       align-items: start;
     }
-    .now-grade.solo .panel.meds > :not(.dose) {
+    .now-grade.solo .panel.meds > :not(.dose),
+    .now-grade > .panel.meds.larga > :not(.dose) {
       grid-column: 1 / -1;
+    }
+    /* 1.221.0: o Procurar numa linha só dele, com o mesmo vão dos cartões embaixo */
+    .now-page > .now-busca {
+      margin-bottom: 18px;
     }
     /* 1.154.0 (o dono: "avisos do gerencia no agora do cronologia também em duas colunas"): os Avisos do GerencIA também,
        o título na largura do cartão; 1.181.0 (o dono, com os Avisos do GerencIA: "os avisos devem ficar em 2 colunas

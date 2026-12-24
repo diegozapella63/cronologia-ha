@@ -39,7 +39,7 @@ let feriadosOn = true;
 const feriado = (d) => (feriadosOn ? feriadoNacional(d) : null);
 import { TasksMixin, TODO_COLOR } from "./tasks.js";
 import { MemoriaMixin, memoriaStyles, recolherMs } from "./memoria-card.js";
-import { AgoraResumoMixin, agoraResumoStyles } from "./agora-resumo.js"; // 1.182.0: o caderno e o Resumo do Agora
+import { AgoraResumoMixin, agoraResumoStyles, filaDoAgora } from "./agora-resumo.js"; // 1.182.0: a folhinha e o Resumo do Agora
 import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
 import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Informações médicas nos remédios
 import { MudouMixin } from "./mudou.js"; // 1.221.0: outra pessoa mudou o compromisso com a janela aberta
@@ -717,6 +717,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
    * .now-grade do Agora é um mosaico. As linhas da grade têm 2 px (MOSAICO_LINHA) e cada cartão ocupa as linhas da altura
    * dele com o vão (MOSAICO_VAO, a margem de baixo), então o seguinte entra na coluna mais curta. No fim de cada trecho (até
    * um cartão na largura toda, a Rotina da casa), o último de cada coluna estica até o mais comprido; o fechado não estica.
+   * 1.221.0: a folhinha e o Resumo são os dois primeiros da grade do Agora; e nela o que ficou sozinho num trecho (.larga)
+   * também ocupa a largura toda, sem a coluna vazia ao lado (1.153.0).
    */
   _mosaico() {
     // 1.179.0 (o dono, no Relatório: "em telas grandes poderia quebrar em 2 colunas, igual fizemos nos outros apps"): o
@@ -735,14 +737,22 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
 
   _mosaicoDe(g, agora) {
     const cards = [...g.children];
-    cards.forEach((c) => c.style.removeProperty("--mos"));
+    cards.forEach((c) => {
+      c.style.removeProperty("--mos");
+      c.classList.remove("larga");
+    });
     g.style.removeProperty("--fechada-h");
     g.classList.remove("mosaico");
     if (agora) this._memoEncher(false); // 1.159.0: a folha do MemorIA medida com as 6 linhas de sempre
-    if (!this._desk || g.classList.contains("solo") || getComputedStyle(g).gridTemplateColumns.split(" ").length < 2) return;
-    g.classList.add("mosaico", "medindo"); // as alturas sem esticar
-    const alt = cards.map((c) => c.getBoundingClientRect().height);
-    g.classList.remove("medindo");
+    if (!this._desk || getComputedStyle(g).gridTemplateColumns.split(" ").length < 2) return;
+    /** As alturas sem esticar. */
+    const medir = (quais) => {
+      g.classList.add("mosaico", "medindo");
+      const hs = quais.map((c) => c.getBoundingClientRect().height);
+      g.classList.remove("medindo");
+      return hs;
+    };
+    const alt = medir(cards);
     // 1.160.0 (o dono, com o MemorIA e os Remédios de hoje fechados lado a lado: "deixar do mesmo tamanho, veja que o card
     // tem tamanhos diferentes"): todo fechado com a altura do mais alto dos fechados (o --fechada-h, o min-height deles)
     const fech = cards.map((c, i) => (c.classList.contains("fechada") ? i : -1)).filter((i) => i >= 0);
@@ -751,7 +761,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       g.style.setProperty("--fechada-h", `${Math.ceil(h)}px`);
       fech.forEach((i) => (alt[i] = h));
     }
-    const span = alt.map((a) => Math.max(1, Math.ceil((a + MOSAICO_VAO) / MOSAICO_LINHA)));
+    const linhas = (a) => Math.max(1, Math.ceil((a + MOSAICO_VAO) / MOSAICO_LINHA));
+    const span = alt.map(linhas);
     cards.forEach((c, i) => c.style.setProperty("--mos", span[i]));
     const larg = g.getBoundingClientRect().width;
     const fim = (ts) => {
@@ -768,15 +779,24 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       });
     };
     // 1.160.3: os trechos pela posição na tela (o dense leva um cartão de depois para o vão de antes do largo)
-    const caixas = cards.map((c) => c.getBoundingClientRect());
-    const largos = caixas.filter((r) => r.width > larg * 0.75).map((r) => r.top);
-    const trechos = new Map();
-    caixas.forEach((r, i) => {
-      if (r.width > larg * 0.75) return;
-      const t = largos.filter((y) => y <= r.top).length;
-      trechos.set(t, [...(trechos.get(t) || []), i]);
+    const trechos = () => {
+      const caixas = cards.map((c) => c.getBoundingClientRect());
+      const largos = caixas.filter((r) => r.width > larg * 0.75).map((r) => r.top);
+      const ts = new Map();
+      caixas.forEach((r, i) => {
+        if (r.width > larg * 0.75) return;
+        const t = largos.filter((y) => y <= r.top).length;
+        ts.set(t, [...(ts.get(t) || []), i]);
+      });
+      return ts;
+    };
+    const sos = agora ? [...trechos().values()].filter((ts) => ts.length === 1).flat() : [];
+    sos.forEach((i) => {
+      cards[i].classList.add("larga");
+      span[i] = linhas(medir([cards[i]])[0]);
+      cards[i].style.setProperty("--mos", span[i]);
     });
-    trechos.forEach(fim);
+    trechos().forEach(fim);
     if (agora) this._memoEncher(true);
   }
 
@@ -3680,20 +3700,18 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       // disponivel é os remédios de hoje, coloca em 2 colunas dai, igual fizemos em outros apps"): uma coluna vazia sai, e
       // a outra fica na largura toda (.now-grade.solo), com as doses em duas colunas
       // 1.155.0 (o dono: "rotinas deixa em duas colunas, faz os cards se organizarem, igual fizemos na parte das rondas, no
-      // correria"; "veja como os cards estão feios e mal distribuidos"): os cartões numa grade só, na ordem da pessoa (o
-      // placar logo depois dos remédios), em mosaico (_mosaico): cada um entra na coluna mais curta; a Rotina da casa na
-      // largura toda, com as rotinas em duas colunas. Um cartão só: na largura toda (.solo), com a lista em duas colunas.
+      // correria"; "veja como os cards estão feios e mal distribuidos"): os cartões numa grade só, na ordem da pessoa, em
+      // mosaico (_mosaico): cada um entra na coluna mais curta; a Rotina da casa na largura toda, com as rotinas em duas
+      // colunas. Um cartão só: na largura toda (.solo), com a lista em duas colunas.
       const tem = (x) => x != null && x !== nothing && x !== "";
-      const cards = order.filter((id) => id !== "away" && id !== "search").flatMap((id) => (id === "meds" ? [parts[id], placar] : [parts[id]])).filter(tem);
-      if (!order.includes("meds")) cards.unshift(...[placar].filter(tem));
-      const solo = cards.length < 2;
       // 1.182.0 (o dono: "no agora do cronologia faltou a parte de resumos e um card bonitinho algo para ficar
-      // aparecendo, igual o resolvia, inventaria"): o caderno à esquerda e, à direita, a busca e o Resumo
+      // aparecendo, igual o resolvia, inventaria"): a folhinha e o Resumo; 1.221.0: no alto da grade dos cartões
+      // (filaDoAgora), com o Procurar numa linha só dele em cima
+      const { fila, solo } = filaDoAgora(order.filter((id) => id !== "away" && id !== "search" && tem(parts[id])));
       return html`<section class="page now-page">
         ${this._renderHead("Agora", status)}
-        ${pick(["away"])}
-        <div class="home-top">${this._renderNowHero(now)}<div class="home-side">${order.includes("search") ? parts.search : nothing}${this._renderNowResumo(now, { current: current[0] || null, next: next || null })}</div></div>
-        <div class="now-grade ${solo ? "solo" : ""}">${cards}</div>
+        ${pick(["away", "search"])}
+        <div class="now-grade ${solo ? "solo" : ""}">${this._renderNowHero(now)}${this._renderNowResumo(now, { current: current[0] || null, next: next || null })}${fila.map((id) => parts[id])}</div>
         ${orderBtn}
       </section>`;
     }

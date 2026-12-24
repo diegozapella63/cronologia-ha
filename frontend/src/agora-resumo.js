@@ -3,8 +3,8 @@
 // "deixa diferente para que cada app tenha a sua 'assinatura' na entrada"): a folhinha, o calendário de mesa da casa: a
 // faixa do mês e do ano na cor do app, com as duas argolas; a folha do dia (o número grande e o dia da semana) e, ao lado,
 // o olá e o que ainda falta hoje; sem nada, o carimbo EM DIA; embaixo, as folhas dos próximos dias. No computador, ao lado
-// dela, a busca e o cartão Resumo (o _renderHomeFacts do ResolvIA): uma linha por assunto, que leva ao cartão dele. Na Tela
-// cheia, nada disso.
+// dela, o cartão Resumo (o _renderHomeFacts do ResolvIA): uma linha por assunto, que leva ao cartão dele; os dois ficam no
+// alto da grade dos cartões (filaDoAgora). Na Tela cheia, nada disso.
 // Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, css } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
@@ -18,6 +18,24 @@ const icon = (name, cls = "") =>
 
 /** Até 2 nomes, «e mais N» depois. */
 export const nomes = (lista) => (lista.length > 2 ? `${lista.slice(0, 2).join(", ")} e mais ${lista.length - 2}` : lista.join(", "));
+
+/** Os cartões do Agora que ocupam a largura toda no computador (styles.js, .now-grade); os outros, meia largura. */
+const LARGOS = new Set(["gavisos", "home", "todos"]);
+
+/**
+ * 1.221.0 (o PADROES.md, «Tela grande»: «sem buraco embaixo de um cartão baixo»; a folhinha ficava solta no meio, com 200 px
+ * vazios em cima e embaixo): os cartões do Agora no computador, na grade em que a folhinha e o Resumo são os dois primeiros. A
+ * ordem é a da pessoa, com o primeiro grupo de meia largura antes dos largos que vinham na frente dele: ele começa embaixo da
+ * folhinha. solo: um só de meia largura fica na largura toda (1.153.0), e a folhinha e o Resumo, com a mesma altura.
+ */
+export function filaDoAgora(ids) {
+  const meia = (id) => !LARGOS.has(id);
+  if (ids.filter(meia).length < 2) return { fila: ids, solo: true };
+  const de = ids.findIndex(meia);
+  let ate = de;
+  while (ate < ids.length && meia(ids[ate])) ate++;
+  return { fila: [...ids.slice(de, ate), ...ids.slice(0, de), ...ids.slice(ate)], solo: false };
+}
 
 /**
  * O que ainda falta hoje, de quem olha: as doses não tomadas (as puladas não contam), as rotinas não feitas e as tarefas
@@ -125,7 +143,7 @@ export const AgoraResumoMixin = (Base) =>
       return out;
     }
 
-    /** O cartão Resumo (só no computador, ao lado do caderno). */
+    /** O cartão Resumo (só no computador, ao lado da folhinha). */
     _renderNowResumo(now, quando = {}) {
       if (!this._home) return nothing;
       const linhas = this._resumoLinhas(now, quando);
@@ -325,35 +343,35 @@ export const agoraResumoStyles = css`
       padding-right: 14px;
     }
   }
-  .facts,
-  .home-side > .panel.home-resumo {
+  .facts {
     display: none;
   }
   @media (min-width: 1000px) {
     /* 1.202.0 (o dono: "deixar alinhado, veja que o card de remédios está maior que o card de resumo em cima e o procurar"):
-       as mesmas colunas da grade dos cartões (o .now-grade: duas iguais, 18 px entre elas), e o Procurar e o Resumo começam
-       e terminam com os cartões da coluna da direita */
-    .home-top {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-      align-items: center;
+       as mesmas colunas dos cartões; 1.221.0: na própria grade deles (o .now-grade), a folhinha à esquerda e o Resumo à
+       direita, com o alto na mesma linha, e o primeiro cartão embaixo da folhinha. Para ficar com a altura do Resumo, quem
+       cresce é a folha do dia */
+    .now-grade > .folhinha {
+      grid-column: 1;
+      display: flex;
+      flex-direction: column;
       margin: 0 0 18px;
     }
-    .home-top .folhinha {
-      margin: 18px 4px 0;
+    .now-grade > .folhinha > .fl-folha {
+      flex: 1 0 auto;
     }
-    .home-side {
-      margin: 0;
-      min-width: 0;
+    .now-grade > .panel.home-resumo {
+      grid-column: 2;
+      padding: 0 0 4px;
     }
-    .home-side > .panel.home-resumo {
-      display: block;
-      margin: 0;
+    .now-grade > .home-resumo + * {
+      grid-column: 1;
     }
+    /* (o ícone de cada linha embaixo do ícone do título) */
     .facts {
       display: grid;
       margin: 0;
+      padding: 0 18px;
       container-type: inline-size;
     }
     .fact-row {
@@ -361,7 +379,7 @@ export const agoraResumoStyles = css`
       grid-template-columns: 150px minmax(0, 1fr) auto;
       gap: 12px;
       align-items: center;
-      padding: 9px 4px;
+      padding: 9px 0;
       border-bottom: 1px solid var(--rv-line);
     }
     .fact-row:last-child {

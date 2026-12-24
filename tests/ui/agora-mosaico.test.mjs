@@ -94,7 +94,7 @@ describe("1.155.0: o Agora do computador em mosaico", () => {
       assert.equal(d.props.get("--mos"), String(Math.ceil((80 + 18) / 2) + 60));
       assert.equal(c.props.get("--mos"), String(Math.ceil((300 + 18) / 2)), "the longest stays");
       assert.equal(b.props.get("--mos"), String(Math.ceil((200 + 18) / 2)), "a closed card is not stretched");
-      // uma coluna só (o celular, ou o .solo): nada de mosaico
+      // uma coluna só: nada de mosaico
       globalThis.getComputedStyle = () => ({ gridTemplateColumns: "900px" });
       app._mosaico();
       assert.ok(!g.classList.contains("mosaico"));
@@ -131,6 +131,55 @@ describe("1.155.0: o Agora do computador em mosaico", () => {
       assert.equal(tarefas.props.get("--mos"), String(Math.ceil((250 + 18) / 2) + 75), "the Tarefas stretch to the bottom of the Remédios");
       assert.equal(meds.props.get("--mos"), String(Math.ceil((400 + 18) / 2)));
       assert.equal(avisos.props.get("--mos"), String(Math.ceil((500 + 18) / 2)), "alone under the wide one: not stretched by the Tarefas");
+    } finally {
+      globalThis.getComputedStyle = antes;
+    }
+  });
+
+  // 1.221.0 (CR-T21, FA-V07: "sobra um vazio grande em volta da folhinha"; o PADROES.md, «sem buraco embaixo de um cartão baixo»)
+  it("filaDoAgora: the order of the person, with the first group of half width right under the folhinha; one alone, across", async () => {
+    const { filaDoAgora } = await import("../../frontend/src/agora-resumo.js");
+    const sempre = ["meds", "bills", "gavisos", "now", "day", "memoria", "home", "todos"];
+    assert.deepEqual(filaDoAgora(sempre), { fila: sempre, solo: false }, "the order of always stays");
+    assert.deepEqual(filaDoAgora(["home", "todos", "day", "gavisos", "meds", "memoria"]), { fila: ["day", "home", "todos", "gavisos", "meds", "memoria"], solo: false });
+    assert.deepEqual(filaDoAgora(["gavisos", "day", "memoria", "home"]).fila, ["day", "memoria", "gavisos", "home"], "the whole group goes up: none is left alone");
+    assert.deepEqual(filaDoAgora(["home", "meds"]), { fila: ["home", "meds"], solo: true }, "one of half width: across the page, in the order of the person");
+    assert.deepEqual([filaDoAgora(["home"]).solo, filaDoAgora([])], [true, { fila: [], solo: true }]);
+  });
+
+  it("_mosaico: the folhinha grows to the height of the Resumo when nothing goes under it; a card left alone goes across the page, not in the Relatório", async () => {
+    const app = await novoApp();
+    app._desk = true;
+    const monta = () => {
+      const folhinha = caixa(rect(0, 0, 440, 270));
+      const resumo = caixa(rect(460, 0, 440, 400), ["panel", "home-resumo"]);
+      const rotina = caixa(rect(0, 418, 900, 300));
+      const memo = caixa(rect(0, 736, 440, 200));
+      const tarefas = caixa(rect(0, 954, 900, 120));
+      const g = caixa(rect(0, 0, 900, 1100));
+      g.children = [folhinha, resumo, rotina, memo, tarefas];
+      return { g, folhinha, resumo, memo };
+    };
+    const antes = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = () => ({ gridTemplateColumns: "440px 440px" });
+    try {
+      const a = monta();
+      a.g.classList.add("solo");
+      Object.defineProperty(app, "renderRoot", { value: raizCom(".now-grade", a.g), configurable: true });
+      app._mosaico();
+      assert.equal(a.folhinha.props.get("--mos"), String(Math.ceil((270 + 18) / 2) + 65), "130 px more: as tall as the Resumo, also with one card only");
+      assert.equal(a.resumo.props.get("--mos"), String(Math.ceil((400 + 18) / 2)));
+      assert.deepEqual([a.memo, a.folhinha, a.resumo].map((c) => c.classList.contains("larga")), [true, false, false]);
+      assert.equal(a.memo.props.get("--mos"), String(Math.ceil((200 + 18) / 2)), "measured again in its new width");
+      // (no próximo desenho, começa de novo: com companhia, volta à coluna dela)
+      a.memo.r = rect(0, 0, 440, 200);
+      a.memo.getBoundingClientRect = () => rect(0, 100, 440, 200);
+      app._mosaico();
+      assert.ok(!a.memo.classList.contains("larga"));
+      const b = monta();
+      Object.defineProperty(app, "renderRoot", { value: raizCom(".rep-grade", b.g), configurable: true });
+      app._mosaico();
+      assert.ok(!b.memo.classList.contains("larga"), "the Relatório stays in its columns");
     } finally {
       globalThis.getComputedStyle = antes;
     }
@@ -254,7 +303,7 @@ describe("1.159.0: a folha do MemorIA enche o cartão", () => {
     const app = ler("frontend/src/cronologia-app.js");
     // 1.179.0: o mesmo mosaico no Relatório (o _mosaicoDe); a folha só no do Agora
     assert.match(app, /g\.classList\.remove\("mosaico"\);\s+if \(agora\) this\._memoEncher\(false\);/);
-    assert.match(app, /trechos\.forEach\(fim\);\s+if \(agora\) this\._memoEncher\(true\);/);
+    assert.match(app, /trechos\(\)\.forEach\(fim\);\s+if \(agora\) this\._memoEncher\(true\);/);
     assert.match(app, /querySelector\("\.rep-grade"\);\s+if \(rel\) this\._mosaicoDe\(rel, false\);/);
   });
 });
