@@ -167,7 +167,7 @@ async def main():
         await A.goto(URL); await A.wait_for_timeout(1800)
         a = A.locator("cronologia-app")
         await A.evaluate("() => document.querySelector('cronologia-app')._go('/config/opcoes')"); await A.wait_for_timeout(700)
-        sw = a.locator("input[aria-label='Placar na tela cheia da Agora']")
+        sw = a.locator("input[aria-label='Placar na tela cheia do Agora']")
         check(await sw.count() == 1 and await sw.is_checked(), "Configurações › Opções: Na tela cheia do Agora, ligado de início")
         await sw.uncheck(); await A.wait_for_timeout(600)
         await A.evaluate("() => document.querySelector('cronologia-app')._go('/')"); await A.wait_for_timeout(900)
@@ -175,7 +175,7 @@ async def main():
         check(await A.evaluate(FULL) and await a.locator("#placar-agora").count() == 0, "desligado: a tela cheia sem o placar")
         await A.keyboard.press("Escape"); await A.wait_for_timeout(300)
         await A.evaluate("() => document.querySelector('cronologia-app')._go('/config/opcoes')"); await A.wait_for_timeout(700)
-        await a.locator("input[aria-label='Placar na tela cheia da Agora']").check(); await A.wait_for_timeout(500)
+        await a.locator("input[aria-label='Placar na tela cheia do Agora']").check(); await A.wait_for_timeout(500)
         await ctx.close()
         # sem folha agora: a tela cheia de sempre
         STATE["agora"] = False
