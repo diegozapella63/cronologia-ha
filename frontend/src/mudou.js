@@ -176,12 +176,13 @@ export const MudouMixin = (Base) =>
      * Salvar o meu (por cima do novo) ou, do que não está mais lá, Adicionar de novo: de um dia de uma série, só ele (antes, criava
      * outra série ao lado da que continua).
      */
-    _salvarMeu() {
+    async _salvarMeu() {
       const { saiu, agora, continua, cal } = this._form;
       const pai = this._parentSheet.form;
       const umDia = soEsteDia(pai);
-      this._voltarAoPai(saiu ? { mode: "add", dup: true, deNovo: true, uid: null, rid: null, raw: null, ...umDia } : { porCima: true, ...passaASer(pai, agora, cal), ...(continua && !agora.rrule ? umDia : {}) });
-      return this._saveForm();
+      this._voltarAoPai(saiu ? { mode: "add", dup: true, deNovo: true, uid: null, rid: null, raw: null, ...umDia } : { porCima: true, ...passaASer(pai, agora, cal), ...(continua && !agora.rrule ? umDia : {}) }, true);
+      await this._saveForm(); // (a da série, «Só este evento», abre no lugar desta)
+      this._sobraSai();
     }
 
     _renderMudou() {

@@ -167,6 +167,58 @@ describe("a troca no Google: o Salvar da janela", () => {
   });
 });
 
+describe("a troca no Google: a cópia que uma tentativa de antes deixou no dia novo", () => {
+  const horta = (dias, mais = {}) => ({ summary: "Regar a horta", start: hoje, end: dia(1), description: ["#rotina", "Quem faz: Ana", "Pontos: 10", "Volta: 2 dias depois de feita", ...(dias ? [`Feito em: ${dias}`] : [])].join("\n"), ...mais });
+  const noDiaNovo = { start: dia(2), end: dia(3) };
+  const br = (n) => dia(n).split("-").reverse().join("/");
+  const faz = async (casa) => {
+    const { uid } = casa.eventos()[0];
+    await casa.home.check(casa.chave(casa.home.tracked.get(CASA).events.find((e) => e.uid === uid)), true, "App", "rotina", "Ana");
+    return casa.eventos().map((e) => [ymd(new Date(e.start)), e.uid]);
+  };
+
+  it("com o «Feito em» atrasado, ela sai: fica uma só, com o dia de hoje, e o anexo dela vem junto", async () => {
+    const casa = casaViva();
+    casa.criar(horta(br(-2)));
+    casa.criar(horta("", noDiaNovo));
+    const [antes, copia] = casa.eventos();
+    const foto = anexar(casa, copia, "manutencao");
+    const ficou = await faz(casa);
+    assert.deepEqual(ficou.map(([d]) => d), [dia(2)]);
+    const [e] = casa.eventos();
+    assert.ok(![antes.uid, copia.uid].includes(e.uid));
+    assert.match(e.description, new RegExp(`Feito em: ${br(0)}, ${br(-2)}`));
+    assert.deepEqual(casa.arquivos.lista(`${CASA}|${e.uid}`).map((a) => a.id), [foto]);
+    for (const uid of [antes.uid, copia.uid]) assert.equal(casa.home.trocas.atual(CASA, uid).uid, e.uid);
+    assert.deepEqual([pontos(casa).map((p) => p.slice(1)), casa.store.data.trocas], [[["Ana", 10]], []]);
+  });
+
+  it("outra rotina (os pontos, ou um dia feito que a primeira não tem) não sai", async () => {
+    for (const outra of [{ ...horta("", noDiaNovo), description: horta("").description.replace("10", "20") }, horta(br(-5), noDiaNovo)]) {
+      const casa = casaViva();
+      casa.criar(horta(br(-2)));
+      casa.criar(outra);
+      const { uid } = casa.eventos()[1];
+      const ficou = await faz(casa);
+      assert.deepEqual([ficou.map(([d]) => d), ficou.some(([, u]) => u === uid)], [[dia(2), dia(2)], true]);
+    }
+  });
+
+  it("se o calendário não deixar tirar a cópia, ela fica como estava, e o Feito vale", async () => {
+    const casa = casaViva();
+    casa.criar(horta(""));
+    casa.criar(horta("", noDiaNovo));
+    const { uid } = casa.eventos()[1];
+    const { send } = casa.home.ha;
+    casa.home.ha.send = async (m) => {
+      if (m.type === "calendar/event/delete" && m.uid === uid) throw Object.assign(new Error("não deixa"), { code: "home_assistant_error" });
+      return send.call(casa.home.ha, m);
+    };
+    const ficou = await faz(casa);
+    assert.deepEqual([ficou.map(([d]) => d), casa.store.data.trocas, pontos(casa).length], [[dia(2), dia(2)], [], 1]);
+  });
+});
+
 describe("a troca no Google: a rotina que volta a um dia em que já foi feita", () => {
   it("as duas marcações ficam, cada uma com os pontos dela, e a rotina está por fazer", async () => {
     mock.timers.enable({ apis: ["Date"], now: new Date(2026, 10, 2, 10).getTime() });

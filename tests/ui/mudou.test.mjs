@@ -167,9 +167,14 @@ describe("1.221.0: outra pessoa mudou com a janela aberta", () => {
     outra({ summary: "Pilates (sala 2)", rrule: "FREQ=WEEKLY" });
     await app._saveForm();
     assert.equal(app._sheet, "mudou");
+    // (1.222.0: a pergunta toma o lugar desta no histórico: um Voltar no meio chegava depois dela e a fechava)
+    const { go } = history;
+    let voltas = 0;
+    history.go = () => voltas++;
     click(app._renderMudou(), /Salvar o meu/);
     await espera(20);
-    assert.deepEqual([app._sheet, app._form.title], ["scope", "Pilates com o Beto"]);
+    history.go = go;
+    assert.deepEqual([app._sheet, app._form.title, voltas], ["scope", "Pilates com o Beto", 0]);
     const [um, dois] = [app._applyScope("one"), app._applyScope("one")];
     assert.equal((render(app._renderScope()).html.match(/<button class="imp-opt[^>]*disabled/g) || []).length, 2);
     await Promise.all([um, dois]);

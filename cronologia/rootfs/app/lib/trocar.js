@@ -8,7 +8,7 @@ import { criarSeries, tirarDias, troca, SEM_RESPOSTA } from "./voltar.js";
 import { seriesDe, vezesDe, donoDe, comparar, chaveSegue, diaDaVez, diaDe, msDe } from "./series.js";
 import { diasDaSerie, soDia } from "./repeticao.js";
 import { toHAEvent, cleanEvent, cleanExcecoes } from "./events.js";
-import { foldText } from "./kinds.js";
+import { foldText, parseKind, buildDescription } from "./kinds.js";
 import { actor, asActor } from "./actor.js";
 import { HA_FORA } from "./ha.js";
 
@@ -30,6 +30,14 @@ const regra = (e) => String(e.rrule || "").trim().replace(/^RRULE:/i, "");
 /** O mesmo evento, sem nada a mudar. */
 const igual = (a, b) =>
   soDia(a.start) === soDia(b.start) && msDe(a.start) === msDe(b.start) && msDe(a.end) === msDe(b.end) && regra(a) === regra(b) && ["summary", "description", "location"].every((c) => texto(a[c]) === texto(b[c]));
+/** A mesma rotina, com um «Feito em» que não diz nada a mais (ele guarda 8 dias): a cópia atrasada que ficou de uma tentativa. */
+const atrasada = (e, novo) => {
+  const [k, n] = [e, novo].map((x) => parseKind(x.description));
+  if (!k || !n) return false;
+  const [seus, h] = [k, n].map((x) => x.history || []);
+  const semFeitos = (x, tipo) => ({ ...x, description: buildDescription({ ...tipo, history: [] }) });
+  return seus.every((d) => h.includes(d) || (h.length >= 8 && d < h[h.length - 1])) && igual(semFeitos(e, k), semFeitos(novo, n));
+};
 /** Os dias que a pessoa tirou da série, ou mudou, continuam assim na que entra no lugar dela. */
 function diasDela(antes, event) {
   if (!event.rrule || !(antes.fora || antes.mudadas)) return {};
@@ -259,13 +267,16 @@ export class Trocas {
     t.depois = { ...novo, ...(so ? {} : diasDela(t.antes, novo)) };
     const la = t.para === cal ? daqui : await this.ler(t.para, t);
     // a cópia que uma tentativa de antes deixou no dia novo serve: igual em tudo, com o mesmo «Feito em», e nunca por uma série
-    const copia = move && t.para === cal && !novo.rrule && la.find((e) => donoDe(e) !== uid && !e.rrule && igual(e, novo));
+    const outra = (serve) => (move && t.para === cal && !novo.rrule && la.find((e) => donoDe(e) !== uid && !e.rrule && serve(e, novo))) || null;
+    const copia = outra(igual);
+    const sobra = copia ? null : outra(atrasada); // (com o «Feito em» atrasado, ela sai depois de o novo entrar)
     Object.assign(t, {
       em: new Date().toISOString(),
       havia: [...new Set([uid, ...la.filter((e) => foldText(e.summary) === foldText(novo.summary)).map(donoDe)])],
       passo: copia ? "apagar" : "criar",
       novo: copia ? donoDe(copia) : "",
       ...(copia ? { copia: true } : {}),
+      ...(sobra ? { sobra: donoDe(sobra) } : {}),
       ...(move ? { move: true } : {}),
       ...(fim ? { fim, quem: actor() } : {}),
     });
@@ -343,6 +354,12 @@ export class Trocas {
       if (dia) vezes.set(m.de, { uid: donoDe(dia), vez: dia.start });
     }
     this.segue(t, novo, vezes);
+    // a cópia atrasada sai, e o que era dela segue também; se o calendário não deixar, ela fica como estava
+    if (t.sobra)
+      await casa.mandar({ type: "calendar/event/delete", entity_id: t.para, uid: t.sobra }).then(
+        () => this.segue({ ...t, uid: t.sobra }, novo, vezes),
+        (err) => this.log.warn(`A cópia de «${t.depois.summary}» ficou em ${t.para}: ${err.message}`),
+      );
     this.tira(t);
     for (const id of new Set([t.cal, t.para])) this.home.refreshCalendar(id);
     this.home.changed();

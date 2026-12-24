@@ -1697,8 +1697,9 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     return this._sheet === "form" && f && f.mode === "add" && TIPOS_LIDOS[f.kind] ? f.kind : null;
   }
 
-  /** 1.168.0: o item que a IA leu preenche o Novo de baixo (só o que veio; o resto fica como estava). */
-  _voltarAoPai(ch = {}) {
+  /** 1.168.0: o item que a IA leu preenche o Novo de baixo (só o que veio; o resto fica como estava). fica (1.222.0): a entrada
+   *  desta janela fica para a que abrir em seguida; não abrindo nenhuma, sai (_sobraSai). */
+  _voltarAoPai(ch = {}, fica = false) {
     const pai = this._parentSheet;
     if (!pai) return;
     const over = !this._janela && !!(history.state && history.state.rvOver);
@@ -1711,6 +1712,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     this._guarda = pai.guarda;
     this._falta = null;
     if (this._janela) return this.requestUpdate();
+    if (fica) {
+      this._sobra = true;
+      return history.replaceState({ ...(history.state || {}), rvSub: false }, "");
+    }
     if (over) this._overPop = true;
     history.go(over ? -2 : -1);
   }
