@@ -4490,7 +4490,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       raiz.style.display = coluna ? "flex" : "";
       raiz.style.flexDirection = coluna ? "column" : "";
     }
-    for (const c of raiz ? raiz.querySelectorAll(".panel") : []) {
+    for (const c of raiz && raiz.querySelectorAll ? raiz.querySelectorAll(".panel") : []) {
       const nome = c.querySelector("h2");
       c.style.order = this._buscando("config") && nome && temTudo(nome.textContent, this._busca.config) ? "-1" : "";
     }

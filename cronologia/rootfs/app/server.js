@@ -97,6 +97,12 @@ const memoriaOn = () => store.data.app.memoria_on === true;
 // dev only (tests written before 1.16.0): start with both on
 if (DEV && process.env.CRONOLOGIA_DEV_INTEGRATIONS === "1" && store.data.app.resolvia_on == null && store.data.app.gerencia_on == null) store.setApp({ resolvia_on: true, gerencia_on: true });
 const ha = new HAClient(HA_URL, TOKEN, log);
+// 1.222.0 (CR-F13): marca o erro que veio do Home Assistant (em inglês), para o dizer() trocar; o ha.js é igual nos apps
+const cru = ha._raw.bind(ha);
+ha._raw = (msg, timeout) => {
+  const r = cru(msg, timeout);
+  return { ...r, promise: r.promise.catch((err) => { err.doHA = true; throw err; }) };
+};
 /**
  * 1.221.0: o pedido que chega com o Home Assistant fora não grava quando ele volta: falha na hora. Antes esperava: a pessoa lia
  * «Salvando…», fechava a janela, tentava de novo, e ele voltava e criava os dois. A leitura espera um pouco (pedidoDaTela), e
@@ -123,12 +129,10 @@ const DO_HA = [
   [/(calendar|entity).*not found/i, "O calendário não foi encontrado no Home Assistant. Recarregue e tente de novo."],
   [/minimum event duration|end.*(before|after).*start|must be after/i, "O fim precisa ser depois do começo. Acerte e tente de novo."],
 ];
-/** Os códigos de erro do próprio Home Assistant (os do app são outros). */
-const CODIGOS_HA = new Set(["home_assistant_error", "service_validation_error", "invalid_format", "not_found", "unknown_error", "not_supported", "unauthorized", "template_error"]);
 function dizer(err) {
   if (["ha_fora", "disconnected"].includes(err.code) || (err.message === HA_FORA && !ha.ready)) return SEM_CONEXAO;
   const texto = err.message || String(err);
-  if (!CODIGOS_HA.has(err.code)) return texto;
+  if (!err.doHA) return texto;
   log.warn(`Home Assistant: ${texto}`);
   return (DO_HA.find(([re]) => re.test(texto)) || [0, "O Home Assistant recusou. Veja o motivo no Registro do app e tente de novo."])[1];
 }
@@ -708,7 +712,8 @@ const pushPrefs = () => {
 /** O que só quem administra o Home Assistant faz (lib/administra.js): Restaurar e Começar do zero (o Importar é no /api/import). */
 const SO_QUEM_ADMINISTRA = { "cronologia/versions/restore": "restaurar", "cronologia/backups/restore": "restaurar", "cronologia/data/reset": "zerar" };
 /** null quando a pessoa pode; senão, o que responder: {code, status, message}. */
-const soQuemAdministra = (userId, acao) => recusa(ha, userId, acao, DEV);
+// sem o Home Assistant não há como conferir (e a pergunta ficaria esperando a conexão): o aviso de sem conexão
+const soQuemAdministra = async (userId, acao) => (ha.ready ? recusa(ha, userId, acao, DEV) : { code: "ha_fora", status: 400, message: SEM_CONEXAO });
 
 class Session {
   constructor(ws, headers) {
@@ -769,6 +774,7 @@ class Session {
   async handle(id, type, msg) {
     // 1.222.0 (o dono, 24/12: «sim para todos»): restaurar e começar do zero, só quem administra; antes de qualquer outra coisa
     const nao = Object.hasOwn(SO_QUEM_ADMINISTRA, type) && (await soQuemAdministra(this.user.id, SO_QUEM_ADMINISTRA[type]));
+    // sem o Home Assistant não há como conferir: o aviso é o de sem conexão, como nos outros comandos
     if (nao) return this.error(id, nao.code, nao.message);
     switch (type) {
       case "ping":

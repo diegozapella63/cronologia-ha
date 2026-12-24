@@ -292,9 +292,9 @@ describe("com o Home Assistant fora, nada é trocado nem apagado pela metade", (
     assert.deepEqual([res.status, await res.json()], [400, { error: SEM, code: "ha_fora" }]);
     assert.deepEqual(guardado(), { ...antes, calendars: antes.calendars || {} });
     assert.equal(fs.existsSync(path.join(stack.dirs.data, "versoes")) && fs.readdirSync(path.join(stack.dirs.data, "versoes")).some((n) => /antes-de/.test(n)), false, "nem a cópia de antes");
-    // um arquivo sem eventos do app (os de antes) não precisa dele
+    // 1.222.0: nem um arquivo sem eventos entra: sem o Home Assistant não há como conferir quem administra
     const { events, ...velho } = JSON.parse(json);
-    assert.equal((await importar(stack, JSON.stringify(velho), "velho.json")).status, 200);
+    assert.equal((await importar(stack, JSON.stringify(velho), "velho.json")).status, 400);
   });
 });
 

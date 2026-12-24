@@ -11,8 +11,9 @@ describe("1.222.0: a conferência", () => {
   after(async () => stack && stack.stop());
 
   it("o erro do Home Assistant vem em português; o motivo fica no Registro", async () => {
-    stack = await startStack({ env: { FAKE_FAIL: "calendar/event/create" } });
+    stack = await startStack();
     const c = await stack.client();
-    await assert.rejects(c.call("calendar/event/create", { entity_id: "calendar.casa", event: { summary: "Aula", dtstart: "2026-12-28T10:00:00-03:00", dtend: "2026-12-28T11:00:00-03:00" } }), (e) => /O Home Assistant recusou/.test(e.message) && !/FAKE_FAIL/.test(e.message));
+    await stack.falhas({ ws: ["calendar/event/create"] });
+    await assert.rejects(c.call("calendar/event/create", { entity_id: "calendar.casa", event: { summary: "Aula de violão", start: "2026-12-28T10:00:00-03:00", end: "2026-12-28T11:00:00-03:00" } }), (e) => /O Home Assistant recusou/.test(e.message) || assert.fail(e.message));
   });
 });
