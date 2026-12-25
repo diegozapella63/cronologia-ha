@@ -35,7 +35,7 @@ MED = """(e) => { const c = getComputedStyle(e), o = {}; for (const p of ['font-
   'flex-direction']) o[p] = c.getPropertyValue(p); o.altura = Math.round(e.getBoundingClientRect().height); return o; }"""
 TEMA = """(el) => { const r = el.renderRoot, c = getComputedStyle(el), s = r.querySelector('.sheet');
   return [c.getPropertyValue('--rv-accent').trim(), s ? getComputedStyle(s).backgroundColor : ''] }"""
-LARANJA, AZUL = ((255, 162, 62), (180, 83, 9)), ((98, 181, 255), (11, 103, 168))  # fill, ink
+LARANJA, AZUL = ((255, 162, 62), (163, 74, 7)), ((98, 181, 255), (11, 103, 168))  # fill, ink
 rgb = lambda c: f"rgb({c[0]}, {c[1]}, {c[2]})"
 tinto = lambda c, dark: f"rgba({c[0][0]}, {c[0][1]}, {c[0][2]}, {0.18 if dark else 0.15})"
 tinta = lambda c, dark: rgb(c[0] if dark else c[1])

@@ -104,6 +104,11 @@ export const calStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  @media (max-width: 360px) {
+    .ev-sub {
+      white-space: normal; /* em 320 px, a linha de baixo inteira, em mais linhas */
+    }
+  }
   .ev-rep {
     align-self: center;
     color: var(--rv-faint);
@@ -384,7 +389,7 @@ export const calStyles = css`
     line-height: 1.2;
     padding: 2px 0 1px;
     background: var(--rv-accent-soft);
-    color: var(--rv-accent-ink);
+    color: color-mix(in srgb, var(--rv-accent-ink) 82%, var(--rv-text)); /* a letra pequena sobre o fundo clarinho: 4,5 ou mais nas 11 cores */
   }
   .dh-cal b {
     font-size: 19px;
@@ -746,10 +751,11 @@ export const calStyles = css`
     font-weight: 500;
     color: var(--rv-text);
   }
+  /* 1.227.0: o nome comprido em mais linhas, em vez de cortado (o «até 27 dez» sumia em 320 px) */
   .ad-chip span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
   }
   .ad-chip .dot {
     width: 8px;
@@ -1805,7 +1811,7 @@ export const calStyles = css`
   .pick.list.on .avatar.sm,
   .avatar.pc {
     background: var(--cs, var(--rv-accent-soft));
-    color: var(--ci, var(--rv-accent-ink));
+    color: color-mix(in srgb, var(--ci, var(--rv-accent-ink)) 85%, var(--rv-text)); /* 1.227.0: a letra se lê sobre o fundo clarinho da cor (era 4,4 no escuro) */
   }
   /* 1.221.0: no botão marcado (tingido), o fundo da letra por cima do cartão, para ela se ler */
   .pick.list.on .avatar.sm {
@@ -5353,6 +5359,11 @@ export const calStyles = css`
       line-height: 1.1;
     }
   }
+  @media (max-width: 340px) {
+    .cal-tools > .seg.compact.cal-modo > button {
+      font-size: 13px; /* em 320 px, «Semana» encostava na borda */
+    }
+  }
   /* every title of an option or a field with its icon; no line between the options of a section (the lists with the
      square of the icon keep it) */
   .label:has(> .lbl-ic),
@@ -5693,5 +5704,12 @@ export const calStyles = css`
     margin-bottom: 0 !important;
     padding-top: 8px !important;
     padding-bottom: 8px !important;
+  }
+  /* 40 px para o dedo (o tests/regua.py confere): a área do toque cresce em volta do que é pequeno, sem mudar o desenho */
+  @media (max-width: 999.98px), (pointer: coarse) {
+    :where(.brand.marca, .pick, .chat-ed-open, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary, .text-btn, .ad-chip, .btn-pts, .ext-day) { position: relative; }
+    :where(.brand.marca, .pick, .chat-ed-open, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary, .text-btn, .ad-chip, .btn-pts, .ext-day)::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
+    .field.dobravel > .flabel { padding-block: 10px; margin-block: -10px; }
+    .field.dobravel > .flabel-row { padding-block: 5px; margin-block: -5px; }
   }
 `;

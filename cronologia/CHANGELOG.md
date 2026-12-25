@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.227.0
+
+- **Proteção**: o Home Assistant só deixa o app abrir as pastas dele, e nenhum outro programa roda dentro dele.
+- **Toque**: no celular, ficou mais fácil acertar os botões e as linhas pequenas. A área do toque cresceu; o tamanho, não.
+- **Letras**: o coral e o laranja no tema claro e o vermelho no tema escuro ficaram mais fáceis de ler.
+- **Aparência**: num celular estreito, os botões do tema mostram o nome inteiro.
+- **Dia todo**: no alto do dia, o nome do compromisso aparece inteiro.
+
 ## 1.226.0
 
 - **Falar pelo Gemini**: com o CorrerIA ligado (1.164.0 ou mais novo) e a chave do Gemini lá, a **Fala para texto** (Mais ›

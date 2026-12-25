@@ -316,7 +316,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rGraf.html, /<span class="g-tile"><i data-ic="house"><\/i><\/span>\s*<span class="g-name"><b>Sem cômodo<\/b><small>1 rotina<\/small>/);
   assert.match(rGraf.html, /--c:#FF5A4F/, "as barras em vermelho");
   // 1.214.0: o ícone do cômodo na cor dele (a do InventarIA); a barra segue no vermelho das atrasadas; Sem cômodo, na do app
-  const laranja = "--c:#FFA23E;--ci:#B45309;--cs:rgba(255,162,62,0.15)";
+  const laranja = "--c:#FFA23E;--ci:#A34A07;--cs:rgba(255,162,62,0.15)";
   const hCor = makeHost({ _grafData: cheio, _desk: true, _grafFiltro: { periodo: "outro", inicio: "2026-12-01", fim: "2026-12-31", cal: "calendar.casa" }, _comodoCor: (n) => (n === "Cozinha" ? laranja : "") });
   const rCor = render(renderCronologiaGraficos(hCor, ic)).html;
   assert.ok(rCor.includes(`<span class="g-tile" style="${laranja}"><i data-ic="door-open"></i></span>`), "a Cozinha com o ícone laranja");

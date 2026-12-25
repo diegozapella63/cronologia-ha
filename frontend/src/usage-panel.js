@@ -191,7 +191,7 @@ export const usageStyles = `
   @media (prefers-reduced-motion: reduce) { .uso-ult summary .ic-s, .uso-bar i { transition: none; } }
   .uso-note { font-size: 13px; line-height: 1.5; color: var(--rv-muted); margin: 10px 0 0; }
   /* the fold of the notes right above the Últimos pedidos: one under the other, like a list */
-  .uso-onde { padding-bottom: 0; }
+  .uso-onde { padding-bottom: 4px; } /* o toque de 40 px de cada linha, sem uma entrar na outra */
   .uso-onde[open] { padding-bottom: 6px; }
   .uso-hist:has(> .uso-onde) + .uso-cons > .uso-ult { margin-top: 0; }
   /* the owner: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas": on the computer, the card
