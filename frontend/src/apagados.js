@@ -14,8 +14,8 @@ const icon = (name, cls = "") =>
 
 /** O que era: «Rotina · todo dia às 20:00», «Rotina · só 25/12/2026 às 20:00», «Conta · todo mês, desde 10/01/2027». */
 export const oQueEra = (x) => `${KIND_UI[x.tipo].label} · ${x.escopo === "vez" ? "só " : ""}${quando(x, x.escopo === "proximos")}`;
-/** «apagada em 20/12». */
-const saiuEm = (x) => `${["evento", "remedio"].includes(x.tipo) ? "apagado" : "apagada"} em ${dia(new Date(x.em)).slice(0, 5)}`;
+/** «apagada em 20/12/2026». */
+const saiuEm = (x) => `${["evento", "remedio"].includes(x.tipo) ? "apagado" : "apagada"} em ${dia(new Date(x.em))}`;
 
 export const ApagadosMixin = (Base) =>
   class extends Base {

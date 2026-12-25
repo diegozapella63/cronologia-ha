@@ -72,13 +72,13 @@ describe("a janela dos Apagados", () => {
     t._openApagados();
     assert.equal(text(t._renderApagados()), "Apagados Carregando…");
     const v = (await aberta({ apagados: () => ["rotina", "conta", "manutencao", "remedio", "evento"].map((tipo) => ({ ...LIXO, tipo, id: tipo })) }))._renderApagados();
-    assert.deepEqual(text(v).match(/apagad[oa] em 20\/12/g), ["apagada em 20/12", "apagada em 20/12", "apagada em 20/12", "apagado em 20/12", "apagado em 20/12"]);
+    assert.deepEqual(text(v).match(/apagad[oa] em 20\/12\/2026/g), ["apagada em 20/12/2026", "apagada em 20/12/2026", "apagada em 20/12/2026", "apagado em 20/12/2026", "apagado em 20/12/2026"]);
     assert.equal(text((await aberta({ apagados: () => [] }))._renderApagados()), "Apagados Nada apagado nos últimos 30 dias.");
     const s = await aberta({ apagados: () => { throw Object.assign(new Error("x"), { code: "unknown" }); } });
     assert.match(text(s._renderApagados()), /O CronologIA não respondeu\. Tentar de novo/);
     s.api = fakeApi({ apagados: () => [LIXO] });
     await click(s._renderApagados(), "Tentar de novo");
-    assert.match(text(s._renderApagados()), /Tirar o lixo Rotina · todo dia às 20:00 · apagada em 20\/12 Trazer de volta/);
+    assert.match(text(s._renderApagados()), /Tirar o lixo Rotina · todo dia às 20:00 · apagada em 20\/12\/2026 Trazer de volta/);
     // fechada antes de a resposta chegar: não mexe na janela seguinte
     let chega;
     const f = new Tela({ apagados: () => new Promise((r) => (chega = r)) });

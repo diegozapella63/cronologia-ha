@@ -55,7 +55,7 @@ async def main():
         async def um(): return await linhas.count() == 1
         await wait_for(um, "Apagados: uma linha")
         t = " ".join((await linhas.first.inner_text()).split())
-        check(t == f"Jantar com amigos Evento · {br(1)} às 20:00 · apagado em {br(0)[:5]} Trazer de volta", f"o nome, o que era e quando saiu ({t!r})")
+        check(t == f"Jantar com amigos Evento · {br(1)} às 20:00 · apagado em {br(0)} Trazer de volta", f"o nome, o que era e quando saiu ({t!r})")
         await A.screenshot(path=f"{SP}/shots/crapag-390.png")
         await linhas.first.locator(".btn", has_text="Trazer de volta").click()
         await aviso("De volta no calendário Pessoal")
