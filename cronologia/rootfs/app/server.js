@@ -38,6 +38,9 @@ import { AwayCal } from "./lib/awaycal.js";
 import { Gerencia, pagarCom } from "./lib/gerencia.js";
 import { Memoria } from "./lib/memoria.js";
 import { Odisseia } from "./lib/odisseia.js";
+import { Noites } from "./lib/sono.js";
+import { Compras } from "./lib/compras.js";
+import { numeroDe, TEM_MAX } from "./lib/estoque.js";
 import { Todos } from "./lib/todos.js";
 import { Mirror } from "./lib/mirror.js";
 import { appData, eventsCSV, backupZip, parseImport, zipEntries, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
@@ -169,6 +172,10 @@ let varrerTimer = null;
 const gerencia = new Gerencia({ shareDir: SHARE_DIR, log, onChange: () => home.changed(), enabled: gerenciaOn });
 const memoria = new Memoria({ shareDir: SHARE_DIR, log, enabled: memoriaOn });
 const odisseia = new Odisseia({ shareDir: SHARE_DIR, log, onChange: () => home.changed(), enabled: odisseiaOn });
+// 1.232.0 (CR-R49), Integrações › Google Health: a noite de cada pessoa no Agora (desligado de início)
+const noites = new Noites({ ha, log, onChange: () => home.changed(), enabled: () => store.data.app.sono_on === true, escolhas: () => store.data.app.sono_de });
+// 1.232.0 (CR-R03): a lista de compras do EconomIA, para o Pôr na lista do remédio que está acabando
+const compras = new Compras({ shareDir: SHARE_DIR, log, onChange: () => home.changed() });
 const todos = new Todos({ ha, log, onChange: () => (home.changed(), mirror.schedule()), readApp: () => JSON.parse(fs.readFileSync(path.join(SHARE_DIR, "resolvia", "integracao.json"), "utf8")) });
 const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia"), ...(DEV && process.env.CRONOLOGIA_LIVRE ? { livre: () => Number(process.env.CRONOLOGIA_LIVRE) } : {}) });
 // 1.193.0 (o dono: «Pode fazer conforme todas suas sugestões»): os Anexos das contas, das manutenções e dos remédios
@@ -180,6 +187,8 @@ const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: (
 // Levar para o ResolvIA: maintenance and routines as tasks in a to-do list
 const mirror = new Mirror({ ha, store, todos, home, log, onChange: () => home.changed(), enabled: resolviaOn, scored: () => home.placarInfo().ativo });
 home.mirror = mirror;
+home.noites = noites;
+home.compras = compras;
 // 1.190.0: os feriados nacionais da BrasilAPI (/data/feriados.json, um pedido por ano); sem ela, a conta do lib/feriados.js
 const feriadosApi = new FeriadosApi({ dir: DATA_DIR, log });
 feriadosApi.carregar();
@@ -274,6 +283,7 @@ let procurar;
 ha.subscribe({ type: "subscribe_events", event_type: "state_changed" }, (ev) => {
   const id = ev && ev.data && ev.data.entity_id;
   if (/^todo\.[a-z0-9_]+$/.test(id || "")) return todos.setState(id, ev.data.new_state);
+  if (noites.estado(id, ev.data.new_state)) return;
   if (!isCal(id)) return;
   // A new calendar (or one removed) changes the groups too.
   const novo = !calStates.has(id);
@@ -313,7 +323,9 @@ ha.on("ready", async () => {
     log.info(`${calStates.size} calendários encontrados`);
     home.trocas.terminar(true); // 1.222.0: a mudança que ele deixou no meio
     // 1.213.0: the groups of the calendars, for the colors of the people (share/cronologia/integracao.json, pessoas)
-    registry().catch(() => {});
+    registry()
+      .then(() => noites.ler())
+      .catch(() => {});
     nextSensor.schedule();
     home.discover().catch((err) => log.warn(`Procurando modelos: ${err.message}`));
   } catch (err) {
@@ -338,6 +350,7 @@ async function registry() {
     // 1.213.0: a new group of a calendar may change the color of a person (the one of their calendar)
     const antes = JSON.stringify(regKnown);
     regKnown = entities;
+    noites.registro(ents, devs);
     if (JSON.stringify(entities) !== antes) home.changed();
   } catch (err) {
     log.warn(`Registro de entidades indisponível: ${err.message}`);
@@ -396,8 +409,11 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
   const event = type === "calendar/event/update" ? cleanEvent(ev) : null;
   const raw = antes && !Number.isNaN(Date.parse(antes.start)) ? antes : null;
   if (event && parseKind(event.description)) home.comecouAqui();
+  const so = !!recurrence_id && recurrence_range !== "THISANDFUTURE";
+  const era = event && !so ? raw || home.findRaw(entityId, uid) : null;
   const res = await home.trocas.mudar({ cal: entityId, uid, rid: typeof recurrence_id === "string" ? recurrence_id : "", proximos: recurrence_range === "THISANDFUTURE", para, outro: outro === true, event, raw });
   if (event && parseKind(event.description)) home.noteCalendar(res.entity_id);
+  if (era) home.remedioMudou(era, event, uid); // 1.232.0: o que há em casa vai com o nome novo
   return res;
 }
 
@@ -673,6 +689,7 @@ function applyApp(p) {
   if (p && "backup_auto" in p) backupSozinho(); // ligou: já olha se falta um
   if (p && "memoria_on" in p) memoria.forget();
   if (p && "odisseia_on" in p) odisseia.refresh();
+  if (p && ("sono_on" in p || "sono_de" in p)) noites.ler().then(() => home.changed());
   // CorrerIA: on writes share/cronologia/correria.json, off removes it (and the key stops working)
   if (p && "correria_on" in p) {
     correria.publish();
@@ -1157,6 +1174,33 @@ class Session {
       case "cronologia/med_info/delete": {
         const key = typeof msg.key === "string" && msg.key ? msg.key : medKey(msg.nome || "", msg.quem || "");
         return this.result(id, { ok: store.deleteMedInfo(key), key });
+      }
+
+      // 1.232.0 (CR-R03), «Quanto resta do remédio»: o que há em casa (sem tem, para de contar), o Comprei mais e a lista do EconomIA
+      case "cronologia/estoque/save": {
+        const [nome, quem] = [msg.nome, msg.quem].map((x) => (typeof x === "string" ? x.trim() : ""));
+        const vazio = msg.tem == null || msg.tem === "";
+        const e = store.setEstoque(medKey(nome, quem), vazio ? null : { nome, quem, tem: msg.tem, sai: msg.sai });
+        home.changed();
+        return this.result(id, { tem: e ? e.tem : null });
+      }
+
+      case "cronologia/estoque/soma": {
+        // n menor que zero: o Desfazer do Comprei mais
+        const n = numeroDe(Math.abs(Number(msg.n)), TEM_MAX, 0.01);
+        if (n == null) return this.error(id, "invalid_format", "Escreva quantos você comprou, só o número.");
+        const chave = medKey(msg.nome || "", msg.quem || "");
+        if (!store.allEstoque()[chave]) return this.error(id, "not_found", "Esse remédio não está sendo contado. Preencha Tenho em casa.");
+        if (msg.n < 0) store.tiraEstoque(chave, n);
+        else store.somaEstoque(chave, n);
+        home.changed();
+        return this.result(id, { tem: store.allEstoque()[chave].tem });
+      }
+
+      case "cronologia/estoque/lista": {
+        const nome = typeof msg.nome === "string" ? msg.nome.trim().slice(0, 120) : "";
+        if (!((home.index && home.index.estoque) || []).some((e) => foldText(e.nome) === foldText(nome))) return this.error(id, "not_found", "Esse remédio não está sendo contado. Preencha Tenho em casa.");
+        return this.result(id, await compras.muda(nome, msg.por !== false));
       }
 
       case "cronologia/voos/estado":

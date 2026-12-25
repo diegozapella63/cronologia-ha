@@ -2213,9 +2213,54 @@ export const calStyles = css`
   }
   /* Avisos do GerencIA (1.79.0): as linhas das contas, com o ícone no lugar do dia (um card à parte: .panel.bills é só o
      das contas) */
-  .panel.gavisos {
+  .panel.gavisos,
+  .panel.noites {
     padding: 0 0 4px;
     overflow: hidden;
+  }
+  /* 1.232.0: A noite, uma linha por pessoa, com a letra dela no lugar do ícone */
+  .panel.noites .bill {
+    width: calc(100% - 16px);
+    text-align: left;
+  }
+  /* 1.232.0: os Remédios acabando, no cartão dos remédios: os botões ao lado do nome quando cabem; sem lugar (o celular, meia tela
+     no computador), numa linha só deles, na largura do cartão */
+  .bill.acaba {
+    flex-wrap: wrap;
+    row-gap: 1px;
+    padding-bottom: 6px;
+  }
+  .bill.acaba > .bill-main {
+    flex: 999 1 240px;
+  }
+  .acaba-bts {
+    display: grid;
+    flex: 1 1 308px;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 8px;
+  }
+  .acaba-bts:has(> :only-child) {
+    flex-basis: 150px;
+  }
+  .bill .acaba-bts > .dose-btn {
+    min-width: 0;
+  }
+  .na-lista.on {
+    background: var(--rv-accent);
+    border-color: var(--rv-accent);
+    color: var(--rv-on-accent);
+  }
+  .opt-rows .num-input {
+    flex: none;
+    min-height: 50px;
+  }
+  .sub-box.sono-de {
+    display: grid;
+    gap: 18px;
+  }
+  .sub-box.sono-de > .field {
+    margin: 0;
   }
   a.bill.gav {
     color: inherit;

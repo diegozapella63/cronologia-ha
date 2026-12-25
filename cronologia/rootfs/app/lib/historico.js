@@ -13,7 +13,7 @@ import { KEEP_CHECKS_DAYS } from "./store.js";
 export const DIAS_GUARDA = 400;
 export const MESES_GUARDA = 36;
 export const DIAS_ATRAS = 90; // na primeira vez: os últimos 90 dias (as marcações ficam 120)
-export const MIN_DIAS = 14; // com menos dias que isso, o gráfico diz que ainda está juntando dados
+export const MIN_DIAS = 14; // com menos dias que isso, o gráfico diz quanto histórico falta
 export const MIN_MESES = 2;
 export const DIAS_MARCAS = KEEP_CHECKS_DAYS; // o dia de hoje menos (DIAS_MARCAS - 1): o primeiro com todas as marcações
 const DIA = 86400000;
@@ -348,7 +348,7 @@ export function graficosDoHistorico(h, { inicio, fim, cal = "", hoje, fora = nul
   const temDias = h.fechado && h.desde ? entre(h.desde, h.fechado) + 1 : 0;
   const dias = [];
   if (h.desde && de <= ate) for (let d = de; d <= ate; d = somaDias(d, 1)) if (h.dias[d]) dias.push([d, doCal(h.dias[d], cal, fora)]);
-  const ainda = temDias < MIN_DIAS ? `Ainda juntando dados: o gráfico aparece com 2 semanas de histórico (${umMuitos(temDias, "dia", "dias")} até agora).` : "";
+  const ainda = temDias < MIN_DIAS ? `O gráfico aparece com 2 semanas de histórico.${temDias ? ` Até agora, ${umMuitos(temDias, "dia", "dias")}.` : ""}` : "";
 
   // quem faz o quê
   const pessoas = new Map();
@@ -408,7 +408,7 @@ export function graficosDoHistorico(h, { inicio, fim, cal = "", hoje, fora = nul
   });
   const cheios = meses.filter((m) => m.mes < hoje.slice(0, 7) && m.pct !== null);
   let mf;
-  if (cheios.length < MIN_MESES) mf = { frase: `Ainda juntando dados: o gráfico compara os meses quando houver ${MIN_MESES} meses fechados com rotinas ou manutenções.`, sinal: "neutro", ainda: true };
+  if (cheios.length < MIN_MESES) mf = { frase: `O gráfico aparece com ${MIN_MESES} meses fechados de rotinas ou manutenções.`, sinal: "neutro", ainda: true };
   else {
     const [a, b] = cheios.slice(-2).reverse();
     const nome = MESES_LONGOS[Number(a.mes.slice(5, 7)) - 1];

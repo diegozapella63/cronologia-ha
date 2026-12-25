@@ -17,6 +17,10 @@ import { appTitle, trackerDevices, trackerPhones } from "./phones.js";
 import { calendariosComCor, coresDasPessoas } from "./cores.js";
 import { Longe } from "./longe.js";
 import { Trocas } from "./trocar.js";
+import { medKey } from "./medinfo.js";
+import { estoqueDaCasa, saiDaDose } from "./estoque.js";
+import { diaDe } from "./series.js";
+import { revezam, turnosDe, idDaVez, depoisDe, aVez, vezNoDia, dizQuem, dizQuemFaz } from "./reveza.js";
 
 // Every alert says which app sent it (on the phone they all arrive as Home Assistant), as in every app of the family:
 // the name of the app in front of the title ("CronologIA · 💊 Cálcio") and the icon of the app (the small one, on
@@ -112,6 +116,7 @@ export class Home {
     this.timer = null;
     this.dirty = null;
     this.correria = null; // () => {ultimo}: Mais › Configurações › Integrações › CorrerIA (the server sets it)
+    this.noites = null; // 1.232.0: a noite de cada pessoa, do Google Health (lib/sono.js; o server.js dá)
   }
 
   // ---------------------------------------------------------------- start
@@ -417,7 +422,7 @@ export class Home {
     const now = Date.now();
     const { atraso, meds: alertsOn, caregivers } = this.settings();
     const occs = [...this.occurrences()];
-    const out = buildIndex({ occurrences: occs, checks: this.store.data.checks, parts: this.store.data.parts || {}, late: atraso, alertsOn, features: (cal) => this.features(cal), reach: (n) => this.phonesOf(n).length > 0, now, away: this.store.data.app.away || null, feriados: this.store.data.app.feriados !== false });
+    const out = buildIndex({ occurrences: occs, checks: this.store.data.checks, parts: this.store.data.parts || {}, turnos: this.turnos(occs, now), late: atraso, alertsOn, features: (cal) => this.features(cal), reach: (n) => this.phonesOf(n).length > 0, now, away: this.store.data.app.away || null, feriados: this.store.data.app.feriados !== false });
     // Alert buttons find their dose by a short hash (doses of yesterday, today and tomorrow).
     this.byHash.clear();
     const t0 = startOfDay(new Date(now)).getTime();
@@ -434,8 +439,15 @@ export class Home {
     const people = this.peopleInfo(out.names);
     delete out.names;
     // 1.191.0: as Mais puladas e as Esquecidas do fim de Mais › Rotinas (das marcas de 120 dias, que o índice não leva)
-    out.esquecidas = rotinasEsquecidas({ occurrences: occs, checks: this.store.data.checks, away: this.store.data.app.away || null, now, feriados: this.store.data.app.feriados !== false });
-    this.index = { ...out, people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
+    out.esquecidas = rotinasEsquecidas({ occurrences: occs, checks: this.store.data.checks, away: this.store.data.app.away || null, now, feriados: this.store.data.app.feriados !== false, quemFaz: (cal, raw, k) => dizQuemFaz(out.vezes, cal, raw, k) });
+    // 1.232.0 (CR-R03): quanto resta de cada remédio; o Pôr na lista, só com o EconomIA que aceita pedidos daqui (lib/compras.js)
+    const estoque = estoqueDaCasa({ estoque: this.store.data.estoque, occurrences: occs, checks: this.store.data.checks, chaveDe: medKey, now });
+    const compras = estoque.length > 0 && !!this.compras && !!this.compras.info();
+    if (compras) {
+      for (const e of estoque) e.na_lista = this.compras.naLista(e.nome);
+      this.compras.olha(estoque.map((e) => e.nome));
+    }
+    this.index = { ...out, estoque, compras, people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, ...(this.noites ? { sono: this.noites.index(people, new Date(now)) } : {}), score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
     const json = JSON.stringify({ ...this.index, at: null, meds: this.index.meds.map((m) => ({ ...m, late_min: Math.floor(m.late_min / 5) })) });
     if (json !== this.indexJson) {
       this.indexJson = json;
@@ -847,7 +859,7 @@ export class Home {
     const who = foldText((data && data.quem) || "");
     const now = Date.now();
     // "quem" is who did it (the points go to them); with two items of the same name, theirs comes first
-    const mine = (o) => (who && foldText(o.k.who) === who ? 0 : 1);
+    const mine = (o) => (who && foldText(this.quemFaz(o.cal, o.raw, o.k)) === who ? 0 : 1);
     const occs = [...this.occurrences()];
     const copias = afterCopies(occs);
     const list = occs.filter((o) => foldText(o.raw.summary) === name && !copias.has(o.raw)).sort((a, b) => mine(a) - mine(b));
@@ -902,6 +914,7 @@ export class Home {
       removePoints: (key) => store.removePoints(key),
       darPontos: (e, who) => this.darPontos(e, who),
       dropPart: (part) => this.dropPart(part),
+      setVez: (id, v) => store.setVez(id, v),
     };
     for (const [nome, ...com] of passos) if (faz[nome]) faz[nome](...com);
   }
@@ -932,7 +945,10 @@ export class Home {
     // the rest of a routine done in part: the points that are left, and the parts kept for Desfazer
     const pid = o && o.k.kind === "rotina" ? this.partId(o) : "";
     const pc = pid ? this.store.data.parts[pid] : null;
-    this.store.setCheck(key, done ? { by: person || who || by, kind, ...(frac ? { frac } : {}), ...(pc ? { parts: { ...pc, id: pid } } : {}) } : null);
+    const tirou = this.doseDaCaixa(o, c, done);
+    const { era, passa } = done ? this.passaAVez(o, c) : { era: null, passa: this.devolveAVez(key.slice(0, key.lastIndexOf("|")), c) };
+    this.store.setCheck(key, done ? { by: person || who || by, kind, ...(frac ? { frac } : {}), ...(pc ? { parts: { ...pc, id: pid } } : {}), ...(tirou ? { tirou } : {}), ...(era ? { vez: era } : {}) } : null);
+    this.fecha(passa);
     if (pc) this.store.setParts(pid, null);
     if (done) {
       this.clearAlert(key).catch(() => {});
@@ -940,6 +956,72 @@ export class Home {
       this.darPontos({ key, points, title: o ? (frac ? `${o.raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${o.raw.summary} · o resto` : o.raw.summary) : "", kind: o ? o.k.kind : kind }, who);
     } else this.store.removePoints(key);
     this.changed();
+  }
+
+  // ---------------------------------------------------------------- Quanto resta do remédio (1.232.0, CR-R03; lib/estoque.js)
+
+  /**
+   * O Tomei tira a dose do que há em casa, e o Desfazer e o Pular devolvem o que ela tirou. A resposta vai na marca ({chave, n}):
+   * a dose já tomada, marcada de novo, não tira outra vez.
+   */
+  doseDaCaixa(o, c, done) {
+    const saiu = (c && !c.skipped && c.tirou) || null;
+    if (!done) {
+      if (saiu) this.store.somaEstoque(saiu.chave, saiu.n);
+      return null;
+    }
+    if (c && !c.skipped) return saiu;
+    if (!o || o.k.kind !== "remedio") return null;
+    const chave = medKey(o.raw.summary, o.k.who);
+    const e = this.store.data.estoque[chave];
+    return e ? this.store.tiraEstoque(chave, saiDaDose(o.k.dose, e.sai)) : null;
+  }
+
+  /** O remédio mudou de nome ou de pessoa (não só um dia): o que há em casa vai junto, se nenhum outro horário ficou com o de antes. */
+  remedioMudou(era, event, uid) {
+    const [a, b] = [era, event].map((e) => (e && parseKind(e.description)) || {});
+    if (a.kind !== "remedio" || b.kind !== "remedio") return;
+    const [de, para] = [medKey(era.summary, a.who), medKey(event.summary, b.who)];
+    if (de === para || !this.store.data.estoque[de]) return;
+    const hoje = startOfDay(new Date()).getTime();
+    for (const o of this.occurrences()) if (o.k.kind === "remedio" && o.start >= hoje && o.raw.uid !== uid && medKey(o.raw.summary, o.k.who) === de) return;
+    this.store.mudaEstoque(de, para, event.summary, b.who || "");
+    this.changed();
+  }
+
+  // ---------------------------------------------------------------- Revezar (1.232.0, CR-R02; lib/reveza.js)
+
+  /** De quem é a vez em cada rotina que reveza (turnosDe). */
+  turnos(occs = [...this.occurrences()], now = Date.now()) {
+    if (!occs.some((o) => revezam(o.k))) return new Map();
+    const { app, vez } = this.store.data;
+    // quem já foi da casa (do Home Assistant ou de Mais › Família) e não é mais sai da ordem
+    const fora = this.persons.size ? this.store.conhece([...[...this.persons.values()].map((p) => p.name), ...Object.keys(app.people || {})]) : [];
+    return turnosDe({ ocorrencias: occs, vezes: vez, fora, marcaDe: (o) => this.marcaDe(o), now, away: app.away || null, feriados: app.feriados !== false });
+  }
+
+  /**
+   * A rotina que reveza ficou feita, por quem for: quem estava na vez (era, que vai na marca) e os passos do fecha que passam a vez a
+   * quem vem depois. A já feita, marcada de novo (o Quem fez?), não passa outra vez; a feita antes do dia, com uma mais antiga por
+   * fazer, também não: a mais antiga continua de quem está na vez.
+   */
+  passaAVez(o, c = null) {
+    if (c && !c.skipped && !c.part) return { era: c.vez || null, passa: [] };
+    const id = o ? idDaVez(o.cal, o.raw) : "";
+    const t = o && revezam(o.k) ? this.turnos().get(id) : null;
+    if (!t || (t.dias && diaDe(o.raw.start) > t.ate)) return { era: null, passa: [] };
+    const ordem = o.k.reveza;
+    return { era: aVez(ordem, t.vez), passa: [["setVez", id, { ...aVez(ordem, depoisDe(t.ordem, t.vez)), rotina: foldText(o.raw.summary) }]] };
+  }
+
+  /** O Desfazer: a vez volta a quem estava nela (os passos do fecha). */
+  devolveAVez(id, c) {
+    return c && c.vez ? [["setVez", id, { ...this.store.data.vez[id], ...c.vez }]] : [];
+  }
+
+  /** Quem faz a rotina de um evento da agenda: a pessoa dela ou, na que reveza, quem está na vez naquele dia ("": não dá para dizer). */
+  quemFaz(cal, raw, k) {
+    return k.reveza ? vezNoDia(((this.index && this.index.vezes) || {})[idDaVez(cal, raw)], diaDe(raw.start)) : k.who || "";
   }
 
   // ---------------------------------------------------------------- Feito em parte (1.91.0)
@@ -1008,6 +1090,7 @@ export class Home {
       const last = c.parts.list[c.parts.list.length - 1];
       this.store.setCheck(key, { by: last.by, kind: "rotina", at: last.at, part: { frac: last.frac, entry: last.entry, id } });
       this.store.removePoints(key);
+      this.fecha(this.devolveAVez(key.slice(0, key.lastIndexOf("|")), c));
     } else {
       // a part undone: its points go; the one before comes back (or nothing)
       const last = this.dropPart(c.part);
@@ -1043,6 +1126,7 @@ export class Home {
     key = this.trocas.chave(key);
     const o = this.findOccurrence(key);
     if (o && o.k.kind === "remedio") {
+      this.doseDaCaixa(null, this.marcaDe(o), false);
       this.store.setCheck(key, { by, kind: "remedio", skipped: true });
       this.clearAlert(key).catch(() => {});
       this.changed();
@@ -1433,9 +1517,11 @@ export class Home {
     const points = frac ? fracPoints(k.points, frac) : partsRest(k.points, pc);
     const at = today.toISOString();
     const moved = { ...(copia ? this.movedMark(o, event, false) : this.movedMark(o, event)), ...(due ? { due } : {}), ...(copia ? { copy: true } : {}) };
+    const { era, passa } = copia ? { era: null, passa: [] } : this.passaAVez(o);
     const passos = [
       ...this.soltaMarca(o),
-      ["setCheck", key, { at, by: person || who || by, kind: "rotina", ...(frac ? { frac } : {}), moved, ...(pc ? { parts: { ...pc, id: pid } } : {}) }],
+      ["setCheck", key, { at, by: person || who || by, kind: "rotina", ...(frac ? { frac } : {}), moved, ...(pc ? { parts: { ...pc, id: pid } } : {}), ...(era ? { vez: era } : {}) }],
+      ...passa,
       ...(pc ? [["setParts", pid, null]] : []),
       ["darPontos", { key, at, points, title: frac ? `${raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${raw.summary} · o resto` : raw.summary, kind: "rotina" }, who],
     ];
@@ -1472,6 +1558,7 @@ export class Home {
     // (a copy left behind only left the calendar: the routine, ahead in another event, stays where it is)
     const raw = m.copy ? null : this.movedRaw(m, c.kind);
     if (raw) {
+      passos.push(...this.devolveAVez(idDaVez(m.cal, raw), c));
       const k = parseKind(raw.description);
       // (a skipped one and a part did not touch its history)
       const description = k && ["rotina", "manutencao"].includes(k.kind) && !c.skipped && !c.part ? buildDescription({ ...k, history: (k.history || []).filter((d) => d !== m.day) }) : raw.description || "";
@@ -1708,7 +1795,7 @@ export class Home {
     };
     const chores = ix.routines.filter((r) => r.kind === "rotina");
     const todo = chores.filter((r) => !r.done);
-    const descR = (r) => `${r.summary}${r.who ? ` (${r.who})` : ""}`;
+    const descR = (r) => `${r.summary}${r.who ? ` (${dizQuem(r)})` : ""}`;
     const inPeriod = (id) => todo.filter((r) => r.period === id).length;
     sensors["sensor.cronologia_rotinas_pendentes"] = {
       state: todo.length,

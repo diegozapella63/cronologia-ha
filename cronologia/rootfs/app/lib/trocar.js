@@ -196,6 +196,7 @@ export class Trocas {
       const apagado = era ? this.apagados.saiu(era) : "";
       const n = !event && !rid && !apagado && this.anexos ? this.anexos.apagarItem(`${cal}|${uid}`) : 0;
       if (n) this.log.info(`Anexos: ${n} ${n === 1 ? "arquivo saiu" : "arquivos saíram"} com o item apagado`);
+      if (!event && !rid && this.store.data.vez[`${cal}|${uid}`]) this.store.setVez(`${cal}|${uid}`, null); // 1.232.0: e a vez dela
       this.home.refreshCalendar(cal);
       return { entity_id: cal, uid, ...(apagado ? { apagado } : {}) };
     });

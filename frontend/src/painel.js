@@ -9,6 +9,7 @@ import { temTudo } from "./busca.js";
 import { html, nothing, unsafeSVG, css, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { PERIODS, periodInfo, periodOfHour, periodPassed, foldText } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { dizQuem } from "../../cronologia/rootfs/app/lib/reveza.js";
 import { atSameStart } from "./events.js";
 import { PALETTE, colorById, colorVars, plural, hm, ymd, fromYmd, startOfDay, addDays, dayDiff, untilLabel, durationLabel, dateShort, WEEKDAYS_SHORT } from "./util.js";
 import { routineSub, partLeft, placeText, pagarTxt } from "./models.js";
@@ -1206,7 +1207,7 @@ export const PainelMixin = (Base) =>
           : x.kind === "manutencao" ? [placeText(it)]
           : x.kind === "anotacao" ? [it.bloco !== it.summary ? it.bloco : "", it.linha]
           : x.kind === "demerito" ? ["Tira pontos"]
-          : [it.who, x.kind === "remedio" && it.dose ? `Dose: ${it.dose}` : ""];
+          : [dizQuem(it), x.kind === "remedio" && it.dose ? `Dose: ${it.dose}` : ""];
         const open = () => {
           this._pnBuscaAberta = false;
           if (x.kind === "evento") return this._openEvent(it);
@@ -1298,7 +1299,7 @@ export const PainelMixin = (Base) =>
         if (!soon) act = html`<button class="dose-btn ${it.state}" aria-label="${this._doseVerb(it.who, true)}: ${it.summary}" @click=${() => this._check(it, "remedio")}>${icon("check")}${this._doseVerb(it.who)}</button>`;
       } else if (x.kind === "rotina") {
         const n = partLeft(it);
-        meta = [late || !x.at ? routineSub(it, now) : it.who];
+        meta = [late || !x.at ? routineSub(it, now) : dizQuem(it)];
         const q = quick(n, (p) => this._markDone(it, "rotina", p));
         act = q ? html`${points(n)}${q}` : html`${points(n)}${this._renderChk(it)}`;
         if (!q) who = it.who;

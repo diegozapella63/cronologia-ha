@@ -8,7 +8,9 @@ import { renderChat, chatFiles, chatColados, chatFresh, CHAT_MAX_FILES } from ".
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
 import { ymd, hm, startOfDay, addDays, clip, rruleLabel } from "./util.js";
 import { periodInfo, everyLabel } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { dizQuem } from "../../cronologia/rootfs/app/lib/reveza.js";
 import { moreName } from "./routes.js";
+import { restaTexto } from "./estoque-ui.js";
 
 const icon = (name, cls = "") =>
   html`<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[name] || ICONS.calendar)}</svg>`;
@@ -235,6 +237,11 @@ export const ChatMixin = (Base) =>
         .slice(0, 150)
         .map((e) => ({ titulo: e.summary || "", data: ymd(e.start), inicio: e.allDay ? null : hm(e.start), fim: e.allDay ? null : hm(e.end), calendario: cal(e.cal),
           de: owner.get(e.cal) || "", local: clip(e.location || "", 120), notas: clip(String(e.description || "").replace(/\s+/g, " ").trim(), 200) }));
+      // 1.232.0: quanto há em casa de cada remédio que a pessoa conta
+      const resta = (nome, quem) => {
+        const x = this._estoqueDe ? this._estoqueDe(nome, quem) : null;
+        return x ? { resta: `${restaTexto(x)}${x.na_lista ? ", na lista de compras" : ""}` } : {};
+      };
       const score = this._score ? this._score() : null;
       const todos = this._todos ? this._todos() : { items: [] };
       const away = this._away && this._away();
@@ -243,8 +250,8 @@ export const ChatMixin = (Base) =>
         tela: `${this._chatScreen()}${away && this._awayNow() ? `; a família está de férias até ${away.to} (rotinas, tarefas e manutenção pausadas)` : ""}`,
         criar: !!this._defaultCal(),
         agenda,
-        rotinas: (ix.routines || []).map((r) => ({ id: r.key, nome: r.summary, feito: !!r.done, pulada: !!(r.done && r.done.skipped), periodo: (periodInfo(r.period) || {}).label || "", hora: r.time || null, quem: r.who || "", pontos: r.points || 0, atrasada: !r.done && (r.late > 0 || !!r.yesterday) })),
-        remedios: (ix.meds || []).map((m) => ({ id: m.key, nome: m.summary, hora: m.time || null, quem: m.who || "", dose: m.dose || "", estado: m.state || "" })),
+        rotinas: (ix.routines || []).map((r) => ({ id: r.key, nome: r.summary, feito: !!r.done, pulada: !!(r.done && r.done.skipped), periodo: (periodInfo(r.period) || {}).label || "", hora: r.time || null, quem: dizQuem(r), pontos: r.points || 0, atrasada: !r.done && (r.late > 0 || !!r.yesterday) })),
+        remedios: (ix.meds || []).map((m) => ({ id: m.key, nome: m.summary, hora: m.time || null, quem: m.who || "", dose: m.dose || "", estado: m.state || "", ...resta(m.summary, m.who) })),
         contas: (this._billsList ? this._billsList() : []).filter((b) => !b.paid).map((b) => ({ nome: b.title, valor: b.value == null ? null : Number(b.value), vence: b.due, atrasada: !!b.overdue })),
         manutencao: (ix.maint || []).map((m) => ({ nome: m.summary, vence: m.due, estado: m.state })),
         placar: score && this._scoreOn && this._scoreOn() ? (score.rows || []).map((r) => ({ pessoa: r.name, pontos: r.points })) : [],
@@ -257,9 +264,9 @@ export const ChatMixin = (Base) =>
         } : null,
         // 1.102.0: o que está cadastrado (as rotinas, os remédios, as contas e a manutenção de todos os dias, não só os de hoje)
         cadastros: (ix.catalog || []).slice(0, 200).map((c) => ({
-          tipo: c.kind || "", nome: c.summary || "", quem: c.who || "", quando: c.time || (periodInfo(c.period) || {}).label || "",
+          tipo: c.kind || "", nome: c.summary || "", quem: c.reveza ? `${dizQuem(c)} (revezam: ${c.reveza.join(", ")})` : c.who || "", quando: c.time || (periodInfo(c.period) || {}).label || "",
           repete: c.kind === "manutencao" ? `a cada ${everyLabel(c.every)}` : c.after ? `volta ${everyLabel(c.after)} depois de feita` : c.rrule ? rruleLabel(c.rrule) : "uma vez",
-          proxima: c.next || null, dose: c.dose || "", valor: c.value == null ? null : Number(c.value), atrasada: !!c.late,
+          proxima: c.next || null, dose: c.dose || "", ...(c.kind === "remedio" ? resta(c.summary, c.who) : {}), valor: c.value == null ? null : Number(c.value), atrasada: !!c.late,
         })),
         cadastros_total: (ix.catalog || []).length,
         // 1.102.0: as pessoas e os pets da casa, cada pessoa com o calendário dela

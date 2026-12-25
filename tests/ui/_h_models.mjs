@@ -5,6 +5,7 @@ import { html } from "../../frontend/vendor/lit-all.min.js";
 import { fakeApi, hostOf } from "../_lit.mjs";
 import { BuscaMixin } from "../../frontend/src/busca.js";
 import { ModelsMixin } from "../../frontend/src/models.js";
+import { EstoqueMixin } from "../../frontend/src/estoque-ui.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
 import { MudouMixin } from "../../frontend/src/mudou.js";
@@ -20,7 +21,7 @@ export const DAVI = { name: "Davi", person: "person.davi", pet: false, phone: fa
 export const REX = { name: "Rex", pet: true, phone: false, reach: true, care: "Ana" };
 export const SCORE = { enabled: true, period: "semana", participants: ["Ana", "Davi"], leader: "Ana", current: { key: "k", label: "16 a 22/11", start: "2026-11-16", end: "2026-11-22" }, rows: [], entries: [] };
 
-export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixin, MudouMixin, ApagadosMixin) {
+export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixin, MudouMixin, ApagadosMixin, EstoqueMixin) {
   constructor({ home = {}, app = {}, api = fakeApi(), me = "Ana", cals = [CASA, SAUDE], away = null, full = false, form = {}, now = NOW, def = null, saveFails = null } = {}) {
     super(api);
     this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [ANA, DAVI], caregivers: [], gerencia: { ligado: false, contas: [] }, catalog: [], todos: { lists: [], items: [] }, score: null, ...home };

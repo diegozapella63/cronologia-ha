@@ -1,8 +1,15 @@
 # Mudanças
 
+## 1.232.0
+
+- **Revezar**: na rotina, em **Quem faz**, toque em **Revezar** e nas pessoas, na ordem da vez. Quando a rotina fica feita, a vez passa para a próxima pessoa. O Agora, o Calendário e o Relatório dizem de quem é: «vez de Beto». O **Pular** e o **Amanhã** não passam a vez.
+- **Quanto resta do remédio**: no remédio, em **Opções**, escreva quantos você tem em casa. Cada dose tomada desconta, e o Agora avisa 5 dias antes de acabar. O **Comprei mais** soma a compra.
+- **Pôr na lista**: o remédio que está acabando vai para a lista de compras do EconomIA num toque, com o EconomIA 1.151.0 ou mais novo. Ligue lá em **Mais › Configurações › Opções › Reposição › Remédios do CronologIA**.
+- **A noite**: um cartão no Agora com quanto cada pessoa dormiu, para quem usa o Google Health no Home Assistant. Toque para ver as fases do sono e os batimentos. Ligue em **Mais › Configurações › Integrações › Google Health**.
+
 ## 1.231.0
 
-- **Último dia do mês**: a conta e a rotina de **Todo mês** podem cair no último dia do mês ou no último dia útil (de segunda a sexta). Escolha nos botões embaixo do **Repete**: a primeira data vai sozinha para o dia certo. Na conta que vai para o GerencIA, os dois só aparecem com um GerencIA que aceita. Pelo CorrerIA também.
+- **Último dia do mês**: a conta e a rotina de **Todo mês** podem cair no último dia do mês ou no último dia útil (de segunda a sexta). Escolha nos botões embaixo do **Repete**: a primeira data vai sozinha para o dia certo. Na conta que vai para o GerencIA, com o GerencIA 1.202.0 ou mais novo. Pelo CorrerIA também.
 - **Apagados**: em **Mais › Configurações › Dados**, o que você apagou pelo app nos últimos 30 dias. **Trazer de volta** cria tudo de novo, com a repetição, os anexos, os pontos e o que já estava marcado. Pelo CorrerIA também.
 - **Desfazer**: aparece também depois de apagar um evento que se repete e de apagar pelo **Selecionar**.
 - **Limpeza do Google**: se ficaram no Google cópias antigas de rotinas, um cartão em **Mais › Configurações › Dados** mostra quais são e tira todas de lá.

@@ -1573,6 +1573,19 @@ describe("1.123.0: what only the screen did", () => {
     assert.equal((await s.call("mudar_opcoes", { backup_sozinho: true })).texto, "Opções mudadas: backup sozinho ligado (um por semana).");
     assert.equal(s.store.data.app.backup_auto, undefined);
   });
+  it("1.232.0 (CR-R49): a noite no Agora liga e desliga pelo google_health; o sono de ninguém sai nas ferramentas", async () => {
+    const s = setup();
+    assert.equal(JSON.parse((await s.call("opcoes")).texto).integracoes.google_health, false);
+    assert.equal((await s.call("mudar_opcoes", { google_health: true })).texto, "Opções mudadas: a noite de cada pessoa aparece no Agora.");
+    assert.equal(s.store.data.app.sono_on, true);
+    s.home.noites = { index: () => ({ ligado: true, noites: [{ quem: "Ana", dormiu: 432 }] }) };
+    s.home.rebuild();
+    assert.equal(s.home.index.sono.noites[0].dormiu, 432, "a tela tem");
+    for (const nome of ["resumo", "agora", "cadastros", "opcoes"]) assert.doesNotMatch((await s.call(nome)).texto, /432|dormiu/i, nome);
+    assert.equal((await s.call("mudar_opcoes", { google_health: false })).texto, "Opções mudadas: sem a noite de cada pessoa no Agora.");
+    assert.ok(!s.store.data.app.sono_on);
+  });
+
   it("opcoes e mudar_opcoes", async () => {
     const s = setup();
     todosFalso(s);

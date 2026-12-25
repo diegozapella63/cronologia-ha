@@ -1193,7 +1193,7 @@ describe("models: the fields of the form", () => {
   it("a medicine: the dose, who takes it (pets too), the times, how often, until when, the calendar and the alert", () => {
     const a = open("remedio", {}, { home: { people: [ANA, DAVI, REX] } });
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose e horários · 08:00 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Quem toma A Ana D Davi Rex Repete Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose e horários · 08:00 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Quem toma A Ana D Davi Rex Repete Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Opções Tenho em casa O Agora avisa 5 dias antes de acabar. Cada dose tomada desconta daqui. Adicionar e abrir outro Adicionar");
     // 1.146.0 (o PADROES.md, «Campo obrigatório»): o Criar não espera o nome; o nome tem a borda do obrigatório e o Criar
     // sem ele recusa e mostra o campo
     assert.doesNotMatch(render(view()).html, /<button class="btn primary" disabled /, "no name yet: Criar refuses and shows the field");
@@ -1213,7 +1213,7 @@ describe("models: the fields of the form", () => {
     assert.ok(!labels(view()).includes("Tirar horário"));
     click(view(), /Rex/);
     // 1.117.2 (o dono: "tirar aviso no celular daqui, já está configurado nas configurações"): sem a chave do aviso
-    assert.match(text(view()), /Saúde Observações · em jejum Adicionar e abrir outro Adicionar$/);
+    assert.match(text(view()), /Saúde Observações · em jejum Opções Tenho em casa .* Adicionar e abrir outro Adicionar$/);
     assert.doesNotMatch(text(view()), /Aviso no celular/);
     click(view(), /Rex/);
     assert.equal(a._form.who, "");
@@ -1330,7 +1330,7 @@ describe("models: the fields of the form", () => {
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
     const a = open("rotina");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Rotina Quem faz A Ana D Davi Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Outro Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
+    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Rotina Quem faz A Ana D Davi Revezar Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Outro Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
     click(view(), "Tarde");
     assert.deepEqual([a._form.allDay, a._form.period], [true, "tarde"]);
     click(view(), "Num horário");

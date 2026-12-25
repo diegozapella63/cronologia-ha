@@ -72,7 +72,7 @@ export function cleanChat(raw) {
     criar: c.criar === true,
     agenda: rows(c.agenda, 160, (e) => ({ titulo: oneLine(e.titulo, 160), data: isDate(e.data) ? e.data : null, inicio: isTime(e.inicio) ? e.inicio : null, fim: isTime(e.fim) ? e.fim : null, calendario: oneLine(e.calendario, 60), de: oneLine(e.de, 60), local: oneLine(e.local, 120), notas: oneLine(e.notas, 200) })).filter((e) => e.titulo && e.data),
     rotinas: rows(c.rotinas, MAX_ROWS, (x) => ({ id: typeof x.id === "string" && KEY.test(x.id) ? x.id : null, nome: oneLine(x.nome, 160), feito: x.feito === true, pulada: x.pulada === true, periodo: oneLine(x.periodo, 20), hora: isTime(x.hora) ? x.hora : null, quem: oneLine(x.quem, 60), pontos: Math.max(0, Math.min(999, Math.round(num(x.pontos) || 0))), atrasada: x.atrasada === true })).filter((x) => x.nome),
-    remedios: rows(c.remedios, MAX_ROWS, (x) => ({ id: typeof x.id === "string" && KEY.test(x.id) ? x.id : null, nome: oneLine(x.nome, 160), hora: isTime(x.hora) ? x.hora : null, quem: oneLine(x.quem, 60), dose: oneLine(x.dose, 80), estado: oneLine(x.estado, 20) })).filter((x) => x.nome),
+    remedios: rows(c.remedios, MAX_ROWS, (x) => ({ id: typeof x.id === "string" && KEY.test(x.id) ? x.id : null, nome: oneLine(x.nome, 160), hora: isTime(x.hora) ? x.hora : null, quem: oneLine(x.quem, 60), dose: oneLine(x.dose, 80), estado: oneLine(x.estado, 20), resta: oneLine(x.resta, 90) })).filter((x) => x.nome),
     contas: rows(c.contas, 60, (x) => ({ nome: oneLine(x.nome, 160), valor: num(x.valor), vence: isDate(x.vence) ? x.vence : null, atrasada: x.atrasada === true })).filter((x) => x.nome),
     manutencao: rows(c.manutencao, 60, (x) => ({ nome: oneLine(x.nome, 160), vence: isDate(x.vence) ? x.vence : null, estado: oneLine(x.estado, 20) })).filter((x) => x.nome),
     placar: rows(c.placar, 20, (x) => ({ pessoa: oneLine(x.pessoa, 60), pontos: Math.round(num(x.pontos) || 0) })).filter((x) => x.pessoa),
@@ -80,7 +80,7 @@ export function cleanChat(raw) {
   };
   // 1.102.0: who uses the app now, the catalog, the scoreboard in full and the people (and pets) of the house
   context.eu = oneLine(c.eu, 80);
-  context.cadastros = rows(c.cadastros, 200, (x) => ({ tipo: oneLine(x.tipo, 20), nome: oneLine(x.nome, 160), quem: oneLine(x.quem, 60), quando: oneLine(x.quando, 40), repete: oneLine(x.repete, 80), proxima: isDate(x.proxima) ? x.proxima : null, dose: oneLine(x.dose, 60), valor: num(x.valor), atrasada: x.atrasada === true })).filter((x) => x.nome);
+  context.cadastros = rows(c.cadastros, 200, (x) => ({ tipo: oneLine(x.tipo, 20), nome: oneLine(x.nome, 160), quem: oneLine(x.quem, 200), quando: oneLine(x.quando, 40), repete: oneLine(x.repete, 80), proxima: isDate(x.proxima) ? x.proxima : null, dose: oneLine(x.dose, 60), resta: oneLine(x.resta, 90), valor: num(x.valor), atrasada: x.atrasada === true })).filter((x) => x.nome);
   const rw = c.recompensas && typeof c.recompensas === "object" ? c.recompensas : null;
   context.recompensas = rw ? {
     periodo: oneLine(rw.periodo, 60), premio: oneLine(rw.premio, 200),
@@ -113,7 +113,7 @@ export function chatInstructions({ messages, context: c, arquivos = 0 }, now = n
     // 1.102.0: de quem é cada compromisso (a pessoa do calendário), o local e as observações
     section("Agenda (o próximo mês):", c.agenda, (e) => `${e.data}${e.inicio ? ` ${e.inicio}${e.fim ? `–${e.fim}` : ""}` : " (dia todo)"}: ${e.titulo}${e.calendario ? ` [${e.calendario}]` : ""}${e.de ? `, de ${e.de}` : ", da casa"}${e.local ? `, em ${e.local}` : ""}${e.notas ? ` (observações: ${e.notas})` : ""}`, c.agenda_total),
     section("Rotinas da casa de hoje:", c.rotinas, (x) => `${x.nome}${x.hora ? ` às ${x.hora}` : x.periodo ? ` (${x.periodo})` : ""}${x.quem ? `, ${x.quem}` : ""}${x.pontos ? `, ${x.pontos} pontos` : ""}: ${x.feito ? (x.pulada ? "pulada" : "feita") : x.atrasada ? "atrasada" : "a fazer"}`),
-    section("Remédios de hoje:", c.remedios, (x) => `${x.nome}${x.dose ? ` (${x.dose})` : ""}${x.hora ? ` às ${x.hora}` : ""}${x.quem ? `, ${x.quem}` : ""}: ${x.estado || "a tomar"}`),
+    section("Remédios de hoje:", c.remedios, (x) => `${x.nome}${x.dose ? ` (${x.dose})` : ""}${x.hora ? ` às ${x.hora}` : ""}${x.quem ? `, ${x.quem}` : ""}: ${x.estado || "a tomar"}${x.resta ? `; em casa, ${x.resta}` : ""}`),
     section("Contas a pagar:", c.contas, (x) => `${x.nome}${x.valor != null ? `, ${money(x.valor)}` : ""}${x.vence ? `, vence ${x.vence}` : ""}${x.atrasada ? " (atrasada)" : ""}`),
     section("Manutenção da casa:", c.manutencao, (x) => `${x.nome}${x.vence ? `, próxima ${x.vence}` : ""}${x.estado === "vencida" ? " (vencida)" : ""}`),
     section("Placar:", c.placar, (x) => `${x.pessoa}: ${x.pontos} pontos`),

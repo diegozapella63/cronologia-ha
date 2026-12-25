@@ -3,6 +3,7 @@ import { parseKind, occurrenceKey, foldText, namesOf, periodPassed, afterStuck, 
 import { graficosDoHistorico, resumoDosDias, acertado, somaDosDias, somaDias, diaDaMarca, deOutraVez, voltou, foraDoDia, DIAS_MARCAS } from "./historico.js";
 import { contaDe, restoDe, cartoesDoResumo, letrasDaSemana, semanasDasDoses, datasDoTopo, estadoDoDia, diasEsquecidos, umMuitos, cartoesDoRelatorio, SEM_CARTOES } from "./relatorio-textos.js";
 import { coresDosNomes } from "./cores.js";
+import { dizQuem, dizQuemFaz } from "./reveza.js";
 import { Pdf, wrap, textWidth } from "./pdf.js";
 
 const DAY_MS = 86400000;
@@ -198,6 +199,8 @@ export function cronologiaReportData({
   let total = 0;
   const rot = { feitos: 0, de: 0, porVir: 0 }; // as rotinas e as manutenções
   const med = { feitos: 0, de: 0, porVir: 0 }; // as doses
+  // 1.232.0 (CR-R02): a rotina que reveza diz de quem é a vez agora
+  const quemFaz = (cal, ev, k) => dizQuemFaz(ix && ix.vezes, cal, ev, k);
   const linhaRot = (kind, nome, quem, comodos) => {
     const rKey = `${kind}|${foldText(nome)}`;
     if (!rotMap.has(rKey)) rotMap.set(rKey, { nome: nome || "Rotina", tipo: kind, quem: quem || "", feitos: 0, de: 0, porVir: 0, comodos: new Set() });
@@ -265,7 +268,7 @@ export function cronologiaReportData({
         conta(feito, valendo, med, mRow);
         const tl = timeLabel(ev);
         if (tl && tl !== "Dia inteiro") mRow.horarios.add(tl);
-      } else conta(feito, valendo, rot, linhaRot(kind, ev.summary, parsed.who, namesOf(parsed.rooms, parsed.room)));
+      } else conta(feito, valendo, rot, linhaRot(kind, ev.summary, quemFaz(cal.entity_id, ev, parsed), namesOf(parsed.rooms, parsed.room)));
     }
   }
 
@@ -277,7 +280,7 @@ export function cronologiaReportData({
     const l = ((ix && ix.catalog) || []).filter((x) => x.kind === kind && x.cal === cal);
     const c = l.find((x) => x.uid === uid) || l.find((x) => foldText(x.summary) === foldText(nome)) || {};
     total += 1;
-    conta(true, true, rot, linhaRot(kind, nome, c.who, namesOf(c.rooms, c.room)));
+    conta(true, true, rot, linhaRot(kind, nome, dizQuem(c), namesOf(c.rooms, c.room)));
   };
   const jaContei = new Set();
   for (const [key, chk] of Object.entries(checks)) {

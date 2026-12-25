@@ -14,7 +14,7 @@ import { feriado } from "./feriados.js";
 export const KINDS = {
   remedio: { tag: "#remédio", label: "Remédio", fields: { dose: "Dose", who: "Quem toma", alert: "Aviso no celular" } },
   conta: { tag: "#conta", label: "Conta a pagar", fields: { value: "Valor" } },
-  rotina: { tag: "#rotina", label: "Rotina da casa", fields: { who: "Quem faz", points: "Pontos", period: "Período", after: "Volta", history: "Feito em", room: "Cômodo", equip: "Equipamento", skipHolidays: "Feriados" } },
+  rotina: { tag: "#rotina", label: "Rotina da casa", fields: { who: "Quem faz", points: "Pontos", period: "Período", after: "Volta", history: "Feito em", room: "Cômodo", equip: "Equipamento", skipHolidays: "Feriados", reveza: "Reveza" } },
   manutencao: { tag: "#manutenção", label: "Manutenção", fields: { who: "Quem faz", every: "A cada", warn: "Avisar", history: "Feito em", points: "Pontos", room: "Cômodo", equip: "Equipamento" } },
 };
 
@@ -106,7 +106,8 @@ export function vezSeguinte(d, e) {
 // off. One missing from a saved order (new in a later version) goes back to its place, after the one before it by default.
 // now: the Agora or A seguir card (the appointment of now or the next one); day: the Hoje card. One card until 1.69
 // ("day" was both): an order saved then gets "now" right before "day", where the two were.
-export const NOW_CARDS = ["away", "search", "meds", "bills", "gavisos", "now", "day", "memoria", "home", "todos"];
+// noite (1.232.0): how each person slept, from the Google Health (lib/sono.js)
+export const NOW_CARDS = ["away", "search", "meds", "bills", "gavisos", "now", "day", "noite", "memoria", "home", "todos"];
 const NOW_NEXT_TO = { now: "day" };
 export function nowOrder(saved) {
   const ids = (Array.isArray(saved) ? saved : []).filter((x, i, a) => NOW_CARDS.includes(x) && a.indexOf(x) === i);
@@ -234,6 +235,9 @@ export function parseKind(description) {
     out.equip = out.equips[0] || "";
     // 1.190.0 (o dono: «a rotina pode pular o feriado»): "Feriados: pular", no feriado nacional ela não fica pendente
     if (/^(pul|sim)/.test(foldText(raw.skipHolidays))) out.skipHolidays = true;
+    // 1.232.0 (CR-R02): "Reveza: Davi; Aurora", quem se reveza, na ordem (lib/reveza.js); uma pessoa só não reveza
+    const ordem = nameList(raw.reveza, MAX_REVEZA);
+    if (ordem.length > 1) out.reveza = ordem;
   } else {
     out.who = raw.who || "";
     out.every = parseEvery(raw.every) || { n: 6, unit: "meses" };
@@ -255,6 +259,7 @@ export function parseKind(description) {
  * whole house, Todos, has every room, and a house can have more than 10: the last ones came back unmarked).
  */
 const MAX_ROOMS = 40;
+export const MAX_REVEZA = 12;
 function nameList(text, max = 10) {
   const out = [];
   for (const s of String(text || "").split(";")) {
@@ -300,7 +305,10 @@ export function buildDescription(k) {
       add(L.history, historyText((k.history || []).slice(0, 8)));
     }
     addPlaces(add, L, k);
-    if (k.skipHolidays) add(L.skipHolidays, "pular"); // the last field: an older version reads it as a note
+    if (k.skipHolidays) add(L.skipHolidays, "pular");
+    // the last field: an older version reads it as a note
+    const ordem = nameList((k.reveza || []).map((n) => String(n || "").replace(/;/g, ",")).join(";"), MAX_REVEZA);
+    if (ordem.length > 1) add(L.reveza, ordem.join("; "));
   } else {
     add(L.who, k.who);
     add(L.every, everyLabel(k.every));
@@ -553,7 +561,7 @@ export function medsList(catalog) {
   return [...by.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 200);
 }
 
-export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, alertsOn = true, features = () => 7, reach = () => false, now = Date.now(), away = null, feriados = true }) {
+export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new Map(), late = 30, alertsOn = true, features = () => 7, reach = () => false, now = Date.now(), away = null, feriados = true }) {
   // 1.192.0: Opções › Feriados desligado: o Pular feriados das rotinas não vale (o feriado conta como um dia qualquer)
   const pulaFeriado = (k, d) => feriados && !!k.skipHolidays && !!feriado(d);
   const today = new Date(now);
@@ -561,6 +569,12 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
   const t1 = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
   const lateMs = (late || 30) * 60000;
   const out = { at: new Date(now).toISOString(), late: late || 30, meds: [], routines: [], bills: [], maint: [], catalog: [], names: [], checks: {} };
+  // 1.232.0 (CR-R02): a rotina que reveza vai com quem está na vez no lugar de quem faz (a feita, com quem estava), e com a ordem
+  const daVez = (sid, k, c = null) => {
+    const t = turnos.get(sid);
+    return t && k.reveza ? { who: (c && c.vez && c.vez.nome) || t.vez, reveza: t.ordem } : { who: k.who || "" };
+  };
+  if (turnos.size) out.vezes = Object.fromEntries(turnos);
   // Modo férias: today inside it, no routines (the medicines go on); after it, the days away
   // don't make a routine late nor leave yesterday's to do
   away = cleanAway(away);
@@ -597,6 +611,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
     const base = { key, cal, uid: raw.uid || null, rid: raw.recurrence_id || null, rrule: raw.rrule || null, summary: raw.summary || "", description: raw.description || "", location: raw.location || "", start: raw.start, end: raw.end, allDay, notes: k.notes || "" };
     if (k.who) names.add(k.who);
     const sid = `${cal}|${raw.uid || raw.summary || ""}`;
+    if (k.reveza) for (const n of (turnos.get(sid) || {}).ordem || []) names.add(n);
     let ser = series.get(sid);
     if (!ser) series.set(sid, (ser = { next: null, solta: null, last: null }));
     const occ = { base, start, allDay, k };
@@ -625,7 +640,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       if (!doneToday && stuck === todayYmd) doneToday = [key, { by: "", kind: "rotina", at: null }];
       // Pular feriados (1.190.0): on a national holiday it is not today's to do (done anyway, it shows as done)
       if (!doneToday && pulaFeriado(k, todayYmd)) continue;
-      const common = { kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", skipHolidays: !!k.skipHolidays, after: k.after, history: k.history || [], time: allDay ? "" : hmOf(start), next: due, yesterday: false, part: partInfo(parts[partIdOf(cal, raw, k, key, parts)]) };
+      const common = { kind: "rotina", ...daVez(sid, k, doneToday && !doneToday[1].skipped ? doneToday[1] : null), points: k.points || 0, period: k.period || "", skipHolidays: !!k.skipHolidays, after: k.after, history: k.history || [], time: allDay ? "" : hmOf(start), next: due, yesterday: false, part: partInfo(parts[partIdOf(cal, raw, k, key, parts)]) };
       // skipped (Pular) and its next time is already today: it is today's, to do
       const skippedToToday = doneToday && doneToday[1].skipped && dueMs < t1;
       if (doneToday && !skippedToToday) out.routines.push({ ...base, ...common, key: doneToday[0], done: doneToday[1], late: 0 });
@@ -649,7 +664,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       // Pular feriados (1.190.0): on a national holiday it is neither to do nor late the next day (done anyway: shown)
       if (!ck && pulaFeriado(k, allDay ? raw.start : ymdOf(new Date(start)))) continue;
       const partOld = !!ck && !!ck.part && Date.parse(ck.at) < t0;
-      out.routines.push({ ...base, kind: "rotina", who: k.who, points: k.points || 0, period: k.period || "", time: allDay ? "" : hmOf(start), done: ck && !partOld ? ck : null, yesterday: yesterday || rest, part: partInfo(pc), rooms: k.rooms || [], equips: k.equips || [] });
+      out.routines.push({ ...base, kind: "rotina", ...daVez(sid, k, ck && !partOld ? ck : null), points: k.points || 0, period: k.period || "", time: allDay ? "" : hmOf(start), done: ck && !partOld ? ck : null, yesterday: yesterday || rest, part: partInfo(pc), rooms: k.rooms || [], equips: k.equips || [] });
     } else if (k.kind === "conta") {
       const paid = checks[key] || null;
       // open ones from the last 2 months and the next 8 days; paid ones around today or paid today
@@ -689,7 +704,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
     const row = {
       ...o.base,
       kind: k.kind,
-      who: k.who || "",
+      ...daVez(`${o.base.cal}|${o.base.uid || o.base.summary || ""}`, k),
       dose: k.dose || "",
       alert: k.kind === "remedio" ? !!k.alert : null,
       points: k.points || 0,

@@ -339,9 +339,9 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rGraf.html, /aria-label="Feito × esperado: nov 80%, dez —"/);
   assert.match(rGraf.html, /style="height:95%" title="Remédios: 95%"/);
   // ainda juntando: só a frase
-  const juntando = { frase: "Ainda juntando dados: o gráfico aparece com 2 semanas de histórico (3 dias até agora).", sinal: "neutro", ainda: true };
+  const juntando = { frase: "O gráfico aparece com 2 semanas de histórico. Até agora, 3 dias.", sinal: "neutro", ainda: true };
   const cedo = render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, quemFaz: { ...juntando, pessoas: [], serie: [] }, doses: { ...juntando, dias: [], total: 0 }, mensal: { ...juntando, meses: [] } } }), ic)).html;
-  assert.equal((cedo.match(/Ainda juntando dados/g) || []).length, 3);
+  assert.equal((cedo.match(/O gráfico aparece com 2 semanas/g) || []).length, 3);
   assert.doesNotMatch(cedo, /g-dosecal|g-meses|g-tempo/);
   const semDoses = render(renderCronologiaGraficos(makeHost({ _grafData: { ...cheio, doses: { ...cheio.doses, total: 0, ainda: false } } }), ic)).html;
   assert.doesNotMatch(semDoses, /id="cg-doses"/, "sem remédio no período: sem o calendário");

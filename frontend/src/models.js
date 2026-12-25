@@ -3,11 +3,12 @@
 // app and the "Avisos" settings. Mixed into <cronologia-app>.
 import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, outraVez, personCalendar, CADA_MAX, cadaDaRegra, rruleDe, vezSeguinte, ondeDe, parseKind } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, outraVez, personCalendar, CADA_MAX, MAX_REVEZA, cadaDaRegra, rruleDe, vezSeguinte, ondeDe, parseKind } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { noDiaCerto, fimDoMes, noFimDoMes } from "../../cronologia/rootfs/app/lib/repeticao.js";
 import { fimDaJanela, dataDaJanela, regraDaJanela, noMesDaConta, noMesLinha } from "./fimdomes.js"; // 1.231.0 (CR-R41)
 import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
+import { dizQuem, idDaVez, vezNoDia } from "../../cronologia/rootfs/app/lib/reveza.js";
 import { toEvent } from "./events.js";
 import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
@@ -112,7 +113,7 @@ export function afterSub(r, now) {
   if (r.done) return `${r.done.skipped ? "pulada" : `feito${r.done.frac ? ` ${Math.round(r.done.frac * 100)}%` : ""} por ${r.done.by || "alguém"}`} · volta ${r.next ? dayLabel(fromYmd(r.next), now, { long: false, cap: false }) : `em ${everyLabel(r.after)}`}`;
   const per = periodInfo(r.period);
   const when = r.late > 0 ? (r.late === 1 ? "venceu ontem" : `atrasada há ${r.late} dias`) : r.time || (per ? per.when : "hoje");
-  return [when, r.part ? partLeftText(r) : "", r.who, `volta ${everyLabel(r.after)} depois`].filter(Boolean).join(" · ");
+  return [when, r.part ? partLeftText(r) : "", dizQuem(r), `volta ${everyLabel(r.after)} depois`].filter(Boolean).join(" · ");
 }
 
 /** Feito em parte (1.91.0): the points still to get of a routine (all of them, when nothing was done). */
@@ -135,7 +136,7 @@ export function routineSub(r, now) {
   if (r.after) return afterSub(r, now);
   if (r.done && r.done.part) return partSub(r);
   const per = periodInfo(r.period);
-  return [r.yesterday ? "ficou de ontem" : r.time || (per && !r.done ? per.when : ""), !r.done && r.part ? partLeftText(r) : "", r.done ? (r.done.skipped ? "pulada" : `feito${r.done.frac ? ` ${Math.round(r.done.frac * 100)}%` : ""}${r.done.by ? ` por ${r.done.by}` : ""}`) : r.who].filter(Boolean).join(" · ") || "hoje";
+  return [r.yesterday ? "ficou de ontem" : r.time || (per && !r.done ? per.when : ""), !r.done && r.part ? partLeftText(r) : "", r.done ? (r.done.skipped ? "pulada" : `feito${r.done.frac ? ` ${Math.round(r.done.frac * 100)}%` : ""}${r.done.by ? ` por ${r.done.by}` : ""}`) : dizQuem(r)].filter(Boolean).join(" · ") || "hoje";
 }
 
 /** The part of the day of a routine: the one chosen, or the one of its time. */
@@ -166,15 +167,15 @@ export const routineLate = (r, now) => !r.done && (!!r.yesterday || r.late > 0 |
  * 1.204.0 (o dono: "mostrar no agora ao lado dele direito igual dom resolvia a quantidade em vermelho indicando quantos
  * itens precisam de atenação (rempediso atresados, contas a pagar, rotinas atrasadas)"):
  * remédios atrasados + contas a pagar (vencidas, de hoje ou marcadas para pagar hoje) + rotinas atrasadas (e manutenções
- * vencidas, fora das férias).
+ * vencidas, fora das férias). 1.232.0: e o remédio que acaba em 5 dias ou menos, até entrar na lista de compras.
  */
-export function agoraAtencao({ meds = [], bills = [], routines = [], maint = [], away = false, now = new Date() } = {}) {
+export function agoraAtencao({ meds = [], acabando = [], bills = [], routines = [], maint = [], away = false, now = new Date() } = {}) {
   const hoje = ymd(startOfDay(now));
   const rem = meds.filter((m) => !m.taken && m.state === "atrasado").length;
   const contas = bills.filter((b) => !b.paid && (b.overdue || b.due <= hoje || b.plan === hoje)).length;
   const rot = away ? 0 : routines.filter((r) => !r.done && routineLate(r, now)).length;
   const man = away ? 0 : maint.filter((m) => m.state === "vencida").length;
-  return rem + contas + rot + man;
+  return rem + acabando.filter((e) => !e.na_lista).length + contas + rot + man;
 }
 /** 1.167.0: how late, to sort the late ones: 2 from an earlier day (left from yesterday too), 1 only the part of the day. */
 export const routineLateRank = (r, now) => (!routineLate(r, now) ? 0 : r.yesterday || r.late > 0 ? 2 : 1);
@@ -253,6 +254,7 @@ export const ModelsMixin = (Base) =>
       const de = (card, list) => (fora.has(card) ? [] : list || []);
       return agoraAtencao({
         meds: de("meds", ix.meds),
+        acabando: de("meds", this._acabando ? this._acabando() : []),
         bills: de("bills", this._billsList()),
         routines: de("home", ix.routines),
         maint: de("home", ix.maint),
@@ -291,7 +293,7 @@ export const ModelsMixin = (Base) =>
     _linhaDela(e, ok = () => true) {
       const rs = (this._ix().routines || []).filter((x) => x.after && x.cal === e.cal && ok(x));
       const k = e.kind || {};
-      return (e.uid && rs.find((x) => x.uid === e.uid)) || rs.find((x) => x.summary === e.summary && (x.who || "") === (k.who || "") && ondeDe(parseKind(x.description) || {}) === ondeDe(k)) || null;
+      return (e.uid && rs.find((x) => x.uid === e.uid)) || rs.find((x) => x.summary === e.summary && (x.reveza ? "" : x.who || "") === (k.who || "") && ondeDe(parseKind(x.description) || {}) === ondeDe(k)) || null;
     }
 
     /** That routine's Feito: today's (and its key, for Desfazer), or the day of its history; null for any other. */
@@ -300,6 +302,15 @@ export const ModelsMixin = (Base) =>
       if (!day) return null;
       const r = this._linhaDela(e, (x) => x.done);
       return r ? { chk: r.done, key: r.key } : { chk: { at: null, by: "", day }, key: null };
+    }
+
+    /** 1.232.0 (CR-R02): quem faz, numa linha da agenda: a pessoa ou, na rotina que reveza, «vez de Davi» no dia dela (a feita, de quem era). */
+    _quemDe(e) {
+      const k = e.kind || {};
+      if (!k.reveza || k.who) return dizQuem(k);
+      const c = this._checkOf(e);
+      const feita = !!c && !c.skipped && !c.part;
+      return dizQuem({ who: feita ? (c.vez || {}).nome : vezNoDia((this._ix().vezes || {})[idDaVez(e.cal, e)], ymd(e.start)), reveza: k.reveza });
     }
 
     /**
@@ -422,7 +433,7 @@ export const ModelsMixin = (Base) =>
             e = new Date(s.getTime() + Math.max(15 * 60000, oe - os || 0));
             allDay = false;
           }
-          out.push({ key, cal: m.cal, uid: null, rid: null, rrule: null, summary, description: "", location: "", allDay, start: s, end: e, raw: {}, kind: { kind: "rotina", points: (r && r.points) || 0, who: (r && r.who) || m.who || "" }, movedDone: { item: r, by: c.by || "", day: c.skipped ? day : m.day, ...(m.onde === undefined ? {} : { onde: m.onde }) } });
+          out.push({ key, cal: m.cal, uid: null, rid: null, rrule: null, summary, description: "", location: "", allDay, start: s, end: e, raw: {}, kind: { kind: "rotina", points: (r && r.points) || 0, who: (r && r.who) || m.who || "", ...(r && r.reveza ? { reveza: r.reveza } : {}) }, movedDone: { item: r, by: c.by || "", day: c.skipped ? day : m.day, ...(m.onde === undefined ? {} : { onde: m.onde }) } });
         }
       }
       return out;
@@ -633,7 +644,8 @@ export const ModelsMixin = (Base) =>
 
     _renderMedsPanel() {
       const meds = this._ix().meds || [];
-      if (!meds.length) return nothing;
+      // 1.232.0: o que está acabando aparece também no dia sem dose nenhuma, com o título dele
+      if (!meds.length) return this._acabando().length ? html`<div class="panel meds" id="remedios-hoje">${this._renderAcabando(false)}</div>` : nothing;
       // Pular: a dose skipped on purpose leaves the count of the day (it stays on the list, to undo)
       const live = meds.filter((m) => m.state !== "pulado");
       const taken = live.filter((m) => m.taken).length;
@@ -691,6 +703,7 @@ export const ModelsMixin = (Base) =>
             ${tomados.length ? html`<div class="meds-tomados">${tomados.map((g) => html`${whoHead(g)}${repeat(g.list.filter((m) => m.taken), (m) => m.key, (m) => this._renderDose(m))}`)}</div>` : nothing}`
           : nothing}
         ${full ? nothing : this._alertsHint(meds)}
+        ${this._renderAcabando(true)}
       </div>`;
     }
 
@@ -875,7 +888,7 @@ export const ModelsMixin = (Base) =>
       const allRooms = this._roomNamesAll();
       const q = (this._catQ || "").trim();
       const needle = foldText(q);
-      const found = needle ? all.filter((c) => temTudo(`${c.summary} ${c.who} ${c.dose} ${c.location} ${namesOf(c.rooms, c.room).join(" ")} ${namesOf(c.equips, c.equip).join(" ")}`, needle)) : all;
+      const found = needle ? all.filter((c) => temTudo(`${c.summary} ${c.reveza ? c.reveza.join(" ") : c.who} ${c.dose} ${c.location} ${namesOf(c.rooms, c.room).join(" ")} ${namesOf(c.equips, c.equip).join(" ")}`, needle)) : all;
       const low = (t) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : "");
       const daily = (c) => /FREQ=DAILY/.test(c.rrule || "") && !/INTERVAL=([2-9]|\d\d)/.test(c.rrule || "");
       const freq = (c) => (c.kind === "manutencao" ? `a cada ${everyLabel(c.every)}` : c.after ? `volta ${everyLabel(c.after)} depois de feita` : c.rrule ? low(rruleLabel(c.rrule)) : "uma vez");
@@ -948,7 +961,7 @@ export const ModelsMixin = (Base) =>
             const t = times.toSorted();
             return row(c, [c.dose, c.who, t.length ? t.join(", ") : "", freq(c), c.alert === false ? "sem aviso" : ""].filter(Boolean).join(" · "), null, nothing, id, keys);
           });
-        if (sec.kind === "rotina") return list.map((c) => line(c, [c.who, freq(c), c.time || (periodInfo(c.period) || {}).when, pts(c)], placeTags(namesOf(c.rooms, c.room), namesOf(c.equips, c.equip), allRooms, (n) => this._comodoCor(n))));
+        if (sec.kind === "rotina") return list.map((c) => line(c, [dizQuem(c), freq(c), c.time || (periodInfo(c.period) || {}).when, pts(c)], placeTags(namesOf(c.rooms, c.room), namesOf(c.equips, c.equip), allRooms, (n) => this._comodoCor(n))));
         // the rooms and the equipments as tags under the line, like the ResolvIA
         if (sec.kind === "manutencao") return list.map((c) => line(c, [freq(c), c.who, pts(c)], placeTags(namesOf(c.rooms, c.room), namesOf(c.equips, c.equip), allRooms, (n) => this._comodoCor(n))));
         return list.map((c) => line(c, [c.value != null ? formatMoney(c.value) : "", freq(c)]));
@@ -980,9 +993,9 @@ export const ModelsMixin = (Base) =>
         const ativos = found.filter((c) => !paused(c));
         let ordem, de;
         if (como === "quem") {
-          const nomes = [...new Set(ativos.map((c) => (c.who || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+          de = (c) => c.reveza || [(c.who || "").trim()]; // 1.232.0: a que reveza, no grupo de cada um
+          const nomes = [...new Set(ativos.flatMap(de).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
           ordem = [...nomes.map((n) => [n, n, "user-round"]), ["", "Sem quem faz", "users"]];
-          de = (c) => [(c.who || "").trim()];
         } else if (como === "comodo") {
           ordem = [...salas.map((n) => [n, n, "door-open"]), ["", "Sem cômodo", "house"]];
           de = (c) => { const ns = namesOf(c.rooms, c.room); return ns.length ? ns : [""]; };
@@ -1342,13 +1355,20 @@ export const ModelsMixin = (Base) =>
       if (k.kind === "remedio") {
         if (k.dose) facts.push(["pill", `Dose: ${k.dose}`]);
         if (k.who) facts.push(["user-round", `Quem toma: ${k.who}`]);
+        const emCasa = this._estoqueFato(e);
+        if (emCasa) facts.push(emCasa);
         const owner = this._phoneOwner(k.who);
         const alertsOn = (this._app("alerts", null) || {}).meds !== false;
         facts.push(["bell-ring", !k.alert ? "Sem aviso no celular" : !alertsOn ? "Avisos no celular desligados" : owner ? `Aviso no celular de ${owner}` : this._careOn() ? "Aviso no celular de quem cuida" : "Sem celular: escolha quem cuida em Configurações › Opções"]);
       } else if (k.kind === "conta") {
         if (k.value != null) facts.push(["receipt", formatMoney(k.value)]);
       } else if (k.kind === "rotina") {
-        if (k.who) facts.push(["user-round", `Quem faz: ${k.who}`]);
+        if (k.reveza) {
+          const vez = this._quemDe(e);
+          const t = (this._ix().vezes || {})[idDaVez(e.cal, e)];
+          if (vez) facts.push(["user-round", !chk || chk.skipped || chk.part ? cap(vez) : `Foi a ${vez}${t ? `. Agora é a vez de ${t.vez}` : ""}`]);
+          facts.push(["users", `Revezam: ${(t ? t.ordem : k.reveza).join(", ")}`]);
+        } else if (k.who) facts.push(["user-round", `Quem faz: ${k.who}`]);
         if (namesOf(k.rooms, k.room).length) facts.push(["door-open", roomsShown(namesOf(k.rooms, k.room), this._roomNamesAll()).join(", ")]);
         if (k.points > 0 && this._scoreOn()) facts.push(["award", `${k.points} pontos para quem fizer`]);
         if (periodInfo(k.period)) facts.push([periodInfo(k.period).icon, cap(periodInfo(k.period).when)]);
@@ -1431,8 +1451,10 @@ export const ModelsMixin = (Base) =>
       const info = html`${facts.map(([ic, t, mark]) => html`<div class="fact">${mark || icon(ic)}<span>${t}</span></div>`)}
         ${k.notes ? html`<div class="fact notes">${icon("file-text")}<span>${k.notes}</span></div>` : nothing}`;
       if (parte === "info") return info;
-      if (parte === "acoes") return action;
-      return html`${info}${action}`;
+      // 1.232.0: o Comprei mais e o Pôr na lista do remédio que a pessoa conta
+      const acoes = k.kind === "remedio" ? html`${action}${this._renderEstoqueAcoes(e)}` : action;
+      if (parte === "acoes") return acoes;
+      return html`${info}${acoes}`;
     }
 
     _renderBillSheet() {
@@ -1552,7 +1574,11 @@ export const ModelsMixin = (Base) =>
         allDay: kind !== "remedio",
         ...rruleToForm(kind === "conta" ? "" : "FREQ=DAILY", d),
         dose: "",
+        tem: null, // 1.232.0: o Tenho em casa e o Sai a cada dose; null, a pessoa não mexeu (estoque-ui.js)
+        sai: null,
         who: "",
+        reveza: null, // 1.232.0: quem se reveza, na ordem do toque; null, uma pessoa só ou ninguém
+        vez: "",
         perfil: "",
         medInfo: null,
         medBusy: false,
@@ -1581,6 +1607,7 @@ export const ModelsMixin = (Base) =>
         // o remédio não tem o Todo mês: o de todo mês abre no A cada…
         if (k.kind === "remedio" && r.freq === "mensal") Object.assign(r, { freq: "intervalo", interval: 1, intervalU: "meses" });
         const cadaConta = cadaDaRegra(ev.rrule);
+        const t = k.reveza ? (this._ix().vezes || {})[idDaVez(ev.cal, ev)] || { ordem: k.reveza } : {};
         f = {
           ...f,
           ...r,
@@ -1598,6 +1625,8 @@ export const ModelsMixin = (Base) =>
           allDay: ev.allDay,
           dose: k.dose || "",
           who: k.who || "",
+          reveza: t.ordem || null,
+          vez: t.vez || "",
           perfil: k.kind === "remedio" && this._personMeta ? this._personMeta(k.who || "").perfil : "",
           medInfo: k.kind === "remedio" && this._medInfoOf ? this._medInfoOf(ev.summary, k.who || "") : null,
           medBusy: false,
@@ -1681,7 +1710,9 @@ export const ModelsMixin = (Base) =>
       const k = { kind: f.kind, notes: f.notes };
       if (f.kind === "remedio") Object.assign(k, { dose: f.dose, who: f.who, alert: f.alert });
       else if (f.kind === "rotina") {
-        Object.assign(k, { who: f.who, points: Math.max(0, Math.round(Number(f.points) || 0)), period: f.allDay ? f.period || "" : "" });
+        const ordem = f.freq === "uma" ? null : f.reveza;
+        if (ordem && ordem.length < 2) throw Object.assign(new Error("Escolha 2 pessoas ou mais para revezar"), { campo: "who" });
+        Object.assign(k, { who: ordem ? "" : f.who, reveza: ordem, points: Math.max(0, Math.round(Number(f.points) || 0)), period: f.allDay ? f.period || "" : "" });
         if (f.freq === "depois") Object.assign(k, { after: cadaCerto({ n: f.afterN, unit: f.afterU || "dias" }, CADA_MAX, "Volta"), history: f.mode === "edit" ? f.history || [] : [] });
         // the rooms (only rooms for a routine, one or several; an equipment written in the calendar stays)
         const { rooms } = this._invLists();
@@ -1792,6 +1823,15 @@ export const ModelsMixin = (Base) =>
         }
         return;
       }
+      const errado = this._estoqueErro(f);
+      if (errado) return this._showToast(errado);
+      if (this._soEstoque(f)) {
+        this._setForm({ saving: true });
+        const falha = await this._saveEstoqueFromForm(f);
+        if (!falha) return this._done("Remédio salvo", f.cal);
+        this._setForm({ saving: false });
+        return this._showToast(falha);
+      }
       let evs;
       try {
         // 1.221.0: o Adicionar de novo (mudou.js) põe de volta o da janela, com o dia e os dias feitos dela
@@ -1842,6 +1882,7 @@ export const ModelsMixin = (Base) =>
           if ((f.anexosNovos || []).length && this._anexarNovos) this._anexarNovos(f, ev);
           // 1.204.0: guarda as Informações médicas buscadas no cadastro (e o perfil escolhido para quem toma)
           if (f.kind === "remedio" && this._saveMedInfoFromForm) await this._saveMedInfoFromForm(f);
+          const falha = await this._saveEstoqueFromForm(f);
           // 1.187.0: o Adicionar e abrir outro: o mesmo tipo, no mesmo calendário
           if (outro) {
             this._abrirOutro(() => {
@@ -1851,11 +1892,13 @@ export const ModelsMixin = (Base) =>
                 this._guardaAbriu();
               }
             }, f.cal);
-          } else this._done(evs.length > 1 ? `${label} criad${o}: ${evs.length} horários ${emCal(this, cal, 20)}` : `${label} criad${o} ${emCal(this, cal)}`, f.cal, ev.start);
+            if (falha) this._showToast(falha);
+          } else this._done(falha ? falha : evs.length > 1 ? `${label} criad${o}: ${evs.length} horários ${emCal(this, cal, 20)}` : `${label} criad${o} ${emCal(this, cal)}`, f.cal, ev.start);
         } else {
           await this._mudarEvento(f, ev);
           if (f.kind === "remedio" && this._saveMedInfoFromForm) await this._saveMedInfoFromForm(f);
-          this._done(f.cal !== f.origCal ? `${label} movid${o} ${emCal(this, cal, 24, "para")}` : `${label} salv${o}${f.rid && !cal.canUpdate ? " · a série recomeça neste dia" : ""}`, f.cal, ev.start);
+          const falha = await this._saveEstoqueFromForm(f);
+          this._done(falha ? falha : f.cal !== f.origCal ? `${label} movid${o} ${emCal(this, cal, 24, "para")}` : `${label} salv${o}${f.rid && !cal.canUpdate ? " · a série recomeça neste dia" : ""}`, f.cal, ev.start);
         }
       } catch (err) {
         if (this._sheet === "form") this._setForm({ saving: false, criados });
@@ -1897,8 +1940,12 @@ export const ModelsMixin = (Base) =>
       const f = this._form;
       const all = this._ix().people || [];
       const isPet = (n) => all.some((p) => p.pet && foldText(p.name) === foldText(n));
-      const names = [...new Set([...all.filter((p) => pets || !p.pet).map((p) => p.name), ...(f.who ? [f.who] : [])])];
+      // 1.232.0 (CR-R02): Revezar, na rotina que se repete: as pessoas na ordem do toque, com o número de cada uma
+      const ordem = f.kind === "rotina" && f.freq !== "uma" ? f.reveza : null;
+      const names = [...new Set([...all.filter((p) => pets || !p.pet).map((p) => p.name), ...(f.who ? [f.who] : []), ...(ordem || [])])];
+      const reveza = () => this._setForm(ordem ? { reveza: null, who: ordem.includes(f.vez) ? f.vez : ordem[0] || "" } : { reveza: f.who ? [f.who] : [], who: "" });
       const pickWho = (n) => {
+        if (ordem) return this._setForm({ reveza: ordem.includes(n) ? ordem.filter((x) => x !== n) : [...ordem, n].slice(0, MAX_REVEZA) });
         const who = f.who === n ? "" : n;
         if (f.kind === "remedio" && this._personMeta) {
           const perfil = who ? this._personMeta(who).perfil : "";
@@ -1908,9 +1955,15 @@ export const ModelsMixin = (Base) =>
       };
       return html`<div class="field">
         <span class="flabel">${label}</span>
-        <div class="chip-row">
-          ${names.map((n) => html`<button class="pick person list ${f.who === n ? "on" : ""}" style=${corPessoa(this, n)} @click=${() => pickWho(n)}><span class="avatar sm">${isPet(n) ? icon("paw-print") : initial(n)}</span><span>${n}</span></button>`)}
+        <div class="chip-row" role="group" aria-label=${label} data-obrigatorio="who">
+          ${names.map((n) => {
+            const i = ordem ? ordem.indexOf(n) : -1;
+            const on = ordem ? i >= 0 : f.who === n;
+            return html`<button class="pick person list ${on ? "on" : ""}" style=${corPessoa(this, n)} aria-pressed=${on ? "true" : "false"} @click=${() => pickWho(n)}><span class="avatar sm">${i >= 0 ? i + 1 : isPet(n) ? icon("paw-print") : initial(n)}</span><span>${n}</span></button>`;
+          })}
+          ${f.kind === "rotina" && f.freq !== "uma" && (names.length > 1 || ordem) ? html`<button class="pick person todos ${ordem ? "on" : ""}" aria-pressed=${ordem ? "true" : "false"} @click=${reveza}><span class="avatar sm">${icon("repeat")}</span><span>Revezar</span></button>` : nothing}
         </div>
+        ${ordem ? html`<div class="field-hint">${icon("info")}<span>Toque nas pessoas na ordem da vez. Quando a rotina fica feita, a vez passa para a próxima.</span></div>` : nothing}
       </div>`; // 1.154.0 (o dono: "tira essa info de outra pessoa, é desnecessário para o dia a dia"): sem o «Outra pessoa: adicione em Mais › Avisos»
     }
 
@@ -2130,6 +2183,7 @@ export const ModelsMixin = (Base) =>
         ${/* 1.219.0 (o dono, com o Pular feriados solto entre os campos: "pular feriado deve ser retraivel, colocar em um
           retraivel Opções no final da tela"): as chaves da janela, no último campo. 1.190.0 (o dono: «a rotina pode pular o
           feriado»); 1.192.0: só com Configurações › Opções › Feriados ligado */ ""}
+        ${K === "remedio" ? this._renderEstoqueForm(f) : nothing}
         ${K === "rotina" && this._app("feriados", true) !== false
           ? html`<div class="field" data-f="opcoes">
               <span class="flabel">Opções</span>

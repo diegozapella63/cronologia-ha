@@ -68,6 +68,29 @@ const PERSONS = [
   { entity_id: "person.davi", state: "home", attributes: { friendly_name: "Davi", user_id: "u-davi", device_trackers: ["device_tracker.meu_celular", "device_tracker.note_davi"] } },
   { entity_id: "person.aurora", state: "home", attributes: { friendly_name: "Aurora", user_id: "u-aurora", device_trackers: ["device_tracker.galaxy_s23"] } },
 ];
+// 1.232.0 (CR-R49): a integração Google Health (FAKE_SONO=1): um aparelho por conta do Google. A de Davi mede tudo; a de Aurora, só
+// as horas. As noites acabaram hoje (de madrugada, há 1 minuto). POST /dev/sono {entity_id, state}: um sensor que mudou
+const SONO = new Map();
+const SONO_ENTS = [];
+const SONO_DEVS = [];
+if (process.env.FAKE_SONO === "1") {
+  const hoje = (h, m) => new Date().setHours(h, m, 0, 0);
+  const conta = (id, nome, acordou, noCama, sensores) => {
+    SONO_DEVS.push({ id, name: nome, name_by_user: null, identifiers: [["google_health", id]] });
+    const fim = Math.max(hoje(0, 1), Math.min(acordou, Date.now() - 60000));
+    const todos = { sleep_start_time: [new Date(fim - noCama * 60000).toISOString()], sleep_end_time: [new Date(fim).toISOString()], ...sensores };
+    for (const [tk, [state, unidade]] of Object.entries(todos)) {
+      const ei = `sensor.${id}_${tk}`;
+      SONO_ENTS.push({ ei, pl: "google_health", di: id, tk });
+      SONO.set(ei, { entity_id: ei, state: String(state), attributes: unidade ? { unit_of_measurement: unidade } : { device_class: "timestamp" } });
+    }
+  };
+  conta("dev_sono_davi", "Pulseira Davi", hoje(6, 45), 455, {
+    sleep_asleep: [7.3333, "h"], sleep_deep: [70, "min"], sleep_light: [260, "min"], sleep_rem: [110, "min"], sleep_awake: [15, "min"], sleep_in_bed: [455, "min"],
+    resting_heart_rate: [58, "bpm"], heart_rate_variability: [42.5, "ms"], oxygen_saturation: [96, "%"], respiratory_rate: ["unavailable", "br/min"],
+  });
+  conta("dev_sono_aurora", "Relógio da Aurora", hoje(7, 10), 505, { sleep_asleep: ["unknown", "min"], sleep_awake: [25, "min"] });
+}
 const NOTIFY = ["mobile_app_pixel_8", "mobile_app_galaxy_s23", "mobile_app_note_davi", "persistent_notification"];
 
 function fire(eventType, data) {
@@ -241,6 +264,7 @@ class Conn {
             ...model.ids().map(model.stateOf),
             { entity_id: "light.sala", state: "on", attributes: {} },
             ...PERSONS,
+            ...SONO.values(),
             ...todos.ids().map(todos.stateOf),
             // Falar: the speech-to-text engines (Home Assistant Cloud, and a local Whisper that names Portuguese "pt")
             ...(process.env.FAKE_NO_STT
@@ -266,11 +290,12 @@ class Conn {
         case "config/entity_registry/list_for_display":
           return ok({
             entity_categories: {},
-            entities: [...model.registry(), { ei: "light.sala", pl: "hue" }, { ei: "device_tracker.meu_celular", pl: "mobile_app", di: "dev_phone_davi" }, { ei: "device_tracker.note_davi", pl: "nmap_tracker", di: "dev_note_davi" }],
+            entities: [...model.registry(), ...SONO_ENTS, { ei: "light.sala", pl: "hue" }, { ei: "device_tracker.meu_celular", pl: "mobile_app", di: "dev_phone_davi" }, { ei: "device_tracker.note_davi", pl: "nmap_tracker", di: "dev_note_davi" }],
           });
         case "config/device_registry/list":
           return ok([
             ...model.devices,
+            ...SONO_DEVS,
             { id: "dev_phone_davi", name: "Pixel 8", name_by_user: "Celular Davi", identifiers: [["mobile_app", "a1b2c3"]] },
             // the router's tracker: no phone even with a mobile app named like it
             { id: "dev_note_davi", name: "note_davi", name_by_user: null, identifiers: [["mac", "02:00:00:00:00:01"]] },
@@ -386,6 +411,13 @@ const server = http.createServer(async (req, res) => {
     const b = await readBody(req);
     fire(b.event_type, b.data || {});
     console.log("fired", b.event_type, JSON.stringify(b.data || {}));
+    return sendJson(res, { ok: true });
+  }
+  if (url.pathname === "/dev/sono" && req.method === "POST") {
+    const { entity_id, state } = await readBody(req);
+    const st = { ...SONO.get(entity_id), entity_id, state };
+    SONO.set(entity_id, st);
+    for (const c of conns) for (const [sid, sub] of c.subs) if (sub.type === "state") c.event(sid, { event_type: "state_changed", data: { entity_id, new_state: st } });
     return sendJson(res, { ok: true });
   }
   if (url.pathname === "/dev/calendario" && req.method === "POST") {

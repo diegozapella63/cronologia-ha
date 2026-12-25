@@ -58,7 +58,8 @@ export function hojeFalta(c, now) {
     ...todos.filter((t) => t.overdue).map((t) => ({ nome: t.summary, card: "tarefas" })),
     ...contas.filter((b) => b.overdue).map((b) => ({ nome: b.title, card: "contas" })),
   ];
-  return { meds, medsFalta, rot, rotFalta, todos, abertas, contas, atrasados, total: medsFalta.length + rotFalta.length + todos.length + contas.length };
+  const acabando = c._acabando().filter((e) => !e.na_lista); // 1.232.0: não é de hoje, mas pede uma compra
+  return { meds, medsFalta, rot, rotFalta, todos, abertas, contas, atrasados, acabando, total: medsFalta.length + rotFalta.length + todos.length + contas.length };
 }
 
 export const AgoraResumoMixin = (Base) =>
@@ -85,7 +86,9 @@ export const AgoraResumoMixin = (Base) =>
         f.rotFalta.length ? plural(f.rotFalta.length, "rotina", "rotinas") : "",
         f.todos.length ? plural(f.todos.length, "tarefa", "tarefas") : "",
         f.contas.length ? plural(f.contas.length, "conta", "contas") : "",
+        f.acabando.length ? plural(f.acabando.length, "remédio acabando", "remédios acabando") : "",
       ].filter(Boolean);
+      const acaba = f.acabando.length;
       return html`<div class="folhinha now-hero">
         <div class="fl-topo"><span class="fl-argola" aria-hidden="true"></span><span class="fl-argola" aria-hidden="true"></span><span class="fl-mes">${MONTHS[now.getMonth()]}</span><span class="fl-ano">${now.getFullYear()}</span></div>
         <div class="fl-folha">
@@ -95,10 +98,13 @@ export const AgoraResumoMixin = (Base) =>
             ${f.total
               ? html`<div class="fl-big">${f.total}<small>para hoje${f.atrasados.length ? `, ${plural(f.atrasados.length, "atrasado", "atrasados")}` : ""}</small></div>
                   <div class="fl-sub">${bits.join(" · ")}</div>`
+              : acaba
+              ? html`<div class="fl-big">${acaba}<small>${acaba === 1 ? "remédio acabando" : "remédios acabando"}</small></div>
+                  <div class="fl-sub">${nomes(f.acabando.map((e) => e.nome))}</div>`
               : html`<div class="fl-big">Tudo<small>em dia</small></div>
                   <div class="fl-sub">Nada pendente hoje. Aproveita.</div>`}
             ${this._feriadoFolhinha(now)}
-            ${f.total ? nothing : html`<div class="fl-carimbo">EM DIA</div>`}
+            ${f.total || acaba ? nothing : html`<div class="fl-carimbo">EM DIA</div>`}
           </div>
         </div>
         <div class="fl-baixo" aria-hidden="true"></div>
@@ -127,6 +133,7 @@ export const AgoraResumoMixin = (Base) =>
         const tomados = f.meds.length - f.medsFalta.length;
         out.push({ ic: "pill", tom: f.medsFalta.some((m) => m.state === "atrasado") ? "late" : "accent", nome: "Remédios", valor: prox ? `${prox.summary}${prox.who ? ` · ${prox.who}` : ""}` : "Todos tomados", lado: `${tomados}/${f.meds.length}`, ir: prox ? ir("remedios-hoje") : null });
       }
+      if (f.acabando.length) out.push({ ic: "package", tom: f.acabando.some((e) => e.dias === 0) ? "late" : "gold", nome: "Acabando", valor: nomes(f.acabando.map((e) => e.nome)), lado: String(f.acabando.length), ir: ir("remedios-hoje") });
       if (f.rot.length) {
         const prox = f.rotFalta[0];
         out.push({ ic: "spray-can", tom: f.rotFalta.some((r) => routineLate(r, now)) ? "late" : "ok", nome: "Rotinas", valor: prox ? prox.summary : "Tudo feito hoje", lado: `${f.rot.length - f.rotFalta.length}/${f.rot.length}`, ir: prox ? ir("casa") : null });

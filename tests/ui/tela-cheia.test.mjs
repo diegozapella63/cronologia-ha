@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fire, fakeApi, hostOf } from "../_lit.mjs";
 import { ModelsMixin } from "../../frontend/src/models.js";
+import { EstoqueMixin } from "../../frontend/src/estoque-ui.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
 
@@ -16,7 +17,7 @@ const NOW = at(2026, 11, 16, 12);
 const DAVI = { name: "Davi", person: "person.davi", pet: false, phone: false, care: null, reach: false };
 const ANA = { name: "Ana", person: "person.ana", pet: false, phone: true, care: null, reach: true };
 
-class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
+class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin, EstoqueMixin) {
   constructor({ meds = [], full = true, todos = [], score = null, app = {} } = {}) {
     super(fakeApi());
     this._home = { meds, routines: [], bills: [], maint: [], checks: {}, people: [ANA, DAVI], caregivers: [], gerencia: { ligado: false, contas: [] }, score };

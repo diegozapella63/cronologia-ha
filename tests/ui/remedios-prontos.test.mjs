@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf } from "../_lit.mjs";
 import { ModelsMixin } from "../../frontend/src/models.js";
+import { EstoqueMixin } from "../../frontend/src/estoque-ui.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
 
@@ -18,7 +19,7 @@ const PEOPLE = [
   { name: "Ana", person: "person.ana", pet: false, phone: true, care: null, reach: true },
   { name: "Rex", person: null, pet: true, phone: false, care: "Ana", reach: false },
 ];
-class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
+class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin, EstoqueMixin) {
   constructor(meds) {
     super(fakeApi());
     this._home = { meds, routines: [], bills: [], maint: [], checks: {}, people: PEOPLE, caregivers: [], gerencia: { ligado: false, contas: [] }, score: null };

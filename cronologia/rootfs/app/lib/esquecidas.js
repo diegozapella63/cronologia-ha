@@ -111,7 +111,7 @@ function grupoDe(o, k, outras) {
  * desde, dias, razao, feitas, esperadas, puladas, vezes (puladas + feitas na janela, sem os dias que não contam), taxa (% das
  * vezes pulada, para baixo)}.
  */
-export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, now = Date.now(), feriados = true }) {
+export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, now = Date.now(), feriados = true, quemFaz = (cal, raw, k) => k.who || "" }) {
   const t = new Date(now);
   const hoje = ymdOf(t);
   const ini = mais(hoje, -(JANELA - 1));
@@ -227,7 +227,7 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
         if (ok || (dia < hoje && !fora(dia))) esperadas++;
       }
     }
-    const x = { cal: g.cal, uid: raw.uid || null, nome, quem: k.who || "", freq: freqTexto({ rrule: g.volta ? null : g.rrule, after: k.after }), a_cada: Math.round(a_cada * 10) / 10, feita, nunca: !feita && !semRegistro, sem_registro: semRegistro, desde, dias: entre(desde, hoje), razao, feitas, esperadas, puladas: pulos };
+    const x = { cal: g.cal, uid: raw.uid || null, nome, quem: quemFaz(g.cal, raw, k), freq: freqTexto({ rrule: g.volta ? null : g.rrule, after: k.after }), a_cada: Math.round(a_cada * 10) / 10, feita, nunca: !feita && !semRegistro, sem_registro: semRegistro, desde, dias: entre(desde, hoje), razao, feitas, esperadas, puladas: pulos };
     x.vezes = pulos + feitasTaxa.size;
     x.taxa = x.vezes ? Math.floor((pulos * 100) / x.vezes) : 0;
     // em números inteiros: 80% é pulos × 100 ≥ vezes × 80 (sem o arredondado, 79,6% não passa)

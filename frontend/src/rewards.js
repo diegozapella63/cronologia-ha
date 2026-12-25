@@ -4,6 +4,7 @@ import { html, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { foldText, everyLabel, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { PERIODS, SCORE_MAX, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
+import { dizQuem } from "../../cronologia/rootfs/app/lib/reveza.js";
 import { colorById, colorVars, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, comE, naoDeu, WEEKDAYS } from "./util.js";
 import { routineSub, routineLate, routineLateRank, byPeriod, partLeft, KIND_UI, anelDe } from "./models.js";
 import { pathOf } from "./routes.js";
@@ -717,7 +718,7 @@ export const RewardsMixin = (Base) =>
               <div class="future-lista">${repeat(d.list, (c) => c.key, (c) => {
                 const it = { key: c.key, summary: c.summary, points: c.points };
                 // the day is in the title above; the line says the time, the back after and who
-                const sub = [c.time || "", c.after ? `volta ${everyLabel(c.after)} depois` : "", c.who].filter(Boolean).join(" · ");
+                const sub = [c.time || "", c.after ? `volta ${everyLabel(c.after)} depois` : "", dizQuem(c)].filter(Boolean).join(" · ");
                 return html`<div class="chore future" data-resultado>
                   <button class="chk" @click=${() => this._markDone(it, "rotina")} aria-label="Marcar ${c.summary} como feita hoje"></button>
                   <button class="chore-tx" data-abre @click=${() => this._openIndexItem(c)}><b>${c.summary}</b>${pick || sub ? html`<small>${pick ? html`<span class="pts-inline">+${c.points}</span>${sub ? " · " : ""}` : nothing}${sub}</small>` : nothing}</button>
@@ -1285,7 +1286,7 @@ export const RewardsMixin = (Base) =>
       // 1.159.0 (o dono: "na aba recompensas coloca o procurar lá no topo, igual nos outros, ele deve procurar nas duas
       // sessões"): um Procurar só, no alto, como nos Calendários (o Abrir tudo na mesma linha, `lado`), que procura nos
       // Deméritos e no Valem pontos
-      const achou = this._demerits().some((d) => this._casa("rec", d.title)) || this._valemLista().some((c) => this._casa("rec", c.summary, c.who || ""));
+      const achou = this._demerits().some((d) => this._casa("rec", d.title)) || this._valemLista().some((c) => this._casa("rec", c.summary, dizQuem(c)));
       return html`${this._buscaCampo("rec", "Procurar nos deméritos e no que vale pontos", !achou, lado)}
         ${this._renderDemeritsSettings()} ${this._renderValemPontos()}`;
     }
@@ -1313,7 +1314,7 @@ export const RewardsMixin = (Base) =>
       // busca da Tela cheia, pelo next e o time do catálogo (a atrasada, sem a próxima, pelo late)
       const now = new Date(this._now);
       const quando = (c) => (c.next ? ` · ${quandoBusca({ when: c.next, time: c.time || "", late: !!c.late }, now)}` : "");
-      const vistas = list.filter((c) => this._casa("rec", c.summary, c.who || ""));
+      const vistas = list.filter((c) => this._casa("rec", c.summary, dizQuem(c)));
       if (this._buscando("rec") && !vistas.length) return nothing;
       return html`<div class="panel valem-pontos" id="valem-pontos" data-resultados>
         ${this._secHead("star", "Valem pontos", list.length ? null : "Nenhuma rotina vale pontos. Escolha os pontos na ficha de cada rotina.")}
@@ -1322,7 +1323,7 @@ export const RewardsMixin = (Base) =>
           (c) => c.key,
           (c) => html`<button class="row cat-row vp-row" data-resultado style=${colorVars(this._colorOfEvent(c), this._dark)} @click=${() => this._openIndexItem(c)}>
             <span class="tile" aria-hidden="true">${icon(KIND_UI[c.kind] ? KIND_UI[c.kind].icon : "repeat")}</span>
-            <span class="grow"><div class="label">${c.summary}</div><div class="hint">${KIND_UI[c.kind] ? KIND_UI[c.kind].label : ""}${c.who ? ` · ${c.who}` : ""}<span class="vp-quando">${quando(c)}</span></div></span>
+            <span class="grow"><div class="label">${c.summary}</div><div class="hint">${KIND_UI[c.kind] ? KIND_UI[c.kind].label : ""}${c.who ? ` · ${dizQuem(c)}` : ""}<span class="vp-quando">${quando(c)}</span></div></span>
             <span class="pts">+${c.points}</span>
             ${icon("chevron-right")}
           </button>`,

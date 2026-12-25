@@ -44,6 +44,8 @@ import { AgoraResumoMixin, agoraResumoStyles, filaDoAgora } from "./agora-resumo
 import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
 import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Informações médicas nos remédios
 import { MudouMixin } from "./mudou.js"; // 1.221.0: outra pessoa mudou o compromisso com a janela aberta
+import { SonoMixin } from "./sono-ui.js"; // 1.232.0: A noite (o Google Health do Home Assistant)
+import { EstoqueMixin } from "./estoque-ui.js"; // 1.232.0: quanto resta do remédio
 import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles, TEMPO_IC } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
 import { ApagadosMixin } from "./apagados.js"; // 1.231.0: Dados › Apagados
@@ -162,14 +164,14 @@ const icon = (name, cls = "") =>
 const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pontuação": "award", Rotinas: "repeat", "Gráficos": "chart-column", "Relatório": "clipboard-list", Mais: "ellipsis", "Calendários": "layers", "Calendário": "calendar-days", Avisos: "bell-ring", "Férias": "plane", "Família": "users", "Configurações": "settings-2", Sobre: "info" };
 /** The icon of a window, by its title. */
 export const sheetIc = (t = "") =>
-  /^Apagar/.test(t) ? "trash" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
+  /^Apagar/.test(t) ? "trash" : /^Comprei/.test(t) ? "package" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
   /^Versões/.test(t) ? "archive-restore" : /^Backups/.test(t) ? "archive" : /^Trazer|^Revisar/.test(t) ? "list-checks" : /^Quem fez/.test(t) ? "users" : /^Feito em parte/.test(t) ? "circle-pause" : /^Qualquer hora/.test(t) ? "clock" : /^Personalizar/.test(t) ? "sliders-horizontal" :
   /Outlook|^Exportar/.test(t) ? "external-link" : /^Ordem/.test(t) ? "grip-vertical" : /calendário/i.test(t) ? "calendar-days" : /^Manutenção/.test(t) ? "wrench" : /^Lendo/.test(t) ? "scan-text" :
   /^Falar|disse/.test(t) ? "mic" : /^Colar/.test(t) ? "clipboard-paste" : /^Tarefa/.test(t) ? "list-checks" : /^Conversa/.test(t) ? "message-circle" : "calendar";
 /** The icon of the title of an option or of a field, by its words (when its template brings none). */
 const LABEL_IC = [
-  [/^Tipo/, "layout-grid"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
-  [/Trechos no Agora/, "notebook-pen"], [/^O que sai na agenda/, "tv"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
+  [/^Tipo/, "layout-grid"], [/^Tenho em casa|^Quantos você comprou/, "package"], [/^Sai a cada dose/, "pill"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
+  [/Trechos no Agora/, "notebook-pen"], [/^A noite no Agora/, "moon"], [/^O que sai na agenda/, "tv"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
   [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
   [/recompensas|^Marcar|pontos|^Pontos|placar|ganha|^Quantos pontos/i, "trophy"], [/^Se .* vencer/, "crown"], [/^Resultado|^Lembrete|^Avisar|^Aviso/, "bell"],
   [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Para pesquisar/, "search"], [/^Chave/, "key"], [/^O que adicionar/, "layout-grid"], [/^Código do voo/, "plane"], [/^Data do voo/, "calendar-days"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Observações|^O que foi feito/, "notebook-pen"],
@@ -242,7 +244,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))))) {
+class CronologiaApp extends EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
@@ -989,6 +991,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         this._loadUsage();
         this._loadVoos();
         if (this._memoriaOn()) this._loadMemoria(true);
+        // 1.232.0: o servidor lê o registro de novo: o Google Health que acabou de entrar no Home Assistant aparece aqui
+        if (this.api.registry) this.api.registry().catch(() => {});
       }
       if (tab === "avisos") this._loadVoos();
       if (tab === "dados") this._loadBackups();
@@ -1246,7 +1250,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     list = list.filter((e) => !this._movedStale(e) && !(copias.has(e.key) && !this._afterDoneOn(e)));
     // a routine done that day whose event stayed there (the calendar did not move it): the event shows it, no copy
     const stuck = list.filter((e) => this._afterDoneOn(e) === ymd(e.start));
-    const moved = this._movedDoneEvents(start, end).filter((e) => !stuck.some((s) => s.cal === e.cal && s.summary === e.summary && ymd(s.start) === ymd(e.start) && (!e.kind.who || e.kind.who === (s.kind.who || "")) && (e.movedDone.onde === undefined || e.movedDone.onde === ondeDe(s.kind))));
+    const moved = this._movedDoneEvents(start, end).filter((e) => !stuck.some((s) => s.cal === e.cal && s.summary === e.summary && ymd(s.start) === ymd(e.start) && (!e.kind.who || !!e.kind.reveza || e.kind.who === (s.kind.who || "")) && (e.movedDone.onde === undefined || e.movedDone.onde === ondeDe(s.kind))));
     // 1.96.0: and on the day it is due again (Agora's "venceu ontem"), to do
     // 1.101.0: from the window this range already has (it holds BACK_DAYS before it), never a window of its own
     const due = this._afterDueEvents(start, end, (a, b) => this._store.query(a, b).filter((e) => !copias.has(e.key))).filter((e) => !moved.some((m) => m.key === e.key && ymd(m.start) === ymd(e.start)));
@@ -2131,7 +2135,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         let ev = f.event;
         if (choice === "one") ev = this._eventFromForm(f, { keepRrule: false });
         await this.api.updateEvent(f.cal, f.uid, ev, opts);
-        this._done(choice === "one" ? "Só este evento foi alterado" : "Este e os próximos foram alterados", f.cal, ev.start);
+        const falha = await this._saveEstoqueFromForm(f, choice === "one" ? this._estoqueDaSerie(f) : {}); // 1.232.0
+        this._done(falha || (choice === "one" ? "Só este evento foi alterado" : "Este e os próximos foram alterados"), f.cal, ev.start);
       } else {
         const r = await this.api.deleteEvent(f.cal, f.uid, { ...(choice === "all" ? {} : opts), antes: f.raw });
         this._done(choice === "all" ? "A série toda foi apagada" : choice === "one" ? "Evento apagado" : "Este e os próximos foram apagados", f.cal, null, this._desfazApagar([r && r.apagado]));
@@ -3407,7 +3412,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const done = list.length - list.filter((e) => !this._rowDone(e)).length;
     // 1.159.0 (o dono, com o print do Qualquer hora: "opção de procurar aqui"): o Procurar em cima da lista (o título, quem
     // faz, a lista do ResolvIA e o calendário)
-    const rows = todas.filter((e) => this._casa("qhora", e.summary, (e.kind && e.kind.who) || "", (e.todo && e.todo.listName) || "", this._calLabel(this._cal(e.cal) || {}) || ""));
+    const rows = todas.filter((e) => this._casa("qhora", e.summary, this._quemDe(e), (e.todo && e.todo.listName) || "", this._calLabel(this._cal(e.cal) || {}) || ""));
     return html`${this._sheetHead("Qualquer hora")}
       <p class="sheet-note top">${cap(dayLabel(d, now))} · ${done} de ${plural(list.length, "feita", "feitas")}</p>
       ${todas.length ? this._buscaCampo("qhora", "Procurar no Qualquer hora", !rows.length) : nothing}
@@ -3464,7 +3469,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const full = done && pf == null;
     const pie = pf != null ? `--f:${Math.round(pf * 100)}%` : "";
     const cal = this._cal(e.cal);
-    const sub = [k && k.who, !done && part ? `falta ${Math.round((1 - part.done) * 100)}%` : "", e.todo ? e.todo.listName : cal ? this._calLabel(cal) : e.gerencia ? "GerencIA" : ""].filter(Boolean).join(" · ");
+    const sub = [this._quemDe(e), !done && part ? `falta ${Math.round((1 - part.done) * 100)}%` : "", e.todo ? e.todo.listName : cal ? this._calLabel(cal) : e.gerencia ? "GerencIA" : ""].filter(Boolean).join(" · ");
     return html`<div class="chore ${done ? "done" : ""} ${skipped ? "skipped" : ""}" data-resultado style=${colorVars(this._colorOfEvent(e), this._dark)}>
       ${mark || (done && unmark)
         ? html`<button class="chk ${full ? "on" : ""} ${pie ? "part" : ""}" style=${pie} aria-label="${done ? "Desmarcar" : "Marcar"} ${e.summary}" @click=${() => (done ? unmark && unmark() : mark(null))}>${full ? icon(skipped ? "skip-forward" : "check") : nothing}</button>`
@@ -3564,7 +3569,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const live = !done && e.start.getTime() <= now && e.end.getTime() > now && !e.allDay;
     // a dose of a day that is over, not taken: an X where the check would be
     const missed = !done && k && k.kind === "remedio" && startOfDay(e.start) < startOfDay(new Date(now));
-    const extra = e.odisseia ? [saiNome(e.odisseia), e.odisseia.quem.join(", ")] : k ? (k.kind === "remedio" ? [k.dose, k.who] : k.kind === "conta" && k.value != null ? [this._money(k.value)] : [k.who]) : [];
+    const extra = e.odisseia ? [saiNome(e.odisseia), e.odisseia.quem.join(", ")] : k ? (k.kind === "remedio" ? [k.dose, k.who] : k.kind === "conta" && k.value != null ? [this._money(k.value)] : [this._quemDe(e)]) : [];
     const sub = [...extra, e.location].filter(Boolean).join(" · ");
     // the calendar: smaller and in italics, apart from the rest of the line
     const calName = showCal ? (cal ? this._calLabel(cal) : e.gerencia ? "GerencIA" : e.odisseia ? "OdisseIA" : e.todo ? `${e.todo.listName} · ResolvIA` : "") : "";
@@ -3690,7 +3695,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     // All of today's doses taken: the card leaves Agora (the calendar has them, done). It stays put
     // right after the last Tomei here, until you leave Agora, so it doesn't vanish from under the finger.
     const meds = this._ix().meds || [];
-    const medsDone = meds.length > 0 && meds.every((m) => m.taken) && !this._medsHold;
+    const medsDone = meds.length > 0 && meds.every((m) => m.taken) && !this._medsHold && !this._acabando().length;
     const hidden = !cals.length ? html`<div class="hint-card">${icon("eye-off")}<span>Todos os calendários estão ocultos.</span><button class="text-btn" @click=${() => this._go("/mais/calendarios")}>${icon("eye")}Mostrar</button></div>` : nothing;
     const medsPart = html`${medsDone ? nothing : this._renderMedsPanel()} ${this._renderBillsPanel()}`;
     // the all-day ones (a hotel stay, a birthday) live in the Hoje card, under its title, with when they end
@@ -3738,6 +3743,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       gavisos: this._fullOn() ? nothing : this._renderGerenciaAvisos(),
       now: hero || nothing,
       day: dayShown ? dayPart : nothing,
+      noite: this._renderNoite(),
       memoria: this._renderMemoriaPanel(),
       home: this._renderHomePanel(),
       todos: this._renderTodosPanel(),
@@ -3931,6 +3937,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       gavisos: ["triangle-alert", "Avisos do GerencIA", () => (off("gerencia_on") ? "Integração desligada" : this._renderGerenciaAvisos() === nothing ? "Sem nada agora" : "")],
       now: ["clock", "Agora ou a seguir", () => (shown.now === false ? "Sem nada agora" : "")],
       day: ["calendar-days", "Hoje", () => (shown.day === false ? "Nada mais hoje" : "")],
+      noite: ["moon", "A noite", () => (off("sono_on") ? "Integração desligada" : this._renderNoite() === nothing ? "Sem nada agora" : "")],
       memoria: ["notebook-pen", "MemorIA", () => (off("memoria_on") ? "Integração desligada" : this._renderMemoriaPanel() === nothing ? "Sem nada agora" : "")],
       home: ["spray-can", "Rotina da casa", () => (this._renderHomePanel() === nothing ? "Sem nada agora" : "")],
       todos: ["list-checks", "Tarefas do ResolvIA", () => (off("resolvia_on") ? "Integração desligada" : this._renderTodosPanel() === nothing ? "Sem nada agora" : "")],
@@ -3938,9 +3945,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     // 1.199.2: a mesma janela dos Gráficos (ordem-cartoes.js). 1.199.3: a chave Mostrar; o escondido fica apagado, sem a
     // frase de baixo (que é só dos ligados); o Voltar à ordem de sempre volta só a ordem
     const hidden = this._nowHidden();
+    // 1.232.0: sem o Google Health no Home Assistant, A noite não entra na janela (e guarda o lugar dela na ordem)
+    const mostra = (id) => id !== "noite" || this._sonoOn() || !!this._sono().tem;
     return ordemJanela(this, icon, {
       note: "A ordem do Agora e quais cartões aparecem, só para você.",
-      rows: ids.map((id) => ({ id, ic: meta[id][0], name: meta[id][1], sub: hidden.has(id) ? "" : meta[id][2](), off: hidden.has(id) })),
+      rows: ids.filter(mostra).map((id) => ({ id, ic: meta[id][0], name: meta[id][1], sub: hidden.has(id) ? "" : meta[id][2](), off: hidden.has(id) })),
       drop: (id, to) => this._dropNowCard(id, to),
       reset: ids.join() !== NOW_CARDS.join() ? () => this._saveNowOrder(null) : null,
       show: (id, on) => this._showNowCard(id, on),
@@ -4174,7 +4183,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     // 1.159.0 (o dono: "a opção procurar também deve aparecer quando eu pesquiso por mês, não só por dia"): o Procurar
     // em cima da lista do dia escolhido (o título, o local, quem faz e a lista do ResolvIA)
     const dayAll = eventsOfDay(events, cur);
-    const dayEvents = dayAll.filter((e) => this._casa("mesdia", e.summary, e.location || "", (e.kind && e.kind.who) || "", (e.todo && e.todo.listName) || ""));
+    const dayEvents = dayAll.filter((e) => this._casa("mesdia", e.summary, e.location || "", this._quemDe(e), (e.todo && e.todo.listName) || ""));
     const touch = { x: 0, y: 0 };
     return html`
       <div class="month" @touchstart=${(e) => ((touch.x = e.touches[0].clientX), (touch.y = e.touches[0].clientY))} @touchend=${(e) => {
@@ -4530,10 +4539,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     // 1.131.0 (o dono: "busca rápida de uma config, vale para todos os apps"; "direto num campo em cima"): com algo escrito
     // no campo, os cartões de todas as abas, um embaixo do outro, sem as abas (o _buscaConfig esconde os que não casam)
     const busca = v.config && this._buscando("config");
-    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderSonoPanel()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
     if (busca || (v.config && this._cfgTodas)) body = html`${integracoes()} ${this._renderDataPanel()} ${this._renderAppearance()} ${this._renderOptions()}`;
     else if (v.config) {
-      if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+      if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderSonoPanel()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
       else if (tab === "dados") body = this._renderDataPanel();
       else if (tab === "aparencia") body = this._renderAppearance();
       else body = this._renderOptions();
@@ -5252,6 +5261,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     else if (this._sheet === "prize") body = this._renderPrizeSheet();
     else if (this._sheet === "bill") body = this._renderBillSheet();
     else if (this._sheet === "estreia") body = this._renderEstreiaSheet();
+    else if (this._sheet === "noite") body = this._renderNoiteSheet();
+    else if (this._sheet === "comprei") body = this._renderCompreiSheet();
     let style = "";
     // 1.183.0 (o dono, com a janela de uma tarefa: "pq esse espaço gigante aqui?"): a janela do ResolvIA com a altura de
     // dentro dela (o _rvMedir)
@@ -5271,7 +5282,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const f = this._form || {};
     if (sheet === "form") return f.kind === "tarefa" ? "_saveTodoForm" : f.kind ? "_saveKindForm" : "_saveForm";
     if (sheet === "pessoa" && f.aba === "voo") return "_saveVooForm";
-    return { calendar: "_saveCalSheet", prize: "_savePrize", catbulk: "_cselSave", demerit: "_saveDemeritForm", extra: "_saveExtra", pessoa: "_savePessoa" }[sheet] || null;
+    return { calendar: "_saveCalSheet", prize: "_savePrize", catbulk: "_cselSave", demerit: "_saveDemeritForm", extra: "_saveExtra", pessoa: "_savePessoa", comprei: "_saveComprei" }[sheet] || null;
   }
 
   _sheetHead(title, back, ic = "") {

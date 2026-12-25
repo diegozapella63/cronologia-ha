@@ -4,7 +4,8 @@
 // funções da tela e do servidor (criar, mudar e apagar eventos pelo Home Assistant; Feito, Pular, Desfazer,
 // manutenção feita e pontos pelo Home), e a tela se atualiza como quando outra pessoa muda algo.
 // Each tool: {nome, titulo, descricao, entrada (JSON Schema), grava, apaga}. chamar() -> {texto, grava}.
-import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar, cadaVale, cadaDaRegra, rruleDe, vezSeguinte, CADA_MAX } from "./kinds.js";
+import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar, cadaVale, cadaDaRegra, rruleDe, vezSeguinte, CADA_MAX, MAX_REVEZA } from "./kinds.js";
+import { dizQuem } from "./reveza.js";
 import { noDiaCerto, diaDoFim, fimDoMes, comFimDoMes, noFimDoMes, fimDoMesTexto } from "./repeticao.js";
 import { scoreSettings, scoreEvery } from "./score.js";
 import { asActor } from "./actor.js";
@@ -14,6 +15,7 @@ import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados
 import { feitaTexto, JANELA, MIN_PULOS, MIN_TAXA, RAZAO } from "./esquecidas.js";
 import { ROTULOS } from "./arquivos.js";
 import { medKey, PERFIS } from "./medinfo.js";
+import { acabaTexto, quantoTexto, numeroDe, TEM_MAX, SAI_MAX } from "./estoque.js";
 import { pagarCom } from "./gerencia.js";
 import { argumentoDesconhecido } from "./correria.js";
 
@@ -50,6 +52,7 @@ export class ErroFerramenta extends Error {
   }
 }
 const erro = (m) => new ErroFerramenta(m);
+const minuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 // errors of home.js, gerencia.js and the calendar commands of Home Assistant that mean "not like this"
 const ERROS_DA_REGRA = new Set(["invalid_format", "not_found", "not_supported", "away", "gerencia_off", "no_gerencia", "gerencia_error"]);
 
@@ -128,6 +131,7 @@ export const FERRAMENTAS = [
         local: { type: "string" },
         notas: { type: "string" },
         quem: { type: "string", description: "compromisso: de quem é (vai para o calendário da pessoa); remedio: quem toma; rotina e manutencao: quem faz." },
+        revezam: { type: "array", items: { type: "string" }, maxItems: MAX_REVEZA, description: "rotina: quem se reveza, na ordem da vez (2 pessoas ou mais), no lugar do quem. A vez passa quando a rotina fica feita." },
         dose: { type: "string", description: "remedio: a dose (ex.: 1 comprimido)." },
         pontos: { type: "integer", minimum: 0, maximum: 1000, description: "rotina e manutencao: pontos no placar." },
         periodo: { type: "string", enum: PERIODS.map((p) => p.id), description: "rotina sem horário: a parte do dia." },
@@ -156,6 +160,7 @@ export const FERRAMENTAS = [
         local: { type: "string", description: "Vazio tira o local." },
         notas: { type: "string", description: "As observações. Vazio tira." },
         quem: { type: "string" },
+        revezam: { type: "array", items: { type: "string" }, maxItems: MAX_REVEZA, description: "rotina: quem se reveza, na ordem da vez (2 pessoas ou mais); vazio: ninguém mais se reveza." },
         dose: { type: "string" },
         pontos: { type: "integer", minimum: 0, maximum: 1000 },
         comodos: { type: "array", items: { type: "string" }, description: "Os cômodos de uma rotina ou manutenção, pelo nome (os de cronologia_cadastros); vazio tira." },
@@ -304,6 +309,7 @@ export const FERRAMENTAS = [
       {
         ids: { type: "array", minItems: 1, maxItems: 200, items: { type: "string" } },
         quem: { type: "string", description: "Quem faz (vazio: ninguém em especial)." },
+        revezam: { type: "array", items: { type: "string" }, maxItems: MAX_REVEZA, description: "Só rotinas: quem se reveza, na ordem da vez (2 pessoas ou mais); vazio: ninguém mais se reveza." },
         pontos: { type: "integer", minimum: 0, maximum: 1000 },
         comodos: { type: "array", items: { type: "string" }, description: "Os cômodos, pelo nome; vazio tira." },
       },
@@ -390,6 +396,7 @@ export const FERRAMENTAS = [
       gerencia: { type: "boolean" },
       memoria: { type: "boolean" },
       odisseia: { type: "boolean", description: "O que sai no OdisseIA (episódios, filmes e jogos), na agenda." },
+      google_health: { type: "boolean", description: "Quanto cada pessoa dormiu, no Agora, pela integração Google Health do Home Assistant." },
     }),
   },
   {
@@ -549,6 +556,26 @@ export const FERRAMENTAS = [
       remedio: { type: "string", description: "Nome (ou parte do nome) do remédio." },
       quem: { type: "string", description: "Quem toma (nome da pessoa ou do pet)." },
     }),
+  },
+  // 1.232.0 (CR-R03): quanto resta do remédio
+  {
+    nome: "remedio_em_casa",
+    titulo: "Quanto resta do remédio",
+    grava: true,
+    descricao:
+      "Quanto há em casa de um remédio cadastrado e em quantos dias acaba. tem: grava quantos há agora (daí em diante cada dose tomada desconta). comprei: soma uma compra. parar: true deixa de contar. na_lista: true põe na lista de compras do EconomIA e false tira. Sem nenhum deles, só diz quanto resta. O que resta também vem em cronologia_resumo e cronologia_cadastros (em_casa).",
+    entrada: obj(
+      {
+        remedio: { type: "string", description: "Nome (ou parte do nome) do remédio." },
+        quem: { type: "string", description: "Quem toma, quando mais de uma pessoa toma o mesmo remédio." },
+        tem: { type: "number", description: "Quantos há em casa agora: comprimidos, cápsulas, gotas, ml… (0 a 99999)." },
+        sai: { type: "number", description: "Quantos saem a cada dose. Só quando a dose não diz a quantidade (50 mg, por exemplo)." },
+        comprei: { type: "number", description: "Quantos foram comprados agora: soma ao que há." },
+        parar: { type: "boolean", description: "true: deixa de contar este remédio." },
+        na_lista: { type: "boolean", description: "true: põe na lista de compras do EconomIA; false: tira." },
+      },
+      ["remedio"],
+    ),
   },
 ];
 // 1.126.0: the lines of the tool agora (the Agora of the CorrerIA shows them)
@@ -723,6 +750,19 @@ export class Ferramentas {
     return p;
   }
 
+  /** 1.232.0 (CR-R02): quem se reveza numa rotina, na ordem da vez, pessoas da casa; vazio: ninguém. */
+  _revezam(v) {
+    if (!Array.isArray(v)) throw erro("revezam: a lista das pessoas, na ordem da vez.");
+    const nomes = [...new Set(v.map((n) => this._pessoa(n, "revezam")))].slice(0, MAX_REVEZA);
+    if (nomes.length === 1) throw erro("revezam: duas pessoas ou mais.");
+    return nomes;
+  }
+
+  /** Quem faz a rotina, nas respostas: quem, ou de quem é a vez e quem se reveza. */
+  _quemFaz(who, reveza) {
+    return reveza ? { ...(who ? { vez_de: who } : {}), revezam: reveza } : who ? { quem: who } : {};
+  }
+
   /** As listas de tarefas do Home Assistant (as do ResolvIA): [{id, nome}]. */
   _listas() {
     const st = this.home.todos && this.home.todos.states ? [...this.home.todos.states] : [];
@@ -777,7 +817,7 @@ export class Ferramentas {
         feriados: app.feriados !== false,
         backup_sozinho: app.backup_auto !== false,
       },
-      integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, usar_ia: !app.ai_off },
+      integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, google_health: app.sono_on === true, usar_ia: !app.ai_off },
       recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, ...(sc.every ? { cada: everyLabel(sc.every) } : {}), avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos" },
       avisos: { remedios: al.meds !== false, atraso_minutos: Number.isFinite(al.late) ? al.late : 30, quem_cuida: al.caregivers || [] },
       pessoas: this._pessoas(true).map((n) => ({ nome: n, ...(people[n] && people[n].pet ? { pet: true } : {}), ...(people[n] && people[n].care ? { cuida: people[n].care } : {}), ...(people[n] ? { adicionada_aqui: true } : {}) })),
@@ -814,6 +854,7 @@ export class Ferramentas {
     chave("gerencia", "gerencia_on", "integração com o GerencIA ligada", "integração com o GerencIA desligada");
     chave("memoria", "memoria_on", "trechos do MemorIA no Agora", "sem os trechos do MemorIA no Agora");
     chave("odisseia", "odisseia_on", "o que sai no OdisseIA aparece na agenda", "a agenda fica sem o que sai no OdisseIA");
+    chave("google_health", "sono_on", "a noite de cada pessoa aparece no Agora", "sem a noite de cada pessoa no Agora");
     if (a.listas_de_fora !== undefined) {
       if (!Array.isArray(a.listas_de_fora)) throw erro("listas_de_fora: a lista dos nomes (vazia: todas entram).");
       const ids = [...new Set(a.listas_de_fora.map((v) => this._lista(v, "listas_de_fora").id))];
@@ -1039,13 +1080,15 @@ export class Ferramentas {
       else if (m.state === "agora") por(1, m.summary, `agora${de(m.who)}`, "hoje");
       else por(3, m.summary, `${m.time ? `às ${m.time}` : "hoje"}${de(m.who)}`, "", m.time || "99");
     }
+    // 1.232.0: o remédio que acaba em 5 dias ou menos; na lista de compras, não falta fazer nada
+    for (const e of ix.estoque || []) if (e.acaba && !e.na_lista) por(e.dias === 0 ? 0 : 1, e.nome, `${minuscula(acabaTexto(e))}${de(e.quem)}`, e.dias === 0 ? "atrasado" : "hoje");
     tipo = "rotina";
     for (const x of ix.routines || []) {
       if (x.done) continue;
       const quando = x.time || (periodInfo(x.period) ? periodInfo(x.period).when : "");
-      if (x.yesterday) por(0, x.summary, `de ontem${de(x.who)}`, "atrasado");
-      else if (x.late > 0) por(0, x.summary, `atrasada ${plural(x.late, "dia", "dias")}${de(x.who)}`, "atrasado");
-      else por(3, x.summary, `${quando ? `rotina · ${quando}` : "rotina"}${de(x.who)}`, "", x.time || "99");
+      if (x.yesterday) por(0, x.summary, `de ontem${de(dizQuem(x))}`, "atrasado");
+      else if (x.late > 0) por(0, x.summary, `atrasada ${plural(x.late, "dia", "dias")}${de(dizQuem(x))}`, "atrasado");
+      else por(3, x.summary, `${quando ? `rotina · ${quando}` : "rotina"}${de(dizQuem(x))}`, "", x.time || "99");
     }
     // 1.191.0: a rotina mais esquecida, no fim (a que já está aí como atrasada, não de novo); nas férias, nada
     const pior = ix.away ? null : esqDe(ix).esquecidas[0];
@@ -1149,13 +1192,13 @@ export class Ferramentas {
         else {
           const c = it.campos && typeof it.campos === "object" ? it.campos : {};
           const campos = {};
-          for (const k of ["quem", "pontos", "comodos"]) if (k in c) campos[k] = c[k];
+          for (const k of ["quem", "revezam", "pontos", "comodos"]) if (k in c) campos[k] = c[k];
           if (!Object.keys(campos).length) throw erro("Nada para mudar.");
           const t = await this._editar_compromisso({ id, ...campos, escopo: "este_e_proximos" }, ctx, now);
           const novo = / id: (\S+)$/.exec(t);
           if (row) {
             const antes = {};
-            if ("quem" in campos) antes.quem = row.who || "";
+            if ("quem" in campos || "revezam" in campos) Object.assign(antes, row.reveza ? { revezam: row.reveza } : { quem: row.who || "" });
             if ("pontos" in campos) antes.pontos = row.points || 0;
             if ("comodos" in campos) antes.comodos = namesOf(row.rooms, row.room);
             out.desfazer.push({ id: novo ? novo[1] : id, campos: antes });
@@ -1301,7 +1344,7 @@ export class Ferramentas {
     if (e.location) out.local = linha(e.location, 200);
     if (k) {
       out.modelo = modelo(k);
-      if (k.who) out.quem = k.who;
+      Object.assign(out, this._quemFaz(k.reveza ? this.home.quemFaz(cal.id, e, k) : k.who, k.reveza));
       if (k.dose) out.dose = k.dose;
       if (k.value != null) out.valor = k.value;
       if (k.points) out.pontos = k.points;
@@ -1321,7 +1364,7 @@ export class Ferramentas {
       ? `${dm(ev.start)} (${WEEKDAY[s.getDay()]})${f - s > DAY ? ` a ${dm(ymd(addDays(f, -1)))}` : ""}, dia todo`
       : `${dm(ymd(s))} (${WEEKDAY[s.getDay()]}) ${hm(s)}–${hm(f)}`;
     const k = parseKind(ev.description);
-    const extra = k ? [k.dose, k.value != null ? money(k.value) : "", k.who, k.kind === "manutencao" ? `a cada ${everyLabel(k.every)}` : "", k.points ? plural(k.points, "ponto", "pontos") : ""].filter(Boolean).join(", ") : "";
+    const extra = k ? [k.dose, k.value != null ? money(k.value) : "", k.reveza ? `${k.reveza.join(", ")} se revezam` : k.who, k.kind === "manutencao" ? `a cada ${everyLabel(k.every)}` : "", k.points ? plural(k.points, "ponto", "pontos") : ""].filter(Boolean).join(", ") : "";
     const tipo = k ? `${KINDS[k.kind].label.toLowerCase()}${extra ? ` (${extra})` : ""}` : "";
     return [ev.summary, quando, cal.nome, tipo, repeteTexto(ev.rrule)].filter(Boolean).join(" · ");
   }
@@ -1417,11 +1460,13 @@ export class Ferramentas {
         r.tem_info_medica = true;
         if (mi.confere === false && mi.aviso_dose) r.aviso_dose = mi.aviso_dose;
       }
+      const casa = this.emCasa(ix, m.summary, m.who);
+      if (casa) r.em_casa = casa;
       return r;
     });
     out.rotinas_hoje = ix.routines.map((x) => {
       const r = { id: x.key, nome: x.summary, quando: x.time || (periodInfo(x.period) ? periodInfo(x.period).when : "dia todo") };
-      if (x.who) r.quem = x.who;
+      Object.assign(r, this._quemFaz(x.who, x.reveza));
       if (st && x.points) r.pontos = x.points;
       if (x.after) r.volta = `${everyLabel(x.after)} depois de feita`;
       r.situacao = x.done ? (x.done.skipped ? "pulada" : x.done.part ? `feita em parte hoje (${Math.round(((x.part && x.part.done) || x.done.part.frac) * 100)}%), o resto amanhã` : "feita") : x.yesterday ? "de ontem, não feita" : x.late > 0 ? `atrasada ${plural(x.late, "dia", "dias")}` : "a fazer";
@@ -1554,7 +1599,7 @@ export class Ferramentas {
       r.repete = c.kind === "manutencao" ? `a cada ${everyLabel(c.every)}` : c.after ? `volta ${everyLabel(c.after)} depois de feita` : c.rrule ? repeteTexto(c.rrule) : "uma vez";
       r.proxima = c.next;
       if (c.late) r.atrasada = true;
-      if (c.who) r.quem = c.who;
+      Object.assign(r, this._quemFaz(c.who, c.reveza));
       if (c.dose) r.dose = c.dose;
       if (c.kind === "remedio") {
         const mi = this._medInfoDe(c.summary, c.who);
@@ -1562,6 +1607,8 @@ export class Ferramentas {
           r.info_medica = mi.resumo;
           if (mi.confere === false && mi.aviso_dose) r.aviso_dose = mi.aviso_dose;
         }
+        const casa = this.emCasa(ix, c.summary, c.who);
+        if (casa) r.em_casa = casa;
       }
       if (c.value != null) r.valor = c.value;
       if (st && c.points) r.pontos = c.points;
@@ -1661,6 +1708,7 @@ export class Ferramentas {
     const cal = a.calendario ? this.calendario(a.calendario, true) : tipo === "compromisso" ? (linha(a.quem) ? this.daPessoa(linha(a.quem, 40)) : this.padrao()) : this.doModelo(tipo);
     if (!cal) throw erro("Nenhum calendário do Home Assistant aceita eventos novos.");
     let k = null;
+    if (a.revezam != null && tipo !== "rotina") throw erro("revezam só vale para rotina.");
     if (tipo !== "compromisso") {
       k = { kind: tipo, notes: texto(a.notas) };
       const who = linha(a.quem, 40);
@@ -1681,6 +1729,12 @@ export class Ferramentas {
           Object.assign(k, { after: { n, unit: "dias" }, history: [] });
         }
         if (a.pular_feriados === true) k.skipHolidays = true;
+        const ordem = a.revezam == null ? [] : this._revezam(a.revezam);
+        if (ordem.length) {
+          if (who) throw erro("Mande quem ou revezam, um dos dois.");
+          if (a.repete === "nao" && !k.after) throw erro("Só reveza a rotina que se repete.");
+          k.reveza = ordem;
+        }
       } else if (tipo === "conta") {
         if (inicio) throw erro("Conta fica no dia todo do vencimento (sem inicio).");
         k.value = typeof a.valor === "number" ? Math.round(a.valor * 100) / 100 : parseMoney(a.valor);
@@ -1768,7 +1822,7 @@ export class Ferramentas {
   }
 
   async _editar_compromisso(a, ctx, now) {
-    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "dose", "pontos", "comodos", "pular_feriados", "valor", "repete", "no_mes", "a_cada", "repete_ate"];
+    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "revezam", "dose", "pontos", "comodos", "pular_feriados", "valor", "repete", "no_mes", "a_cada", "repete_ate"];
     if (!campos.some((c) => c in a)) throw erro(`Diga o que muda: ${campos.join(", ")}.`);
     const escopo = a.escopo || "este";
     if (!["este", "este_e_proximos"].includes(escopo)) throw erro("escopo: este ou este_e_proximos.");
@@ -1777,7 +1831,7 @@ export class Ferramentas {
     if (!(cal.edita || (cal.cria && cal.apaga))) throw erro(`O calendário ${cal.nome} não deixa mudar eventos.`);
     const k = parseKind(raw.description);
     const kind = k ? k.kind : "compromisso";
-    const so = { quem: ["remedio", "rotina", "manutencao"], dose: ["remedio"], pontos: ["rotina", "manutencao"], comodos: ["rotina", "manutencao"], valor: ["conta"] };
+    const so = { quem: ["remedio", "rotina", "manutencao"], dose: ["remedio"], pontos: ["rotina", "manutencao"], comodos: ["rotina", "manutencao"], valor: ["conta"], revezam: ["rotina"] };
     for (const [campo, tipos] of Object.entries(so)) if (campo in a && !tipos.includes(kind)) throw erro(`${campo} só vale num evento de ${tipos.map((t) => KINDS[t].label.toLowerCase()).join(" ou ")}${k ? `; este é ${KINDS[kind].label.toLowerCase()}` : ""}.`);
     // 1.219.0: estas duas não têm regra na agenda: a manutenção se repete pelo a_cada (o A cada da janela), e a rotina que volta
     // depois de feita, pelo volta_dias (com uma regra junto, ela aparecia duas vezes)
@@ -1816,7 +1870,14 @@ export class Ferramentas {
     if (k) {
       const nk = { ...k };
       if ("notas" in a) nk.notes = texto(a.notas);
-      if ("quem" in a) nk.who = linha(a.quem, 40);
+      if ("quem" in a) [nk.who, nk.reveza] = [linha(a.quem, 40), null];
+      if ("revezam" in a) {
+        const ordem = this._revezam(a.revezam);
+        if (ordem.length && linha(a.quem)) throw erro("Mande quem ou revezam, um dos dois.");
+        if (ordem.length && !raw.rrule && !nk.after) throw erro("Só reveza a rotina que se repete.");
+        nk.reveza = ordem;
+        if (ordem.length) nk.who = "";
+      }
       if ("dose" in a) nk.dose = linha(a.dose, 80);
       if ("pontos" in a) nk.points = Math.max(0, Math.min(1000, Math.round(Number(a.pontos) || 0)));
       if ("pular_feriados" in a) {
@@ -2306,8 +2367,8 @@ export class Ferramentas {
     const ids = Array.isArray(a.ids) ? a.ids.filter((x) => typeof x === "string" && x) : [];
     if (!ids.length) throw erro("ids: a lista dos ids (de cronologia_cadastros).");
     const campos = {};
-    for (const k of ["quem", "pontos", "comodos"]) if (a[k] !== undefined) campos[k] = a[k];
-    if (!Object.keys(campos).length) throw erro("Mande o que mudar: quem, pontos ou comodos.");
+    for (const k of ["quem", "revezam", "pontos", "comodos"]) if (a[k] !== undefined) campos[k] = a[k];
+    if (!Object.keys(campos).length) throw erro("Mande o que mudar: quem, revezam, pontos ou comodos.");
     const r = await this.lote("alterar", ids.map((id) => ({ id, campos })), { nome: ctx.nome, cliente: ctx.cliente }, now);
     const out = [`${plural(r.feitos, "cadastro mudado", "cadastros mudados")}.`];
     if (r.falhas.length) out.push(`Não deu em ${r.falhas.length}: ${r.falhas.map((f) => `${f.nome}: ${f.erro}`).join("; ")}`);
@@ -2419,6 +2480,54 @@ export class Ferramentas {
       remedios: achados.map((e) => e.item),
       nota: "Informações de apoio; não substituem médico ou veterinário.",
     });
+  }
+
+  /** 1.232.0 (CR-R03): «12 comprimidos, acaba em 12 dias»; "" quando a pessoa não conta este remédio. */
+  emCasa(ix, nome, quem = "") {
+    const chave = medKey(nome, quem);
+    const e = (ix.estoque || []).find((x) => x.chave === chave);
+    return e ? [quantoTexto(e.tem, e), minuscula(acabaTexto(e)) || "dá para todas as doses", e.na_lista ? "na lista de compras" : ""].filter(Boolean).join(", ") : "";
+  }
+
+  async _remedio_em_casa(a, ctx, now) {
+    const [qRem, qQuem] = [foldText(linha(a.remedio, 120)), foldText(linha(a.quem, 40))];
+    if (!qRem) throw erro("Falta o nome do remédio.");
+    const todos = new Map();
+    for (const c of this.index(now).catalog || []) if (c.kind === "remedio") todos.set(medKey(c.summary, c.who), { nome: c.summary, quem: c.who || "" });
+    const dele = [...todos].filter(([, r]) => foldText(r.nome).includes(qRem) && (!qQuem || foldText(r.quem).includes(qQuem)));
+    const exatos = dele.filter(([, r]) => foldText(r.nome) === qRem);
+    const achados = exatos.length ? exatos : dele;
+    const dito = (r) => `${r.nome}${r.quem ? ` (${r.quem})` : ""}`;
+    if (!achados.length) throw erro(`Não achei o remédio ${linha(a.remedio, 80)}. Os remédios estão em cronologia_cadastros.`);
+    if (achados.length > 1) throw erro(`Mais de um remédio com esse nome: ${achados.map(([, r]) => dito(r)).join(", ")}. Diga o nome inteiro e quem toma.`);
+    const [chave, r] = achados[0];
+    const feito = [];
+    if (a.parar === true) {
+      this.store.setEstoque(chave, null);
+      this.home.changed();
+      return `${dito(r)}: o CronologIA não conta mais quanto resta.`;
+    }
+    const antes = this.store.allEstoque()[chave];
+    if (a.tem != null || (a.sai != null && antes)) {
+      if (a.tem != null && numeroDe(a.tem) == null) throw erro("tem: de 0 a 99999.");
+      if (a.sai != null && !numeroDe(a.sai, SAI_MAX, 0.01)) throw erro("sai: mais que 0, até 999.");
+      this.store.setEstoque(chave, { ...r, tem: a.tem != null ? a.tem : antes.tem, sai: a.sai != null ? a.sai : antes && antes.sai });
+      feito.push("Gravado");
+    }
+    if (a.comprei != null) {
+      const n = numeroDe(a.comprei, TEM_MAX, 0.01);
+      if (n == null) throw erro("comprei: mais que 0, até 99999.");
+      if (!this.store.somaEstoque(chave, n)) throw erro(`O CronologIA não conta quanto há em casa de ${dito(r)}. Mande tem com quantos há agora, já com a compra.`);
+      feito.push("Somado");
+    }
+    if (a.na_lista != null) {
+      const compras = this.home.compras;
+      if (!compras) throw erro("A lista de compras do EconomIA não está disponível.");
+      const out = await compras.muda(r.nome, a.na_lista === true);
+      feito.push(out.texto || (out.na_lista ? "Na lista de compras do EconomIA." : "Tirado da lista de compras."));
+    }
+    const casa = this.emCasa(this.index(now), r.nome, r.quem);
+    return `${feito.length ? `${feito.join(". ").replace(/\.$/, "")}. ` : ""}${dito(r)}: ${casa || "o CronologIA não conta quanto há em casa. Mande tem com o número"}.`;
   }
 
   async _cotas(_a, _ctx, now) {

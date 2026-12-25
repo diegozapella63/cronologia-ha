@@ -5,6 +5,10 @@ import { Todos } from "../../cronologia/rootfs/app/lib/todos.js";
 import { buildIndex, occurrenceKey, parseKind, maintDone } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { rotinasEsquecidas } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "../../cronologia/rootfs/app/lib/score.js";
+import { Noites } from "../../cronologia/rootfs/app/lib/sono.js";
+import { medInfoKey as medKey } from "../src/medinfo-ui.js";
+import { estoqueDaCasa, saiDaDose, tira, soma } from "../../cronologia/rootfs/app/lib/estoque.js";
+import { turnosDe, depoisDe, aVez } from "../../cronologia/rootfs/app/lib/reveza.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -25,6 +29,11 @@ export class MockApi {
       this.todos.items.set(id, this.todoModel.items(id));
     }
     this.checks = {};
+    // 1.232.0 (CR-R03): quanto resta de cada remédio; na prévia, ninguém conta até preencher o Tenho em casa
+    this.estoque = {};
+    this.vez = {}; // 1.232.0 (CR-R02): de quem é a vez em cada rotina que reveza
+    this.compras = true; // o EconomIA que aceita pedidos daqui
+    this.naLista = new Set();
     // Morning doses already taken, so the preview shows every state.
     const d0 = new Date();
     d0.setHours(0, 0, 0, 0);
@@ -117,6 +126,28 @@ export class MockApi {
     };
   }
 
+  // 1.232.0 (CR-R49): o Google Health da prévia, desligado de início como no app: um aparelho de cada pessoa, com a noite de hoje inventada
+  _sono(names) {
+    const noites = new Noites({ ha: { send: async () => [] }, log: console, onChange() {}, enabled: () => this.prefs.app.sono_on === true, escolhas: () => this.prefs.app.sono_de });
+    const hoje = (h, m) => new Date().setHours(h, m, 0, 0);
+    const contas = [
+      ["sono_davi", "Pulseira Davi", hoje(6, 45), 455, { sleep_asleep: [440, "min"], sleep_deep: [70, "min"], sleep_light: [260, "min"], sleep_rem: [110, "min"], sleep_awake: [15, "min"], resting_heart_rate: [58, "bpm"], oxygen_saturation: [96, "%"] }],
+      ["sono_aurora", "Relógio da Aurora", hoje(7, 10), 505, { sleep_awake: [25, "min"] }],
+    ];
+    const entities = [];
+    const estados = [];
+    for (const [id, , acordou, cama, sensores] of contas) {
+      const fim = Math.max(hoje(0, 1), Math.min(acordou, Date.now() - 60000));
+      for (const [tk, [state, unidade]] of Object.entries({ sleep_start_time: [new Date(fim - cama * 60000).toISOString()], sleep_end_time: [new Date(fim).toISOString()], ...sensores })) {
+        entities.push({ ei: `sensor.${id}_${tk}`, pl: "google_health", di: id, tk });
+        estados.push({ entity_id: `sensor.${id}_${tk}`, state: String(state), attributes: unidade ? { unit_of_measurement: unidade } : {} });
+      }
+    }
+    noites.registro({ entities }, contas.map(([id, name]) => ({ id, name })));
+    for (const st of estados) noites.estado(st.entity_id, st, false);
+    return noites.index(names.map((name) => ({ name, pet: !!((this.prefs.app.people || {})[name] || {}).pet })));
+  }
+
   // ---- models
   _homeIndex() {
     const now = Date.now();
@@ -126,7 +157,8 @@ export class MockApi {
     const phoned = ["Aurora", "Davi"];
     const careOf = (n) => (this.prefs.app.people || {})[n]?.care || "";
     const reach = (n) => phoned.includes(n) || phoned.includes(careOf(n));
-    const ix = buildIndex({ occurrences, checks: this.checks, late: (this.prefs.app.alerts || {}).late || 30, features: (cal) => this.model.calendars[cal].features, reach, now });
+    const turnos = this._turnos(occurrences, now);
+    const ix = buildIndex({ occurrences, checks: this.checks, turnos, late: (this.prefs.app.alerts || {}).late || 30, features: (cal) => this.model.calendars[cal].features, reach, now });
     const names = [...new Set(["Aurora", "Davi", ...ix.names, ...Object.keys(this.prefs.app.people || {})])].sort();
     delete ix.names;
     return {
@@ -141,6 +173,9 @@ export class MockApi {
       // 1.191.0: as Mais puladas e as Esquecidas de Mais › Rotinas, como o servidor
       esquecidas: rotinasEsquecidas({ occurrences, checks: this.checks, away: this.prefs.app.away || null, now }),
       gerencia: this.prefs.app.gerencia_on ? clone(this.gerencia) : { ligado: false, desligado: true, contas: [], categorias: [] },
+      sono: this._sono(names),
+      estoque: estoqueDaCasa({ estoque: this.estoque, occurrences: occurrences.map(({ cal, raw }) => ({ key: occurrenceKey(cal, raw), start: Date.parse(raw.start), raw, k: parseKind(raw.description) })), checks: this.checks, chaveDe: medKey, now }).map((e) => ({ ...e, na_lista: this.compras && this.naLista.has(e.nome) })),
+      compras: this.compras,
       score: this._scoreIndex(now),
       todos: !this.prefs.app.resolvia_on ? { lists: [], items: [] } : this.todos.index(now, this.prefs.app.todo_hidden || [], { undated: !!this.prefs.app.todo_undated }),
     };
@@ -261,10 +296,83 @@ export class MockApi {
     return Promise.resolve(() => this.homeSubs.delete(cb));
   }
 
+  /** A vez de cada rotina que reveza, como no servidor (home.js, turnos). */
+  _turnos(occurrences, now = Date.now()) {
+    const os = occurrences.map(({ cal, raw }) => ({ cal, raw, k: parseKind(raw.description), key: occurrenceKey(cal, raw), start: Date.parse(raw.start) }));
+    return turnosDe({ ocorrencias: os, vezes: this.vez, marcaDe: (o) => this.checks[o.key], now });
+  }
+
+  /** O Feito passa a vez, faça quem fizer, e o Desfazer devolve (home.js, passaAVez e devolveAVez). -> quem estava na vez. */
+  _passaAVez(key, done) {
+    const c = this.checks[key];
+    const id = key.slice(0, key.lastIndexOf("|"));
+    if (!done) {
+      if (c && c.vez) this.vez[id] = { ...this.vez[id], ...c.vez };
+      return null;
+    }
+    if (c && !c.skipped) return c.vez || null;
+    const cal = key.split("|")[0];
+    const now = Date.now();
+    const occurrences = this.model.ids().includes(cal) ? this.model.occurrences(cal, now - 62 * 86400000, now + 400 * 86400000).map((raw) => ({ cal, raw })).filter((o) => parseKind(o.raw.description)) : [];
+    const o = occurrences.find((x) => occurrenceKey(cal, x.raw) === key);
+    const t = o && this._turnos(occurrences, now).get(id);
+    if (!t) return null;
+    const ordem = parseKind(o.raw.description).reveza;
+    this.vez[id] = { ...aVez(ordem, depoisDe(t.ordem, t.vez)), rotina: o.raw.summary };
+    return aVez(ordem, t.vez);
+  }
+
+  /** A dose sai da caixa no Tomei e volta no Desfazer e no Pular, como no servidor (home.js, doseDaCaixa). */
+  _doseDaCaixa(key, done) {
+    const c = this.checks[key];
+    if (!done) {
+      const e = c && c.tirou && this.estoque[c.tirou.chave];
+      if (e) e.tem = soma(e.tem, c.tirou.n);
+      return null;
+    }
+    if (c && !c.skipped) return c.tirou || null;
+    const now = Date.now();
+    for (const cal of this.model.ids()) for (const raw of this.model.occurrences(cal, now - 3 * 86400000, now + 3 * 86400000)) {
+      if (occurrenceKey(cal, raw) !== key) continue;
+      const k = parseKind(raw.description);
+      const chave = k && k.kind === "remedio" ? medKey(raw.summary, k.who) : "";
+      const e = this.estoque[chave];
+      if (!e) return null;
+      const r = tira(e.tem, saiDaDose(k.dose, e.sai));
+      e.tem = r.tem;
+      return r.saiu ? { chave, n: r.saiu } : null;
+    }
+    return null;
+  }
+
+  async estoqueSave({ nome, quem, tem, sai }) {
+    const chave = medKey(nome, quem);
+    if (tem === "" || tem == null) delete this.estoque[chave];
+    else this.estoque[chave] = { nome, quem, tem: Number(String(tem).replace(",", ".")), ...(sai ? { sai: Number(String(sai).replace(",", ".")) } : {}) };
+    this._pushHome();
+    return { tem: this.estoque[chave] ? this.estoque[chave].tem : null };
+  }
+
+  async estoqueSoma({ nome, quem, n }) {
+    const e = this.estoque[medKey(nome, quem)];
+    e.tem = n < 0 ? tira(e.tem, -n).tem : soma(e.tem, n);
+    this._pushHome();
+    return { tem: e.tem };
+  }
+
+  async estoqueLista({ nome, por }) {
+    if (por) this.naLista.add(nome);
+    else this.naLista.delete(nome);
+    this._pushHome();
+    return { na_lista: por, texto: por ? `${nome} na lista Semanal.` : `${nome} saiu da lista.` };
+  }
+
   async setCheck(key, done, kind, who) {
     this.score.entries = this.score.entries.filter((e) => e.key !== key);
+    const tirou = this._doseDaCaixa(key, done);
+    const vez = this._passaAVez(key, done);
     if (done) {
-      this.checks[key] = { at: new Date().toISOString(), by: who || "Davi", kind };
+      this.checks[key] = { at: new Date().toISOString(), by: who || "Davi", kind, ...(tirou ? { tirou } : {}), ...(vez ? { vez } : {}) };
       const p = this._pointsOf(key);
       if (p.points > 0 && who) this.score.entries.push({ key, at: new Date().toISOString(), who, points: p.points, title: p.title, kind: p.kind });
     } else delete this.checks[key];
@@ -274,6 +382,8 @@ export class MockApi {
   /** Pular: a routine or a dose not done this time (in the preview, the routine stays on its day). */
   async skipCheck(key) {
     this.score.entries = this.score.entries.filter((e) => e.key !== key);
+    this._doseDaCaixa(key, false);
+    this._passaAVez(key, false);
     this.checks[key] = { at: new Date().toISOString(), by: "Davi", kind: key.includes("calendar.remedios") ? "remedio" : "rotina", skipped: true };
     this._pushHome();
     return { skipped: true };

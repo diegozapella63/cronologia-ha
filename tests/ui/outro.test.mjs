@@ -357,7 +357,7 @@ describe("as janelas: o nome primeiro e sempre aberto, as chaves em Opções", (
       const h = render(app.render()).html;
       const nome = h.indexOf("ev-title-input"), trazer = h.indexOf("Trazer de mensagem ou foto");
       assert.ok(nome > 0 && trazer > nome, `${tipo}: o nome primeiro (${nome}, ${trazer})`);
-      assert.equal(/data-f="opcoes"/.test(h), tipo === "rotina", `${tipo}: o Opções`);
+      assert.equal(/data-f="opcoes"/.test(h), ["rotina", "remedio"].includes(tipo), `${tipo}: o Opções (1.232.0: o Tenho em casa do remédio)`);
       assert.equal(/Informações médicas/.test(h), tipo === "remedio", `${tipo}: as Informações médicas são do remédio`);
       if (tipo === "rotina") {
         const janela = h.slice(h.indexOf("ev-title-input"), h.indexOf("sheet-actions", h.indexOf("ev-title-input")));

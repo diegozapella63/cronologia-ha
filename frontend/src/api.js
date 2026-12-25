@@ -532,6 +532,19 @@ export class Api {
     return this.call("cronologia/med_info/delete", payload);
   }
 
+  // 1.232.0: quanto resta do remédio: o que há em casa, o Comprei mais (n menor que zero desfaz) e a lista de compras do EconomIA
+  estoqueSave(payload) {
+    return this.call("cronologia/estoque/save", payload);
+  }
+
+  estoqueSoma(payload) {
+    return this.call("cronologia/estoque/soma", payload);
+  }
+
+  estoqueLista(payload) {
+    return this.call("cronologia/estoque/lista", payload);
+  }
+
   voosEstado() {
     return this.call("cronologia/voos/estado");
   }

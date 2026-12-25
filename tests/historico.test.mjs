@@ -189,15 +189,15 @@ describe("os gráficos do histórico", () => {
     assert.deepEqual([depois.quemFaz.serie, depois.doses.dias], [[], []]);
   });
 
-  it("menos de 2 semanas de histórico: a frase de juntando dados, nunca um gráfico vazio", () => {
+  it("menos de 2 semanas de histórico: a frase que diz quanto falta, nunca um gráfico vazio", () => {
     const g = graficosDoHistorico(casa({ desde: somaDias(HOJE, -5) }), { inicio: somaDias(HOJE, -29), fim: HOJE, hoje: HOJE });
     assert.equal(g.temDias, 5);
     for (const x of [g.quemFaz, g.doses]) {
       assert.equal(x.ainda, true);
-      assert.equal(x.frase, "Ainda juntando dados: o gráfico aparece com 2 semanas de histórico (5 dias até agora).");
+      assert.equal(x.frase, "O gráfico aparece com 2 semanas de histórico. Até agora, 5 dias.");
     }
     const nada = graficosDoHistorico({ versao: 1, desde: "", fechado: "", dias: {}, meses: {} }, { inicio: somaDias(HOJE, -29), fim: HOJE, hoje: HOJE });
-    assert.match(nada.quemFaz.frase, /\(0 dias até agora\)/);
+    assert.match(nada.quemFaz.frase, /2 semanas de histórico\.$/);
     assert.equal(nada.mensal.ainda, true);
     assert.deepEqual(nada.doses.dias.slice(0, 1), [{ dia: somaDias(HOJE, -29), t: 0, a: 0, p: 0, sem: true }]);
   });
@@ -236,7 +236,7 @@ describe("os gráficos do histórico", () => {
     assert.deepEqual([igual.frase, igual.sinal], ["Novembro: 90% do esperado, como outubro (90%).", "bom"]);
     assert.equal(g({ "2026-10": { "calendar.casa": { e: 10, f: 5 } }, "2026-11": { "calendar.casa": { e: 10, f: 5 } } }).sinal, "neutro");
     const um = g({ "2026-11": { "calendar.casa": { e: 10, f: 9 } }, "2026-12": { "calendar.casa": { e: 10, f: 9 } } });
-    assert.deepEqual([um.ainda, um.frase], [true, "Ainda juntando dados: o gráfico compara os meses quando houver 2 meses fechados com rotinas ou manutenções."]);
+    assert.deepEqual([um.ainda, um.frase], [true, "O gráfico aparece com 2 meses fechados de rotinas ou manutenções."]);
     const muitos = {};
     for (let i = 1; i <= 15; i++) muitos[`${2025 + Math.floor((i + 8) / 12)}-${String(((i + 8) % 12) + 1).padStart(2, "0")}`] = { "calendar.casa": { e: 10, f: i % 10 } };
     assert.equal(g(muitos).meses.length, 12);
@@ -288,7 +288,7 @@ describe("a ferramenta indicadores", () => {
     assert.equal(doses.serie.length, 24);
     assert.deepEqual(doses.serie.at(-2), { dia: somaDias(HOJE, -2), no_horario: 2, atrasadas: 1, esquecidas: 1 });
     assert.deepEqual(mes.serie, [{ mes: "2026-11", pct: 85, doses_pct: 98 }, { mes: "2026-12", pct: 75, doses_pct: 100 }]);
-    assert.equal(mes.ainda, "Ainda juntando dados: o gráfico compara os meses quando houver 2 meses fechados com rotinas ou manutenções.");
+    assert.equal(mes.ainda, "O gráfico aparece com 2 meses fechados de rotinas ou manutenções.");
     assert.deepEqual(pts.serie, [{ nome: "Ana", n: 20 }, { nome: "Beto", n: 5 }, { nome: "Carla", n: 3 }]);
     assert.deepEqual(r.pessoas.Carla, { feitas_30_dias: 0, pontos_30_dias: 3 });
     assert.equal(r.pessoas.Ana.pontos_30_dias, 20);
@@ -300,7 +300,7 @@ describe("a ferramenta indicadores", () => {
     assert.deepEqual(r.itens.map((i) => [i.id, i.valor, i.sinal]), [["rotinas_atrasadas", 0, "bom"], ["manutencoes_vencidas", 0, "bom"], ["manutencoes_14_dias", 0, "neutro"], ["contas_atrasadas", 0, "bom"], ["contas_14_dias", 0, "neutro"]]);
     assert.equal(r.itens.find((i) => i.id === "manutencoes_14_dias").detalhe, undefined, "nenhuma: sem detalhe");
     assert.equal(r.pessoas, undefined);
-    assert.match(r.graficos[0].ainda, /^Ainda juntando dados/);
+    assert.match(r.graficos[0].ainda, /^O gráfico aparece com 2 semanas/);
     const curto = { versao: 1, desde: somaDias(HOJE, -3), fechado: somaDias(HOJE, -1), dias: { [somaDias(HOJE, -1)]: { "calendar.casa": { e: 2, f: 2, pes: {}, d: { t: 1, a: 0, p: 0, min: 0 } } } }, meses: {} };
     const c = indicadores({ hoje: HOJE, h: curto });
     assert.deepEqual([c.itens[0].sinal, c.itens[0].detalhe], ["bom", "2 de 2 (juntando dados: 3 dias de histórico)"]);
@@ -341,7 +341,7 @@ describe("os Pontos por pessoa e o PDF", () => {
     // ainda juntando: só as frases
     const cedo = cronologiaReportData({ calendars: [], startYmd: "2026-12-01", endYmd: HOJE, dias: 13, historico: { versao: 1, desde: "2026-12-10", fechado: "2026-12-12", dias: {}, meses: {} }, hoje: HOJE });
     const p2 = cronologiaReportPdf(cedo, {});
-    assert.ok(p2.includes(Buffer.from("Ainda juntando dados")));
+    assert.ok(p2.includes(Buffer.from("fico aparece com 2 semanas")));
     // sem o histórico (um relatório de antes): sem os gráficos dele
     const antes = cronologiaReportData({ calendars: [], startYmd: "2026-12-01", endYmd: HOJE, dias: 13 });
     assert.equal(antes.quemFaz, undefined);

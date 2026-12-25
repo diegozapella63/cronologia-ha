@@ -6,10 +6,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { actor } from "./actor.js";
 import { DadosAviso, TENTAR_DE_NOVO, tirar } from "./dados-aviso.js";
-import { cleanAway, mirrorLists, NOW_CARDS, nowOrder, deOutra } from "./kinds.js";
+import { cleanAway, mirrorLists, NOW_CARDS, nowOrder, deOutra, foldText } from "./kinds.js";
 import { VERSION_RE } from "./data.js";
 import { dadosSeguem } from "./series.js";
 import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
+import { cleanEstoque, tira, soma } from "./estoque.js";
+import { limpaVez } from "./reveza.js";
 import { scoreEvery } from "./score.js";
 
 export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
@@ -31,6 +33,8 @@ const stamp = (d = new Date()) => {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 };
 const KEEP_POINTS_DAYS = 400;
+const MAX_VEZ = 300; // de quantas rotinas que revezam o app guarda a vez (lib/reveza.js)
+const MAX_GENTE = 100; // e quem já foi da casa, para saber quem saiu
 const MAX_LOG = 3000; // Extrato: every change to the points, newest last
 const LOG_TYPES = ["ganhou", "perdeu", "tirou", "desmarcou", "trocou", "voltou", "ajuste", "fechou"];
 const SCORE_PERIODS = ["semana", "quinzena", "mes"];
@@ -77,6 +81,17 @@ function cleanApp(raw) {
   if ("gerencia_on" in raw) out.gerencia_on = raw.gerencia_on ? true : null;
   // OdisseIA (1.228.0): the episodes, the films and the games coming out, in the agenda, only to read (off by default)
   if ("odisseia_on" in raw) out.odisseia_on = raw.odisseia_on ? true : null;
+  // 1.232.0 (CR-R49): Google Health: a noite de cada pessoa no Agora (desligado de início) e o aparelho de cada uma: o id dele, ou
+  // false para não mostrar; sem escolha, o que tem o nome da pessoa (lib/sono.js)
+  if ("sono_on" in raw) out.sono_on = raw.sono_on ? true : null;
+  if ("sono_de" in raw) {
+    const de = {};
+    for (const [nome, v] of Object.entries(raw.sono_de && typeof raw.sono_de === "object" ? raw.sono_de : {}).slice(0, 30)) {
+      const n = String(nome).trim().slice(0, 40);
+      if (n && (v === false || (typeof v === "string" && /^[\w-]{1,64}$/.test(v)))) de[n] = v;
+    }
+    out.sono_de = Object.keys(de).length ? de : null;
+  }
   // CorrerIA: the WhatsApp, the Claude and the Gemini read and change the agenda (lib/ferramentas.js); off by default,
   // and apart from Usar IA (the AI that thinks is the CorrerIA's)
   if ("correria_on" in raw) out.correria_on = raw.correria_on ? true : null;
@@ -266,7 +281,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list, ...dona } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -319,6 +334,17 @@ function normalize(raw, strict = false) {
     const s = KEY_RE.test(k) ? cleanSaved(v) : null;
     if (s) out.med_info[k] = s;
   }
+  // 1.232.0 (CR-R03): quanto há em casa de cada remédio, pela mesma chave
+  for (const [k, v] of Object.entries(obj(raw.estoque)).slice(0, MAX_MED_INFO)) {
+    const e = KEY_RE.test(k) ? cleanEstoque(v) : null;
+    if (e) out.estoque[k] = e;
+  }
+  // 1.232.0 (CR-R02): de quem é a vez em cada rotina que reveza (lib/reveza.js)
+  for (const [id, v] of Object.entries(obj(raw.vez)).slice(-MAX_VEZ)) {
+    const x = limpaVez(v);
+    if (x) out.vez[id.slice(0, 600)] = x;
+  }
+  if (Array.isArray(raw.gente)) out.gente = raw.gente.filter((n) => typeof n === "string" && n.trim()).map((n) => n.trim().slice(0, 60)).slice(-MAX_GENTE);
   const sc = obj(raw.score);
   out.score = {
     entries: Array.isArray(sc.entries) ? sc.entries.filter((e) => e && e.key && Number.isFinite(Date.parse(e.at)) && typeof e.who === "string") : [],
@@ -456,7 +482,7 @@ export class Store {
    */
   resetAll(extra = null) {
     // 1.128.0: the copy of before keeps `extra` too ({events}: the events taken out of the calendars), to bring them back
-    return this.replaceAll({ ...this.data, checks: {}, parts: {}, score: null }, "antes-de-zerar", extra);
+    return this.replaceAll({ ...this.data, checks: {}, parts: {}, vez: {}, score: null }, "antes-de-zerar", extra);
   }
 
   /**
@@ -565,6 +591,12 @@ export class Store {
       if (ps) c.parts = { ...ps, id: String(value.parts.id || "").slice(0, 600) };
       // Concluir com uma parte (1.96.0): done with only 25, 50 or 75% (no rest for the next day)
       if (FRACS.includes(value.frac)) c.frac = value.frac;
+      // 1.232.0: o que a dose tirou do que há em casa ({chave, n}), para o Desfazer devolver
+      const t = value.tirou;
+      if (t && KEY_RE.test(t.chave || "") && Number(t.n) > 0) c.tirou = { chave: t.chave, n: Number(t.n) };
+      // 1.232.0: de quem era a vez nesta rotina ({nome, i}), para o Desfazer devolver
+      const vez = limpaVez(value.vez);
+      if (vez) c.vez = { nome: vez.nome, i: vez.i };
       this.data.checks[key] = c;
     }
     else delete this.data.checks[key];
@@ -593,6 +625,28 @@ export class Store {
     const old = Date.now() - 30 * 86400000;
     for (const [k, v] of Object.entries(this.data.parts)) if (Date.parse(v.list[v.list.length - 1].at) < old) delete this.data.parts[k];
     this.save();
+  }
+
+  /** 1.232.0: de quem é a vez numa rotina que reveza ({nome, i, rotina}; lib/reveza.js). As mexidas há mais tempo saem. */
+  setVez(id, value) {
+    if (typeof id !== "string" || !id || id.length > 600) fail("item inválido");
+    const { vez } = this.data;
+    const v = limpaVez(value && { ...value, em: new Date().toISOString() });
+    delete vez[id];
+    if (v) vez[id] = v;
+    for (const velha of Object.keys(vez).slice(0, -MAX_VEZ)) delete vez[velha];
+    this.save();
+  }
+
+  /** 1.232.0: guarda quem é da casa hoje e diz quem já foi e não é mais (sai da ordem de quem se reveza; lib/reveza.js). */
+  conhece(nomes) {
+    const [hoje, antes] = [nomes, this.data.gente].map((l) => new Set(l.map(foldText)));
+    const novos = nomes.filter((n) => !antes.has(foldText(n)));
+    if (novos.length) {
+      this.data.gente = [...this.data.gente, ...novos].slice(-MAX_GENTE);
+      this.save();
+    }
+    return this.data.gente.filter((n) => !hoje.has(foldText(n)));
   }
 
   /** Phone alerts already sent for an occurrence (so a restart does not send them again). */
@@ -639,6 +693,54 @@ export class Store {
     delete this.data.med_info[key];
     this.save();
     return true;
+  }
+
+  // ---------------------------------------------------------------- Quanto resta do remédio (1.232.0, CR-R03; lib/estoque.js)
+
+  allEstoque() {
+    return this.data.estoque;
+  }
+
+  /** Quanto há em casa de um remédio ({nome, quem, tem, sai}); null: parar de contar. */
+  setEstoque(key, value) {
+    if (typeof key !== "string" || !KEY_RE.test(key)) fail("remédio inválido");
+    const map = this.data.estoque;
+    const e = value ? cleanEstoque({ ...value, em: new Date().toISOString() }) : null;
+    if (value && !e) fail("Escreva quantos há em casa, só o número.");
+    delete map[key];
+    if (e) map[key] = e;
+    for (const velho of Object.keys(map).sort((a, b) => Date.parse(map[a].em) - Date.parse(map[b].em)).slice(0, -MAX_MED_INFO)) delete map[velho];
+    this.save();
+    return e;
+  }
+
+  /** Uma dose sai: o que saiu mesmo, para a marca ({chave, n}); null se a pessoa não conta este remédio ou se não havia mais. */
+  tiraEstoque(key, n) {
+    const e = this.data.estoque[key];
+    if (!e) return null;
+    const r = tira(e.tem, n);
+    this.data.estoque[key] = { ...e, tem: r.tem };
+    this.save();
+    return r.saiu > 0 ? { chave: key, n: r.saiu } : null;
+  }
+
+  /** O Comprei mais, e o que o Desfazer devolve. */
+  somaEstoque(key, n) {
+    const e = this.data.estoque[key];
+    if (!e) return null;
+    this.data.estoque[key] = { ...e, tem: soma(e.tem, n), em: new Date().toISOString() };
+    this.save();
+    return this.data.estoque[key];
+  }
+
+  /** O remédio mudou de nome ou de pessoa: o que há em casa vai junto, e as marcas passam a devolver para a chave nova. */
+  mudaEstoque(de, para, nome, quem) {
+    const { estoque, checks } = this.data;
+    if (!estoque[de] || de === para) return;
+    if (!estoque[para]) estoque[para] = { ...estoque[de], nome, quem };
+    delete estoque[de];
+    for (const c of Object.values(checks)) if (c.tirou && c.tirou.chave === de) c.tirou = { ...c.tirou, chave: para };
+    this.save();
   }
 
   // ---------------------------------------------------------------- Recompensas

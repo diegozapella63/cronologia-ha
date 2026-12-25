@@ -78,6 +78,7 @@ export class Apagados {
       cal,
       uid,
       ...(corte ? { rid, escopo: proximos ? "proximos" : "vez" } : {}),
+      ...(!rid && this.home.store.data.vez[`${cal}|${uid}`] ? { vez: this.home.store.data.vez[`${cal}|${uid}`] } : {}), // 1.232.0: de quem é a vez (o Revezar)
       series: [...series.filter((s) => s.rrule), ...series.filter((s) => !s.rrule)].map(({ uid: _, ...s }) => s),
     };
   }
@@ -211,6 +212,7 @@ export class Apagados {
     const { trocas } = this.home;
     const [s] = x.series;
     const de = x.rid ? trocas.atual(x.cal, x.uid) : { cal: x.cal, uid: x.uid }; // a série de onde o dia saiu pode ter outro uid agora
+    if (x.vez) this.home.store.setVez(`${x.cal}|${x.uid}`, x.vez); // e segue com o resto para o evento novo
     try {
       if (x.anexos) this.arquivos.porDe(this.pasta(x.id), x.anexos, la ? `${cal}|${donoDe(la)}` : `${de.cal}|${de.uid}`);
     } catch (err) {
