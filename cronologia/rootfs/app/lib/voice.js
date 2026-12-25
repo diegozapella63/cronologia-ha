@@ -3,7 +3,8 @@
  * which the AI then reads like a pasted message. The engine is the one chosen in the app
  * (Mais › Integrações › Falar), or else the one of the preferred Assist pipeline
  * (Configurações › Assistentes de voz; with Home Assistant Cloud, stt.home_assistant_cloud),
- * with its language; without a pipeline, the first stt.* entity.
+ * with its language; without a pipeline, the first stt.* entity. The Gemini of the CorrerIA is one more engine
+ * (lib/correria.js, paraFalar), only for who chooses it.
  *
  * The audio comes from the app as raw PCM, 16 kHz, 16-bit, mono (what Assist sends too).
  */
@@ -34,6 +35,10 @@ function postRaw(url, headers, body, timeoutMs) {
   });
 }
 
+const NAO_ENTENDI = "Não entendi. Tente de novo, mais perto do microfone.";
+
+/** The Gemini of the CorrerIA among the engines: the same id of the AI selects. */
+export const GEMINI = "correria.gemini";
 export const VOICE_RATE = 16000;
 const MIN_BYTES = VOICE_RATE * 2 * 0.4; // under 0.4 s: nothing was said
 export const MAX_VOICE_BYTES = VOICE_RATE * 2 * 125; // a bit over 2 minutes
@@ -47,6 +52,8 @@ export class Voice {
     this.log = log;
     // the engine chosen in the app ("" = the one of the voice assistant)
     this.pick = pick;
+    // {opcao: () => {id, name} or null, texto: (pcm) => text}, set by server.js
+    this.gemini = null;
     this.cache = null;
     this.optCache = null;
     this.langs = new Map();
@@ -127,9 +134,16 @@ export class Voice {
     return lang;
   }
 
+  /** The Gemini of the CorrerIA, when it can be used. */
+  _gemini() {
+    return (this.gemini && this.gemini.opcao()) || null;
+  }
+
   /** {engine, language, name, chosen} of the speech-to-text to use, or null. Kept a minute. o: the options(), when at hand. */
   async engine(o = null) {
     const want = this.pick() || "";
+    const g = want === GEMINI && this._gemini();
+    if (g) return { engine: g.id, language: "pt-BR", name: g.name, chosen: true };
     if (this.cache && this.cache.want === want && Date.now() - this.cache.at < 60000) return this.cache.value;
     if (!o) o = await this.options();
     const chosen = want && o.list.find((x) => x.id === want);
@@ -146,10 +160,12 @@ export class Voice {
     const want = this.pick() || "";
     const o = await this.options();
     const e = await this.engine(o);
+    const g = this._gemini();
+    const list = g ? [...o.list, g] : o.list;
     const base = {
       selected: want,
-      missing: !!want && !o.list.some((x) => x.id === want),
-      options: o.list.map(({ id, name }) => ({ id, name })),
+      missing: !!want && !list.some((x) => x.id === want),
+      options: list.map(({ id, name }) => ({ id, name })),
       auto: o.auto ? { engine: o.auto.engine, name: o.auto.name } : null,
     };
     // fora: not known; the steps to set it up would not help
@@ -162,6 +178,12 @@ export class Voice {
   async text(pcm) {
     if (!pcm || pcm.length < MIN_BYTES) throw coded("invalid_format", "Não ouvi nada. Toque no microfone e fale.");
     if (pcm.length > MAX_VOICE_BYTES) throw coded("invalid_format", "Fale até 2 minutos de cada vez.");
+    const g = this.pick() === GEMINI && this._gemini();
+    if (g) {
+      const text = await this.gemini.texto(pcm);
+      if (!text) throw coded("not_understood", NAO_ENTENDI);
+      return { text, engine: g.id, name: g.name };
+    }
     const o = await this.options();
     const e = await this.engine(o);
     if (!e) throw o.fora ? coded("failed", SEM_RESPOSTA) : coded("no_stt", SEM_MOTOR);
@@ -197,7 +219,7 @@ export class Voice {
       /* not JSON */
     }
     const text = String(j.text || "").trim();
-    if (j.result !== "success" || !text) throw coded("not_understood", "Não entendi. Tente de novo, mais perto do microfone.");
+    if (j.result !== "success" || !text) throw coded("not_understood", NAO_ENTENDI);
     return { text, engine: e.engine, name: e.name };
   }
 }

@@ -1381,7 +1381,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     try {
       this._setPrefs(await this.api.setAppPrefs(changes));
       // 1.196.0: the Claude and the Gemini of the CorrerIA come and go in the AI selects with the CorrerIA option
-      if ("correria_on" in changes && this._aiOn()) this._refreshAi();
+      if ("correria_on" in changes && this._aiOn()) {
+        this._refreshAi();
+        this._loadVoice(); // 1.226.0: and the Gemini in the Falar
+      }
       return true;
     } catch (err) {
       this._showToast(naoDeu("Não consegui salvar", err));
@@ -2230,8 +2233,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
             <select class="select" aria-label="Fala para texto" @change=${(e) => this._chooseVoice(e.target.value)}>
               <option value="" ?selected=${!sel}>Automático${v && v.auto ? `: ${v.auto.name}` : ""}</option>
               ${opts.map((o) => html`<option value=${o.id} ?selected=${o.id === sel}>${o.name}</option>`)}
-              ${sel && !opts.some((o) => o.id === sel) ? html`<option value=${sel} selected>${sel} (não encontrado)</option>` : nothing}
+              ${sel && !opts.some((o) => o.id === sel) ? html`<option value=${sel} selected>${sel === "correria.gemini" ? "Gemini (pelo CorrerIA)" : sel} (não encontrado)</option>` : nothing}
             </select>
+            ${sel === "correria.gemini" && v && !v.missing
+              ? html`<span class="field-hint">${icon("info")}<span>O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.</span></span>`
+              : nothing}
           </label>`
         : nothing}
       <div class="ai-actions"><button class="btn outline" ?disabled=${checking} @click=${again}>${icon("rotate-ccw")}Verificar de novo</button></div>

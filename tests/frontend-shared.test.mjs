@@ -139,7 +139,7 @@ describe("usage panel", () => {
     assert.match(t, /Últimos pedidos \(1\) Informações médicas padrão do Home Assistant/);
     assert.doesNotMatch(t, /(Sugestões|Mensagens|Fotos|Anexos|Arquivos pelo CorrerIA) (\d|padrão)|sugestao|\bmensagem \d|\bfotos \d/, "nem o nome genérico nem a chave crua");
     // cada tipo que o servidor deste app grava tem o seu nome
-    assert.deepEqual(Object.keys(USO_NOMES).sort(), ["anexo", "arquivo", "conversa", "fotos", "mensagem", "sugestao"]);
+    assert.deepEqual(Object.keys(USO_NOMES).sort(), ["anexo", "arquivo", "conversa", "fotos", "mensagem", "sugestao", "voz"]);
     // sem o mapa do app, o nome genérico (os testes de cima); com um tipo desconhecido, a chave
     const novo = [{ tipo: "novo", ia: "", resultado: "ok", segundos: 1, tokens: 1, quando: "2026-11-02T14:05:00-03:00" }];
     assert.match(text(usagePanel({ u: U({ ultimas: novo }), head: "", kinds: USO_NOMES })), /Últimos pedidos \(1\) novo /);

@@ -154,7 +154,7 @@ async def main():
         sub, n = await find("pilates")
         check(13 <= n <= 16 and "eventos encontrados" in sub, f"a weekly event (since 2 weeks ago): every week up to 90 days ahead ({n})")
         await a.locator(".search-box .icon-btn[aria-label='Limpar a busca']").click(); await A.wait_for_timeout(700)
-        check(await search.input_value() == "" and (await a.locator(".panel.agenda .day-head .dh-label").first.inner_text()).strip() == "Hoje", "Limpar: back to the next 30 days")
+        check(await search.input_value() == "" and (await a.locator(".panel.agenda .day-head .dh-label").first.inner_text()).split()[0] == "Hoje", "Limpar: back to the next 30 days")
 
         # the mode is kept for the next time
         await A.goto(URL); await A.wait_for_timeout(1500)

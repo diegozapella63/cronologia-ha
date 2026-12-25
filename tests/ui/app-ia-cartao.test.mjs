@@ -145,6 +145,14 @@ describe("the card Falar", () => {
     assert.match(r, /Automático: Whisper/);
     assert.match(r, /stt\.sumiu \(não encontrado\)/);
     assert.doesNotMatch(r, /Como configurar/);
+    // 1.226.0: o Gemini do CorrerIA escolhido: para onde o áudio vai; sem ele lá, só que não foi encontrado
+    await app._saveAppPrefs({ voice_engine: "correria.gemini" });
+    app._voice = { ready: true, name: "Gemini (pelo CorrerIA)", missing: false, options: [{ id: "correria.gemini", name: "Gemini (pelo CorrerIA)" }], auto: null };
+    assert.match(t(app._renderVoicePanel()), /Transcreve com Gemini \(pelo CorrerIA\)\. .*O áudio vai para o Google\. No nível grátis, o Google usa o áudio para melhorar os produtos dele\./);
+    app._voice = { ready: true, name: "Whisper", missing: true, options: [{ id: "stt.w", name: "Whisper" }], auto: { name: "Whisper" } };
+    r = t(app._renderVoicePanel());
+    assert.match(r, /Gemini \(pelo CorrerIA\) \(não encontrado\)/);
+    assert.doesNotMatch(r, /vai para o Google/);
     await app._saveAppPrefs({ voice_engine: null });
     app._voice = { ready: false };
     r = t(app._renderVoicePanel());

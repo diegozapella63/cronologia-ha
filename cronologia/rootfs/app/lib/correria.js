@@ -261,13 +261,51 @@ export class Correria {
     if (pedido.structure) corpo.structure = pedido.structure;
     if (pesquisar) corpo.pesquisar = true;
     if (anexos.length) corpo.anexos = anexos;
+    const out = await this._pedir(c, c.rota, corpo);
+    if (!out || typeof out !== "object" || !("data" in out)) throw coded("formato", "A IA pelo CorrerIA não respondeu no formato esperado. Tente de novo.");
+    return { data: out.data, ia: typeof out.ia === "string" ? out.ia : ia, modelo: typeof out.modelo === "string" ? out.modelo : "", uso: usoDe(out.uso) };
+  }
+
+  /**
+   * The Gemini of the CorrerIA for the Falar (lib/voice.js): opcao() is one more engine, {id, name}, or null (the option off
+   * here, or no Gemini key there); texto(pcm) is what was said ("" when nothing was understood), counted in the Uso da IA.
+   */
+  paraFalar(usage) {
+    const central = () => (this.enabled() ? lerCentral(this.centralFile) : null);
+    return {
+      opcao: () => {
+        const c = central();
+        return c && c.fala ? { id: "correria.gemini", name: c.fala.nome } : null;
+      },
+      texto: async (pcm) => {
+        const c = central();
+        if (!c || !c.fala) throw coded("gone", centralSaiu("correria.gemini"));
+        const comeco = Date.now();
+        let out = null;
+        let falha = null;
+        try {
+          out = await this._pedir(c, c.fala.rota, { audio: Buffer.from(pcm).toString("base64") }, "O Gemini pelo CorrerIA");
+          if (!out || typeof out.texto !== "string") throw coded("formato", "O Gemini pelo CorrerIA não respondeu no formato esperado. Tente de novo.");
+          return out.texto.trim();
+        } catch (err) {
+          falha = err;
+          throw err;
+        } finally {
+          usage.record({ kind: "voz", entity: "correria.gemini", seconds: (Date.now() - comeco) / 1000, result: resultOf(falha), uso: out ? usoDe(out.uso) : null });
+        }
+      },
+    };
+  }
+
+  /** POST <url><rota> (ip_url when url does not answer at all): what a 200 brought, or the error in plain words. */
+  async _pedir(c, rota, corpo, quem = "A IA pelo CorrerIA") {
     const body = JSON.stringify(corpo);
     const headers = { authorization: `Bearer ${this.chave()}`, "x-app": this.about.app, "content-type": "application/json" };
     let res = null;
     let falha = null;
     for (const base of [...new Set([c.url, c.ip_url].filter(Boolean))]) {
       try {
-        res = await fetch(`${base}${c.rota}`, { method: "POST", headers, body, signal: AbortSignal.timeout(this.centralTimeout) });
+        res = await fetch(`${base}${rota}`, { method: "POST", headers, body, signal: AbortSignal.timeout(this.centralTimeout) });
         break;
       } catch (err) {
         falha = err;
@@ -276,7 +314,7 @@ export class Correria {
     }
     if (!res) {
       this.log.warn(`CorrerIA: a central não respondeu (${falha.message})`);
-      throw coded("central_fora", "A IA pelo CorrerIA não respondeu. Tente de novo.");
+      throw coded("central_fora", `${quem} não respondeu. Tente de novo.`);
     }
     let out = null;
     try {
@@ -284,10 +322,7 @@ export class Correria {
     } catch {
       /* not JSON */
     }
-    if (res.status === 200) {
-      if (!out || typeof out !== "object" || !("data" in out)) throw coded("formato", "A IA pelo CorrerIA não respondeu no formato esperado. Tente de novo.");
-      return { data: out.data, ia: typeof out.ia === "string" ? out.ia : ia, modelo: typeof out.modelo === "string" ? out.modelo : "", uso: usoDe(out.uso) };
-    }
+    if (res.status === 200) return out;
     const erro = out && typeof out.erro === "string" ? out.erro.replace(/\s+/g, " ").trim().replace(/[.!]+$/, "").slice(0, 200) : "";
     this.log.warn(`CorrerIA: a central respondeu ${res.status}${erro ? ` (${erro})` : ""}`);
     if (res.status === 429) {
@@ -296,7 +331,7 @@ export class Correria {
     }
     if (res.status === 401 || res.status === 403) throw coded("central_negou", "O CorrerIA não deixou: confira Chaves para os apps no CorrerIA.");
     if (res.status === 400) throw coded("central_recusou", `O CorrerIA recusou o pedido${erro ? `: ${erro}` : ""}.`);
-    throw coded("central_fora", "A IA pelo CorrerIA não respondeu. Tente de novo.");
+    throw coded("central_fora", `${quem} não respondeu. Tente de novo.`);
   }
 }
 
@@ -331,7 +366,10 @@ export function esperaTexto(segundos) {
 
 const urlDe = (u) => (typeof u === "string" && /^https?:\/\/[^\s]+$/i.test(u) ? u.replace(/\/+$/, "") : "");
 
-/** share/correria/central.json, checked: {url, ip_url, rota, ia: [{id, nome, modelo}]} (ia empty without gerar), or null. */
+const rotaDe = (x) => (x && typeof x.rota === "string" && /^\/[A-Za-z0-9/_-]*$/.test(x.rota) ? x.rota : "");
+
+/** share/correria/central.json, checked: {url, ip_url, rota, ia: [{id, nome, modelo}]} (ia empty without gerar) and fala: {rota,
+ *  nome}, with the Gemini key there; or null. */
 export function lerCentral(arquivo) {
   let c;
   try {
@@ -342,15 +380,16 @@ export function lerCentral(arquivo) {
   if (!c || typeof c !== "object" || Array.isArray(c)) return null;
   const url = urlDe(c.url);
   const ipUrl = urlDe(c.ip_url);
-  const rota = c.gerar && typeof c.gerar.rota === "string" && /^\/[A-Za-z0-9/_-]*$/.test(c.gerar.rota) ? c.gerar.rota : "";
+  const rota = rotaDe(c.gerar);
   const pesquisar = Boolean(c.gerar && c.gerar.pesquisar === true);
+  const nomeDe = (x, id) => (typeof x.nome === "string" && x.nome.trim() ? x.nome.replace(/\s+/g, " ").trim().slice(0, 60) : CENTRAL_IAS[id]);
+  const fala = rotaDe(c.transcrever) && (url || ipUrl) ? { rota: c.transcrever.rota, nome: nomeDe(c.transcrever, "correria.gemini") } : null;
   const ia = [];
   for (const x of Array.isArray(c.ia) && rota && (url || ipUrl) ? c.ia : []) {
     if (!x || !ehCentral(x.id) || ia.some((y) => y.id === x.id)) continue;
-    const nome = typeof x.nome === "string" && x.nome.trim() ? x.nome.replace(/\s+/g, " ").trim().slice(0, 60) : CENTRAL_IAS[x.id];
-    ia.push({ id: x.id, nome, modelo: typeof x.modelo === "string" ? x.modelo.slice(0, 80) : "" });
+    ia.push({ id: x.id, nome: nomeDe(x, x.id), modelo: typeof x.modelo === "string" ? x.modelo.slice(0, 80) : "" });
   }
-  return { url, ip_url: ipUrl, rota, ia, ...(pesquisar ? { pesquisar: true } : {}) };
+  return { url, ip_url: ipUrl, rota, ia, ...(pesquisar ? { pesquisar: true } : {}), ...(fala ? { fala } : {}) };
 }
 
 /** The files of a request ([{data (base64), mime, nome?}]) as the central takes them: [{nome, tipo, base64}], checked. */

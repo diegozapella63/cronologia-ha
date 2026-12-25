@@ -24,6 +24,7 @@ export const TAREFAS = {
   anexo: "Ler anexo de conta, remédio ou manutenção",
   arquivo: "Ler arquivo pelo CorrerIA",
   sugestao: "Informações médicas",
+  voz: "Passar a fala para texto",
   conversa: "Conversa por chat",
 };
 export const tarefa = (kind) => `CronologIA: ${TAREFAS[kind] || TAREFAS.mensagem}`;

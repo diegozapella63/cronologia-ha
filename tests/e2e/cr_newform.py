@@ -151,7 +151,7 @@ async def main():
         A, a, errs = await page(b)
         txt = await a.locator(".page").first.inner_text()
         # 1.133.0: sem a linha embaixo do título (só sem conexão): o cartão diz como começar
-        check("Comece um calendário" in txt and "Adicionar calendários" in txt, f"no calendar: Agora says how to start ({' '.join(txt.split())[:160]})")
+        check("Vamos começar" in txt and "Adicionar calendários" in txt, f"no calendar: Agora says how to start ({' '.join(txt.split())[:160]})")
         await A.screenshot(path=f"{SP}/shots/crnf-empty.png")
         check(not errs, f"no page errors {errs}")
         await b.close()

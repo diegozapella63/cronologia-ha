@@ -195,6 +195,8 @@ const correria = new Correria({
 // 1.196.0 (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
 // IAs»): the Claude and the Gemini of the CorrerIA in the AI selects, with this option on (lib/correria.js)
 ai.correria = correria;
+// 1.226.0: the Gemini of the CorrerIA in the Falar too, for who chooses it (lib/voice.js)
+voice.gemini = correria.paraFalar(usage);
 /**
  * 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): o que está ligado aqui, para o CorrerIA (o recursos do
  * correria.json; o CONTRATO.md de lá). Sem chave própria, sempre true: remédios, manutenção e as contas daqui.

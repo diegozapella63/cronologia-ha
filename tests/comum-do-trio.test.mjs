@@ -2,6 +2,9 @@
 import { describe, it, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import { novaPagina, desenhar, botoesDe } from "./_pagina.mjs";
 
 const RAIZ = new URL("../", import.meta.url);
@@ -157,6 +160,91 @@ describe("um campo que a ferramenta não tem", () => {
     const { argumentoDesconhecido } = await lib("correria.js");
     assert.equal(argumentoDesconhecido({ comodo: "Sala" }, ["nome", "comodo"], ["nome"]), "");
     assert.equal(argumentoDesconhecido({ x: 1 }, ["nome", "comodo"], ["nome"]), "Argumento desconhecido: x. Valem: nome.");
+  });
+});
+
+describe("Falar pelo Gemini do CorrerIA", () => {
+  const PCM = Buffer.alloc(32000, 7); // um segundo
+  const HA = [{ entity_id: "stt.casa", state: "unknown", attributes: { friendly_name: "Voz da casa" } }];
+  /** Um CorrerIA de mentira (um servidor HTTP local, sem rede), o central.json dele e o Falar deste app. */
+  async function cena(t, { ligado = true, motores = HA, escolha = "correria.gemini" } = {}) {
+    const [{ Correria }, { Voice }] = [await lib("correria.js"), await lib("voice.js")];
+    const c = { pedidos: [], usos: [], ligado, escolha, responde: [200, { texto: " Comprar leite amanhã. ", modelo: "gemini-de-mentira", uso: { entrada: 50, saida: 8, custo_usd: 0.0001 } }] };
+    const srv = http.createServer((req, res) => {
+      const partes = [];
+      req.on("data", (p) => partes.push(p));
+      req.on("end", () => {
+        c.pedidos.push({ rota: req.url, app: req.headers["x-app"], corpo: JSON.parse(Buffer.concat(partes).toString("utf8")) });
+        res.writeHead(c.responde[0], { "content-type": "application/json" }).end(JSON.stringify(c.responde[1]));
+      });
+    });
+    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "falar-"));
+    t.after(async () => {
+      await new Promise((r) => (srv.closeAllConnections(), srv.close(r)));
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+    c.central = (mais) => fs.writeFileSync(path.join(dir, "central.json"), JSON.stringify({ versao: 1, url: `http://127.0.0.1:${srv.address().port}`, ip_url: null, ...mais }));
+    c.central({ transcrever: { id: "correria.gemini", nome: "Gemini (pelo CorrerIA)", modelo: "gemini-de-mentira", rota: "/api/central/transcrever" } });
+    const log = { info() {}, warn() {}, error() {} };
+    const correria = new Correria({ about: { app: APP, nome: "App", assunto: "teste" }, dir: path.join(dir, APP), dataDir: path.join(dir, "data"), port: 1, version: "1", log, enabled: () => c.ligado, central: path.join(dir, "central.json") });
+    const ha = { send: async (m) => (m.type === "get_states" ? motores : { pipelines: [] }) };
+    c.voz = new Voice({ ha, rest: "http://127.0.0.1:9", token: "x", log, pick: () => c.escolha });
+    c.voz.gemini = correria.paraFalar({ record: (u) => c.usos.push(u) });
+    return c;
+  }
+
+  it("mais um motor da lista, no fim, só para quem escolhe; sem fala para texto no Home Assistant, serve também", async (t) => {
+    const c = await cena(t, { escolha: "" });
+    let st = await c.voz.status();
+    assert.deepEqual([st.auto.engine, st.options.map((o) => o.name), st.missing], ["stt.casa", ["Voz da casa", "Gemini (pelo CorrerIA)"], false]);
+    c.escolha = "correria.gemini";
+    st = await c.voz.status();
+    assert.deepEqual([st.ready, st.name, st.chosen, st.missing], [true, "Gemini (pelo CorrerIA)", true, false]);
+    const semMotor = await cena(t, { motores: [], escolha: "" });
+    st = await semMotor.voz.status();
+    assert.deepEqual([st.ready, st.auto, st.options.map((o) => o.id)], [false, null, ["correria.gemini"]]);
+    semMotor.escolha = "correria.gemini";
+    assert.equal((await semMotor.voz.status()).ready, true);
+  });
+
+  it("o que foi dito volta como texto, e o pedido entra no Uso da IA com o custo", async (t) => {
+    const c = await cena(t);
+    assert.deepEqual(await c.voz.text(PCM), { text: "Comprar leite amanhã.", engine: "correria.gemini", name: "Gemini (pelo CorrerIA)" });
+    assert.deepEqual(c.pedidos, [{ rota: "/api/central/transcrever", app: APP, corpo: { audio: PCM.toString("base64") } }]);
+    const [{ seconds, ...u }] = c.usos;
+    assert.ok(seconds >= 0);
+    assert.deepEqual(u, { kind: "voz", entity: "correria.gemini", result: "ok", uso: { entrada: 50, saida: 8, custo_usd: 0.0001 } });
+    await assert.rejects(c.voz.text(Buffer.alloc(100)), /Não ouvi nada/);
+    assert.equal(c.pedidos.length, 1, "sem som, nada vai para o Google");
+  });
+
+  it("o que não deu, dito em palavras: nada entendido, o limite do dia, a chave recusada, sem resposta", async (t) => {
+    const c = await cena(t);
+    const diz = async (status, corpo) => {
+      c.responde = [status, corpo];
+      return c.voz.text(PCM).then(() => "", (err) => err.message);
+    };
+    assert.equal(await diz(200, { texto: "  " }), "Não entendi. Tente de novo, mais perto do microfone.");
+    assert.equal(await diz(429, { erro: "O limite de 100 pedidos por dia deste app acabou.", espera: 3600 }), "O limite do dia no CorrerIA acabou. Tente de novo em 1 h.");
+    assert.equal(await diz(403, {}), "O CorrerIA não deixou: confira Chaves para os apps no CorrerIA.");
+    assert.equal(await diz(503, {}), "O Gemini pelo CorrerIA não respondeu. Tente de novo.");
+    assert.equal(await diz(200, { data: 1 }), "O Gemini pelo CorrerIA não respondeu no formato esperado. Tente de novo.");
+    assert.deepEqual(c.usos.map((u) => u.result), ["ok", "cota", "erro", "erro", "formato"]);
+  });
+
+  it("sem a chave do Gemini lá, ou com o CorrerIA desligado aqui, volta o automático e a tela avisa", async (t) => {
+    const c = await cena(t);
+    c.central({ gerar: { rota: "/api/central/gerar" }, ia: [{ id: "correria.claude", nome: "Claude (pelo CorrerIA)" }] });
+    let st = await c.voz.status();
+    assert.deepEqual([st.ready, st.name, st.missing, st.options.length], [true, "Voz da casa", true, 1]);
+    c.central({ transcrever: { rota: "/api/central/transcrever" } });
+    assert.equal((await c.voz.status()).name, "Gemini pelo CorrerIA", "sem o nome lá, o de sempre");
+    c.ligado = false;
+    st = await c.voz.status();
+    assert.deepEqual([st.name, st.missing], ["Voz da casa", true]);
+    await assert.rejects(c.voz.gemini.texto(PCM), /^Error: O Gemini pelo CorrerIA não está mais disponível/);
+    assert.equal(c.pedidos.length, 0);
   });
 });
 
