@@ -705,6 +705,20 @@ describe("about: Mais › Sobre", async () => {
     assert.match(h, /class="ab-row here"[^>]*>[\s\S]*?<span class="ab-wm">Cronolog<span>IA<\/span><\/span>/);
     assert.match(h, new RegExp(`href="${GITHUB}" target="_blank" rel="noopener"[^>]*>[\\s\\S]*Meu GitHub`));
   });
+
+  it("1.229.0: Novidades da versão: a de agora à vista, as de antes numa linha que dobra; sem elas, sem o cartão", () => {
+    const com = (novidades) => render(aboutPage({ app: "CronologIA", version: "1.2.0", novidades }));
+    for (const nada of [undefined, null, []]) assert.doesNotMatch(com(nada).html, /about-nov/);
+    const v = (versao, ...itens) => ({ versao, itens });
+    const so = com([v("1.2.0", "**Salvar**: fica à vista.", "Um ** sozinho")]).html;
+    assert.match(so, /Novidades da versão<\/h2>/);
+    assert.match(so.replace(/<!--[^>]*-->/g, ""), /Versão 1\.2\.0<\/h3>[\s\S]*<li><b>Salvar<\/b>: fica à vista\.<\/li>\s*<li>Um \*\* sozinho<\/li>/);
+    assert.doesNotMatch(so, /Versões anteriores/, "só uma: nada para dobrar");
+    const r = com([v("1.2.0", "a"), v("1.1.0", "b"), v("1.0.0", "c")]);
+    const t = r.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    assert.match(t, /Versão 1\.2\.0 a .*Versões anteriores .*Versão 1\.1\.0 b .*Versão 1\.0\.0 c .*Por que CorrerIA\?/);
+    assert.match(r.html, /class="nov-antes fechado"[\s\S]*class="agrupar-l" tabindex="-1" aria-expanded="false"/);
+  });
 });
 
 // ------------------------------------------------------------------ place-tags.js (Todos os cômodos)

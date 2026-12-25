@@ -370,6 +370,131 @@ describe("a troca no Google: a série", () => {
   });
 });
 
+describe("1.229.0: a hora nova da série leva o que já estava marcado, nos dois tipos de calendário", () => {
+  const dose = (h = 8, extra = {}) => ({ summary: "Losartana", start: as(dia(-2), h), end: as(dia(-2), h + 1), rrule: "FREQ=DAILY", description: "#remédio\nDose: 1 comprimido\nQuem toma: Ana\nAvisar: sim", ...extra });
+  const marcas = (casa) => Object.entries(casa.store.data.checks).map(([k, c]) => [k, c.by]);
+  /** A série que começou anteontem, com a dose de cada um destes dias tomada, e a de hoje avisada no celular. */
+  async function tomada(google, dias) {
+    const casa = casaViva({ google });
+    casa.criar(dose());
+    const chaves = dias.map((n) => casa.chave(casa.vez("Losartana", dia(n))));
+    for (const key of chaves) await casa.home.check(key, true, "App", "remedio", "Ana");
+    casa.store.data.sent[chaves.at(-1)] = { targets: ["mobile_app_ana"], on: new Date().toISOString() };
+    return { casa, chaves };
+  }
+  for (const google of [false, true]) {
+    const onde = google ? "no Google" : "onde o calendário deixa mudar";
+    it(`a série toda, duas vezes, ${onde}: a dose de hoje continua tomada, o aviso sai de novo, e o botão de antes ainda a acha`, async () => {
+      const { casa, chaves } = await tomada(google, [-1, 0]);
+      for (const h of [9, 11]) {
+        const raw = casa.vez("Losartana", hoje);
+        await casa.home.trocas.mudar({ cal: CASA, uid: raw.uid, raw, event: dose(h) });
+        const agora = [-1, 0].map((n) => casa.chave(casa.vez("Losartana", dia(n))));
+        assert.deepEqual(marcas(casa), agora.map((k) => [k, "Ana"]), `às ${h}h`);
+        assert.deepEqual(chaves.map((k) => casa.home.trocas.chave(k)), agora, "a chave da primeira hora");
+        const [[k, s]] = Object.entries(casa.store.data.sent);
+        assert.deepEqual([k, "on" in s, !!s.mudou, s.era.includes(chaves[1])], [agora[1], false, true, true]);
+      }
+      await casa.home.check(chaves[1], false, "App", "remedio");
+      assert.equal(marcas(casa).length, 1, "o Desfazer de uma janela aberta antes das duas mudanças");
+    });
+    it(`este e os próximos, ${onde}: ontem fica na parte de antes, hoje vai para a nova, com a receita nas duas`, async () => {
+      const { casa, chaves } = await tomada(google, [-1, 0]);
+      const raw = casa.vez("Losartana", hoje);
+      const receita = anexar(casa, { uid: raw.uid, summary: "Losartana" }, "remedio");
+      await casa.home.trocas.mudar({ cal: CASA, uid: raw.uid, rid: raw.recurrence_id, proximos: true, raw, event: { ...dose(), start: as(hoje, 9), end: as(hoje, 10) } });
+      const [ontem, agora] = [-1, 0].map((n) => casa.vez("Losartana", dia(n)));
+      assert.notEqual(ontem.uid, agora.uid);
+      assert.deepEqual(marcas(casa).map(([k]) => k).sort(), [casa.chave(ontem), casa.chave(agora)].sort());
+      assert.equal(casa.home.trocas.chave(chaves[1]), casa.chave(agora));
+      assert.deepEqual([ontem, agora].map((x) => casa.arquivos.lista(`${CASA}|${x.uid}`).length), [1, 1]);
+      assert.equal(casa.arquivos.lista(`${CASA}|${ontem.uid}`)[0].id, receita);
+    });
+    it(`a conta que não se repete muda de dia, ${onde}: continua paga`, async () => {
+      const casa = casaViva({ google });
+      casa.criar(luz());
+      const raw = casa.vez("Luz");
+      await casa.home.check(casa.chave(raw), true, "App", "conta", "Ana");
+      await casa.home.trocas.mudar({ cal: CASA, uid: raw.uid, raw, event: luz({ start: dia(5), end: dia(6) }) });
+      assert.deepEqual(marcas(casa), [[casa.chave(casa.vez("Luz", dia(5))), "Ana"]]);
+    });
+    it(`Amanhã noutro aparelho, depois de Feito e Desfazer, ${onde}: o Refazer do primeiro conta os pontos uma vez`, async () => {
+      for (const ev of [cama(), { summary: "Louça", start: dia(-3), end: dia(-2), rrule: "FREQ=DAILY", description: "#rotina\nQuem faz: Ana\nPontos: 10" }]) {
+        const casa = casaViva({ google });
+        casa.criar(ev);
+        const raw = casa.vez(ev.summary, hoje);
+        const key = casa.chave(raw);
+        await casa.home.check(key, true, "App", "rotina", "Ana");
+        await casa.home.check(key, false, "App", "rotina");
+        assert.deepEqual(pontos(casa), []);
+        const la = casa.vez(ev.summary, hoje);
+        await casa.home.toTomorrow(CASA, la.uid, false, la.rrule ? la.recurrence_id : null);
+        await casa.home.check(key, true, "App", "rotina", "Ana");
+        assert.deepEqual([marcas(casa).map(([, by]) => by), pontos(casa).map(([, ...x]) => x)], [["Ana"], [["Ana", 10]]], ev.summary);
+      }
+    });
+  }
+  it("sem nada marcado, e quando o calendário não deixa ler: a mudança entra, sem leitura a mais nem erro", async () => {
+    const casa = casaViva({ google: false });
+    casa.criar(dose());
+    let lidas = 0;
+    const { ler } = casa.home.trocas;
+    casa.home.trocas.ler = (...a) => (lidas++, ler.apply(casa.home.trocas, a));
+    const muda = (h) => {
+      const raw = casa.vez("Losartana", hoje);
+      return casa.home.trocas.mudar({ cal: CASA, uid: raw.uid, raw, event: dose(h) });
+    };
+    await muda(9);
+    assert.equal(lidas, 0);
+    const key = casa.chave(casa.vez("Losartana", hoje));
+    await casa.home.check(key, true, "App", "remedio", "Ana");
+    casa.home.trocas.ler = async () => {
+      throw new Error("HTTP 502");
+    };
+    await muda(10);
+    assert.deepEqual([new Date(casa.vez("Losartana", hoje).start).getHours(), marcas(casa)], [10, [[key, "Ana"]]]);
+  });
+  it("Amanhã de novo na vez que já foi para amanhã: só ela muda de dia, mesmo se a tela não disser qual é", async () => {
+    for (const google of [false, true]) {
+      for (const qual of [true, false]) {
+        const casa = casaViva({ google });
+        casa.criar({ summary: "Varrer", start: hoje, end: dia(1), rrule: "FREQ=WEEKLY", description: "#rotina\nPontos: 5" });
+        const raw = casa.vez("Varrer", hoje);
+        await casa.home.toTomorrow(CASA, raw.uid, false, raw.recurrence_id);
+        const solta = casa.vez("Varrer", dia(1));
+        mock.timers.enable({ apis: ["Date"], now: +new Date(`${dia(1)}T12:00:00`) });
+        try {
+          await casa.home.toTomorrow(CASA, solta.uid, false, qual ? solta.recurrence_id : null);
+        } finally {
+          mock.timers.reset();
+        }
+        assert.deepEqual(casa.home.tracked.get(CASA).events.slice(0, 3).map((e) => e.start), [dia(2), dia(7), dia(14)], `${google ? "Google" : "edita"}, ${qual ? "com" : "sem"} o rid`);
+      }
+    }
+  });
+  it("a rotina com um dia mudado continua uma linha só na lista, com a repetição dela e o dia mais perto", async () => {
+    const casa = casaViva({ google: false });
+    casa.criar({ summary: "Varrer", start: dia(-7), end: dia(-6), rrule: "FREQ=WEEKLY", description: "#rotina\nPontos: 5" });
+    const raw = casa.vez("Varrer", hoje);
+    await casa.home.toTomorrow(CASA, raw.uid, false, raw.recurrence_id);
+    const linhas = () => {
+      casa.home.rebuild();
+      return casa.home.index.catalog.map((c) => [c.rrule, c.start, c.next, c.late]);
+    };
+    assert.deepEqual(linhas(), [["FREQ=WEEKLY", dia(7), dia(1), false]]);
+    // a série acabou, e só falta a vez que mudou de dia
+    casa.modelo.remove(CASA, { uid: raw.uid, recurrence_id: casa.vez("Varrer", dia(7)).recurrence_id, recurrence_range: "THISANDFUTURE" });
+    casa.sincroniza();
+    assert.deepEqual(linhas(), [[null, dia(1), dia(1), false]]);
+  });
+  it("a mudança que não troca a hora deixa a marcação onde está", async () => {
+    const { casa, chaves } = await tomada(false, [0]);
+    const raw = casa.vez("Losartana", hoje);
+    await casa.home.trocas.mudar({ cal: CASA, uid: raw.uid, raw, event: dose(8, { location: "Farmácia" }) });
+    assert.deepEqual([marcas(casa), casa.store.data.caminho], [[[chaves[0], "Ana"]], []]);
+  });
+});
+
 describe("a troca: mudar de calendário", () => {
   it("para outro calendário, também onde o de antes deixa mudar: os anexos e o Paguei vão junto, e a janela velha acha o novo", async () => {
     for (const google of [true, false]) {

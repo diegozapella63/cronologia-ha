@@ -6,6 +6,7 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ler } from "../cronologia/rootfs/app/lib/novidades.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -38,7 +39,7 @@ await build({
 });
 
 // The preview is a single file, so fonts are inlined there.
-const out = await build({ ...common, entryPoints: [resolve(here, "preview/preview.js")], write: false, define: { __APP_VERSION__: JSON.stringify(VERSION) } });
+const out = await build({ ...common, entryPoints: [resolve(here, "preview/preview.js")], write: false, define: { __APP_VERSION__: JSON.stringify(VERSION), __NOVIDADES__: JSON.stringify(ler()) } });
 const js = out.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 const shell = readFileSync(resolve(here, "preview/preview.template.html"), "utf8");
 mkdirSync(resolve(root, "preview"), { recursive: true });

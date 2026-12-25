@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.229.0
+
+- **Novidades da versão**: em Mais › Sobre, o que mudou nesta versão e nas cinco de antes.
+- **Salvar sempre à vista**: numa janela comprida, o Salvar e o Apagar ficam presos no fim da janela e não somem ao rolar.
+- **Mudar a hora de um remédio ou de uma rotina**: o que já estava tomado ou feito hoje continua marcado na hora nova, e o aviso no celular acompanha.
+- **Rotinas esquecidas**: duas rotinas com o mesmo nome, de pessoas ou cômodos diferentes, aparecem cada uma na sua linha. A que foi trocada por outra não aparece mais como esquecida.
+- **Amanhã**: a rotina que já foi para amanhã pode ir de novo, sem mudar as outras vezes. Em Mais › Rotinas, ela continua numa linha só.
+
 ## 1.228.0
 
 - **O que sai no OdisseIA**: os episódios, as estreias dos filmes e os lançamentos dos jogos da lista aparecem na agenda, no dia

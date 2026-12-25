@@ -1,5 +1,5 @@
-// Mais › Sobre: CorrerIA Code (who makes the apps), the apps of the family with a line each and the
-// GitHub. The same page in each app of the family: only `app` and `version` change.
+// Mais › Sobre: CorrerIA Code (who makes the apps), what is new in the version, the apps of the family with a line
+// each and the GitHub. The same page in each app of the family: only `app`, `version` and `novidades` change.
 import { html, css, unsafeSVG } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 
@@ -25,8 +25,38 @@ const wordmark = (name) => html`<span class="ab-wm">${name.slice(0, -2)}<span>${
 
 const link = (href, body, cls) => html`<a class=${cls} href=${href} target="_blank" rel="noopener">${body}</a>`;
 
-/** The page. app: the name of this app (marked "Este app", with its version). */
-export function aboutPage({ app, version }) {
+/** «**Nome**: o que mudou», com o nome em negrito; um ** sem par sai como veio. */
+const rico = (t) => {
+  const p = String(t).split("**");
+  return p.length % 2 ? p.map((x, i) => (i % 2 ? html`<b>${x}</b>` : x)) : t;
+};
+const versaoNova = (v) => html`<h3 class="nov-v">Versão ${v.versao}</h3>
+  <ul class="nov-l">
+    ${v.itens.map((t) => html`<li>${rico(t)}</li>`)}
+  </ul>`;
+const dobra = (e) => {
+  const fechado = e.currentTarget.parentElement.classList.toggle("fechado");
+  e.currentTarget.setAttribute("aria-expanded", String(!fechado));
+};
+
+/** Novidades da versão: a que está rodando e, numa linha que dobra, as de antes. versoes: [{versao, itens}] (lib/novidades.js). */
+export function novidadesCard(versoes) {
+  const [esta, ...antes] = versoes || [];
+  if (!esta) return "";
+  return html`<div class="panel about-nov">
+    <div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon("megaphone")}</span><h2>Novidades da versão</h2></div>
+    ${versaoNova(esta)}
+    ${antes.length
+      ? html`<div class="nov-antes fechado">
+          <button type="button" class="agrupar-l" tabindex="-1" aria-expanded="false" @click=${dobra}>${icon("archive-restore")}<span>Versões anteriores</span>${icon("chevron-down")}</button>
+          <div class="nov-velhas">${antes.map(versaoNova)}</div>
+        </div>`
+      : ""}
+  </div>`;
+}
+
+/** The page. app: the name of this app (marked "Este app", with its version); novidades: as versões do CHANGELOG.md. */
+export function aboutPage({ app, version, novidades }) {
   return html`<div class="about">
     <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".panel > .mais-head" data-escopo=".about" data-min="1" hidden></button></div>
     <div class="about-hero">
@@ -35,6 +65,8 @@ export function aboutPage({ app, version }) {
       <p class="ab-what">desenvolvimento de softwares</p>
       <p class="ab-tag">Feito na correria, rodado pela IA.</p>
     </div>
+
+    ${novidadesCard(novidades)}
 
     <div class="panel about-why">
       <div class="mais-head"><span class="mais-ic" aria-hidden="true">${icon("hourglass")}</span><h2>Por que CorrerIA?</h2></div>
@@ -129,6 +161,75 @@ export const aboutStyles = css`
     color: var(--rv-text);
     font-size: 15px;
     line-height: 1.55;
+  }
+  .nov-v {
+    margin: 0 0 8px;
+    color: var(--rv-muted);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  .nov-l {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0 0 0 20px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .nov-l li::marker {
+    color: var(--rv-accent-ink);
+  }
+  .nov-antes {
+    margin: 12px 0 10px;
+  }
+  .about-nov > .nov-l:last-child {
+    margin-bottom: 20px;
+  }
+  .nov-antes > .agrupar-l {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--rv-text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .nov-antes > .agrupar-l > .i {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--rv-accent-ink);
+  }
+  .nov-antes > .agrupar-l > .i:last-child {
+    margin-left: auto;
+    color: var(--rv-muted);
+    transition: transform 0.2s;
+  }
+  .nov-antes.fechado > .agrupar-l > .i:last-child {
+    transform: rotate(-90deg);
+  }
+  .nov-velhas {
+    display: grid;
+    padding-top: 8px;
+  }
+  .nov-velhas > .nov-l + .nov-v {
+    margin-top: 18px;
+  }
+  .nov-velhas > .nov-l:last-child {
+    margin-bottom: 10px;
+  }
+  .nov-antes.fechado > .nov-velhas {
+    display: none;
   }
   .about-apps {
     list-style: none;

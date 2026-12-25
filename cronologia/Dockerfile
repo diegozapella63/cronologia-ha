@@ -8,6 +8,8 @@ RUN apk add --no-cache nodejs tzdata
 COPY rootfs /
 # the version of the app is read from here (lib/version.js): written in one place
 COPY config.yaml /app/config.yaml
+# o que mudou em cada versão, para o Sobre (lib/novidades.js)
+COPY CHANGELOG.md /app/CHANGELOG.md
 RUN chmod a+x /etc/services.d/cronologia/run /etc/services.d/cronologia/finish
 
 LABEL \

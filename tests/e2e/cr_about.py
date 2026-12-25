@@ -36,6 +36,15 @@ async def main():
             check(not await a.locator(".about-why > p").is_visible(), f"{tag}: a tap on the title closes the card")
             await a.locator(".about-why > .mais-head").click(); await A.wait_for_timeout(250)
             check(await a.locator(".about-why > p").is_visible(), f"{tag}: and another opens it")
+            # 1.229.0: Novidades da versão: this version at sight, the others in a line that folds
+            nov = a.locator(".about-nov")
+            vs = [t.strip() for t in await nov.locator(".nov-v").all_inner_texts()]
+            check(vs[0] == f"Versão {VERSION}" and len(vs) == 6 and await nov.locator(".nov-l").first.locator("li").count() > 0, f"{tag}: the news of this version ({vs})")
+            check(not await nov.locator(".nov-velhas").is_visible(), f"{tag}: the ones before start closed")
+            await nov.locator(".agrupar-l").click(); await A.wait_for_timeout(200)
+            check(await nov.locator(".nov-velhas").is_visible() and await nov.locator(".agrupar-l").get_attribute("aria-expanded") == "true", f"{tag}: a tap shows them")
+            await nov.locator(".agrupar-l").click(); await A.wait_for_timeout(200)
+            check(not await nov.locator(".nov-velhas").is_visible(), f"{tag}: and another hides them")
             rows = a.locator(".about-apps .ab-row")
             hrefs = [await rows.nth(i).get_attribute("href") for i in range(await rows.count())]
             check(hrefs == [f"{GH}/{r}" for _, r in APPS], f"{tag}: the eight apps, each to its GitHub ({hrefs})")

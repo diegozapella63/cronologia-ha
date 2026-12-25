@@ -94,6 +94,12 @@ export class Longe {
     return this.fila;
   }
 
+  /** 1.229.0: uma linha no registro por queda do calendário (era uma por dia anotado, a cada 5 minutos). */
+  _avisa(c, texto) {
+    if (!c.avisou) this.log.warn(texto);
+    c.avisou = true;
+  }
+
   async _reler(cal, daProcura = false) {
     const c = this.cals.get(cal);
     const { vez } = c;
@@ -109,12 +115,13 @@ export class Longe {
         // sem resposta, nada sai da lista: ficam as deste dia, e ele é lido de novo
         falhou = true;
         achadas.push(...c.eventos.filter((e) => diaDe(e.start) === dia));
-        this.log.warn(`Manutenções de longe: ${cal} não respondeu (${err.message})`);
+        this._avisa(c, `Manutenções de longe: ${cal} não respondeu (${err.message})`);
       }
     }
     if (c.vez !== vez) return this._reler(cal, daProcura); // mudou enquanto lia
     const mudou = JSON.stringify(achadas) !== JSON.stringify(c.eventos);
     Object.assign(c, { eventos: achadas, lido: !falhou, em: Date.now() });
+    if (!falhou) c.avisou = false;
     if (falhou) c.relogio = daquiA(DE_NOVO, () => this.reler(cal));
     if (vazios.size) {
       // saiu do dia dela sem ser por aqui (outro app a mudou ou apagou): procura uma vez para onde foi
@@ -173,7 +180,7 @@ export class Longe {
       }
     } catch (err) {
       c.falhou = true;
-      this.log.warn(`Manutenções de longe: não consegui procurar em ${cal} (${err.message})`);
+      this._avisa(c, `Manutenções de longe: não consegui procurar em ${cal} (${err.message})`);
       return;
     }
     c.falhou = false;

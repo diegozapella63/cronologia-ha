@@ -485,6 +485,10 @@ export class Api {
     return this.call(`cronologia/memoria_ia/${acao}`, payload);
   }
 
+  novidades() {
+    return this.call("cronologia/novidades");
+  }
+
   aiUsage() {
     return this.call("cronologia/ai/usage");
   }

@@ -247,3 +247,49 @@ describe("rotinas esquecidas: Esquecidas", () => {
     assert.deepEqual(r.puladas.map((x) => [x.nome, x.puladas]), [["Arrumar a sala", 2], ["Aspirar", 2]]);
   });
 });
+
+describe("1.229.0: duas rotinas com o mesmo nome, e a que mudou de hora", () => {
+  // 25 dias atrás para cá, todo dia, com hora: a mesma rotina, de quem faz ou da hora que for
+  const horas = (uid, hora, { de: ini = 40, ate = 0, desc = ROT(), rrule = "FREQ=DAILY", nome = "Dar comida aos gatos" } = {}) => {
+    const out = [];
+    for (let n = -ini; n <= ate; n++) {
+      const d = at(2026, 12, 13 + n, hora);
+      out.push({ cal: CAL, raw: { uid, summary: nome, start: d.toISOString(), end: new Date(+d + 3600000).toISOString(), rrule, recurrence_id: `${uid}-${n}`, description: desc } });
+    }
+    return out;
+  };
+  const marcar = (occs, by, extra = {}) => Object.fromEntries(occs.map((o) => [occurrenceKey(o.cal, o.raw), { at: o.raw.start, by, kind: "rotina", ...extra }]));
+
+  it("de duas pessoas, ou em dois cômodos: a que ninguém faz aparece, mesmo com a outra em dia", () => {
+    for (const [a, b] of [[ROT(), ROT({ who: "Beto" })], [ROT({ room: "Suíte" }), ROT({ room: "Lavabo" })]]) {
+      const [feita, parada] = [horas("u-1", 9, { desc: a }), horas("u-2", 9, { desc: b })];
+      const { esquecidas } = calc([...feita, ...parada], marcar(feita, "Ana"));
+      assert.deepEqual(esquecidas.map((x) => x.uid), ["u-2"]);
+    }
+  });
+  it("a da manhã e a da noite: cada uma com as marcações dela; pulada de noite não é pulada de manhã", () => {
+    const [manha, noite] = [horas("u-m", 8), horas("u-n", 20)];
+    const checks = { ...marcar(manha, "Ana"), ...marcar(noite.slice(0, -1), "Ana", { skipped: true }) };
+    const { puladas, esquecidas } = calc([...manha, ...noite], checks);
+    assert.deepEqual(puladas.map((x) => [x.uid, x.taxa]), [["u-n", 100]]);
+    assert.equal(esquecidas.some((x) => x.uid === "u-m"), false);
+  });
+  it("a hora que mudou (a série de antes acabou, e a nova começou) é uma rotina só, com o que já foi feito", () => {
+    const antes = horas("u-1", 8, { ate: -1, rrule: "FREQ=DAILY;UNTIL=20261212T235959Z" });
+    const agora = horas("u-2", 9, { de: 0 });
+    const { puladas, esquecidas } = calc([...antes, ...agora], marcar(antes, "Ana"));
+    assert.deepEqual([puladas, esquecidas], [[], []], "feita todo dia, até ontem");
+    const nunca = calc([...antes, ...agora]).esquecidas;
+    assert.deepEqual(nunca.map((x) => [x.uid, x.nome]), [["u-2", "Dar comida aos gatos"]], "uma linha, não duas");
+  });
+  it("a cópia que uma troca deixou para trás não conta; a marca de um evento recriado, só a da mesma pessoa e do mesmo lugar", () => {
+    const volta = (uid, dia, desc) => ({ cal: CAL, raw: { uid, summary: "Trocar os lençóis", start: dia, end: addDaysYmd(dia, 1), description: desc } });
+    const desc = (who, feito) => ROT({ who, after: { n: 7, unit: "dias" }, history: feito });
+    const occs = [volta("u-a", "2026-12-15", desc("Ana", ["2026-12-08", "2026-09-24"])), volta("u-b", "2026-11-01", desc("Beto", []))];
+    const marcaDe = (who) => ({ "x|u-0|2026-12-08": { at: at(2026, 12, 8, 12).toISOString(), by: who, kind: "rotina", moved: { cal: CAL, uid: "u-0", summary: "Trocar os lençóis", day: "2026-12-08", who, onde: "" } } });
+    assert.deepEqual(calc(occs, marcaDe("Ana")).esquecidas.map((x) => x.uid), ["u-b"], "a da Ana não conta para a do Beto");
+    assert.deepEqual(calc(occs, marcaDe("Beto")).esquecidas, [], "a do Beto conta para ele");
+    const copia = volta("u-velha", "2026-10-01", desc("Ana", ["2026-09-24"]));
+    assert.deepEqual(calc([occs[0], copia], {}).esquecidas, [], "a cópia de antes, da mesma pessoa, fica escondida");
+  });
+});

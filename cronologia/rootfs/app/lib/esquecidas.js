@@ -13,7 +13,7 @@
 //     venceu primeiro menos a frequência).
 // O feriado de uma rotina com «Pular feriados» e os dias das férias não contam: nem como pulada, nem como feita na taxa,
 // nem como atraso, nem como uma vez esperada.
-import { parseKind, occurrenceKey, foldText, ymdOf, UNITS, cleanAway, awayOn } from "./kinds.js";
+import { parseKind, occurrenceKey, foldText, ymdOf, UNITS, cleanAway, awayOn, ondeDe, afterCopies } from "./kinds.js";
 import { feriado } from "./feriados.js";
 
 export const JANELA = 90;
@@ -82,6 +82,27 @@ export const feitaTexto = (x) => (x.feita ? `feita ${haTexto(x.dias)}` : x.sem_r
 /** «pulada 18 de 20 vezes (90%) em 90 dias» (nas Mais puladas, sempre 2 vezes ou mais). */
 export const puladaTexto = (x) => `pulada ${x.puladas} de ${x.vezes} vezes (${x.taxa}%) em ${JANELA} dias`;
 
+/** Uma rotina, fora a hora e a regra: o calendário, o tipo, o nome, quem faz e onde. */
+const mesmoNome = ({ cal, raw }, k) => [cal, k.after && !raw.rrule ? "v" : "r", foldText(raw.summary), foldText(k.who || ""), ondeDe(k)].join("|");
+/** Quando ela é: a hora, a parte do dia e a regra (sem o fim: as férias partem a série em duas, a mesma dos dois lados). */
+const quandoE = (raw, k) => [RE_DIA.test(raw.start) ? "" : new Date(raw.start).toTimeString().slice(0, 5), k.period || "", k.after && !raw.rrule ? raw.uid || "" : String(raw.rrule || "").replace(/;?(UNTIL|COUNT)=[^;]*/g, "")].join("|");
+/** As que valem hoje, ou daqui para a frente: Map(mesmoNome → os «quando» delas). */
+function vivas(occurrences, hoje) {
+  const m = new Map();
+  for (const o of occurrences) {
+    const k = o.k || parseKind(o.raw.description);
+    if (!k || k.kind !== "rotina" || (!o.raw.rrule && !k.after) || (o.raw.rrule && diaDe(o.raw.start) < hoje)) continue;
+    const id = mesmoNome(o, k);
+    m.set(id, (m.get(id) || new Set()).add(quandoE(o.raw, k)));
+  }
+  return m;
+}
+/** O grupo de uma vez: com uma só valendo, as de antes (a hora que mudou) são dela; com duas ou mais, cada uma no seu «quando». */
+function grupoDe(o, k, outras) {
+  const id = mesmoNome(o, k);
+  return (outras.get(id) || { size: 0 }).size > 1 ? `${id}|${quandoE(o.raw, k)}` : id;
+}
+
 /**
  * As duas listas, das ocorrências dos modelos ([{cal, raw, k?, key?}], como no buildIndex) e das marcas.
  * → {janela, puladas: [...], esquecidas: [...]}, cada uma {cal, uid, nome, quem, freq, a_cada, feita, nunca, sem_registro,
@@ -94,15 +115,19 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
   const ini = mais(hoje, -(JANELA - 1));
   const guarda = mais(hoje, -GUARDA);
   away = cleanAway(away);
-  // os grupos: a mesma rotina no mesmo calendário (as férias partem uma série em duas, com outro uid)
+  // os grupos: a mesma rotina no mesmo calendário (as férias partem uma série em duas, com outro uid). 1.229.0: a mesma é a do
+  // mesmo nome, da mesma pessoa e no mesmo lugar; com outra ao mesmo tempo (a das 8h e a das 20h), cada uma é uma
   const grupos = new Map();
+  const outras = vivas(occurrences, hoje);
+  const copias = afterCopies(occurrences);
   for (const o of occurrences) {
     const { cal, raw } = o;
     const k = o.k || parseKind(raw.description);
     if (!k || k.kind !== "rotina") continue;
     const volta = !!k.after && !raw.rrule;
     if (!volta && !raw.rrule) continue; // uma vez só
-    const id = `${cal}|${volta ? "v" : "r"}|${foldText(raw.summary)}`;
+    if (copias.has(raw)) continue;
+    const id = grupoDe(o, k, outras);
     const dia = diaDe(raw.start);
     let g = grupos.get(id);
     if (!g) grupos.set(id, (g = { cal, volta, uids: new Set(), vezes: new Map(), ev: null, k, rrule: raw.rrule || null, primeira: dia, proxima: null }));
@@ -121,6 +146,11 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
   const marcas = Object.entries(checks || {}).filter(([, c]) => c && (!c.kind || c.kind === "rotina") && Number.isFinite(Date.parse(c.at)));
   const puladas = [];
   const esquecidas = [];
+  const nomes = new Map(); // quantas rotinas há com cada nome
+  for (const g of grupos.values()) {
+    const n = `${g.cal}|${foldText((g.volta ? g.ev : (g.proxima || {}).raw || {}).summary || "")}`;
+    nomes.set(n, (nomes.get(n) || 0) + 1);
+  }
   for (const g of grupos.values()) {
     const k = g.k;
     const raw = g.volta ? g.ev : g.proxima && g.proxima.raw;
@@ -132,6 +162,8 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
     const fora = (d) => awayOn(away, d) || (feriados && !!k.skipHolidays && !!feriado(d));
     const prefixos = [...g.uids].map((u) => `${g.cal}|${u}|`);
     const nomeF = foldText(nome);
+    // a marca de um evento recriado se acha pelo nome: só quando não há outra rotina com ele, ou quando ela diz de quem e onde é
+    const doNome = (m) => foldText(m.summary) === nomeF && (nomes.get(`${g.cal}|${nomeF}`) === 1 || (m.onde !== undefined && m.onde === ondeDe(k) && foldText(m.who || "") === foldText(k.who || "")));
     const hist = g.volta ? (k.history || []).filter((d) => RE_DIA.test(d) && d <= hoje) : [];
     const feitasDias = new Set(hist);
     const vezesFeitas = new Set();
@@ -144,7 +176,7 @@ export function rotinasEsquecidas({ occurrences = [], checks = {}, away = null, 
     let criada = g.volta ? [mais(diaDe(raw.start), -a_cada), ...hist, ...(hist.length >= 8 ? [ini] : [])].sort()[0] : g.primeira;
     for (const [key, c] of marcas) {
       const m = c.moved;
-      const minha = prefixos.some((p) => key.startsWith(p)) || (!!m && m.cal === g.cal && (g.uids.has(m.uid) || foldText(m.summary) === nomeF));
+      const minha = prefixos.some((p) => key.startsWith(p)) || (!!m && m.cal === g.cal && (g.uids.has(m.uid) || (!m.certo && doNome(m))));
       if (!minha) continue;
       const marcada = ymdOf(new Date(c.at));
       // o dia daquela vez: o da ocorrência (a que a agenda repete) ou o da marca

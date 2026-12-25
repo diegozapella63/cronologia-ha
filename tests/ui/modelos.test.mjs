@@ -708,6 +708,13 @@ describe("models: the sheet of an event of a model", () => {
     await b._toTomorrow(serie);
     assert.deepEqual(api.calls, [["toTomorrow", "calendar.casa", "u-pano", false, "20261118"]]);
     assert.deepEqual([b.toasts.at(-1), b.undos.at(-1)], ["Passar pano: fica para amanhã", null]);
+    // 1.229.0: the time that already went to another day comes with the rid and without the rule: only it moves again
+    const solta = ROT({ recurrence_id: "20261111", description: "#rotina\nPontos: 5" });
+    await b._toTomorrow(solta);
+    assert.deepEqual(api.calls.at(-1), ["toTomorrow", "calendar.casa", "u-pano", false, "20261111"]);
+    assert.match(text(a._renderKindFacts(solta)), /Pular Amanhã$/);
+    a._serieNoDia = () => true;
+    assert.doesNotMatch(text(a._renderKindFacts(solta)), /Amanhã/, "the series has its own time tomorrow");
   });
 
   it("done, skipped or done in part: how it is, with Desfazer", async () => {

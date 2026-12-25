@@ -1352,6 +1352,7 @@ export class Home {
     const k = parseKind(raw.description);
     if (!k || !["rotina", "manutencao"].includes(k.kind)) throw coded("invalid_format", "Só uma rotina ou uma manutenção fica para amanhã");
     if (raw.rrule && !rid) throw coded("not_supported", "Esse se repete na agenda: use Pular");
+    rid = rid || raw.recurrence_id || null; // 1.229.0: a vez que já foi mudada sozinha: sem o rid, o calendário mudaria a série toda
     // Hoje (1.122.0): a late one comes to today, to be done today (not done, no points, as Amanhã); 1.180.0 (o dono:
     // "quando é uma atividade futura, ter o botão ao lado do pular: Agendar para hoje… para indicar que eu vou fazer hoje"):
     // a future one too (Fazer hoje); only one of today stays where it is

@@ -990,6 +990,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       }
       if (tab === "avisos") this._loadVoos();
       if (tab === "dados") this._loadBackups();
+      if (tab === "sobre") this._loadNovidades();
     }
     if (changed.has("_ready") && this._ready && !this._voos) this._loadVoos();
   }
@@ -2336,10 +2337,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         <p class="voice-hint">${on ? "Toque de novo quando terminar." : html`Por exemplo: <i>“Dentista quinta às 15h na Clínica Sorriso”</i> ou <i>“Aniversário da Ana sábado, o dia todo”</i>.`}</p>
       </div>
       ${f.error ? html`<div class="imp-error">${icon("circle-alert")}<span>${f.error}</span></div>` : nothing}
+      ${v.ready ? nothing : html`<p class="sheet-note">${v.reason || ""}</p>`}
       <div class="sheet-actions">
         <button class="btn primary" ?disabled=${!on} @click=${() => this._finishVoice()}>${icon("sparkles")}Pronto</button>
       </div>
-      ${v.ready ? nothing : html`<p class="sheet-note">${v.reason || ""}</p>`}
     `;
   }
 
@@ -4501,7 +4502,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       status = { text: n ? `${plural(n, "cadastro", "cadastros")}` : "Nada cadastrado" };
     } else if (tab === "recompensas") body = this._renderRewardsMais(html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`);
     else if (tab === "avisos") body = html`${this._renderAlertsPanel("pessoas")} ${this._renderAwayOptions("tela")}`;
-    else if (tab === "sobre") body = aboutPage({ app: "CronologIA", version: this._version });
+    else if (tab === "sobre") body = aboutPage({ app: "CronologIA", version: this._version, novidades: this._novidades });
     else {
       // 1.155.0 (o dono: "e na aba calendários, criar campo de procurar"): o Procurar no alto, com o Abrir tudo ao lado
       body = this._renderCalendarsTab(html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.dobra > .fold-head" data-escopo=".page" data-min="1" hidden></button>`);
@@ -4990,6 +4991,13 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   /** 1.222.0: o cartão que não recebeu o que mostra diz por quê, com o Tentar de novo (nunca mudo, nem «nada»). */
   _naoChegou(id, head, texto, deNovoJa) {
     return html`<div class="panel nao-veio" id=${id}>${head}<p>${texto}</p><button type="button" class="btn outline" @click=${() => { this.requestUpdate(); deNovoJa(); }}>${icon("rotate-ccw")}Tentar de novo</button></div>`;
+  }
+
+  /** 1.229.0: Sobre › Novidades da versão, pedidas uma vez; sem elas, o cartão não aparece. */
+  async _loadNovidades() {
+    if (this._novidades || !this.api.novidades) return;
+    this._novidades = ((await this.api.novidades().catch(() => null)) || {}).versoes;
+    this.requestUpdate();
   }
 
   async _loadUsage() {

@@ -52,7 +52,7 @@ Na casa nova, o **Agora** mostra **Vamos começar**: a primeira rotina, o primei
     - **Dados**: exportar, backup na pasta share, importar, versões anteriores, onde ficam os dados e começar do zero.
     - **Aparência**: tema (Sistema, Claro ou Escuro) e cor do app; o fundo e os cartões são os do tema do Home Assistant, os mesmos dos outros apps. Com **Cor do dia** (ligada no começo), a cor muda todo dia sozinha; escolher uma cor desliga e deixa fixa nela.
     - **Opções**: **Local e observações** no Adicionar (desligado por padrão), início da semana (segunda, como vem, ou domingo; vale para o calendário e para o placar) e **Gráficos** (1.199.0): a ordem dos cartões dos Gráficos e quais aparecem; arraste um cartão pela alça para mudar a ordem e desligue o **Mostrar** dele para escondê-lo (vale para a casa toda, no celular e no computador).
-  - **Sobre**, por último: quem faz o app (**CorrerIA Code**), os outros apps da família, cada um com uma linha e o link para o GitHub, e **Meu GitHub**.
+  - **Sobre**, por último: quem faz o app (**CorrerIA Code**), as **Novidades da versão** (o que mudou nesta e, em **Versões anteriores**, nas cinco de antes), os outros apps da família, cada um com uma linha e o link para o GitHub, e **Meu GitHub**.
 
 **Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
 

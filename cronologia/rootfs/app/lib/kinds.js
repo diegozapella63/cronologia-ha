@@ -598,10 +598,13 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
     if (k.who) names.add(k.who);
     const sid = `${cal}|${raw.uid || raw.summary || ""}`;
     let ser = series.get(sid);
-    if (!ser) series.set(sid, (ser = { k, next: null, last: null }));
-    const occ = { base, start, allDay };
+    if (!ser) series.set(sid, (ser = { next: null, solta: null, last: null }));
+    const occ = { base, start, allDay, k };
+    // 1.229.0: a vez que a pessoa mudou sozinha (o Amanhã, o Só este evento) vem com o uid da série e sem a regra: a linha é da
+    // série, e a próxima vez é a que vier antes
+    const qual = raw.recurrence_id && !raw.rrule ? "solta" : "next";
     if (end > t0) {
-      if (!ser.next || start < ser.next.start) ser.next = occ;
+      if (!ser[qual] || start < ser[qual].start) ser[qual] = occ;
     } else if (!ser.last || start > ser.last.start) ser.last = occ;
     if (k.kind === "remedio") {
       if (start < t0 || start >= t1) continue;
@@ -668,11 +671,11 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
   // before the vacation, with UNTIL, and from the day back): one line, the next one
   const pieces = new Map();
   for (const ser of series.values()) {
-    const k = ser.k;
+    const { k } = ser.next || ser.solta || ser.last;
     // one event that moves after it is done (maintenance, "volta N dias depois"): late is still registered;
     // a bill: unpaid ones from the last 2 months too
     const moving = k.kind === "manutencao" || (k.kind === "rotina" && k.after);
-    const o = ser.next || (ser.last && (moving || (k.kind === "conta" && !checks[ser.last.base.key] && ser.last.start >= t0 - 62 * DAY)) ? ser.last : null);
+    const o = ser.next || ser.solta || (ser.last && (moving || (k.kind === "conta" && !checks[ser.last.base.key] && ser.last.start >= t0 - 62 * DAY)) ? ser.last : null);
     if (!o) continue;
     if (o.base.rrule && ser.next) {
       const id = `${o.base.cal}|${k.kind}|${o.base.summary}`;
@@ -700,8 +703,8 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, late = 30, al
       rooms: k.rooms || [],
       equips: k.equips || [],
       time: o.allDay ? "" : hmOf(o.start),
-      next: o.allDay ? o.base.start : ymdOf(new Date(o.start)),
-      late: !ser.next,
+      next: ymdOf(new Date(Math.min(o.start, (ser.solta || o).start))),
+      late: !ser.next && !ser.solta,
     };
     out.catalog.push(row);
     if (o.base.rrule && ser.next) pieces.get(`${o.base.cal}|${k.kind}|${o.base.summary}`).row = row;

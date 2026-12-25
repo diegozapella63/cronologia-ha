@@ -38,16 +38,19 @@ function parseWhen(v) {
 
 const regraVale = (rrule) => rrule && !lerRegra(rrule) && fail("invalid_format", "Unsupported rrule");
 
-/** As vezes de um evento na janela, pela regra da RFC, como o Home Assistant (1.221.0: o dia 31 não vira o dia 3 do mês que vem). */
-function expand(ev, from, to) {
+/**
+ * As vezes de um evento na janela, pela regra da RFC, como o Home Assistant (1.221.0: o dia 31 não vira o dia 3 do mês que vem).
+ * mudadas (1.229.0): os rid das vezes que a pessoa mudou sozinhas, que são outra entrada com o mesmo uid.
+ */
+function expand(ev, from, to, mudadas = new Set()) {
   const dur = ev.end - ev.start;
-  if (!ev.rrule) return ev.start < to && ev.end > from ? [{ start: ev.start, end: ev.end, rid: null }] : [];
+  if (!ev.rrule) return ev.start < to && ev.end > from ? [{ start: ev.start, end: ev.end, rid: ev.rid || null }] : [];
   const t = new Date(ev.start);
   const out = [];
   for (const dia of diasDaSerie(ev.allDay ? ymd(t) : isoLocal(ev.start), ev.rrule, { ate: ymd(new Date(to)) })) {
     const s = fromYmd(dia).setHours(t.getHours(), t.getMinutes(), t.getSeconds());
     const rid = recId(ev.allDay, s);
-    if (s < to && s + dur > from && !ev.exdates.has(rid)) out.push({ start: s, end: s + dur, rid });
+    if (s < to && s + dur > from && !ev.exdates.has(rid) && !mudadas.has(rid)) out.push({ start: s, end: s + dur, rid });
   }
   return out;
 }
@@ -169,12 +172,15 @@ export function createCalendars() {
 
   const fmt = (ev, ms) => (ev.allDay ? ymd(new Date(ms)) : isoLocal(ms));
 
+  /** Os rid das vezes de uma série que foram mudadas sozinhas. */
+  const mudadasDe = (cal, ev) => new Set(cal.events.filter((e) => e.uid === ev.uid && e.rid).map((e) => e.rid));
+
   function occurrences(id, from, to) {
     const cal = calendars[id];
     if (!cal) fail("not_found", `Calendar entity not found: ${id}`);
     const list = [];
     for (const ev of cal.events) {
-      for (const o of expand(ev, from, to)) {
+      for (const o of expand(ev, from, to, ev.rrule ? mudadasDe(cal, ev) : undefined)) {
         const item = { start: fmt(ev, o.start), end: fmt(ev, o.end), summary: ev.summary, uid: ev.uid, all_day: ev.allDay, _ms: o.start };
         if (ev.description) item.description = ev.description;
         if (ev.location) item.location = ev.location;
@@ -239,37 +245,52 @@ export function createCalendars() {
     },
     update(id, msg) {
       const cal = need(id, 4);
-      const i = cal.events.findIndex((e) => e.uid === msg.uid);
+      const i = cal.events.findIndex((e) => e.uid === msg.uid && !e.rid);
       if (i < 0) fail("not_found", "Event not found");
       const ev = cal.events[i];
-      if (!msg.recurrence_id || !ev.rrule) {
-        cal.events[i] = toStored(msg.event, { uid: ev.uid, exdates: ev.exdates });
-        return;
+      const { recurrence_id: rid, recurrence_range: range } = msg;
+      // a série toda (ou a partir da primeira vez, que é o mesmo): o uid fica, e os dias tirados vão para a hora nova
+      const toda = (event) => {
+        const novo = toStored(event, { uid: ev.uid, exdates: ev.exdates });
+        const hora = recId(novo.allDay, novo.start).slice(8);
+        novo.exdates = new Set([...ev.exdates].map((r) => r.slice(0, 8) + hora));
+        cal.events[i] = novo;
+        cal.events = cal.events.filter((e) => e.uid !== ev.uid || !e.rid || (novo.rrule && e.rid.slice(8) === hora));
+      };
+      if (!rid || !ev.rrule) return toda(msg.event);
+      if (range === "THISANDFUTURE") {
+        const occ = findOcc(ev, rid);
+        const event = { rrule: ev.rrule.replace(/;?UNTIL=[^;]*/g, ""), ...msg.event };
+        if (occ.start <= ev.start) return toda(event);
+        ev.rrule = untilBefore(ev.rrule, occ.start);
+        cal.events = cal.events.filter((e) => e.uid !== ev.uid || !e.rid || e.rid < rid);
+        cal.events.push(toStored(event, { uid: `fake-${seq++}`, exdates: new Set() }));
+        return undefined;
       }
-      const occ = findOcc(ev, msg.recurrence_id);
-      if (msg.recurrence_range === "THISANDFUTURE") {
-        if (occ.start <= ev.start) cal.events.splice(i, 1);
-        else ev.rrule = untilBefore(ev.rrule, occ.start);
-        cal.events.push(toStored({ rrule: ev.rrule ? ev.rrule.replace(/;?UNTIL=[^;]*/g, "") : null, ...msg.event }, { uid: `fake-${seq++}`, exdates: new Set() }));
-      } else {
-        ev.exdates.add(msg.recurrence_id);
-        cal.events.push(toStored({ ...msg.event, rrule: undefined }, { uid: `fake-${seq++}`, exdates: new Set() }));
-      }
+      // só esta vez: outra entrada, com o mesmo uid e o rid do lugar dela na série
+      const so = cal.events.findIndex((e) => e.uid === ev.uid && e.rid === rid);
+      if (so < 0) findOcc(ev, rid);
+      const vez = toStored({ ...msg.event, rrule: undefined }, { uid: ev.uid, exdates: new Set(), rid });
+      if (so < 0) cal.events.push(vez);
+      else cal.events[so] = vez;
+      return undefined;
     },
     remove(id, msg) {
       const cal = need(id, 2);
-      const i = cal.events.findIndex((e) => e.uid === msg.uid);
-      if (i < 0) fail("not_found", "Event not found");
-      const ev = cal.events[i];
-      if (!msg.recurrence_id || !ev.rrule) {
-        cal.events.splice(i, 1);
-        return;
-      }
-      const occ = findOcc(ev, msg.recurrence_id);
+      const ev = cal.events.find((e) => e.uid === msg.uid && !e.rid);
+      if (!ev) fail("not_found", "Event not found");
+      const { recurrence_id: rid } = msg;
+      const sai = (dela) => (cal.events = cal.events.filter((e) => e.uid !== ev.uid || !dela(e)));
+      if (!rid || !ev.rrule) return void sai(() => true);
+      const mudada = cal.events.find((e) => e.uid === ev.uid && e.rid === rid);
+      const occ = mudada || findOcc(ev, rid);
       if (msg.recurrence_range === "THISANDFUTURE") {
-        if (occ.start <= ev.start) cal.events.splice(i, 1);
-        else ev.rrule = untilBefore(ev.rrule, occ.start);
-      } else ev.exdates.add(msg.recurrence_id);
+        if (occ.start <= ev.start) return void sai(() => true);
+        ev.rrule = untilBefore(ev.rrule, occ.start);
+        return void sai((e) => e.rid && e.rid >= rid);
+      }
+      ev.exdates.add(rid);
+      return void sai((e) => e.rid === rid);
     },
     /** What the fake AI "reads". */
     aiEvents({ photos, text }) {

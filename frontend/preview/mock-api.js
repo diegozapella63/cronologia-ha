@@ -492,6 +492,10 @@ export class MockApi {
     return { entities, devices };
   }
 
+  async novidades() {
+    return { versoes: typeof __NOVIDADES__ === "undefined" ? [] : __NOVIDADES__ };
+  }
+
   async bootstrap() {
     await wait(60);
     const states = Object.fromEntries(this.model.ids().map((id) => [id, this.model.stateOf(id)]));

@@ -24,12 +24,14 @@ const regra = (v) => String(v || "").replace(/^RRULE:/i, "");
 export function oQueMudou(antes, agora) {
   const [a, b] = [antes, agora].map((r) => toEvent("", r));
   const dias = a.allDay && b.allDay && dayDiff(a.end, a.start) !== dayDiff(b.end, b.start);
+  // 1.229.0: o outro mudou Só este: a mesma vez da série, que o calendário dá sem a regra
+  const soEsta = a.uid === b.uid && !!a.rid && a.rid === b.rid && !b.rrule;
   const hora = (e) => (e.allDay ? "" : `${hm(e.start)} ${e.end - e.start}`);
   return [
     texto(antes.summary) !== texto(agora.summary) && "o nome",
     (ymd(a.start) !== ymd(b.start) || dias) && "a data",
     hora(a) !== hora(b) && "o horário",
-    regra(a.rrule) !== regra(b.rrule) && "a repetição",
+    !soEsta && regra(a.rrule) !== regra(b.rrule) && "a repetição",
     texto(a.location) !== texto(b.location) && "o local",
     texto(a.description) !== texto(b.description) && (a.kind || b.kind ? "os detalhes" : "as observações"),
   ].filter(Boolean);

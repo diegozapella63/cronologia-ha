@@ -1075,6 +1075,15 @@ describe("marcar_feito and pular", () => {
     await refused("marcar_feito", { id: "calendar.casa|nada|2026-11-02" }, /Não achei: calendar\.casa\|nada\|2026-11-02/);
     await refused("marcar_feito", { id: "Tirar o lixo" }, /Não achei/);
   });
+  it("1.229.0: mudar_dia numa vez da série que já foi mudada de dia (o recurrence_id sem a regra) leva só ela", async () => {
+    const s = setup();
+    s.evs["calendar.casa"].push({ uid: "varrer", summary: "Varrer", start: "2026-11-02", end: "2026-11-03", recurrence_id: "20261031", description: ROTINA });
+    const r = await s.call("mudar_dia", { id: "calendar.casa|varrer|20261031", para: "amanha" });
+    assert.equal(r.texto, "Varrer: fica para amanhã (03/11/2026).");
+    const m = s.ha.sent.find((x) => x.type === "calendar/event/update");
+    assert.deepEqual([m.uid, m.recurrence_id, m.recurrence_range], ["varrer", "20261031", undefined]);
+  });
+
   it("mudar_dia (1.122.0): a late maintenance comes to today or goes to tomorrow; what it does not take", async () => {
     const s = setup();
     let r = await s.call("mudar_dia", { id: "calendar.casa|filtro|2026-10-30", para: "hoje" });

@@ -126,7 +126,10 @@ export class Trocas {
     const velho = this.store.data.caminho.find((c) => c.de === de);
     // da série, só as vezes de perto: é delas que ainda há aviso no celular e janela aberta
     const perto = [...vezes].filter(([dia]) => vezes.size < 20 || Math.abs(msDe(dia) - agora) < 10 * DIA);
-    const novo = { de, para, vezes: { ...Object.fromEntries(perto), ...(velho ? velho.vezes : {}) }, ...(parte ? { parte } : {}), em: new Date(agora).toISOString() };
+    // 1.229.0: a mesma série muda de hora duas vezes: o que ia para a hora do meio vai para a de agora
+    const daqui = new Map([[de, { para, vezes: new Map(vezes), parte }]]);
+    const antes = velho ? Object.fromEntries(Object.entries(velho.vezes).map(([dia, v]) => [dia, chaveSegue(v, daqui)])) : {};
+    const novo = { de, para, vezes: { ...Object.fromEntries(perto), ...antes }, ...(parte ? { parte } : {}), em: new Date(agora).toISOString() };
     this.store.data.caminho = [...this.store.data.caminho.filter((c) => c !== velho && agora - Date.parse(c.em) < CAMINHO_DIAS * DIA), novo].slice(-CAMINHO_MAX);
   }
 
@@ -184,7 +187,9 @@ export class Trocas {
     const pedido = this.noAtual(o, async ({ cal, uid, rid }) => {
       if (fim) return this.noLugar(o, { cal, uid });
       const qual = { ...(rid ? { recurrence_id: rid } : {}), ...(proximos ? { recurrence_range: "THISANDFUTURE" } : {}) };
+      const marcas = event && (!rid || proximos) ? await this.marcasDe({ cal, uid, rid, raw: o.raw, event: cleanEvent(event) }) : null;
       await casa.mandar({ type: `calendar/event/${event ? "update" : "delete"}`, entity_id: cal, uid, ...qual, ...(event ? { event: toHAEvent(cleanEvent(event)) } : {}) });
+      if (marcas) await marcas();
       // 1.193.0: a série apagada (toda) leva os anexos dela; um dia só, ou este e os próximos, não
       const n = !event && !rid && this.anexos ? this.anexos.apagarItem(`${cal}|${uid}`) : 0;
       if (n) this.log.info(`Anexos: ${n} ${n === 1 ? "arquivo saiu" : "arquivos saíram"} com o item apagado`);
@@ -192,6 +197,43 @@ export class Trocas {
       return { entity_id: cal, uid };
     });
     return this.noPrazo(pedido, "timeout", HA_FORA);
+  }
+
+  /**
+   * 1.229.0: onde o calendário deixa mudar, o evento fica com o uid, mas a hora nova da série (ou o dia novo do que não se repete)
+   * dá outro id às vezes dele, e o Tomei, o Paguei e o aviso do celular ficavam na hora de antes. Lê como ele está e devolve quem,
+   * depois da mudança, leva o que é de cada dia para a vez de agora; null: nada guardado dele.
+   */
+  async marcasDe({ cal, uid, rid = "", raw, event }) {
+    const { data } = this.store;
+    const de = `${cal}|${uid}`;
+    if (![data.checks, data.parts, data.sent].some((o) => Object.keys(o || {}).some((k) => k.startsWith(`${de}|`)))) return null;
+    const t = { cal, uid, antes: raw || event, depois: event };
+    const olha = () => this.ler(cal, t, true).catch(() => null);
+    const antes = await olha();
+    return async () => {
+      const agora = antes && (await olha());
+      if (!agora) return;
+      const [era, seria] = [vezesDe(antes, uid), vezesDe(agora, uid)];
+      // este e os próximos: a parte nova da série é outro evento
+      const havia = new Set(antes.map(donoDe));
+      const outro = rid ? agora.find((e) => !havia.has(donoDe(e)) && foldText(e.summary) === foldText(event.summary)) : null;
+      const novas = outro ? vezesDe(agora, donoDe(outro)) : seria;
+      const dono = outro ? donoDe(outro) : uid;
+      const dias = new Map();
+      for (const [dia, vez] of era) {
+        const la = seria.get(dia) === vez ? "" : novas.get(dia);
+        if (la && (outro || la !== vez)) dias.set(dia, la);
+      }
+      // o que não se repete, noutro dia
+      if (era.size === 1 && novas.size === 1 && !dias.size && [...era.values()][0] !== [...novas.values()][0]) dias.set([...era.keys()][0], [...novas.values()][0]);
+      if (!dias.size) return;
+      const nova = { ...troca(cal, dono, dias), parte: true };
+      this.store.seguir(new Map([[de, nova]]));
+      this.guarda(de, nova);
+      this.grava();
+      if (outro && this.anexos) this.anexos.mover(de, nova.para, true);
+    };
   }
 
   /** O Feito, o Pular ou o Desfazer onde o calendário deixa mudar: a mesma garantia, com o evento no lugar dele. */

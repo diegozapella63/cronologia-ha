@@ -537,7 +537,7 @@ export const ModelsMixin = (Base) =>
       if (this._sheet) await this._closeSheet();
       try {
         // 1.180.0: Fazer hoje numa que a agenda repete leva só esta vez (o rid); 1.181.0: o Amanhã também
-        const rid = e.rrule && e.rid ? e.rid : null;
+        const { rid } = e; // 1.229.0: também na que já foi mudada de dia (o rid sem a regra)
         const r = await (rid ? this.api.toTomorrow(e.cal, e.uid, hoje, rid) : hoje ? this.api.toTomorrow(e.cal, e.uid, true) : this.api.toTomorrow(e.cal, e.uid));
         this._haptic("light");
         this._showToast(`${clip(e.summary, 24)}: fica para ${hoje ? "hoje" : "amanhã"}`, r && r.undo ? { label: "Desfazer", run: () => this.api.maintUndo(e.cal, e.uid).catch((err) => this._showToast(err.message)) } : null);
@@ -1094,7 +1094,7 @@ export const ModelsMixin = (Base) =>
         const ev = this._eventOfItem(c);
         const pode = !!c.uid && this._canEdit(c.cal);
         // Fazer hoje: a que não é de hoje; na que a agenda repete, só esta vez (sem outra vez da série hoje); nas férias, não
-        const fazer = pode && !away && c.next !== hoje && (!c.rrule || (!!c.rid && !this._serieNoDia(ev, startOfDay(now))));
+        const fazer = pode && !away && c.next !== hoje && (!c.rrule || (!!c.rid && c.next === ymd(ev.start) && !this._serieNoDia(ev, startOfDay(now))));
         return html`<div class="esq-linha" data-resultado>
           <button class="row esq-row" style=${colorVars(this._colorOfEvent(c), this._dark)} @click=${() => this._openIndexItem(c)}>
             <span class="tile" aria-hidden="true">${icon("spray-can")}</span>
@@ -1369,7 +1369,7 @@ export const ModelsMixin = (Base) =>
       // dono, com a ficha de uma rotina «A cada 10 dias» que vence hoje: "veja que não aparece a opção 'amanhã'"): também
       // numa que a agenda repete, só esta vez (o rid, ainda não feita), quando a série não tem outra vez no dia de destino
       const hoje0 = startOfDay(now);
-      const livre = (d) => !e.rrule || (!!e.rid && !chk && !this._serieNoDia(e, d));
+      const livre = (d) => (!e.rrule && !e.rid) || (!!e.rid && !chk && !this._serieNoDia(e, d));
       const tomorrow = (k.kind === "rotina" || k.kind === "manutencao") && livre(addDays(hoje0, 1)) && e.start < addDays(hoje0, 1)
         ? html`<button class="btn outline kind-tomorrow" @click=${() => this._toTomorrow(e)}>${icon("sunrise")}Amanhã</button>`
         : nothing;

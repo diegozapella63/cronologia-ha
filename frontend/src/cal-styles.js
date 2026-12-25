@@ -1385,6 +1385,10 @@ export const calStyles = css`
   .ev-acts + .sheet-note {
     margin-top: 0;
   }
+  /* 1.229.0: o pé preso a 10 px dos botões de cima, sem cobrir a borda deles */
+  .ev-acts + .sheet-actions {
+    --pe-alto: -9px;
+  }
   /* 1.206.4: alinha a divisão entre Duplicar e Editar exatamente com a divisão entre os dois botões de cima (Tomou/Pular ou Pular/Amanhã) */
   .ev-acts > .kind-later {
     gap: 10px;

@@ -1558,6 +1558,7 @@ export const styles = css`
     border-radius: 28px 28px 0 0;
     padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
     scroll-padding-top: 76px;
+    scroll-padding-bottom: 96px; /* o pé preso */
     box-shadow: var(--rv-shadow);
     animation: rv-up 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   }
@@ -1740,6 +1741,45 @@ export const styles = css`
     display: flex;
     gap: 10px;
     margin-top: 8px;
+  }
+  /* 1.229.0 (o dono: "Levar aos 7", o Salvar sempre à vista): o pé da janela fica preso embaixo, com o fundo dela, e o que
+     rola passa por trás. Os 22 px de baixo da janela vão para dentro dele: o grudado conta a partir deles, como no título */
+  .sheet > .sheet-actions {
+    position: sticky;
+    bottom: calc(-22px - env(safe-area-inset-bottom, 0px));
+    z-index: 3;
+    margin: 8px -20px calc(-22px - env(safe-area-inset-bottom, 0px));
+    padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    background: var(--rv-surface);
+    /* o respiro em cima dos botões é uma sombra: o vão até o último campo continua o de sempre (18 px) */
+    --pe-alto: -12px;
+    box-shadow: 0 var(--pe-alto) 0 var(--rv-surface), 0 calc(var(--pe-alto) - 1px) 0 transparent;
+  }
+  /* a linha em cima do pé, como a do título, só enquanto há mais coisa para baixo (onde o navegador sabe contar a rolagem) */
+  @supports (animation-timeline: scroll()) {
+    .sheet > .sheet-actions {
+      animation: pe-linha linear both;
+      animation-timeline: scroll(nearest block);
+    }
+    @keyframes pe-linha {
+      0%,
+      97% {
+        box-shadow: 0 var(--pe-alto) 0 var(--rv-surface), 0 calc(var(--pe-alto) - 1px) 0 var(--rv-line);
+      }
+      100% {
+        box-shadow: 0 var(--pe-alto) 0 var(--rv-surface), 0 calc(var(--pe-alto) - 1px) 0 transparent;
+      }
+    }
+  }
+  /* depois de uma nota, de uma dica ou da lista das manutenções, os mesmos 18 px de depois de um campo */
+  .sheet > :is(.sheet-note, .field-hint, .maint-list) + .sheet-actions {
+    margin-top: 18px;
+  }
+  /* com o teclado aberto numa tela baixa, o pé deixa o lugar para o que se escreve */
+  @media (max-height: 420px) {
+    .sheet > .sheet-actions {
+      position: static;
+    }
   }
   /* 1.191.0 (a ficha no painel do CorrerIA, ao lado da Conversa): os botões com nome do pé do mesmo tamanho (o Duplicar e
      o Editar), também numa janela estreita (o nome que não cabe, o semcorte.js quebra); a lixeira sozinha, quadrada, à
@@ -2602,8 +2642,10 @@ export const styles = css`
   :host([dark]) .toast button {
     color: var(--rv-accent-ink-light);
   }
+  /* com uma janela aberta, embaixo ficam os botões dela: o aviso vai para o alto */
   .toast.has-sheet {
-    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    bottom: auto;
   }
 
   @media (min-width: 700px) {
@@ -3560,7 +3602,12 @@ export const extraStyles = css`
     .toast,
     .toast.has-sheet {
       left: calc(50% + var(--rv-side-w) / 2);
+      top: auto;
       bottom: 24px;
+    }
+    /* embaixo da janela, sem cobrir os botões do pé dela */
+    .toast.has-sheet {
+      bottom: 12px;
     }
   }
   @keyframes rv-pop {
@@ -4385,10 +4432,12 @@ export const extraStyles = css`
     animation: none;
     padding-top: 10px;
   }
+  /* a janela é a página toda: o aviso, no alto, em qualquer largura */
   :host([janela]) .toast,
   :host([janela]) .toast.has-sheet {
     left: 50%;
-    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    bottom: auto;
   }
 
   /* 1.160.2 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, o

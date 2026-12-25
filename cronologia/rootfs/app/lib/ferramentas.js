@@ -1982,7 +1982,7 @@ export class Ferramentas {
     if (this.home.marcaDe(o)) throw erro(`Já está feita ou pulada: ${o.raw.summary}.`);
     let r;
     try {
-      r = await this.home.toTomorrow(o.cal, o.raw.uid, a.para === "hoje", a.para === "hoje" && o.raw.rrule && o.raw.recurrence_id ? o.raw.recurrence_id : null);
+      r = await this.home.toTomorrow(o.cal, o.raw.uid, a.para === "hoje", (a.para === "hoje" || !o.raw.rrule) && o.raw.recurrence_id ? o.raw.recurrence_id : null);
     } catch (e) {
       if (e && ["not_supported", "invalid_format", "not_found"].includes(e.code)) throw erro(`${e.message}.`);
       throw e;

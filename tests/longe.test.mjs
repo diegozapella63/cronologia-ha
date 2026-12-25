@@ -97,10 +97,20 @@ describe("Longe: a próxima vez fora da janela", () => {
     await flushPromises();
     assert.deepEqual([c.lidas.length, c.lista().length, c.longe.sabe(CAL)], [4, 2, false]);
     assert.match(JSON.stringify(c.log.lines || c.log), /calendar\.casa não respondeu \(HTTP 502\)/);
+    // 1.229.0: uma linha no registro por queda, com quantos dias e quantas leituras forem
+    const avisos = () => (JSON.stringify(c.log.lines || c.log).match(/não respondeu/g) || []).length;
+    c.cai = () => true;
+    mock.timers.tick(5 * 60000);
+    await flushPromises();
+    assert.deepEqual([c.lidas.length, avisos()], [6, 1]);
+    c.lidas.length = 4;
     c.cai = null;
     mock.timers.tick(5 * 60000);
     await flushPromises();
     assert.deepEqual([c.lidas.length, c.lista().length, c.longe.sabe(CAL), c.dias()], [6, 2, true, [dia(-300), dia(1095)]]);
+    c.cai = () => true;
+    await c.longe.reler(CAL);
+    assert.equal(avisos(), 2, "voltou a responder e caiu de novo: outra linha");
   });
 
   it("um Feito no meio de uma leitura vale mais do que ela", async () => {

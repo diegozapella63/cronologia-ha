@@ -47,6 +47,7 @@ import { Correria, ROTA as FERRAMENTAS_ROTA, lembrarTela, telaGuardada } from ".
 import { Ferramentas, INSTRUCOES } from "./lib/ferramentas.js";
 // the version is written only in config.yaml (copied into the image next to this file)
 import { VERSION } from "./lib/version.js";
+import { ler as lerNovidades } from "./lib/novidades.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WWW = path.join(HERE, "www");
@@ -716,6 +717,8 @@ const pushPrefs = () => {
 
 // ------------------------------------------------------------------ browser side
 
+const NOVIDADES = lerNovidades(); // o CHANGELOG.md não muda com o app aberto
+
 /** O que só quem administra o Home Assistant faz (lib/administra.js): Restaurar e Começar do zero (o Importar é no /api/import). */
 const SO_QUEM_ADMINISTRA = { "cronologia/versions/restore": "restaurar", "cronologia/backups/restore": "restaurar", "cronologia/data/reset": "zerar" };
 /** null quando a pessoa pode; senão, o que responder: {code, status, message}. */
@@ -786,6 +789,10 @@ class Session {
     switch (type) {
       case "ping":
         return this.send({ id, type: "pong" });
+
+      // 1.229.0: o Sobre › Novidades da versão, o que o CHANGELOG.md diz
+      case "cronologia/novidades":
+        return this.result(id, { versoes: NOVIDADES });
 
       case "cronologia/bootstrap": {
         await ha.whenReady(0); // for as long as it takes: the screen says what it waits for

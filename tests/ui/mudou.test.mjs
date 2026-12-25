@@ -81,6 +81,10 @@ describe("oQueMudou", () => {
     assert.deepEqual(muda({ end: "2026-12-28T17:00:00-03:00" }), ["o horário"]);
     assert.deepEqual(muda({ rrule: undefined, location: "Clínica Sorriso", description: "" }), ["a repetição", "o local", "as observações"]);
     assert.deepEqual(muda({ start: "2026-12-28", end: "2026-12-29" }), ["o horário"]);
+    // 1.229.0: o outro mudou Só este: o calendário dá a vez dele sem a regra, e a série continua
+    const vez = { ...a, uid: "u-1", recurrence_id: "20261228T150000" };
+    assert.deepEqual(oQueMudou(vez, { ...vez, rrule: undefined, summary: "Consulta (Ana leva)" }), ["o nome"]);
+    assert.deepEqual(oQueMudou(vez, { ...vez, rrule: "FREQ=DAILY" }), ["a repetição"]);
     const dois = { summary: "Viagem", start: "2026-12-28", end: "2026-12-30" };
     assert.deepEqual(oQueMudou(dois, { ...dois, end: "2026-12-31" }), ["a data"]);
     assert.deepEqual(oQueMudou({ ...dois, description: "#rotina\nPontos: 5" }, { ...dois, description: "#rotina\nPontos: 10" }), ["os detalhes"]);
@@ -309,13 +313,15 @@ describe("1.221.0: o mesmo compromisso com outro uid (o Google não edita: cada 
     assert.deepEqual(await nomes(/Pilates/), [["Pilates", `${dia(2)}T09:00`], ...[9, 16, 23].map((d) => ["Pilates da Ana", `${dia(d)}T09:00`])]);
   });
 
-  it("o outro mudou Só este, e o dia ficou solto: Salvar o meu muda só ele, sem outra série", async () => {
+  it("o outro mudou Só este: a pergunta diz o que mudou, e Salvar o meu, Só este, muda só ele, sem outra série", async () => {
     const { app, raw, model, tela, escolhe, nomes, agora } = await abrir(PILATES, { vez: 1 });
     app._setForm({ title: "Pilates da Ana" });
     model.update(CASA, { uid: raw.uid, recurrence_id: raw.recurrence_id, event: { summary: "Pilates (sala 2)", start: raw.start, end: raw.end } });
     await app._saveForm();
-    assert.match(tela(), /Este evento mudou .*Agora é “Pilates \(sala 2\)”/);
+    assert.match(tela(), /Este evento mudou Outra pessoa mudou o nome com a sua janela aberta\. Ver o novo/);
     await escolhe(/Salvar o meu/);
+    assert.equal(app._sheet, "scope");
+    await app._applyScope("one");
     assert.deepEqual([app._sheet, await nomes(/Pilates/)], [null, [["Pilates", `${dia(2)}T09:00`], ["Pilates da Ana", `${dia(9)}T09:00`], ...[16, 23].map((d) => ["Pilates", `${dia(d)}T09:00`])]]);
     assert.ok(!(await agora()).find((e) => e.summary === "Pilates da Ana").rrule);
   });
