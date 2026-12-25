@@ -10122,7 +10122,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     display: grid;
     place-items: center;
     background: var(--cs, var(--rv-surface-2));
-    color: var(--ci, var(--rv-text));
+    color: color-mix(in srgb, var(--ci, var(--rv-text)) 85%, var(--rv-text)); /* 1.230.0: a letra da pessoa se lê também na linha tingida (era 4,1 no escuro) */
     font-family: var(--rv-display);
     font-weight: 700;
     font-size: 17px;

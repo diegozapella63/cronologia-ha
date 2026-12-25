@@ -198,7 +198,8 @@ describe("a routine that comes back N days after done", () => {
     const k = parseKind(raw.description);
     assert.deepEqual(k.history, [day(0)]);
     assert.equal(k.period, "manha");
-    const ix = await h.wait((x) => routine(x, "Trocar a toalha", (y) => y.done), "shown as done");
+    // done and on its new day: right after the mark the list may still have the event on the day of before
+    const ix = await h.wait((x) => routine(x, "Trocar a toalha", (y) => y.done && y.next === day(2)), "shown as done");
     const done = routine(ix, "Trocar a toalha");
     assert.equal(done.key, r.key, "the key of the check, for Desfazer");
     assert.equal(done.next, day(2));
