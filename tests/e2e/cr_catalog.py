@@ -92,7 +92,7 @@ async def main():
         await sheet.locator(".model", has_text="Remédio").click(); await A.wait_for_timeout(600)
         check(await sheet.count() == 1 and "Remédio" in await sheet.inner_text(), "Novo remédio opens the form")
         await sheet.locator("textarea.ev-title-input").fill("Vitamina C")
-        await sheet.locator(".field", has_text="Dose").locator("input").fill("1 comprimido")
+        await sheet.locator("input[aria-label='Dose']").fill("1 comprimido")  # 1.232.0: o Tenho em casa também fala em dose
         await sheet.locator(".pick", has_text="2x").click(); await A.wait_for_timeout(200)
         await sheet.locator(".btn.primary", has_text="Adicionar").click(); await A.wait_for_timeout(2500)
         await a.locator(".tab", has_text="Mais").click(); await A.wait_for_timeout(300)
