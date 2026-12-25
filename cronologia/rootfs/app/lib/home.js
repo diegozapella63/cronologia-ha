@@ -80,7 +80,7 @@ function partsRest(points, pc) {
 }
 
 export class Home {
-  constructor({ ha, store, log, rest, token, calState, calReg, gerencia, todos, onChange, pausaLonge }) {
+  constructor({ ha, store, log, rest, token, calState, calReg, gerencia, odisseia, todos, onChange, pausaLonge }) {
     this.ha = ha;
     this.store = store;
     this.log = log;
@@ -89,6 +89,7 @@ export class Home {
     this.calState = calState; // id -> HA state (features, name)
     this.calReg = calReg || (() => ({})); // 1.213.0: id -> {platform} (the registry), for the order of the calendars
     this.gerencia = gerencia;
+    this.odisseia = odisseia || { state: null };
     this.todos = todos;
     this.onChange = onChange;
     this.tracked = new Map(); // cal -> {sub, events, day, poll}
@@ -417,7 +418,7 @@ export class Home {
     delete out.names;
     // 1.191.0: as Mais puladas e as Esquecidas do fim de Mais › Rotinas (das marcas de 120 dias, que o índice não leva)
     out.esquecidas = rotinasEsquecidas({ occurrences: occs, checks: this.store.data.checks, away: this.store.data.app.away || null, now, feriados: this.store.data.app.feriados !== false });
-    this.index = { ...out, people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
+    this.index = { ...out, people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
     const json = JSON.stringify({ ...this.index, at: null, meds: this.index.meds.map((m) => ({ ...m, late_min: Math.floor(m.late_min / 5) })) });
     if (json !== this.indexJson) {
       this.indexJson = json;

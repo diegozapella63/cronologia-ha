@@ -229,7 +229,7 @@ export const ChatMixin = (Base) =>
       // 1.102.0: de quem é cada calendário (a pessoa de Mais › Avisos › Pessoas e pets): o compromisso é dela
       const owner = new Map(((this._peopleCals && this._peopleCals()) || []).map((p) => [p.cal, p.name]));
       // 1.102.0: um mês da agenda (antes, 8 dias), com o local e as notas
-      const agendaAll = (this._events(from, addDays(from, 31)) || []).filter((e) => !e.kind && !e.todo && !e.gerencia);
+      const agendaAll = (this._events(from, addDays(from, 31)) || []).filter((e) => !e.kind && !e.todo && !e.gerencia && !e.odisseia);
       const agenda = agendaAll
         .sort((a, b) => a.start - b.start)
         .slice(0, 150)

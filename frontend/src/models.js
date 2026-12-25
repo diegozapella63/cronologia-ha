@@ -34,6 +34,10 @@ export const KIND_UI = {
   manutencao: { label: "Manutenção", icon: "wrench", verb: "Feito", done: "feita" },
 };
 
+// 1.228.0: o que sai no OdisseIA (só para ler): o nome e o ícone de cada tipo
+const SAI_UI = { serie: ["tv", "Episódio"], filme: ["clapperboard", "Estreia do filme"], jogo: ["gamepad-2", "Lançamento do jogo"] };
+export const saiNome = (x) => `${SAI_UI[x.tipo][1]}${x.episodio ? ` ${x.episodio}` : ""}`;
+
 // 1.114.0: the plural of each type (Alterar 3 rotinas, Apagar 2 manutenções)
 const KIND_PLURAL = { remedio: "remédios", conta: "contas", rotina: "rotinas", manutencao: "manutenções" };
 
@@ -309,6 +313,7 @@ export const ModelsMixin = (Base) =>
         return (r && r.done) || null;
       }
       if (e.gerencia) return e.gerencia.pago ? { at: null, by: "" } : null;
+      if (e.odisseia) return null;
       if (e.todo) return e.todo.done ? { at: null, by: "" } : null;
       const c = this._ix().checks[e.key];
       const k = typeof e.kind === "string" ? e : e.kind; // (a line of the catalog says it on itself)
@@ -355,6 +360,22 @@ export const ModelsMixin = (Base) =>
         };
       }
       return this._gEvCache.list.filter((e) => e.start < end && e.end > start);
+    }
+
+    /** 1.228.0: what comes out on the OdisseIA (an episode, a film, a game), as all-day events, only to read. */
+    _odisseiaEvents(start, end) {
+      const o = this._home && this._home.odisseia;
+      if (!o || !o.ligado) return [];
+      if (!this._oEvCache || this._oEvCache.o !== o) {
+        this._oEvCache = {
+          o,
+          list: (o.saem || []).map((x) => {
+            const s = fromYmd(x.dia);
+            return { key: `odisseia|${x.id}|${x.dia}`, cal: "odisseia", uid: null, rid: null, rrule: null, summary: x.titulo, description: "", location: "", allDay: true, start: s, end: addDays(s, 1), raw: {}, odisseia: x };
+          }),
+        };
+      }
+      return this._oEvCache.list.filter((e) => e.start < end && e.end > start);
     }
 
     /**
@@ -596,7 +617,7 @@ export const ModelsMixin = (Base) =>
     /** The icon of the kind before the name; a plain event gets the Evento one (the calendar), like in Novo. */
     _kindIcon(e) {
       const ui = KIND_UI[e.kind ? e.kind.kind : ""] || KIND_UI[""];
-      return html`<span class="kind-ic">${icon(ui.icon)}</span>`;
+      return html`<span class="kind-ic">${icon(e.odisseia ? SAI_UI[e.odisseia.tipo][0] : ui.icon)}</span>`;
     }
 
     // ------------------------------------------------------------ Agora panels
@@ -1420,6 +1441,20 @@ export const ModelsMixin = (Base) =>
             ? html`<button class="btn outline" @click=${() => this._unpay({ ...b, id: c.id, title: c.descricao, source: "gerencia" }).then(() => this._closeSheet())}>${icon("undo-2")}Desfazer pagamento</button>`
             : html`<button class="btn primary" @click=${() => this._pay({ ...b, id: c.id, title: c.descricao, source: "gerencia" }).then(() => this._closeSheet())}>${icon("check")}Paguei</button>`}
         </div>`;
+    }
+
+    /** 1.228.0: a ficha do que sai no OdisseIA (só para ler): o dia, de quem é e o botão que abre lá. */
+    _renderEstreiaSheet() {
+      const { x } = this._form;
+      const o = this._ix().odisseia || {};
+      const dia = fromYmd(x.dia);
+      return html`
+        ${this._fichaHead(SAI_UI[x.tipo][0], x.titulo, html`OdisseIA · <b>${saiNome(x)}</b>`)}
+        <div class="ev-facts">
+          <div class="fact">${icon("calendar")}<span><b>${cap(dayLabel(dia, new Date(this._now)))}</b></span></div>
+          ${x.quem.length ? html`<div class="fact">${icon("users")}<span>${x.quem.join(", ")}</span></div>` : nothing}
+        </div>
+        ${o.painel ? html`<div class="sheet-actions"><a class="btn outline" href=${o.painel} target="_top">${icon(SAI_UI[x.tipo][0])}Abrir o OdisseIA</a></div>` : nothing}`;
     }
 
     /** 1.180.0: Hoje e Amanhã, o dia em que vou pagar (como o Hoje e o Amanhã das rotinas); o marcado tira. */
@@ -2425,6 +2460,25 @@ export const ModelsMixin = (Base) =>
         </div>
         ${on
           ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${used ? "ok" : "off"}"><span class="dot"></span><div>${used ? html`<b>${used}</b>` : html`<b>Nenhum pedido</b><span>Faça um pedido na Conversa do CorrerIA.</span>`}</div></div></div></div>`
+          : nothing}
+      </div>`;
+    }
+
+    /** 1.228.0: Integrações › OdisseIA: o que sai nos próximos 30 dias, na agenda. */
+    _renderOdisseiaPanel() {
+      const on = this._app("odisseia_on", false) === true;
+      const o = this._ix().odisseia || {};
+      return html`<div class="panel" id="odisseia">
+        ${this._secHead("clapperboard", "OdisseIA")}
+        <div class="row switch-row integ-switch">
+          <div class="grow"><div class="label">O que sai na agenda</div><div class="hint" style="white-space:normal">Os episódios, os filmes e os jogos da lista que saem nos próximos 30 dias.</div></div>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} @change=${(e) => this._saveAppPrefs({ odisseia_on: e.target.checked ? true : null })} aria-label="Mostrar na agenda o que sai no OdisseIA" /><span class="track"></span></label>
+        </div>
+        ${on && o.ligado
+          ? html`<div class="sub-op"><div class="sub-box"><div class="ai-state ${o.encontrado ? "ok" : "off"}"><span class="dot"></span><div>
+              <b>${o.encontrado ? `Conectado ao OdisseIA ${o.versao || ""}` : "OdisseIA não encontrado"}</b>
+              <span>${o.encontrado ? ((o.saem || []).length ? `${plural(o.saem.length, "título", "títulos")} nos próximos 30 dias.` : "Nada sai nos próximos 30 dias.") : "Instale o OdisseIA, ou atualize para a versão 0.86.0."}</span>
+            </div></div></div></div>`
           : nothing}
       </div>`;
     }

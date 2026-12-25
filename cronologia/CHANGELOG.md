@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.228.0
+
+- **O que sai no OdisseIA**: os episódios, as estreias dos filmes e os lançamentos dos jogos da lista aparecem na agenda, no dia
+  em que saem. Fica fácil marcar a noite de filme. É só para ler, e não conta no número do Agora. Ligue em **Mais › Configurações ›
+  Integrações › OdisseIA**, com o OdisseIA 0.86.0 ou mais novo.
+
 ## 1.227.0
 
 - **Proteção**: o Home Assistant só deixa o app abrir as pastas dele, e nenhum outro programa roda dentro dele.

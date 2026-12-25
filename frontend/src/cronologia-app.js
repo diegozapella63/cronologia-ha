@@ -25,7 +25,7 @@ import { parentHass, detectDark } from "./api.js";
 import { EventStore, eventsOfDay, layoutDay, linhasDoBloco, onDay, atSameStart } from "./events.js";
 import { parseICS } from "./ics.js";
 import { Recorder, micError, VOICE_RATE, VOICE_MAX_S } from "./voice.js";
-import { KIND_UI, ModelsMixin, byPeriod, partLeft } from "./models.js";
+import { KIND_UI, ModelsMixin, byPeriod, partLeft, saiNome } from "./models.js";
 import { ChatMixin } from "./chat-panel.js";
 import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText, CADA_MAX, cadaVale, cadaDaRegra, rruleDe, ondeDe } from "../../cronologia/rootfs/app/lib/kinds.js";
@@ -167,7 +167,7 @@ export const sheetIc = (t = "") =>
 /** The icon of the title of an option or of a field, by its words (when its template brings none). */
 const LABEL_IC = [
   [/^Tipo/, "layout-grid"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
-  [/Trechos no Agora/, "notebook-pen"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
+  [/Trechos no Agora/, "notebook-pen"], [/^O que sai na agenda/, "tv"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
   [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
   [/recompensas|^Marcar|pontos|^Pontos|placar|ganha|^Quantos pontos/i, "trophy"], [/^Se .* vencer/, "crown"], [/^Resultado|^Lembrete|^Avisar|^Aviso/, "bell"],
   [/^Pessoas|^Quem|^De quem|participa/, "users"], [/^Para conversar/, "message-circle"], [/^Para ler fotos/, "scan-text"], [/^Para pesquisar/, "search"], [/^Chave/, "key"], [/^O que adicionar/, "layout-grid"], [/^Código do voo/, "plane"], [/^Data do voo/, "calendar-days"], [/^Voltar para a folha/, "hourglass"], [/^Calendário|^Adicionar em|^Onde guardar/, "calendar-days"], [/^Observações|^O que foi feito/, "notebook-pen"],
@@ -1247,7 +1247,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     // 1.96.0: and on the day it is due again (Agora's "venceu ontem"), to do
     // 1.101.0: from the window this range already has (it holds BACK_DAYS before it), never a window of its own
     const due = this._afterDueEvents(start, end, (a, b) => this._store.query(a, b).filter((e) => !copias.has(e.key))).filter((e) => !moved.some((m) => m.key === e.key && ymd(m.start) === ymd(e.start)));
-    const bills = [...this._gerenciaEvents(start, end), ...this._todoEvents(start, end), ...moved, ...due];
+    const bills = [...this._gerenciaEvents(start, end), ...this._odisseiaEvents(start, end), ...this._todoEvents(start, end), ...moved, ...due];
     return bills.length ? [...list, ...bills].sort((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay) || a.summary.localeCompare(b.summary, "pt-BR")) : list;
   }
 
@@ -1877,6 +1877,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     }
     if (e.todo) {
       this._abrirTarefa(e.todo.key);
+      return;
+    }
+    if (e.odisseia) {
+      this._openSheet("estreia", { x: e.odisseia });
       return;
     }
     this._medErr = "";
@@ -3358,6 +3362,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
 
   _colorOfEvent(e) {
     if (e.gerencia) return colorById("ouro");
+    if (e.odisseia) return colorById("coral");
     if (e.todo) return colorById(TODO_COLOR);
     const c = this._cal(e.cal);
     return (c && c.color) || this._accent();
@@ -3375,6 +3380,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
    */
   _dayState(list, d, now) {
     const today = startOfDay(now);
+    list = list.filter((e) => !e.odisseia); // 1.228.0: o que sai no OdisseIA não é algo a fazer
     // 1.190.0: num feriado, a rotina que pula os feriados não conta
     if (feriado(d)) list = list.filter((e) => !(e.kind && e.kind.kind === "rotina" && e.kind.skipHolidays && !this._checkOf(e)));
     if (startOfDay(d) > today || !list.length) return "";
@@ -3561,10 +3567,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const live = !done && e.start.getTime() <= now && e.end.getTime() > now && !e.allDay;
     // a dose of a day that is over, not taken: an X where the check would be
     const missed = !done && k && k.kind === "remedio" && startOfDay(e.start) < startOfDay(new Date(now));
-    const extra = k ? (k.kind === "remedio" ? [k.dose, k.who] : k.kind === "conta" && k.value != null ? [this._money(k.value)] : [k.who]) : [];
+    const extra = e.odisseia ? [saiNome(e.odisseia), e.odisseia.quem.join(", ")] : k ? (k.kind === "remedio" ? [k.dose, k.who] : k.kind === "conta" && k.value != null ? [this._money(k.value)] : [k.who]) : [];
     const sub = [...extra, e.location].filter(Boolean).join(" · ");
     // the calendar: smaller and in italics, apart from the rest of the line
-    const calName = showCal ? (cal ? this._calLabel(cal) : e.gerencia ? "GerencIA" : e.todo ? `${e.todo.listName} · ResolvIA` : "") : "";
+    const calName = showCal ? (cal ? this._calLabel(cal) : e.gerencia ? "GerencIA" : e.odisseia ? "OdisseIA" : e.todo ? `${e.todo.listName} · ResolvIA` : "") : "";
     // Marcar por outras pessoas: the initials on the right, one tap marks it done by that person
     const mk = (k || e.todo) && this._pickWho() ? this._markerOf(e, day) : null;
     // Feito em parte (1.92.0): the rest of a routine (on the day it went to): what was done and the points left
@@ -3642,10 +3648,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       ])}</section>`;
     }
     // the ones marked Feito don't count: "1 evento hoje" is what is still to do
-    const openToday = todays.filter((e) => !this._checkOf(e));
+    // 1.228.0: nem o que sai no OdisseIA (aparece no dia todo, para ver)
+    const openToday = todays.filter((e) => !this._checkOf(e) && !e.odisseia);
     const openTimed = timed.filter((e) => !this._checkOf(e));
     const left = openTimed.filter((e) => e.end > now).length;
-    const dayText = this._awayNow() ? "de férias" : !todays.length ? "nada hoje" : !openToday.length ? "tudo feito hoje" : `${plural(openToday.length, "evento", "eventos")} hoje${left && left < openTimed.length ? ` · ${left} pela frente` : ""}`;
+    const dayText = this._awayNow() ? "de férias" : !todays.some((e) => !e.odisseia) ? "nada hoje" : !openToday.length ? "tudo feito hoje" : `${plural(openToday.length, "evento", "eventos")} hoje${left && left < openTimed.length ? ` · ${left} pela frente` : ""}`;
     const status = lateMeds.length
       ? { text: `${cap(dateLong(now))} · ${lateMeds.length === 1 ? `${lateMeds[0].summary} atrasado` : `${lateMeds.length} remédios atrasados`}`, tone: "late" }
       : { text: `${cap(dateLong(now))} · ${dayText}` };
@@ -4481,10 +4488,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     // 1.131.0 (o dono: "busca rápida de uma config, vale para todos os apps"; "direto num campo em cima"): com algo escrito
     // no campo, os cartões de todas as abas, um embaixo do outro, sem as abas (o _buscaConfig esconde os que não casam)
     const busca = v.config && this._buscando("config");
-    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
     if (busca || (v.config && this._cfgTodas)) body = html`${integracoes()} ${this._renderDataPanel()} ${this._renderAppearance()} ${this._renderOptions()}`;
     else if (v.config) {
-      if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+      if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
       else if (tab === "dados") body = this._renderDataPanel();
       else if (tab === "aparencia") body = this._renderAppearance();
       else body = this._renderOptions();
@@ -5192,6 +5199,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     else if (this._sheet === "pessoa") body = this._renderPessoaSheet();
     else if (this._sheet === "prize") body = this._renderPrizeSheet();
     else if (this._sheet === "bill") body = this._renderBillSheet();
+    else if (this._sheet === "estreia") body = this._renderEstreiaSheet();
     let style = "";
     // 1.183.0 (o dono, com a janela de uma tarefa: "pq esse espaço gigante aqui?"): a janela do ResolvIA com a altura de
     // dentro dela (o _rvMedir)

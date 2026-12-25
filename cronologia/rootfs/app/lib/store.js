@@ -75,6 +75,8 @@ function cleanApp(raw) {
   // Mais › Configurações › Integrações: each integration is off until turned on (true = on)
   if ("resolvia_on" in raw) out.resolvia_on = raw.resolvia_on ? true : null;
   if ("gerencia_on" in raw) out.gerencia_on = raw.gerencia_on ? true : null;
+  // OdisseIA (1.228.0): the episodes, the films and the games coming out, in the agenda, only to read (off by default)
+  if ("odisseia_on" in raw) out.odisseia_on = raw.odisseia_on ? true : null;
   // CorrerIA: the WhatsApp, the Claude and the Gemini read and change the agenda (lib/ferramentas.js); off by default,
   // and apart from Usar IA (the AI that thinks is the CorrerIA's)
   if ("correria_on" in raw) out.correria_on = raw.correria_on ? true : null;

@@ -145,7 +145,7 @@ export function buscaPainel(ix, q, now = new Date(), porGrupo = BUSCA_POR_GRUPO)
   const prox = new Map();
   for (const e of (ix && ix.events) || []) {
     // only the appointments (the models, the tasks and the bills come from the catalog), from now on
-    if (e.kind || e.todo || e.gerencia || e.movedDone || e.afterDue || e.awayBack || !(e.end > now)) continue;
+    if (e.kind || e.todo || e.gerencia || e.odisseia || e.movedDone || e.afterDue || e.awayBack || !(e.end > now)) continue;
     if (!temTudo(`${e.summary || ""} ${e.location || ""}`, f)) continue;
     const id = `${e.cal}|${e.uid || e.summary}`;
     const old = prox.get(id);
@@ -1039,7 +1039,7 @@ export const PainelMixin = (Base) =>
         ${shown.map((e) => {
           const last = addDays(new Date(e.end), e.allDay ? -1 : 0);
           const until = e.end - e.start > 86400000 && dayDiff(last, now) >= 1 ? ` · até ${dateShort(last, now)}` : "";
-          return html`<button class="pn-chip" role="listitem" style=${colorVars(this._colorOfEvent(e), this._dark)} @click=${() => this._openEvent(e)}>${icon("calendar")}<span>${e.summary}${until}</span></button>`;
+          return html`<button class="pn-chip" role="listitem" style=${colorVars(this._colorOfEvent(e), this._dark)} @click=${() => this._openEvent(e)}>${e.odisseia ? this._kindIcon(e) : icon("calendar")}<span>${e.summary}${until}</span></button>`;
         })}
         ${shown.length < list.length ? html`<span class="pn-chip more" role="listitem">+${list.length - shown.length}</span>` : nothing}
       </div>`;

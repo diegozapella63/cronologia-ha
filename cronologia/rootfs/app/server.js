@@ -36,6 +36,7 @@ import { Voos } from "./lib/voos.js";
 import { AwayCal } from "./lib/awaycal.js";
 import { Gerencia } from "./lib/gerencia.js";
 import { Memoria } from "./lib/memoria.js";
+import { Odisseia } from "./lib/odisseia.js";
 import { Todos } from "./lib/todos.js";
 import { Mirror } from "./lib/mirror.js";
 import { appData, eventsCSV, backupZip, parseImport, zipEntries, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
@@ -94,6 +95,8 @@ const MEMORIA_ARQ = process.env.MEMORIA_IA_ARQ || path.join(SHARE_DIR, "familia"
 comLembrancas(() => memoriaIa.memoriaTexto(MEMORIA_ARQ));
 // Mais › Configurações › Integrações › MemorIA: the trechos of now in Agora (off by default)
 const memoriaOn = () => store.data.app.memoria_on === true;
+// Mais › Configurações › Integrações › OdisseIA: the episodes, the films and the games coming out, in the agenda (off by default)
+const odisseiaOn = () => store.data.app.odisseia_on === true;
 // dev only (tests written before 1.16.0): start with both on
 if (DEV && process.env.CRONOLOGIA_DEV_INTEGRATIONS === "1" && store.data.app.resolvia_on == null && store.data.app.gerencia_on == null) store.setApp({ resolvia_on: true, gerencia_on: true });
 const ha = new HAClient(HA_URL, TOKEN, log);
@@ -160,6 +163,7 @@ const pushHome = (index) => {
 let varrerTimer = null;
 const gerencia = new Gerencia({ shareDir: SHARE_DIR, log, onChange: () => home.changed(), enabled: gerenciaOn });
 const memoria = new Memoria({ shareDir: SHARE_DIR, log, enabled: memoriaOn });
+const odisseia = new Odisseia({ shareDir: SHARE_DIR, log, onChange: () => home.changed(), enabled: odisseiaOn });
 const todos = new Todos({ ha, log, onChange: () => (home.changed(), mirror.schedule()), readApp: () => JSON.parse(fs.readFileSync(path.join(SHARE_DIR, "resolvia", "integracao.json"), "utf8")) });
 const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia") });
 // 1.193.0 (o dono: «Pode fazer conforme todas suas sugestões»): os Anexos das contas, das manutenções e dos remédios
@@ -167,7 +171,7 @@ const arquivos = new Arquivos({ dir: path.join(DATA_DIR, "anexos"), log });
 store.anexos = arquivos;
 // 1.194.0 (o dono, sobre os gráficos: «Gostei de todas as sugestões, faça todas»): o histórico dos gráficos que importam
 const historico = new Historico({ arquivo: path.join(DATA_DIR, "historico.json"), log });
-const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, calReg: () => regKnown, gerencia, todos, onChange: pushHome, pausaLonge: Number(process.env.CRONOLOGIA_LONGE_MS) || undefined }); // o env: só nos testes
+const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: () => calStates, calReg: () => regKnown, gerencia, odisseia, todos, onChange: pushHome, pausaLonge: Number(process.env.CRONOLOGIA_LONGE_MS) || undefined }); // o env: só nos testes
 // Levar para o ResolvIA: maintenance and routines as tasks in a to-do list
 const mirror = new Mirror({ ha, store, todos, home, log, onChange: () => home.changed(), enabled: resolviaOn, scored: () => home.placarInfo().ativo });
 home.mirror = mirror;
@@ -608,6 +612,7 @@ function applyApp(p) {
   const prefs = store.setApp(p);
   if (p && "gerencia_on" in p) gerencia.refresh().catch(() => {});
   if (p && "memoria_on" in p) memoria.forget();
+  if (p && "odisseia_on" in p) odisseia.refresh();
   // CorrerIA: on writes share/cronologia/correria.json, off removes it (and the key stops working)
   if (p && "correria_on" in p) {
     correria.publish();
@@ -1865,6 +1870,7 @@ server.listen(PORT, () => log.info(`CronologIA ${VERSION} ouvindo na porta ${POR
 home.start();
 mirror.start();
 gerencia.start(() => homeWatchers.size > 0);
+odisseia.start();
 ha.start();
 
 const shutdown = () => {
