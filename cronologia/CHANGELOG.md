@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.223.0
+
+- **Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
+
 ## 1.222.2
 
 - **Relatório**: o período fica no **Filtros**, que fecha pelo título. O **Baixar PDF** fica fora, sempre à vista.

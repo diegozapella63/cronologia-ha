@@ -113,7 +113,9 @@ export function installDom({ css = {}, font = "Inter, sans-serif", readyState = 
   globalThis.requestAnimationFrame = (fn) => pending.push(fn);
   globalThis.getComputedStyle = () => ({ getPropertyValue: (n) => state.css[n] || "", fontFamily: state.font });
   globalThis.matchMedia = () => ({ matches: state.dark });
-  globalThis.HTMLElement ??= class {};
+  globalThis.HTMLElement ??= class {
+    toggleAttribute() {} // 1.223.0: o menu do lado recolhido (o lado-curto do elemento)
+  };
   globalThis.customElements ??= { define() {}, get() {} };
   return { doc, win, hist, state, frames: () => pending.splice(0).forEach((fn) => fn()) };
 }

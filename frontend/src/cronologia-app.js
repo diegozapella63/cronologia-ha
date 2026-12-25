@@ -181,6 +181,7 @@ const svgNode = (name, cls) => {
   return t.content.firstChild;
 };
 const FOLD_KEY = "cronologia-fechadas";
+const LADO_CURTO = "cronologia-lado-curto"; // 1.223.0: a barra lateral recolhida, em cada aparelho
 const MOSAICO_LINHA = 2; // 1.155.0: a linha da grade do mosaico do Agora, em px
 const MOSAICO_VAO = 18; // o vão entre os cartões (a margem de baixo de cada um)
 const SETA_BORDA = 19; // 1.155.0: a seta de um cartão que fecha, da borda direita dele (a borda e o respiro de 18 px)
@@ -240,6 +241,7 @@ const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encode
 
 class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))) {
   static properties = {
+    _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
     _sair: { state: true }, // 1.131.0: «Salvar as mudanças?»
     _csel: { state: true },
@@ -388,6 +390,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
 
   connectedCallback() {
     super.connectedCallback();
+    this._ladoCurto = local.get(LADO_CURTO, false) === true;
+    this.toggleAttribute("lado-curto", this._ladoCurto);
     ensureFonts();
     window.addEventListener("popstate", this._onPopState);
     window.addEventListener("keydown", this._onKey);
@@ -3050,8 +3054,25 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
    * 1.154.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome do
    * app, no alto e na barra lateral, levam ao Agora.
    */
-  _marca(cls) {
-    return html`<button type="button" class="${cls} marca" tabindex="-1" aria-label="Ir para o Agora" title="Agora" @click=${() => this._goTab("")}>${appIcon()}Cronolog<span>IA</span></button>`;
+  _marca(cls, so = false) {
+    return html`<button type="button" class="${cls} marca" tabindex="-1" aria-label="Ir para o Agora" title="Agora" @click=${() => this._goTab("")}>${appIcon()}${so ? nothing : html`Cronolog<span>IA</span>`}</button>`;
+  }
+
+  /**
+   * 1.223.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o
+   * botão ao lado do nome recolhe a barra para só os ícones das telas, e a tela ganha a largura; o aparelho lembra. O
+   * lado-curto do elemento só vale com a barra à vista (styles.js).
+   */
+  _dobraLado() {
+    const nome = this._ladoCurto ? "Abrir o menu" : "Recolher o menu";
+    return html`<button type="button" class="side-dobra" tabindex="-1" aria-label=${nome} title=${nome} @click=${() => this._dobrarLado()}>${icon(this._ladoCurto ? "panel-left-open" : "panel-left-close")}</button>`;
+  }
+
+  _dobrarLado() {
+    this._ladoCurto = !this._ladoCurto;
+    local.set(LADO_CURTO, this._ladoCurto);
+    this.toggleAttribute("lado-curto", this._ladoCurto); // antes do desenho: as colunas já contam a largura nova
+    this.updateComplete.then(() => window.dispatchEvent(new Event("resize")));
   }
 
   _renderSide(view) {
@@ -3059,11 +3080,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const badge = this._agoraAtencao();
     // 1.137.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): o data-caminho do abanova.js
     // 1.204.0 (o dono: "mostrar no agora ao lado dele direito igual dom resolvia a quantidade em vermelho indicando quantos itens precisam de atenação"): .side-badge no Agora
-    const item = (name, path, label, ic, n = 0) => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${on(name) ? "page" : "false"} @click=${() => this._goTab(path)}>${icon(ic)}<span>${label}</span>${n ? html`<span class="side-badge" aria-label="${n} ${n === 1 ? "item precisa" : "itens precisam"} de atenção">${n > 99 ? "99+" : n}</span>` : nothing}</button>`;
+    const item = (name, path, label, ic, n = 0) => html`<button class="side-link" data-caminho=${path || "/"} aria-current=${on(name) ? "page" : "false"} @click=${() => this._goTab(path)} title=${this._ladoCurto ? label : nothing}>${icon(ic)}<span>${label}</span>${n ? html`<span class="side-badge" aria-label="${n} ${n === 1 ? "item precisa" : "itens precisam"} de atenção">${n > 99 ? "99+" : n}</span>` : nothing}</button>`;
     // 1.159.0 (o dono: "essa parte aqui de baixo do cronologia pode tirar fora"): embaixo do mês, nada (até a 1.158.0, os
     // Remédios; antes, os Calendários)
     return html`<aside class="side" aria-label="Navegação">
-      ${this._marca("side-brand")}
+      <div class="side-alto">${this._marca("side-brand", this._ladoCurto)}${this._dobraLado()}</div>
       <div class="side-nav">
         ${item("now", "", "Agora", "clock-3", badge)}
         ${item("calendar", "/calendario", "Calendário", "calendar-days")}

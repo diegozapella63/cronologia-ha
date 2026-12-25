@@ -3425,6 +3425,81 @@ export const extraStyles = css`
     font-size: 13px;
     color: var(--rv-muted);
   }
+  /* 1.223.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o nome do app e o
+     botão que recolhe a barra do lado. Recolhida (.lado-curto, só no computador), ficam os ícones, com o nome da tela na dica, e o
+     número no canto do ícone; as listas, o Procurar e a versão voltam com a barra aberta */
+  .side-alto {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+  .side-alto > .side-brand {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 10px;
+  }
+  .side-dobra {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    border-radius: 10px;
+    color: var(--rv-muted);
+  }
+  .side-dobra .i {
+    width: 20px;
+    height: 20px;
+  }
+  @media (min-width: 1000px) {
+    :host([lado-curto]) {
+      --rv-side-w: 72px;
+    }
+    :host([lado-curto]) .side {
+      padding-left: 14px;
+      padding-right: 13px;
+    }
+    :host([lado-curto]) .side > :not(.side-alto, .side-nav) {
+      display: none;
+    }
+    :host([lado-curto]) .side-alto {
+      flex-direction: column;
+    }
+    :host([lado-curto]) .side-alto > .side-brand {
+      flex: none;
+      width: auto;
+      padding: 4px 0;
+    }
+    :host([lado-curto]) .side-brand .app-ic {
+      display: block;
+      margin: 0;
+    }
+    :host([lado-curto]) .side-link {
+      position: relative;
+      justify-content: center;
+      padding: 8px 0;
+    }
+    :host([lado-curto]) .side-link > span:not(.side-badge) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    :host([lado-curto]) .side-link > .side-badge {
+      position: absolute;
+      top: 0;
+      left: calc(50% + 2px);
+      margin: 0;
+      box-shadow: 0 0 0 2px var(--rv-bg);
+    }
+  }
   @media (min-width: 1000px) {
     .app {
       position: relative;
