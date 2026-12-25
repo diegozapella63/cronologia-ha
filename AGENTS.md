@@ -46,7 +46,7 @@ No `config.yaml`, `url` aponta para o repositório e `panel_admin: false` fica c
 4. Testar: `tests/run.sh` (o mesmo que `npm test`: unitários, telas montadas e integração, cerca de um minuto) e os visuais ligados à mudança: `tests/e2e/run.sh cr_xxx ...` (ver tests/README.md). Toda mudança ou bug corrigido vem com o teste dele.
 5. `cronologia/CHANGELOG.md`: nova seção no topo, em português, do ponto de vista de quem usa (o que mudou na tela, não no código).
 6. `cronologia/DOCS.md` quando muda o comportamento ou aparece algo novo.
-7. Commit em `main` com mensagem em português ("CronologIA 1.38.0: ..."), `git pull --rebase` e push. O GitHub roda todos os testes a cada push (aba Actions).
+7. Commit em `main` com mensagem em português ("CronologIA 1.38.0: ..."), `git pull --rebase` e push no ramo `pronto` (`git push origin HEAD:pronto`): o `main` anda sozinho quando a imagem do app está guardada (`PADROES.md`, **Toda mudança**). O GitHub roda todos os testes a cada push (aba Actions).
 
 ## Testes
 
