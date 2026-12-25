@@ -10,7 +10,7 @@ Nada é copiado: o CronologIA mostra e edita os mesmos calendários que o HA já
 2. Ative **Mostrar na barra lateral** (e, se quiser, **Watchdog**).
 3. Abra o **CronologIA** pela barra lateral.
 
-Sem nenhum calendário no Home Assistant, a tela mostra como adicionar um. O mais simples é o **Calendário local**, que fica no próprio HA e aceita tudo.
+Na casa nova, o **Agora** mostra **Vamos começar**: a primeira rotina, o primeiro evento ou um backup. Sem nenhum calendário no Home Assistant, a tela mostra como adicionar um. O mais simples é o **Calendário local**, que fica no próprio HA e aceita tudo.
 
 ## Telas
 
@@ -56,7 +56,7 @@ Sem nenhum calendário no Home Assistant, a tela mostra como adicionar um. O mai
 
 **Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
 
-**Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O **F1** põe o cursor no **Procurar** da janela aberta ou da tela; o **F3** abre a Conversa; o **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz. No computador, o clique numa aba já põe o cursor no **Procurar** dela. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas (o **Esc** fecha), pela alça de arrastar nem pela lixeira de uma linha. Com o **Procurar** na tela, a seta para baixo vai dele ao primeiro da lista e passa por todos; para cima, no primeiro, volta ao campo. As setas para o lado andam entre os botões da linha, e o **Enter** abre. O Tab pula a lista.
+**Atalhos no computador**: o **F2** abre o Adicionar; o **F4** toca no botão verde (o **Salvar**, o **Adicionar**) da janela aberta ou, sem janela, no do cartão onde você está. Passando o mouse no botão, ele mostra a tecla. O **F1** põe o cursor no **Procurar** da janela aberta ou da tela; a tecla **/** faz o mesmo na tela e, sem o campo ali, abre o **Calendário › Lista**; o **F3** abre a Conversa; o **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz. No computador, o clique numa aba já põe o cursor no **Procurar** dela. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas (o **Esc** fecha), pela alça de arrastar nem pela lixeira de uma linha. Com o **Procurar** na tela, a seta para baixo vai dele ao primeiro da lista e passa por todos; para cima, no primeiro, volta ao campo. As setas para o lado andam entre os botões da linha, e o **Enter** abre. O Tab pula a lista.
 
 **Campo obrigatório**: o nome (de um evento, de um cadastro, de uma tarefa) e o valor de uma conta têm a borda na cor do app. Tocar em **Salvar** com ele vazio deixa a borda vermelha até você escrever; no computador, o cursor vai para ele; no celular, o teclado não abre sozinho.
 

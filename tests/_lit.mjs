@@ -78,6 +78,7 @@ export function render(view) {
 export const text = (view) =>
   (typeof view === "string" ? view : render(view).html)
     .replace(/<svg[^>]*\/>|<svg[\s\S]*?<\/svg>/g, " ")
+    .replace(/<kbd aria-hidden="true">[^<]*<\/kbd>/g, " ") // 1.224.0: a dica da tecla / no Procurar, que o leitor de tela também pula
     .replace(/<\/?(mark|em|strong|u|wbr)\b[^>]*>/g, "") // inside a word: <mark>, the found part of a search
     .replace(/<(?:[^>"']|"[^"]*"|'[^']*')+>/g, " ") // 1.154.0: a tag inteira, também com um > num atributo (o data-cabecas)
     .replace(/&quot;/g, '"')

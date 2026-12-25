@@ -31,6 +31,11 @@ export const buscaStyles = `
     display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--rv-muted); cursor: pointer;
     -webkit-tap-highlight-color: transparent; }
   .busca-rapida .busca-x .i { width: 18px; height: 18px; }
+  /* a dica da tecla «/» no Procurar: só no computador, com o campo vazio */
+  .busca-rapida, .search-box { position: relative; }
+  .busca-rapida kbd, .search-box kbd { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); padding: 3px 6px; border: 1px solid var(--rv-line-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--rv-surface); color: var(--rv-muted); font-size: 12px; font-weight: 500; line-height: 1; pointer-events: none; }
+  .busca-rapida input:focus ~ kbd, .search-box input:focus ~ kbd, .busca-rapida input:not(:placeholder-shown) ~ kbd, .search-box input:not(:placeholder-shown) ~ kbd { display: none; }
+  @media (max-width: 999px), (pointer: coarse) { .busca-rapida kbd, .search-box kbd { display: none; } }
   .busca-nada { color: var(--rv-muted); margin: 0 0 18px; }
   .busca-nada[hidden] { display: none; }
   .busca-nada > p { margin: 0 0 12px; }
@@ -138,7 +143,7 @@ export const BuscaMixin = (Base) =>
               e.stopPropagation();
               this._buscaLimpar(k);
             }
-          }} />
+          }} />${k === "mem" ? nothing : html`<kbd aria-hidden="true">/</kbd>`}
         ${v ? html`<button type="button" class="busca-x" aria-label="Limpar a busca" @click=${() => this._buscaLimpar(k)}>${icon("x")}</button>` : nothing}</div>`;
       return html`${lado === nothing ? campo : html`<div class="busca-linha">${campo}${lado}</div>`}
         ${nada && this._buscando(k) ? this._buscaNada(k) : nothing}`;

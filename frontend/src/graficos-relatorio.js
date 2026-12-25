@@ -1010,6 +1010,12 @@ export function renderCronologiaGraficos(host, icon) {
         <div class="panel g-panel"><div class="skel-bar" style="width:45%"></div><div class="skel-bar" style="width:92%"></div><div class="skel-bar" style="width:74%"></div></div>
         <div class="panel g-panel"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:88%"></div><div class="skel-bar" style="width:66%"></div></div>
       </div>`;
+  } else if (!st.resumo.total && host._casaNova && host._casaNova(new Date(host._now || Date.now()))) {
+    // 1.224.0 (o começo igual nos 8 apps): na casa nova, a frase e o botão que resolve, no lugar dos cartões zerados
+    body = html`<div class="panel g-panel g-full" id="cg-vazio">
+      <div class="empty"><div class="em-icon">${icon("chart-column")}</div><h3>Nada para mostrar ainda</h3><p>Os gráficos aparecem com a primeira rotina ou o primeiro evento.</p></div>
+      <div class="comeco-acts"><button type="button" class="btn nova" @click=${() => host._openKindForm({ kind: "rotina" })}>${icon("plus")}Nova rotina</button></div>
+    </div>`;
   } else {
     // 1.199.0: na ordem e sem os escondidos da Ordem dos cartões (cada um segue a regra dele quando não
     // tem o que mostrar no período)

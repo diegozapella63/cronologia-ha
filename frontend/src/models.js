@@ -1005,7 +1005,7 @@ export const ModelsMixin = (Base) =>
         <div class="busca-linha cat-busca">
         <label class="search-box cat-search">
           ${icon("search")}
-          <input type="search" placeholder="Procurar" .value=${q} @input=${(e) => ((this._catQ = e.target.value), this.requestUpdate())} enterkeyhint="search" aria-label="Procurar nas rotinas, remédios e manutenções" />
+          <input type="search" placeholder="Procurar" .value=${q} @input=${(e) => ((this._catQ = e.target.value), this.requestUpdate())} enterkeyhint="search" aria-label="Procurar nas rotinas, remédios e manutenções" /><kbd aria-hidden="true">/</kbd>
           ${q ? html`<button class="icon-btn" @click=${() => ((this._catQ = ""), this.requestUpdate())} aria-label="Limpar a busca">${icon("x")}</button>` : nothing}
         </label>
         ${sel ? nothing : html`<button type="button" class="dobrar-tudo" data-cabecas=".panel.cat-sec > .fold-head" data-escopo=".page" data-min="1" hidden></button>`}

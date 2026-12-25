@@ -4,7 +4,7 @@
 // dos cartões no fim dos Gráficos, a janela da Agora (ordem-cartoes.js). Uma casa inventada (Ana e Beto).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { render, fire } from "./_lit.mjs";
+import { render, fire, text, click } from "./_lit.mjs";
 import { CARTOES_GRAFICOS, ordemGraficos, moverGrafico, renderGraficosOrdem, renderCronologiaGraficos, renderCronologiaRelatorio, graficosRelatorioStyles } from "../frontend/src/graficos-relatorio.js";
 import { readFileSync } from "node:fs";
 
@@ -166,5 +166,24 @@ describe("1.199.0 o servidor guarda a ordem e os escondidos", () => {
     assert.equal(store.prefs.app.charts_hidden, undefined);
     if (store.timer) clearTimeout(store.timer);
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("1.224.0: os Gráficos da casa nova", () => {
+  const vazio = (nova) => {
+    const abriu = [];
+    const h = host({}, { _casaNova: () => nova, _openKindForm: (x) => abriu.push(x.kind) });
+    h._grafData = { ...h._grafData, resumo: { ...h._grafData.resumo, total: 0 } };
+    return { v: renderCronologiaGraficos(h, ic), abriu };
+  };
+  it("a frase e o botão que resolve, no lugar dos cartões zerados", () => {
+    const { v, abriu } = vazio(true);
+    assert.match(text(v), /Nada para mostrar ainda Os gráficos aparecem com a primeira rotina ou o primeiro evento\./);
+    assert.doesNotMatch(render(v).html, /id="cg-resumo"/);
+    click(v, /Nova rotina/);
+    assert.deepEqual(abriu, ["rotina"]);
+  });
+  it("quem já usa o app, num período sem nada, continua com o Resumo", () => {
+    assert.match(render(vazio(false).v).html, /id="cg-resumo"/);
   });
 });

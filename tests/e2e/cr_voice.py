@@ -97,13 +97,23 @@ async def main():
         D = await ctx2.new_page(); D.on("pageerror", lambda e: errs.append(str(e)))
         await D.goto("http://127.0.0.1:8099/"); await D.wait_for_timeout(1500)
         d = D.locator("cronologia-app")
-        # 1.159.0 (o dono: "pode tirar o botão de buscar"): the sidebar without Buscar; the "/" still opens it
+        # 1.159.0 (o dono: "pode tirar o botão de buscar"): the sidebar without Buscar; the "/" still opens it (1.224.0: from the
+        # Procurar of Agora, with the first letter; from a screen without a Procurar, at once)
         check(await d.locator(".side-link", has_text="Buscar").count() == 0, "sidebar: no Buscar (1.159.0)")
         await d.locator(".page-title").first.click(); await D.keyboard.press("/"); await D.wait_for_timeout(700)
-        check(await D.evaluate(FOCUSED) == "buscar", "/ opens the search with the cursor in it")
-        await d.locator(".side-link", has_text="Agora").click(); await D.wait_for_timeout(500)
+        check(await D.evaluate(FOCUSED) == "q", "/ puts the cursor in the Procurar of Agora")
+        await D.keyboard.type("d"); await D.wait_for_timeout(700)
+        check(await D.evaluate(FOCUSED) == "buscar", "and the first letter opens the search with the cursor in it")
+        await D.evaluate("() => { const c = document.querySelector('cronologia-app'); c._query = ''; c._go('/graficos'); }"); await D.wait_for_timeout(700)
         await d.locator(".page-title").first.click(); await D.keyboard.press("/"); await D.wait_for_timeout(700)
-        check(await D.evaluate(FOCUSED) == "buscar", "/ from Agora too")
+        check(await D.evaluate(FOCUSED) == "buscar", "/ opens the search from a screen without a Procurar")
+        # 1.224.0 (a tecla / nos 8 apps): com um Procurar na tela, o cursor vai para ele; a dica «/» some com o cursor nele
+        await d.locator(".side-link", has_text="Rotinas").click(); await D.wait_for_timeout(500)
+        ONDE = """() => { const r = document.querySelector('cronologia-app').renderRoot, i = r.activeElement, k = [...r.querySelectorAll('.page .search-box kbd, .page .busca-rapida kbd')].find((x) => x.getClientRects().length);
+            return [i && i.type, (i && i.dataset.q) || '', !!(i && i.closest('.page')), !!k]; }"""
+        await d.locator(".page-title").first.click(); await D.evaluate("() => document.querySelector('cronologia-app').renderRoot.activeElement?.blur()"); await D.wait_for_timeout(150)
+        antes = await D.evaluate(ONDE); await D.keyboard.press("/"); await D.wait_for_timeout(300)
+        check(antes[3] and (await D.evaluate(ONDE)) == ["search", "", True, False], f"nas Rotinas, a tecla / põe o cursor no Procurar de lá ({antes} {await D.evaluate(ONDE)})")
         # 1.197.2 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"): no computador, até 440 px, no meio
         await d.locator(".mic-top:not(.chat-top):visible").click(); await D.wait_for_timeout(1500)
         m = await d.locator(".sheet").evaluate("""(s) => { const r = s.getBoundingClientRect(); const m = s.getRootNode().querySelector('main'); const p = m ? m.getBoundingClientRect() : { left: 0, right: innerWidth }; return { w: Math.round(r.width), esq: Math.round(r.left - p.left), dir: Math.round(p.right - r.right), corta: s.scrollWidth > s.clientWidth + 1, falar: s.classList.contains('falar'), larga: s.classList.contains('larga') }; }""")

@@ -129,7 +129,7 @@ describe("small helpers", () => {
   });
   it("Agora without calendars: how to begin one", async () => {
     const app = await abrir();
-    assert.match(t(app._renderNoCalendars()), /Agora Comece um calendário[^]*Adicione um deles no Home Assistant[^]*Adicionar calendários/);
+    assert.match(t(app._renderNoCalendars()), /Agora Vamos começar O CronologIA mostra os calendários do Home Assistant\. Adicione o primeiro\. Adicionar calendários/);
   });
 });
 

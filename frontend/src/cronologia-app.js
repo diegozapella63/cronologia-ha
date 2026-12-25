@@ -15,6 +15,7 @@ import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
 import { BuscaMixin, buscaStyles, naoVeio, temTudo } from "./busca.js";
 import { GuardaMixin, guardaStyles } from "./guarda.js";
 import { DadosAvisoMixin, dadosAvisoStyles } from "./dados-aviso.js"; // os dados que não abriram ou não estão sendo guardados
+import { comeco, comecoStyles } from "./comeco.js"; // o «Vamos começar» da casa nova
 import { ensureFonts } from "./fonts.js";
 import { appIcon } from "./appicon.js";
 import { swipeStart, swipeEnd, slideIn } from "./swipe.js";
@@ -276,7 +277,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     _home: { state: true },
   };
 
-  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), agoraResumoStyles, anexosStyles, unsafeCSS(medInfoStyles)];
+  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), unsafeCSS(comecoStyles), agoraResumoStyles, anexosStyles, unsafeCSS(medInfoStyles)];
 
   constructor() {
     super();
@@ -559,7 +560,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const t = (e.composedPath && e.composedPath()[0]) || e.target;
     if (t && t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
     e.preventDefault();
-    this._toSearch();
+    // 1.224.0 (a tecla / nos 8 apps): o Procurar da tela em que a pessoa está (o do Agora abre a busca na primeira letra); sem ele, a busca de sempre
+    const raiz = this.renderRoot;
+    const aqui = raiz && raiz.querySelectorAll ? [...raiz.querySelectorAll(".page .search-box input, .page .busca-rapida input")].find((i) => i.offsetWidth) : null;
+    if (aqui) aqui.focus();
+    else this._toSearch();
   };
 
   /** Buscar: the search of Calendário › Lista (from the box of Agora, the sidebar or "/"), the cursor in it. */
@@ -3622,6 +3627,14 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const nexts = atSameStart(upcoming);
     const cals = this._visible();
     if (!this._cals().length) return this._renderNoCalendars();
+    // 1.224.0 (o começo igual nos 8 apps): a casa nova, só com o «Vamos começar»
+    if (this._casaNova(today)) {
+      return html`<section class="page">${this._renderHead("Agora", { text: cap(dateLong(now)) }, nothing, false, false)}${comeco("Cadastre a primeira rotina da casa ou o primeiro evento.", [
+        ["plus", "Nova rotina", () => this._openKindForm({ kind: "rotina" }), "nova"],
+        ["calendar-plus", "Novo evento", () => this._openForm({ date: today })],
+        ...(this._administra() ? [["upload", "Importar backup", () => this._go("/config/dados")]] : []),
+      ])}</section>`;
+    }
     // the ones marked Feito don't count: "1 evento hoje" is what is still to do
     const openToday = todays.filter((e) => !this._checkOf(e));
     const openTimed = timed.filter((e) => !this._checkOf(e));
@@ -3999,10 +4012,17 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     </svg>`;
   }
 
+  /** Nada cadastrado e nenhum evento, do mês passado aos próximos dois: quem já usa o app num dia vazio não vê o começo. */
+  _casaNova(hoje) {
+    if (this._dadosNaoAbriu() || (this._ix().catalog || []).length) return false;
+    const [de, ate] = [addDays(hoje, -30), addDays(hoje, 60)];
+    return !this._events(de, ate).length && !this._store.loading(de, ate);
+  }
+
   _renderNoCalendars() {
     return html`<section class="page">
       ${this._renderHead("Agora", { text: "Nenhum calendário no Home Assistant", tone: "off" })}
-      <div class="panel"><div class="empty"><div class="em-icon">${icon("calendar-plus")}</div><h3>Comece um calendário</h3><p>O CronologIA mostra os calendários do Home Assistant: um calendário local, o Google Agenda, o Outlook, feriados… Adicione um deles no Home Assistant e ele aparece aqui sozinho.</p></div></div>
+      ${comeco("O CronologIA mostra os calendários do Home Assistant. Adicione o primeiro.")}
       ${this._renderAddCalendars()}
     </section>`;
   }
@@ -4259,7 +4279,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     return html`
       <label class="search-box">
         ${icon("search")}
-        <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todos os eventos" />
+        <input type="search" data-q="buscar" placeholder="Procurar" .value=${this._query} @input=${(e) => (this._query = e.target.value)} enterkeyhint="search" aria-label="Procurar em todos os eventos" /><kbd aria-hidden="true">/</kbd>
         ${this._query ? html`<button class="icon-btn" @click=${() => (this._query = "")} aria-label="Limpar a busca">${icon("x")}</button>` : nothing}
       </label>
       ${needle ? html`<p class="page-sub" style="margin-top:0">${loading ? "Buscando…" : plural(events.length, "evento encontrado", "eventos encontrados")} · ${BUSCA_LISTA}</p>` : nothing}
