@@ -281,6 +281,8 @@ async def main():
             await wait_for(lambda: len(luz()) == 1, "a day gone by: the GerencIA bill is paid")
             l = luz()[0]
             check(l.get("pago_em") == (antes.isoformat() if antes.isoformat() < l["data"] else None), f"on that day ({l['data']}, {l.get('pago_em')})")
+            # a janela fecha com a resposta do servidor, que grava o arquivo antes de responder
+            await a.locator(".sheet").first.wait_for(state="detached", timeout=8000)
             check(await a.locator(".sheet").count() == 0, "and the window closes")
             await a.locator(".toast button", has_text="Desfazer").click()
             await wait_for(lambda: not luz(), "Desfazer: unpaid again")
