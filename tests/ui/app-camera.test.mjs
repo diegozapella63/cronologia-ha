@@ -53,7 +53,7 @@ describe("the camera of the app", () => {
     globalThis.isSecureContext = false;
     await app._openCamera();
     assert.equal(app._cam.status, "error");
-    assert.match(app._cam.error, /endereço seguro \(https\)/);
+    assert.equal(app._cam.error, "A câmera não abre aqui. Escolha uma foto.");
     app._cam = null;
     globalThis.isSecureContext = true;
     await app._openCamera({ chat: true });

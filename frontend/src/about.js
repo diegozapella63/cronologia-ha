@@ -28,6 +28,7 @@ const link = (href, body, cls) => html`<a class=${cls} href=${href} target="_bla
 /** The page. app: the name of this app (marked "Este app", with its version). */
 export function aboutPage({ app, version }) {
   return html`<div class="about">
+    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".panel > .mais-head" data-escopo=".about" data-min="1" hidden></button></div>
     <div class="about-hero">
       <span class="ab-mark" aria-hidden="true">${icon("zap")}</span>
       <h2 class="ab-name">Correr<span>IA</span> Code</h2>

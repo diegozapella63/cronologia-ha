@@ -43,7 +43,7 @@ async def main():
         await tile.click(); await pg.wait_for_timeout(900)
         check(not chooser, "the gallery does not open by itself")
         msg = await a.locator(".cam .cam-msg").inner_text() if await a.locator(".cam .cam-msg").count() else ""
-        check("endereço seguro (https)" in msg, f"the camera screen says why ({msg[:80]!r})")
+        check("A câmera não abre aqui. Escolha uma foto." in msg and "https" not in msg, f"the camera screen says why ({msg[:80]!r})")
         await pg.screenshot(path=f"{SP}/shots/crh-cam.png")
         # Colar over http: no button (it could only say "toque e segure")
         await a.evaluate("(el) => el._closeSheet()"); await pg.wait_for_timeout(300)

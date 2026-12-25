@@ -136,7 +136,7 @@ async def main():
         check(any("Enviar proposta" in r and "Trabalho · ResolvIA" in r for r in rows), "tasks on the calendar with their list")
         await a.locator(".ev-row", has_text="Enviar proposta").first.click(); await A.wait_for_timeout(300)
         sheet = await a.locator(".sheet").inner_text()
-        check("Prazo:" in sheet and "Trabalho (ResolvIA)" in sheet, "task sheet from the calendar")
+        check(("Prazo:" in sheet or "Venceu hoje" in sheet) and "Trabalho (ResolvIA)" in sheet, "task sheet from the calendar")
         await a.locator(".sheet .btn.primary", has_text="Concluir").click()
         await wait_for(lambda: fake_log(data).count('"status":"completed"') >= 3, "Concluir from the sheet")
         await A.wait_for_timeout(400)

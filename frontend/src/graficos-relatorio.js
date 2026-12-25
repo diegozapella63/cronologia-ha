@@ -502,13 +502,6 @@ export const graficosRelatorioStyles = css`
   .g-dosecal.longo b:nth-of-type(even) {
     visibility: hidden;
   }
-  .g-dosecal i[data-dia] {
-    cursor: pointer;
-  }
-  .g-dosecal i.sel {
-    outline: 2px solid var(--rv-text);
-    outline-offset: 1px;
-  }
   .g-dosecal i,
   .g-legenda i {
     display: block;
@@ -568,58 +561,25 @@ export const graficosRelatorioStyles = css`
   /* ---------- Relatório (1.179.0, o dono: "relatório fora do padrão igual os outros apps"): as opções como no ResolvIA
      (o período e o calendário, as chaves em botões com contorno e o Baixar PDF, 280 px cada no computador), o cabeçalho
      dos apps (.rep-cab), os cartões em mosaico no computador (.rep-grade) e a marca da CorrerIA Code no fim ---------- */
+  /* 1.222.2: o cartão do Filtros e, embaixo, o Baixar PDF: a largura toda no celular, 280 px à direita no computador */
   .rep-tools {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px 8px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
     margin: 0 0 18px;
   }
-  .rep-tools .btn {
+  .rep-tools > .panel.alto-lista {
+    margin: 0;
+  }
+  .rep-tools > .btn {
     justify-content: center;
     min-width: 0;
     text-decoration: none;
   }
-  .rep-tools .select {
-    min-width: 0;
-    width: 100%;
-  }
-  .rep-tools .select.so,
-  .rep-tools .rep-pdf,
-  .rep-tools > .per-field {
-    grid-column: 1 / -1;
-  }
-  /* 1.216.0: o Período em botões, a 18 px do Baixar PDF (os 10 do cartão e mais 8) */
-  .rep-tools > .per-field {
-    margin: 0 0 8px;
-  }
-  /* até 420 px, uma coluna, como no ResolvIA */
-  @media (max-width: 420px) {
-    .rep-tools {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  /* 1.179.0 (o dono, com os prints do Relatório do ResolvIA e do CorrerIA: "veja o relatório do correria os campos se
-     expandem na largura… faz igual do correria que ficou top"): as escolhas num cartão (.panel.rep-tools), na largura toda
-     dele; no computador, as caixas e o Baixar PDF numa linha (12 colunas: as caixas e o PDF com 4 cada, ou o Período com
-     8; 1.180.0: sem as chaves) */
-  .panel.rep-tools {
-    padding: 14px;
-    margin: 0 0 18px;
-    gap: 10px;
-  }
   @media (min-width: 1000px) {
-    .rep-tools {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-    .rep-tools > .select {
-      grid-column: span 4;
-    }
-    .rep-tools > .select.so {
-      grid-column: span 8;
-    }
-    /* 1.216.0: o Período na largura toda; o Baixar PDF no fim, à direita, a 18 px */
-    .rep-tools > .rep-pdf {
-      grid-column: 9 / 13;
+    .rep-tools > .btn {
+      justify-self: end;
+      width: 280px;
     }
   }
   /* o cabeçalho dos apps: a faixa na cor do app, o ícone, Cronolog**IA** · o que é, o título, o período, a contagem e quando */
@@ -870,33 +830,27 @@ function gQuemFaz(icon, q) {
 const MEIO_ANO = 27; // semanas num pedaço do calendário das doses: com mais, os quadrados somem no celular, e ele se divide
 /**
  * 1.194.0: o calendário das doses: cada dia um quadrado (no horário, com atraso, esquecida), as semanas em colunas. 1.221.0:
- * diz que dia é cada um: as letras à esquerda, na ordem da opção Semana, a primeira e a última data em cima, e o toque num
- * dia escreve embaixo as doses dele (no celular, o `title` não aparece).
+ * diz que dia é cada um: as letras à esquerda, na ordem da opção Semana, e a primeira e a última data em cima. 1.222.2 (o dono:
+ * "gráfico é gráfico"): sem o toque num dia; os das esquecidas ficam por escrito embaixo, como no PDF.
  */
-function gDoses(host, icon, d, semana) {
+function gDoses(icon, d, semana) {
   if (d.ainda || !d.total) return gFrase(icon, d);
   const semanas = semanasDasDoses(d.dias, semana);
   // em partes iguais, para os quadrados terem o mesmo tamanho em todas
   const cada = Math.ceil(semanas.length / Math.ceil(semanas.length / MEIO_ANO));
   const pedacos = [];
   for (let i = 0; i < semanas.length; i += cada) pedacos.push(semanas.slice(i, i + cada));
-  const dia = d.dias.find((c) => c.dia === host._doseDia);
-  const toque = (e) => {
-    const { dia: tocado } = e.target.dataset || {};
-    if (!tocado) return;
-    host._doseDia = tocado === host._doseDia ? "" : tocado;
-    host.requestUpdate();
-  };
+  const quais = diasEsquecidos(d.dias);
   const pedaco = (ws) => {
     const datas = datasDoTopo(ws);
     return html`<div class="g-dosecal${cada > 20 ? " longo" : ""}" style="--sem:${cada}">
       <span></span>${letrasDaSemana(semana).map((l) => html`<b>${l}</b>`)}
-      ${ws.map((w, i) => html`<span class=${i && i === ws.length - 1 ? "fim" : ""}>${datas[i]}</span>${w.map((c) => (c ? html`<i class="${estadoDoDia(c)}${c === dia ? " sel" : ""}" data-dia=${c.dia} title=${textoDoDia(c)}></i>` : html`<i class="fora"></i>`))}`)}
+      ${ws.map((w, i) => html`<span class=${i && i === ws.length - 1 ? "fim" : ""}>${datas[i]}</span>${w.map((c) => (c ? html`<i class=${estadoDoDia(c)} title=${textoDoDia(c)}></i>` : html`<i class="fora"></i>`))}`)}
     </div>`;
   };
   return html`${gFrase(icon, d)}
-    <div role="img" aria-label="Doses: ${d.t} no horário, ${d.a} com atraso, ${d.p} ${d.p === 1 ? "esquecida" : "esquecidas"}. ${diasEsquecidos(d.dias)}" @click=${toque}>${pedacos.map(pedaco)}</div>
-    <p class="g-legenda g-dia" aria-live="polite">${dia ? textoDoDia(dia) : "Toque num dia para ver as doses."}</p>
+    <div role="img" aria-label="Doses: ${d.t} no horário, ${d.a} com atraso, ${d.p} ${d.p === 1 ? "esquecida" : "esquecidas"}. ${quais}">${pedacos.map(pedaco)}</div>
+    ${quais ? html`<p class="g-legenda g-dia">${quais}</p>` : nothing}
     <div class="g-legenda"><span><i class="ok"></i>No horário</span><span><i class="atraso"></i>Com atraso</span><span><i class="esquecida"></i>Esquecida</span></div>`;
 }
 
@@ -934,7 +888,7 @@ function gDosesCartao(host, icon, st, pre) {
   if (!st.quemFaz || !(st.doses.total || st.doses.ainda)) return nothing;
   return html`<div class="panel g-panel" id="${pre}-doses">
           ${host._secHead("pill", "Doses de remédio", "Cada dia, até ontem: no horário, com atraso ou esquecida.")}
-          ${gDoses(host, icon, st.doses, st.periodo.semana)}
+          ${gDoses(icon, st.doses, st.periodo.semana)}
         </div>`;
 }
 function gMensalCartao(host, icon, st, pre) {
@@ -1225,12 +1179,17 @@ export function renderCronologiaRelatorio(host, icon) {
   }
 
   // 1.179.0 (o dono: "do relatório do cronologia tirar o abrir tudo e fechar tudo"): sem a .dobrar-linha
+  const shut = grafFiltrosFechado();
   return html`<section class="page relatorio-tela" aria-busy=${st && busy ? "true" : "false"}>
     ${host._renderHead("Relatório", null, nothing, !host._desk)}
-    <div class="panel rep-tools">
+    ${/* 1.222.2 (o dono, com o print do Relatório: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair"; "igual o gerencia"): o Período no Filtros (o dos Gráficos), e só o Baixar PDF fora */ ""}
+    <div class="rep-tools">
+      <div class="panel alto-lista g-filtros"><div class="agrupar ${shut ? "fechado" : ""}">
+      <button type="button" class="agrupar-l filtros-l" id="cr-filtros-l" tabindex="-1" aria-expanded=${shut ? "false" : "true"} @click=${() => grafFiltrosFechar(!shut, host)}>${icon("sliders-horizontal", "lbl-ic")}<span>Filtros</span>${shut ? html`<span class="agrupar-val">· ${nomePeriodo(f, new Date(host._now || Date.now()))}</span>` : nothing}${icon("chevron-down", "seta")}</button>
       ${/* 1.216.0 (o dono, na lista das sobras: "pode ajustar"; a regra das Escolhas em botões): o Período em botões, no
         lugar da caixa de seleção */ ""}
-      ${periodoField(host, icon, f, st, upd)}
+      ${shut ? nothing : periodoField(host, icon, f, st, upd)}
+      </div></div>
       <a class="btn primary rep-pdf" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>
     </div>
     ${body}

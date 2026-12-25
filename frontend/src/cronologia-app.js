@@ -606,8 +606,6 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       // 1.200.0 (o dono, com o print do Relatório do CorrerIA: "Tirar opção de retrair, relatório não deve ter essa
       // opção"): os cartões do Relatório ficam sempre abertos, sem a seta
       if (card.closest(".relatorio-tela")) continue;
-      // 1.222.0: os cartões do Sobre não dobram (PADROES.md)
-      if (card.closest(".about")) continue;
       const head = card.firstElementChild;
       if (!head || !head.matches(HEAD) || head.matches(".chores-head.sub")) continue;
       head.classList.add("fold-head");
@@ -2628,7 +2626,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         appending,
         flash: 0,
         error: window.isSecureContext === false
-          ? "A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher."
+          ? "A câmera não abre aqui. Escolha uma foto."
           : "Este navegador não deixa o app usar a câmera. Escolha uma foto: dá para tirar na hora pela câmera do celular e depois escolher.",
       };
       this._camEntry(chat);

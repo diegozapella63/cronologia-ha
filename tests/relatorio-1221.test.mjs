@@ -499,22 +499,15 @@ describe("o calendário das doses diz que dia é cada quadrado (CR-T20)", () => 
   const c = casa();
   const rep = cronologiaReportData({ ...c, ...MES, historico: historicoDe(c).ler() });
 
-  it("na tela: o toque num dia diz as doses dele, e outro toque tira", () => {
+  it("na tela: os dias das esquecidas por escrito, sem nada para tocar (1.222.2)", () => {
     const h = host({ _grafData: rep });
-    const v = () => cartao(renderCronologiaGraficos(h, ic), "cg-doses");
-    assert.match(v(), /<b>S<\/b><b>T<\/b><b>Q<\/b><b>Q<\/b><b>S<\/b><b>S<\/b><b>D<\/b>/);
-    assert.match(v(), /<span class="">01\/12<\/span>[\s\S]*<span class="fim">15\/12<\/span>/);
-    assert.match(v(), /<p class="g-legenda g-dia" aria-live="polite">Toque num dia para ver as doses\.<\/p>/);
-    assert.match(v(), /aria-label="Doses: 28 no horário, 1 com atraso, 1 esquecida\. Esquecidas em 12\/12\."/);
-    const toca = (dataset) => controls(renderCronologiaGraficos(h, ic)).find((x) => /aria-label="Doses:/.test(x.attrs)).on.click({ target: { dataset } });
-    toca({ dia: "2026-12-12" });
-    assert.match(v(), /<i class="esquecida sel" data-dia="2026-12-12" title="12\/12: 1 esquecida, 1 no horário"><\/i>/);
-    assert.match(v(), /aria-live="polite">12\/12: 1 esquecida, 1 no horário<\/p>/);
-    toca({});
-    assert.equal(h._doseDia, "2026-12-12", "fora de um dia: nada muda");
-    toca({ dia: "2026-12-12" });
-    assert.equal(h._doseDia, "");
-    assert.equal(h.vezes, 2);
+    const v = cartao(renderCronologiaGraficos(h, ic), "cg-doses");
+    assert.match(v, /<b>S<\/b><b>T<\/b><b>Q<\/b><b>Q<\/b><b>S<\/b><b>S<\/b><b>D<\/b>/);
+    assert.match(v, /<span class="">01\/12<\/span>[\s\S]*<span class="fim">15\/12<\/span>/);
+    assert.match(v, /<p class="g-legenda g-dia">Esquecidas em 12\/12\.<\/p>/);
+    assert.match(v, /aria-label="Doses: 28 no horário, 1 com atraso, 1 esquecida\. Esquecidas em 12\/12\."/);
+    assert.match(v, /<i class="esquecida" title="12\/12: 1 esquecida, 1 no horário"><\/i>/);
+    assert.ok(!controls(renderCronologiaGraficos(h, ic)).some((x) => /aria-label="Doses:/.test(x.attrs) && x.on && x.on.click));
   });
 
   it("no PDF: as letras, as datas, a legenda e que dias foram", () => {
@@ -527,7 +520,7 @@ describe("o calendário das doses diz que dia é cada quadrado (CR-T20)", () => 
     const longo = { ...rep, doses: { ...rep.doses, dias: dias("2025-12-17", "2026-12-15").map((d) => D(d, 1)), p: 0 } };
     const html = cartao(telaGraf(longo), "cg-doses");
     assert.equal((html.match(/class="g-dosecal longo"/g) || []).length, 2);
-    assert.equal((html.match(/data-dia=/g) || []).length, 364);
+    assert.equal((html.match(/<i class="ok" title=/g) || []).length, 364);
     // as mesmas colunas nos dois: os quadrados não crescem no pedaço com menos semanas
     const sem = (h) => (h.match(/--sem:\d+/g) || []).join();
     assert.equal(sem(html), "--sem:27,--sem:27");

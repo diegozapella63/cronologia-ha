@@ -30,6 +30,12 @@ async def main():
             check(hero.startswith("CorrerIA Code") and "desenvolvimento de softwares" in hero.lower(), f"{tag}: CorrerIA Code, desenvolvimento de softwares ({hero})")
             why = " ".join((await a.locator(".about-why").inner_text()).split())
             check("programador sem tempo" in why and "IA para rodar tudo isso aqui" in why, f"{tag}: why CorrerIA ({why[:60]}…)")
+            # 1.222.2: the cards fold by the title, and the Fechar tudo is at the top
+            check((await a.locator(".about .dobrar-tudo").inner_text()).strip() == "Fechar tudo", f"{tag}: the Fechar tudo")
+            await a.locator(".about-why > .mais-head").click(); await A.wait_for_timeout(250)
+            check(not await a.locator(".about-why > p").is_visible(), f"{tag}: a tap on the title closes the card")
+            await a.locator(".about-why > .mais-head").click(); await A.wait_for_timeout(250)
+            check(await a.locator(".about-why > p").is_visible(), f"{tag}: and another opens it")
             rows = a.locator(".about-apps .ab-row")
             hrefs = [await rows.nth(i).get_attribute("href") for i in range(await rows.count())]
             check(hrefs == [f"{GH}/{r}" for _, r in APPS], f"{tag}: the eight apps, each to its GitHub ({hrefs})")

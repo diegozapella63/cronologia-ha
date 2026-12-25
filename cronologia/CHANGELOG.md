@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.222.2
+
+- **Relatório**: o período fica no **Filtros**, que fecha pelo título. O **Baixar PDF** fica fora, sempre à vista.
+- **Sobre**: os cartões **Por que CorrerIA?** e **Os apps** voltam a fechar pelo título, com a seta, e o **Fechar tudo** fica no alto.
+- **Gráficos**: os dias com dose esquecida ficam escritos embaixo do calendário das doses, sem precisar tocar no dia.
+- **Câmera**: quando ela não abre, o aviso é curto e traz o **Escolher foto**.
+
 ## 1.222.1
 
 - **Feito logo depois do Desfazer**: a rotina fica feita e dá os pontos. Antes, num celular lento, aparecia «Feito por…», e ela continuava por fazer.

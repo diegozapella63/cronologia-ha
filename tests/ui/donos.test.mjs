@@ -71,10 +71,11 @@ describe("1.154.0: Abrir tudo e Fechar tudo nas telas do Mais", () => {
     assert.doesNotMatch(js, /res-n">\$\{plural\(nShown[^\n]*dobrar-tudo/);
     assert.match(ler("frontend/src/cal-styles.js"), /\.busca-linha\.cat-busca > \.cat-search \{\s*flex: 1;/);
   });
-  it("sobre: no button", async () => {
+  // 1.222.2 (o dono: "cade o botão de retrair igual os outros 'sobres'?"): o Sobre fecha de novo, com o Fechar tudo
+  it("sobre: the button, as in the other screens", async () => {
     const app = await novoApp();
     app._view = () => ({ name: "more", tab: "sobre" });
-    assert.doesNotMatch(render(app._renderMore()).html, /dobrar-tudo/);
+    assert.match(render(app._renderMore()).html, /<div class="dobrar-linha"><button type="button" class="dobrar-tudo"/);
   });
   it("Férias: the card has a heading (Dias fora), so it folds", async () => {
     const app = await novoApp();

@@ -335,7 +335,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rGraf.html, /title="Todos: 2"/);
   // o calendário: começa na terça (1/12/2026): 1.221.0, com a semana de segunda, um quadrado fora antes e um depois
   assert.equal((rGraf.html.match(/<i class="fora"><\/i>/g) || []).length, 2);
-  assert.match(rGraf.html, /<i class="fora"><\/i><i class="ok" data-dia="2026-12-01" title="01\/12: 2 no horário"><\/i><i class="atraso"[^>]*><\/i><i class="esquecida" data-dia="2026-12-03" title="03\/12: 1 esquecida, 1 no horário"><\/i><i class="nada"[^>]*><\/i><i class="sem" data-dia="2026-12-05" title="05\/12: sem registro"><\/i><i class="fora">/);
+  assert.match(rGraf.html, /<i class="fora"><\/i><i class="ok" title="01\/12: 2 no horário"><\/i><i class="atraso"[^>]*><\/i><i class="esquecida" title="03\/12: 1 esquecida, 1 no horário"><\/i><i class="nada"[^>]*><\/i><i class="sem" title="05\/12: sem registro"><\/i><i class="fora">/);
   assert.match(rGraf.html, /aria-label="Feito × esperado: nov 80%, dez —"/);
   assert.match(rGraf.html, /style="height:95%" title="Remédios: 95%"/);
   // ainda juntando: só a frase
@@ -377,7 +377,9 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
   assert.match(rRel.html, /class="rep-marca"/);
   assert.match(rRel.html, /btn primary rep-pdf"/);
   // o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria que ficou top"
-  assert.match(rRel.html, /<div class="panel rep-tools">/, "num cartão");
+  // 1.222.2 (o dono: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair")
+  assert.match(rRel.html, /<div class="rep-tools">\s*<div class="panel alto-lista g-filtros"><div class="agrupar[^"]*">\s*<button type="button" class="agrupar-l filtros-l" id="cr-filtros-l"/, "o Período no Filtros");
+  assert.match(rRel.html, /per-field[\s\S]*<\/div><\/div>\s*<a class="btn primary rep-pdf"/, "o Baixar PDF fora do cartão");
   // 1.216.0: o Período em botões (sem a caixa de seleção), um por período, o escolhido marcado
   assert.doesNotMatch(rRel.html, /<select[^>]*aria-label="Período"/);
   assert.match(rRel.html, /class="field per-field" role="group" aria-label="Período"/);

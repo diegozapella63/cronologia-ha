@@ -127,7 +127,7 @@ async def main():
               const r = el.shadowRoot.querySelector('.relatorio-tela');
               const h = r.querySelector('#cr-resumo > .mais-head, #cr-resumo > .sec-head, #cr-resumo > :first-child');
               h.click();
-              return { dobra: r.querySelectorAll('.panel.dobra, .fold-head, [aria-expanded]').length,
+              return { dobra: r.querySelectorAll('.panel.dobra, .fold-head, [aria-expanded]:not(.filtros-l)').length,
                        seta: h ? getComputedStyle(h, '::after').content : '', paineis: r.querySelectorAll('.panel').length };
             }""")
             await pg.wait_for_timeout(400)
@@ -143,10 +143,10 @@ async def main():
                   and [p[0] for p in m["pers"] if p[1]] == ["Este mês"], f"{w} px: o Período em botões, um marcado ({m['periodo']}, {m['pers']})")
             if w >= 1000:
                 # 1.216.0: o Período em botões numa linha só, na largura toda do cartão; o Baixar PDF no fim, à direita
-                pl = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('.rep-tools').getBoundingClientRect();
+                pl = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('.rep-tools > .panel').getBoundingClientRect();
                   const ks = [...r.querySelectorAll('.rep-tools .per-field .pick')].map((k) => k.getBoundingClientRect()), p = r.querySelector('.rep-pdf').getBoundingClientRect();
                   return {linhas: new Set(ks.map((k) => Math.round(k.top))).size, dir: Math.round(c.right - ks[ks.length - 1].right), pdf: Math.round(c.right - p.right), esq: Math.round(ks[0].left - c.left)}; }""")
-                check(pl["linhas"] == 1 and pl["dir"] == pl["esq"] and pl["pdf"] == pl["esq"], f"{w} px: o Período numa linha, na largura do cartão; o Baixar PDF à direita ({pl})")
+                check(pl["linhas"] == 1 and pl["dir"] == pl["esq"] and pl["pdf"] == 0, f"{w} px: o Período numa linha, na largura do cartão; o Baixar PDF embaixo dele, à direita ({pl})")
                 check(m["colunas"] == 2 and m["mosaico"], f"{w} px: os cartões em duas colunas, em mosaico ({m['colunas']}, {m['mosaico']})")
             else:
                 check(m["colunas"] <= 1, f"{w} px: uma coluna no celular ({m['colunas']})")
@@ -161,10 +161,18 @@ async def main():
             await pg.screenshot(path=f"{SP}/shots/crrel-{w}-{tema}.png")
             # 1.219.0 (o dono: "tirar o de quem é do filtro de relatórios"): o relatório é da casa toda, na tela e no PDF
             check(await a.locator(".rep-tools .quem-field").count() == 0 and "cal=" not in href and "quem=" not in href, f"{w} px › Relatório: sem o De quem é ({href})")
-            rt = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('.rep-tools').getBoundingClientRect(),
-              per = r.querySelector('.rep-tools .per-field').getBoundingClientRect(), pdf = r.querySelector('.rep-pdf').getBoundingClientRect();
-              return {respiro: [Math.round(per.top - c.top), Math.round(c.bottom - pdf.bottom)], vao: Math.round(pdf.top - per.bottom)}; }""")
-            check(abs(rt["respiro"][0] - rt["respiro"][1]) <= 2 and abs(rt["vao"] - 18) <= 1, f"{w} px › Relatório: o cartão com o mesmo respiro em cima e embaixo, o Baixar PDF a 18 px do Período ({rt})")
+            # 1.222.2 (o dono: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do
+            # retrair"): o Período no Filtros, que fecha pelo título, com o escolhido ao lado; o Baixar PDF fora, sempre à vista
+            rt = await pg.evaluate("""() => { const r = document.querySelector('cronologia-app').shadowRoot, c = r.querySelector('.rep-tools > .panel').getBoundingClientRect(),
+              pdf = r.querySelector('.rep-tools > .rep-pdf').getBoundingClientRect();
+              return {vao: Math.round(pdf.top - c.bottom), larg: Math.round(pdf.width), cartao: Math.round(c.width)}; }""")
+            check(rt["vao"] == 18 and rt["larg"] == (280 if w >= 1000 else rt["cartao"]), f"{w} px › Relatório: o Baixar PDF a 18 px do cartão do Filtros ({rt})")
+            fl = a.locator(".rep-tools .filtros-l")
+            await fl.click(); await pg.wait_for_timeout(300)
+            check(await fl.get_attribute("aria-expanded") == "false" and " ".join((await fl.inner_text()).split()) == "Filtros · Este mês" and await a.locator(".rep-tools .per-field").count() == 0
+                  and await a.locator(".rep-tools > .rep-pdf").is_visible(), f"{w} px › Relatório: o Filtros fechado, com o Baixar PDF à vista ({await fl.inner_text()!r})")
+            await pg.screenshot(path=f"{SP}/shots/crrel-{w}-{tema}-fechado.png")
+            await fl.click(); await pg.wait_for_timeout(300)
             # 1.219.0 (o dono: "filtros por data também precisam de um Outro"): o Outro abre o De e o Até, com os últimos 30 dias; o
             # alto do relatório e o PDF seguem as datas
             await a.locator(".rep-tools .per-field button", has_text="Outro").click(); await pg.wait_for_timeout(500)
@@ -236,6 +244,9 @@ async def main():
             gg = await pg.evaluate(GRAF, "cg")
             check(gg["ids"][:5] == ["cg-filtros", "cg-resumo", "cg-quem", "cg-doses", "cg-mensal"] and not gg["contas"], f"{w} px › Gráficos: os mesmos do Relatório, logo depois do Resumo ({gg['ids']})")
             check("esquecida" in gg["frases"]["doses"] and "ruim" in gg["frases"]["doses"], f"{w} px › Gráficos: as doses sem marcação são notícia ruim ({gg['frases']['doses'][:90]})")
+            # 1.222.2 (o dono: "gráfico é gráfico"): nada para clicar dentro de um gráfico
+            soltos = await pg.evaluate("() => { const r = document.querySelector('cronologia-app').shadowRoot; return [...r.querySelectorAll('.panel[id^=cg-]:not(#cg-filtros)')].flatMap((p) => [...p.querySelectorAll('a, button, [role=button]')].filter((e) => !e.closest('.fold-head')).map((e) => p.id + ': ' + e.outerHTML.slice(0, 80))); }")
+            check(soltos == [], f"{w} px › Gráficos: nada para clicar dentro deles ({soltos})")
             for k in ("quem", "doses", "mensal", "atrasadas"):
                 await pg.locator("cronologia-app").locator(f"#cg-{k}").screenshot(path=f"{SP}/shots/crgraf-{w}-{tema}-{k}.png")
             ga = await pg.evaluate(ATRASADAS, "cg")
