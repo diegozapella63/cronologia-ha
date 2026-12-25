@@ -42,6 +42,8 @@ import { Todos } from "./lib/todos.js";
 import { Mirror } from "./lib/mirror.js";
 import { appData, eventsCSV, backupZip, parseImport, zipEntries, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
 import { Arquivos, ROTULOS, MAX_BYTES as MAX_ANEXO, MAX_POR_ITEM, hashDe, notebookEstado, deixarNoNotebook, slugDe } from "./lib/arquivos.js";
+import { Apagados } from "./lib/apagados.js";
+import { copiasAntigas, tirarCopias } from "./lib/copias.js";
 import { asActor } from "./lib/actor.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { Correria, ROTA as FERRAMENTAS_ROTA, lembrarTela, telaGuardada } from "./lib/correria.js";
@@ -465,6 +467,8 @@ Object.assign(home.trocas, {
   anexos: arquivos,
   espera: Number(process.env.CRONOLOGIA_ESPERA_MS) || 30000, // o env: só nos testes
 });
+// 1.231.0: Dados › Apagados: o que a tela, o Selecionar e o CorrerIA apagam (pelo changeEvent)
+const apagados = (home.trocas.apagados = new Apagados({ dir: DATA_DIR, log, home, arquivos, nome: nomeDoCal, dizer }));
 
 /**
  * Os eventos de cada calendário (o .zip, o .csv e os do app nos dados): {cals: [{entity_id, name, events: as vezes, series}],
@@ -517,6 +521,7 @@ const anexosDaVersao = (name) => (nome) => {
 /** Os eventos que voltaram: os anexos vão com eles, e as telas leem de novo os calendários que mudaram. */
 function voltaram(v) {
   for (const [de, t] of v.trocas) arquivos.mover(de, t.para);
+  apagados.voltou(v.trocas);
   for (const id of v.calendarios) {
     home.noteCalendar(id);
     home.refreshCalendar(id);
@@ -555,6 +560,20 @@ const porTambem = (events) =>
     voltaram(v);
     home.changed();
     return { events: v.voltaram, haviam: v.haviam, faltou: v.faltou };
+  });
+
+/** 1.231.0: o Trazer de volta dos Apagados, e o Desfazer de quem apagou. para: outro calendário, quando o de antes não existe mais. */
+const trazerDeVolta = (ids, para = "") =>
+  trocarDados(async () => {
+    await conectado();
+    return apagados.voltar(ids, para);
+  });
+/** 1.231.0: as cópias antigas de rotinas saem do Google (lib/copias.js). -> {sairam, faltam, erro: a frase} */
+const semCopias = (chaves) =>
+  trocarDados(async () => {
+    await conectado();
+    const r = await tirarCopias(home, chaves, log);
+    return { ...r, erro: r.erro ? dizer(r.erro) : "" };
   });
 
 /**
@@ -605,6 +624,7 @@ const comecarDoZero = () =>
       home.refreshCalendar(c.entity_id);
     }
     fs.rmSync(historico.arquivo, { force: true }); // 1.222.0: os Gráficos também começam do zero
+    home.trocas.apagados.zerar(); // 1.231.0
     log.info(`Começar do zero: ${apagados} eventos apagados de ${cals.length} calendários`);
     mirror.schedule(0);
     return { ...counts(), events: apagados, ficou };
@@ -722,6 +742,10 @@ const ferramentas = new Ferramentas({
   backup: () => makeBackup(),
   prefsChanged: () => pushPrefs(), // 1.120.0: cronologia_mudar_calendario: as telas abertas veem na hora
   deleteEvent: (cal, uid, opts) => changeEvent("calendar/event/delete", cal, uid, null, opts),
+  apagados: () => apagados.lista(),
+  trazerDeVolta,
+  copias: () => copiasAntigas(home),
+  tirarCopias: semCopias,
   log,
   // 1.110.0: the reading of a photo or a PDF by the AI of this app (the Leitura por IA of the screen), for cronologia_ler_arquivo
   ler: async ({ text, images }) => {
@@ -922,6 +946,8 @@ class Session {
           if (!(Number.isInteger(body.cada) && body.cada >= 2 && body.cada <= 120)) return this.error(id, "invalid_format", "A conta se repete de 2 a 120 meses");
         }
         if (c.categoria) body.categoria = String(c.categoria).slice(0, 60);
+        // 1.231.0 (CR-R41): no último dia do mês ou no último dia útil, só com o GerencIA que diz que sabe
+        if (["mensal", "meses"].includes(body.repete) && (gerencia.state.no_mes || []).includes(c.no_mes)) body.no_mes = c.no_mes;
         return this.result(id, await gerencia.act("nova", body));
       }
 
@@ -1030,6 +1056,19 @@ class Session {
       // 1.221.0: o que o Restaurar deixou de fora por já estar no calendário em outro dia ou horário, e a pessoa quer também
       case "cronologia/data/bring":
         return this.result(id, await porTambem(msg.events));
+
+      // 1.231.0: Dados › Apagados, os nomes do MemorIA
+      case "cronologia/apagados/list":
+        return this.result(id, apagados.lista());
+      case "cronologia/apagados/voltar": {
+        const para = String(msg.entity_id || "");
+        if (para && !isCal(para)) return this.error(id, "invalid_format", "Não é um calendário");
+        return this.result(id, await trazerDeVolta([].concat(msg.ids || []).map(String), para));
+      }
+      case "cronologia/copias/list":
+        return this.result(id, copiasAntigas(home));
+      case "cronologia/copias/tirar":
+        return this.result(id, await semCopias([].concat(msg.keys || []).map(String)));
 
       // Começar do zero (1.128.0): the marks, the placar and the app's events in the calendars that are on here go (only
       // those with its mark, 1.176.16); the settings stay. The copy in Versões anteriores keeps them, and restoring brings them back.
@@ -1915,6 +1954,10 @@ setInterval(fecharHistorico, 3600 * 1000);
 const BACKUP_MS = DEV ? Number(process.env.CRONOLOGIA_BACKUP_MS) || 0 : 0;
 setTimeout(backupSozinho, BACKUP_MS || 60 * 1000);
 setInterval(backupSozinho, BACKUP_MS || 3600 * 1000);
+
+// 1.231.0: os Apagados que fizeram 30 dias saem
+apagados.limpa();
+setInterval(() => apagados.limpa(), 3600 * 1000);
 
 server.listen(PORT, () => log.info(`CronologIA ${VERSION} ouvindo na porta ${PORT}${DEV ? " (modo dev)" : ""}`));
 home.start();

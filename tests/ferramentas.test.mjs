@@ -155,8 +155,8 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
       assert.equal(typeof t.grava, "boolean");
       assert.equal(typeof t.apaga, "boolean");
     }
-    assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "mudar_extrato", "demeritos", "pessoas", "gerenciar_voo"]);
-    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "ler_arquivo", "calendarios", "opcoes", "anexos", "indicadores", "feriados", "agora", "rotinas_esquecidas", "voos", "cotas", "informacoes_medicas"]); // 1.193.0: os anexos (só lista); 1.194.0: os indicadores; 1.203.0: voos e cotas; 1.207.0: informacoes_medicas
+    assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "copias_antigas", "mudar_extrato", "demeritos", "pessoas", "gerenciar_voo"]);
+    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "apagados", "ler_arquivo", "calendarios", "opcoes", "anexos", "indicadores", "feriados", "agora", "rotinas_esquecidas", "voos", "cotas", "informacoes_medicas"]); // 1.193.0: os anexos (só lista); 1.194.0: os indicadores; 1.203.0: voos e cotas; 1.207.0: informacoes_medicas; 1.231.0: apagados
     assert.equal(FERRAMENTAS[0].nome, "resumo");
     assert.match(INSTRUCOES, /cronologia_resumo/);
     assert.match(INSTRUCOES, /AAAA-MM-DD/);
@@ -183,10 +183,10 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
     assert.deepEqual(nomes().filter((n) => !nomes({ ia: false }).includes(n)), ["ler_arquivo"]);
     // the list of the app: by its switches (the placar on in setup; the ResolvIA off)
     const { f, store } = setup();
-    assert.deepEqual(f.ligados(), { placar: true, resolvia: false, feriados: true, ia: true });
-    assert.deepEqual(f.listar().map((t) => t.nome), nomes({ resolvia: false }));
+    assert.deepEqual(f.ligados(), { placar: true, resolvia: false, feriados: true, ia: true, copias: false });
+    assert.deepEqual(f.listar().map((t) => t.nome), nomes({ resolvia: false, copias: false }));
     store.setApp({ score: { enabled: false, participants: ["Ana"] }, feriados: false, ai_off: true, resolvia_on: true });
-    assert.deepEqual(f.ligados(), { placar: false, resolvia: true, feriados: false, ia: false });
+    assert.deepEqual(f.ligados(), { placar: false, resolvia: true, feriados: false, ia: false, copias: false });
     assert.ok(!f.listar().some((t) => ["placar", "feriados", "ler_arquivo"].includes(t.nome)));
   });
   it("1.192.0: Opções › Feriados by the tools: opcoes shows it, mudar_opcoes turns it off and on, the tool refuses while off", async () => {
@@ -279,6 +279,7 @@ describe("dates, times and ids as the AI writes them", () => {
     assert.equal(repeteTexto("RRULE:FREQ=DAILY;INTERVAL=2"), "a cada 2 dias");
     assert.equal(repeteTexto("FREQ=WEEKLY;BYDAY=MO,WE"), "toda semana (seg, qua)");
     assert.equal(repeteTexto("FREQ=MONTHLY;COUNT=3"), "todo mês, 3 vezes");
+    assert.equal(repeteTexto("FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;UNTIL=20270331"), "todo mês (no último dia útil) até 31/03/2027");
     assert.equal(repeteTexto("FREQ=YEARLY;UNTIL=20271231"), "todo ano até 31/12/2027");
     assert.equal(repeteTexto("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1"), "todo ano (29/02; nos anos sem ele, 28/02)");
     // 23:59:59 of 15/12 here is 02:59:59 of 16/12 in UTC
@@ -669,6 +670,59 @@ describe("criar_compromisso", () => {
     await call("editar_compromisso", { id: "calendar.pessoal|luz|2026-10-31", data: "2026-12-31" });
     assert.equal(calls.at(-1)[3].rrule, DIA31);
   });
+  it("1.231.0: no último dia do mês e no último dia útil (no_mes): a data vai para o dia certo, e a repetição é a de todo mês", async () => {
+    const { call, calls, refused } = setup();
+    let r = await call("criar_compromisso", { titulo: "Aluguel", tipo: "conta", valor: 900, data: "2027-01-10", no_mes: "ultimo_dia_util" });
+    assert.deepEqual([calls[0][2].start, calls[0][2].end, calls[0][2].rrule], ["2027-01-29", "2027-01-30", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"]);
+    assert.match(r.texto, /29\/01\/2027.* · todo mês \(no último dia útil\)/);
+    r = await call("criar_compromisso", { titulo: "Fechar o caixa", tipo: "rotina", no_mes: "ultimo_dia", a_cada: "2 meses", repete_ate: "2027-12-31" });
+    assert.deepEqual([calls[1][2].start, calls[1][2].rrule], ["2026-11-30", "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1;UNTIL=20271231"]);
+    assert.match(r.texto, /a cada 2 meses \(no último dia\) até 31\/12\/2027/);
+    // sem o repete, a rotina é a de todo mês (e não a de todo dia); com «dia», é a de sempre
+    await call("criar_compromisso", { titulo: "Fechar o caixa", tipo: "rotina", no_mes: "dia", data: "2026-12-10" });
+    assert.deepEqual([calls[2][2].start, calls[2][2].rrule], ["2026-12-10", "FREQ=MONTHLY"]);
+    // no último dia do mês, com a hora já passada: a primeira é a do mês que vem, no dia certo dele
+    mock.timers.setTime(at(2026, 12, 31, 14, 0).getTime());
+    await call("criar_compromisso", { titulo: "Fechar o caixa", tipo: "rotina", inicio: "09:00", no_mes: "ultimo_dia_util" });
+    assert.equal(calls[3][2].start, "2027-01-29T09:00:00-03:00");
+    await refused("criar_compromisso", { titulo: "x", no_mes: "primeiro" }, /no_mes: dia, ultimo_dia, ultimo_dia_util\./);
+    await refused("criar_compromisso", { titulo: "x", repete: "semanal", no_mes: "ultimo_dia" }, /no_mes vale só na repetição de todo mês/);
+    await refused("criar_compromisso", { titulo: "x", tipo: "conta", valor: 10, repete: "nao", no_mes: "ultimo_dia" }, /no_mes vale só na repetição de todo mês/);
+    await refused("criar_compromisso", { titulo: "x", tipo: "manutencao", no_mes: "ultimo_dia" }, /Manutenção se repete pelo a_cada/);
+  });
+  it("1.231.0: mudar uma série para o fim do mês, dentro dele e de volta; num dia só, a data fica livre", async () => {
+    const { call, calls, evs, refused } = setup();
+    const ULTIMO = "FREQ=MONTHLY;BYMONTHDAY=-1";
+    const UTIL = "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1";
+    const muda = async (dia, rrule, args, escopo = "este_e_proximos") => {
+      const rid = dia.replaceAll("-", "");
+      evs["calendar.pessoal"] = [{ uid: "luz", summary: "Luz", start: dia, end: addDaysYmd(dia, 1), description: "#conta\nValor: R$ 100,00", ...(rrule ? { rrule, recurrence_id: rid } : {}) }];
+      const r = await call("editar_compromisso", { id: `calendar.pessoal|luz|${rrule ? rid : dia}`, escopo, ...args });
+      const ev = calls.at(-1)[3];
+      return [ev.start, ev.rrule, r.texto];
+    };
+    let [start, rrule, texto] = await muda("2026-12-10", "FREQ=MONTHLY", { no_mes: "ultimo_dia_util" }, "este");
+    assert.deepEqual([start, rrule], ["2026-12-31", UTIL]);
+    assert.match(texto, /Alterado \(este e os próximos\): .*no último dia útil.* Antes: .*todo mês/);
+    assert.deepEqual((await muda("2027-01-29", UTIL, { no_mes: "ultimo_dia" })).slice(0, 2), ["2027-01-31", ULTIMO]);
+    assert.deepEqual((await muda("2027-01-31", ULTIMO, { no_mes: "dia", data: "2027-02-05" })).slice(0, 2), ["2027-02-05", "FREQ=MONTHLY"], "de volta para o dia da data");
+    assert.deepEqual((await muda("2027-01-31", `${ULTIMO};INTERVAL=2`, { no_mes: "ultimo_dia_util" })).slice(0, 2), ["2027-01-29", "FREQ=MONTHLY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"], "o «a cada 2» fica");
+    // a data nova da série vai para o dia certo do mês dela; a de um dia só, não
+    assert.deepEqual((await muda("2026-12-31", ULTIMO, { data: "2027-02-10" })).slice(0, 2), ["2027-02-28", ULTIMO]);
+    assert.deepEqual((await muda("2026-12-31", ULTIMO, { data: "2026-12-28" }, "este")).slice(0, 2), ["2026-12-28", undefined]);
+    assert.deepEqual((await muda("2026-12-31", ULTIMO, { repete_ate: "2027-06-30" })).slice(0, 2), ["2026-12-31", `${ULTIMO};UNTIL=20270630`]);
+    // o repete novo, sem o no_mes, é o do dia da data; e a que não se repetia passa a se repetir
+    assert.deepEqual((await muda("2026-11-30", ULTIMO, { repete: "mensal" })).slice(0, 2), ["2026-11-30", "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1"]);
+    assert.deepEqual((await muda("2026-12-10", "FREQ=WEEKLY", { no_mes: "ultimo_dia" })).slice(0, 2), ["2026-12-31", ULTIMO]);
+    assert.deepEqual((await muda("2026-12-10", "", { no_mes: "ultimo_dia" })).slice(0, 2), ["2026-12-31", ULTIMO]);
+    evs["calendar.pessoal"] = [{ uid: "luz", summary: "Luz", start: "2026-12-10", end: "2026-12-11", rrule: "FREQ=WEEKLY", recurrence_id: "20261210" }];
+    const id = "calendar.pessoal|luz|20261210";
+    await refused("editar_compromisso", { id, no_mes: "dia" }, /no_mes vale só na repetição de todo mês/);
+    await refused("editar_compromisso", { id, no_mes: "ultimo_dia", repete: "nao" }, /no_mes vale só na repetição de todo mês/);
+    await refused("editar_compromisso", { id, no_mes: "ultimo_dia", a_cada: "3 semanas" }, /no_mes vale só na repetição de todo mês/);
+    await refused("editar_compromisso", { id: "calendar.casa|filtro|2026-10-30", no_mes: "ultimo_dia" }, /Manutenção se repete pelo a_cada/);
+    await refused("editar_compromisso", { id: "calendar.casa|cama|2026-11-02", no_mes: "ultimo_dia" }, /Rotina com volta_dias não usa no_mes\./);
+  });
   it("a chore: all day with a part of the day, points; or one that comes back N days after done (no repetition rule)", async () => {
     const { call, calls, refused } = setup();
     await call("criar_compromisso", { titulo: "Regar as plantas", tipo: "rotina", periodo: "manha", pontos: 5, quem: "Ana" });
@@ -884,22 +938,25 @@ describe("editar_compromisso", () => {
   });
 });
 
+/** O que o apagar pediu, fora como o evento era. */
+const como = ([, , , { antes, ...opts }]) => opts;
+
 describe("apagar_compromisso", () => {
   it("a single event; a repeating one: this day, this and the next ones, the whole series", async () => {
     const { call, calls, refused } = setup();
     let r = await call("apagar_compromisso", { id: "calendar.pessoal|dent|2026-11-03T15:00:00-03:00" });
-    assert.deepEqual(calls[0], ["delete", "calendar.pessoal", "dent", {}]);
+    assert.deepEqual([calls[0].slice(0, 3), calls[0][3].antes.summary], [["delete", "calendar.pessoal", "dent"], "Dentista"]); // 1.231.0: e como era, para os Apagados
     assert.equal(r.texto, "Apagado: Dentista · 03/11/2026 (terça) 15:00–16:00 · Pessoal da Ana.");
     r = await call("apagar_compromisso", { id: "calendar.pessoal|pil|20261102T180000" });
-    assert.deepEqual(calls[1][3], { recurrence_id: "20261102T180000" });
+    assert.deepEqual(como(calls[1]), { recurrence_id: "20261102T180000" });
     assert.match(r.texto, /^Apagado \(só este dia\)/);
     const s2 = setup();
     r = await s2.call("apagar_compromisso", { id: "calendar.pessoal|pil|20261102T180000", escopo: "este_e_proximos" });
-    assert.deepEqual(s2.calls[0][3], { recurrence_id: "20261102T180000", recurrence_range: "THISANDFUTURE" });
+    assert.deepEqual(como(s2.calls[0]), { recurrence_id: "20261102T180000", recurrence_range: "THISANDFUTURE" });
     assert.match(r.texto, /este e os próximos/);
     const s3 = setup();
     r = await s3.call("apagar_compromisso", { id: "calendar.casa|lixo|20261102", escopo: "todos" });
-    assert.deepEqual(s3.calls[0][3], {});
+    assert.deepEqual(como(s3.calls[0]), {});
     assert.match(r.texto, /^Apagado \(a série toda\): Tirar o lixo · 02\/11\/2026 \(segunda\), dia todo · Casa · rotina da casa \(Ana, 10 pontos\) · todo dia\.$/);
     await refused("apagar_compromisso", { id: "calendar.feriados|fin|2026-11-02" }, /não deixa apagar/);
     await refused("apagar_compromisso", { id: "calendar.feriados|Sem uid|2026-11-02T10:00:00-03:00" }, /identificador/);
@@ -910,13 +967,84 @@ describe("apagar_compromisso", () => {
     const s = setup();
     s.evs["calendar.familia"].push({ uid: "vit9xk2@google.com", summary: "Vitamina C", start: "2026-11-02T08:00:00-03:00", end: "2026-11-02T08:15:00-03:00", rrule: "FREQ=DAILY", recurrence_id: "vit9xk2_20261102T110000Z", description: "#remédio\nDose: 1 comprimido\nQuem toma: Beto" });
     const r = await s.call("apagar_compromisso", { id: "calendar.familia|vit9xk2@google.com|vit9xk2_20261102T110000Z", escopo: "este_e_proximos" });
-    assert.deepEqual(s.calls[0][3], { recurrence_id: "vit9xk2_20261102T110000Z", recurrence_range: "THISANDFUTURE" });
+    assert.deepEqual(como(s.calls[0]), { recurrence_id: "vit9xk2_20261102T110000Z", recurrence_range: "THISANDFUTURE" });
     assert.match(r.texto, /^Apagado \(este e os próximos\): Vitamina C/);
   });
 
   it("1.174.1: stopping a medicine is this and the next ones, said to the AI", () => {
     const t = FERRAMENTAS.find((x) => x.nome === "apagar_compromisso");
     assert.match(t.descricao, /não toma mais.*este_e_proximos/);
+  });
+});
+
+describe("apagados e trazer_de_volta (1.231.0)", () => {
+  /** A casa, com o que está nos Apagados; o que o Trazer de volta responde vem em volta. */
+  const casa = (itens = [], volta = {}) => {
+    const s = setup();
+    const pedidos = [];
+    s.f.apagados = () => itens;
+    s.f.trazerDeVolta = async (...a) => (pedidos.push(a), { voltaram: 1, haviam: 0, calendario: "Casa", falhas: [], faltou: [], ...volta });
+    return { ...s, pedidos };
+  };
+  const EM = new Date("2026-11-01T21:40:00-03:00").getTime();
+  const LIXO = { id: "a1", em: EM, cal: "calendar.casa", calendario: "Casa", tipo: "rotina", summary: "Tirar o lixo", start: "2026-10-20", end: "2026-10-21", rrule: "FREQ=DAILY" };
+  const FESTA = { id: "b2", em: EM, cal: "calendar.sumiu", calendario: "Chácara", sem: true, tipo: "evento", summary: "Festa", start: "2026-11-10T16:00:00-03:00", end: "2026-11-10T20:00:00-03:00" };
+
+  it("a lista: o que era, o que saiu, quando, e o calendário que não existe mais", async () => {
+    assert.equal((await casa().call("apagados")).texto, "Nada apagado nos últimos 30 dias.");
+    const { read } = casa([LIXO, { ...LIXO, id: "a2", rrule: undefined, escopo: "vez" }, { ...LIXO, id: "a3", escopo: "proximos" }, FESTA]);
+    const l = (await read("apagados")).apagados;
+    assert.deepEqual(l.map((x) => [x.id, x.tipo, x.saiu, x.apagado_em, !!x.sem_calendario]), [
+      ["a1", "rotina", "a série toda", "2026-11-01 21:40", false],
+      ["a2", "rotina", "só este dia", "2026-11-01 21:40", false],
+      ["a3", "rotina", "este e os próximos", "2026-11-01 21:40", false],
+      ["b2", "compromisso", undefined, "2026-11-01 21:40", true],
+    ]);
+    assert.match(l[0].evento, /^Tirar o lixo · 20\/10\/2026 \(terça\), dia todo · Casa/);
+    assert.match(l[3].evento, /Festa · 10\/11\/2026.* · Chácara/);
+  });
+
+  it("trazer de volta: no calendário de antes, ou em outro quando ele não existe mais", async () => {
+    let s = casa([LIXO, FESTA]);
+    assert.match((await s.call("trazer_de_volta", { id: "a1" })).texto, /^De volta: Tirar o lixo · 20\/10\/2026 \(terça\), dia todo · Casa.*\.$/);
+    await s.refused("trazer_de_volta", { id: "b2" }, /O calendário Chácara não existe mais\. Diga outro em calendario: .*Pessoal da Ana/);
+    await s.refused("trazer_de_volta", { id: "b2", calendario: "Nenhum" }, /Nenhum/);
+    await s.refused("trazer_de_volta", { id: "zz" }, /Não está nos Apagados: já voltou, ou passou dos 30 dias/);
+    await s.call("trazer_de_volta", { id: "b2", calendario: "Pessoal da Ana" });
+    assert.deepEqual(s.pedidos, [[["a1"], ""], [["b2"], "calendar.pessoal"]]);
+    s = casa([LIXO], { haviam: 1 });
+    assert.match((await s.call("trazer_de_volta", { id: "a1" })).texto, /^Já estava lá: Tirar o lixo/);
+    s = casa([LIXO], { faltou: [{ motivo: "dia_igual", quais: ["Tirar o lixo em 05/11/2026"] }, { motivo: "dia_a_mais", quais: ["Tirar o lixo em 07/11/2026"] }] });
+    assert.match((await s.call("trazer_de_volta", { id: "a1" })).texto, /Ficou como nos outros dias: Tirar o lixo em 05\/11\/2026\. Ficou a mais, e pode ser apagado: Tirar o lixo em 07\/11\/2026\.$/);
+    s = casa([LIXO], { voltaram: 0, falhas: [{ nome: "Tirar o lixo", erro: "O Home Assistant não respondeu." }] });
+    await s.refused("trazer_de_volta", { id: "a1" }, /^O Home Assistant não respondeu\.$/);
+  });
+
+  it("copias_antigas: só aparece quando há alguma; mostra, e com tirar true tira", async () => {
+    const s = setup();
+    const tem = () => s.f.listar().some((t) => t.nome === "copias_antigas");
+    assert.deepEqual([tem(), (await s.call("copias_antigas")).texto], [false, "Nenhuma cópia antiga de rotina no calendário."]);
+    const C = [{ key: "calendar.casa|c1|2026-10-24", cal: "calendar.casa", summary: "Regar as plantas", dia: "2026-10-24" }, { key: "calendar.casa|c2|2026-10-27", cal: "calendar.casa", summary: "Regar as plantas", dia: "2026-10-27" }];
+    let volta = { sairam: 2, faltam: 0, erro: "" };
+    const pedidos = [];
+    s.f.copias = () => C;
+    s.f.tirarCopias = async (chaves) => (pedidos.push(chaves), volta);
+    assert.equal(tem(), true);
+    assert.deepEqual((await s.read("copias_antigas")).copias[0], { rotina: "Regar as plantas", dia: "2026-10-24", calendario: "Casa" });
+    assert.deepEqual(pedidos, [], "sem o tirar, nada sai");
+    assert.equal((await s.call("copias_antigas", { tirar: true })).texto, "2 cópias saíram do calendário.");
+    assert.deepEqual(pedidos, [C.map((x) => x.key)]);
+    volta = { sairam: 1, faltam: 1, erro: "O Home Assistant não respondeu. Espere um pouco e tente de novo." };
+    assert.equal((await s.call("copias_antigas", { tirar: true })).texto, "1 cópia saiu do calendário e 1 falta. O Home Assistant não respondeu. Espere um pouco e tente de novo.");
+    volta = { ...volta, sairam: 0, faltam: 2 };
+    await s.refused("copias_antigas", { tirar: true }, /^O Home Assistant não respondeu/);
+  });
+
+  it("apagar diz como desfazer, com o id de lá", async () => {
+    const { f, call } = setup();
+    f.deleteEvent = async () => ({ entity_id: "calendar.pessoal", uid: "dent", apagado: "abc123" });
+    assert.match((await call("apagar_compromisso", { id: "calendar.pessoal|dent|2026-11-03T15:00:00-03:00" })).texto, /\. Para desfazer: cronologia_trazer_de_volta, id abc123\.$/);
+    assert.deepEqual((await f.lote("apagar", ["calendar.casa|net|2026-11-04"], {}, new Date())).apagados, ["abc123"]);
   });
 });
 
@@ -1286,7 +1414,7 @@ describe("lote: Mais › Rotinas › Selecionar (1.114.0)", () => {
     const s = setup();
     const r = await s.f.lote("apagar", ["calendar.casa|lixo|20261102", "calendar.casa|net|2026-11-04", "calendar.feriados|fin|2026-11-02", 7], {}, new Date());
     assert.equal(r.feitos, 2);
-    assert.deepEqual(s.calls.map((c) => [c[0], c[2], c[3]]), [
+    assert.deepEqual(s.calls.map((c) => [c[0], c[2], como(c)]), [
       ["delete", "lixo", { recurrence_id: "20261102", recurrence_range: "THISANDFUTURE" }],
       ["delete", "net", {}],
     ]);

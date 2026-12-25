@@ -1,7 +1,7 @@
 // Pure helpers shared by the CronologIA screens.
 import { CAL_AUTO } from "../../cronologia/rootfs/app/lib/cores.js";
 import { rruleDe } from "../../cronologia/rootfs/app/lib/kinds.js";
-import { noDiaCerto, diaDoFim } from "../../cronologia/rootfs/app/lib/repeticao.js";
+import { noDiaCerto, diaDoFim, fimDoMesTexto } from "../../cronologia/rootfs/app/lib/repeticao.js";
 
 /** Quanto o aviso de baixo fica: o tempo de ler. */
 export const tempoDoAviso = (texto, botao = false) => Math.min(8000, Math.max(botao ? 5000 : 2600, String(texto).length * 55));
@@ -290,10 +290,12 @@ export function rruleLabel(rrule) {
     const map = { SU: "dom", MO: "seg", TU: "ter", WE: "qua", TH: "qui", FR: "sex", SA: "sáb" };
     s += ` (${p.BYDAY.split(",").map((d) => map[d] || d).join(", ")})`;
   }
+  const fim = fimDoMesTexto(rrule); // 1.231.0: «Todo mês, no último dia útil»
+  if (fim) s += `, ${fim}`;
   if (p.COUNT) s += `, ${plural(Number(p.COUNT), "vez", "vezes")}`;
   else if (p.UNTIL) {
     const m = /^(\d{4})(\d{2})(\d{2})/.exec(p.UNTIL);
-    if (m) s += ` até ${Number(m[3])}/${Number(m[2])}/${m[1]}`;
+    if (m) s += `${fim ? "," : ""} até ${Number(m[3])}/${Number(m[2])}/${m[1]}`;
   }
   return s;
 }

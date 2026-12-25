@@ -65,7 +65,7 @@ describe("CorrerIA: the switch, the file and the key", () => {
     assert.equal(res.status, 200);
     const j = await res.json();
     assert.match(j.instrucoes, /cronologia_resumo/);
-    assert.deepEqual(j.ferramentas.map((f) => f.nome), ["resumo", "agenda", "cadastros", "placar", "criar_compromisso", "editar_compromisso", "apagar_compromisso", "marcar_feito", "pular", "mudar_dia", "dar_pontos", "ler_arquivo", "ferias", "definir_premio", "premio_entregue", "alterar_rotinas", "mudar_extrato", "demeritos", "calendarios", "mudar_calendario",
+    assert.deepEqual(j.ferramentas.map((f) => f.nome), ["resumo", "agenda", "cadastros", "placar", "criar_compromisso", "editar_compromisso", "apagar_compromisso", "apagados", "trazer_de_volta", "marcar_feito", "pular", "mudar_dia", "dar_pontos", "ler_arquivo", "ferias", "definir_premio", "premio_entregue", "alterar_rotinas", "mudar_extrato", "demeritos", "calendarios", "mudar_calendario",
       "opcoes",
       "mudar_opcoes",
       "recompensas",
@@ -143,6 +143,15 @@ describe("CorrerIA: the switch, the file and the key", () => {
     assert.equal(r.status, 200, JSON.stringify(r.body));
     evs = await stack.events("calendar.pessoal", 0, 5);
     assert.ok(!evs.some((e) => e.summary === "Reunião da escola"));
+    // 1.231.0: o apagar diz como desfazer; os Apagados, na tela e aqui, são os mesmos
+    const apagado = /Para desfazer: cronologia_trazer_de_volta, id (\S+)\.$/.exec(r.body.texto)[1];
+    assert.deepEqual((await c.call("cronologia/apagados/list")).map((x) => x.id), [apagado]);
+    assert.equal(JSON.parse((await tool("apagados")).body.texto).apagados[0].id, apagado);
+    r = await tool("trazer_de_volta", { id: apagado });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    evs = (await stack.events("calendar.pessoal", 0, 5)).filter((e) => e.summary === "Reunião da escola");
+    assert.deepEqual([evs.length, evs[0].location, evs[0].start.slice(0, 16)], [1, "Escola", `${day(2)}T19:00`]);
+    assert.deepEqual(await c.call("cronologia/apagados/list"), []);
   });
 
   it("a medicine created through the tools: the app follows that calendar (the dose shows on Agora tomorrow)", async () => {

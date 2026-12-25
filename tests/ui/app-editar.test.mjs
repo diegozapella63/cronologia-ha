@@ -37,7 +37,7 @@ async function abrir() {
   const avisos = [];
   app._showToast = (t, acao) => avisos.push([t, acao]);
   const feito = [];
-  for (const m of ["createEvent", "updateEvent", "deleteEvent"]) {
+  for (const m of ["createEvent", "updateEvent", "deleteEvent", "trazDeVolta"]) {
     const orig = app.api[m].bind(app.api);
     app.api[m] = async (...a) => {
       feito.push([m, ...a]);
@@ -273,11 +273,18 @@ describe("deleting an event", () => {
       return feito.at(-1);
     };
     const um = await apaga("one", 0);
-    assert.deepEqual(um.slice(0, 4), ["deleteEvent", e.cal, e.uid, { recurrenceId: e.rid, range: undefined }]);
-    assert.equal(avisos.at(-1)[0], "Evento apagado");
-    assert.deepEqual((await apaga("future", 2))[3], { recurrenceId: oc[2].rid, range: "THISANDFUTURE" });
+    assert.deepEqual(um.slice(0, 4), ["deleteEvent", e.cal, e.uid, { recurrenceId: e.rid, range: undefined, antes: e.raw }]);
+    assert.deepEqual([avisos.at(-1)[0], avisos.at(-1)[1].label], ["Evento apagado", "Desfazer"]);
+    assert.deepEqual((await apaga("future", 2))[3], { recurrenceId: oc[2].rid, range: "THISANDFUTURE", antes: oc[2].raw });
     assert.equal(avisos.at(-1)[0], "Este e os próximos foram apagados");
-    assert.deepEqual((await apaga("all", 1))[3], {});
+    // 1.231.0: o Desfazer é o Trazer de volta dos Apagados
+    const quando = oc[2].start.getTime();
+    const la = () => app.api.model.occurrences(oc[2].cal, quando, quando + 1).filter((x) => x.summary === oc[2].summary).length;
+    assert.equal(la(), 0);
+    await avisos.at(-1)[1].run();
+    assert.deepEqual([feito.at(-1)[0], la()], ["trazDeVolta", 1]);
+    assert.match(avisos.at(-1)[0], /^De volta no calendário /);
+    assert.deepEqual((await apaga("all", 1))[3], { antes: oc[1].raw });
     assert.equal(avisos.at(-1)[0], "A série toda foi apagada");
     app.falha = { deleteEvent: "o Home Assistant não respondeu" };
     await apaga("one", 3);
@@ -298,8 +305,8 @@ describe("deleting an event", () => {
     assert.equal(t, "Evento apagado");
     assert.equal(desfazer.label, "Desfazer");
     await desfazer.run();
-    assert.equal(feito[1][0], "createEvent");
-    assert.equal(feito[1][2].summary, e.summary);
+    assert.equal(feito[1][0], "trazDeVolta");
+    assert.match(avisos.at(-1)[0], /^De volta no calendário /);
     app._askDelete(e);
     app.falha = { deleteEvent: "sem conexão" };
     await app._form.run();

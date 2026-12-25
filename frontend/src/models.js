@@ -4,7 +4,8 @@
 import { html, svg, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
 import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, outraVez, personCalendar, CADA_MAX, cadaDaRegra, rruleDe, vezSeguinte, ondeDe, parseKind } from "../../cronologia/rootfs/app/lib/kinds.js";
-import { noDiaCerto } from "../../cronologia/rootfs/app/lib/repeticao.js";
+import { noDiaCerto, fimDoMes, noFimDoMes } from "../../cronologia/rootfs/app/lib/repeticao.js";
+import { fimDaJanela, dataDaJanela, regraDaJanela, noMesDaConta, noMesLinha } from "./fimdomes.js"; // 1.231.0 (CR-R41)
 import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
 import { toEvent } from "./events.js";
@@ -196,7 +197,7 @@ const cadaCerto = (e, max, oQue) => {
 const freqDaUnidade = (unit) => freqOf(rruleDe({ n: 1, unit }));
 const diasDaRegra = (byday) => (byday.length ? `;BYDAY=${byday.toSorted().map((d) => WD_CODES[d]).join(",")}` : "");
 /** O que a janela diz da repetição: igual ao de quando abriu, a regra da agenda fica como estava. */
-const daRepeticao = (f) => JSON.stringify([f.freq, f.interval, f.intervalU, f.byday, f.dur, f.until, f.days, f.repeat, f.cada, f.date, f.allDay]);
+const daRepeticao = (f) => JSON.stringify([f.freq, f.interval, f.intervalU, f.byday, f.dur, f.until, f.days, f.repeat, f.cada, f.date, f.allDay, f.noMes]);
 // o Avisar de novo se não tomar: as prontas e o Outro (de 1 minuto a 12 horas)
 const LATE_PRONTAS = [[0, "Não"], [15, "15 min"], [30, "30 min"], [60, "1 hora"]];
 const LATE_MAX = { minutos: 720, horas: 12 };
@@ -211,7 +212,7 @@ const WARN_MAX = { dias: 365 };
 
 export function rruleToForm(rrule, start) {
   const p = Object.fromEntries(String(rrule || "").replace(/^RRULE:/, "").split(";").filter(Boolean).map((x) => x.split("=")));
-  const out = { freq: "uma", byday: [start.getDay()], interval: 3, intervalU: "dias", dur: "sempre", until: ymd(addDays(start, 30)), days: 7 };
+  const out = { freq: "uma", byday: [start.getDay()], interval: 3, intervalU: "dias", dur: "sempre", until: ymd(addDays(start, 30)), days: 7, noMes: fimDoMes(rrule) || "dia" };
   // 1.219.0: o «a cada N» de qualquer unidade (antes, o de 2 semanas ou de 3 meses se perdia ao editar)
   const { n, unit } = cadaDaRegra(rrule) || {};
   const cada = { freq: "intervalo", interval: n, intervalU: unit };
@@ -1291,7 +1292,7 @@ export const ModelsMixin = (Base) =>
             await this._cselEnd();
             this._haptic("medium");
             for (const c of new Set(picked.map((r) => r.c.cal))) this._store.refresh(c);
-            this._cselToast(res, plural(n, "cadastro apagado", "cadastros apagados"));
+            this._cselToast(res, plural(n, "cadastro apagado", "cadastros apagados"), this._desfazApagar(res.apagados));
           } catch (err) {
             this._showToast(naoDeu("Não consegui apagar", err));
           }
@@ -1639,6 +1640,7 @@ export const ModelsMixin = (Base) =>
         // 1.219.0: a regra como está na agenda (os dias, o fim, o que a janela não mostra): fica, se a repetição não muda
         f.regra = String(ev.rrule || "").replace(/^RRULE:/, "");
         f.regraDe = daRepeticao(f);
+        f.noMesDe = f.noMes;
         Object.assign(f, abriuNaVez(f.regra, f.date));
       }
       if (f.mode === "edit" && this._oQueHavia) this._oQueHavia(ev);
@@ -1663,6 +1665,7 @@ export const ModelsMixin = (Base) =>
       } else if (f.freq === "semana") r = `FREQ=WEEKLY${diasDaRegra(f.byday)}`;
       else if (f.freq === "mensal") r = "FREQ=MONTHLY";
       else return null;
+      r = regraDaJanela(r, f);
       if (f.dur !== "sempre") {
         const end = f.dur === "ate" ? fromYmd(f.until) : addDays(start, Math.max(1, Number(f.days) || 1) - 1);
         if (end < start) throw new Error("A data final é antes do começo");
@@ -1711,14 +1714,14 @@ export const ModelsMixin = (Base) =>
         return [{ ...base, start: ymd(due), end: ymd(addDays(due, 1)) }];
       }
       if (f.kind === "conta") {
-        const d = fromYmd(f.date);
-        const ev = { ...base, start: ymd(d), end: ymd(addDays(d, 1)) };
+        const data = dataDaJanela(f, keepRrule);
+        const ev = { ...base, start: data, end: ymd(addDays(fromYmd(data), 1)) };
         // 1.219.0: sem mexer na repetição, a regra de antes inteira (uma conta com fim perdia o fim ao mudar o valor)
-        const regra = () => (f.regra && f.regraDe === daRepeticao(f) ? f.regra : f.repeat === "outro" ? rruleDe(cadaCerto(f.cada, CADA_MAX, "Repete a cada")) : f.repeat === "anual" ? "FREQ=YEARLY" : "FREQ=MONTHLY");
+        const regra = () => (f.regra && f.regraDe === daRepeticao(f) ? f.regra : regraDaJanela(f.repeat === "outro" ? rruleDe(cadaCerto(f.cada, CADA_MAX, "Repete a cada")) : f.repeat === "anual" ? "FREQ=YEARLY" : "FREQ=MONTHLY", f));
         if (keepRrule && f.repeat !== "nao") ev.rrule = noDiaCerto(regra(), f.date, diaDaSerie(f));
         return [ev];
       }
-      let day = fromYmd(f.date);
+      let day = fromYmd(dataDaJanela(f, keepRrule));
       const porSemana = f.freq === "semana" || (f.freq === "intervalo" && f.intervalU === "semanas");
       if (porSemana) {
         if (!f.byday.length) throw new Error("Escolha os dias da semana");
@@ -1750,7 +1753,7 @@ export const ModelsMixin = (Base) =>
       return times.map((t) => {
         const [h, m] = t.split(":").map(Number);
         let d = day;
-        if (f.mode === "add" && f.freq !== "uma" && f.freq !== "depois" && new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m) < now) d = nextDay(d);
+        if (f.mode === "add" && f.freq !== "uma" && f.freq !== "depois" && new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m) < now) d = fromYmd(noFimDoMes(ymd(nextDay(d)), fimDaJanela(f)));
         const s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
         return { ...base, start: isoLocal(s), end: isoLocal(new Date(s.getTime() + len * 60000)), ...extra };
       });
@@ -1771,14 +1774,14 @@ export const ModelsMixin = (Base) =>
           try {
             const c = cadaCerto(f.cada, CADA_CONTA, "Repete a cada");
             const cada = c.unit === "anos" ? 12 * c.n : c.n;
-            repete = cada === 1 ? { repete: "mensal" } : cada === 12 ? { repete: "anual" } : { repete: "meses", cada };
+            repete = cada === 1 ? { repete: "mensal" } : cada === 12 && !fimDaJanela(f) ? { repete: "anual" } : { repete: "meses", cada };
           } catch (err) {
             return this._showToast(err.message);
           }
         }
         this._setForm({ saving: true });
         try {
-          await this.api.newBill({ descricao: f.title.trim(), valor, vencimento: f.date, ...repete, categoria: f.categoria || "" });
+          await this.api.newBill({ descricao: f.title.trim(), valor, vencimento: dataDaJanela(f), ...repete, ...noMesDaConta(f), categoria: f.categoria || "" });
           if (outro) return this._abrirOutro(() => this._openKindForm({ kind: "conta" }));
           this._haptic("success");
           this._closeSheet();
@@ -1946,6 +1949,7 @@ export const ModelsMixin = (Base) =>
         ${/* 1.219.0: em dias, semanas, meses ou anos (o Outro das frequências); a de semanas também com os dias */ ""}
         ${f.freq === "intervalo" ? outroLinha({ e: cada, max: CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo", muda: (e) => this._setForm({ interval: e.n, intervalU: e.unit }) }) : nothing}
         ${f.freq === "depois" ? outroLinha({ e: volta, max: CADA_MAX, antes: "Volta em", rotulo: "Tempo depois de feita", muda: (e) => this._setForm({ afterN: e.n, afterU: e.unit }) }) : nothing}
+        ${noMesLinha(f, (noMes) => this._setForm({ noMes }))}
         ${this._curtos(f.freq === "mensal" ? "MONTHLY" : f.freq === "intervalo" ? freqDaUnidade(cada.unit) : "")}
         ${f.freq === "semana" || (f.freq === "intervalo" && cada.unit === "semanas")
           ? html`<div class="wdp-row" role="group" aria-label="Dias da semana">
@@ -1960,7 +1964,7 @@ export const ModelsMixin = (Base) =>
 
     /** 1.221.0: do dia 29 em diante, o que acontece nos meses sem o dia (embaixo do Repete). */
     _curtos(freq) {
-      const t = noMesCurto(freq, this._form);
+      const t = !fimDaJanela(this._form) && noMesCurto(freq, this._form);
       return t ? html`<div class="field-hint">${icon("info")}<span>${t}</span></div>` : nothing;
     }
 
@@ -2051,11 +2055,12 @@ export const ModelsMixin = (Base) =>
       } else if (K === "conta") {
         body = html`
           <label class="field"><span class="flabel">Valor</span><span class="money"><span>R$</span><input type="text" inputmode="decimal" data-obrigatorio="value" aria-required="true" aria-invalid=${this._falta === "value" ? "true" : "false"} .value=${f.value} placeholder="0,00" @input=${(e) => this._setForm({ value: e.target.value })} /></span></label>
-          ${this._dateField(f.repeat === "nao" ? "Vence" : "Primeiro vencimento", f.date, (v) => this._setForm({ date: v }), "kf-date")}
+          ${this._dateField(f.repeat === "nao" ? "Vence" : "Primeiro vencimento", dataDaJanela(f), (v) => this._setForm({ date: v }), "kf-date")}
           ${/* 1.219.0: o Outro, a cada N; na que vai para o GerencIA, em meses ou anos, e só no que aceita */ ""}
           <div class="field"><span class="flabel">Repete</span>
             <div class="chip-row ${contaOutro ? "c4" : "c3"}">${[["nao", "Não"], ["mensal", "Todo mês"], ["anual", "Todo ano"]].map(([k, l]) => html`<button class="pick ${f.repeat === k ? "on" : ""}" @click=${() => this._setForm({ repeat: k })}>${icon(k !== "nao" ? "repeat" : "x")}<span>${l}</span></button>`)}${contaOutro ? outroBotao({ on: f.repeat === "outro", dito: `A cada ${quanto(f.cada)}`, abre: () => this._setForm({ repeat: "outro" }) }) : nothing}</div>
             ${f.repeat === "outro" ? outroLinha({ e: f.cada, max: toGerencia ? CADA_CONTA : CADA_MAX, antes: "A cada", rotulo: "De quanto em quanto tempo a conta vence", muda: (cada) => this._setForm({ cada }) }) : nothing}
+            ${toGerencia && !(g.no_mes || []).length ? nothing : noMesLinha(f, (noMes) => this._setForm({ noMes }))}
             ${this._curtos(f.repeat === "mensal" ? "MONTHLY" : f.repeat === "anual" ? "YEARLY" : f.repeat === "outro" ? freqDaUnidade(f.cada.unit) : "")}
           </div>
           ${/* 1.117.2 (o dono: "tirar onde guardar, se está ativo a integração GerencIA, sempre vai guardar no GerencIA") */ ""}
@@ -2083,7 +2088,7 @@ export const ModelsMixin = (Base) =>
           </div>
           ${this._pointsField()}
           ${this._freqField()}
-          ${this._dateField(f.freq === "depois" ? (f.mode === "add" ? "Primeira vez" : "Próxima vez") : "Começa", f.date, (v) => this._setForm({ date: v }), "kf-date")}
+          ${this._dateField(f.freq === "depois" ? (f.mode === "add" ? "Primeira vez" : "Próxima vez") : "Começa", dataDaJanela(f), (v) => this._setForm({ date: v }), "kf-date")}
           ${f.freq === "depois" ? nothing : this._durField("Até quando")}
           ${this._calField()}
           ${notes}`;

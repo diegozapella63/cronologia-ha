@@ -3331,6 +3331,10 @@ export const extraStyles = css`
       margin-left: auto;
       max-width: 100%;
     }
+    /* 1.231.0: o último cartão, sozinho na linha, usa a largura toda (como no MemorIA) */
+    .cfg-pares:not(.config-tudo) > #dados > .panel:nth-last-child(1 of .panel):nth-child(odd of .panel:not(.dados-aviso)) {
+      grid-column: 1 / -1;
+    }
   }
   .data-note {
     margin: 8px 0 0;
@@ -3380,6 +3384,30 @@ export const extraStyles = css`
   }
   .sheet .data-item:first-child {
     border-top: 0;
+  }
+  /* 1.231.0 (Apagados, como no ResolvIA e no MemorIA): o ícone ao lado do nome, e a linha de baixo alinhada a ele */
+  .data-item b:has(> .lbl-ic) {
+    display: flex;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .data-item b > .lbl-ic {
+    margin-top: 2px;
+  }
+  .data-item > div:has(> b > .lbl-ic) > span {
+    padding-left: 26px;
+    margin-top: 2px;
+    white-space: normal;
+  }
+  /* no celular, o botão embaixo, na largura toda */
+  @media (max-width: 599px) {
+    .data-list.apagados .data-item {
+      flex-wrap: wrap;
+    }
+    .data-list.apagados .btn {
+      flex: 1 0 100%;
+      margin-bottom: 4px;
+    }
   }
 
   /* ---------- computador (1000 px ou mais): barra lateral no lugar das abas, como no InventarIA ---------- */

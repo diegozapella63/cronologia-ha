@@ -44,6 +44,7 @@ describe("rotinas esquecidas: os textos", () => {
     assert.equal(freqTexto({ after: { n: 1, unit: "semanas" } }), "Toda semana");
     assert.equal(freqTexto({ rrule: "FREQ=DAILY" }), "Todo dia");
     assert.equal(freqTexto({ rrule: "FREQ=MONTHLY;INTERVAL=3" }), "A cada 3 meses");
+    assert.equal(freqTexto({ rrule: "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1" }), "Todo mês, no último dia útil"); // 1.231.0
     assert.equal(freqTexto({ rrule: "FREQ=WEEKLY;BYDAY=MO,TH,XX" }), "Toda semana (seg, qui, XX)");
     assert.equal(freqTexto({ rrule: "FREQ=HOURLY" }), "Repete");
     assert.equal(freqTexto({ after: { n: 1, unit: "horas" } }), "");

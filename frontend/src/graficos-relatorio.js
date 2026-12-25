@@ -26,14 +26,15 @@ const gNada = (st) => (st.resumo.total ? nothing : html`<p class="g-empty">Nada 
 const gResumo = (icon, st) => html`<div class="g-kpis">${cartoesDoResumo(st.resumo, st.periodo).map((c) => kpiCartao(icon, c.ic, c.valor, c.nome, c.linhas, c.anel))}</div>
   ${gNada(st)}`;
 /**
- * 1.230.0: os cartões à vista (ids, na ordem; cartao: id -> o que ele mostra, ou nada). Com o Resumo escondido, o que ele diz do
+ * 1.230.0: os cartões à vista (ids, na ordem; vistos: o que cada um mostra, do gVistos). Com o Resumo escondido, o que ele diz do
  * período inteiro (o calendário que não respondeu, desde quando conta, «Nada registrado») vai para cima; e, com tudo escondido, a
  * frase dos irmãos. grade: o desenho em volta deles.
  */
-function gCartoes(st, ids, cartao, grade) {
-  const vistos = ids.map((id) => cartao[id]()).filter((x) => x !== nothing);
+const gVistos = (ids, cartao) => ids.map((id) => cartao[id]()).filter((x) => x !== nothing);
+const gNenhum = (st, vistos) => !vistos.length && !!st.resumo.total;
+function gCartoes(st, ids, vistos, grade) {
   return html`${ids.includes("resumo") ? nothing : html`${(st.notas || []).length ? html`<p class="g-empty g-nota">${st.notas.join(" ")}</p>` : nothing}${gNada(st)}`}
-    ${vistos.length ? grade(vistos) : st.resumo.total ? semCartoes() : nothing}`;
+    ${vistos.length ? grade(vistos) : gNenhum(st, vistos) ? semCartoes() : nothing}`;
 }
 
 /**
@@ -1050,7 +1051,7 @@ export function renderCronologiaGraficos(host, icon) {
       cotas: () => gCotasCartao(host),
     };
     const ids = ordemGraficos(ajuste("charts_order")).filter((id) => !ocultos.has(id));
-    body = gCartoes(st, ids, cartao, (vistos) => html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>${vistos}</div>`);
+    body = gCartoes(st, ids, gVistos(ids, cartao), (vistos) => html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>${vistos}</div>`);
   }
 
   return html`<section class="page">
@@ -1109,6 +1110,7 @@ export function renderCronologiaRelatorio(host, icon) {
   const pdfUrl = host.api && host.api.reportPdfUrl ? host.api.reportPdfUrl(host._relQuery ? host._relQuery() : "") : "#";
 
   let body;
+  let semPdf = false; // 1.231.0: com todos os cartões escondidos não há o que baixar (como no ResolvIA)
   if (err) {
     body = deNovo(err, () => host._loadGrafRel("rel", true));
   } else if (!st) {
@@ -1159,6 +1161,8 @@ export function renderCronologiaRelatorio(host, icon) {
     };
     const ajuste = (k) => (host._app ? host._app(k, null) : null);
     const ids = cartoesDoRelatorio(ajuste("relatorio_ordem"), ajuste("relatorio_ocultos"));
+    const vistos = gVistos(ids, cartao);
+    semPdf = gNenhum(st, vistos);
 
     body = html`
       <header class="rep-cab${lendo}">
@@ -1170,7 +1174,7 @@ export function renderCronologiaRelatorio(host, icon) {
         </div>
       </header>
 
-      ${gCartoes(st, ids, cartao, (vistos) => html`<div class="rep-grade${lendo}">${vistos}</div>`)}
+      ${gCartoes(st, ids, vistos, (v) => html`<div class="rep-grade${lendo}">${v}</div>`)}
 
       <footer class="rep-marca${lendo}">
         <span class="rep-raio" aria-hidden="true">${icon("zap")}</span>
@@ -1191,7 +1195,9 @@ export function renderCronologiaRelatorio(host, icon) {
         lugar da caixa de seleção */ ""}
       ${shut ? nothing : periodoField(host, icon, f, st, upd)}
       </div></div>
-      <a class="btn primary rep-pdf" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>
+      ${semPdf
+        ? html`<button type="button" class="btn primary rep-pdf" disabled>${icon("download")}Baixar PDF</button>`
+        : html`<a class="btn primary rep-pdf" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>`}
     </div>
     ${body}
     ${st && !err ? html`<button class="add-line now-order" @click=${() => host._openSheet("relatorio")}>${icon("sliders-horizontal")}Ordem dos cartões</button>` : nothing}

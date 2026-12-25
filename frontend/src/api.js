@@ -307,8 +307,9 @@ export class Api {
     return this.call("cronologia/event/atual", { entity_id: entityId, uid, ...(recurrenceId ? { recurrence_id: recurrenceId } : {}) });
   }
 
-  deleteEvent(entityId, uid, { recurrenceId, range } = {}) {
-    const msg = { entity_id: entityId, uid };
+  /** antes (1.231.0): o evento como a tela o conhece, para os Apagados. -> {entity_id, uid, apagado: o id dele lá} */
+  deleteEvent(entityId, uid, { recurrenceId, range, antes } = {}) {
+    const msg = { entity_id: entityId, uid, ...(antes ? { antes } : {}) };
     if (recurrenceId) msg.recurrence_id = recurrenceId;
     if (range) msg.recurrence_range = range;
     return this.call("calendar/event/delete", msg);
@@ -462,6 +463,26 @@ export class Api {
   /** 1.221.0: o que o Restaurar deixou de fora por já estar no calendário em outro dia ou horário, e a pessoa quer também. */
   bringEvents(events) {
     return this.call("cronologia/data/bring", { events });
+  }
+
+  /** 1.231.0: Dados › Apagados: [{id, em, cal, calendario, sem, tipo, escopo, summary, start, end, rrule}], o mais novo primeiro. */
+  apagados() {
+    return this.call("cronologia/apagados/list");
+  }
+
+  /** entityId: outro calendário, quando o de antes não existe mais. -> {voltaram, haviam, calendario, cals, falhas, faltou} */
+  trazDeVolta(ids, entityId = "") {
+    return this.call("cronologia/apagados/voltar", { ids, ...(entityId ? { entity_id: entityId } : {}) });
+  }
+
+  /** 1.231.0: as cópias antigas de rotinas que o app esconde: [{key, cal, summary, dia}]. */
+  copias() {
+    return this.call("cronologia/copias/list");
+  }
+
+  /** -> {sairam, faltam, erro: a frase} */
+  tirarCopias(keys) {
+    return this.call("cronologia/copias/tirar", { keys });
   }
 
   /** Mais › Configurações › Dados › Começar do zero. */

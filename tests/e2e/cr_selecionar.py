@@ -104,6 +104,9 @@ async def main():
         await sheet.locator(".btn", has_text="Apagar").last.click(); await A.wait_for_timeout(2500)
         check(await rot.count() == antes - 1 and await rot.filter(has_text=nome).count() == 0, "apagada")
         check("1 cadastro apagado" in await a.locator(".toast").inner_text(), "o aviso")
+        # 1.231.0: o Desfazer do Apagar
+        await a.locator(".toast button", has_text="Desfazer").click(); await A.wait_for_timeout(2500)
+        check(await rot.count() == antes and await rot.filter(has_text=nome).count() == 1, "o Desfazer a traz de volta")
         # 320 px: a barra cabe
         await A.set_viewport_size({"width": 320, "height": 700}); await A.wait_for_timeout(300)
         await a.locator(".sel-start").click(); await rot.first.click(); await A.wait_for_timeout(300)

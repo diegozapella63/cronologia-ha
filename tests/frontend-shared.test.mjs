@@ -11,6 +11,8 @@ import { themePicker, colorPicker, lookStyles, colorOfDay } from "../frontend/sr
 import { swipeStart, swipeEnd, slideIn } from "../frontend/src/swipe.js";
 import { DataMixin } from "../frontend/src/datapanel.js";
 import { DadosAvisoMixin } from "../frontend/src/dados-aviso.js";
+import { ApagadosMixin } from "../frontend/src/apagados.js";
+import { CopiasMixin } from "../frontend/src/copias.js";
 import { at as local } from "./helpers.mjs";
 
 const NOW = local(2026, 11, 2, 15, 30); // a Monday
@@ -305,7 +307,7 @@ describe("swipe", () => {
 // ------------------------------------------------------------------ datapanel.js
 
 describe("data panel: Mais › Dados", () => {
-  class Base extends DadosAvisoMixin(hostOf(DataMixin)) {
+  class Base extends DadosAvisoMixin(hostOf(DataMixin, ApagadosMixin, CopiasMixin)) {
     constructor(api) {
       super(api);
       this.input = { value: "x", clicks: 0, click() { this.clicks++; } };
@@ -314,6 +316,9 @@ describe("data panel: Mais › Dados", () => {
     }
     _writable() {
       return this.writable || [];
+    }
+    _ix() {
+      return {};
     }
     _sheetHead(t) {
       return html`<h3>${t}</h3>`;
@@ -365,7 +370,7 @@ describe("data panel: Mais › Dados", () => {
     assert.match(text(v), /Onde ficam os dados Os eventos ficam nos calendários\. Os backups do Home Assistant guardam os ajustes do app\./);
     // 1.64.0: the sections in the order of all the apps of the family
     const heads = [...render(v).html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
-    assert.deepEqual(heads, ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"]);
+    assert.deepEqual(heads, ["Exportar", "Backup na pasta share", "Apagados", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"]);
     click(v, "Escolher");
     assert.deepEqual(p.opened, ["export"]);
     assert.match(controls(v).find((c) => c.text === "Escolher .ics").attrs, /disabled/, "no calendar to write to: Importar eventos off");

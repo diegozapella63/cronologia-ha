@@ -178,24 +178,53 @@ export class Arquivos {
     if (!CHAVE_RE.test(String(para || "")) || de === para) return 0;
     const c = this.ler();
     const hd = hashDe(de);
-    const hp = hashDe(para);
     const it = c.itens[hd];
     if (!it) return 0;
+    const n = this._entram(c, it, path.join(this.dir, hd), para, fica);
+    if (!fica) delete c.itens[hd];
+    this.gravar(c);
+    if (!fica) fs.rmSync(path.join(this.dir, hd), { recursive: true, force: true });
+    return n;
+  }
+
+  /** Os arquivos da linha it do índice, que estão na pasta dita, entram na série para (fica: uma cópia deles). Devolve quantos. */
+  _entram(c, it, pasta, para, fica = false) {
+    const hp = hashDe(para);
     const alvo = c.itens[hp] || { chave: para, tipo: it.tipo, arquivos: [] };
     const vao = it.arquivos.filter((a) => !alvo.arquivos.some((x) => x.id === a.id));
     fs.mkdirSync(path.join(this.dir, hp), { recursive: true });
     for (const a of vao) {
-      const [daqui, la] = [hd, hp].map((h) => path.join(this.dir, h, a.arquivo));
+      const [daqui, la] = [path.join(pasta, a.arquivo), path.join(this.dir, hp, a.arquivo)];
       if (fs.existsSync(daqui)) (fica ? fs.copyFileSync : fs.renameSync)(daqui, la);
     }
     alvo.arquivos.push(...vao);
     for (const k of ["titulo", "ultimo_dia"]) if (it[k] && !alvo[k]) alvo[k] = it[k];
     delete alvo.sumiu_em;
     c.itens[hp] = alvo;
-    if (!fica) delete c.itens[hd];
-    this.gravar(c);
-    if (!fica) fs.rmSync(path.join(this.dir, hd), { recursive: true, force: true });
     return vao.length;
+  }
+
+  /** 1.231.0 (lib/apagados.js): a série apagada (toda): os arquivos dela esperam na pasta dita. Devolve a linha do índice, ou null. */
+  tirarPara(chave, pasta) {
+    const c = this.ler();
+    const h = hashDe(chave);
+    const it = c.itens[h];
+    if (!it) return null;
+    fs.mkdirSync(path.dirname(pasta), { recursive: true });
+    fs.renameSync(path.join(this.dir, h), pasta);
+    delete c.itens[h];
+    this.gravar(c);
+    return it;
+  }
+
+  /** E voltam, na série para. */
+  porDe(pasta, it, para) {
+    if (!CHAVE_RE.test(String(para || ""))) return 0;
+    const c = this.ler();
+    const n = this._entram(c, it, pasta, para);
+    this.gravar(c);
+    fs.rmSync(pasta, { recursive: true, force: true });
+    return n;
   }
 
   /** A série apagada (toda): os arquivos dela vão junto. Devolve quantos. */

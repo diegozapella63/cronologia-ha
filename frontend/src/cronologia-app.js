@@ -31,7 +31,7 @@ import { chatStyles, chatFiles, chatAberto, chatFresh } from "./chat.js";
 import { everyLabel, periodInfo, periodOfHour, NOW_CARDS, nowOrder, PERIODS, personCalendar, NOVOS, foldText, CADA_MAX, cadaVale, cadaDaRegra, rruleDe, ondeDe } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { plataforma, ordemCalendarios } from "../../cronologia/rootfs/app/lib/cores.js";
 import { seriesDe, comparar } from "../../cronologia/rootfs/app/lib/series.js"; // 1.221.0: o que do .ics já está no calendário
-import { noDiaCerto } from "../../cronologia/rootfs/app/lib/repeticao.js"; // 1.221.0: do dia 29 em diante, o último dos meses curtos
+import { noDiaCerto, fimDoMes, noFimDoMes } from "../../cronologia/rootfs/app/lib/repeticao.js"; // 1.221.0: do dia 29 em diante, o último dos meses curtos
 import { RewardsMixin } from "./rewards.js";
 import { definir as definirFeriados, feriado as feriadoNacional } from "../../cronologia/rootfs/app/lib/feriados.js"; // 1.190.0
 // 1.192.0 (a revisão das configurações, o dono: «Sim, todos»): Opções › Feriados desligado, nenhum feriado na tela nem
@@ -46,6 +46,8 @@ import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Infor
 import { MudouMixin } from "./mudou.js"; // 1.221.0: outra pessoa mudou o compromisso com a janela aberta
 import { cleanBlocos, cleanPedido, cleanQuadro, PainelMixin, painelStyles, TEMPO_IC } from "./painel.js";
 import { DataMixin } from "./datapanel.js";
+import { ApagadosMixin } from "./apagados.js"; // 1.231.0: Dados › Apagados
+import { CopiasMixin } from "./copias.js"; // 1.231.0: Dados, as cópias antigas no Google
 import { aboutPage, aboutStyles } from "./about.js";
 import { timeField, dateField, dateText } from "./whenpick.js";
 import { paintFieldVals } from "./campovalor.js";
@@ -240,7 +242,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))) {
+class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
@@ -2110,13 +2112,13 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     this._showToast("Adicionado. Pode adicionar o próximo.");
   }
 
-  _done(text, calId, start) {
+  _done(text, calId, start, acao = null) {
     this._haptic("success");
     if (this._janela) this._janelaSalvo = true; // 1.151.0: the window of the CorrerIA tells {novo: "salvo"}
     this._closeSheet();
     this._store.refresh(calId);
     const day = start ? startOfDay(new Date(/^\d{4}-\d{2}-\d{2}$/.test(start) ? fromYmd(start) : start)) : null;
-    this._showToast(text, day && this._view().name !== "calendar" ? { label: "Ver", run: () => this._openDay(day) } : null);
+    this._showToast(text, acao || (day && this._view().name !== "calendar" ? { label: "Ver", run: () => this._openDay(day) } : null));
   }
 
   async _applyScope(choice) {
@@ -2131,8 +2133,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
         await this.api.updateEvent(f.cal, f.uid, ev, opts);
         this._done(choice === "one" ? "Só este evento foi alterado" : "Este e os próximos foram alterados", f.cal, ev.start);
       } else {
-        await this.api.deleteEvent(f.cal, f.uid, choice === "all" ? {} : opts);
-        this._done(choice === "all" ? "A série toda foi apagada" : choice === "one" ? "Evento apagado" : "Este e os próximos foram apagados", f.cal);
+        const r = await this.api.deleteEvent(f.cal, f.uid, { ...(choice === "all" ? {} : opts), antes: f.raw });
+        this._done(choice === "all" ? "A série toda foi apagada" : choice === "one" ? "Evento apagado" : "Este e os próximos foram apagados", f.cal, null, this._desfazApagar([r && r.apagado]));
       }
     } catch (err) {
       if (this._sheet === "scope") this._setForm({ saving: false });
@@ -2142,7 +2144,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
 
   _askDelete(e) {
     if (e.rid) {
-      this._openSheet("scope", { action: "delete", cal: e.cal, uid: e.uid, rid: e.rid, title: e.summary });
+      this._openSheet("scope", { action: "delete", cal: e.cal, uid: e.uid, rid: e.rid, raw: e.raw, title: e.summary });
       return;
     }
     this._openSheet("confirm", {
@@ -2152,17 +2154,11 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       danger: true,
       run: async () => {
         try {
-          await this.api.deleteEvent(e.cal, e.uid);
+          const r = await this.api.deleteEvent(e.cal, e.uid, { antes: e.raw });
           this._haptic("medium");
           this._closeSheet();
           this._store.refresh(e.cal);
-          const back = { summary: e.summary, start: e.raw.start, end: e.raw.end };
-          if (e.location) back.location = e.location;
-          if (e.description) back.description = e.description;
-          this._showToast("Evento apagado", {
-            label: "Desfazer",
-            run: () => this.api.createEvent(e.cal, back).then(() => this._store.refresh(e.cal)).catch((err) => this._showToast(err.message)),
-          });
+          this._showToast("Evento apagado", this._desfazApagar([r && r.apagado]));
         } catch (err) {
           this._showToast(naoDeu("Não consegui apagar", err));
         }
@@ -2533,7 +2529,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   _setItem(i, changes) {
     const items = this._form.items.slice();
     // 1.221.0: mudar um que já estava no calendário faz dele outro evento, para adicionar
-    items[i] = { ...items[i], ...(items[i].la && !("on" in changes) ? { la: false, on: true, mexido: true } : {}), ...changes, ...(changes.date && items[i].rrule ? { rrule: noDiaCerto(items[i].rrule, changes.date) } : {}) };
+    items[i] = { ...items[i], ...(items[i].la && !("on" in changes) ? { la: false, on: true, mexido: true } : {}), ...changes, ...(changes.date && items[i].rrule ? { rrule: noDiaCerto(items[i].rrule, changes.date), date: noFimDoMes(changes.date, fimDoMes(items[i].rrule)) } : {}) };
     this._setForm({ items });
   }
 
@@ -5236,6 +5232,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     else if (this._sheet === "anyday") body = this._renderAnyDaySheet();
     else if (this._sheet === "versions") body = this._renderVersions();
     else if (this._sheet === "backups") body = this._renderBackups();
+    else if (this._sheet === "apagados") body = this._renderApagados();
+    else if (this._sheet === "copias") body = this._renderCopias();
     else if (this._sheet === "faltou") body = this._renderFaltou();
     else if (this._sheet === "who") body = this._renderWhoSheet();
     else if (this._sheet === "parte") body = this._renderPartSheet();

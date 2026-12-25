@@ -3519,6 +3519,19 @@ export const calStyles = css`
   .chip-row.per-row {
     margin-top: 8px;
   }
+  /* 1.231.0: em que dia do mês (embaixo do Todo mês), à distância dos dias da semana e da linha do Outro */
+  .chip-row.no-mes {
+    margin-top: 10px;
+  }
+  /* em 320 px, dois por linha e o terceiro na linha toda: em três, o «Último dia do mês» tomava três linhas */
+  @media (max-width: 359px) {
+    .chip-row.c3.no-mes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .chip-row.no-mes > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
 
   .next-line {
     display: flex;

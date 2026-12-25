@@ -82,6 +82,19 @@ describe("Gerencia", () => {
       assert.deepEqual(g.state.repete, []);
     }
   });
+  it("1.231.0: o último dia do mês e o último dia útil, só com o GerencIA que diz que sabe os dois", async () => {
+    writeInfo({ url: "http://gerencia:8099", chave: "k" });
+    let body = { contas: [], no_mes: ["ultimo_dia_util", "ultimo_dia", "primeiro"] };
+    mock.method(globalThis, "fetch", async () => reply(200, body));
+    const { g } = make();
+    await g.refresh();
+    assert.deepEqual(g.state.no_mes, ["ultimo_dia", "ultimo_dia_util"]);
+    for (const no_mes of [undefined, "ultimo_dia", ["ultimo_dia"]]) {
+      body = { contas: [], no_mes };
+      await g.refresh();
+      assert.equal("no_mes" in g.state, false, JSON.stringify(no_mes));
+    }
+  });
   it("tries the second address when the first does not answer; not when it answered with an error", async () => {
     writeInfo({ url: "http://gerencia:8099", ip_url: "http://172.30.33.5:8099", chave: "k" });
     let calls = [];

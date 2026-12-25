@@ -146,3 +146,37 @@ export function noDiaCerto(rrule, data, dia = 0) {
   const sem = String(rrule).split(";").filter((x) => !/^(BYMONTHDAY|BYMONTH|BYSETPOS)=/.test(x)).join(";");
   return sem + fimDaData(p.FREQ, Number(data.slice(5, 7)), dia || Number(data.slice(8, 10)));
 }
+
+// 1.231.0 (CR-R41): a repetição de todo mês no fim do mês, que a pessoa escolhe: o último dia («ultimo») ou o último dia útil
+// («util», de segunda a sexta; o feriado não muda)
+const NO_FIM = { ultimo: ";BYMONTHDAY=-1", util: ";BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1" };
+const TEXTO_DO_FIM = { ultimo: "no último dia", util: "no último dia útil" };
+
+/** "ultimo", "util" ou "" (as outras regras). Em qualquer ordem, e o último dia também como o iPhone escreve (os sete da semana). */
+export function fimDoMes(rrule) {
+  const p = partesDaRegra(rrule);
+  if (p.FREQ !== "MONTHLY" || p.BYMONTH) return "";
+  if (p.BYMONTHDAY) return p.BYMONTHDAY === "-1" && !p.BYDAY && (!p.BYSETPOS || p.BYSETPOS === "-1") ? "ultimo" : "";
+  if (p.BYSETPOS !== "-1") return "";
+  const dias = String(p.BYDAY || "").split(",").sort().join();
+  return dias === "FR,MO,TH,TU,WE" ? "util" : dias === "FR,MO,SA,SU,TH,TU,WE" ? "ultimo" : "";
+}
+
+/** A regra de todo mês com o fim escolhido; com outra escolha («dia»), sem ele. */
+export const comFimDoMes = (rrule, qual) =>
+  String(rrule).replace(/^RRULE:/i, "").split(";").filter((x) => x && !/^(BYMONTHDAY|BYDAY|BYSETPOS)=/.test(x)).join(";") + (NO_FIM[qual] || "");
+
+/** Como a regra se chama depois do «Todo mês»: "no último dia útil"; as outras, "". */
+export const fimDoMesTexto = (rrule) => TEXTO_DO_FIM[fimDoMes(rrule)] || "";
+
+/** O dia certo no mês de uma data. hoje: na série que começa agora, o que já passou neste mês fica para o que vem. */
+export function noFimDoMes(data, qual, hoje = "") {
+  if (!NO_FIM[qual] || !soDia(data)) return data;
+  const fim = (mes) => {
+    const d = new Date(+data.slice(0, 4), mes, 0);
+    if (qual === "util") while (d.getDay() % 6 === 0) d.setDate(d.getDate() - 1);
+    return ymd(d);
+  };
+  const deste = fim(+data.slice(5, 7));
+  return deste < hoje && data >= hoje ? fim(+data.slice(5, 7) + 1) : deste;
+}

@@ -5,7 +5,7 @@
 // manutenção feita e pontos pelo Home), e a tela se atualiza como quando outra pessoa muda algo.
 // Each tool: {nome, titulo, descricao, entrada (JSON Schema), grava, apaga}. chamar() -> {texto, grava}.
 import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar, cadaVale, cadaDaRegra, rruleDe, vezSeguinte, CADA_MAX } from "./kinds.js";
-import { noDiaCerto, diaDoFim } from "./repeticao.js";
+import { noDiaCerto, diaDoFim, fimDoMes, comFimDoMes, noFimDoMes, fimDoMesTexto } from "./repeticao.js";
 import { scoreSettings, scoreEvery } from "./score.js";
 import { asActor } from "./actor.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
@@ -23,6 +23,14 @@ const MAX_LISTA = 500;
 const WEEKDAY = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const TIPOS = ["compromisso", "remedio", "rotina", "conta", "manutencao"];
 const REPETE = { nao: "", diario: "FREQ=DAILY", semanal: "FREQ=WEEKLY", mensal: "FREQ=MONTHLY", anual: "FREQ=YEARLY" };
+// 1.231.0 (CR-R41): onde a repetição de todo mês cai (o fimDoMes do lib/repeticao.js; dia: o dia da data, como sempre foi)
+const NO_MES = { dia: "dia", ultimo_dia: "ultimo", ultimo_dia_util: "util" };
+const noMesPedido = (v) => {
+  if (v == null || v === "") return "";
+  if (!Object.hasOwn(NO_MES, v)) throw erro(`no_mes: ${Object.keys(NO_MES).join(", ")}.`);
+  return NO_MES[v];
+};
+const SO_MENSAL = "no_mes vale só na repetição de todo mês (repete mensal, ou a_cada em meses).";
 // 1.219.0 (o Outro das frequências da tela): o a_cada, no lugar do repete
 const A_CADA = "de quanto em quanto tempo se repete, no lugar de repete (ex.: 10 dias, 2 semanas, 3 meses, 2 anos)";
 const MAXIMOS = `até ${CADA_MAX.dias} dias, ${CADA_MAX.semanas} semanas, ${CADA_MAX.meses} meses ou ${CADA_MAX.anos} anos`;
@@ -114,6 +122,7 @@ export const FERRAMENTAS = [
         fim: { type: "string", description: "HH:MM; sem fim, 1 hora depois (remédio 15 min, rotina 30 min)." },
         data_fim: { type: "string", description: "Último dia de um evento de dia todo com vários dias (AAAA-MM-DD)." },
         repete: { type: "string", enum: Object.keys(REPETE), description: "Padrão: nao; remédio e rotina: diario; conta: mensal." },
+        no_mes: { type: "string", enum: Object.keys(NO_MES), description: "Na repetição de todo mês, onde cai: no dia da data (padrão), no último dia do mês ou no último dia útil (de segunda a sexta). A data vai para esse dia, no mês dela." },
         repete_ate: { type: "string", description: "Último dia da repetição (AAAA-MM-DD); sem, para sempre." },
         calendario: { type: "string", description: "Id ou nome do calendário." },
         local: { type: "string" },
@@ -153,6 +162,7 @@ export const FERRAMENTAS = [
         pular_feriados: { type: "boolean", description: "rotina: no feriado nacional não fica pendente nem atrasada (o Pular feriados da tela)." },
         valor: { type: "number", exclusiveMinimum: 0 },
         repete: { type: "string", enum: Object.keys(REPETE), description: "A repetição nova, deste dia em diante (nao: para de repetir depois deste)." },
+        no_mes: { type: "string", enum: Object.keys(NO_MES), description: "Na repetição de todo mês, deste dia em diante: no dia da data, no último dia do mês ou no último dia útil (de segunda a sexta)." },
         a_cada: { type: "string", description: `manutencao: de quanto em quanto tempo (ex.: 15 dias, 6 meses, 1 ano). Nos outros, a repetição nova, deste dia em diante: ${A_CADA}.` },
         repete_ate: { type: "string", description: "Último dia da repetição (AAAA-MM-DD); vazio: para sempre." },
         escopo: ESCOPO(false),
@@ -168,6 +178,38 @@ export const FERRAMENTAS = [
     descricao:
       "Apaga um evento do calendário (num que se repete: só este dia, este e os próximos ou a série toda). A pessoa parou um remédio, uma rotina ou outro que se repete (não toma mais, não faz mais, acabou): escopo este_e_proximos, que tira de hoje em diante e guarda o que passou; nunca só este dia.",
     entrada: obj({ id: ID, escopo: ESCOPO(true) }, ["id"]),
+  },
+  // 1.231.0 (Mais › Configurações › Dados › Apagados)
+  {
+    nome: "apagados",
+    titulo: "Apagados",
+    grava: false,
+    descricao:
+      "O que saiu pelo app nos últimos 30 dias (na tela ou por aqui): compromissos, rotinas, remédios, contas e manutenções, o mais novo primeiro, com o id para cronologia_trazer_de_volta. saiu: a série toda, só um dia dela ou deste em diante.",
+    entrada: obj({}),
+  },
+  {
+    nome: "trazer_de_volta",
+    titulo: "Trazer de volta",
+    grava: true,
+    descricao:
+      "Põe de volta no calendário o que foi apagado nos últimos 30 dias (o id de cronologia_apagados, ou o da resposta de cronologia_apagar_compromisso, para desfazer): com a repetição, a hora, quem faz, os pontos, as observações, os anexos e o que já estava marcado.",
+    entrada: obj(
+      {
+        id: { type: "string", description: "O id de cronologia_apagados." },
+        calendario: { type: "string", description: "Só quando o calendário de antes não existe mais: o nome ou o id de outro." },
+      },
+      ["id"],
+    ),
+  },
+  {
+    nome: "copias_antigas",
+    titulo: "Cópias antigas de rotinas",
+    grava: true,
+    apaga: true,
+    descricao:
+      "As cópias de rotinas que ficaram no calendário (o do Google) quando a rotina mudou de dia, com o nome e o dia: o app já não as mostra. Com tirar true, elas saem do calendário, sem volta: diga antes à pessoa quantas são. A rotina de verdade e o que já foi feito não mudam.",
+    entrada: obj({ tirar: { type: "boolean", description: "true: tira todas do calendário. Padrão: false, só a lista." } }),
   },
   {
     nome: "marcar_feito",
@@ -520,7 +562,7 @@ const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
  * desligado: sem o levar e o trazer, nem as opções das listas. Feriados desligado: sem a ferramenta e sem o
  * pular_feriados. Usar IA desligado: sem o ler_arquivo (quem lê é a IA daqui).
  */
-const SO_COM = { placar: ["placar", "dar_pontos", "definir_premio", "premio_entregue", "mudar_extrato", "demeritos"], resolvia: ["levar_para_resolvia", "trazer_tarefas"], feriados: ["feriados"], ia: ["ler_arquivo"] };
+const SO_COM = { placar: ["placar", "dar_pontos", "definir_premio", "premio_entregue", "mudar_extrato", "demeritos"], resolvia: ["levar_para_resolvia", "trazer_tarefas"], feriados: ["feriados"], ia: ["ler_arquivo"], copias: ["copias_antigas"] };
 const CAMPOS_COM = { placar: ["pontos", "placar_na_tela_cheia", "marcar_por_outros"], resolvia: ["listas_de_fora", "tarefas_sem_prazo", "tarefas_fora_do_calendario"], feriados: ["pular_feriados"] };
 export function lista(on = {}) {
   const off = Object.keys(SO_COM).filter((k) => on[k] === false);
@@ -598,7 +640,7 @@ const at = (day, t) => {
  *  anos ("1,5 dias", "0 dias"): null, e não outro tempo parecido (o parseEvery lê o texto livre da agenda). */
 const tempoPedido = (v) => (/^(?:a cada\s+)?[1-9]\d{0,2}\s*[a-z]+$/.test(foldText(v)) ? parseEvery(v) : null);
 
-/** "FREQ=WEEKLY;BYDAY=MO,WE" -> "toda semana (seg, qua)". */
+/** "FREQ=WEEKLY;BYDAY=MO,WE" -> "toda semana (seg, qua)"; no fim do mês, "todo mês (no último dia útil)". */
 export function repeteTexto(rrule) {
   if (!rrule) return "";
   const p = Object.fromEntries(String(rrule).replace(/^RRULE:/, "").split(";").map((x) => x.split("=")));
@@ -613,6 +655,7 @@ export function repeteTexto(rrule) {
   // 1.221.0: do dia 29 em diante, o último dia nos meses sem ele: a vez de 28/02 também é da conta do dia 31
   const dia = diaDoFim(rrule);
   if (dia) s += p.FREQ === "YEARLY" ? " (29/02; nos anos sem ele, 28/02)" : ` (dia ${dia}; nos meses curtos, o último)`;
+  else if (fimDoMesTexto(rrule)) s += ` (${fimDoMesTexto(rrule)})`;
   if (p.COUNT) s += `, ${plural(Number(p.COUNT), "vez", "vezes")}`;
   else if (p.UNTIL && Number.isFinite(quandoMs(p.UNTIL))) s += ` até ${dm(ymd(new Date(quandoMs(p.UNTIL))))}`; // 23:59 here is already tomorrow in UTC
   return s;
@@ -649,8 +692,8 @@ export class Ferramentas {
    * fetchEvents(cal, startIso, endIso) -> events; createEvent(cal, ev), updateEvent(cal, uid, ev, {recurrence_id,
    * recurrence_range}), deleteEvent(cal, uid, opts): the same as the screen's commands.
    */
-  constructor({ indicadores = null, arquivos = null, voos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
-    Object.assign(this, { indicadores, arquivos, voos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, log, ler, awaySync, prefsChanged, backup });
+  constructor({ indicadores = null, arquivos = null, voos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, apagados = () => [], trazerDeVolta = null, copias = () => [], tirarCopias = null, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
+    Object.assign(this, { indicadores, arquivos, voos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, apagados, trazerDeVolta, copias, tirarCopias, log, ler, awaySync, prefsChanged, backup });
     // 1.123.0: as opções pela IA gravam pelo mesmo caminho da tela (o applyApp do server.js); sem ele (testes), só o store
     // a revisão: as férias e os deméritos também passam por aqui (o applyApp do server.js: a tela aberta vê na hora);
     // sem ele (nos testes), o store e, nas férias, o awaySync
@@ -698,7 +741,7 @@ export class Ferramentas {
   /** 1.192.0: o que está ligado agora (a lista de ferramentas e o recursos do correria.json). */
   ligados() {
     const app = this.store.data.app || {};
-    return { placar: !!this.placarOn(), resolvia: app.resolvia_on === true, feriados: app.feriados !== false, ia: !app.ai_off };
+    return { placar: !!this.placarOn(), resolvia: app.resolvia_on === true, feriados: app.feriados !== false, ia: !app.ai_off, copias: this.copias().length > 0 };
   }
 
   /** 1.192.0: a lista do GET de /api/integracao/ferramentas, só com o que está ligado. */
@@ -1085,14 +1128,15 @@ export class Ferramentas {
   /**
    * 1.114.0: o Selecionar de Mais › Rotinas: muda (quem, pontos, comodos) ou apaga vários cadastros de uma vez, deste em
    * diante, com as mesmas regras do editar_compromisso e do apagar_compromisso. itens: [{id, campos}] para alterar (cada um
-   * com os seus campos: o Desfazer manda os de antes) ou [id] para apagar. -> {feitos, falhas: [{nome, erro}], desfazer: [{id, campos}]}
+   * com os seus campos: o Desfazer manda os de antes) ou [id] para apagar. -> {feitos, falhas: [{nome, erro}], desfazer: [{id, campos}],
+   * apagados: [os ids nos Apagados]}
    */
   async lote(acao, itens, { nome = "", cliente = "CronologIA" } = {}, now = new Date()) {
     if (!["alterar", "apagar"].includes(acao)) throw erro("acao: alterar ou apagar.");
     if (!Array.isArray(itens) || !itens.length) throw erro("Nada selecionado.");
-    const ctx = { cliente: linha(cliente, 20) || "CronologIA", nome: linha(nome, 40) };
+    const ctx = { cliente: linha(cliente, 20) || "CronologIA", nome: linha(nome, 40), apagados: [] };
     const cat = new Map((this.index(now).catalog || []).map((c) => [c.key, c]));
-    const out = { feitos: 0, falhas: [], desfazer: [] };
+    const out = { feitos: 0, falhas: [], desfazer: [], apagados: ctx.apagados };
     for (const it of itens.slice(0, 200)) {
       const id = acao === "apagar" ? it : it && it.id;
       if (typeof id !== "string" || !id) {
@@ -1607,7 +1651,8 @@ export class Ferramentas {
     const so = { dose: ["remedio"], quem: ["compromisso", "remedio", "rotina", "manutencao"], pontos: ["rotina", "manutencao"], periodo: ["rotina"], volta_dias: ["rotina"], pular_feriados: ["rotina"], valor: ["conta"], ultima_vez: ["manutencao"] };
     for (const [campo, tipos] of Object.entries(so)) if (a[campo] != null && a[campo] !== "" && !tipos.includes(tipo)) throw erro(`${campo} só vale para tipo ${tipos.join(" ou ")}.`);
     const hoje = startOfDay(now);
-    const dia = parseDia(a.data, hoje, "data");
+    const noMes = noMesPedido(a.no_mes);
+    const dia = fromYmd(noFimDoMes(ymd(parseDia(a.data, hoje, "data")), noMes, ymd(hoje)));
     const inicio = a.inicio ? parseHora(a.inicio, "inicio") : null;
     const fim = a.fim ? parseHora(a.fim, "fim") : null;
     if (fim && !inicio) throw erro("fim sem inicio: mande o inicio também (ou nenhum dos dois, para o dia todo).");
@@ -1650,7 +1695,7 @@ export class Ferramentas {
     // the repetition: the defaults of the screen's forms
     const moves = tipo === "manutencao" || !!(k && k.after);
     const padrao = moves ? "nao" : tipo === "remedio" || tipo === "rotina" ? "diario" : tipo === "conta" ? "mensal" : "nao";
-    const repete = a.repete == null || a.repete === "" ? padrao : String(a.repete);
+    const repete = a.repete == null || a.repete === "" ? (noMes ? "mensal" : padrao) : String(a.repete);
     if (!(repete in REPETE)) throw erro(`repete inválido: ${a.repete}. Use: ${Object.keys(REPETE).join(", ")}.`);
     if (moves && repete !== "nao") throw erro(tipo === "manutencao" ? "Manutenção se repete pelo a_cada (sem repete)." : "Rotina com volta_dias não usa repete.");
     if (moves && tipo === "rotina" && a.a_cada) throw erro("Rotina com volta_dias não usa a_cada.");
@@ -1658,6 +1703,7 @@ export class Ferramentas {
     // 1.219.0: a regra da agenda: a do a_cada ou a do repete (o repete de início não conta contra o a_cada)
     const cada = moves ? null : this.cadaPedido(a) || cadaDaRegra(REPETE[repete]);
     if (a.repete_ate && !cada) throw erro("repete_ate sem repete.");
+    if (noMes && !(cada && cada.unit === "meses")) throw erro(SO_MENSAL);
 
     const ev = { summary: titulo };
     const description = k ? buildDescription(k) : texto(a.notas, 8000);
@@ -1680,7 +1726,7 @@ export class Ferramentas {
       let s = at(dia, inicio);
       // a dose or chore starting today at a time already gone starts at the next one (no late dose this morning)
       if ((tipo === "remedio" || tipo === "rotina") && cada && s < now && ymd(dia) === ymd(hoje)) {
-        s = vezSeguinte(s, cada);
+        s = at(fromYmd(noFimDoMes(ymd(vezSeguinte(s, cada)), noMes)), inicio);
         first = startOfDay(s);
       }
       let e = fim ? at(startOfDay(s), fim) : new Date(s.getTime() + (tipo === "remedio" ? 15 : tipo === "rotina" ? 30 : 60) * 60000);
@@ -1689,7 +1735,7 @@ export class Ferramentas {
       ev.end = isoWithOffset(e);
     }
     if (cada) {
-      let r = rruleDe(cada);
+      let r = comFimDoMes(rruleDe(cada), noMes);
       if (a.repete_ate) {
         const end = parseDia(a.repete_ate, hoje, "repete_ate");
         if (end < first) throw erro("repete_ate vem antes do começo.");
@@ -1722,7 +1768,7 @@ export class Ferramentas {
   }
 
   async _editar_compromisso(a, ctx, now) {
-    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "dose", "pontos", "comodos", "pular_feriados", "valor", "repete", "a_cada", "repete_ate"];
+    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "dose", "pontos", "comodos", "pular_feriados", "valor", "repete", "no_mes", "a_cada", "repete_ate"];
     if (!campos.some((c) => c in a)) throw erro(`Diga o que muda: ${campos.join(", ")}.`);
     const escopo = a.escopo || "este";
     if (!["este", "este_e_proximos"].includes(escopo)) throw erro("escopo: este ou este_e_proximos.");
@@ -1736,13 +1782,17 @@ export class Ferramentas {
     // 1.219.0: estas duas não têm regra na agenda: a manutenção se repete pelo a_cada (o A cada da janela), e a rotina que volta
     // depois de feita, pelo volta_dias (com uma regra junto, ela aparecia duas vezes)
     const manut = kind === "manutencao";
-    if (manut && ("repete" in a || "repete_ate" in a)) throw erro("Manutenção se repete pelo a_cada (sem repete).");
-    if (k && k.after) for (const campo of ["repete", "a_cada", "repete_ate"]) if (campo in a) throw erro(`Rotina com volta_dias não usa ${campo}.`);
+    if (manut && ("repete" in a || "repete_ate" in a || "no_mes" in a)) throw erro("Manutenção se repete pelo a_cada (sem repete).");
+    if (k && k.after) for (const campo of ["repete", "no_mes", "a_cada", "repete_ate"]) if (campo in a) throw erro(`Rotina com volta_dias não usa ${campo}.`);
     const hoje = startOfDay(now);
     const wasAllDay = isDay(raw.start);
     const s0 = new Date(msOf(raw.start));
     const e0 = new Date(msOf(raw.end));
-    const day = "data" in a ? parseDia(a.data, hoje, "data") : startOfDay(s0);
+    // 1.231.0: numa série no fim do mês (a de agora ou a pedida), a data nova vai para o dia certo do mês dela; num dia só, não
+    const noMes = noMesPedido(a.no_mes);
+    const daSerie = "repete_ate" in a || escopo === "este_e_proximos" || !raw.recurrence_id;
+    const noFim = noMes || (a.repete === undefined && !a.a_cada && daSerie ? fimDoMes(raw.rrule) : "");
+    const day = fromYmd(noFimDoMes(ymd("data" in a ? parseDia(a.data, hoje, "data") : s0), noFim));
     if (a.dia_todo === true && (a.inicio || a.fim)) throw erro("dia_todo com inicio ou fim: escolha um.");
     const allDay = a.dia_todo === true || (!a.inicio && wasAllDay);
     if (allDay && a.dia_todo === false) throw erro("Para tirar do dia todo, mande o inicio.");
@@ -1797,18 +1847,20 @@ export class Ferramentas {
     const mudouDia = ymd(day) !== ymd(s0);
     const certa = (r) => noDiaCerto(r, ymd(day), mudouDia ? 0 : diaDoFim(raw.rrule));
     const cada = manut ? null : this.cadaPedido(a);
-    if ("repete" in a || "repete_ate" in a || cada) {
+    if ("repete" in a || "repete_ate" in a || cada || noMes) {
       // 1.219.0: só com o repete_ate, a regra de agora inteira (os dias da semana e o «a cada 2»), sem o fim dela
       const agora = String(raw.rrule || "").replace(/^RRULE:/, "").split(";").filter((x) => x && !/^(UNTIL|COUNT)=/.test(x)).join(";");
       const freq = agora.split(";").find((x) => x.startsWith("FREQ=")) || "";
-      const r = a.repete !== undefined ? a.repete : cada ? Object.keys(REPETE).find((k) => REPETE[k] && cadaDaRegra(REPETE[k]).unit === cada.unit) : freq ? "igual" : null;
+      const r = a.repete !== undefined ? a.repete : cada ? Object.keys(REPETE).find((k) => REPETE[k] && cadaDaRegra(REPETE[k]).unit === cada.unit) : noMes && noMes !== "dia" && freq !== REPETE.mensal ? "mensal" : freq ? "igual" : null;
       if (r === null) throw erro("Diga a repetição: repete.");
       if (r !== "igual" && !(r in REPETE)) throw erro(`repete: ${Object.keys(REPETE).join(", ")}.`);
       const fim = r === "nao" ? (raw.rrule ? day : null) : a.repete_ate ? parseDia(a.repete_ate, hoje, "repete_ate") : null;
       if (r === "nao" && !raw.rrule) throw erro("Esse evento não se repete.");
       if (fim && fim < day) throw erro("repete_ate vem antes deste dia.");
-      const base = r === "nao" ? freq : cada ? rruleDe(cada) : r === "igual" ? agora : REPETE[r];
+      let base = r === "nao" ? freq : cada ? rruleDe(cada) : r === "igual" ? agora : REPETE[r];
       if (!base) throw erro("Diga a repetição: repete.");
+      if (noMes && (r === "nao" || (cadaDaRegra(base) || {}).unit !== "meses")) throw erro(SO_MENSAL);
+      if (noMes) base = comFimDoMes(base, noMes);
       regra = certa(base + (!fim ? "" : allDay ? `;UNTIL=${ymd(fim).replace(/-/g, "")}` : `;UNTIL=${utcStamp(new Date(fim.getFullYear(), fim.getMonth(), fim.getDate(), 23, 59, 59))}`));
     }
     // one day of a series (as the screen asks Só este / Este e os próximos)
@@ -1879,10 +1931,52 @@ export class Ferramentas {
       opts.recurrence_id = raw.recurrence_id;
       if (escopo === "este_e_proximos") opts.recurrence_range = "THISANDFUTURE";
     }
-    await this.deleteEvent(cal.id, raw.uid, opts);
+    const { apagado = "" } = (await this.deleteEvent(cal.id, raw.uid, { ...opts, antes: raw })) || {};
+    if (ctx.apagados && apagado) ctx.apagados.push(apagado); // 1.231.0: o Desfazer do Selecionar
     this.log.info(`CorrerIA: ${ctx.cliente}${ctx.nome ? ` (${ctx.nome})` : ""} apagou ${raw.summary} de ${cal.id}`);
     const nota = !repeats ? "" : escopo === "todos" ? " (a série toda)" : escopo === "este_e_proximos" ? " (este e os próximos)" : " (só este dia)";
-    return `Apagado${nota}: ${this.linhaEvento(cal, raw)}.`;
+    return `Apagado${nota}: ${this.linhaEvento(cal, raw)}.${apagado ? ` Para desfazer: cronologia_trazer_de_volta, id ${apagado}.` : ""}`;
+  }
+
+  /** 1.231.0: Dados › Apagados. */
+  async _apagados() {
+    const SAIU = { vez: "só este dia", proximos: "este e os próximos" };
+    const lista = this.apagados();
+    if (!lista.length) return "Nada apagado nos últimos 30 dias.";
+    return json({
+      apagados: lista.map((x) => ({
+        id: x.id,
+        evento: this.linhaEvento({ nome: x.calendario }, x),
+        tipo: x.tipo === "evento" ? "compromisso" : x.tipo,
+        ...(x.rrule || x.escopo ? { saiu: SAIU[x.escopo] || "a série toda" } : {}),
+        apagado_em: `${ymd(new Date(x.em))} ${hm(new Date(x.em))}`,
+        ...(x.sem ? { sem_calendario: "O calendário não existe mais: diga outro em calendario." } : {}),
+      })),
+    });
+  }
+
+  async _trazer_de_volta(a, ctx) {
+    const x = this.apagados().find((i) => i.id === linha(a.id, 40));
+    if (!x) throw erro("Não está nos Apagados: já voltou, ou passou dos 30 dias. Veja cronologia_apagados.");
+    if (x.sem && !linha(a.calendario)) throw erro(`O calendário ${x.calendario} não existe mais. Diga outro em calendario: ${this.calendarios().filter((c) => c.cria && !c.fora).map((c) => c.nome).join(", ")}.`);
+    const cal = linha(a.calendario) ? this.calendario(a.calendario, true) : null;
+    const r = await this.trazerDeVolta([x.id], cal ? cal.id : "");
+    if (r.falhas.length) throw erro(r.falhas[0].erro);
+    this.log.info(`CorrerIA: ${ctx.cliente}${ctx.nome ? ` (${ctx.nome})` : ""} trouxe ${x.summary} de volta em ${cal ? cal.id : x.cal}`);
+    const dias = (motivo) => r.faltou.filter((f) => f.motivo === motivo).flatMap((f) => f.quais).join(", ");
+    const [igual, aMais] = [dias("dia_igual"), dias("dia_a_mais")];
+    return `${r.haviam ? "Já estava lá" : "De volta"}: ${this.linhaEvento({ nome: r.calendario }, x)}.${igual ? ` Ficou como nos outros dias: ${igual}.` : ""}${aMais ? ` Ficou a mais, e pode ser apagado: ${aMais}.` : ""}`;
+  }
+
+  /** 1.231.0: as cópias que ficaram no Google (lib/copias.js). */
+  async _copias_antigas(a, ctx) {
+    const lista = this.copias();
+    if (!lista.length) return "Nenhuma cópia antiga de rotina no calendário.";
+    if (a.tirar !== true) return json({ copias: lista.map((x) => ({ rotina: x.summary, dia: x.dia, calendario: this.calendario(x.cal).nome })) });
+    const r = await this.tirarCopias(lista.map((x) => x.key));
+    if (!r.sairam && r.erro) throw erro(r.erro);
+    this.log.info(`CorrerIA: ${ctx.cliente}${ctx.nome ? ` (${ctx.nome})` : ""} tirou ${r.sairam} cópias antigas`);
+    return `${plural(r.sairam, "cópia saiu", "cópias saíram")} do calendário${r.faltam ? ` e ${plural(r.faltam, "falta", "faltam")}. ${r.erro}` : "."}`;
   }
 
   /** "+10 pontos para Ana" when the action gave points (a key of the placar). */

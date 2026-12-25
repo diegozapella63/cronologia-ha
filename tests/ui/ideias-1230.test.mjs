@@ -17,6 +17,8 @@ const { render, text, click, controls, fakeApi, hostOf } = await import("../_lit
 const { App, NOW, CASA, LEITURA, tick } = await import("./_h_models.mjs");
 const { DataMixin } = await import("../../frontend/src/datapanel.js");
 const { DadosAvisoMixin } = await import("../../frontend/src/dados-aviso.js");
+const { ApagadosMixin } = await import("../../frontend/src/apagados.js");
+const { CopiasMixin } = await import("../../frontend/src/copias.js");
 const { html } = await import("../../frontend/vendor/lit-all.min.js");
 const { renderCronologiaRelatorio, renderRelatorioOrdem } = await import("../../frontend/src/graficos-relatorio.js");
 const { CARTOES_RELATORIO } = await import("../../cronologia/rootfs/app/lib/relatorio-textos.js");
@@ -194,8 +196,9 @@ describe("CR-R46 e CR-R42: o backup na instalação nova e o que se cria sozinho
     }
   });
 
-  const Dados = class extends DadosAvisoMixin(hostOf(DataMixin)) {
+  const Dados = class extends DadosAvisoMixin(hostOf(DataMixin, ApagadosMixin, CopiasMixin)) {
     _writable() { return [CASA]; }
+    _ix() { return {}; }
     _sheetHead(t) { return html`<h3>${t}</h3>`; }
     _go(p) { (this.foi ||= []).push(p); }
   };

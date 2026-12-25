@@ -24,12 +24,12 @@ const PORQUE = {
   dia_igual: (x) => `${x.eventos === 1 ? "Ficou" : "Ficaram"} como nos outros dias: ${quais(x)}. Mude de novo no Calendário.`,
   dia_a_mais: (x) => `${x.eventos === 1 ? "Ficou" : "Ficaram"} a mais: ${quais(x)}. Apague no Calendário.`,
 };
-const porque = (x) => (PORQUE[x.motivo] || PORQUE.sem_resposta)(x);
+export const porque = (x) => (PORQUE[x.motivo] || PORQUE.sem_resposta)(x);
 const quantos = (x) => (/^dia_/.test(x.motivo) ? plural(x.eventos, "dia", "dias") : plural(x.eventos, "evento", "eventos"));
 const p2 = (n) => String(n).padStart(2, "0");
-const dia = (d) => `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`;
+export const dia = (d) => `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`;
 /** Quando é um evento: «todo dia às 08:00», «toda semana (ter) às 19:00 até 5/1/2027» ou «24/12/2026 às 15:00». */
-function quando(e, desde = false) {
+export function quando(e, desde = false) {
   const d = parseWhen(e.start);
   const hora = e.start.length > 10 ? ` às ${hm(d)}` : "";
   if (!e.rrule) return dia(d) + hora;
@@ -326,6 +326,8 @@ export const DataMixin = (Base) =>
             <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("backup_auto", true) !== false} @change=${(e) => this._saveAppPrefs({ backup_auto: e.target.checked ? null : false })} aria-label="Criar backup sozinho" /><span class="track"></span></label>
           </div>
         </div>
+        ${this._cartaoApagados()}
+        ${this._cartaoCopias()}
         ${pode ? html`<div class="panel" id="importar">
           ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo CronologIA, ou um .ics com eventos, como um convite ou outra agenda.")}
           <div class="btn-row sec-actions">

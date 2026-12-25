@@ -64,6 +64,10 @@ describe("Trazer eventos", () => {
     app._setItem(0, { date: "2030-12-10" });
     app._setItem(1, { date: "2030-12-30" });
     assert.deepEqual(regras(), ["FREQ=MONTHLY", "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1"]);
+    // 1.231.0: a do último dia útil continua dele, e a data vai para o dia certo do mês escolhido
+    await app._onIcsFile(arquivo(`BEGIN:VCALENDAR\r\n${evento("3", "Fechar o caixa", "20301231", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1")}END:VCALENDAR\r\n`));
+    app._setItem(0, { date: "2031-08-05" });
+    assert.deepEqual([app._form.items[0].date, regras()], ["2031-08-29", ["FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"]]);
     // o que a IA leu («todo mês»), no dia 31
     assert.equal(app._itemEvent({ title: "Aluguel", date: "2030-12-31", repeat: "monthly" }).rrule, `FREQ=MONTHLY${fim}`);
   });
@@ -312,22 +316,28 @@ describe("1.221.0: trazer de novo o .ics de um calendário não dobra o que já 
 });
 
 describe("Apagar an event and the ways into Trazer eventos", () => {
-  it("Apagar: a single event asks, then Desfazer brings it back with its place and notes; one of a series asks which", async () => {
+  it("Apagar: a single event asks, then Desfazer brings it back (1.231.0: from the Apagados); one of a series asks which", async () => {
     const app = await abrir();
     const e = { summary: "Dentista", cal: "calendar.x", uid: "d1", start: new Date(2026, 10, 17, 15), end: new Date(2026, 10, 17, 16), location: "Clínica", description: "Levar o cartão", raw: { start: "2026-11-17T15:00:00-03:00", end: "2026-11-17T16:00:00-03:00" } };
     app._cal = () => null;
-    const criados = [];
+    const pedidos = [];
     let toast;
     app._showToast = (t, a) => (toast = { t, a });
-    app.api.deleteEvent = async () => {};
-    app.api.createEvent = async (cal, ev) => criados.push([cal, ev]);
+    app.api.deleteEvent = async (...a) => (pedidos.push(a), { apagado: "x1" });
+    app.api.trazDeVolta = async (...a) => (pedidos.push(a), { voltaram: 1, haviam: 0, calendario: "X", cals: ["calendar.x"], falhas: [], faltou: [] });
     app._askDelete(e);
     assert.equal(app._sheet, "confirm");
     assert.match(app._form.text, /O evento sai do calendário \./, "no calendar name: empty");
     await app._form.run();
     assert.equal(toast.t, "Evento apagado");
     await toast.a.run();
-    assert.deepEqual(criados, [["calendar.x", { summary: "Dentista", start: e.raw.start, end: e.raw.end, location: "Clínica", description: "Levar o cartão" }]]);
+    assert.deepEqual(pedidos, [["calendar.x", "d1", { antes: e.raw }], [["x1"], ""]]);
+    assert.equal(toast.t, "De volta no calendário X");
+    // o servidor não guardou (não soube como ele era): sem Desfazer
+    app.api.deleteEvent = async () => null;
+    app._askDelete(e);
+    await app._form.run();
+    assert.deepEqual([toast.t, toast.a], ["Evento apagado", null]);
     app._sheet = null;
     app._askDelete({ ...e, rid: "20261117" });
     assert.equal(app._sheet, "scope");

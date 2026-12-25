@@ -157,6 +157,10 @@ describe("util: recurrence", () => {
     assert.equal(U.rruleLabel("FREQ=YEARLY;INTERVAL=3;COUNT=4"), "A cada 3 anos, 4 vezes");
     assert.equal(U.rruleLabel("FREQ=DAILY;UNTIL=20261231T235959Z"), "Todo dia até 31/12/2026");
     assert.equal(U.rruleLabel("FREQ=DAILY;BYDAY=MO"), "Todo dia", "BYDAY only for weeks");
+    // 1.231.0: o fim do mês
+    assert.equal(U.rruleLabel("FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"), "Todo mês, no último dia útil");
+    assert.equal(U.rruleLabel("FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1;COUNT=6"), "A cada 2 meses, no último dia, 6 vezes");
+    assert.equal(U.rruleLabel("FREQ=MONTHLY;BYMONTHDAY=-1;UNTIL=20270331"), "Todo mês, no último dia, até 31/3/2027");
     assert.equal(U.rruleLabel("FREQ=HOURLY"), "Repete");
   });
   it("freqOf and REPEATS", () => {

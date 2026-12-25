@@ -1,5 +1,6 @@
 // In-memory stand-in for the CronologIA server, used by the preview page.
 import { createCalendars, createTodos } from "./fake-calendars.js";
+import { MockApagados } from "./mock-apagados.js";
 import { Todos } from "../../cronologia/rootfs/app/lib/todos.js";
 import { buildIndex, occurrenceKey, parseKind, maintDone } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { rotinasEsquecidas } from "../../cronologia/rootfs/app/lib/esquecidas.js";
@@ -11,6 +12,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 export class MockApi {
   constructor() {
     this.model = createCalendars();
+    this.fora = new MockApagados(this.model); // 1.231.0: Dados › Apagados
     this.prefs = { calendars: {}, app: { resolvia_on: true, gerencia_on: true, memoria_on: true, todo_hidden: ["todo.problem_list"], week_start: 1, score: { enabled: true, participants: ["Aurora", "Davi"], period: "semana", anchor: null, notify: true, manual: true }, demerits: [{ id: "toalha01", title: "Toalha molhada na cama", points: 5 }, { id: "louca001", title: "Louça suja na pia", points: 5 }, { id: "luzacesa", title: "Luz acesa sem ninguém", points: 2 }] } };
     this.evSubs = new Set();
     this.calSubs = new Set();
@@ -99,6 +101,7 @@ export class MockApi {
       versao: "1.5.0",
       paga_com_data: true,
       repete: ["nao", "mensal", "anual", "meses"],
+      no_mes: ["ultimo_dia", "ultimo_dia_util"], // 1.231.0
       categorias: [
         { id: "c-moradia", nome: "Moradia" },
         { id: "c-contas", nome: "Contas da casa" },
@@ -578,9 +581,42 @@ export class MockApi {
   async deleteEvent(de, deUid, { recurrenceId, range } = {}) {
     await wait(80);
     const { entity_id: id, uid } = await this.eventoAtual(de, deUid);
+    const apagado = this.fora.guarda(id, uid, recurrenceId, !!range);
     this.model.remove(id, { uid, recurrence_id: recurrenceId, recurrence_range: range });
     this._changed(id);
-    return null;
+    return { entity_id: id, uid, apagado };
+  }
+
+  async apagados() {
+    await wait(120);
+    return this.fora.lista();
+  }
+
+  async trazDeVolta(ids, entityId) {
+    await wait(300);
+    const r = this.fora.voltar(ids, entityId);
+    for (const id of r.cals) this._changed(id);
+    return r;
+  }
+
+  /** As que o app esconde (o buildIndex), como o lib/copias.js. */
+  _copias() {
+    const chaves = this._homeIndex().copias || [];
+    const [de, ate] = [Date.now() - 200 * 86400000, Date.now() + 800 * 86400000];
+    return this.model.ids().flatMap((cal) => this.model.occurrences(cal, de, ate).map((raw) => ({ cal, raw }))).filter(({ cal, raw }) => chaves.includes(occurrenceKey(cal, raw)));
+  }
+
+  async copias() {
+    await wait(120);
+    return this._copias().map(({ cal, raw }) => ({ key: occurrenceKey(cal, raw), cal, summary: raw.summary, dia: raw.start.slice(0, 10) })).sort((a, b) => a.summary.localeCompare(b.summary, "pt-BR") || a.dia.localeCompare(b.dia));
+  }
+
+  async tirarCopias(keys) {
+    await wait(300);
+    const vao = this._copias().filter(({ cal, raw }) => keys.includes(occurrenceKey(cal, raw)));
+    for (const { cal, raw } of vao) this.model.remove(cal, { uid: raw.uid });
+    for (const id of new Set(vao.map((x) => x.cal))) this._changed(id);
+    return { sairam: vao.length, faltam: 0, erro: "" };
   }
 
   _push() {

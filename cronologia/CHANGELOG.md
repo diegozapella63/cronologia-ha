@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.231.0
+
+- **Último dia do mês**: a conta e a rotina de **Todo mês** podem cair no último dia do mês ou no último dia útil (de segunda a sexta). Escolha nos botões embaixo do **Repete**: a primeira data vai sozinha para o dia certo. Na conta que vai para o GerencIA, os dois só aparecem com um GerencIA que aceita. Pelo CorrerIA também.
+- **Apagados**: em **Mais › Configurações › Dados**, o que você apagou pelo app nos últimos 30 dias. **Trazer de volta** cria tudo de novo, com a repetição, os anexos, os pontos e o que já estava marcado. Pelo CorrerIA também.
+- **Desfazer**: aparece também depois de apagar um evento que se repete e de apagar pelo **Selecionar**.
+- **Limpeza do Google**: se ficaram no Google cópias antigas de rotinas, um cartão em **Mais › Configurações › Dados** mostra quais são e tira todas de lá.
+- **Relatório**: com todos os cartões escondidos, o **Baixar PDF** fica desligado.
+
 ## 1.230.0
 
 - **Ordem dos cartões no Relatório**: no fim do Relatório, mude a ordem dos cartões e esconda os que você não usa. O PDF sai igual à tela.

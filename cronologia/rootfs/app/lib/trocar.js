@@ -52,6 +52,7 @@ export class Trocas {
   /**
    * casa(): a do lib/voltar.js, e perto(id, dias, serie): os eventos em volta dos dias ditos e, com serie, também os do ano;
    * anexos: {mover(de, para, fica), apagarItem(chave)} (lib/arquivos.js); home: quem marca (fecha) e relê os calendários;
+   * apagados (1.231.0): quem guarda o que a pessoa apagou (lib/apagados.js), posto pelo server.js;
    * espera (ms): quanto a pessoa espera pela resposta.
    */
   constructor({ store, log, home, casa, anexos = null, espera = 30000 }) {
@@ -188,13 +189,15 @@ export class Trocas {
       if (fim) return this.noLugar(o, { cal, uid });
       const qual = { ...(rid ? { recurrence_id: rid } : {}), ...(proximos ? { recurrence_range: "THISANDFUTURE" } : {}) };
       const marcas = event && (!rid || proximos) ? await this.marcasDe({ cal, uid, rid, raw: o.raw, event: cleanEvent(event) }) : null;
+      const era = !event && this.apagados ? await this.apagados.olha({ cal, uid, rid, proximos, raw: o.raw }) : null;
       await casa.mandar({ type: `calendar/event/${event ? "update" : "delete"}`, entity_id: cal, uid, ...qual, ...(event ? { event: toHAEvent(cleanEvent(event)) } : {}) });
       if (marcas) await marcas();
-      // 1.193.0: a série apagada (toda) leva os anexos dela; um dia só, ou este e os próximos, não
-      const n = !event && !rid && this.anexos ? this.anexos.apagarItem(`${cal}|${uid}`) : 0;
+      // 1.193.0: a série apagada (toda) leva os anexos dela (1.231.0: para os Apagados); um dia só, ou este e os próximos, não
+      const apagado = era ? this.apagados.saiu(era) : "";
+      const n = !event && !rid && !apagado && this.anexos ? this.anexos.apagarItem(`${cal}|${uid}`) : 0;
       if (n) this.log.info(`Anexos: ${n} ${n === 1 ? "arquivo saiu" : "arquivos saíram"} com o item apagado`);
       this.home.refreshCalendar(cal);
-      return { entity_id: cal, uid };
+      return { entity_id: cal, uid, ...(apagado ? { apagado } : {}) };
     });
     return this.noPrazo(pedido, "timeout", HA_FORA);
   }

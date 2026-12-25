@@ -15,6 +15,7 @@
 // nem como atraso, nem como uma vez esperada.
 import { parseKind, occurrenceKey, foldText, ymdOf, UNITS, cleanAway, awayOn, ondeDe, afterCopies } from "./kinds.js";
 import { feriado } from "./feriados.js";
+import { fimDoMesTexto } from "./repeticao.js";
 
 export const JANELA = 90;
 export const MIN_PULOS = 2;
@@ -51,7 +52,7 @@ export function diasDe({ rrule, after }) {
   return after && UNITS[after.unit] && after.n > 0 ? UNITS[after.unit][0] * after.n : 0;
 }
 
-/** «A cada 30 dias», «Toda semana (seg, qui)», «Todo dia». */
+/** «A cada 30 dias», «Toda semana (seg, qui)», «Todo mês, no último dia útil», «Todo dia». */
 export function freqTexto({ rrule, after }) {
   let n, u, dias = "";
   if (rrule) {
@@ -60,6 +61,7 @@ export function freqTexto({ rrule, after }) {
     if (!u) return "Repete";
     n = Math.max(1, Number(p.INTERVAL) || 1);
     if (p.FREQ === "WEEKLY" && p.BYDAY) dias = ` (${p.BYDAY.split(",").map((d) => SEMANA[d] || d).join(", ")})`;
+    else if (fimDoMesTexto(rrule)) dias = `, ${fimDoMesTexto(rrule)}`;
   } else if (after && UNITS[after.unit]) ({ n, unit: u } = after);
   else return "";
   return `${n === 1 ? UM[u] : `A cada ${n} ${UNITS[u][2]}`}${dias}`;

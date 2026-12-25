@@ -113,6 +113,15 @@ async def main():
         await wait_for(lambda: days("Natação") == [], "the whole series is gone")
         t = await aviso("A série toda foi apagada")
         check("A série toda foi apagada" in t, f"toast ({t!r})")
+        # 1.231.0: o Desfazer traz a série de volta, com os dias que ela tinha; apagada de novo, vai embora
+        await a.locator(".toast button", has_text="Desfazer").click()
+        await wait_for(lambda: days("Natação") == [D(1), D(3)], "Desfazer: the series is back, with the days it had")
+        async def two(): return await rows("Natação").count() == 2
+        await wait_for(two, "and in the Lista")
+        await open_row("Natação", 1)
+        await sheet.locator(".btn.danger[aria-label='Apagar']").click(); await A.wait_for_timeout(400)
+        await sheet.locator(".imp-opt", has_text="Toda a série").click()
+        await wait_for(lambda: days("Natação") == [], "deleted again: the whole series is gone")
         async def none(): return await rows("Natação").count() == 0
         await wait_for(none, "nothing in the Lista")
 

@@ -942,7 +942,7 @@ describe("models: the form as events of the Home Assistant", () => {
     // a frase embaixo do Repete: só quando muda algo
     const frase = (a, muda = {}) => (Object.assign(a._form, muda), text(a._renderKindForm()));
     const nova = (kind, over) => form(kind, { value: "10", ...over });
-    assert.match(frase(nova("conta", { date: "2026-12-31" })), /Outro Nos meses curtos, no último dia\./);
+    assert.match(frase(nova("conta", { date: "2026-12-31" })), /Último dia útil Nos meses curtos, no último dia\./);
     assert.match(frase(abre()), CURTOS, "na vez de 28 de fevereiro, também");
     for (const a of [nova("conta", { date: "2026-12-28" }), nova("conta", { date: "2026-12-31", repeat: "nao" }), nova("conta", { date: "2026-12-31", repeat: "anual" }), nova("rotina", { date: "2026-12-31", freq: "diario" }), nova("conta", { date: "2026-12-31", repeat: "outro", cada: { n: 2, unit: "semanas" } })]) assert.doesNotMatch(frase(a), CURTOS);
     assert.match(frase(nova("rotina", { date: "2026-12-31", freq: "mensal" })), CURTOS);
@@ -1293,17 +1293,17 @@ describe("models: the fields of the form", () => {
     assert.match(text(view()), /R\$ Vence Repete/);
     click(view(), "Sem categoria");
     assert.equal(a._form.categoria, "");
-    assert.match(text(open("conta")._renderKindForm()), /Todo ano Outro Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar$/, "without the GerencIA: the calendar");
+    assert.match(text(open("conta")._renderKindForm()), /Todo ano Outro No dia \d+ Último dia do mês Último dia útil Calendário Casa Saúde Observações Adicionar e abrir outro Adicionar$/, "without the GerencIA: the calendar");
     const edit = new App({ home: { gerencia: { ligado: true, contas: [] } } });
     edit._openKindForm({ ev: CONTA({ recurrence_id: "r1" }) });
-    assert.match(text(edit._renderKindForm()), /^Editar conta Conta Valor R\$ Primeiro vencimento Repete Não Todo mês Todo ano Outro Observações Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar conta Conta Valor R\$ Primeiro vencimento Repete Não Todo mês Todo ano Outro No dia \d+ Último dia do mês Último dia útil Observações Salvar$/);
   });
 
   // 1.219.0: o Outro da conta: a cada N na agenda; no GerencIA, em meses ou anos, e só quando ele diz que aceita (repete)
   it("a bill every N: on the calendar in any unit; in the GerencIA only when it takes it, in whole months", async () => {
     const naAgenda = open("conta");
     click(naAgenda._renderKindForm(), "Outro");
-    assert.match(text(naAgenda._renderKindForm()), /Todo ano Outro A cada dias semanas meses anos Calendário/);
+    assert.match(text(naAgenda._renderKindForm()), /Todo ano Outro A cada dias semanas meses anos No dia \d+ Último dia do mês Último dia útil Calendário/);
     assert.match(render(naAgenda._renderKindForm()).html, /data-valor="A cada 2 meses"/);
     fire(naAgenda._renderKindForm(), "De quanto em quanto tempo a conta vence", "input", { target: { value: "45" } });
     click(naAgenda._renderKindForm(), "dias");

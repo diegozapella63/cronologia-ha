@@ -220,6 +220,12 @@ describe("api: what each call sends", () => {
     api.updateEvent("calendar.a", "u1", { summary: "Y" }, { recurrenceId: "r1", range: "THISANDFUTURE" });
     api.deleteEvent("calendar.a", "u1");
     api.deleteEvent("calendar.a", "u1", { recurrenceId: "r1", range: "THISANDFUTURE" });
+    api.deleteEvent("calendar.a", "u1", { antes: { summary: "X" } });
+    api.apagados();
+    api.trazDeVolta(["a1", "a2"]);
+    api.trazDeVolta(["a1"], "calendar.b");
+    api.copias();
+    api.tirarCopias(["k1"]);
     api.setCalendarPrefs("calendar.a", { cor: "azul" });
     api.setAppPrefs({ tema: "dark" });
     api.skipCheck("k1");
@@ -266,6 +272,12 @@ describe("api: what each call sends", () => {
       { type: "calendar/event/update", entity_id: "calendar.a", uid: "u1", event: { summary: "Y" }, recurrence_id: "r1", recurrence_range: "THISANDFUTURE" },
       { type: "calendar/event/delete", entity_id: "calendar.a", uid: "u1" },
       { type: "calendar/event/delete", entity_id: "calendar.a", uid: "u1", recurrence_id: "r1", recurrence_range: "THISANDFUTURE" },
+      { type: "calendar/event/delete", entity_id: "calendar.a", uid: "u1", antes: { summary: "X" } },
+      { type: "cronologia/apagados/list" },
+      { type: "cronologia/apagados/voltar", ids: ["a1", "a2"] },
+      { type: "cronologia/apagados/voltar", ids: ["a1"], entity_id: "calendar.b" },
+      { type: "cronologia/copias/list" },
+      { type: "cronologia/copias/tirar", keys: ["k1"] },
       { type: "cronologia/prefs/set_calendar", entity_id: "calendar.a", prefs: { cor: "azul" } },
       { type: "cronologia/prefs/set_app", prefs: { tema: "dark" } },
       { type: "cronologia/check/set", key: "k1", done: true, kind: "rotina", skip: true },

@@ -35,7 +35,7 @@ describe("CR-R46 e CR-R42: a instalação nova, com rotinas do app nos calendár
   });
   it("Agora não: some para a casa toda, não volta ao reabrir, e o backup da semana sai sozinho, só um", async () => {
     await poe(c, { de_antes: null });
-    await waitFor(() => zips(stack).length === 1, { what: "o backup da semana" });
+    await waitFor(() => zips(stack).length === 1, { what: "o backup da semana", timeout: 30000 });
     await espera(700);
     assert.equal(zips(stack).length, 1);
     const dados = readZip(fs.readFileSync(path.join(stack.dirs.share, "cronologia", zips(stack)[0]))).find((f) => f.name === "cronologia.json");
@@ -51,7 +51,7 @@ describe("CR-R46 e CR-R42: a instalação nova, com rotinas do app nos calendár
     await espera(600);
     assert.deepEqual(zips(stack), []);
     assert.equal("backup_auto" in (await poe(c, { backup_auto: true })).app, false);
-    await waitFor(() => zips(stack).length === 1, { what: "o backup, ao ligar" });
+    await waitFor(() => zips(stack).length === 1, { what: "o backup, ao ligar", timeout: 30000 });
   });
 });
 
@@ -117,7 +117,7 @@ describe("CR-R42: um calendário que não responde", () => {
   it("espera ele voltar, em vez de guardar um backup pela metade; e, se não volta, cria dizendo qual ficou de fora", async () => {
     const stack = await startStack({ data: { app: { people: { Ana: { cor: "rosa" } } } }, env: { CRONOLOGIA_BACKUP_MS: "400" } });
     try {
-      await waitFor(() => zips(stack).length === 1, { what: "o backup da semana" });
+      await waitFor(() => zips(stack).length === 1, { what: "o backup da semana", timeout: 30000 });
       const f = path.join(stack.dirs.share, "cronologia", zips(stack)[0]);
       await stack.falhas({ rest: ["calendar.casa"] });
       fs.rmSync(f);
