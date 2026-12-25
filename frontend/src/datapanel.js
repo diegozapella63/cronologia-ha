@@ -215,7 +215,10 @@ export const DataMixin = (Base) =>
           : b.available === false
             ? html`<div class="imp-error">${icon("circle-alert")}<span>O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o CronologIA em Configurações › Aplicativos do Home Assistant.</span></div>`
             : !b.backups || !b.backups.length
-              ? html`<p class="sheet-note top">Nenhum backup. Toque em Criar backup.</p>`
+              ? this._app("de_antes", null) === "tinha"
+                ? html`<p class="sheet-note top">Nenhum backup na pasta share. Se você tem o arquivo, importe.</p>
+                    <div class="sheet-actions"><button type="button" class="btn primary" @click=${() => this._go("/config/dados")}>${icon("upload")}Importar backup</button></div>`
+                : html`<p class="sheet-note top">Nenhum backup. Toque em Criar backup.</p>`
               : html`<div class="data-list">
                   ${b.backups.slice(0, 10).map(
                     (x) => html`<div class="data-item"><div><b>${this._dateTime(x.date)}</b><span title=${x.name}>${size(x.size)} · ${x.name}</span></div>
@@ -317,6 +320,11 @@ export const DataMixin = (Base) =>
             ${pode ? html`<button class="btn outline sm" @click=${() => this._openBackups()}>${icon("archive-restore")}Ver backups</button>` : nothing}
           </div>
           ${b && b.available === false ? html`<p class="data-note">O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o CronologIA em Configurações › Aplicativos do Home Assistant.</p>` : nothing}
+          ${b && b.sem_espaco && this._app("backup_auto", true) !== false ? html`<p class="data-note">O backup sozinho está parado: há menos de 2 GB livres no Home Assistant. Libere espaço.</p>` : nothing}
+          <div class="row switch-row">
+            <div class="grow"><div class="label">${icon("calendar-clock", "lbl-ic")}Criar backup sozinho</div><div class="hint">Um por semana. Ficam os 10 últimos.</div></div>
+            <label class="switch"><input type="checkbox" switch role="switch" .checked=${this._app("backup_auto", true) !== false} @change=${(e) => this._saveAppPrefs({ backup_auto: e.target.checked ? null : false })} aria-label="Criar backup sozinho" /><span class="track"></span></label>
+          </div>
         </div>
         ${pode ? html`<div class="panel" id="importar">
           ${this._secHead("upload", "Importar", "Um .zip ou .json exportado pelo CronologIA, ou um .ics com eventos, como um convite ou outra agenda.")}

@@ -10,7 +10,8 @@ import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
 import { toEvent } from "./events.js";
 import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
-import { datePickField } from "./datepick.js";
+import { datePickField, otherLabel } from "./datepick.js";
+import { renderCalendar, monthOf } from "./calendar.js";
 import { offFold } from "./offfold.js";
 import { altoFechado, temTudo } from "./busca.js";
 import { colorPicker } from "./look.js";
@@ -225,6 +226,13 @@ export function rruleToForm(rrule, start) {
   }
   return out;
 }
+
+// 1.230.0 (CR-R45): os três exemplos da lista vazia das Rotinas, um de cada tipo; o Adicionar abre com isto, para conferir e salvar
+const EXEMPLOS = [
+  { kind: "rotina", title: "Tirar o lixo", freq: "semana", byday: [1, 3, 5] },
+  { kind: "manutencao", title: "Trocar o filtro", every: { n: 6, unit: "meses" } },
+  { kind: "remedio", title: "Vitamina D", freq: "diario", times: ["08:00"] },
+];
 
 export const ModelsMixin = (Base) =>
   class extends Base {
@@ -469,20 +477,18 @@ export const ModelsMixin = (Base) =>
     /**
      * 1.180.0 (o dono, com a conta do GerencIA: "criar opção para Hoje, Amanhã, para eu poder indicar quando vou pagar";
      * "bem parecido com o que fizemos na parte de rotinas"): guarda o dia aqui (o vencimento no GerencIA fica); o mesmo
-     * botão de novo tira. Os dias que já passaram saem junto.
+     * de novo tira. Os dias que já passaram saem junto. 1.230.0: dia («2026-12-30»), também o escolhido no Outro dia.
      */
-    async _pagarQuando(b, dias) {
-      const hoje = ymd(startOfDay(new Date(this._now)));
+    async _pagarQuando(b, dia) {
+      const agora = new Date(this._now);
+      const hoje = ymd(startOfDay(agora));
       const antes = this._app("pagar_em", {}) || {};
       const mapa = Object.fromEntries(Object.entries(antes).filter(([, d]) => d >= hoje));
-      const dia = dias == null ? null : ymd(addDays(startOfDay(new Date(this._now)), dias));
       const era = mapa[b.id] || null;
-      if (dia && era !== dia) mapa[b.id] = dia;
+      if (era !== dia) mapa[b.id] = dia;
       else delete mapa[b.id];
       if ((await this._saveAppPrefs({ pagar_em: Object.keys(mapa).length ? mapa : null })) === false) return;
-      const agora = mapa[b.id] || null;
-      const quando = agora ? (agora === hoje ? "pagar hoje" : "pagar amanhã") : "sem dia para pagar";
-      this._showToast(`${clip(b.title || "", 26)}: ${quando}`, {
+      this._showToast(`${clip(b.title || "", 26)}: ${pagarTxt(mapa[b.id], agora) || "sem dia para pagar"}`, {
         label: "Desfazer",
         run: () => {
           const de = { ...(this._app("pagar_em", {}) || {}) };
@@ -565,15 +571,17 @@ export const ModelsMixin = (Base) =>
       }
     }
 
-    async _pay(b) {
+    /** dia (1.230.0, CR-R47): a conta do GerencIA foi paga num dia que já passou; sem ele, hoje. */
+    async _pay(b, dia = "") {
       if (b.source === "cal") return this._check(b.item, "conta");
       try {
         b.busy = true;
         this.requestUpdate();
-        await this.api.payBill(b.id);
+        await (dia ? this.api.payBill(b.id, 0, dia) : this.api.payBill(b.id));
         (this._paidNow || (this._paidNow = new Set())).add(b.id);
         this._haptic("success");
-        this._showToast(`${clip(b.title, 26)}: paga no GerencIA`, { label: "Desfazer", run: () => this.api.unpayBill(b.id).catch((err) => this._showToast(err.message)) });
+        const quando = dia ? dayLabel(fromYmd(dia), new Date(this._now), { long: false, cap: false }) : "no GerencIA";
+        this._showToast(`${clip(b.title, 26)}: paga ${quando}`, { label: "Desfazer", run: () => this.api.unpayBill(b.id).catch((err) => this._showToast(err.message)) });
       } catch (err) {
         this._showToast(naoDeu("O GerencIA não deu baixa", err));
       }
@@ -1019,6 +1027,7 @@ export const ModelsMixin = (Base) =>
           ? html`<div class="res-head"><span class="res-n">${plural(nShown, "cadastro", "cadastros")}</span><button class="text-btn sel-start" @click=${() => this._cselStart()}>${icon("list-checks")}Selecionar</button></div>`
           : nothing;
       const kindSel = sel ? this._csel.kind : "";
+      const exemplos = this._writable().length ? EXEMPLOS : []; // só para quem pode criar num calendário
       // 1.117.0: quantos na lista (um remédio é uma linha só, com os horários dele)
       return html`
         ${/* 1.162.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
@@ -1042,11 +1051,14 @@ export const ModelsMixin = (Base) =>
               ${offAll.length ? html`<div class="panel cat-sec cat-grp" data-resultados>${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}
 `
           : nothing}
-        ${/* 1.222.0 (CR-T38): sem nada cadastrado, um cartão só com o primeiro passo */ ""}
+        ${/* 1.222.0 (CR-T38): sem nada cadastrado, um cartão só com o primeiro passo; 1.230.0: e três exemplos */ ""}
         ${!all.length && !needle
           ? html`<div class="panel cat-primeira">
-              ${this._secHead("spray-can", "Cadastre a primeira rotina")}
-              <div class="ai-actions"><button type="button" class="btn primary" @click=${() => this._openKindForm({ kind: "rotina" })}>${icon("plus")}Adicionar</button></div>
+              ${this._secHead("spray-can", "Cadastre a primeira rotina", exemplos.length ? "Os exemplos abrem já preenchidos." : null)}
+              <div class="comeco-acts">
+                <button type="button" class="btn primary" @click=${() => this._openKindForm({ kind: "rotina" })}>${icon("plus")}Adicionar</button>
+                ${exemplos.map((x) => html`<button type="button" class="btn outline" @click=${() => this._abreExemplo(x)}>${icon(KIND_UI[x.kind].icon)}${x.title}</button>`)}
+              </div>
             </div>`
           : como !== "tipo" ? nothing : secs.map(({ sec, list, off, rows }) => {
           const n = rows.length + off.length;
@@ -1457,15 +1469,50 @@ export const ModelsMixin = (Base) =>
         ${o.painel ? html`<div class="sheet-actions"><a class="btn outline" href=${o.painel} target="_top">${icon(SAI_UI[x.tipo][0])}Abrir o OdisseIA</a></div>` : nothing}`;
     }
 
-    /** 1.180.0: Hoje e Amanhã, o dia em que vou pagar (como o Hoje e o Amanhã das rotinas); o marcado tira. */
+    /**
+     * 1.180.0: Hoje e Amanhã, o dia em que vou pagar (como o Hoje e o Amanhã das rotinas); o marcado tira. 1.230.0 (CR-R47): e o
+     * Outro dia, com o mês do app aberto embaixo: um que vem marca o dia de pagar; um que já passou dá baixa nele (só com o
+     * GerencIA que guarda o dia do pagamento; com um de antes, eles nem dá para escolher).
+     */
     _renderPagarQuando(b, now) {
-      const hoje = ymd(startOfDay(now));
+      const f = this._form;
+      const em = (n) => ymd(addDays(startOfDay(now), n));
+      const [hoje, amanha] = [em(0), em(1)];
       const plan = this._pagarEm(b.id, hoje);
-      const bt = (dias, ic, nome) => {
-        const on = plan === ymd(addDays(startOfDay(now), dias));
-        return html`<button type="button" class="btn outline pagar-quando ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${() => this._pagarQuando(b, dias)}>${icon(ic)}${nome}</button>`;
-      };
-      return html`<div class="kind-later two pagar-em">${bt(0, "calendar-check", "Pagar hoje")}${bt(1, "sunrise", "Pagar amanhã")}</div>`;
+      const outro = !!plan && plan !== hoje && plan !== amanha;
+      const passado = (this._ix().gerencia || {}).paga_com_data === true;
+      const bt = (on, ic, nome, run, mais = {}) => html`<button type="button" class="btn outline pagar-quando ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} aria-expanded=${mais.aberto == null ? nothing : String(mais.aberto)} @click=${run}>${icon(ic)}${nome}</button>`;
+      const dia = (d) => () => (this._setForm({ mes: null }), this._pagarQuando(b, d));
+      return html`<div class="kind-later pagar-em">
+          ${bt(plan === hoje, "calendar-check", "Pagar hoje", dia(hoje))}
+          ${bt(plan === amanha, "sunrise", "Pagar amanhã", dia(amanha))}
+          ${/* até um ano na frente: sem o ano, o dia cabe numa linha */ ""}
+          ${bt(outro, "calendar", outro ? otherLabel(plan, now).replace(/ de \d{4}$/, "") : "Outro dia", () => this._pagarAbreMes(outro ? plan : hoje), { aberto: !!f.mes })}
+        </div>
+        ${f.mes
+          ? html`<div class="pagar-mes">${renderCalendar({
+              icon,
+              month: f.mes,
+              value: plan,
+              today: hoje,
+              min: passado ? em(-60) : hoje,
+              max: em(364),
+              weekStart: this._app("week_start", 1),
+              months: !!f.meses,
+              onMonth: (mes) => this._setForm({ mes }),
+              onMonths: (meses) => this._setForm({ meses }),
+              onPick: (d) => (d < hoje ? this._pay(b, d).then(() => this._closeSheet()) : dia(d)()),
+            })}${passado ? html`<p class="field-hint">Se a conta já foi paga, toque no dia do pagamento.</p>` : nothing}</div>`
+          : nothing}`;
+    }
+
+    /** O Outro dia: abre o mês (o do dia marcado) embaixo dos botões, à vista; de novo, fecha. */
+    _pagarAbreMes(dia) {
+      this._setForm({ mes: this._form.mes ? null : monthOf(dia), meses: false });
+      if (this._form.mes) this.updateComplete.then(() => {
+        const c = this.renderRoot.querySelector(".pagar-mes");
+        if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
     }
 
     // ------------------------------------------------------------ forms
@@ -1476,6 +1523,13 @@ export const ModelsMixin = (Base) =>
       const re = { remedio: /rem[eé]dio|medica|sa[uú]de/i, conta: /conta|finan|pagar|boleto/i, rotina: /casa|lar|rotina|tarefa/i, manutencao: /manuten|casa|lar/i }[kind];
       const hit = re && w.find((c) => re.test(c.name) && c.canUpdate);
       return (hit || w.find((c) => c.id === this._defaultCal()) || w[0] || {}).id || null;
+    }
+
+    /** 1.230.0: o Adicionar com um exemplo da lista vazia; o que veio nele não conta como mudança (fechar não pergunta). */
+    _abreExemplo(x) {
+      this._openKindForm({ kind: x.kind });
+      this._setForm(structuredClone(x));
+      this._guardaAbriu();
     }
 
     _openKindForm({ kind = "remedio", ev = null, copy = false, date = null } = {}) {

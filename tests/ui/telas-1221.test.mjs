@@ -277,7 +277,7 @@ describe("1.221.0: os consertos das telas", () => {
     await nao("Calendário", () => app._openCalSheet(app._cals()[0]), () => app._saveCalSheet(), "calendar");
     await nao("Fala para texto", nada, () => app._chooseVoice("stt.outra"));
     await nao("IA do app", nada, () => app._chooseAi("ai_task.outra"));
-    await nao("Pagar hoje", nada, () => app._pagarQuando({ id: "b1", title: "Internet" }, 0));
+    await nao("Pagar hoje", nada, () => app._pagarQuando({ id: "b1", title: "Internet" }, "2026-12-08"));
     await nao("Trechos do MemorIA", nada, () => app._saveMemoria(true));
   });
 

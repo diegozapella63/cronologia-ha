@@ -86,7 +86,7 @@ async def main():
         await arrastar('.sheet .now-cards li[data-card="day"] .grip', '.sheet .now-cards li[data-card="now"]')
         rows = [r.split(" Sem")[0].split(" Nada")[0] for r in await sheet_rows(a)]
         check(rows.index("Hoje") == rows.index("Agora ou a seguir") - 1, f"Hoje above Agora ou a seguir ({rows})")
-        check(await a.locator(".sheet .now-reset:enabled").count() == 1, "with an order of its own: Voltar à ordem de sempre")
+        check(await a.locator(".sheet > .sheet-actions .btn:enabled").count() == 1, "with an order of its own: Voltar à ordem de sempre")
         await pg.go_back()
         await pg.wait_for_timeout(400)
         check(await a.locator(".sheet").count() == 0, "the Voltar of the phone closes the sheet")
@@ -106,11 +106,11 @@ async def main():
         await a.locator("button.now-order").click()
         await pg.wait_for_timeout(400)
         await pg.screenshot(path=f"{SP}/shots/cro-cards-320.png")
-        await a.locator(".sheet .now-reset").click()
+        await a.locator(".sheet > .sheet-actions .btn").click()
         await pg.wait_for_timeout(500)
         rows = await sheet_rows(a)
         # 1.199.3 (o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»): it stays, disabled
-        check(rows[0].startswith("Ninguém em casa") and await a.locator(".sheet .now-reset:disabled").count() == 1, "Voltar à ordem de sempre: the order of always, the button disabled")
+        check(rows[0].startswith("Ninguém em casa") and await a.locator(".sheet > .sheet-actions .btn:disabled").count() == 1, "Voltar à ordem de sempre: the order of always, the button disabled")
         # 1.199.3 (o dono, no ResolvIA: «No resolvia também opção de inativar um card»): the switch Mostrar on each card
         check(await a.locator(".sheet .nc-row input[aria-label^='Mostrar ']").count() == len(rows), "each card with the switch Mostrar")
         await a.locator(".sheet input[aria-label='Mostrar Remédios de hoje']").uncheck()
@@ -131,6 +131,46 @@ async def main():
         await a.locator('.sheet button[aria-label="Fechar"]').click()
         await pg.wait_for_timeout(300)
         check(await pg.evaluate(ORDER) == before, "and Agora as always")
+        # 1.230.0 (como no ResolvIA): todos escondidos, a frase no lugar deles; a janela, com o Voltar no pé, à vista
+        await a.evaluate("(el) => el._saveAppPrefs({ now_hidden: { [el._nowKey()]: el._nowOrder() } })"); await pg.wait_for_timeout(700)
+        vazio = await a.locator(".page > .panel > .empty").all_inner_texts()
+        check([" ".join(x.split()) for x in vazio] == ["Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões."] and await pg.evaluate(ORDER) == [], f"every card hidden: Agora says where to show them ({vazio})")
+        await a.locator("button.now-order").click()
+        await pg.wait_for_timeout(400)
+        pe = await a.locator(".sheet > .sheet-actions .btn").bounding_box()
+        check(pe["y"] + pe["height"] <= 700 and await a.locator(".sheet .nc-row.off").count() == len(rows), f"the window: all muted, Voltar à ordem de sempre in sight at the bottom ({pe})")
+        await a.locator('.sheet button[aria-label="Fechar"]').click()
+        await a.evaluate("(el) => el._saveAppPrefs({ now_hidden: null })"); await pg.wait_for_timeout(500)
+        await pg.context.close()
+        # 1.230.0 (como no ResolvIA): the list longer than the window: near the title or the buttons of the foot, that stay, it scrolls by itself
+        pg = await open_at(b, at(10, 0), scheme="light", w=390, h=600)
+        a = pg.locator("cronologia-app"); box = a.locator(".sheet")
+        await a.locator("button.now-order").click(); await pg.wait_for_timeout(700)
+        ids = lambda: box.locator(".nc-row").evaluate_all("(xs) => xs.map((x) => x.dataset.card)")
+        rolou = lambda: box.evaluate("(s) => Math.round(s.scrollTop)")
+        async def pega(k):
+            g = await box.locator(".nc-row .grip").nth(k).bounding_box()
+            await pg.mouse.move(g["x"] + g["width"] / 2, g["y"] + g["height"] / 2); await pg.mouse.down(); await pg.wait_for_timeout(400)
+            return g["x"] + g["width"] / 2
+        async def leva(x, onde):  # holds the row over it until the window stops, and drops it there
+            alvo, antes = await box.locator(onde).bounding_box(), -1
+            await pg.mouse.move(x, alvo["y"] + alvo["height"] / 2, steps=10)
+            while (agora := await rolou()) != antes:
+                antes = agora; await pg.wait_for_timeout(250)
+            await pg.screenshot(path=f"{SP}/shots/cro-cards-arrasta-{'pe' if 'actions' in onde else 'alto'}.png")
+            await pg.mouse.up(); await pg.wait_for_timeout(700)
+            return agora
+        sempre, fundo = await ids(), await box.evaluate("(s) => Math.round(s.scrollHeight - s.clientHeight)")
+        await box.evaluate("(s) => { s.scrollTop = s.scrollHeight; }"); await pg.wait_for_timeout(300)
+        x = await pega(len(sempre) - 1)
+        check(fundo > 60 and await rolou() == fundo, f"390 px: taking the last row, against the foot, scrolls nothing ({await rolou()} of {fundo})")
+        topo = await leva(x, ".sheet-head")
+        check(topo == 0 and await ids() == [sempre[-1], *sempre[:-1]], f"the last row to the top in one go ({topo}, {await ids()})")
+        fim = await leva(await pega(1), ".sheet-actions .btn")
+        check(fim == fundo and await ids() == [sempre[-1], *sempre[1:-1], sempre[0]], f"dropped over the foot: the last one, and the button is not touched ({fim} of {fundo}, {await ids()})")
+        check(await box.evaluate("(s) => [...s.querySelectorAll('.nc-row')].at(-1).getBoundingClientRect().bottom <= s.querySelector('.sheet-actions').getBoundingClientRect().top"), "and in sight, above the button")
+        await box.locator(".sheet-actions .btn").click(); await pg.wait_for_timeout(500)
+        check(await ids() == sempre, "Voltar à ordem de sempre")
         await b.close()
 try: asyncio.run(main())
 finally:

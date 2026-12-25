@@ -25,7 +25,8 @@ def start():
     env = dict(os.environ, TZ="America/Sao_Paulo", FAKE_MEDIA_DIR=f"{data}/media")
     procs.append(subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=env, stdout=open(f"{data}/fake.log", "w"), stderr=subprocess.STDOUT))
     time.sleep(0.6)
-    aenv = dict(os.environ, TZ="America/Sao_Paulo", CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
+    # 1.230.0: o backup que se cria sozinho fica para o teste de integração (aqui a lista tem só o do botão)
+    aenv = dict(os.environ, TZ="America/Sao_Paulo", CRONOLOGIA_BACKUP_MS="3600000", CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
     procs.append(subprocess.Popen(["node", f"{REPO}/cronologia/rootfs/app/server.js"], env=aenv, stdout=open(f"{data}/app.log", "w"), stderr=subprocess.STDOUT))
     time.sleep(1.0)
     return data
@@ -122,6 +123,21 @@ async def main():
         await wait_for(listed, "backup listed in the window Backups")
         await A.go_back(); await A.wait_for_timeout(300)
         check(await a.locator(".sheet").count() == 0, "the Back of the phone closes the window")
+        # 1.230.0 (CR-R42): Criar backup sozinho, ligado de início
+        chave = a.locator("#dados input[aria-label='Criar backup sozinho']")
+        check(await chave.is_checked() and "backup_auto" not in stored(data)["app"], "Criar backup sozinho: on from the start")
+        await chave.uncheck()
+        await wait_for(lambda: stored(data)["app"].get("backup_auto") is False, "Criar backup sozinho off: kept")
+        await chave.check()
+        await wait_for(lambda: "backup_auto" not in stored(data)["app"], "and on again")
+        # com menos de 2 GB livres na pasta share, o aviso embaixo dos botões, e o Criar backup continua valendo
+        parado = a.locator("#dados .data-note", has_text="O backup sozinho está parado: há menos de 2 GB livres no Home Assistant. Libere espaço.")
+        check(await parado.count() == 0, "room on the disk: nothing to say")
+        await a.evaluate("(el) => { el._backups = { ...el._backups, sem_espaco: true }; el.requestUpdate(); }")
+        await parado.wait_for()
+        check(await a.locator("#dados .btn", has_text="Criar backup").is_enabled(), "little room: it says so, and the button still works")
+        await a.evaluate("(el) => { const { sem_espaco, ...b } = el._backups; el._backups = b; el.requestUpdate(); }")
+        await parado.wait_for(state="detached")
         # change something, then restore the backup
         await open_more(a, "Calendários"); await A.wait_for_timeout(300)
         await a.locator(".cal-row", has_text="Minha agenda").locator(".tile").click(); await A.wait_for_timeout(300)

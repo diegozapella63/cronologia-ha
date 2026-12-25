@@ -1,13 +1,13 @@
 // 1.176.1: Telas Gráficos e Relatório (com Baixar PDF) do CronologIA — padronizadas com ResolvIA, MemorIA e InventarIA.
 import { html, nothing, css } from "../vendor/lit-all.min.js";
-import { contaDe, restoDe, cartoesDoResumo, letrasDaSemana, semanasDasDoses, datasDoTopo, estadoDoDia, textoDoDia, diasEsquecidos, umMuitos } from "../../cronologia/rootfs/app/lib/relatorio-textos.js";
+import { contaDe, restoDe, cartoesDoResumo, letrasDaSemana, semanasDasDoses, datasDoTopo, estadoDoDia, textoDoDia, diasEsquecidos, umMuitos, CARTOES_RELATORIO, ordemDosCartoes, cartoesDoRelatorio } from "../../cronologia/rootfs/app/lib/relatorio-textos.js";
 import { milhar } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { plural, colorById, ymd, addDays } from "./util.js";
 import { altoFechado, deNovo } from "./busca.js";
 import { calLabel, calOpcoes, corCal } from "./donos.js";
 import { appIcon } from "./appicon.js";
 import { anel } from "./models.js";
-import { ordemJanela } from "./ordem-cartoes.js";
+import { ordemJanela, semCartoes } from "./ordem-cartoes.js";
 import { outroBotao, datasLinha, datasTexto } from "./outro.js";
 
 /**
@@ -22,8 +22,19 @@ export const kpiCartao = (icon, ic, valor, rotulo, sub = "", de = null) => {
   return html`<div class="g-kpi${conta ? " com-anel" : ""}"><span class="g-kpi-ic">${icon(ic)}</span><b>${valor}</b><span class="g-kpi-t">${rotulo}</span>${conta ? html`<span class="g-kpi-anel">${anel(de[0] / de[1], de[0] >= de[1] ? "ok" : "acc")}</span>` : nothing}${[sub].flat().filter(Boolean).map((s) => html`<small>${s}</small>`)}</div>`;
 };
 // 1.221.0: os mesmos quatro cartões nos Gráficos, no Relatório e no PDF (lib/relatorio-textos.js)
+const gNada = (st) => (st.resumo.total ? nothing : html`<p class="g-empty">Nada registrado nesse período.</p>`);
 const gResumo = (icon, st) => html`<div class="g-kpis">${cartoesDoResumo(st.resumo, st.periodo).map((c) => kpiCartao(icon, c.ic, c.valor, c.nome, c.linhas, c.anel))}</div>
-  ${st.resumo.total ? nothing : html`<p class="g-empty">Nada registrado nesse período.</p>`}`;
+  ${gNada(st)}`;
+/**
+ * 1.230.0: os cartões à vista (ids, na ordem; cartao: id -> o que ele mostra, ou nada). Com o Resumo escondido, o que ele diz do
+ * período inteiro (o calendário que não respondeu, desde quando conta, «Nada registrado») vai para cima; e, com tudo escondido, a
+ * frase dos irmãos. grade: o desenho em volta deles.
+ */
+function gCartoes(st, ids, cartao, grade) {
+  const vistos = ids.map((id) => cartao[id]()).filter((x) => x !== nothing);
+  return html`${ids.includes("resumo") ? nothing : html`${(st.notas || []).length ? html`<p class="g-empty g-nota">${st.notas.join(" ")}</p>` : nothing}${gNada(st)}`}
+    ${vistos.length ? grade(vistos) : st.resumo.total ? semCartoes() : nothing}`;
+}
 
 /**
  * 1.199.0 (o dono: «em todos os apps na parte de gráficos ter a opção de ordem dos cards»; «no mesmo padrão do agora do
@@ -42,11 +53,8 @@ export const CARTOES_GRAFICOS = [
   { id: "cotas", ic: "gauge", titulo: "Cotas das integrações" },
 ];
 
-/** A ordem guardada primeiro (sem repetir e sem os que não existem mais); um cartão que ela não tem, um novo, no fim. */
-export function ordemGraficos(guardada, todos = CARTOES_GRAFICOS.map((c) => c.id)) {
-  const fica = (Array.isArray(guardada) ? guardada : []).filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i);
-  return [...fica, ...todos.filter((id) => !fica.includes(id))];
-}
+/** A ordem guardada dos Gráficos (ordemDosCartoes, a mesma do Relatório). */
+export const ordemGraficos = (guardada, todos = CARTOES_GRAFICOS.map((c) => c.id)) => ordemDosCartoes(guardada, todos);
 
 /** O cartão solto no lugar de outro, na ordem inteira. */
 export function moverGrafico(ordem, id, para) {
@@ -62,24 +70,29 @@ export function moverGrafico(ordem, id, para) {
 /**
  * Gráficos › Ordem dos cartões (1.199.2; o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto
  * na aba lá embaixo num botão ordem dos cards»; «E você tá jogando isso para dentro das configs?»): a janela da Agora
- * (ordem-cartoes.js), com a chave Mostrar de cada cartão.
+ * (ordem-cartoes.js), com a chave Mostrar de cada cartão. 1.230.0: a do Relatório, igual, com a ordem dele.
  */
-export function renderGraficosOrdem(host, icon) {
-  const ocultos = new Set(host._app("charts_hidden", null) || []);
-  const ordem = ordemGraficos(host._app("charts_order", null));
+export const renderGraficosOrdem = (host, icon) => janelaDaOrdem(host, icon, CARTOES_GRAFICOS, ["charts_order", "charts_hidden"], "A ordem dos Gráficos e quais cartões aparecem, para todos da casa.");
+export const renderRelatorioOrdem = (host, icon) => janelaDaOrdem(host, icon, CARTOES_RELATORIO, ["relatorio_ordem", "relatorio_ocultos"], "A ordem do Relatório e do PDF e quais cartões aparecem, para todos da casa.");
+
+/** cartoes: [{id, ic, titulo}] na ordem de sempre; os ajustes da ordem e dos escondidos. */
+function janelaDaOrdem(host, icon, cartoes, [kOrdem, kOcultos], note) {
+  const sempre = cartoes.map((c) => c.id);
+  const ocultos = new Set(host._app(kOcultos, null) || []);
+  const ordem = ordemDosCartoes(host._app(kOrdem, null), sempre);
   const mostrar = (id, on) => {
     const h = [...ocultos].filter((x) => x !== id);
     if (!on) h.push(id);
-    host._saveAppPrefs({ charts_hidden: h.length ? h : null });
+    host._saveAppPrefs({ [kOcultos]: h.length ? h : null });
   };
   return ordemJanela(host, icon, {
-    note: "A ordem dos Gráficos e quais cartões aparecem, para todos da casa.",
+    note,
     rows: ordem.map((id) => {
-      const c = CARTOES_GRAFICOS.find((x) => x.id === id);
+      const c = cartoes.find((x) => x.id === id);
       return { id, ic: c.ic, name: c.titulo, off: ocultos.has(id) };
     }),
-    drop: (id, para) => host._saveAppPrefs({ charts_order: moverGrafico(ordem, id, para) }),
-    reset: ordem.join() !== CARTOES_GRAFICOS.map((c) => c.id).join() ? () => host._saveAppPrefs({ charts_order: null }) : null,
+    drop: (id, para) => host._saveAppPrefs({ [kOrdem]: moverGrafico(ordem, id, para) }),
+    reset: ordem.join() !== sempre.join() ? () => host._saveAppPrefs({ [kOrdem]: null }) : null,
     show: mostrar,
   });
 }
@@ -871,12 +884,7 @@ function gMensal(icon, m) {
     <div class="g-legenda"><span><i class="rot"></i>Rotinas e manutenções</span><span><i class="rem"></i>Remédios tomados</span></div>`;
 }
 
-/** 1.194.0: os três gráficos do histórico, iguais nos Gráficos e no Relatório (id: cg- ou cr-). */
-function gHistorico(host, icon, st, pre) {
-  if (!st.quemFaz) return nothing;
-  return html`${gQuemCartao(host, icon, st, pre)}${gDosesCartao(host, icon, st, pre)}${gMensalCartao(host, icon, st, pre)}`;
-}
-// 1.199.0: cada um dos três, à parte, para a ordem dos Gráficos (o Relatório segue com os três juntos, no gHistorico)
+// 1.194.0: os três gráficos do histórico, iguais nos Gráficos e no Relatório (id: cg- ou cr-)
 function gQuemCartao(host, icon, st, pre) {
   if (!st.quemFaz) return nothing;
   return html`<div class="panel g-panel" id="${pre}-quem">
@@ -1041,11 +1049,8 @@ export function renderCronologiaGraficos(host, icon) {
         : nothing,
       cotas: () => gCotasCartao(host),
     };
-    body = html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>
-      ${ordemGraficos(ajuste("charts_order"))
-        .filter((id) => !ocultos.has(id))
-        .map((id) => cartao[id]())}
-    </div>`;
+    const ids = ordemGraficos(ajuste("charts_order")).filter((id) => !ocultos.has(id));
+    body = gCartoes(st, ids, cartao, (vistos) => html`<div class="g-grid${busy ? " lendo" : ""}" aria-busy=${busy ? "true" : "false"}>${vistos}</div>`);
   }
 
   return html`<section class="page">
@@ -1125,6 +1130,35 @@ export function renderCronologiaRelatorio(host, icon) {
       <span class="rep-right">${conta}</span>
     </li>`;
     const quantos = (n, um, muitos) => `${umMuitos(n, um, muitos)}${listas ? `, desde ${listas}` : ""}.`;
+    const lista = (id, ic, titulo, sub, linhas) =>
+      linhas.length
+        ? html`<div class="panel" id="cr-${id}">
+            ${host._secHead(ic, titulo, sub)}
+            <ul class="rep-list">
+              ${linhas}
+            </ul>
+          </div>`
+        : nothing;
+    // 1.230.0: na ordem e sem os escondidos da Ordem dos cartões, como o PDF (lib/relatorio.js)
+    const cartao = {
+      resumo: () => html`<div class="panel g-panel g-full" id="cr-resumo">
+        ${host._secHead("chart-column", "Resumo", (st.notas || []).join(" "))}
+        ${gResumo(icon, st)}
+      </div>`,
+      quem: () => gQuemCartao(host, icon, st, "cr"),
+      doses: () => gDosesCartao(host, icon, st, "cr"),
+      mensal: () => gMensalCartao(host, icon, st, "cr"),
+      pontos: () => gPontosCartao(host, icon, st, "cr"),
+      atrasadas: () => gAtrasadas(host, icon, st, "cr"),
+      eventos: () =>
+        lista("eventos", "calendar-days", "Compromissos", `${umMuitos(st.compromissosTotal, "compromisso", "compromissos")}.`, st.compromissos.map((c) => linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir, "realizados")))),
+      rotinas: () =>
+        lista("rotinas", "repeat", "Rotinas e manutenções", quantos(st.rotinas.length, "item", "itens"), st.rotinas.map((rt) => linhaDe(rt.nome, [rt.tipo === "manutencao" ? "Manutenção" : "Rotina", rt.quem, rt.comodos.join(", "), restoDe(rt.previstas, rt.porVir, ate)], contaDe(rt.feitas, rt.previstas, rt.pct, rt.porVir)))),
+      remedios: () =>
+        lista("remedios", "pill", "Remédios", quantos(st.remedios.length, "remédio", "remédios"), st.remedios.map((m) => linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir, "tomadas")))),
+    };
+    const ajuste = (k) => (host._app ? host._app(k, null) : null);
+    const ids = cartoesDoRelatorio(ajuste("relatorio_ordem"), ajuste("relatorio_ocultos"));
 
     body = html`
       <header class="rep-cab${lendo}">
@@ -1136,46 +1170,7 @@ export function renderCronologiaRelatorio(host, icon) {
         </div>
       </header>
 
-      <div class="panel g-panel${lendo}" id="cr-resumo">
-        ${host._secHead("chart-column", "Resumo", (st.notas || []).join(" "))}
-        ${gResumo(icon, st)}
-      </div>
-
-      <div class="rep-grade${lendo}">
-        ${gHistorico(host, icon, st, "cr")}
-
-        ${gPontosCartao(host, icon, st, "cr")}
-
-        ${gAtrasadas(host, icon, st, "cr")}
-
-        ${st.compromissos.length
-          ? html`<div class="panel" id="cr-eventos">
-              ${host._secHead("calendar-days", "Compromissos", `${umMuitos(st.compromissosTotal, "compromisso", "compromissos")}.`)}
-              <ul class="rep-list">
-                ${st.compromissos.map((c) => linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir, "realizados")))}
-              </ul>
-            </div>`
-          : nothing}
-
-        ${st.rotinas.length
-          ? html`<div class="panel" id="cr-rotinas">
-              ${host._secHead("repeat", "Rotinas e manutenções", quantos(st.rotinas.length, "item", "itens"))}
-              <ul class="rep-list">
-                ${st.rotinas.map((rt) => linhaDe(rt.nome, [rt.tipo === "manutencao" ? "Manutenção" : "Rotina", rt.quem, rt.comodos.join(", "), restoDe(rt.previstas, rt.porVir, ate)], contaDe(rt.feitas, rt.previstas, rt.pct, rt.porVir)))}
-              </ul>
-            </div>`
-          : nothing}
-
-        ${st.remedios.length
-          ? html`<div class="panel" id="cr-remedios">
-              ${host._secHead("pill", "Remédios", quantos(st.remedios.length, "remédio", "remédios"))}
-              <ul class="rep-list">
-                ${st.remedios.map((m) => linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir, "tomadas")))}
-              </ul>
-            </div>`
-          : nothing}
-
-      </div>
+      ${gCartoes(st, ids, cartao, (vistos) => html`<div class="rep-grade${lendo}">${vistos}</div>`)}
 
       <footer class="rep-marca${lendo}">
         <span class="rep-raio" aria-hidden="true">${icon("zap")}</span>
@@ -1199,5 +1194,6 @@ export function renderCronologiaRelatorio(host, icon) {
       <a class="btn primary rep-pdf" href=${pdfUrl} download=${`cronologia-relatorio-${(st && st.periodo && st.periodo.startYmd) || "periodo"}.pdf`}>${icon("download")}Baixar PDF</a>
     </div>
     ${body}
+    ${st && !err ? html`<button class="add-line now-order" @click=${() => host._openSheet("relatorio")}>${icon("sliders-horizontal")}Ordem dos cartões</button>` : nothing}
   </section>`;
 }

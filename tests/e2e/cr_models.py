@@ -254,6 +254,40 @@ async def main():
         check(re.search(r"\d+ compras? na fatura", ft), f"fatura sheet ({ft[:160]})")
         await a.locator(".sheet .btn.primary", has_text="Paguei").click()
         await wait_for(lambda: any(l.get("recorrencia") == "r-netflix" and l["pago"] for l in gdata(data)["lancamentos"]), "Paguei on a fatura pays its purchases")
+        # 1.230.0 (CR-R47): Outro dia na conta do GerencIA: um que vem marca o dia de pagar; um que já passou dá baixa nele
+        luz = lambda: [l for l in gdata(data)["lancamentos"] if l.get("recorrencia") == "r-luz" and l["pago"]]
+        vai = lambda: list((json.load(open(f"{data}/cronologia.json"))["app"].get("pagar_em") or {}).values())
+        async def no_mes(d):
+            cal = a.locator(".sheet .pagar-mes .cal")
+            await cal.wait_for(timeout=5000)
+            for _ in range(24):
+                cur = await cal.locator(".cal-head").get_attribute("data-month")
+                if cur == d.isoformat()[:7]: break
+                await cal.locator(".cal-nav").nth(0 if d.isoformat()[:7] < cur else 1).click(); await A.wait_for_timeout(80)
+            return cal.locator(f".cal-day[data-d='{d.isoformat()}']")
+        await a.locator(".toast").wait_for(state="hidden", timeout=15000)
+        await a.locator(".bill", has_text="Conta de luz").first.locator(".bill-main").click(); await A.wait_for_timeout(400)
+        await a.locator(".sheet .pagar-quando", has_text="Outro dia").click()
+        longe, antes = today + datetime.timedelta(days=40), today - datetime.timedelta(days=2)
+        await (await no_mes(longe)).click()
+        await wait_for(lambda: vai() == [longe.isoformat()], "Outro dia ahead: the day to pay is kept")
+        marcado = a.locator(".sheet .pagar-quando.on")
+        check(await marcado.count() == 1 and f"{longe.day} de " in await marcado.inner_text() and (await marcado.bounding_box())["height"] <= 51 and not luz(), f"and its button says the day, in one line ({await marcado.inner_text()})")
+        await A.screenshot(path=f"{SP}/shots/crm-outro-dia.png")
+        await marcado.click()
+        dia = await no_mes(antes)
+        if json.load(open(f"{data}/share/gerencia/integracao.json")).get("paga_com_data"):
+            await dia.click()
+            await wait_for(lambda: len(luz()) == 1, "a day gone by: the GerencIA bill is paid")
+            l = luz()[0]
+            check(l.get("pago_em") == (antes.isoformat() if antes.isoformat() < l["data"] else None), f"on that day ({l['data']}, {l.get('pago_em')})")
+            check(await a.locator(".sheet").count() == 0, "and the window closes")
+            await a.locator(".toast button", has_text="Desfazer").click()
+            await wait_for(lambda: not luz(), "Desfazer: unpaid again")
+        else:  # um GerencIA de antes da 1.199.0
+            check(await dia.is_disabled(), "a day gone by: not with this GerencIA")
+            await a.locator(".sheet .icon-btn[aria-label=Fechar]").click()
+        await a.evaluate("(e) => e._saveAppPrefs({ pagar_em: null })"); await A.wait_for_timeout(400)
         # calendar bill (#conta event)
         await a.locator(".bill", has_text="Internet").locator(".dose-btn").click()
         async def internet_paid(): return await a.locator(".bill.paid", has_text="Internet").count() == 1

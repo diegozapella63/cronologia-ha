@@ -13,6 +13,7 @@ import { parseKind, KINDS } from "./kinds.js";
 const pad = (n) => String(n).padStart(2, "0");
 const BACKUP_RE = /^cronologia-[\w-]+\.zip$/;
 export const MAX_BACKUPS = 10; // a revisão (o PADROES.md, «Backup na pasta share»: os últimos 10)
+const ESPACO_MIN = 2e9; // 1.230.0: com menos que isto livre, o Criar backup sozinho espera
 export const VERSION_RE = /^cronologia-(\d{8})-(\d{6})-?([\w-]*)\.json$/;
 
 /** "2026-10-19-0020", for file names. */
@@ -164,10 +165,27 @@ export function parseImport(buf, fileName = "") {
 
 // ------------------------------------------------------------------ share folder
 
+/** Quantos bytes livres há onde fica a pasta. */
+const livreEm = (dir) => {
+  const { bavail, bsize } = fs.statfsSync(dir);
+  return bavail * bsize;
+};
+
 export class Backups {
-  constructor({ dir, folderLabel = "share/cronologia" }) {
+  /** livre: quantos bytes livres há na pasta (os testes trocam). */
+  constructor({ dir, folderLabel = "share/cronologia", livre = livreEm }) {
     this.dir = dir;
     this.folderLabel = folderLabel;
+    this.livre = livre;
+  }
+
+  /** 1.230.0: há menos de 2 GB livres. Sem resposta do sistema, vale que há espaço. */
+  semEspaco() {
+    try {
+      return this.livre(this.dir) < ESPACO_MIN;
+    } catch (e) {
+      return false;
+    }
   }
 
   available() {
@@ -190,7 +208,13 @@ export class Backups {
         return { name, size: st.size, date: st.mtimeMs };
       })
       .sort((a, b) => b.date - a.date);
-    return { available: true, folder: this.folderLabel, backups };
+    return { available: true, folder: this.folderLabel, backups, ...(this.semEspaco() ? { sem_espaco: true } : {}) };
+  }
+
+  /** 1.230.0: a pasta grava e não há nenhum backup dos últimos 7 dias (o Criar backup sozinho). */
+  falta(agora = Date.now()) {
+    const { available, backups } = this.list();
+    return available && !backups.some((b) => agora - b.date < 7 * 86400000);
   }
 
   save(zip) {

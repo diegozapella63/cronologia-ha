@@ -1069,6 +1069,41 @@ describe("marcar_feito and pular", () => {
     s.store.setApp({ gerencia_on: null });
     await s.refused("marcar_feito", { id: "gerencia|v:r1:2026-11" }, /desligadas no CronologIA/);
   });
+  it("1.230.0 (CR-R47): paga num dia que já passou, até 60 dias atrás, só com o GerencIA que guarda o dia", async () => {
+    const conta = { id: "v:r1:2026-11", descricao: "Aluguel", valor: 1500, vencimento: "2026-11-05", pago: false };
+    const gerencia = { state: { ligado: true, paga_com_data: true, contas: [conta] } };
+    const s = setup({ app: { gerencia_on: true }, gerencia });
+    const id = "gerencia|v:r1:2026-11";
+    const r = await s.call("marcar_feito", { id, data: "2026-10-31" });
+    assert.equal(r.texto, "Paga no GerencIA: Aluguel · R$ 1.500,00 · vence 05/11/2026 · paga em 31/10/2026.");
+    await s.call("marcar_feito", { id, data: "ontem" });
+    assert.deepEqual(s.gerencia.calls, [["pagar", { id: "v:r1:2026-11", data: "2026-10-31" }], ["pagar", { id: "v:r1:2026-11", data: "2026-11-01" }]]);
+    await s.refused("marcar_feito", { id, data: "2026-11-03" }, /O dia do pagamento vai de hoje até 60 dias atrás/);
+    await s.refused("marcar_feito", { id, data: "2026-09-02" }, /até 60 dias atrás/);
+    await s.refused("marcar_feito", { id, data: "31/31" }, /data: data inválida/);
+    await s.refused("marcar_feito", { id, feito: false, data: "2026-10-31" }, /Para desfazer, use feito false sem data/);
+    await s.refused("marcar_feito", { id: "calendar.casa|cama|2026-11-02", data: "2026-10-31" }, /data: só numa conta do GerencIA/);
+    gerencia.state.paga_com_data = undefined;
+    await s.refused("marcar_feito", { id, data: "2026-10-31" }, /Este GerencIA não guarda o dia do pagamento/);
+    assert.equal(s.gerencia.calls.length, 2, "nada foi pago no dia errado");
+  });
+  it("1.230.0 (CR-R47): mudar_dia numa conta do GerencIA diz o dia em que a pessoa vai pagar; nenhum tira", async () => {
+    const contas = [{ id: "luz", descricao: "Luz", valor: 231.4, vencimento: "2026-11-05", pago: false }, { id: "net", descricao: "Internet", valor: 119.9, vencimento: "2026-11-03", pago: true }];
+    const s = setup({ app: { gerencia_on: true, pagar_em: { velha: "2026-10-20", agua: "2026-11-06" } }, gerencia: { state: { ligado: true, contas } } });
+    assert.equal((await s.call("mudar_dia", { id: "gerencia|luz", para: "2026-11-09" })).texto, "Luz: a pagar em 09/11/2026 (vence 05/11/2026).");
+    assert.deepEqual(s.store.data.app.pagar_em, { agua: "2026-11-06", luz: "2026-11-09" }, "a que já passou sai junto");
+    assert.equal((await s.read("resumo")).contas.find((c) => c.id === "gerencia|luz").vai_pagar_em, "2026-11-09");
+    assert.equal((await s.call("mudar_dia", { id: "gerencia|luz", para: "amanha" })).texto, "Luz: a pagar em 03/11/2026 (vence 05/11/2026).");
+    assert.equal((await s.call("mudar_dia", { id: "gerencia|luz", para: "nenhum" })).texto, "Luz: sem dia para pagar (vence 05/11/2026).");
+    assert.deepEqual(s.store.data.app.pagar_em, { agua: "2026-11-06" });
+    assert.equal((await s.read("resumo")).contas.find((c) => c.id === "gerencia|luz").vai_pagar_em, undefined);
+    await s.refused("mudar_dia", { id: "gerencia|luz", para: "2026-11-01" }, /para: de hoje em diante\. Uma conta que já foi paga: cronologia_marcar_feito, com data/);
+    await s.refused("mudar_dia", { id: "gerencia|luz", para: "2028-01-10" }, /para: até um ano na frente/);
+    await s.refused("mudar_dia", { id: "gerencia|luz" }, /para: data inválida/);
+    await s.refused("mudar_dia", { id: "gerencia|net", para: "hoje" }, /Já está paga: Internet/);
+    await s.refused("mudar_dia", { id: "gerencia|xx", para: "hoje" }, /Conta do GerencIA não encontrada: xx/);
+    assert.deepEqual(s.gerencia.calls, [], "o vencimento de lá não muda");
+  });
   it("refused: no id, an id of nothing followed", async () => {
     const { refused } = setup();
     await refused("marcar_feito", {}, /Falta o id/);
@@ -1401,11 +1436,20 @@ describe("1.123.0: what only the screen did", () => {
       index: () => ({ lists: [], items: [] }),
     };
   };
+  it("1.230.0: o Criar backup sozinho", async () => {
+    const s = setup();
+    todosFalso(s);
+    assert.equal((await s.call("mudar_opcoes", { backup_sozinho: false })).texto, "Opções mudadas: backup sozinho desligado.");
+    assert.equal(s.store.data.app.backup_auto, false);
+    assert.equal((await s.read("opcoes")).opcoes.backup_sozinho, false);
+    assert.equal((await s.call("mudar_opcoes", { backup_sozinho: true })).texto, "Opções mudadas: backup sozinho ligado (um por semana).");
+    assert.equal(s.store.data.app.backup_auto, undefined);
+  });
   it("opcoes e mudar_opcoes", async () => {
     const s = setup();
     todosFalso(s);
     let r = await s.read("opcoes");
-    assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false, feriados: true });
+    assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false, feriados: true, backup_sozinho: true });
     assert.deepEqual(r.recompensas, { ligado: true, participantes: ["Ana", "Beto"], periodo: "semana", avisar_resultado: true, pontuar_a_mao: false, lembrete: "nao", lembrete_para: "todos" });
     assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [] });
     assert.deepEqual(r.pessoas, [{ nome: "Ana" }]);

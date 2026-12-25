@@ -16,7 +16,7 @@ describe("1.179.0: os vãos", () => {
     assert.match(g, /\.g-panel \{ padding-bottom: 14px; \}/);
     assert.match(g, /\.g-panel > \.g-kpis:last-child \{ margin-bottom: 4px; \}/);
     assert.match(g, /\.g-filtros \.field \{ margin: 14px 0 0; gap: 7px; \}/);
-    assert.match(g, /<div class="panel g-panel\$\{lendo\}" id="cr-resumo">/);
+    assert.match(g, /<div class="panel g-panel g-full" id="cr-resumo">/); // 1.230.0: na grade dos outros, na largura toda
   });
   // o dono, com o print do Filtros dos Gráficos: "deixar os filtros no mesmo padrão de cards dos filtros dos outros
   // lugares dos apps"

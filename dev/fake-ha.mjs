@@ -7,7 +7,8 @@
 //   Test helpers: GET /dev/notifications, POST /dev/fire {event_type, data},
 //   POST /dev/falhas {ws: [commands], rest: [calendars], longe: [calendars] (only the reads of over 500 days from now), como: {command: "cai" | "cai_depois" | "demora"}} (what fails from now
 //   on; como, only the next one: Home Assistant goes away before doing it, after doing it, or does it and never answers. Away
-//   until the next POST: the calendars stay), GET /api/states/<entity>.
+//   until the next POST: the calendars stay), POST /dev/calendario {id} (one of the house that arrives later, with the
+//   FAKE_NO_CALENDARS), GET /api/states/<entity>.
 //   Variants for the tests (env): FAKE_NO_UPDATE=calendar.x (creates and deletes, no
 //   update, like Google), FAKE_FEATURES=calendar.x=0,calendar.y=1 (supported_features),
 //   FAKE_EXTRA_CALENDARS=1 (a CalDAV, a Google and a read-only Outlook calendar too),
@@ -49,6 +50,7 @@ if (process.env.FAKE_EXTRA_CALENDARS === "1") {
   model.calendars["calendar.familia"] = { name: "Família", platform: "google", features: 3, events: [mk("Consulta do Theo", at(0, 16), at(0, 17), { description: "Levar a carteirinha" }), mk("Natação", at(-14, 7), at(-14, 8), { rrule: "FREQ=WEEKLY" })] };
   model.calendars["calendar.outlook_leitura"] = { name: "Outlook da empresa", platform: "ms365_calendar", features: 0, events: [mk("Treinamento de vendas", at(0, 14), at(0, 15, 30)), mk("Comitê", at(-7, 11), at(-7, 12), { rrule: "FREQ=WEEKLY" })] };
 }
+const daCasa = { ...model.calendars }; // POST /dev/calendario {id}: um que chega depois
 if (process.env.FAKE_NO_CALENDARS === "1") for (const id of Object.keys(model.calendars)) delete model.calendars[id];
 // FAKE_NO_UPDATE=calendar.casa: that calendar creates and deletes but can't change events (like Google)
 for (const id of (process.env.FAKE_NO_UPDATE || "").split(",").filter(Boolean)) if (model.calendars[id]) model.calendars[id].features = 3;
@@ -384,6 +386,12 @@ const server = http.createServer(async (req, res) => {
     const b = await readBody(req);
     fire(b.event_type, b.data || {});
     console.log("fired", b.event_type, JSON.stringify(b.data || {}));
+    return sendJson(res, { ok: true });
+  }
+  if (url.pathname === "/dev/calendario" && req.method === "POST") {
+    const { id } = await readBody(req);
+    model.calendars[id] = daCasa[id];
+    changed(id);
     return sendJson(res, { ok: true });
   }
   if (url.pathname === "/dev/falhas" && req.method === "POST") {

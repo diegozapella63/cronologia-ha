@@ -194,11 +194,28 @@ export class Home {
         const res = await fetch(url, { headers: { authorization: `Bearer ${this.token}` }, signal: AbortSignal.timeout(30000) });
         if (!res.ok) continue;
         const list = await res.json();
-        if ((Array.isArray(list) ? list : []).some((e) => parseKind(e.description))) this.noteCalendar(id);
+        if (!(Array.isArray(list) ? list : []).some((e) => parseKind(e.description))) continue;
+        if (this.store.data.app.de_antes === "ver") this.deAntes("tinha");
+        this.noteCalendar(id);
       } catch (err) {
         /* calendar offline: try again later */
       }
     }
+  }
+
+  /**
+   * 1.230.0 (CR-R46): a instalação nova (o server.js guarda "ver") que acha num calendário eventos do app que não foram criados nela
+   * é a de uma casa que já usava o app: "tinha", e o Agora oferece restaurar um backup. A primeira marcação, o Agora não, um
+   * Restaurar, um Importar ou o Começar do zero encerram (null), e não volta mais.
+   */
+  deAntes(v) {
+    this.store.setApp({ de_antes: v });
+    if (this.onPrefs) this.onPrefs();
+  }
+
+  /** Antes de gravar um remédio, uma rotina, uma conta ou uma manutenção daqui: esta casa nova começou agora, não é uma de antes. */
+  comecouAqui() {
+    if (this.store.data.app.de_antes === "ver") this.deAntes(null);
   }
 
   /** A model event was saved in this calendar: follow it from now on. */
@@ -426,6 +443,8 @@ export class Home {
     }
     this.publishSensors().catch(() => {});
     this.healAfter(occs).catch((err) => this.log.warn(`Rotina: ${err.message}`));
+    // (undo: a manutenção feita há pouco, que fica guardada no evento)
+    if (this.store.data.app.de_antes && (this.undo.size || this.store.temMarcas())) this.deAntes(null);
   }
 
   /**

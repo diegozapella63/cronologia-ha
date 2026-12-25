@@ -1,8 +1,8 @@
 // As novidades da versão no Sobre (lib/novidades.js): o que sai do CHANGELOG.md. Igual nos três em Node (tools/iguais.py).
-import { tmpDir } from "./helpers.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -43,8 +43,9 @@ describe("as novidades da versão", () => {
     assert.deepEqual(separar(t).map((x) => x.versao), ["1.20.0", "1.19.0", "1.18.0", "1.17.0", "1.16.0", "1.15.0"]);
     assert.deepEqual(separar(t, 1), [{ versao: "1.20.0", itens: ["item 20"] }]);
   });
-  it("sem o arquivo, ou vazio: nada", () => {
-    const dir = tmpDir("novidades-");
+  it("sem o arquivo, ou vazio: nada", (c) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "novidades-"));
+    c.after(() => fs.rmSync(dir, { recursive: true, force: true }));
     assert.deepEqual([separar(null), ler([path.join(dir, "nada.md")])], [[], []]);
     fs.writeFileSync(path.join(dir, "CHANGELOG.md"), TEXTO);
     assert.equal(ler([path.join(dir, "nada.md"), path.join(dir, "CHANGELOG.md")])[0].versao, "1.2.0");

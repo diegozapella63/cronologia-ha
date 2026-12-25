@@ -11,7 +11,7 @@ describe("1.222.0: a primeira rotina", () => {
     const abertos = [];
     a._openKindForm = (x) => abertos.push(x);
     const v = a._renderCatalog();
-    assert.match(text(v), /Cadastre a primeira rotina Adicionar/);
+    assert.match(text(v), /Cadastre a primeira rotina( Os exemplos abrem já preenchidos\.)? Adicionar/);
     assert.doesNotMatch(text(v), /Nenhuma rotina cadastrada/);
     click(v, "Adicionar");
     assert.deepEqual(abertos, [{ kind: "rotina" }]);

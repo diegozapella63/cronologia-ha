@@ -12,6 +12,21 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 
 const coded = (code, message) => Object.assign(new Error(message), { code });
 
+/**
+ * O corpo do pagar de lá: {id, valor?, data?}. data (1.230.0, CR-R47): a conta foi paga num dia que já passou, de hoje até 60 dias
+ * atrás, só com o GerencIA que guarda o dia (o paga_com_data do integracao.json): o de antes daria baixa hoje, sem avisar.
+ */
+export function pagarCom(state, { id, valor, data }, agora = new Date()) {
+  const body = { id };
+  if (Number(valor) > 0) body.valor = Number(valor);
+  if (!data) return body;
+  const hoje = ymd(agora);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data > hoje || data < ymd(addDays(agora, -60))) throw coded("invalid_format", "O dia do pagamento vai de hoje até 60 dias atrás.");
+  if (state.paga_com_data) body.data = data;
+  else if (data !== hoje) throw coded("gerencia_error", "Este GerencIA não guarda o dia do pagamento. Atualize o GerencIA.");
+  return body;
+}
+
 export class Gerencia {
   /** enabled(): Mais › Configurações › Integrações › Contas do GerencIA › Usar a integração (off by default). */
   constructor({ shareDir, log, onChange, enabled = () => true }) {
@@ -78,7 +93,8 @@ export class Gerencia {
           const t = new Date();
           const out = await this.request("GET", `/api/integracao/contas?de=${ymd(addDays(t, -62))}&ate=${ymd(addDays(t, 124))}`);
           // avisos (GerencIA 1.61.0): os do Início de lá, sem as contas (já estão aqui); painel: /app/<slug> de lá
-          this.state = { ligado: true, contas: out.contas || [], categorias: out.categorias || [], repete: Array.isArray(out.repete) ? out.repete.filter((r) => typeof r === "string").slice(0, 10) : [], avisos: Array.isArray(out.avisos) ? out.avisos.slice(0, 20) : [], painel: typeof out.painel === "string" && /^\/app\/[a-z0-9_]+$/.test(out.painel) ? out.painel : null, erro: null, versao: out.versao || null, at: new Date().toISOString() };
+          // paga_com_data (GerencIA 1.199.0): lá, uma conta pode ser paga num dia que já passou
+          this.state = { ligado: true, ...((this.info() || {}).paga_com_data === true ? { paga_com_data: true } : {}), contas: out.contas || [], categorias: out.categorias || [], repete: Array.isArray(out.repete) ? out.repete.filter((r) => typeof r === "string").slice(0, 10) : [], avisos: Array.isArray(out.avisos) ? out.avisos.slice(0, 20) : [], painel: typeof out.painel === "string" && /^\/app\/[a-z0-9_]+$/.test(out.painel) ? out.painel : null, erro: null, versao: out.versao || null, at: new Date().toISOString() };
         } catch (err) {
           this.state = { ...this.state, ligado: true, erro: err.message };
           semResposta = !err.http;

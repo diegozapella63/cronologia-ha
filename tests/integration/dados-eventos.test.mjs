@@ -47,8 +47,9 @@ describe("o backup traz os eventos do app de volta", () => {
   /** Os do app e a louça de hoje feita por Davi, com os pontos dela. */
   const voltou = async () => {
     assert.deepEqual(await doApp(stack), antes);
-    const ix = await h.wait((x) => x.score.rows.some((r) => r.name === "Davi" && r.points > 0) && x.maint.length >= 4, "o placar de volta");
-    assert.equal(ix.routines.some((r) => r.summary === "Lavar a louça" && !r.yesterday && !r.done), false, "a louça de hoje continua feita");
+    // (a louça na espera, e não depois dela: com o computador cheio, o índice de um instante antes da troca ainda chegava)
+    const feita = (x) => x.routines.some((r) => r.summary === "Lavar a louça" && !r.yesterday && r.done);
+    await h.wait((x) => feita(x) && x.score.rows.some((r) => r.name === "Davi" && r.points > 0) && x.maint.length >= 4, "a louça de hoje feita e o placar de volta");
     const j = JSON.parse(await exportar(stack, "json"));
     const [k] = Object.keys(j.checks);
     const uids = new Set(j.events.flatMap((x) => x.events.map((e) => `${x.entity_id}|${e.uid}`)));

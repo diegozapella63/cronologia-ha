@@ -1,7 +1,7 @@
 // 1.176.0: Estatísticas de Gráficos, dados do Relatório e gerador de PDF do CronologIA.
 import { parseKind, occurrenceKey, foldText, namesOf, periodPassed, afterStuck, milhar } from "./kinds.js";
 import { graficosDoHistorico, resumoDosDias, acertado, somaDosDias, somaDias, diaDaMarca, deOutraVez, voltou, foraDoDia, DIAS_MARCAS } from "./historico.js";
-import { contaDe, restoDe, cartoesDoResumo, letrasDaSemana, semanasDasDoses, datasDoTopo, estadoDoDia, diasEsquecidos, umMuitos } from "./relatorio-textos.js";
+import { contaDe, restoDe, cartoesDoResumo, letrasDaSemana, semanasDasDoses, datasDoTopo, estadoDoDia, diasEsquecidos, umMuitos, cartoesDoRelatorio, SEM_CARTOES } from "./relatorio-textos.js";
 import { coresDosNomes } from "./cores.js";
 import { Pdf, wrap, textWidth } from "./pdf.js";
 
@@ -486,8 +486,9 @@ export function fraseDosPontos(pontos) {
   return { frase: `${a.nome} está na frente, com ${milhar(a.pontos)} pontos; ${b.nome} tem ${milhar(b.pontos)}.`, sinal: "neutro" };
 }
 
-/** Gera o PDF A4 do relatório do CronologIA (zero dependências, usando pdf.js). */
-export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", accent = "#62B5FF", now = new Date() } = {}) {
+/** Gera o PDF A4 do relatório do CronologIA (zero dependências, usando pdf.js). cartoes (1.230.0): os ids dos que aparecem, na
+ *  ordem da Ordem dos cartões da tela (cartoesDoRelatorio). */
+export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", accent = "#62B5FF", now = new Date(), cartoes = cartoesDoRelatorio() } = {}) {
   const cor = okHex(accent, "#62B5FF");
   const pdf = new Pdf({ title: "Relatório CronologIA", producer: "CronologIA" });
   const M = 42;
@@ -529,29 +530,22 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   pdf.text(tx0, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });
   y += 90;
 
-  // KPIs: os mesmos cartões da tela (1.221.0: cartoesDoResumo), com a conta e o que falta do período em duas linhas
   const r = rep.resumo;
-  const kw = (W - 24) / 4;
   const claro = mixWhite(cor, 0.16);
-  cartoesDoResumo(r, rep.periodo).forEach((c, i) => {
-    const x = M + i * (kw + 8);
-    pdf.rect(x, y, kw, 76, { fill: "#FFFFFF", stroke: "#E2E6EC", width: 0.7, r: 8 });
-    pdf.iconBox(x + 10, y + 9, 17, IC[c.ic], { color: cor, fill: claro });
-    pdf.text(x + 33, y + 21, c.nome, { size: 8.5, color: "#667085" });
-    pdf.text(x + 10, y + 46, c.valor, { size: 16, bold: true, color: "#151922" });
-    c.linhas.forEach((l, k) => pdf.text(x + 10, y + 58 + k * 10, cleanTxt(l), { size: 8, color: "#667085" }));
-  });
-  y += 92;
-  for (const nota of rep.notas || []) {
-    const linhas = wrap(cleanTxt(nota), W, 9.5, false);
+  const nota = (texto) => {
+    const linhas = wrap(cleanTxt(texto), W, 9.5, false);
+    cabe(linhas.length * 13 + 7);
     linhas.forEach((l, i) => pdf.text(M, y + 4 + i * 13, l, { size: 9.5, color: "#667085" }));
     y += linhas.length * 13 + 7;
-  }
-  // 1.195.0: o período vazio diz que está vazio (como a tela)
-  if (!r.total) {
+  };
+  // o que vale para o período inteiro: o calendário que não respondeu, desde quando conta e (1.195.0) que não há nada nele
+  const notas = () => {
+    (rep.notas || []).forEach(nota);
+    if (r.total) return;
+    cabe(22);
     pdf.text(M, y + 4, "Nada registrado nesse período.", { size: 10, color: "#667085" });
     y += 22;
-  }
+  };
 
   // corpo: a altura do que vem logo depois da frase (uma linha ou o gráfico): o título nunca fica sozinho no pé da página
   const secao = (titulo, ic, corpo = 25) => {
@@ -589,120 +583,6 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
     y += linhas.length * 13 + 8;
   };
   const rotMan = (x) => [x.rotinas ? `${x.rotinas} ${x.rotinas === 1 ? "rotina" : "rotinas"}` : "", x.manutencoes ? `${x.manutencoes} ${x.manutencoes === 1 ? "manutenção" : "manutenções"}` : ""].filter(Boolean).join(" · ");
-  if (rep.quemFaz) {
-    const q = rep.quemFaz;
-    secao("Quem faz o quê", "users");
-    frase(q);
-    if (!q.ainda && q.pessoas.length) {
-      barras(q.pessoas.map((p) => ({ nome: p.nome, sub: rotMan(p), total: p.total, valor: p.pct != null ? `${p.total} (${p.pct}%)` : "", cor: PALETTE_HEX[p.cor] })));
-      if (q.serie.length > 1) {
-        cabe(96);
-        const soma = (b) => Object.values(b.valores).reduce((s, n) => s + n, 0);
-        const mxc = Math.max(1, ...q.serie.map(soma));
-        const cw = W / q.serie.length;
-        const H = 64;
-        q.serie.forEach((b, i) => {
-          const x = M + i * cw + cw * 0.2;
-          let base = y + 12 + H;
-          for (const p of q.pessoas) {
-            const v = b.valores[p.nome] || 0;
-            if (!v) continue;
-            const hh = (v / mxc) * H;
-            pdf.rect(x, base - hh, cw * 0.6, hh, { fill: PALETTE_HEX[p.cor] });
-            base -= hh;
-          }
-          if (soma(b)) pdf.text(x + cw * 0.3, base - 3, String(soma(b)), { size: 7.5, bold: true, color: "#151922", align: "center" });
-          pdf.text(x + cw * 0.3, y + 12 + H + 11, b.rotulo, { size: 7, color: "#667085", align: "center" });
-        });
-        y += H + 30;
-      }
-    }
-    y += 6;
-  }
-  if (rep.doses && (rep.doses.total || rep.doses.ainda)) {
-    const d = rep.doses;
-    secao("Doses de remédio", "pill", d.ainda ? 0 : 172);
-    frase(d);
-    if (!d.ainda) {
-      // 1.221.0: os dias da semana à esquerda (na ordem da opção Semana), as datas em cima, um traço na esquecida e, embaixo,
-      // que dias foram
-      const semanas = semanasDasDoses(d.dias, rep.periodo.semana);
-      const x0 = M + 12;
-      const lado = Math.min(14, (W - 12 - (semanas.length - 1) * 2) / semanas.length);
-      const passo = lado + 2;
-      cabe(7 * passo + 60);
-      const COR = { ok: "#4ED3A6", atraso: "#FFA23E", esquecida: "#FF5A4F", nada: "#EEF1F6", sem: "#F7F8FA" };
-      const quadrado = (x, yy, s, est) => {
-        pdf.rect(x, yy, s, s, { fill: COR[est], r: 2 });
-        if (est === "esquecida") pdf.line(x + s * 0.22, yy + s / 2, x + s * 0.78, yy + s / 2, { color: "#FFFFFF", width: s * 0.16 });
-      };
-      datasDoTopo(semanas).forEach((t, i) => {
-        if (t) pdf.text(i ? x0 + i * passo + lado : x0, y + 6, t, { size: 7.5, color: "#667085", align: i ? "right" : "left" });
-      });
-      y += 11;
-      letrasDaSemana(rep.periodo.semana).forEach((l, i) => pdf.text(M + 4, y + i * passo + lado / 2 + 2.4, l, { size: Math.min(7, lado), color: "#667085", align: "center" }));
-      semanas.forEach((s, i) => s.forEach((c, k) => c && quadrado(x0 + i * passo, y + k * passo, lado, estadoDoDia(c))));
-      y += 7 * passo + 8;
-      let lx = M;
-      for (const [k, t] of [["ok", "No horário"], ["atraso", "Com atraso"], ["esquecida", "Esquecida"]]) {
-        quadrado(lx, y, 8, k);
-        pdf.text(lx + 12, y + 7, t, { size: 8.5, color: "#667085" });
-        lx += 12 + textWidth(t, 8.5, false) + 16;
-      }
-      y += 18;
-      const quais = diasEsquecidos(d.dias);
-      if (quais) for (const l of wrap(quais, W, 9, false)) {
-        cabe(13);
-        pdf.text(M, y + 6, l, { size: 9, color: "#667085" });
-        y += 13;
-      }
-    }
-    y += 6;
-  }
-  if (rep.mensal) {
-    const m = rep.mensal;
-    secao("Feito × esperado por mês", "chart-column", m.ainda ? 0 : 110);
-    frase(m);
-    if (!m.ainda && m.meses.length) {
-      cabe(110);
-      const cw = W / m.meses.length;
-      const H = 64;
-      m.meses.forEach((x, i) => {
-        const x0 = M + i * cw + cw * 0.18;
-        const bw = cw * 0.3;
-        pdf.rect(x0, y + 14, bw, H, { fill: "#EEF1F6", r: 2 });
-        pdf.rect(x0 + bw + 2, y + 14, bw, H, { fill: "#EEF1F6", r: 2 });
-        if (x.pct) pdf.rect(x0, y + 14 + H - (x.pct / 100) * H, bw, (x.pct / 100) * H, { fill: cor, r: 2 });
-        if (x.dosesPct) pdf.rect(x0 + bw + 2, y + 14 + H - (x.dosesPct / 100) * H, bw, (x.dosesPct / 100) * H, { fill: "#4ED3A6", r: 2 });
-        pdf.text(x0 + bw + 1, y + 9, x.pct == null ? "-" : `${x.pct}%`, { size: 7.5, bold: true, color: "#151922", align: "center" });
-        pdf.text(x0 + bw + 1, y + 14 + H + 11, x.rotulo, { size: 7.5, color: "#667085", align: "center" });
-      });
-      y += H + 32;
-      let lx = M;
-      for (const [c, t] of [[cor, "Rotinas e manutenções"], ["#4ED3A6", "Remédios tomados"]]) {
-        pdf.rect(lx, y, 8, 8, { fill: c, r: 2 });
-        pdf.text(lx + 12, y + 7, t, { size: 8.5, color: "#667085" });
-        lx += 12 + textWidth(t, 8.5, false) + 16;
-      }
-      y += 18;
-    }
-    y += 6;
-  }
-  if (rep.pontos.length) {
-    secao("Pontos por pessoa", "trophy");
-    frase(rep.pontosFrase);
-    barras(rep.pontos.map((p) => ({ nome: p.nome, total: Math.max(0, p.pontos), valor: `${milhar(p.pontos)} ${Math.abs(p.pontos) === 1 ? "ponto" : "pontos"}`, cor: PALETTE_HEX[p.cor] })));
-    y += 6;
-  }
-
-  // 1.195.0: Rotinas atrasadas por cômodo, no lugar do Por tipo (só contava): a frase e as barras em vermelho, iguais à tela
-  if (rep.atrasadas) {
-    secao("Rotinas atrasadas por cômodo", "door-open");
-    frase(rep.atrasadas);
-    barras(rep.atrasadas.comodos.map((c) => ({ nome: c.nome, sub: rotMan(c), total: c.total, cor: "#E5484D" })));
-    y += 6;
-  }
-
   // uma linha das três listas: o nome e a conta (1.221.0: até agora; o que falta do período vai embaixo, com os detalhes)
   const linhaDe = (nome, detalhes, conta, corConta = "#151922") => {
     cabe(26);
@@ -719,27 +599,175 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
     pdf.text(M, y + 4, `Desde ${listas}.`, { size: 8.5, color: "#667085" });
     y += 14;
   };
-  if (rep.remedios.length) {
-    secao("Remédios", "pill");
-    desdeQuando();
-    for (const m of rep.remedios) linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir, "tomadas"), m.pct == null ? "#667085" : m.pct >= 80 ? "#2E7D32" : "#C62828");
-    y += 6;
-  }
 
-  if (rep.rotinas.length) {
-    secao("Rotinas e manutenções", "repeat");
-    desdeQuando();
-    for (const rt of rep.rotinas.slice(0, 30)) linhaDe(rt.nome, [rt.tipo === "manutencao" ? "Manutenção" : "Rotina", rt.quem, rt.comodos.join(", "), restoDe(rt.previstas, rt.porVir, ate)], contaDe(rt.feitas, rt.previstas, rt.pct, rt.porVir), rt.pct == null ? "#667085" : "#151922");
-    y += 6;
-  }
-
-  if (rep.compromissos.length) {
-    // 1.179.0: como as rotinas, quantas vezes já aconteceu
-    secao("Compromissos", "calendar-days");
-    for (const c of rep.compromissos) linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir, "realizados"), c.pct == null ? "#667085" : "#151922");
-    y += 6;
-  }
-
+  // 1.230.0 (a Ordem dos cartões do Relatório): cada cartão da tela, com o id dela; false: não há o que mostrar no período
+  const cartao = {
+    // os mesmos quatro da tela (1.221.0: cartoesDoResumo), com a conta e o que falta do período em duas linhas; o primeiro do PDF,
+    // sem título
+    resumo() {
+      if (cartoes[0] !== "resumo") secao("Resumo", "chart-column", 92);
+      const kw = (W - 24) / 4;
+      cartoesDoResumo(r, rep.periodo).forEach((c, i) => {
+        const x = M + i * (kw + 8);
+        pdf.rect(x, y, kw, 76, { fill: "#FFFFFF", stroke: "#E2E6EC", width: 0.7, r: 8 });
+        pdf.iconBox(x + 10, y + 9, 17, IC[c.ic], { color: cor, fill: claro });
+        pdf.text(x + 33, y + 21, c.nome, { size: 8.5, color: "#667085" });
+        pdf.text(x + 10, y + 46, c.valor, { size: 16, bold: true, color: "#151922" });
+        c.linhas.forEach((l, k) => pdf.text(x + 10, y + 58 + k * 10, cleanTxt(l), { size: 8, color: "#667085" }));
+      });
+      y += 92;
+      notas();
+      return true;
+    },
+    quem() {
+      if (!rep.quemFaz) return false;
+      const q = rep.quemFaz;
+      secao("Quem faz o quê", "users");
+      frase(q);
+      if (!q.ainda && q.pessoas.length) {
+        barras(q.pessoas.map((p) => ({ nome: p.nome, sub: rotMan(p), total: p.total, valor: p.pct != null ? `${p.total} (${p.pct}%)` : "", cor: PALETTE_HEX[p.cor] })));
+        if (q.serie.length > 1) {
+          cabe(96);
+          const soma = (b) => Object.values(b.valores).reduce((s, n) => s + n, 0);
+          const mxc = Math.max(1, ...q.serie.map(soma));
+          const cw = W / q.serie.length;
+          const H = 64;
+          q.serie.forEach((b, i) => {
+            const x = M + i * cw + cw * 0.2;
+            let base = y + 12 + H;
+            for (const p of q.pessoas) {
+              const v = b.valores[p.nome] || 0;
+              if (!v) continue;
+              const hh = (v / mxc) * H;
+              pdf.rect(x, base - hh, cw * 0.6, hh, { fill: PALETTE_HEX[p.cor] });
+              base -= hh;
+            }
+            if (soma(b)) pdf.text(x + cw * 0.3, base - 3, String(soma(b)), { size: 7.5, bold: true, color: "#151922", align: "center" });
+            pdf.text(x + cw * 0.3, y + 12 + H + 11, b.rotulo, { size: 7, color: "#667085", align: "center" });
+          });
+          y += H + 30;
+        }
+      }
+      y += 6;
+      return true;
+    },
+    doses() {
+      if (!rep.doses || !(rep.doses.total || rep.doses.ainda)) return false;
+      const d = rep.doses;
+      secao("Doses de remédio", "pill", d.ainda ? 0 : 172);
+      frase(d);
+      if (!d.ainda) {
+        // 1.221.0: os dias da semana à esquerda (na ordem da opção Semana), as datas em cima, um traço na esquecida e, embaixo,
+        // que dias foram
+        const semanas = semanasDasDoses(d.dias, rep.periodo.semana);
+        const x0 = M + 12;
+        const lado = Math.min(14, (W - 12 - (semanas.length - 1) * 2) / semanas.length);
+        const passo = lado + 2;
+        cabe(7 * passo + 60);
+        const COR = { ok: "#4ED3A6", atraso: "#FFA23E", esquecida: "#FF5A4F", nada: "#EEF1F6", sem: "#F7F8FA" };
+        const quadrado = (x, yy, s, est) => {
+          pdf.rect(x, yy, s, s, { fill: COR[est], r: 2 });
+          if (est === "esquecida") pdf.line(x + s * 0.22, yy + s / 2, x + s * 0.78, yy + s / 2, { color: "#FFFFFF", width: s * 0.16 });
+        };
+        datasDoTopo(semanas).forEach((t, i) => {
+          if (t) pdf.text(i ? x0 + i * passo + lado : x0, y + 6, t, { size: 7.5, color: "#667085", align: i ? "right" : "left" });
+        });
+        y += 11;
+        letrasDaSemana(rep.periodo.semana).forEach((l, i) => pdf.text(M + 4, y + i * passo + lado / 2 + 2.4, l, { size: Math.min(7, lado), color: "#667085", align: "center" }));
+        semanas.forEach((s, i) => s.forEach((c, k) => c && quadrado(x0 + i * passo, y + k * passo, lado, estadoDoDia(c))));
+        y += 7 * passo + 8;
+        let lx = M;
+        for (const [k, t] of [["ok", "No horário"], ["atraso", "Com atraso"], ["esquecida", "Esquecida"]]) {
+          quadrado(lx, y, 8, k);
+          pdf.text(lx + 12, y + 7, t, { size: 8.5, color: "#667085" });
+          lx += 12 + textWidth(t, 8.5, false) + 16;
+        }
+        y += 18;
+        const quais = diasEsquecidos(d.dias);
+        if (quais) for (const l of wrap(quais, W, 9, false)) {
+          cabe(13);
+          pdf.text(M, y + 6, l, { size: 9, color: "#667085" });
+          y += 13;
+        }
+      }
+      y += 6;
+      return true;
+    },
+    mensal() {
+      if (!rep.mensal) return false;
+      const m = rep.mensal;
+      secao("Feito × esperado por mês", "chart-column", m.ainda ? 0 : 110);
+      frase(m);
+      if (!m.ainda && m.meses.length) {
+        cabe(110);
+        const cw = W / m.meses.length;
+        const H = 64;
+        m.meses.forEach((x, i) => {
+          const x0 = M + i * cw + cw * 0.18;
+          const bw = cw * 0.3;
+          pdf.rect(x0, y + 14, bw, H, { fill: "#EEF1F6", r: 2 });
+          pdf.rect(x0 + bw + 2, y + 14, bw, H, { fill: "#EEF1F6", r: 2 });
+          if (x.pct) pdf.rect(x0, y + 14 + H - (x.pct / 100) * H, bw, (x.pct / 100) * H, { fill: cor, r: 2 });
+          if (x.dosesPct) pdf.rect(x0 + bw + 2, y + 14 + H - (x.dosesPct / 100) * H, bw, (x.dosesPct / 100) * H, { fill: "#4ED3A6", r: 2 });
+          pdf.text(x0 + bw + 1, y + 9, x.pct == null ? "-" : `${x.pct}%`, { size: 7.5, bold: true, color: "#151922", align: "center" });
+          pdf.text(x0 + bw + 1, y + 14 + H + 11, x.rotulo, { size: 7.5, color: "#667085", align: "center" });
+        });
+        y += H + 32;
+        let lx = M;
+        for (const [c, t] of [[cor, "Rotinas e manutenções"], ["#4ED3A6", "Remédios tomados"]]) {
+          pdf.rect(lx, y, 8, 8, { fill: c, r: 2 });
+          pdf.text(lx + 12, y + 7, t, { size: 8.5, color: "#667085" });
+          lx += 12 + textWidth(t, 8.5, false) + 16;
+        }
+        y += 18;
+      }
+      y += 6;
+      return true;
+    },
+    pontos() {
+      if (!rep.pontos.length) return false;
+      secao("Pontos por pessoa", "trophy");
+      frase(rep.pontosFrase);
+      barras(rep.pontos.map((p) => ({ nome: p.nome, total: Math.max(0, p.pontos), valor: `${milhar(p.pontos)} ${Math.abs(p.pontos) === 1 ? "ponto" : "pontos"}`, cor: PALETTE_HEX[p.cor] })));
+      y += 6;
+      return true;
+    },
+    // 1.195.0: Rotinas atrasadas por cômodo, no lugar do Por tipo (só contava): a frase e as barras em vermelho, iguais à tela
+    atrasadas() {
+      if (!rep.atrasadas) return false;
+      secao("Rotinas atrasadas por cômodo", "door-open");
+      frase(rep.atrasadas);
+      barras(rep.atrasadas.comodos.map((c) => ({ nome: c.nome, sub: rotMan(c), total: c.total, cor: "#E5484D" })));
+      y += 6;
+      return true;
+    },
+    eventos() {
+      if (!rep.compromissos.length) return false;
+      // 1.179.0: como as rotinas, quantas vezes já aconteceu
+      secao("Compromissos", "calendar-days");
+      for (const c of rep.compromissos) linhaDe(c.nome, [c.calendario, c.quando, c.local, restoDe(c.realizados, c.porVir, ate)], contaDe(c.realizados, c.realizados, c.pct, c.porVir, "realizados"), c.pct == null ? "#667085" : "#151922");
+      y += 6;
+      return true;
+    },
+    rotinas() {
+      if (!rep.rotinas.length) return false;
+      secao("Rotinas e manutenções", "repeat");
+      desdeQuando();
+      for (const rt of rep.rotinas.slice(0, 30)) linhaDe(rt.nome, [rt.tipo === "manutencao" ? "Manutenção" : "Rotina", rt.quem, rt.comodos.join(", "), restoDe(rt.previstas, rt.porVir, ate)], contaDe(rt.feitas, rt.previstas, rt.pct, rt.porVir), rt.pct == null ? "#667085" : "#151922");
+      y += 6;
+      return true;
+    },
+    remedios() {
+      if (!rep.remedios.length) return false;
+      secao("Remédios", "pill");
+      desdeQuando();
+      for (const m of rep.remedios) linhaDe(m.nome, [m.quem, m.dose, m.horarios.join(", "), restoDe(m.previstas, m.porVir, ate)], contaDe(m.tomadas, m.previstas, m.pct, m.porVir, "tomadas"), m.pct == null ? "#667085" : m.pct >= 80 ? "#2E7D32" : "#C62828");
+      y += 6;
+      return true;
+    },
+  };
+  if (!cartoes.includes("resumo")) notas();
+  if (!cartoes.filter((id) => cartao[id]()).length && r.total) nota(SEM_CARTOES);
 
   // 1.179.0 (o dono: "e o rodapé do relatório tá fora do padrão"): no pé de cada página, a marca da CorrerIA Code como no
   // Sobre (o raio no quadrado inclinado na cor do app, Correr**IA** Code, DESENVOLVIMENTO DE SOFTWARES), no meio, e o número

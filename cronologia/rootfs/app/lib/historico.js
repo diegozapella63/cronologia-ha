@@ -390,7 +390,7 @@ export function graficosDoHistorico(h, { inicio, fim, cal = "", hoje, fora = nul
   let df;
   if (ainda) df = { frase: ainda, sinal: "neutro" };
   else if (!total) df = { frase: "Nenhuma dose de remédio no período.", sinal: "neutro" };
-  else if (t.p) df = { frase: `${umMuitos(t.p, "dose esquecida", "doses esquecidas")}${t.a ? ` e ${umMuitos(t.a, "atrasada", "atrasadas")}` : ""} de ${milhar(total)}: veja os remédios abaixo.`, sinal: "ruim" };
+  else if (t.p) df = { frase: `${umMuitos(t.p, "dose esquecida", "doses esquecidas")}${t.a ? ` e ${umMuitos(t.a, "atrasada", "atrasadas")}` : ""} de ${milhar(total)}: veja em Remédios.`, sinal: "ruim" };
   else if (t.a) df = { frase: `Nenhuma esquecida, mas ${umMuitos(t.a, "dose tomada", "doses tomadas")} com atraso (em média ${media} min).`, sinal: t.a * 10 > total ? "ruim" : "neutro" };
   else df = { frase: `Todas as ${milhar(total)} doses no horário.`, sinal: "bom" };
   const diasDose = [];

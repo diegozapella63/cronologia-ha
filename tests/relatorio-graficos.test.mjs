@@ -301,7 +301,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     },
     doses: {
       dias: [{ dia: "2026-12-01", t: 2, a: 0, p: 0 }, { dia: "2026-12-02", t: 1, a: 1, p: 0 }, { dia: "2026-12-03", t: 1, a: 0, p: 1 }, { dia: "2026-12-04", t: 0, a: 0, p: 0 }, { dia: "2026-12-05", t: 0, a: 0, p: 0, sem: true }],
-      t: 4, a: 1, p: 1, total: 6, media: 50, frase: "1 dose esquecida e 1 atrasada de 6: veja os remédios abaixo.", sinal: "ruim", ainda: false,
+      t: 4, a: 1, p: 1, total: 6, media: 50, frase: "1 dose esquecida e 1 atrasada de 6: veja em Remédios.", sinal: "ruim", ainda: false,
     },
     mensal: { meses: [{ mes: "2026-11", rotulo: "nov", pct: 80, dosesPct: 95 }, { mes: "2026-12", rotulo: "dez", pct: null, dosesPct: null }], frase: "Novembro: 80% do esperado, melhor que outubro (70%).", sinal: "bom", ainda: false },
   };
@@ -454,6 +454,7 @@ test("renderCronologiaGraficos e renderCronologiaRelatorio cobrem filtros, estad
     _renderHead: (t) => `<h1>${t}</h1>`,
     _loadGrafRel: () => {},
     _scoreOn: () => true,
+    _openSheet: () => {},
     requestUpdate: () => {},
     _grafData: umItem,
     _relData: umItem,
@@ -589,7 +590,7 @@ test("1.180.0: ao filtrar, os Gráficos e o Relatório de antes ficam até os no
   const r = render(renderCronologiaRelatorio(host({ _relData: dados, _relBusy: true }), ic)).html;
   assert.doesNotMatch(r, /skeleton|Montando/);
   assert.match(r, /aria-busy="true"/);
-  for (const c of ["rep-cab lendo", "panel g-panel lendo", "rep-grade lendo", "rep-marca lendo"]) assert.ok(r.includes(`class="${c}"`), c);
+  for (const c of ["rep-cab lendo", "rep-grade lendo", "rep-marca lendo"]) assert.ok(r.includes(`class="${c}"`), c);
 
   // chegou: sem o .lendo
   const g2 = render(renderCronologiaGraficos(host({ _grafData: dados }), ic)).html;
@@ -626,7 +627,7 @@ test("1.194.0: a frase sem sinal, uma coluna só, a pessoa sem feito, um esqueci
     resumo: { total: 3, mediaDia: 0.4, eventos: 0, rotinasTotal: 2, rotinasFeitas: 1, rotinasPct: 50, remediosTotal: 1, remediosTomados: 0, remediosPct: 0, pontosTotal: 0 },
     remedios: [], rotinas: [], compromissos: [], compromissosTotal: 0, pontos: [],
     quemFaz: { pessoas: [{ nome: "Ana", rotinas: 1, manutencoes: 0, total: 1, pct: 100 }, { nome: "Todos", rotinas: 0, manutencoes: 0, total: 0, pct: null }], serie: [{ rotulo: "dez", valores: { Ana: 1 } }], frase: "Só Ana marcou feito no período.", ainda: false },
-    doses: { dias: [{ dia: "2026-12-06", t: 0, a: 0, p: 1 }], t: 0, a: 0, p: 1, total: 1, media: 0, frase: "1 dose esquecida de 1: veja os remédios abaixo.", sinal: "estranho", ainda: false },
+    doses: { dias: [{ dia: "2026-12-06", t: 0, a: 0, p: 1 }], t: 0, a: 0, p: 1, total: 1, media: 0, frase: "1 dose esquecida de 1: veja em Remédios.", sinal: "estranho", ainda: false },
     mensal: { meses: [], frase: "", sinal: "neutro", ainda: true },
   };
   const descr = Object.getOwnPropertyDescriptor(globalThis, "localStorage");

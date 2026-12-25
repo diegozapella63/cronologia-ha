@@ -52,8 +52,8 @@ import { paintFieldVals } from "./campovalor.js";
 import { offFold } from "./offfold.js";
 import { campoRecusado } from "./teclado.js"; // 1.146.0: o campo obrigatório recusado (o foco só no computador)
 import { MENU, CONFIG_TABS, viewOf, pathOf, canonPath, underMore, moreTitle, openTab, openRoom, watchHaPath, haLink, janelaDe, novoDoCaminho } from "./routes.js";
-import { renderCronologiaGraficos, renderCronologiaRelatorio, renderGraficosOrdem, graficosRelatorioStyles, relFiltroInicial } from "./graficos-relatorio.js";
-import { ordemJanela } from "./ordem-cartoes.js";
+import { renderCronologiaGraficos, renderCronologiaRelatorio, renderGraficosOrdem, renderRelatorioOrdem, graficosRelatorioStyles, relFiltroInicial } from "./graficos-relatorio.js";
+import { ordemJanela, semCartoes } from "./ordem-cartoes.js";
 import { outroBotao, outroLinha, outroSai, quanto, faixa, datasLinha, datasTexto } from "./outro.js"; // 1.219.0: o Outro das frequências e dos períodos
 import { calLabel, emCal, noCal, calOpcoes, corCal, corPessoa } from "./donos.js";
 import { BUSCA_LISTA, janelaBusca } from "./lateral.js";
@@ -162,7 +162,7 @@ const PAGE_IC = { Hoje: "clock-3", Agora: "clock-3", Recompensas: "trophy", "Pon
 export const sheetIc = (t = "") =>
   /^Apagar/.test(t) ? "trash" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
   /^Versões/.test(t) ? "archive-restore" : /^Backups/.test(t) ? "archive" : /^Trazer|^Revisar/.test(t) ? "list-checks" : /^Quem fez/.test(t) ? "users" : /^Feito em parte/.test(t) ? "circle-pause" : /^Qualquer hora/.test(t) ? "clock" : /^Personalizar/.test(t) ? "sliders-horizontal" :
-  /Outlook|^Exportar/.test(t) ? "external-link" : /^Ordem/.test(t) ? "layers" : /calendário/i.test(t) ? "calendar-days" : /^Manutenção/.test(t) ? "wrench" : /^Lendo/.test(t) ? "scan-text" :
+  /Outlook|^Exportar/.test(t) ? "external-link" : /^Ordem/.test(t) ? "grip-vertical" : /calendário/i.test(t) ? "calendar-days" : /^Manutenção/.test(t) ? "wrench" : /^Lendo/.test(t) ? "scan-text" :
   /^Falar|disse/.test(t) ? "mic" : /^Colar/.test(t) ? "clipboard-paste" : /^Tarefa/.test(t) ? "list-checks" : /^Conversa/.test(t) ? "message-circle" : "calendar";
 /** The icon of the title of an option or of a field, by its words (when its template brings none). */
 const LABEL_IC = [
@@ -3750,6 +3750,10 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const escondidos = this._nowHidden();
     const order = this._nowOrder().filter((id) => !escondidos.has(id));
     const pick = (ids) => order.filter((id) => ids.includes(id)).map((id) => parts[id]);
+    const tem = (x) => x != null && x !== nothing && x !== "";
+    // 1.230.0 (como no ResolvIA): escondeu todos os que apareceriam agora (a Busca não conta): a frase no lugar deles
+    const cheio = (id) => id !== "search" && tem(parts[id]);
+    const vazio = !order.some(cheio) && [...escondidos].some(cheio) ? semCartoes() : nothing;
     const orderBtn = html`<button class="add-line now-order" @click=${() => this._openSheet("nowcards")}>${icon("sliders-horizontal")}Ordem dos cartões</button>`;
     // Tela cheia (1.88.0) with a sheet of the MemorIA now: the sheet, whole and big, on one side (on the phone, first),
     // and the other cards on the other, in the order of the person
@@ -3774,23 +3778,26 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       // correria"; "veja como os cards estão feios e mal distribuidos"): os cartões numa grade só, na ordem da pessoa, em
       // mosaico (_mosaico): cada um entra na coluna mais curta; a Rotina da casa na largura toda, com as rotinas em duas
       // colunas. Um cartão só: na largura toda (.solo), com a lista em duas colunas.
-      const tem = (x) => x != null && x !== nothing && x !== "";
       // 1.182.0 (o dono: "no agora do cronologia faltou a parte de resumos e um card bonitinho algo para ficar
       // aparecendo, igual o resolvia, inventaria"): a folhinha e o Resumo; 1.221.0: no alto da grade dos cartões
       // (filaDoAgora), com o Procurar numa linha só dele em cima
       const { fila, solo } = filaDoAgora(order.filter((id) => id !== "away" && id !== "search" && tem(parts[id])));
       return html`<section class="page now-page">
         ${this._renderHead("Agora", status, nothing, false, false)}
+        ${this._renderDeAntes()}
         ${pick(["away", "search"])}
         <div class="now-grade ${solo ? "solo" : ""}">${this._renderNowHero(now)}${this._renderNowResumo(now, { current: current[0] || null, next: next || null })}${fila.map((id) => parts[id])}</div>
+        ${vazio}
         ${orderBtn}
       </section>`;
     }
     return html`<section class="page">
       ${this._renderHead("Agora", status, nothing, false, false)}
+      ${this._renderDeAntes()}
       ${this._renderNowHero(now)}
       ${placar}
       ${order.map((id) => parts[id])}
+      ${vazio}
       ${orderBtn}
     </section>`;
   }
@@ -3845,7 +3852,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
   }
   /** 1.139.0 (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de arrastar e soltar para que eu
    *  possa rapidamente trocar as ordens, substituir em todos os apps"): Ordem dos cartões pela alça, como os itens de uma lista
-   *  do ResolvIA (o _dragStart); o ponteiro vale no dedo e no mouse. */
+   *  do ResolvIA (o _dragStart); o ponteiro vale no dedo e no mouse. 1.230.0 (como no ResolvIA 2.185.0): perto do título ou do
+   *  pé, que ficam presos, a janela rola sozinha, para a última linha chegar ao alto num gesto só. */
   _cardDragStart(ev, soltar = (id, to) => this._dropNowCard(id, to)) {
     if (ev.button > 0) return;
     ev.preventDefault();
@@ -3854,9 +3862,13 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     const rows = [...row.parentElement.querySelectorAll(":scope > .nc-row")];
     const index = rows.indexOf(row);
     if (index < 0 || rows.length < 2) return;
+    const sheet = row.closest(".sheet");
+    const [head, foot] = [".sheet-head", ".sheet-actions"].map((q) => sheet.querySelector(`:scope > ${q}`));
+    const from = sheet.scrollTop;
+    const max = sheet.scrollHeight - sheet.clientHeight; // medido antes: a linha que passa do pé faria a janela crescer
     const rects = rows.map((r) => r.getBoundingClientRect());
     const mids = rects.map((r) => r.top + r.height / 2);
-    const st = { y: ev.clientY, target: index };
+    const st = { y: ev.clientY, lastY: ev.clientY, target: index, raf: 0 };
     try {
       handle.setPointerCapture(ev.pointerId);
     } catch (e) {
@@ -3864,8 +3876,8 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     }
     row.classList.add("dragging");
     rows.forEach((r, i) => i !== index && r.classList.add("shifting"));
-    const move = (e) => {
-      const d = e.clientY - st.y;
+    const layout = () => {
+      const d = st.lastY - st.y + (sheet.scrollTop - from);
       row.style.transform = `translateY(${d}px)`;
       let t = 0;
       for (let i = 0; i < rows.length; i++) if (i !== index && mids[i] < mids[index] + d) t++;
@@ -3873,10 +3885,31 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
       rows.forEach((r, i) => {
         if (i === index) return;
         const vai = index < t && i > index && i <= t ? -1 : t < index && i >= t && i < index ? 1 : 0;
-        r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : "";
+        // o espaço é o da linha levada (era o do vizinho: um nome de duas linhas encostava no de baixo)
+        r.style.transform = vai ? `translateY(${vai * rects[index].height}px)` : "";
       });
     };
+    const autoScroll = () => {
+      const box = sheet.getBoundingClientRect();
+      const edge = 48; // meia linha das mais altas: rola quando ela encosta no título ou no pé
+      const top = Math.max(box.top, head.getBoundingClientRect().bottom) + edge;
+      const bottom = Math.min(box.bottom, foot.getBoundingClientRect().top) - edge;
+      // só para o lado em que a linha foi: pegar a que já está na borda não rola nada
+      const over = st.lastY < Math.min(st.y, top) ? st.lastY - top : st.lastY > Math.max(st.y, bottom) ? st.lastY - bottom : 0;
+      const to = Math.max(0, Math.min(max, sheet.scrollTop + Math.sign(over) * Math.min(10, Math.ceil(Math.abs(over) / 6))));
+      if (over && to !== sheet.scrollTop) {
+        sheet.scrollTop = to;
+        layout();
+      }
+      st.raf = requestAnimationFrame(autoScroll);
+    };
+    st.raf = requestAnimationFrame(autoScroll);
+    const move = (e) => {
+      st.lastY = e.clientY;
+      layout();
+    };
     const end = () => {
+      cancelAnimationFrame(st.raf);
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
@@ -4031,6 +4064,18 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     if (this._dadosNaoAbriu() || (this._ix().catalog || []).length) return false;
     const [de, ate] = [addDays(hoje, -30), addDays(hoje, 60)];
     return !this._events(de, ate).length && !this._store.loading(de, ate);
+  }
+
+  /**
+   * 1.230.0 (CR-R46): app recém-instalado e os calendários já com rotinas dele (de_antes, do servidor: lib/home.js): o backup traz
+   * de volta o resto. Some no Restaurar, no Agora não (para a casa toda) e quando alguém marca o primeiro Feito.
+   */
+  _renderDeAntes() {
+    if (this._app("de_antes", null) !== "tinha" || !this._administra()) return nothing;
+    return comeco("Os calendários já têm rotinas do app. Um backup traz de volta as marcações, os pontos e os ajustes.", [
+      ["archive-restore", "Restaurar um backup", () => this._openBackups(), "primary"],
+      ["x", "Agora não", () => this._saveAppPrefs({ de_antes: null })],
+    ]);
   }
 
   _renderNoCalendars() {
@@ -5200,6 +5245,7 @@ class CronologiaApp extends MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin
     else if (this._sheet === "bring") body = this._renderBringSheet();
     else if (this._sheet === "nowcards") body = this._renderNowCardsSheet();
     else if (this._sheet === "graficos") body = renderGraficosOrdem(this, icon); // 1.199.2: Gráficos › Ordem dos cartões
+    else if (this._sheet === "relatorio") body = renderRelatorioOrdem(this, icon); // 1.230.0: e a do Relatório
     else if (this._sheet === "chat") body = this._renderChatSheet();
     else if (this._sheet === "extra") body = this._renderExtraSheet();
     else if (this._sheet === "demerit") body = this._renderDemeritSheet();

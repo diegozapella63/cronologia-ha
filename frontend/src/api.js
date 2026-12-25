@@ -410,8 +410,9 @@ export class Api {
     return this.call("cronologia/maint/undo", { entity_id: entityId, uid });
   }
 
-  payBill(id, valor) {
-    return this.call("cronologia/contas/pagar", { conta: id, ...(valor ? { valor } : {}) });
+  /** data (1.230.0): paga num dia que já passou. */
+  payBill(id, valor, data) {
+    return this.call("cronologia/contas/pagar", { conta: id, ...(valor ? { valor } : {}), ...(data ? { data } : {}) });
   }
 
   unpayBill(id) {

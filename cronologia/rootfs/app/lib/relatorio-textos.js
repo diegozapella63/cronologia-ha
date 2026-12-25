@@ -35,6 +35,38 @@ export function cartoesDoResumo(r, { ate = "" } = {}) {
   ];
 }
 
+// ------------------------------------------------------------------ os cartões, na ordem da casa
+
+/**
+ * 1.230.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os cartões do Relatório, na ordem de sempre, com o
+ * ícone e o nome da linha da Ordem dos cartões. A ordem e os escondidos da casa ficam nos ajustes do app (relatorio_ordem,
+ * relatorio_ocultos), à parte dos Gráficos; a tela e o PDF saem iguais.
+ */
+export const CARTOES_RELATORIO = [
+  { id: "resumo", ic: "chart-column", titulo: "Resumo" },
+  { id: "quem", ic: "users", titulo: "Quem faz o quê" },
+  { id: "doses", ic: "pill", titulo: "Doses de remédio" },
+  { id: "mensal", ic: "chart-column", titulo: "Feito × esperado por mês" },
+  { id: "pontos", ic: "trophy", titulo: "Pontos por pessoa" },
+  { id: "atrasadas", ic: "door-open", titulo: "Rotinas atrasadas por cômodo" },
+  { id: "eventos", ic: "calendar-days", titulo: "Compromissos" },
+  { id: "rotinas", ic: "repeat", titulo: "Rotinas e manutenções" },
+  { id: "remedios", ic: "pill", titulo: "Remédios" },
+];
+
+/** A ordem guardada primeiro (sem repetir e sem os que não existem mais); um cartão que ela não tem, um novo, no fim. */
+export function ordemDosCartoes(guardada, todos) {
+  const fica = (Array.isArray(guardada) ? guardada : []).filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i);
+  return [...fica, ...todos.filter((id) => !fica.includes(id))];
+}
+
+/** Com todos os cartões escondidos (o Agora, os Gráficos, o Relatório e o PDF): a frase dos outros apps. */
+export const SEM_CARTOES = "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.";
+/** Os ids dos cartões do Relatório à vista, na ordem da casa (os ajustes relatorio_ordem e relatorio_ocultos). */
+export function cartoesDoRelatorio(ordem, ocultos) {
+  return ordemDosCartoes(ordem, CARTOES_RELATORIO.map((c) => c.id)).filter((id) => !(ocultos || []).includes(id));
+}
+
 // ------------------------------------------------------------------ o calendário das doses
 
 const LETRAS = ["D", "S", "T", "Q", "Q", "S", "S"];

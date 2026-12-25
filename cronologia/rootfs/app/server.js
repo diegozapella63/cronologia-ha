@@ -29,12 +29,13 @@ import { seriesDe, doApp, donoDe, msDe, vezesDe } from "./lib/series.js";
 import { eventosDoArquivo, voltarEventos, SEM_RESPOSTA } from "./lib/voltar.js";
 import { parseKind, medsList, novosDaqui, foldText, KINDS, cleanAway } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
+import { cartoesDoRelatorio } from "./lib/relatorio-textos.js";
 import { Historico, resumoDosDias, somaDias, ymdDe, indicadores, DIAS_MARCAS } from "./lib/historico.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { FeriadosApi } from "./lib/feriados-api.js";
 import { Voos } from "./lib/voos.js";
 import { AwayCal } from "./lib/awaycal.js";
-import { Gerencia } from "./lib/gerencia.js";
+import { Gerencia, pagarCom } from "./lib/gerencia.js";
 import { Memoria } from "./lib/memoria.js";
 import { Odisseia } from "./lib/odisseia.js";
 import { Todos } from "./lib/todos.js";
@@ -83,7 +84,8 @@ const store = new Store(DATA_DIR, log);
 // 1.130.2 (PADROES.md, «De início, o básico»; o dono: o aviso dos remédios "desligado"): numa instalação nova, o aviso no
 // celular começa desligado; uma casa que já usava (com o arquivo) fica como estava
 // (e a que não abriu: sem saber o que já foi tomado, o aviso tocaria à toa até alguém restaurar)
-if (store.nova || store.arquivo.naoAbriu) store.setApp({ alerts: { meds: false, late: 30, caregivers: [] } });
+// (1.230.0, de_antes: a casa nova olha se os calendários já tinham eventos do app: home.js, deAntes)
+if (store.nova || store.arquivo.naoAbriu) store.setApp({ alerts: { meds: false, late: 30, caregivers: [] }, ...(store.nova ? { de_antes: "ver" } : {}) });
 store.trimVersions(); // Versões anteriores: the 3 newest automatic and the 3 newest of before (older installs kept up to 60)
 // Mais › Configurações › Integrações: the ResolvIA and the GerencIA are off until turned on there
 const resolviaOn = () => store.data.app.resolvia_on === true;
@@ -166,7 +168,7 @@ const gerencia = new Gerencia({ shareDir: SHARE_DIR, log, onChange: () => home.c
 const memoria = new Memoria({ shareDir: SHARE_DIR, log, enabled: memoriaOn });
 const odisseia = new Odisseia({ shareDir: SHARE_DIR, log, onChange: () => home.changed(), enabled: odisseiaOn });
 const todos = new Todos({ ha, log, onChange: () => (home.changed(), mirror.schedule()), readApp: () => JSON.parse(fs.readFileSync(path.join(SHARE_DIR, "resolvia", "integracao.json"), "utf8")) });
-const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia") });
+const backups = new Backups({ dir: path.join(SHARE_DIR, "cronologia"), ...(DEV && process.env.CRONOLOGIA_LIVRE ? { livre: () => Number(process.env.CRONOLOGIA_LIVRE) } : {}) });
 // 1.193.0 (o dono: «Pode fazer conforme todas suas sugestões»): os Anexos das contas, das manutenções e dos remédios
 const arquivos = new Arquivos({ dir: path.join(DATA_DIR, "anexos"), log });
 store.anexos = arquivos;
@@ -266,13 +268,20 @@ async function loadStates() {
   for (const id of [...todos.states.keys()]) if (!seenTodo.has(id)) todos.setState(id, null);
 }
 
+let procurar;
 ha.subscribe({ type: "subscribe_events", event_type: "state_changed" }, (ev) => {
   const id = ev && ev.data && ev.data.entity_id;
   if (/^todo\.[a-z0-9_]+$/.test(id || "")) return todos.setState(id, ev.data.new_state);
   if (!isCal(id)) return;
   // A new calendar (or one removed) changes the groups too.
-  if (!calStates.has(id) || !ev.data.new_state) registryCache = null;
+  const novo = !calStates.has(id);
+  if (novo || !ev.data.new_state) registryCache = null;
   setCalState(id, ev.data.new_state);
+  // 1.230.0: o que acabou de chegar já tem os remédios e as rotinas procurados (antes, só na volta de 6 em 6 horas)
+  if (novo && ev.data.new_state) {
+    clearTimeout(procurar);
+    procurar = setTimeout(() => home.discover().catch(() => {}), 3000);
+  }
 });
 
 let sensorsCleaned = false;
@@ -367,6 +376,7 @@ function checkRange(start, end) {
 async function createEvent(entityId, ev, { pedido, de_novo } = {}) {
   if (!isCal(entityId)) throw coded("invalid_format", "Não é um calendário");
   const event = cleanEvent(ev);
+  if (parseKind(event.description)) home.comecouAqui();
   const out = await home.trocas.criar(entityId, ev, typeof pedido === "string" ? pedido.slice(0, 80) : "", de_novo === true);
   if (parseKind(event.description)) home.noteCalendar(entityId);
   home.refreshCalendar(entityId);
@@ -383,6 +393,7 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
   if (typeof uid !== "string" || !uid) throw coded("invalid_format", "Evento sem identificador");
   const event = type === "calendar/event/update" ? cleanEvent(ev) : null;
   const raw = antes && !Number.isNaN(Date.parse(antes.start)) ? antes : null;
+  if (event && parseKind(event.description)) home.comecouAqui();
   const res = await home.trocas.mudar({ cal: entityId, uid, rid: typeof recurrence_id === "string" ? recurrence_id : "", proximos: recurrence_range === "THISANDFUTURE", para, outro: outro === true, event, raw });
   if (event && parseKind(event.description)) home.noteCalendar(res.entity_id);
   return res;
@@ -599,19 +610,47 @@ const comecarDoZero = () =>
     return { ...counts(), events: apagados, ficou };
   });
 
-async function makeBackup() {
+/** inteiro (1.230.0): com um calendário sem resposta, não cria; só diz quais (fora). */
+let fazendoBackup = 0;
+async function makeBackup({ inteiro = false } = {}) {
   store.arquivo.conferir(); // never an empty house in the place of the one that did not open
-  await conectado(); // 1.221.0: nem um backup sem os eventos do app
-  const { cals, fora, range } = await allEvents();
-  const out = backups.save(backupZip(appData(store, VERSION, eventosDoApp(cals), fora), cals, VERSION, range, arquivos.paraZip(), fora));
-  log.info(`Backup criado em ${out.folder}/${out.name} (${cals.length} calendários)`);
-  return { ...out, fora };
+  fazendoBackup++;
+  try {
+    await conectado(); // 1.221.0: nem um backup sem os eventos do app
+    const { cals, fora, range } = await allEvents();
+    if (inteiro && fora.length) return { fora };
+    const out = backups.save(backupZip(appData(store, VERSION, eventosDoApp(cals), fora), cals, VERSION, range, arquivos.paraZip(), fora));
+    log.info(`Backup criado em ${out.folder}/${out.name} (${cals.length} calendários)`);
+    return { ...out, fora };
+  } finally {
+    fazendoBackup--;
+  }
+}
+
+/**
+ * 1.230.0, Dados › Criar backup sozinho: o mesmo .zip, quando não há nenhum dos últimos 7 dias. Os 10 últimos ficam: por isso
+ * não cria com a casa vazia nem com a que tem um backup para restaurar (de_antes), que tirariam o lugar de um bom; e com um
+ * calendário sem resposta espera a próxima hora, por até um dia. Nunca enche o disco do Home Assistant: com pouco espaço, espera.
+ */
+let esperas = 0;
+async function backupSozinho() {
+  const { backup_auto, de_antes } = store.data.app;
+  if (fazendoBackup || trocando || backup_auto === false || de_antes === "tinha" || store.arquivo.naoAbriu || !ha.ready || !calStates.size) return;
+  if (store.vazia() && !((home.index || {}).catalog || []).length) return;
+  try {
+    if (!backups.falta()) return;
+    if (backups.semEspaco()) return log.warn("Backup sozinho: há menos de 2 GB livres na pasta share");
+    esperas = (await makeBackup({ inteiro: esperas < 24 })).name ? 0 : esperas + 1;
+  } catch (err) {
+    log.warn(`Backup sozinho: ${err.message}`);
+  }
 }
 
 /** Mais › Configurações (and the tools of the CorrerIA, 1.123.0): the settings saved, with what each one sets going. */
 function applyApp(p) {
   const prefs = store.setApp(p);
   if (p && "gerencia_on" in p) gerencia.refresh().catch(() => {});
+  if (p && "backup_auto" in p) backupSozinho(); // ligou: já olha se falta um
   if (p && "memoria_on" in p) memoria.forget();
   if (p && "odisseia_on" in p) odisseia.refresh();
   // CorrerIA: on writes share/cronologia/correria.json, off removes it (and the key stops working)
@@ -870,9 +909,8 @@ class Session {
       case "cronologia/contas/pagar":
       case "cronologia/contas/desfazer": {
         if (typeof msg.conta !== "string" || !msg.conta) return this.error(id, "invalid_format", "Conta inválida");
-        const body = { id: msg.conta };
-        if (Number(msg.valor) > 0) body.valor = Number(msg.valor);
-        return this.result(id, await gerencia.act(type.endsWith("pagar") ? "pagar" : "desfazer", body));
+        if (type.endsWith("desfazer")) return this.result(id, await gerencia.act("desfazer", { id: msg.conta }));
+        return this.result(id, await gerencia.act("pagar", pagarCom(gerencia.state, { id: msg.conta, valor: msg.valor, data: msg.data })));
       }
 
       case "cronologia/contas/nova": {
@@ -1652,7 +1690,8 @@ async function handleRelatorio(url, res, pdfMode) {
     // 1.219.0 (o dono: "tirar o de quem é do filtro de relatórios"): o PDF é da casa toda; só com o cal ele diz de qual
     const calLabel = calId ? (calendars[0] && calendars[0].name) || calId : "";
     const accent = url.searchParams.get("cor") || "#62B5FF";
-    const body = cronologiaReportPdf(data, { periodLabel: r.label, calLabel, accent });
+    const { relatorio_ordem, relatorio_ocultos } = store.data.app; // 1.230.0: a Ordem dos cartões, a mesma da tela
+    const body = cronologiaReportPdf(data, { periodLabel: r.label, calLabel, accent, cartoes: cartoesDoRelatorio(relatorio_ordem, relatorio_ocultos) });
     download(res, body, "application/pdf", `cronologia-relatorio-${r.startYmd}.pdf`);
   } catch (err) {
     sendJson(res, 500, { error: err.message });
@@ -1872,6 +1911,10 @@ setTimeout(buscarFeriados, Number(process.env.CRONOLOGIA_FERIADOS_MS) || 20 * 10
 setInterval(buscarFeriados, 6 * 3600 * 1000);
 setTimeout(fecharHistorico, Number(process.env.CRONOLOGIA_HISTORICO_MS) || 30 * 1000); // o env: só nos testes
 setInterval(fecharHistorico, 3600 * 1000);
+// 1.230.0: Criar backup sozinho, um minuto depois de abrir e de hora em hora (o env: só nos testes, a primeira vez e as outras)
+const BACKUP_MS = DEV ? Number(process.env.CRONOLOGIA_BACKUP_MS) || 0 : 0;
+setTimeout(backupSozinho, BACKUP_MS || 60 * 1000);
+setInterval(backupSozinho, BACKUP_MS || 3600 * 1000);
 
 server.listen(PORT, () => log.info(`CronologIA ${VERSION} ouvindo na porta ${PORT}${DEV ? " (modo dev)" : ""}`));
 home.start();

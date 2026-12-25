@@ -242,11 +242,17 @@ describe("what each kind of event does, in one place each", () => {
     assert.ok(antes.length >= 4);
     const ouvintes = {};
     const classes = antes.map(() => new Set());
+    // a janela cabe inteira na tela: não rola (o que rola: ideias-1230.test.mjs)
+    const janela = { scrollTop: 0, clientHeight: 300, scrollHeight: 300, getBoundingClientRect: () => ({ top: 0, bottom: 300 }), querySelector: (q) => ({ getBoundingClientRect: () => (/head/.test(q) ? { bottom: -60 } : { top: 300 }) }) };
+    const quadros = [];
+    globalThis.requestAnimationFrame = (f) => quadros.push(f);
+    globalThis.cancelAnimationFrame = (n) => quadros.splice(n - 1);
     const linhas = antes.slice(0, 4).map((id, i) => ({
       dataset: { card: id },
+      closest: () => janela,
       classList: { add: (...c) => c.forEach((x) => classes[i].add(x)), remove: (...c) => c.forEach((x) => classes[i].delete(x)) },
       style: {},
-      getBoundingClientRect: () => ({ top: i * 60, height: 50 }),
+      getBoundingClientRect: () => ({ top: i * 60, height: 60 }),
     }));
     const pai = { querySelectorAll: () => linhas };
     linhas.forEach((l) => (l.parentElement = pai));
@@ -254,11 +260,13 @@ describe("what each kind of event does, in one place each", () => {
     app._cardDragStart({ button: 0, preventDefault() {}, currentTarget: alca, clientY: 25, pointerId: 1 });
     assert.ok(classes[0].has("dragging") && classes[1].has("shifting"), "the card goes with the finger, the others make room");
     ouvintes.pointermove({ clientY: 25 + 130 });
+    quadros.pop()();
+    assert.equal(janela.scrollTop, 0);
     assert.equal(linhas[0].style.transform, "translateY(130px)");
     assert.equal(linhas[1].style.transform, "translateY(-60px)", "the second goes up to the place of the first");
     ouvintes.pointerup({});
     assert.deepEqual(app._nowOrder().slice(0, 3), [antes[1], antes[2], antes[0]]);
-    assert.deepEqual(Object.keys(ouvintes), [], "the handle lets go");
+    assert.deepEqual([Object.keys(ouvintes), quadros.length], [[], 0], "the handle lets go");
     assert.ok(!classes[0].has("dragging"));
     app._cardDragStart({ button: 2, preventDefault: () => assert.fail("the right button does not drag"), currentTarget: alca });
   });

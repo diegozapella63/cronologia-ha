@@ -91,7 +91,8 @@ function cleanApp(raw) {
   }
   if ("todo_off_calendar" in raw) out.todo_off_calendar = raw.todo_off_calendar ? true : null;
   // 1.199.0: a ordem dos cartões dos Gráficos e os escondidos (1.199.2: Gráficos › Ordem dos cartões) (os ids de frontend/src/graficos-relatorio.js)
-  for (const k of ["charts_order", "charts_hidden"])
+  // 1.230.0: e os do Relatório (e do PDF), os ids de lib/relatorio-textos.js
+  for (const k of ["charts_order", "charts_hidden", "relatorio_ordem", "relatorio_ocultos"])
     if (k in raw) {
       const ids = Array.isArray(raw[k]) ? [...new Set(raw[k].filter((x) => typeof x === "string" && /^[a-z][a-z0-9-]{0,29}$/.test(x)))].slice(0, 30) : [];
       out[k] = ids.length ? ids : null;
@@ -124,6 +125,10 @@ function cleanApp(raw) {
   if ("who_pick" in raw) out.who_pick = raw.who_pick ? true : null;
   // Mais › Recompensas › Na tela cheia da Agora: the placar in the Tela cheia (on unless turned off: false)
   if ("placar_cheia" in raw) out.placar_cheia = raw.placar_cheia === false ? false : null;
+  // 1.230.0: Configurações › Dados › Criar backup sozinho (ligado de início: só o desligado fica guardado)
+  if ("backup_auto" in raw) out.backup_auto = raw.backup_auto === false ? false : null;
+  // 1.230.0: a instalação nova e os calendários que já tinham eventos do app (home.js, deAntes)
+  if ("de_antes" in raw) out.de_antes = ["ver", "tinha"].includes(raw.de_antes) ? raw.de_antes : null;
   // Tarefas do ResolvIA: whose each list is ({"todo.tarefas_aurora": "Aurora"}); a list with an owner only shows to them
   if ("todo_owner" in raw) {
     const owners = {};
@@ -420,6 +425,7 @@ export class Store {
    */
   replaceAll(raw, reason, extra = null, trocas = null, copia = "") {
     const next = normalize(raw, true);
+    delete next.app.de_antes; // restaurou, importou ou começou do zero: não é mais a instalação nova
     // the house that did not open has neither: they come from the file
     if (!this.arquivo.naoAbriu) {
       next.sent = this.data.sent; // alerts already sent today stay sent
@@ -514,6 +520,17 @@ export class Store {
     this.data.app = merge(this.data.app, cleanApp(changes));
     this.save();
     return this.prefs;
+  }
+
+  /** 1.230.0: alguma marcação guardada, de agora ou de antes: um Feito, um Pular, uma parte, pontos ou um período fechado. */
+  temMarcas() {
+    const { checks, parts, score } = this.data;
+    return Object.keys(checks).length + Object.keys(parts).length + score.entries.length + score.log.length + score.history.length > 0;
+  }
+
+  /** 1.230.0: nada da casa guardado aqui: nenhuma marcação, nenhuma pessoa e nenhum calendário com nome, cor ou escondido. */
+  vazia() {
+    return !this.temMarcas() && !Object.keys(this.data.app.people || {}).length && !Object.keys(this.data.calendars).length;
   }
 
   /** Doses taken, chores done, bills paid: {key: {at, by, kind}}. */

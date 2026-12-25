@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.230.0
+
+- **Ordem dos cartões no Relatório**: no fim do Relatório, mude a ordem dos cartões e esconda os que você não usa. O PDF sai igual à tela.
+- **Voltar à ordem de sempre**: no fim da janela Ordem dos cartões, sempre à vista. Com todos os cartões escondidos, o Agora diz onde mostrar.
+- **Ordem dos cartões**: ao arrastar um cartão até a borda, a janela rola sozinha.
+- **Criar backup sozinho**: vem ligado. Toda semana, um backup na pasta share. Com pouco espaço livre no Home Assistant, espera, e a tela avisa. Para desligar, vá em **Mais › Configurações › Dados**.
+- **Pagar em outro dia**: na conta do GerencIA, o **Outro dia** abre o calendário para marcar quando você vai pagar. Se a conta já foi paga, toque no dia do pagamento (com o GerencIA 1.199.0 ou mais novo). Pelo CorrerIA também.
+- **Instalação nova**: se os calendários já têm rotinas do app, o Agora oferece **Restaurar um backup**.
+- **Exemplos de rotinas**: com a lista de Mais › Rotinas vazia, **Tirar o lixo**, **Trocar o filtro** e **Vitamina D** abrem já preenchidos, para você conferir e salvar.
+
 ## 1.229.0
 
 - **Novidades da versão**: em Mais › Sobre, o que mudou nesta versão e nas cinco de antes.

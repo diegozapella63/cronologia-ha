@@ -197,9 +197,32 @@ describe("the clock of a ticket, the order of the cards and the app offline", ()
     assert.equal(salvos.length, 1);
     assert.deepEqual(salvos[0].slice(0, 3), [ids[1], ids[2], ids[0]]);
     // 1.199.3 (o dono: «também deve ter o botão voltar ao original, o mesmo do resolvia»): sempre; na ordem de sempre, desativado
-    assert.match(render(app._renderNowCardsSheet()).html, /<button class="add-line now-reset" disabled/);
+    assert.match(render(app._renderNowCardsSheet()).html, /<div class="sheet-actions">\s*<button class="btn outline" disabled/);
     app._nowOrder = () => [...ids].reverse();
-    assert.match(render(app._renderNowCardsSheet()).html, /<button class="add-line now-reset"\s+data-on-click/);
+    assert.match(render(app._renderNowCardsSheet()).html, /<div class="sheet-actions">\s*<button class="btn outline"\s+data-on-click/);
+  });
+  it("1.230.0 (como no ResolvIA): escondidos todos os que apareceriam, o Agora diz onde mostrar; com um à vista, ou sem nada para mostrar, não", async () => {
+    const FRASE = /Todos os cartões estão escondidos\. Mostre algum em Ordem dos cartões\. Ordem dos cartões$/;
+    const app = await abrir();
+    for (let i = 0; i < 100 && !(app._home && (app._ix().meds || []).length); i++) await espera(10);
+    const todos = app._nowOrder();
+    const some = async (ids) => {
+      await app._saveAppPrefs({ now_hidden: ids.length ? { [app._nowKey()]: ids } : null });
+      return [false, true].map((desk) => ((app._desk = desk), t(app._renderNow()).trim()));
+    };
+    for (const h of await some([])) assert.doesNotMatch(h, /estão escondidos/);
+    for (const h of await some(todos)) assert.match(h, FRASE);
+    for (const h of await some(todos.filter((id) => id !== "search"))) assert.match(h, FRASE, "só com a Busca à vista, também");
+    for (const h of await some(todos.filter((id) => id !== "meds"))) {
+      assert.match(h, /Remédios de hoje/);
+      assert.doesNotMatch(h, /estão escondidos/);
+    }
+    // os escondidos sem nada para mostrar hoje: não é por estarem escondidos que o Agora está vazio
+    for (const f of ["_renderAwayBanner", "_renderMedsPanel", "_renderBillsPanel", "_renderGerenciaAvisos", "_renderMemoriaPanel", "_renderHomePanel", "_renderTodosPanel"]) app[f] = () => "";
+    app._events = () => [];
+    for (const h of await some(todos)) assert.doesNotMatch(h, /estão escondidos/);
+    await some([]);
+    app._desk = false;
   });
   it("1.199.3 (o dono, no ResolvIA: «No resolvia também opção de inativar um card»): the switch Mostrar; a card off leaves Agora, per person", async () => {
     const app = await abrir();

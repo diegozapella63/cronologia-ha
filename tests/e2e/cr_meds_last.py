@@ -36,6 +36,11 @@ async def main():
         await A.goto("http://127.0.0.1:8099/"); await B.goto("http://127.0.0.1:8099/")
         a = A.locator("cronologia-app"); bb = B.locator("cronologia-app")
         await a.locator(".panel.meds .dose").first.wait_for(timeout=10000)
+        # 1.230.0 (CR-R46): a new installation with the calendars full of routines offers to restore a backup, above everything
+        for x in (a, bb): await x.locator(".panel.comeco", has_text="Os calendários já têm rotinas do app.").wait_for()
+        await a.locator(".panel.comeco .btn", has_text="Agora não").click()
+        for x in (a, bb): await x.locator(".panel.comeco").wait_for(state="detached")
+        check(True, "Agora não: the card of the backup leaves both screens")
         o = await order(a)
         check(o[0] == "meds", f"doses left: Remédios is the first card ({o})")
         n = await a.locator(".panel.meds .dose-btn").count()

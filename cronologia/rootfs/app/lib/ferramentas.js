@@ -14,6 +14,7 @@ import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados
 import { feitaTexto, JANELA, MIN_PULOS, MIN_TAXA, RAZAO } from "./esquecidas.js";
 import { ROTULOS } from "./arquivos.js";
 import { medKey, PERFIS } from "./medinfo.js";
+import { pagarCom } from "./gerencia.js";
 import { argumentoDesconhecido } from "./correria.js";
 
 const DAY = 86400000;
@@ -173,8 +174,8 @@ export const FERRAMENTAS = [
     titulo: "Marcar como feito",
     grava: true,
     descricao:
-      "Marca um remédio como tomado, uma rotina ou manutenção como feita ou uma conta como paga (o id de cronologia_resumo; contas do GerencIA também). Com feito false, desfaz. quem: quem fez (ganha os pontos do placar); todos: cada pessoa do placar ganha os pontos inteiros; sem quem, a pessoa que está usando. parte (só rotina): feita em parte, 25, 50 ou 75% (ganha essa parte dos pontos; o resto vai para o dia seguinte); o que falta ou menos: o resto, feita.",
-    entrada: obj({ id: ID, feito: { type: "boolean", description: "Padrão: true." }, quem: { type: "string", description: "Quem fez (uma pessoa do placar) ou todos." }, parte: { type: "integer", enum: [25, 50, 75], description: "Feita em parte (só rotina): a porcentagem." } }, ["id"]),
+      "Marca um remédio como tomado, uma rotina ou manutenção como feita ou uma conta como paga (o id de cronologia_resumo; contas do GerencIA também). Com feito false, desfaz. quem: quem fez (ganha os pontos do placar); todos: cada pessoa do placar ganha os pontos inteiros; sem quem, a pessoa que está usando. parte (só rotina): feita em parte, 25, 50 ou 75% (ganha essa parte dos pontos; o resto vai para o dia seguinte); o que falta ou menos: o resto, feita. data (só conta do GerencIA): o dia em que foi paga.",
+    entrada: obj({ id: ID, feito: { type: "boolean", description: "Padrão: true." }, quem: { type: "string", description: "Quem fez (uma pessoa do placar) ou todos." }, parte: { type: "integer", enum: [25, 50, 75], description: "Feita em parte (só rotina): a porcentagem." }, data: { type: "string", description: "AAAA-MM-DD, de 60 dias atrás até hoje. Padrão: hoje." } }, ["id"]),
   },
   {
     nome: "pular",
@@ -185,13 +186,13 @@ export const FERRAMENTAS = [
     entrada: obj({ id: ID }, ["id"]),
   },
   {
-    // 1.122.0: o Hoje e o Amanhã da ficha de uma rotina ou manutenção
+    // 1.122.0: o Hoje e o Amanhã da ficha de uma rotina ou manutenção; 1.230.0: e o Pagar hoje, Pagar amanhã e Outro dia da conta
     nome: "mudar_dia",
     titulo: "Deixar para hoje ou para amanhã",
     grava: true,
     descricao:
-      "Muda o dia desta vez de uma rotina ou de uma manutenção, sem marcar como feita e sem pontos: para amanha (a de hoje ou a atrasada fica para amanhã; não vale para a que se repete na agenda, que já tem a próxima lá: use cronologia_pular) ou para hoje (a atrasada ou a de outro dia vem para hoje, para ser feita hoje; na que se repete na agenda, só esta vez).",
-    entrada: obj({ id: ID, para: { type: "string", enum: ["hoje", "amanha"] } }, ["id", "para"]),
+      "Muda o dia desta vez de uma rotina ou de uma manutenção, sem marcar como feita e sem pontos: para amanha (a de hoje ou a atrasada fica para amanhã; não vale para a que se repete na agenda, que já tem a próxima lá: use cronologia_pular) ou para hoje (a atrasada ou a de outro dia vem para hoje, para ser feita hoje; na que se repete na agenda, só esta vez). Numa conta do GerencIA, o dia em que a pessoa vai pagar (o vencimento não muda): hoje, amanha, AAAA-MM-DD ou nenhum (tira).",
+    entrada: obj({ id: ID, para: { type: "string", description: "hoje ou amanha; numa conta do GerencIA, também AAAA-MM-DD ou nenhum." } }, ["id", "para"]),
   },
   {
     nome: "dar_pontos",
@@ -328,7 +329,7 @@ export const FERRAMENTAS = [
     titulo: "Mudar opções",
     grava: true,
     descricao:
-      "Muda opções de Mais › Configurações (só o que for mandado): a semana começa no domingo ou na segunda, o Local e observações nos compromissos, esconder o que já passou, as tarefas sem prazo no Agora, as tarefas do ResolvIA fora do Calendário, as listas do ResolvIA deixadas de fora, as contas do GerencIA escondidas, o Marcar por outras pessoas, o placar na Tela cheia, o calendário padrão, os Sensores no Home Assistant, os Feriados e as integrações com o ResolvIA, o GerencIA e o MemorIA.",
+      "Muda opções de Mais › Configurações (só o que for mandado): a semana começa no domingo ou na segunda, o Local e observações nos compromissos, esconder o que já passou, as tarefas sem prazo no Agora, as tarefas do ResolvIA fora do Calendário, as listas do ResolvIA deixadas de fora, as contas do GerencIA escondidas, o Marcar por outras pessoas, o placar na Tela cheia, o calendário padrão, os Sensores no Home Assistant, os Feriados, o Criar backup sozinho e as integrações com o ResolvIA, o GerencIA e o MemorIA.",
     entrada: obj({
       semana_comeca: { type: "string", enum: ["domingo", "segunda"] },
       local_e_notas: { type: "boolean" },
@@ -342,6 +343,7 @@ export const FERRAMENTAS = [
       calendario_padrao: { type: "string", description: "O nome ou o id; nenhum tira." },
       sensores: { type: "boolean" },
       feriados: { type: "boolean", description: "Os feriados nacionais na tela e o Pular feriados das rotinas (Opções › Feriados)." },
+      backup_sozinho: { type: "boolean", description: "Um backup por semana na pasta share, sem ninguém tocar. Ligado de início." },
       resolvia: { type: "boolean" },
       gerencia: { type: "boolean" },
       memoria: { type: "boolean" },
@@ -730,6 +732,7 @@ export class Ferramentas {
         calendario_padrao: cal ? cal.nome : null,
         sensores: app.sensors_on === true,
         feriados: app.feriados !== false,
+        backup_sozinho: app.backup_auto !== false,
       },
       integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, usar_ia: !app.ai_off },
       recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, ...(sc.every ? { cada: everyLabel(sc.every) } : {}), avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos" },
@@ -763,6 +766,7 @@ export class Ferramentas {
     chave("placar_na_tela_cheia", "placar_cheia", "o placar aparece na Tela cheia", "o placar sai da Tela cheia", (v) => (v ? null : false));
     chave("sensores", "sensors_on", "Sensores no Home Assistant ligados", "Sensores no Home Assistant desligados");
     chave("feriados", "feriados", "os feriados aparecem (e as rotinas podem pular)", "sem os feriados (nem o Pular feriados das rotinas)", (v) => (v ? null : false));
+    chave("backup_sozinho", "backup_auto", "backup sozinho ligado (um por semana)", "backup sozinho desligado", (v) => (v ? null : false));
     chave("resolvia", "resolvia_on", "integração com o ResolvIA ligada", "integração com o ResolvIA desligada");
     chave("gerencia", "gerencia_on", "integração com o GerencIA ligada", "integração com o GerencIA desligada");
     chave("memoria", "memoria_on", "trechos do MemorIA no Agora", "sem os trechos do MemorIA no Agora");
@@ -1388,7 +1392,8 @@ export class Ferramentas {
       const lim = ymd(addDays(hoje, 9));
       for (const c of g.contas || []) {
         if (c.pago || !(String(c.vencimento) <= lim)) continue;
-        contas.push({ id: `gerencia|${c.id}`, nome: c.descricao, valor: c.valor, vence: c.vencimento, situacao: String(c.vencimento) < ymd(hoje) ? "atrasada" : "a pagar", origem: "GerencIA" });
+        const pagar = (this.store.data.app.pagar_em || {})[c.id]; // o dia em que a pessoa disse que vai pagar
+        contas.push({ id: `gerencia|${c.id}`, nome: c.descricao, valor: c.valor, vence: c.vencimento, situacao: String(c.vencimento) < ymd(hoje) ? "atrasada" : "a pagar", origem: "GerencIA", ...(pagar >= ymd(hoje) ? { vai_pagar_em: pagar } : {}) });
       }
       contas.sort((x, y) => String(x.vence).localeCompare(String(y.vence)));
     }
@@ -1889,19 +1894,29 @@ export class Ferramentas {
     return `; ${e.points > 0 ? "+" : ""}${plural(e.points, "ponto", "pontos")} para ${outros.length ? `cada um: ${[e.who, ...outros].join(", ")}` : e.who}`;
   }
 
-  async _marcar_feito(a, ctx) {
+  /** A conta do GerencIA com este id (gerencia|…). */
+  contaDoGerencia(id) {
+    if (!this.gerenciaOn()) throw erro("As contas do GerencIA estão desligadas no CronologIA (Mais › Configurações › Integrações).");
+    const cid = id.slice(9);
+    const c = ((this.gerencia.state && this.gerencia.state.contas) || []).find((x) => x.id === cid);
+    if (!c) throw erro(`Conta do GerencIA não encontrada: ${cid}. Veja as contas em cronologia_resumo.`);
+    return c;
+  }
+
+  async _marcar_feito(a, ctx, now) {
     const id = linha(a.id, 600);
     if (!id) throw erro("Falta o id.");
     const feito = a.feito !== false;
     const by = ctx.nome || ctx.cliente;
     const quem = linha(a.quem, 40) || ctx.nome;
+    const comData = a.data != null && a.data !== "";
+    if (comData && !id.startsWith("gerencia|")) throw erro("data: só numa conta do GerencIA.");
     if (id.startsWith("gerencia|")) {
-      if (!this.gerenciaOn()) throw erro("As contas do GerencIA estão desligadas no CronologIA (Mais › Configurações › Integrações).");
-      const cid = id.slice(9);
-      const c = ((this.gerencia.state && this.gerencia.state.contas) || []).find((x) => x.id === cid);
-      if (!c) throw erro(`Conta do GerencIA não encontrada: ${cid}. Veja as contas em cronologia_resumo.`);
-      await this.gerencia.act(feito ? "pagar" : "desfazer", { id: cid });
-      return `${feito ? "Paga no GerencIA" : "Voltou para a pagar no GerencIA"}: ${c.descricao} · ${money(c.valor)} · vence ${dm(c.vencimento)}.`;
+      const c = this.contaDoGerencia(id);
+      if (comData && !feito) throw erro("Para desfazer, use feito false sem data.");
+      const dia = comData ? ymd(parseDia(a.data, startOfDay(now))) : "";
+      await this.gerencia.act(feito ? "pagar" : "desfazer", feito ? pagarCom(this.gerencia.state, { id: c.id, data: dia }, now) : { id: c.id });
+      return `${feito ? "Paga no GerencIA" : "Voltou para a pagar no GerencIA"}: ${c.descricao} · ${money(c.valor)} · vence ${dm(c.vencimento)}${dia ? ` · paga em ${dm(dia)}` : ""}.`;
     }
     const o = this.ocorrencia(id);
     const c = o ? this.home.marcaDe(o) : this.store.data.checks[id];
@@ -1972,9 +1987,10 @@ export class Ferramentas {
   }
 
   /** 1.122.0: o Hoje (num atrasado; 1.180.0, o Fazer hoje, numa futura) e o Amanhã da ficha, pelo home.toTomorrow da tela. */
-  async _mudar_dia(a) {
+  async _mudar_dia(a, ctx, now) {
     const id = linha(a.id, 600);
     if (!id) throw erro("Falta o id.");
+    if (id.startsWith("gerencia|")) return this.pagarEm(this.contaDoGerencia(id), a.para, now);
     if (!["hoje", "amanha"].includes(a.para)) throw erro("para: hoje ou amanha.");
     const o = this.ocorrencia(id);
     if (!o) throw erro(`Não achei: ${id}. Os ids das rotinas de hoje e das atrasadas estão em cronologia_resumo.`);
@@ -1988,6 +2004,20 @@ export class Ferramentas {
       throw e;
     }
     return `${o.raw.summary}: fica para ${a.para === "hoje" ? "hoje" : "amanhã"} (${dm(r.next)}).`;
+  }
+
+  /** 1.230.0: o Pagar hoje, o Pagar amanhã e o Outro dia da conta do GerencIA (o pagar_em da tela); os que já passaram saem junto. */
+  pagarEm(c, para, now) {
+    if (c.pago) throw erro(`Já está paga: ${c.descricao}.`);
+    const hoje = ymd(now);
+    const tira = foldText(para) === "nenhum";
+    const dia = tira ? "" : ymd(parseDia(para || "?", startOfDay(now), "para"));
+    if (dia && dia < hoje) throw erro("para: de hoje em diante. Uma conta que já foi paga: cronologia_marcar_feito, com data.");
+    if (dia > ymd(addDays(now, 364))) throw erro("para: até um ano na frente.");
+    const mapa = Object.fromEntries(Object.entries(this.store.data.app.pagar_em || {}).filter(([k, d]) => d >= hoje && k !== c.id));
+    if (dia) mapa[c.id] = dia;
+    this.setApp({ pagar_em: Object.keys(mapa).length ? mapa : null });
+    return `${c.descricao}: ${dia ? `a pagar em ${dm(dia)}` : "sem dia para pagar"} (vence ${dm(c.vencimento)}).`;
   }
 
   /** 1.118.0: o Prêmio de Recompensas (o mesmo para todos, ou um para cada pessoa), pelo store.setPrizes da tela. */

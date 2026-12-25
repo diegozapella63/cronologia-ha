@@ -1556,7 +1556,8 @@ export const styles = css`
     overscroll-behavior: contain;
     background: var(--rv-surface);
     border-radius: 28px 28px 0 0;
-    padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    --pe-baixo: calc(22px + env(safe-area-inset-bottom, 0px)); /* 1.230.0: o de baixo da janela, o mesmo no pé preso */
+    padding: 10px 20px var(--pe-baixo);
     scroll-padding-top: 76px;
     scroll-padding-bottom: 96px; /* o pé preso */
     box-shadow: var(--rv-shadow);
@@ -1743,13 +1744,13 @@ export const styles = css`
     margin-top: 8px;
   }
   /* 1.229.0 (o dono: "Levar aos 7", o Salvar sempre à vista): o pé da janela fica preso embaixo, com o fundo dela, e o que
-     rola passa por trás. Os 22 px de baixo da janela vão para dentro dele: o grudado conta a partir deles, como no título */
+     rola passa por trás. O de baixo da janela (--pe-baixo) vai para dentro dele: o grudado conta a partir dele, como no título */
   .sheet > .sheet-actions {
     position: sticky;
-    bottom: calc(-22px - env(safe-area-inset-bottom, 0px));
+    bottom: calc(-1 * var(--pe-baixo));
     z-index: 3;
-    margin: 8px -20px calc(-22px - env(safe-area-inset-bottom, 0px));
-    padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    margin: 8px -20px calc(-1 * var(--pe-baixo));
+    padding: 0 20px var(--pe-baixo);
     background: var(--rv-surface);
     /* o respiro em cima dos botões é uma sombra: o vão até o último campo continua o de sempre (18 px) */
     --pe-alto: -12px;
@@ -1771,8 +1772,8 @@ export const styles = css`
       }
     }
   }
-  /* depois de uma nota, de uma dica ou da lista das manutenções, os mesmos 18 px de depois de um campo */
-  .sheet > :is(.sheet-note, .field-hint, .maint-list) + .sheet-actions {
+  /* depois de uma nota, de uma dica ou de uma lista (as manutenções, a Ordem dos cartões), os mesmos 18 px de depois de um campo */
+  .sheet > :is(.sheet-note, .field-hint, .maint-list, .now-cards) + .sheet-actions {
     margin-top: 18px;
   }
   /* com o teclado aberto numa tela baixa, o pé deixa o lugar para o que se escreve */
@@ -3587,7 +3588,7 @@ export const extraStyles = css`
       max-height: 86%;
       margin: auto;
       border-radius: 24px;
-      padding-bottom: 22px;
+      --pe-baixo: 22px; /* no meio da tela, longe da borda do aparelho (o tablet deitado) */
       animation-name: rv-pop;
     }
     /* 1.180.0: as janelas de adicionar e de editar com o dobro da largura (até 1280 px), 24 px de folga de cada lado */
@@ -3937,6 +3938,9 @@ export const extraStyles = css`
     .rep-grade > * {
       min-width: 0;
     }
+    .rep-grade > .g-full {
+      grid-column: 1 / -1;
+    }
     .rep-grade.mosaico {
       grid-auto-rows: 2px;
       grid-auto-flow: row dense;
@@ -4062,6 +4066,11 @@ export const extraStyles = css`
     gap: 10px;
     padding: 18px 8px 8px;
     text-align: center;
+  }
+  /* 1.230.0: logo antes do pé preso, o vão de baixo na margem (a sombra do pé, de 12 px, passava 4 px por cima do cartão) */
+  .voice:has(+ .sheet-actions) {
+    margin-bottom: 12px;
+    padding-bottom: 4px;
   }
   .voice-mic {
     position: relative;
@@ -4431,6 +4440,7 @@ export const extraStyles = css`
     box-shadow: none;
     animation: none;
     padding-top: 10px;
+    --pe-baixo: calc(22px + env(safe-area-inset-bottom, 0px)); /* encosta na borda do aparelho em qualquer largura */
   }
   /* a janela é a página toda: o aviso, no alto, em qualquer largura */
   :host([janela]) .toast,

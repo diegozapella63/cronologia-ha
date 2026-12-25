@@ -208,8 +208,8 @@ describe("os gráficos do histórico", () => {
     assert.equal(esq.dias.length, 29);
     assert.deepEqual(esq.dias[0], { dia: somaDias(HOJE, -29), t: 2, a: 1, p: 1, sem: false });
     assert.deepEqual([esq.t, esq.a, esq.p, esq.total, esq.media], [58, 29, 29, 116, 45]);
-    assert.deepEqual([esq.frase, esq.sinal], ["29 doses esquecidas e 29 atrasadas de 116: veja os remédios abaixo.", "ruim"]);
-    assert.deepEqual([g({ t: 9, a: 0, p: 1, min: 0 }).frase], ["29 doses esquecidas de 290: veja os remédios abaixo."]);
+    assert.deepEqual([esq.frase, esq.sinal], ["29 doses esquecidas e 29 atrasadas de 116: veja em Remédios.", "ruim"]);
+    assert.deepEqual([g({ t: 9, a: 0, p: 1, min: 0 }).frase], ["29 doses esquecidas de 290: veja em Remédios."]);
     const atr = g({ t: 3, a: 1, p: 0, min: 50 });
     assert.deepEqual([atr.frase, atr.sinal], ["Nenhuma esquecida, mas 29 doses tomadas com atraso (em média 50 min).", "ruim"]);
     assert.equal(g({ t: 19, a: 1, p: 0, min: 40 }).sinal, "neutro", "até 10% com atraso");
@@ -220,7 +220,7 @@ describe("os gráficos do histórico", () => {
     const h1 = casa({ d: { t: 0, a: 0, p: 0, min: 0 } });
     h1.dias[somaDias(HOJE, -3)]["calendar.casa"].d = { t: 0, a: 1, p: 1, min: 70 };
     const x = graficosDoHistorico(h1, { inicio: somaDias(HOJE, -29), fim: HOJE, hoje: HOJE }).doses;
-    assert.equal(x.frase, "1 dose esquecida e 1 atrasada de 2: veja os remédios abaixo.");
+    assert.equal(x.frase, "1 dose esquecida e 1 atrasada de 2: veja em Remédios.");
     h1.dias[somaDias(HOJE, -3)]["calendar.casa"].d = { t: 9, a: 1, p: 0, min: 70 };
     assert.equal(graficosDoHistorico(h1, { inicio: somaDias(HOJE, -29), fim: HOJE, hoje: HOJE }).doses.frase, "Nenhuma esquecida, mas 1 dose tomada com atraso (em média 70 min).");
   });

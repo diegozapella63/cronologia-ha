@@ -182,7 +182,7 @@ describe("models: Contas a pagar on the Agora", () => {
     const a = new App({ home: { gerencia: GER() }, form: { b: { id: "fat" } }, api });
     a._sheet = "bill";
     const v = a._renderBillSheet();
-    assert.equal(text(v), "Cartão Azul GerencIA · Vence hoje R$ 100,00 · 12 compras na fatura Pagar hoje Pagar amanhã Paguei");
+    assert.equal(text(v), "Cartão Azul GerencIA · Vence hoje R$ 100,00 · 12 compras na fatura Pagar hoje Pagar amanhã Outro dia Paguei");
     await click(v, "Paguei");
     assert.deepEqual([api.calls[0], a._sheet], [["payBill", "fat"], null]);
     const paid = new App({ home: { gerencia: GER() }, form: { b: { id: "paga" } }, api });
@@ -193,9 +193,9 @@ describe("models: Contas a pagar on the Agora", () => {
     // gone from the list meanwhile: the one the sheet opened with
     const gone = new App({ home: { gerencia: undefined }, form: { b: { id: "x", c: conta("x", { vencimento: "2026-11-10", categoria: "", tipo: "fatura", itens: 0 }) } } });
     gone._sheet = "bill";
-    assert.equal(text(gone._renderBillSheet()), "Conta x GerencIA · Venceu terça, 10 de novembro R$ 100,00 · 0 compras na fatura Pagar hoje Pagar amanhã Paguei");
+    assert.equal(text(gone._renderBillSheet()), "Conta x GerencIA · Venceu terça, 10 de novembro R$ 100,00 · 0 compras na fatura Pagar hoje Pagar amanhã Outro dia Paguei");
     const plain = new App({ form: { b: { id: "y", c: conta("y", { vencimento: "2026-11-25" }) } } });
-    assert.match(text(plain._renderBillSheet()), /Vence quarta, 25 de novembro R\$ 100,00 Casa Pagar hoje Pagar amanhã Paguei$/);
+    assert.match(text(plain._renderBillSheet()), /Vence quarta, 25 de novembro R\$ 100,00 Casa Pagar hoje Pagar amanhã Outro dia Paguei$/);
     click(gone._renderBillSheet(), "Fechar");
     assert.equal(gone._sheet, null);
   });

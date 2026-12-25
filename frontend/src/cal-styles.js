@@ -208,15 +208,6 @@ export const calStyles = css`
   .now-cards .icon-btn:disabled {
     opacity: 0.3;
   }
-  .add-line.now-reset {
-    justify-content: center;
-    padding: 14px 4px 6px;
-  }
-  /* 1.199.3: na ordem de sempre, o Voltar à ordem de sempre fica apagado e sem toque */
-  .add-line.now-reset:disabled {
-    opacity: 0.45;
-    pointer-events: none;
-  }
   /* Rotina da casa: the done ones folded */
   /* Pular: a routine skipped this time (not done): gray, the yellow skip mark in place of the check */
   .chore.done.skipped .chk.on {
@@ -253,9 +244,28 @@ export const calStyles = css`
     margin-top: 0;
     min-width: 0;
   }
-  /* 1.180.0: o Pagar hoje e o Pagar amanhã da conta do GerencIA; o marcado cheio na cor do app (o mesmo toque tira) */
+  /* 1.180.0: o Pagar hoje e o Pagar amanhã da conta do GerencIA; o marcado cheio na cor do app (o mesmo toque tira). 1.230.0:
+     e o Outro dia, embaixo deles no celular, na largura toda; numa janela larga, os três numa linha. O mês abre embaixo */
   .kind-later.pagar-em {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     margin: 0 0 14px;
+  }
+  .kind-later.pagar-em > :last-child {
+    grid-column: 1 / -1;
+  }
+  @media (min-width: 560px) {
+    .kind-later.pagar-em {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .kind-later.pagar-em > :last-child {
+      grid-column: auto;
+    }
+  }
+  .pagar-mes {
+    margin: 0 0 14px;
+  }
+  .pagar-mes > .field-hint {
+    margin-top: 8px;
   }
   .pagar-quando.on {
     background: var(--rv-accent);

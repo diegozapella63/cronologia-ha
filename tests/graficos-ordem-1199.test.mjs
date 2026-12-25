@@ -101,7 +101,7 @@ describe("1.199.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
   });
   it("carregando, sem o botão; todos escondidos, o botão fica para mostrar de novo", () => {
     assert.doesNotMatch(render(renderCronologiaGraficos(host({}, { _grafData: null }), ic)).html, /now-order/);
-    assert.match(render(renderCronologiaGraficos(host({ charts_hidden: TODOS }), ic)).html, /Ordem dos cartões/);
+    assert.match(render(renderCronologiaGraficos(host({ charts_hidden: TODOS }), ic)).html, /<div class="empty"><p>Todos os cartões estão escondidos\. Mostre algum em Ordem dos cartões\.<\/p><\/div><\/div>[\s\S]*now-order/);
   });
   it("a janela da Agora: o título, a frase, uma linha por cartão com a alça e a chave Mostrar", () => {
     const h = render(renderGraficosOrdem(host(), ic)).html;
@@ -112,7 +112,7 @@ describe("1.199.2 Gráficos › Ordem dos cartões (o botão no fim da aba, a ja
     assert.match(h, /aria-label="Arrastar Doses de remédio" title="Arrastar para mudar a ordem"/);
     assert.match(h, /aria-label="Mostrar Pontos por pessoa"/);
     assert.ok(!/Subir|Descer/.test(h));
-    assert.match(h, /<button class="add-line now-reset" disabled/, "1.199.3: na ordem de sempre, o Voltar desativado");
+    assert.match(h, /<\/ol>\s*<div class="sheet-actions">\s*<button class="btn outline" disabled[^>]*>[^V]*Voltar à ordem de sempre<\/button>\s*<\/div>\s*$/, "1.230.0: no pé da janela; 1.199.3: na ordem de sempre, desativado");
     const off = render(renderGraficosOrdem(host({ charts_hidden: ["pontos"] }), ic)).html;
     assert.match(off, /class="row nc-row off" data-card="pontos"/);
     assert.match(off, /checked="false"[^>]*aria-label="Mostrar Pontos por pessoa"/);

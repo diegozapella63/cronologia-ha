@@ -11,7 +11,9 @@ JANELAS = [("Novo compromisso", abre("el._openForm({})")), ("Nova rotina", novo(
            ("Nova manutenção", novo("manutencao")), ("Nova tarefa", abre("el._openTodoForm()")), ("Ficha da rotina", ficha("routines")), ("Ficha do remédio", ficha("meds")),
            ("Ficha da manutenção", ficha("maint")), ("Dias fora", abre("el._openFora()")), ("Exportar", abre("el._openExport()")), ("Calendário", abre("el._openCalSheet(el._cals()[0])")),
            ("Nova pessoa", abre("el._openPessoa()")), ("Novo voo", abre("el._openVooForm()")), ("Prêmio", abre("el._openPrize('week')")), ("Demérito", abre("el._openDemeritForm()")),
-           ("Manutenção da casa", abre("el._openSheet('maint')")), ("Falar", abre("el._openImport('voice')")), ("Adicionar com IA", abre("el._openImport('text')"))]
+           ("Manutenção da casa", abre("el._openSheet('maint')")), ("Falar", abre("el._openImport('voice')")), ("Adicionar com IA", abre("el._openImport('text')")),
+           # 1.230.0: o Voltar à ordem de sempre, no pé da Ordem dos cartões
+           ("Ordem do Agora", abre("el._openSheet('nowcards')")), ("Ordem dos Gráficos", abre("el._openSheet('graficos')")), ("Ordem do Relatório", abre("el._openSheet('relatorio')"))]
 regua = Pe(f"file:///{REPO.lstrip('/')}/preview/cronologia-preview.html", JANELAS, pe=":scope > .sheet-actions", pronto="cronologia-app .page-title")
 erros = regua.medir()
 rolam = sorted({n for (n, w), r in regua.vistos.items() if r.get("alto", 0) > 60})

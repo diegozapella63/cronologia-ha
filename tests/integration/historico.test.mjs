@@ -162,7 +162,8 @@ describe("1.221.0: o que foi feito depois do dia, e o calendário que não respo
     assert.equal(depois.resumo.rotinasFeitas, antes.resumo.rotinasFeitas + 1);
     assert.deepEqual(depois.rotinas.filter((x) => x.nome === m.summary).map((x) => [x.tipo, x.feitas, x.previstas]), [["manutencao", 1, 1]]);
     await c.call("cronologia/maint/undo", { entity_id: "calendar.casa", uid: m.uid });
-    assert.equal((await relatorio()).resumo.rotinasFeitas, antes.resumo.rotinasFeitas);
+    // (o relatório lê o «Feito em» no índice, que é refeito logo depois do Desfazer: com o computador cheio, ainda era o de antes)
+    await waitFor(async () => (await relatorio()).resumo.rotinasFeitas === antes.resumo.rotinasFeitas, { what: "a manutenção de volta a não feita" });
   });
 
   it("um calendário que não responde: a nota no relatório e no PDF; sem nenhum, o erro, e não um relatório vazio", async () => {

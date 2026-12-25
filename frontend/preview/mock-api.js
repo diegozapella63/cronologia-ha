@@ -97,6 +97,7 @@ export class MockApi {
       ligado: true,
       erro: null,
       versao: "1.5.0",
+      paga_com_data: true,
       repete: ["nao", "mensal", "anual", "meses"],
       categorias: [
         { id: "c-moradia", nome: "Moradia" },
