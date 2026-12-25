@@ -164,11 +164,11 @@ async def main():
               f"390 px: o Por N dias ao lado do Até uma data, da mesma altura ({r_ate} {r_tr})")
         # 1.210.0 (a skill padroes-tela, «Proibido» 5): o número é texto com inputmode="numeric", sem as setas do navegador; o que
         # não é número sai ao digitar; a medida do campo de texto (só mais estreito)
-        num = a.locator(".sheet .num-input")
+        num = a.locator(".sheet [data-do-outro] .num-input")  # 1.232.0: o Tenho em casa também é um .num-input
         check([await num.get_attribute("type"), await num.get_attribute("inputmode")] == ["text", "numeric"], "Por N dias: texto com inputmode numeric")
         await num.fill(""); await num.press_sequentially("1a0"); await A.wait_for_timeout(200)
         check(await num.input_value() == "10", f"só os números ficam ({await num.input_value()})")
-        r = await A.evaluate(REGUA + "(%r, %r)" % (".sheet .num-input", ".sheet .field input[type='text']"))
+        r = await A.evaluate(REGUA + "(%r, %r)" % (".sheet [data-do-outro] .num-input", ".sheet .field input[type='text']"))
         check([x for x in r if not x.startswith("altura")] == [], f"Por N dias: a medida do campo de texto ({r})")
         await a.locator(".sheet .btn.primary", has_text="Adicionar").click()
         await wait_for(lambda: fake_log(data).count("Amoxicilina") >= 2, "two events created, one per time")
