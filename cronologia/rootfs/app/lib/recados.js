@@ -16,11 +16,12 @@ const MAX_LETRAS = 500000; // o que o arquivo guarda, em letras; ele nunca passa
 const MAX_VISTOS = 2000;
 const ID = /^[a-z0-9]{6,12}-[a-f0-9]{8}$/;
 
-/** O JSON de um arquivo; null se não há, se não abre ou se é grande demais. */
-function ler(arquivo) {
+/** O JSON de um arquivo; null se não há, se não abre (falhou(erro)) ou se é grande demais. */
+function ler(arquivo, falhou = () => {}) {
   try {
     return fs.statSync(arquivo).size > 8 * MAX_LETRAS ? null : JSON.parse(fs.readFileSync(arquivo, "utf8"));
-  } catch {
+  } catch (err) {
+    if (err.code !== "ENOENT") falhou(err);
     return null;
   }
 }
@@ -34,7 +35,7 @@ export class Recados {
    * calendário chegou); fazer(evento, dados, em): faz (em: quando foi mandado).
    */
   constructor({ app, outro, shareDir, dataDir, log, eventos, fazer, pode = () => true }) {
-    Object.assign(this, { app, log, eventos, fazer, pode, ocupado: false, denovo: false, avisou: false });
+    Object.assign(this, { app, log, eventos, fazer, pode, ocupado: false, denovo: false, avisou: false, naoLi: false });
     this.meus = path.join(shareDir, app, "recados.json");
     this.deles = path.join(shareDir, outro, "recados.json");
     this.feitos = path.join(dataDir, "recados.json");
@@ -45,6 +46,7 @@ export class Recados {
     // na primeira vez, só o que for mandado daqui em diante: o de antes já chegou pelo evento
     this.desde = lido ? f.desde : Date.now();
     this.anotou = lido || this.anotar();
+    this.esperando(); // já ao ligar: o registro diz se o arquivo do outro não abre (o apparmor.txt deste app tem de deixar)
   }
 
   gravar(arquivo, conteudo) {
@@ -79,7 +81,11 @@ export class Recados {
 
   /** Os recados do outro app que este não fez, na ordem. */
   esperando() {
-    return lista(ler(this.deles)).filter((r) => r.em >= this.desde && this.eventos.includes(r.evento) && !this.vistos.has(r.id));
+    const falhou = (err) => {
+      if (!this.naoLi) this.log.warn(`Não consegui ler ${this.deles}: ${err.message}`);
+      this.naoLi = true;
+    };
+    return lista(ler(this.deles, falhou)).filter((r) => r.em >= this.desde && this.eventos.includes(r.evento) && !this.vistos.has(r.id));
   }
 
   /** O evento chegou. O recado dele é feito na vez dele, depois dos que faltavam; o de um app de antes (sem id), na hora. */

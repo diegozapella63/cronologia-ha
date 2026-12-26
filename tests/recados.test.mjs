@@ -198,6 +198,22 @@ describe("recados: o que não dá para fazer", () => {
   });
 });
 
+describe("recados: o arquivo do outro app", () => {
+  it("a proteção do app deixa ler: o Home Assistant barra o que não está no apparmor.txt", () => {
+    const perfil = fs.readFileSync(new URL("../cronologia/apparmor.txt", import.meta.url), "utf8");
+    assert.match(perfil, /^\s*\/share\/resolvia\/recados\.json r,\r?$/m);
+  });
+
+  it("o que existe e não abre vai para o registro, uma vez, já ao ligar; o que não há, não", async () => {
+    assert.deepEqual(recebe().log.lines, []);
+    fs.mkdirSync(arquivo("resolvia"), { recursive: true });
+    const { r, feitos, log } = recebe();
+    await r.conferir();
+    assert.deepEqual([log.lines.length, log.lines[0][0], feitos], [1, "warn", []]);
+    assert.match(log.lines[0][1], /^Não consegui ler .*recados\.json: /);
+  });
+});
+
 describe("recados: o Começar do zero", () => {
   it("tira o que este app mandou e o que ia receber, também no meio", async () => {
     const { r, feitos } = recebe({ fazer: (ev, d) => (feitos.push(d.n), d.n === 1 && r.zerar()) });
