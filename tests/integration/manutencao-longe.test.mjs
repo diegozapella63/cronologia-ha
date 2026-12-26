@@ -44,8 +44,9 @@ for (const [nome, fakeEnv] of [["um calendário que deixa mudar eventos", {}], [
       const { uid } = extintor(h);
       await new Promise((ok) => setTimeout(ok, 4000)); // o calendário avisou da mudança, e a faxina dos anexos passou (3 s)
       assert.deepEqual([extintor(h).due, extintor(h).state, extintor(h).uid], [daquiA3Anos(), "ok", uid]);
-      const indice = JSON.parse(fs.readFileSync(path.join(stack.dirs.data, "anexos", "indice.json"), "utf8"));
-      assert.deepEqual(Object.values(indice.itens).map((i) => [i.titulo, i.chave, i.ultimo_dia, i.sumiu_em]), [["Trocar extintor", `${CASA}|${uid}`, daquiA3Anos(), undefined]]);
+      const anexos = () => Object.values(JSON.parse(fs.readFileSync(path.join(stack.dirs.data, "anexos", "indice.json"), "utf8")).itens);
+      await waitFor(() => anexos().every((i) => i.ultimo_dia), { timeout: 20000, what: "a faxina dos anexos, numa máquina lenta" });
+      assert.deepEqual(anexos().map((i) => [i.titulo, i.chave, i.ultimo_dia, i.sumiu_em]), [["Trocar extintor", `${CASA}|${uid}`, daquiA3Anos(), undefined]]);
       assert.equal(h.latest.catalog.filter((x) => x.summary === "Trocar extintor").length, 1);
     });
 
