@@ -19,6 +19,7 @@ import { Longe } from "./longe.js";
 import { Trocas } from "./trocar.js";
 import { AgendaAvisa } from "./agenda-avisa.js";
 import { Etiquetas } from "./etiquetas.js";
+import { Tempo } from "./tempo.js";
 import { medKey } from "./medinfo.js";
 import { estoqueDaCasa, saiDaDose } from "./estoque.js";
 import { diaDe } from "./series.js";
@@ -110,6 +111,8 @@ export class Home {
     });
     // 1.236.0 (CR-N06): a Etiqueta de encostar das rotinas e dos remédios
     this.etiquetas = new Etiquetas({ store, log, home: this, mandar: (celular, aviso) => this.ha.send({ type: "call_service", domain: "notify", service: celular, service_data: ofApp(aviso) }) });
+    // 1.237.0 (CR-N04): a chuva nos compromissos e os avisos do INMET
+    this.tempo = new Tempo({ store, log, home: this });
     this.persons = new Map(); // person.x -> {id, name, trackers}
     this.targets = new Set(); // mobile_app_x
     this.trackerDevices = null; // device_tracker.x -> {name, mobile}: from the registries (null: by the id)
@@ -158,6 +161,7 @@ export class Home {
       const a = st.attributes || {};
       this.persons.set(st.entity_id, { id: st.entity_id, name: a.friendly_name || st.entity_id.slice(7), user_id: a.user_id || null, trackers: Array.isArray(a.device_trackers) ? a.device_trackers : [] });
     }
+    this.tempo.estados(states);
     this.targets = new Set(Object.keys((services && services.notify) || {}).filter((s) => /^mobile_app_[a-z0-9_]+$/.test(s)));
     // the device of each tracker (its phone is named after the device, not after the tracker)
     this.trackerDevices = await trackerDevices(this.ha);
@@ -471,7 +475,7 @@ export class Home {
       for (const e of estoque) e.na_lista = this.compras.naLista(e.nome);
       this.compras.olha(estoque.map((e) => e.nome));
     }
-    this.index = { ...out, estoque, compras, avisar: this.agenda.indice(), etiquetas: this.etiquetas.indice(), people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, ...(this.noites ? { sono: this.noites.index(people, new Date(now)) } : {}), score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
+    this.index = { ...out, estoque, compras, avisar: this.agenda.indice(), etiquetas: this.etiquetas.indice(), tempo: this.tempo.indice(), people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, ...(this.noites ? { sono: this.noites.index(people, new Date(now)) } : {}), score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
     const json = JSON.stringify({ ...this.index, at: null, meds: this.index.meds.map((m) => ({ ...m, late_min: Math.floor(m.late_min / 5) })) });
     if (json !== this.indexJson) {
       this.indexJson = json;
@@ -544,6 +548,7 @@ export class Home {
     this.rebuild();
     this.sendAlerts().catch((err) => this.log.warn(`Avisos: ${err.message}`));
     if (this.ha.ready) this.agenda.tick().catch((err) => this.log.warn(`Avisar antes: ${err.message}`));
+    if (this.ha.ready) this.tempo.tick().catch((err) => this.log.warn(`Tempo: ${err.message}`));
     this.scoreReminder().catch((err) => this.log.warn(`Lembrete do placar: ${err.message}`));
   }
 

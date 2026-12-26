@@ -68,6 +68,21 @@ const PERSONS = [
   { entity_id: "person.davi", state: "home", attributes: { friendly_name: "Davi", user_id: "u-davi", device_trackers: ["device_tracker.meu_celular", "device_tracker.note_davi"] } },
   { entity_id: "person.aurora", state: "home", attributes: { friendly_name: "Aurora", user_id: "u-aurora", device_trackers: ["device_tracker.galaxy_s23"] } },
 ];
+// 1.237.0 (CR-N04): a previsão do tempo (FAKE_TEMPO=1): por 4 dias, seco e 27° até as 15h, chuva e 22° das 16h em diante; 8 dias por dia.
+// GET /dev/inmet: a lista do INMET, com um Perigo e um Grande Perigo no Norte Catarinense e um Perigo Potencial, que não aparece
+const TEMPO = process.env.FAKE_TEMPO === "1";
+const previsao = (type) => {
+  const d0 = new Date().setHours(0, 0, 0, 0);
+  if (type === "daily") return Array.from({ length: 8 }, (_, i) => ({ datetime: new Date(d0 + (i * 24 + 12) * 3600000).toISOString(), condition: "rainy", temperature: 27.4, templow: 18.6, precipitation_probability: 80, precipitation: 12 }));
+  return Array.from({ length: 96 }, (_, i) => new Date(d0 + i * 3600000)).map((d) => ({ datetime: d.toISOString(), condition: d.getHours() < 16 ? "partlycloudy" : "rainy", temperature: d.getHours() < 16 ? 27 : 22, precipitation_probability: d.getHours() < 16 ? 10 : 75 }));
+};
+const doInmet = () => {
+  const br = (ms) => new Date(ms - 3 * 3600000).toISOString().slice(0, 19).replace("T", " ") + ".0";
+  const linha = (th, td) => `<tr><th align="left">${th}</th><td>${td}</td></tr>`;
+  const item = (id, evento, grau, de, ate, texto, area) => `<item><title>Aviso de ${evento}. Severidade Grau: ${grau}</title><link>https://apiprevmet3.inmet.gov.br/avisos/rss/${id}</link><description><![CDATA[<table>${linha("Status", "Alert")}${linha("Evento", evento)}${linha("Severidade", grau)}${linha("Início", br(de))}${linha("Fim", br(ate))}${linha("Descrição", `INMET publica aviso iniciando em: 01/01/2027 00:00. ${texto}`)}${linha("Área", `Aviso para as Áreas: ${area}`)}</table>]]></description></item>`;
+  const [n, h] = [Date.now(), 3600000];
+  return `<?xml version="1.0"?><rss version="2.0"><channel><title>Avisos</title>${item(101, "Tempestade", "Perigo", n - h, n + 5 * h, "Chuva entre 30 e 60 mm/h, ventos intensos (60-100 km/h), e queda de granizo. Risco de corte de energia elétrica, queda de árvores e de alagamentos.", "Vale do Itajaí, Norte Catarinense")}${item(102, "Baixa Umidade", "Perigo Potencial", n - h, n + 5 * h, "Umidade baixa.", "Norte Catarinense")}${item(103, "Acumulado de Chuva", "Grande Perigo", n + h, n + 30 * h, "Chuva superior a 60 mm/h ou acima de 100 mm/dia. Grande risco de alagamentos e transbordamentos de rios.", "Norte Catarinense")}</channel></rss>`;
+};
 // 1.232.0 (CR-R49): a integração Google Health (FAKE_SONO=1): um aparelho por conta do Google. A de Davi mede tudo; a de Aurora, só
 // as horas. As noites acabaram hoje (de madrugada, há 1 minuto). POST /dev/sono {entity_id, state}: um sensor que mudou
 const SONO = new Map();
@@ -267,6 +282,7 @@ class Conn {
             { entity_id: "light.sala", state: "on", attributes: {} },
             ...PERSONS,
             ...SONO.values(),
+            ...(TEMPO ? [{ entity_id: "weather.casa", state: "partlycloudy", attributes: { friendly_name: "Casa", temperature: 26, supported_features: 3 } }] : []),
             ...todos.ids().map(todos.stateOf),
             // Falar: the speech-to-text engines (Home Assistant Cloud, and a local Whisper that names Portuguese "pt")
             ...(process.env.FAKE_NO_STT
@@ -359,6 +375,7 @@ class Conn {
             ok({ context: { id: "ctx" } });
             return ids.forEach(todoChanged);
           }
+          if (msg.domain === "weather" && TEMPO && msg.return_response) return ok({ context: { id: "ctx" }, response: { "weather.casa": { forecast: previsao(msg.service_data.type) } } });
           if (msg.domain === "notify") {
             if (!NOTIFY.includes(msg.service)) fail("not_found", `Service notify.${msg.service} not found`);
             notifications.push({ service: msg.service, ...msg.service_data, at: new Date().toISOString() });
@@ -401,6 +418,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   // test helpers (no token)
   if (url.pathname === "/dev/notifications") return sendJson(res, notifications);
+  if (url.pathname === "/dev/inmet") return res.writeHead(200, { "content-type": "application/xml" }).end(doInmet());
   // Test helpers for the to-do lists: GET /dev/todo?entity_id=todo.x, POST /dev/todo {entity_id, service, data}
   // (as if the ResolvIA, the Alexa or the Home Assistant screen changed the list)
   if (url.pathname === "/dev/todo" && req.method === "GET") return sendJson(res, todos.items(url.searchParams.get("entity_id")));

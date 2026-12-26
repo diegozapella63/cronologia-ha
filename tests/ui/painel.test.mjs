@@ -8,6 +8,7 @@ import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, fakeApi, hostOf, controls, click, fire } from "../_lit.mjs";
+import { TempoMixin } from "../../frontend/src/tempo-ui.js";
 import { PainelMixin, painelPlan, periodsAhead, whatAt, cleanQuadro, cleanBlocos, cleanPedido, cleanTempo, buscaTarefas, quandoBusca, buscaPainel, quandoPainel, BUSCA_MAX, BUSCA_GRUPOS, BUSCA_POR_GRUPO, BUSCA_DIAS, PARTE_IC, CARTAO_IC, VIS_TIPOS, VIS_ALERTA, VIS_OK, visSegs, visCor, visIniciais, visGrande, painelStyles } from "../../frontend/src/painel.js";
 import { ICONS } from "../../frontend/src/icons.js";
 import { MemoriaMixin, memoKey, MEMO_BACK_MS } from "../../frontend/src/memoria-card.js";
@@ -272,7 +273,7 @@ describe("periodsAhead and whatAt", () => {
   });
 });
 
-class App extends hostOf(PainelMixin, TasksMixin, RewardsMixin, ModelsMixin, BuscaMixin) {
+class App extends hostOf(PainelMixin, TempoMixin, TasksMixin, RewardsMixin, ModelsMixin, BuscaMixin) {
   constructor() {
     super(fakeApi());
     this._home = { meds: MEDS, routines: ROUTINES, bills: [], maint: MAINT, checks: {}, people: [{ name: "Luna", pet: true }], caregivers: [], gerencia: { ligado: false, contas: [] }, score: { enabled: true, participants: ["Ana", "Davi"], rows: [], entries: [] } };

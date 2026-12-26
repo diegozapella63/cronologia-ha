@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.237.0
+
+- **O tempo na agenda**: o compromisso mostra a chuva e a temperatura daquela hora, «Chuva às 16h · 27°», no Agora, no
+  Calendário e na ficha. Usa a previsão do tempo que você já tem no Home Assistant.
+- **Avisar na véspera se vai chover**: às 18h, o celular de quem tem o compromisso recebe «Chuva amanhã às 16h».
+- **Avisos de tempestade**: escolha o seu estado e a região. Os avisos de Perigo e Grande Perigo do INMET chegam no celular de
+  todos da casa e ficam no alto do Agora até acabar.
+- As três opções começam desligadas, em **Mais › Configurações › Integrações › Tempo**.
+- **Na Conversa do CorrerIA**: peça «liga o aviso de chuva na véspera» ou «quero os avisos de tempestade do Norte Catarinense».
+
 ## 1.236.0
 
 - **Levar para o médico**: em **Rotinas › Remédios**, escolha a pessoa e o período, de 30 dias a 4 meses, e baixe uma folha em

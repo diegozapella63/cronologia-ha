@@ -10,6 +10,8 @@ import { noDiaCerto, diaDoFim, fimDoMes, comFimDoMes, noFimDoMes, fimDoMesTexto 
 import { scoreSettings, scoreEvery } from "./score.js";
 import { asActor } from "./actor.js";
 import { antesPedido, antesTexto, avisaSozinho } from "./avisar.js";
+import { REGIOES } from "./inmet.js";
+import { tempoTexto } from "./tempo-evento.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
 import { COLORS, LATE_MAX } from "./store.js";
 import { entre as feriadosEntre, proximos as proximosFeriados } from "./feriados.js";
@@ -410,6 +412,7 @@ export const FERRAMENTAS = [
       memoria: { type: "boolean" },
       odisseia: { type: "boolean", description: "O que sai no OdisseIA (episódios, filmes e jogos), na agenda." },
       google_health: { type: "boolean", description: "Quanto cada pessoa dormiu, no Agora, pela integração Google Health do Home Assistant." },
+      tempo: { type: "boolean", description: "A chuva e a temperatura na hora de cada compromisso, pela previsão do Home Assistant." },
     }),
   },
   {
@@ -435,7 +438,7 @@ export const FERRAMENTAS = [
     titulo: "Avisos dos remédios",
     grava: true,
     descricao: "Configurações › Opções › Avisos de remédio e Avisos da agenda no celular (só o que for mandado): avisar os remédios no celular, depois de quantos minutos de atraso avisar quem cuida (de 0 a 720; 0 não avisa) e quem cuida (a lista inteira das pessoas).",
-    entrada: obj({ remedios: { type: "boolean" }, atraso_minutos: { type: "integer", minimum: 0, maximum: LATE_MAX }, quem_cuida: { type: "array", items: { type: "string" }, maxItems: 10 }, agenda: { type: "boolean", description: "O Avisar quando outra pessoa mudar: cada pessoa recebe no celular o que os outros adicionam, mudam ou apagam no calendário dela." } }),
+    entrada: obj({ remedios: { type: "boolean" }, atraso_minutos: { type: "integer", minimum: 0, maximum: LATE_MAX }, quem_cuida: { type: "array", items: { type: "string" }, maxItems: 10 }, agenda: { type: "boolean", description: "O Avisar quando outra pessoa mudar: cada pessoa recebe no celular o que os outros adicionam, mudam ou apagam no calendário dela." }, chuva: { type: "boolean", description: "Às 18h, a chuva prevista para os compromissos de amanhã." }, tempestade: { type: "string", description: "Os avisos de Perigo e Grande Perigo do INMET: a região (Grande Florianópolis, Norte Catarinense…), ou nao." } }),
   },
   {
     nome: "pessoas",
@@ -839,9 +842,9 @@ export class Ferramentas {
         feriados: app.feriados !== false,
         backup_sozinho: app.backup_auto !== false,
       },
-      integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, google_health: app.sono_on === true, usar_ia: !app.ai_off },
+      integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, google_health: app.sono_on === true, tempo: app.tempo_on === true, usar_ia: !app.ai_off },
       recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, ...(sc.every ? { cada: everyLabel(sc.every) } : {}), avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos" },
-      avisos: { remedios: al.meds !== false, atraso_minutos: Number.isFinite(al.late) ? al.late : 30, quem_cuida: al.caregivers || [], agenda: app.agenda_mudou === true },
+      avisos: { remedios: al.meds !== false, atraso_minutos: Number.isFinite(al.late) ? al.late : 30, quem_cuida: al.caregivers || [], agenda: app.agenda_mudou === true, chuva: app.chuva_vespera === true, tempestade: app.inmet || "nao" },
       pessoas: this._pessoas(true).map((n) => ({ nome: n, ...(people[n] && people[n].pet ? { pet: true } : {}), ...(people[n] && people[n].care ? { cuida: people[n].care } : {}), ...(people[n] ? { adicionada_aqui: true } : {}) })),
       levar_para_resolvia: { manutencoes: nomeLista(m.maint_list), rotinas: nomeLista(m.routine_list) },
       ferias: app.away ? { de: app.away.from, ate: app.away.to } : null,
@@ -877,6 +880,7 @@ export class Ferramentas {
     chave("memoria", "memoria_on", "trechos do MemorIA no Agora", "sem os trechos do MemorIA no Agora");
     chave("odisseia", "odisseia_on", "o que sai no OdisseIA aparece na agenda", "a agenda fica sem o que sai no OdisseIA");
     chave("google_health", "sono_on", "a noite de cada pessoa aparece no Agora", "sem a noite de cada pessoa no Agora");
+    chave("tempo", "tempo_on", "o tempo aparece nos compromissos", "sem o tempo nos compromissos");
     if (a.listas_de_fora !== undefined) {
       if (!Array.isArray(a.listas_de_fora)) throw erro("listas_de_fora: a lista dos nomes (vazia: todas entram).");
       const ids = [...new Set(a.listas_de_fora.map((v) => this._lista(v, "listas_de_fora").id))];
@@ -988,9 +992,21 @@ export class Ferramentas {
       sobre.agenda_mudou = a.agenda;
       mudou.push(a.agenda ? "cada pessoa sabe quando outra muda a agenda dela" : "ninguém é avisado quando outra pessoa muda a agenda");
     }
-    if (!mudou.length) throw erro("Nada a mudar: mande remedios, atraso_minutos, quem_cuida ou agenda.");
+    if (a.chuva !== undefined) {
+      if (typeof a.chuva !== "boolean") throw erro("chuva: true ou false.");
+      sobre.chuva_vespera = a.chuva;
+      mudou.push(a.chuva ? "a chuva dos compromissos de amanhã avisa às 18h" : "a chuva não avisa na véspera");
+    }
+    if (a.tempestade !== undefined) {
+      const quer = foldText(a.tempestade);
+      const regiao = Object.values(REGIOES).flatMap((l) => l.slice(1)).find((r) => foldText(r) === quer) || "";
+      if (!regiao && quer && quer !== "nao") throw erro("tempestade: a região do INMET com o nome inteiro, como em Mais › Configurações › Integrações › Tempo, ou nao.");
+      sobre.inmet = regiao || null;
+      mudou.push(regiao ? `os avisos do INMET são os de ${regiao}` : "os avisos do INMET não chegam");
+    }
+    if (!mudou.length) throw erro("Nada a mudar: mande remedios, atraso_minutos, quem_cuida, agenda, chuva ou tempestade.");
     if (mudou.length > Object.keys(sobre).length) this.setApp({ alerts: al });
-    if (a.agenda !== undefined) this.setApp(sobre);
+    if (Object.keys(sobre).length) this.setApp(sobre);
     return `Avisos: ${mudou.join("; ")}.`;
   }
 
@@ -1395,6 +1411,8 @@ export class Ferramentas {
       if (e.description) out.notas = linha(e.description, 300);
       const a = this.home.agenda && e.uid ? this.home.agenda.doEvento(cal.id, e) : null;
       if (a) out.avisa = antesTexto(a.min); // 1.235.0 (CR-N07)
+      const tempo = this.home.tempo ? tempoTexto(this.home.tempo.doEvento(e)) : "";
+      if (tempo) out.tempo = tempo; // 1.237.0 (CR-N04)
     }
     if (e.rrule) out.repete = repeteTexto(e.rrule);
     return out;

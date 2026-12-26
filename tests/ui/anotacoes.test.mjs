@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, click, fakeApi, hostOf } from "../_lit.mjs";
 import { MemoriaMixin, memoAbrirEm, recolherMs, MEMO_ULTIMA_KEY, MEMO_FIXA_KEY, memoriaStyles } from "../../frontend/src/memoria-card.js";
+import { TempoMixin } from "../../frontend/src/tempo-ui.js";
 import { PainelMixin, cleanBlocos } from "../../frontend/src/painel.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
@@ -247,7 +248,7 @@ describe("1.150.0: Anotações dentro do CorrerIA", () => {
   });
 });
 
-class Painel extends hostOf(PainelMixin, TasksMixin, RewardsMixin, ModelsMixin) {
+class Painel extends hostOf(PainelMixin, TempoMixin, TasksMixin, RewardsMixin, ModelsMixin) {
   constructor() {
     super(fakeApi());
     this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [], caregivers: [], gerencia: { ligado: false, contas: [] }, score: { enabled: false, participants: [], rows: [], entries: [] } };
@@ -276,7 +277,7 @@ class Painel extends hostOf(PainelMixin, TasksMixin, RewardsMixin, ModelsMixin) 
 }
 
 describe("1.150.1: o Procurar abre a folha achada, não a última aberta", () => {
-  class Busca extends hostOf(PainelMixin, MemoriaMixin) {
+  class Busca extends hostOf(PainelMixin, TempoMixin, MemoriaMixin) {
     constructor() {
       super(fakeApi());
       this._app_ = { memoria_on: true };

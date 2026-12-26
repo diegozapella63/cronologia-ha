@@ -109,6 +109,21 @@ export const calStyles = css`
       white-space: normal; /* em 320 px, a linha de baixo inteira, em mais linhas */
     }
   }
+  /* 1.237.0: a chuva e a temperatura na hora do compromisso */
+  .ev-tempo {
+    white-space: nowrap;
+  }
+  .ev-tempo .i {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+    vertical-align: -3px;
+  }
+  .ev-tempo.chove {
+    color: var(--rv-text-2);
+    font-weight: 600;
+  }
   .ev-rep {
     align-self: center;
     color: var(--rv-faint);

@@ -36,8 +36,8 @@ async def main():
         card = a.locator("#correria")
         check(await card.count() == 1, "Integrações: the CorrerIA card")
         order = await a.evaluate("(el) => [...el.renderRoot.querySelectorAll('.page .panel[id]')].map((x) => x.id)")
-        # 1.203.0: o Voos (AirLabs) entre o CorrerIA e a IA
-        check(order.index("correria") == order.index("airlabs") - 1 == order.index("leitura-ia") - 2, f"after the apps of the family, before the AI ({order})")
+        # 1.203.0 e 1.237.0: o Tempo e o Voos (AirLabs) entre o CorrerIA e a IA
+        check(order.index("correria") == order.index("tempo") - 1 == order.index("airlabs") - 2 == order.index("leitura-ia") - 3, f"after the apps of the family, before the AI ({order})")
         t = " ".join((await card.inner_text()).split())
         check("O CorrerIA junta os apps" not in t and "Usar com o CorrerIA" in t and "Desligado" not in t, f"off: what it is and the switch ({t})")
         sw = card.locator("input[aria-label='Usar com o CorrerIA']")

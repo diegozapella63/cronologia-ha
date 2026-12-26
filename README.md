@@ -43,6 +43,7 @@ O Home Assistant baixa o app já montado.
 - **Férias**: de quando até quando rotinas, tarefas, deméritos e manutenção ficam pausados (os remédios continuam), com um card na Agora para ninguém achar que sumiu tudo.
 - **Aviso de remédio no celular** (liga em **Mais › Configurações › Opções**) pelo app Home Assistant, com **Tomei** e **Adiar 15 min** no aviso, e de novo se atrasar, também para quem cuida (o remédio do pet vai para o celular de alguém).
 - **A agenda avisa no celular**: em cada compromisso, **Avisar antes** (10 minutos, 1 hora, 1 dia ou o tempo que você quiser), para a pessoa do calendário; e, se você ligar, quando outra pessoa muda a sua agenda. No Adicionar, a janela diz com o que o horário bate
+- **O tempo na agenda**: o compromisso mostra a chuva e a temperatura daquela hora, o celular avisa na véspera, e os avisos de tempestade do INMET para a sua região chegam a todos da casa.
 - **Etiqueta de encostar**: uma etiqueta NFC no pote do remédio ou na porta da área de serviço, e encostar o celular marca a dose ou a rotina em nome de quem encostou.
 - **Levar para o médico**: uma folha em PDF com os remédios em uso, a dose, os horários e quantas doses foram tomadas, com as receitas à parte.
 - **Lembrar alguém**: um toque manda a rotina para o celular de uma pessoa da casa, que conclui no próprio aviso.

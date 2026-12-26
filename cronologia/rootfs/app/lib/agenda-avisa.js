@@ -61,11 +61,20 @@ export class AgendaAvisa {
   /** O calendário é de quem: {nome, celulares}; o de ninguém, nome "" e os celulares de todos. */
   deQuem(cal) {
     const people = this.store.data.app.people || {};
-    const gente = (this.home.index && this.home.index.people) || [...this.home.persons.values()];
-    const nomes = gente.filter((p) => !p.pet && p.name).map((p) => p.name);
+    const nomes = this.nomes();
     const cals = [...this.home.calState()].filter(([id, st]) => st && this.home.features(id) & CRIAR).map(([id, st]) => ({ id, name: (this.store.data.calendars[id] || {}).name || (st.attributes || {}).friendly_name || id }));
     const nome = nomes.find((n) => (personCalendar(n, people, cals) || {}).id === cal) || "";
-    return { nome, celulares: nome ? this.home.phonesOf(nome) : [...new Set(nomes.flatMap((n) => this.home.ownPhones(n)))] };
+    return { nome, celulares: nome ? this.home.phonesOf(nome) : this.todos(nomes) };
+  }
+
+  /** Quem é da casa, sem os pets. */
+  nomes() {
+    return ((this.home.index && this.home.index.people) || [...this.home.persons.values()]).filter((p) => !p.pet && p.name).map((p) => p.name);
+  }
+
+  /** Os celulares de todos da casa. */
+  todos(nomes = this.nomes()) {
+    return [...new Set(nomes.flatMap((n) => this.home.ownPhones(n)))];
   }
 
   // ------------------------------------------------------------------ o Avisar antes
@@ -143,9 +152,9 @@ export class AgendaAvisa {
     return `${maiuscula(quandoE(ev, agora))}${local ? ` · ${local}` : ""}`;
   }
 
-  async envia(celulares, title, message, tag) {
+  async envia(celulares, title, message, tag, mais = {}) {
     const url = this.url();
-    const data = { tag, group: "cronologia-agenda", channel: "Agenda", importance: "high", priority: "high", ttl: 0, push: { "interruption-level": "time-sensitive" }, ...(url ? { url, clickAction: url } : {}) };
+    const data = { tag, group: "cronologia-agenda", channel: "Agenda", importance: "high", priority: "high", ttl: 0, push: { "interruption-level": "time-sensitive" }, ...(url ? { url, clickAction: url } : {}), ...mais };
     for (const celular of celulares) {
       await this.mandar(celular, { title, message, data }).then(
         () => this.log.info(`Agenda: aviso para ${celular}`),

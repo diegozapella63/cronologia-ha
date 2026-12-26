@@ -47,6 +47,7 @@ import { AgoraResumoMixin, agoraResumoStyles, filaDoAgora } from "./agora-resumo
 import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
 import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Informações médicas nos remédios
 import { AvisarMixin } from "./avisar-ui.js"; // 1.235.0: o Avisar antes
+import { TempoMixin } from "./tempo-ui.js"; // 1.237.0: a chuva nos compromissos e os avisos do INMET
 import { EtiquetaMixin } from "./etiqueta-ui.js"; // 1.236.0: a Etiqueta de encostar
 import { FolhaMixin } from "./folha-ui.js"; // 1.236.0: Levar para o médico
 import { MudouMixin } from "./mudou.js"; // 1.221.0: outra pessoa mudou o compromisso com a janela aberta
@@ -176,6 +177,7 @@ export const sheetIc = (t = "") =>
   /^Levar para o médico/.test(t) ? "stethoscope" : /^Falar|disse/.test(t) ? "mic" : /^Colar/.test(t) ? "clipboard-paste" : /^Tarefa/.test(t) ? "list-checks" : /^Conversa/.test(t) ? "message-circle" : "calendar";
 /** The icon of the title of an option or of a field, by its words (when its template brings none). */
 const LABEL_IC = [
+  [/^Mostrar o tempo/, "cloud-sun"], [/se vai chover$/, "cloud-rain"], [/^Avisos de tempestade/, "cloud-lightning"], [/^Região$/, "map-pin"],
   [/^Tipo/, "layout-grid"], [/^Tocar no silencioso/, "bell-ring"], [/^Etiqueta de encostar/, "nfc"], [/^Receitas/, "paperclip"], [/^Tenho em casa|^Quantos você comprou/, "package"], [/^Sai a cada dose/, "pill"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
   [/Trechos no Agora/, "notebook-pen"], [/^A noite no Agora/, "moon"], [/^O que sai na agenda/, "tv"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
   [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
@@ -250,7 +252,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))))))))))))) {
+class CronologiaApp extends TempoMixin(FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
@@ -3583,6 +3585,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
     const missed = !done && k && k.kind === "remedio" && startOfDay(e.start) < startOfDay(new Date(now));
     const extra = e.odisseia ? [saiNome(e.odisseia), e.odisseia.quem.join(", ")] : k ? (k.kind === "remedio" ? [k.dose, k.who] : k.kind === "conta" && k.value != null ? [this._money(k.value)] : [this._quemDe(e)]) : [];
     const sub = [...extra, e.location].filter(Boolean).join(" · ");
+    const tempo = this._renderTempo(e);
     // the calendar: smaller and in italics, apart from the rest of the line
     const calName = showCal ? (cal ? this._calLabel(cal) : e.gerencia ? "GerencIA" : e.odisseia ? "OdisseIA" : e.todo ? `${e.todo.listName} · ResolvIA` : "") : "";
     // Marcar por outras pessoas: the initials on the right, one tap marks it done by that person
@@ -3600,7 +3603,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
     const row = html`<button ?data-resultado=${!iniciais} class="ev-row ${past ? "past" : ""} ${live ? "live" : ""} ${done ? "done" : ""}" style=${colorVars(this._colorOfEvent(e), this._dark)} @click=${() => this._openEvent(e)}>
       <span class="ev-time">${time}${this._evMark(e, done, part, missed)}</span>
       <span class="ev-bar"></span>
-      <span class="ev-main"><span class="ev-title">${e.todo ? html`<span class="kind-ic">${icon("list-checks")}</span>` : this._kindIcon(e)}${e.summary}</span>${sub || pts || calName || left ? html`<span class="ev-sub">${[pts ? html`<span class="pts-inline">+${pts}</span>` : "", left, sub, calName ? html`<span class="ev-cal">${calName}</span>` : ""].filter((x) => x !== "").map((x, i) => (i ? html` · ${x}` : x))}</span>` : nothing}</span>
+      <span class="ev-main"><span class="ev-title">${e.todo ? html`<span class="kind-ic">${icon("list-checks")}</span>` : this._kindIcon(e)}${e.summary}</span>${sub || pts || calName || left || tempo ? html`<span class="ev-sub">${[tempo, pts ? html`<span class="pts-inline">+${pts}</span>` : "", left, sub, calName ? html`<span class="ev-cal">${calName}</span>` : ""].filter((x) => x !== "").map((x, i) => (i ? html` · ${x}` : x))}</span>` : nothing}</span>
       ${rep && !iniciais ? html`<span class="ev-rep" title=${rep}>${icon("repeat")}</span>` : nothing}
     </button>`;
     return iniciais ? html`<div class="ev-line" data-resultado>${row}${this._renderQuickWho(e.summary, mk.pts, (p) => mk.mark(p))}</div>` : row;
@@ -3679,7 +3682,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
       hero = this._ticket(e, {
         label: "Agora",
         pill: `termina ${untilLabel(e.end - now)}`,
-        when: html`<b>${hm(e.start)}</b> – <b>${hm(e.end)}</b> · ${durationLabel(e.end - e.start)}`,
+        when: html`<b>${hm(e.start)}</b> – <b>${hm(e.end)}</b> · ${durationLabel(e.end - e.start)}${this._renderTempo(e, " · ")}`,
         stub: next ? html`<span class="tk-next">Depois <b>${hm(next.start)}</b> ${nexts.map((x) => x.summary).join(", ")}</span>` : html`<span class="dot"></span><span>${[cal && this._calLabel(cal), e.location].filter(Boolean).join(" · ")}</span>`,
         now,
         live: true,
@@ -3693,7 +3696,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
       hero = this._ticket(next, {
         label: "A seguir",
         pill: untilLabel(next.start - now),
-        when: html`<b>${hm(next.start)}</b> – ${hm(next.end)} · hoje`,
+        when: html`<b>${hm(next.start)}</b> – ${hm(next.end)} · hoje${this._renderTempo(next, " · ")}`,
         stub: html`<span class="dot"></span><span>${[cal && this._calLabel(cal), next.location].filter(Boolean).join(" · ")}</span>`,
         now,
       });
@@ -3781,7 +3784,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
     const placar = this._renderPlacarNow();
     // 1.94.0: the Tela cheia is the panel of the house (painel.js): A seguir and Depois, Tarefas do dia and the placar,
     // the sheet of the MemorIA
-    if (this._fullOn()) return this._renderPainel({ head: this._renderHead("Hoje", status), events, memo: memoFull, top: parts.away, placar });
+    if (this._fullOn()) return this._renderPainel({ head: this._renderHead("Hoje", status), events, memo: memoFull, top: html`${this._renderTempoAvisos()}${parts.away}`, placar });
     // Computador, like the InventarIA: the day on the left (next appointment, Hoje, tasks), doses, bills
     // and the house on the right, each column in the order of the person. Phone: one column, in that order.
     if (this._desk) {
@@ -3799,6 +3802,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
       return html`<section class="page now-page">
         ${this._renderHead("Agora", status, nothing, false, false)}
         ${this._renderDeAntes()}
+        ${this._renderTempoAvisos()}
         ${pick(["away", "search"])}
         <div class="now-grade ${solo ? "solo" : ""}">${this._renderNowHero(now)}${this._renderNowResumo(now, { current: current[0] || null, next: next || null })}${fila.map((id) => parts[id])}</div>
         ${vazio}
@@ -3808,6 +3812,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
     return html`<section class="page">
       ${this._renderHead("Agora", status, nothing, false, false)}
       ${this._renderDeAntes()}
+      ${this._renderTempoAvisos()}
       ${this._renderNowHero(now)}
       ${placar}
       ${order.map((id) => parts[id])}
@@ -4021,7 +4026,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
         ${list.map((e) => {
           const cal = this._cal(e.cal);
           return html`<button class="tk-row" style=${colorVars(this._colorOfEvent(e), this._dark)} @click=${() => this._openEvent(e)}>
-            ${this._kindIcon(e)}<span class="tk-row-tx"><b>${e.summary}</b><small>${[`até ${hm(e.end)}`, cal && this._calLabel(cal), e.location].filter(Boolean).join(" · ")}</small></span>${icon("chevron-right")}
+            ${this._kindIcon(e)}<span class="tk-row-tx"><b>${e.summary}</b><small>${[`até ${hm(e.end)}`, this._tempoTexto(e), cal && this._calLabel(cal), e.location].filter(Boolean).join(" · ")}</small></span>${icon("chevron-right")}
           </button>`;
         })}
       </span>
@@ -4551,10 +4556,10 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
     // 1.131.0 (o dono: "busca rápida de uma config, vale para todos os apps"; "direto num campo em cima"): com algo escrito
     // no campo, os cartões de todas as abas, um embaixo do outro, sem as abas (o _buscaConfig esconde os que não casam)
     const busca = v.config && this._buscando("config");
-    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderSonoPanel()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+    const integracoes = () => html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderSonoPanel()} ${this._renderCorreriaPanel()} ${this._renderTempoPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
     if (busca || (v.config && this._cfgTodas)) body = html`${integracoes()} ${this._renderDataPanel()} ${this._renderAppearance()} ${this._renderOptions()}`;
     else if (v.config) {
-      if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderSonoPanel()} ${this._renderCorreriaPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
+      if (tab === "integracoes") body = html`${this._renderGerenciaPanel()} ${this._renderTodosSettings()} ${this._renderMemoriaSettings()} ${this._renderOdisseiaPanel()} ${this._renderSonoPanel()} ${this._renderCorreriaPanel()} ${this._renderTempoPanel()} ${this._renderAirLabsPanel()} ${this._renderAiPanel()} ${this._aiOn() && this.api.memoriaIa ? this._renderMemoriaIa() : nothing} ${this._aiOn() && this.api.voiceStatus ? this._renderVoicePanel() : nothing} ${this._aiOn() ? this._renderUsage() : nothing} ${this._renderSensorsPanel()}`;
       else if (tab === "dados") body = this._renderDataPanel();
       else if (tab === "aparencia") body = this._renderAppearance();
       else body = this._renderOptions();
@@ -5354,6 +5359,7 @@ class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(Ti
         <div class="ev-facts">
           <div class="fact">${icon("clock")}<span>${when}</span></div>
           ${e.rrule ? html`<div class="fact">${icon("repeat")}<span>${rruleLabel(e.rrule)}</span></div>` : nothing}
+          ${this._renderTempoFato(e)}
           ${this._renderAvisarFato(e)}
           ${e.location ? html`<a class="fact link" href=${mapsUrl(e.location)} target="_blank" rel="noopener noreferrer">${icon("map-pin")}<span>${e.location}</span>${icon("external-link", "sm")}</a>` : nothing}
           ${e.kind ? this._renderKindFacts(e, "info") : nothing}

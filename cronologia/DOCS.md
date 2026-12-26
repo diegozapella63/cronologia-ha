@@ -352,6 +352,17 @@ Com o [OdisseIA](https://github.com/diegozapella63/OdisseIA) (os filmes, as sér
 
 A integração vem **desligada**: ligue em **Mais › Configurações › Integrações › OdisseIA › O que sai na agenda**. O OdisseIA deixa a lista em `share/odisseia/integracao.json`, e o CronologIA lê de minuto em minuto.
 
+## O tempo na agenda
+
+Em **Mais › Configurações › Integrações › Tempo** (1.237.0). Tudo começa desligado.
+
+- **Mostrar o tempo nos compromissos**: a linha do compromisso mostra a hora em que a chuva começa e a temperatura, como **Chuva às 16h · 27°**. Usa a primeira integração de previsão do tempo (`weather.*`) do Home Assistant, lida a cada 30 minutos. Sem a previsão da hora, vale a do dia: **Chuva no dia · 18° a 27°**. A ficha mostra também a chance de chuva. O compromisso de dia todo só tem o tempo na ficha.
+- Ficam sem o tempo as reuniões pela internet (um link no **Local**), os remédios, as rotinas, as contas e os dias marcados em **Dias fora**.
+- **Avisar na véspera se vai chover**: às 18h, cada pessoa recebe no celular os compromissos de amanhã com chuva, num aviso só. No calendário da casa, todos recebem. Conta como chuva a chance de 50% ou mais.
+- **Avisos de tempestade**: escolha o estado e a região. O app lê os avisos do INMET a cada 30 minutos e manda **Perigo** e **Grande Perigo** para o celular de todos da casa, uma vez cada um. O que começa em mais de 3 horas espera das 7h às 22h para tocar. No alto do **Agora**, o aviso fica até acabar, com o texto e o link do INMET. O **Perigo Potencial** não aparece.
+
+A região é a do IBGE (mesorregião), a mesma dos avisos do INMET. O app só baixa a lista pública de avisos: a sua região não sai da casa. Fonte: [INMET](https://avisos.inmet.gov.br).
+
 ## A noite
 
 Com a integração **Google Health** do Home Assistant, o **Agora** mostra quanto cada pessoa dormiu e de que horas a que horas. O toque abre a ficha com o que o aparelho mediu: o sono profundo, leve e REM, o tempo acordado, os batimentos em repouso, a oxigenação e a respiração. Só a noite que acabou hoje aparece.
@@ -644,7 +655,7 @@ Os eventos ficam nos próprios calendários (no Home Assistant, no Google, no Ou
 
 ## Segurança
 
-Da tela para o Home Assistant, o app só repassa comandos de calendário (`calendar.*`): ler eventos, criar, editar e apagar. Por conta própria, o servidor do app faz só isto: lê as pessoas (`person.*`), os celulares (`notify.mobile_app_*`) e as listas de tarefas (`todo.*`), marca uma tarefa como feita ou não quando você toca em Concluir, cria, atualiza e tira as tarefas das manutenções e rotinas na lista escolhida em **Levar para o ResolvIA** (só quando ligado, e só nessa lista), apaga da lista as tarefas que você trouxer em **Trazer uma lista** (avisando o ResolvIA pelo evento `resolvia_esquecer`), envia os avisos de remédio, publica os sensores acima (só com **Criar sensores** ligado) e escuta os eventos `mobile_app_notification_action` (botões dos avisos), `cronologia_feito`, `cronologia_demerito` e `cronologia_pontos` (do ResolvIA). Ele não lê nem controla nenhuma outra entidade da casa. Com o **CorrerIA** ligado, o app responde também na rede interna dos apps (`/api/integracao/ferramentas`), só com a chave de `share/cronologia/correria.json`, e faz por ali só o que a tela faz.
+Da tela para o Home Assistant, o app só repassa comandos de calendário (`calendar.*`): ler eventos, criar, editar e apagar. Por conta própria, o servidor do app faz só isto: lê as pessoas (`person.*`), os celulares (`notify.mobile_app_*`) e as listas de tarefas (`todo.*`), marca uma tarefa como feita ou não quando você toca em Concluir, cria, atualiza e tira as tarefas das manutenções e rotinas na lista escolhida em **Levar para o ResolvIA** (só quando ligado, e só nessa lista), apaga da lista as tarefas que você trouxer em **Trazer uma lista** (avisando o ResolvIA pelo evento `resolvia_esquecer`), envia os avisos de remédio, publica os sensores acima (só com **Criar sensores** ligado) e escuta os eventos `mobile_app_notification_action` (botões dos avisos), `cronologia_feito`, `cronologia_demerito` e `cronologia_pontos` (do ResolvIA). Com o **Tempo** ligado, lê a previsão (`weather.*`) do Home Assistant e a lista pública de avisos do INMET. Ele não lê nem controla nenhuma outra entidade da casa. Com o **CorrerIA** ligado, o app responde também na rede interna dos apps (`/api/integracao/ferramentas`), só com a chave de `share/cronologia/correria.json`, e faz por ali só o que a tela faz.
 
 O Home Assistant só deixa o CronologIA abrir as pastas dele (`/data`, `share/cronologia` e `media/cronologia`), a Memória da IA (`share/familia`) e os avisos que os outros apps deixam em `share`. Nenhum outro programa roda dentro do app.
 

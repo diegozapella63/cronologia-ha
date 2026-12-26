@@ -1291,7 +1291,7 @@ export const PainelMixin = (Base) =>
       const quick = (n, go) => this._pickWho() ? this._renderQuickWho(it.summary, n, go) : null;
       if (x.kind === "evento") {
         const cal = this._cal(it.cal);
-        meta = [time || hero ? `${hero ? `${hm(it.start)} – ` : "até "}${hm(it.end)}` : `até ${hm(it.end)}`, cal && calLabel(this, cal), it.location];
+        meta = [time || hero ? `${hero ? `${hm(it.start)} – ` : "até "}${hm(it.end)}` : `até ${hm(it.end)}`, this._tempoTexto(it), cal && calLabel(this, cal), it.location];
         open = () => this._openEvent(it);
       } else if (x.kind === "remedio") {
         who = it.who;

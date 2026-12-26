@@ -775,6 +775,7 @@ function applyApp(p) {
     home.rebuild();
     awayCal.sync();
   }
+  if (p && ["tempo_on", "chuva_vespera", "inmet"].some((k) => k in p)) home.tempo.mudou().catch((err) => log.warn(`Tempo: ${err.message}`));
   // 1.192.0: Opções › Feriados: ligado, busca na hora (a tela e as rotinas que pulam os feriados mudam junto)
   if (p && "feriados" in p) {
     home.changed();

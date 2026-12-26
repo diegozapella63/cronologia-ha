@@ -173,6 +173,7 @@ export class MockApi {
       tracked: ["calendar.remedios", "calendar.casa"],
       avisar: this.avisar || {}, // 1.235.0: o Avisar antes
       etiquetas: this.etiquetas || {}, // 1.236.0: a Etiqueta de encostar
+      tempo: this.tempo || { tem: true }, // 1.237.0: a previsão e os avisos do INMET
       // 1.191.0: as Mais puladas e as Esquecidas de Mais › Rotinas, como o servidor
       esquecidas: rotinasEsquecidas({ occurrences, checks: this.checks, away: this.prefs.app.away || null, now }),
       gerencia: this.prefs.app.gerencia_on ? clone(this.gerencia) : { ligado: false, desligado: true, contas: [], categorias: [] },

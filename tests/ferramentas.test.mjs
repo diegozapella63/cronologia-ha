@@ -600,7 +600,23 @@ describe("1.235.0: o Avisar antes e o Tocar no silencioso", () => {
     await s.call("avisos", { agenda: false, atraso_minutos: 15 });
     assert.deepEqual([s.store.data.app.agenda_mudou, s.store.data.app.alerts.late], [undefined, 15]);
     await s.refused("avisos", { agenda: "sim" }, /agenda: true ou false/);
-    await s.refused("avisos", {}, /mande remedios, atraso_minutos, quem_cuida ou agenda/);
+    await s.refused("avisos", {}, /mande remedios, atraso_minutos, quem_cuida, agenda, chuva ou tempestade/);
+  });
+  it("1.237.0 (CR-N04): a chuva na véspera, a região do INMET e o tempo no compromisso", async () => {
+    const s = setup();
+    const antes = await s.read("opcoes");
+    assert.deepEqual([antes.integracoes.tempo, antes.avisos.chuva, antes.avisos.tempestade], [false, false, "nao"]);
+    assert.match((await s.call("avisos", { chuva: true, tempestade: "norte catarinense" })).texto, /avisa às 18h.*Norte Catarinense/);
+    assert.deepEqual([s.store.data.app.chuva_vespera, s.store.data.app.inmet], [true, "Norte Catarinense"]);
+    assert.equal((await s.read("opcoes")).avisos.tempestade, "Norte Catarinense");
+    assert.match((await s.call("avisos", { chuva: false, tempestade: "não" })).texto, /não avisa na véspera.*INMET não chegam/);
+    assert.ok(!s.store.data.app.chuva_vespera && !s.store.data.app.inmet);
+    await s.refused("avisos", { chuva: "sim" }, /chuva: true ou false/);
+    await s.refused("avisos", { tempestade: "Atlântida" }, /a região do INMET com o nome inteiro/);
+    assert.equal((await s.call("mudar_opcoes", { tempo: true })).texto, "Opções mudadas: o tempo aparece nos compromissos.");
+    assert.equal(s.store.data.app.tempo_on, true);
+    s.home.tempo.doEvento = () => ({ hora: new Date(2026, 0, 1, 16).getTime(), chove: true, graus: 24 });
+    assert.match((await s.call("agenda")).texto, /"tempo": ?"Chuva às 16h · 24°"/);
   });
 });
 
@@ -1704,7 +1720,7 @@ describe("1.123.0: what only the screen did", () => {
     let r = await s.read("opcoes");
     assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false, feriados: true, backup_sozinho: true });
     assert.deepEqual(r.recompensas, { ligado: true, participantes: ["Ana", "Beto"], periodo: "semana", avisar_resultado: true, pontuar_a_mao: false, lembrete: "nao", lembrete_para: "todos" });
-    assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [], agenda: false });
+    assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [], agenda: false, chuva: false, tempestade: "nao" });
     assert.deepEqual(r.pessoas, [{ nome: "Ana" }]);
     const t = (await s.call("mudar_opcoes", { semana_comeca: "domingo", local_e_notas: true, placar_na_tela_cheia: false, listas_de_fora: ["mercado"], calendario_padrao: "casa", resolvia: true, marcar_por_outros: true })).texto;
     assert.equal(t, "Opções mudadas: a semana começa no domingo; Local e observações nos compromissos; o Feito pergunta quem fez; o placar sai da Tela cheia; integração com o ResolvIA ligada; de fora da agenda: Mercado; calendário padrão: Casa.");

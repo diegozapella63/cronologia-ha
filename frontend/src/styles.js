@@ -2137,6 +2137,30 @@ export const styles = css`
   }
   .aviso-det > summary .av-ch { width: 16px; height: 16px; flex: none; transition: transform .15s; }
   .aviso-det[open] > summary .av-ch { transform: rotate(180deg); }
+  /* 1.237.0: o aviso do INMET no alto do Agora: o que é e até quando à vista; o texto, aberto */
+  .aviso-det .av-t small {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--rv-text-2);
+  }
+  .aviso-det .av-corpo {
+    padding: 0 13px 13px 39px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--rv-text-2);
+  }
+  .aviso-det .av-corpo p { margin: 0 0 8px; }
+  .tempo-aviso { margin-bottom: 18px; }
+  .tempo-aviso > summary > .i:first-child {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .tempo-aviso.grave {
+    --rv-warn: var(--rv-late);
+  }
   .aviso-det .av-lista {
     list-style: none;
     margin: 0;

@@ -10,6 +10,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render } from "../_lit.mjs";
+import { TempoMixin } from "../../frontend/src/tempo-ui.js";
 import { PainelMixin, buscaTarefas, buscaPainel, cleanQuadro, cleanTempo } from "../../frontend/src/painel.js";
 
 const NOW = at(2026, 11, 17, 17, 20);
@@ -55,7 +56,7 @@ class Casa {
     return longo ? `Marcar que ${who} tomou` : "Tomei";
   }
 }
-const Painel = PainelMixin(Casa);
+const Painel = PainelMixin(TempoMixin(Casa));
 const limpo = (t) => t.replace(/\s+/g, " ").trim();
 const linha = (p, x, o = {}) => limpo(text(p._pnLine(x, NOW, o)));
 const ev = (over = {}) => ({ kind: "evento", at: at(2026, 11, 17, 17, 0), ref: { summary: "Reunião", cal: "calendar.ana", uid: "r", start: at(2026, 11, 17, 17, 0), end: at(2026, 11, 17, 18, 0), location: "Escola", ...over } });
