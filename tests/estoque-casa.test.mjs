@@ -230,6 +230,17 @@ describe("a lista de compras do EconomIA", () => {
       await e.fecha();
     }
   });
+  it("1.232.4: o Desfazer do Tirar pede o item como era; o Desfazer do Pôr só tira", async () => {
+    const e = await economia();
+    const c = new Compras({ shareDir: dir, log: makeLog() });
+    try {
+      await c.muda("Cálcio", false, true);
+      await c.muda("Cálcio", true, true);
+      assert.deepEqual(e.pedidos.map((p) => p[4]), [{ nome: "Cálcio", acao: "tirar_lista" }, { nome: "Cálcio", acao: "lista", desfazer: true }]);
+    } finally {
+      await e.fecha();
+    }
+  });
   it("põe, sabe que está, tira; vai só o nome do remédio, com o nome deste app", async () => {
     const e = await economia();
     let mudou = 0;

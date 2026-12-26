@@ -91,9 +91,12 @@ export class Compras {
     return this.busy;
   }
 
-  /** O Pôr na lista e o Tirar da lista: {na_lista, texto} (o texto é o de lá, com o nome da lista). */
-  async muda(nome, por) {
-    const out = await this.pedir("POST", "", { nome, acao: por ? "lista" : "tirar_lista" });
+  /**
+   * O Pôr na lista e o Tirar da lista: {na_lista, texto} (o texto é o de lá, com o nome da lista). 1.232.4: desfazer, no Pôr do
+   * Desfazer: o item que acabou de sair volta como era (a quantidade, o setor e as listas). Um EconomIA de antes não conhece.
+   */
+  async muda(nome, por, desfazer = false) {
+    const out = await this.pedir("POST", "", { nome, acao: por ? "lista" : "tirar_lista", ...(por && desfazer ? { desfazer: true } : {}) });
     const na = out.na_lista === true;
     if (this.guarda(nome, na)) this.onChange();
     return { na_lista: na, texto: typeof out.texto === "string" ? out.texto.slice(0, 300) : "" };

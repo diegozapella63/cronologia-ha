@@ -1205,7 +1205,7 @@ class Session {
       case "cronologia/estoque/lista": {
         const nome = typeof msg.nome === "string" ? msg.nome.trim().slice(0, 120) : "";
         if (!((home.index && home.index.estoque) || []).some((e) => foldText(e.nome) === foldText(nome))) return this.error(id, "not_found", "Esse remédio não está sendo contado. Preencha Tenho em casa.");
-        return this.result(id, await compras.muda(nome, msg.por !== false));
+        return this.result(id, await compras.muda(nome, msg.por !== false, msg.desfazer === true));
       }
 
       case "cronologia/voos/estado":

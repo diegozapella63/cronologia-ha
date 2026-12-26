@@ -132,7 +132,7 @@ export const EstoqueMixin = (Base) =>
       this._naListaIndo = x.chave;
       this.requestUpdate();
       try {
-        const r = await this.api.estoqueLista({ nome: x.nome, por });
+        const r = await this.api.estoqueLista({ nome: x.nome, por, ...(desfaz ? {} : { desfazer: true }) });
         this._haptic("success");
         this._showToast(r.texto || (r.na_lista ? `${clip(x.nome, 26)}: na lista de compras` : `${clip(x.nome, 26)}: saiu da lista de compras`), desfaz ? { label: "Desfazer", run: () => this._naLista(x, !por, false) } : null);
       } catch (err) {

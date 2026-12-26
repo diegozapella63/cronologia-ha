@@ -263,9 +263,15 @@ describe("os Remédios acabando no Agora", () => {
     await quando(app, () => !app._estoqueDe("Ômega 3", "Davi").na_lista, "fora da lista");
     assert.equal(app._avisos.at(-1).length, 1, "o aviso do Desfazer não tem outro Desfazer");
     // sem a frase do EconomIA, a daqui; e o que não deu
-    app.api.estoqueLista = async ({ por }) => ({ na_lista: por });
+    const pedidos = [];
+    app.api.estoqueLista = async (p) => (pedidos.push(p), { na_lista: p.por });
     await app._naLista(app._estoqueDe("Ômega 3", "Davi"), true);
     await app._naLista(app._estoqueDe("Ômega 3", "Davi"), false);
+    // 1.232.4: o Desfazer do Tirar diz que é um Desfazer: o item volta como era
+    const avisos = app._avisos.length;
+    await app._avisos.at(-1)[1].run();
+    app._avisos.length = avisos;
+    assert.deepEqual(pedidos, [{ nome: "Ômega 3", por: true }, { nome: "Ômega 3", por: false }, { nome: "Ômega 3", por: true, desfazer: true }]);
     app.api.estoqueLista = async () => {
       throw new Error("O EconomIA não respondeu.");
     };
