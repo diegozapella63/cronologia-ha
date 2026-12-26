@@ -634,11 +634,13 @@ describe("Store: 1.232.4, a marca de quem fez antes do dia", () => {
         [`calendar.casa|iptu|${dia(-2)}`]: feita,
         [`calendar.casa|vistoria|${dia(-3)}T09:00:00-03:00`]: feita,
         [`calendar.casa|velha|${dia(-121)}`]: feita,
-        [`calendar.casa|serie|${dia(0).replace(/-/g, "")}`]: feita,
+        [`calendar.casa|serie|${dia(0).replace(/-/g, "")}`]: feita, // a vez de uma que se repete: o Home Assistant escreve 20261105
+        [`calendar.casa|a-hora|${dia(4).replace(/-/g, "")}T110000Z`]: feita,
+        [`calendar.casa|serie|${dia(-122).replace(/-/g, "")}`]: feita,
         "maint|calendar.casa|filtro|x": feita,
       },
     });
-    assert.deepEqual(Object.keys(fresh().data.checks).map((k) => k.split("|")[1]), ["iptu", "vistoria"]);
+    assert.deepEqual(Object.keys(fresh().data.checks).map((k) => k.split("|")[1]), ["iptu", "vistoria", "serie", "a-hora"]);
   });
 });
 

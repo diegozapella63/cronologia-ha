@@ -4,9 +4,9 @@
 
 - **Rotina de só uma vez**: a que não foi feita no dia continua no Agora, em vermelho, até você marcar, pular ou apagar. Antes,
   ela sumia no segundo dia. Ao atualizar, voltam a aparecer as que ficaram por fazer nos últimos 7 dias.
-- **ResolvIA fechado, ou o CronologIA**: os pontos, o prazo e o cômodo que um manda ao outro esperam o que estava fechado abrir.
-  Antes, se perdiam. Com o ResolvIA 2.185.5 ou mais novo.
-- **Levar para o ResolvIA**: a rotina desfeita aqui e concluída de novo lá conta de novo.
+- **CronologIA ou ResolvIA fechado**: os pontos, o prazo e o cômodo que um manda ao outro ficam guardados e chegam quando o app
+  fechado abre. Antes, se perdiam. Com o ResolvIA 2.185.5 ou mais novo.
+- **Levar para o ResolvIA**: a rotina desfeita aqui e concluída de novo lá volta a valer os pontos.
 - **Trazer do ResolvIA**: a tarefa vem com o prazo que o ResolvIA guarda, e a já concluída começa no dia em que voltaria.
 - **Tarefas atrasadas**: as do ResolvIA ficam no Agora até serem feitas. Antes, sumiam depois de 2 meses.
 - **Pontos**: desfazer depois da meia-noite a tarefa feita um pouco antes tira os pontos dela.

@@ -14,7 +14,7 @@ const horaDe = (s) => (soDia(s) ? "" : new Date(s).toTimeString().slice(0, 5));
 const regraDe = (e) => String(e.rrule || "").trim().replace(/^RRULE:/i, "");
 
 /** O instante da vez que um recurrence_id diz: 20261224, 20261224T190000, 20261224T220000Z, o do Google (id_20261224T220000Z) ou a data. */
-function msDaVez(rid) {
+export function msDaVez(rid) {
   const m = /(?:^|_)(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(String(rid || ""));
   if (m) return m[7] ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
   return /^\d{4}-\d{2}-\d{2}(T|$)/.test(String(rid || "")) ? msDe(rid) : NaN;

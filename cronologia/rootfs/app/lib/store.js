@@ -8,7 +8,7 @@ import { actor } from "./actor.js";
 import { DadosAviso, TENTAR_DE_NOVO, tirar } from "./dados-aviso.js";
 import { cleanAway, mirrorLists, NOW_CARDS, nowOrder, deOutra, foldText, ymdOf } from "./kinds.js";
 import { VERSION_RE } from "./data.js";
-import { dadosSeguem } from "./series.js";
+import { dadosSeguem, msDaVez } from "./series.js";
 import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
 import { cleanEstoque, tira, soma } from "./estoque.js";
 import { limpaVez } from "./reveza.js";
@@ -942,7 +942,7 @@ export class Store {
     for (const k of Object.keys(sc.rewards)) if (k < oldest) delete sc.rewards[k];
     for (const k of Object.keys(sc.prizes)) if (k < oldest) delete sc.prizes[k];
     // 1.232.4: feita (ou paga) antes do dia, conta do dia dela, que está no fim da chave: sem a marca, ela voltava por fazer quando o dia chegava
-    const quando = (k, v) => Math.max(Date.parse(v && v.at), Date.parse(k.slice(k.lastIndexOf("|") + 1)) || 0);
+    const quando = (k, v) => Math.max(Date.parse(v && v.at), msDaVez(k.slice(k.lastIndexOf("|") + 1)) || 0);
     for (const [k, v] of Object.entries(this.data.checks)) if (!(now - quando(k, v) < KEEP_CHECKS_DAYS * 86400000)) delete this.data.checks[k];
     for (const [k, v] of Object.entries(this.data.sent)) {
       const last = Math.max(...["on", "late", "snoozed", "snooze_until", "mudou"].map((s) => Date.parse(v && v[s]) || 0));
