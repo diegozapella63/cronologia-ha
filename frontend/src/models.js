@@ -767,7 +767,8 @@ export const ModelsMixin = (Base) =>
             ${b.paid
               ? html`<button class="dose-done" @click=${() => this._unpay(b)} aria-label="Desfazer pagamento de ${b.title}">${icon("check")}</button>`
               : html`<button class="dose-btn ${b.overdue ? "atrasado" : today ? "agora" : ""}" ?disabled=${b.busy} @click=${() => this._pay(b)}>${icon("check")}Paguei</button>`}
-          </div>`;
+          </div>
+          ${b.source === "gerencia" ? this._renderCodigo(b.c, "bill-cod") : nothing}`;
         })}
         ${g.ligado && g.erro ? html`<div class="panel-foot plain">${icon("wallet")}<span>${/GerencIA/.test(g.erro) ? g.erro : `GerencIA: ${g.erro}`}</span></div>` : nothing}
       </div>`;
@@ -1464,6 +1465,34 @@ export const ModelsMixin = (Base) =>
       return html`${info}${acoes}`;
     }
 
+    /** 1.239.0 (GerencIA 1.204.0): o código do boleto ou do Pix da conta que falta pagar, para colar no app do banco, e o que conferir antes. */
+    _renderCodigo(c, cls) {
+      if (!c || c.pago || !c.codigo) return nothing;
+      return html`<div class=${cls}>
+        ${c.codigo_aviso ? html`<p class="cod-aviso">${c.codigo_aviso}</p>` : nothing}
+        <button class="btn outline" @click=${() => this._copiaCodigo(c.codigo)}>${icon("copy")}Copiar código</button>
+      </div>`;
+    }
+
+    /** Em http o navegador não tem a área de transferência: o texto vai por um campo escondido. */
+    async _copiaCodigo(codigo) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(codigo);
+        else {
+          const campo = Object.assign(document.createElement("textarea"), { value: codigo, readOnly: true });
+          campo.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+          document.body.append(campo);
+          campo.select();
+          const foi = document.execCommand("copy");
+          campo.remove();
+          if (!foi) throw new Error("não copiou");
+        }
+        this._showToast("Código copiado. Cole no app do banco.");
+      } catch {
+        this._showToast("Não consegui copiar. Copie o código na conta, no GerencIA.");
+      }
+    }
+
     _renderBillSheet() {
       const b = this._form.b;
       const c = ((this._ix().gerencia || {}).contas || []).find((x) => x.id === b.id) || b.c;
@@ -1477,6 +1506,7 @@ export const ModelsMixin = (Base) =>
           ${c.conta ? html`<div class="fact">${icon("wallet")}<span>${c.conta}</span></div>` : nothing}
         </div>
         ${c.pago ? html`<p class="sheet-note">${icon("info")} Já está paga no GerencIA.</p>` : nothing}
+        ${this._renderCodigo(c, "ficha-cod")}
         ${c.pago ? nothing : this._renderPagarQuando({ ...b, id: c.id, title: c.descricao }, now)}
         <div class="sheet-actions">
           ${c.pago

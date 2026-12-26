@@ -2143,6 +2143,28 @@ export const calStyles = css`
   .bill.today {
     background: var(--rv-warn-soft);
   }
+  .bill-cod {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 2px 16px 12px;
+  }
+  .ficha-cod {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 18px 0 8px;
+  }
+  .bill-cod > .btn,
+  .ficha-cod > .btn {
+    width: 100%;
+  }
+  .cod-aviso {
+    margin: 0;
+    color: var(--rv-late);
+    font-size: 13px;
+    line-height: 1.45;
+  }
   .bill-main {
     flex: 1;
     min-width: 0;

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.239.0
+
+- **Copiar código** nas Contas a pagar: um toque copia o código do boleto ou do Pix guardado no GerencIA, e é só colar no app do banco. Fica no
+  Agora e na janela da conta.
+- Se o valor ou o vencimento do código não é o da conta, aparece **Confira antes de pagar**.
+- Precisa do GerencIA 1.204.0 ou mais novo.
+
 ## 1.238.0
 
 - **Hora de sair**: no compromisso com Local, escolha chegar **Na hora**, **10 min antes**, **2 h antes** ou **Outro**. O celular

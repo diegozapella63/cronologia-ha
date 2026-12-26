@@ -342,6 +342,8 @@ A integração vem **desligada**: ligue em **Mais › Configurações › Integr
 
 Com a integração ligada, o **Adicionar › Conta** cria a conta no GerencIA (sem a escolha de onde guardar), com a **Categoria** em botões, na cor de cada uma. **Último dia do mês** e **Último dia útil** (1.231.0) aparecem com o GerencIA 1.202.0 ou mais novo; lá, o último dia útil também foge do feriado.
 
+Se a conta tem o **código do boleto ou do Pix** guardado no GerencIA (1.204.0 ou mais novo), o **Copiar código** aparece embaixo dela nas **Contas a pagar** e na ficha: um toque, e é só colar no app do banco. **Confira antes de pagar** diz quando o valor ou o vencimento do código não é o da conta. O código se guarda e se troca no GerencIA, e a IA não vê.
+
 Na ficha de uma conta do GerencIA ainda não paga, **Pagar hoje**, **Pagar amanhã** e **Outro dia** (até um ano na frente) guardam o dia em que você vai pagar (aqui, no CronologIA; o vencimento no GerencIA fica). O cartão **Contas a pagar** diz o dia, e na **Tela cheia** a conta aparece nas **Tarefas do dia** nesse dia. Um toque no marcado tira o dia; o dia que passou sai sozinho.
 
 Se a conta já foi paga, abra o **Outro dia** e toque no dia do pagamento, até 60 dias atrás: a conta fica paga no GerencIA naquele dia, e o **Desfazer** volta. Precisa do GerencIA 1.199.0 ou mais novo; com um de antes, só dá para escolher de hoje em diante.
