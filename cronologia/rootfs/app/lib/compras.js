@@ -20,13 +20,23 @@ export class Compras {
     this.sabe = new Map(); // nome → {em, na}
     this.busy = null;
     this.dito = "";
+    this.recusa = NAO_COMPARTILHA;
+  }
+
+  /** O que tem de estar no arquivo de lá para pedir. 1.238.0: a Hora de sair olha outro campo (lib/hora-de-sair.js). */
+  aceita(j) {
+    return String(j.compras || "").startsWith("/api/") && Array.isArray(j.compras_de) && j.compras_de.includes("CronologIA");
+  }
+
+  caminho(info) {
+    return info.compras;
   }
 
   /** O endereço e a chave de lá; null sem o EconomIA ou quando ele não aceita pedidos daqui. */
   info() {
     try {
       const j = JSON.parse(fs.readFileSync(this.file, "utf8"));
-      return j && j.chave && (j.url || j.ip_url) && String(j.compras || "").startsWith("/api/") && Array.isArray(j.compras_de) && j.compras_de.includes("CronologIA") ? j : null;
+      return j && j.chave && (j.url || j.ip_url) && this.aceita(j) ? j : null;
     } catch (err) {
       return null;
     }
@@ -34,11 +44,11 @@ export class Compras {
 
   async pedir(method, query = "", body = null) {
     const info = this.info();
-    if (!info) throw coded("economia_off", NAO_COMPARTILHA);
+    if (!info) throw coded("economia_off", this.recusa);
     for (const base of [info.url, info.ip_url].filter(Boolean)) {
       let res;
       try {
-        res = await fetch(`${String(base).replace(/\/+$/, "")}${info.compras}${query}`, {
+        res = await fetch(`${String(base).replace(/\/+$/, "")}${this.caminho(info)}${query}`, {
           method,
           headers: { authorization: `Bearer ${info.chave}`, "x-app": "CronologIA", ...(body ? { "content-type": "application/json" } : {}) },
           body: body ? JSON.stringify(body) : undefined,
@@ -49,7 +59,7 @@ export class Compras {
       }
       const out = await res.json().catch(() => null);
       if (res.ok && out && typeof out === "object") return out;
-      if (res.status === 401 || res.status === 403) throw coded("economia_off", NAO_COMPARTILHA);
+      if (res.status === 401 || res.status === 403) throw coded("economia_off", this.recusa);
       throw coded("economia_error", res.status === 400 && out && out.erro ? String(out.erro).slice(0, 300) : "O EconomIA não aceitou o pedido. Atualize o EconomIA.");
     }
     throw coded("economia_error", CALADO);

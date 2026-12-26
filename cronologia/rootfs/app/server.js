@@ -43,6 +43,7 @@ import { Memoria } from "./lib/memoria.js";
 import { Odisseia } from "./lib/odisseia.js";
 import { Noites } from "./lib/sono.js";
 import { Compras } from "./lib/compras.js";
+import { Rotas } from "./lib/hora-de-sair.js";
 import { numeroDe, TEM_MAX } from "./lib/estoque.js";
 import { Todos } from "./lib/todos.js";
 import { Mirror } from "./lib/mirror.js";
@@ -213,6 +214,7 @@ home.recados = recados;
 setInterval(() => recados.conferir(), 60 * 1000);
 home.noites = noites;
 home.compras = compras;
+home.sair.rotas = new Rotas({ shareDir: SHARE_DIR, log, prazo: 15000 }); // 1.238.0 (CR-N02)
 // 1.190.0: os feriados nacionais da BrasilAPI (/data/feriados.json, um pedido por ano); sem ela, a conta do lib/feriados.js
 const feriadosApi = new FeriadosApi({ dir: DATA_DIR, log });
 feriadosApi.carregar();
@@ -446,8 +448,9 @@ function checkRange(start, end) {
 }
 
 /** Novo › Evento (and the tools of the CorrerIA): a new event; a model one makes the app follow that calendar. */
-/** avisar (1.235.0, CR-N07): com quantos minutos o celular avisa antes do compromisso (lib/agenda-avisa.js). */
-async function createEvent(entityId, ev, { pedido, de_novo, avisar, etiqueta } = {}) {
+/** avisar (1.235.0, CR-N07): com quantos minutos o celular avisa antes do compromisso (lib/agenda-avisa.js); sair (1.238.0, CR-N02):
+ *  quanto antes a pessoa quer chegar, para o aviso da hora de sair (lib/hora-de-sair.js). */
+async function createEvent(entityId, ev, { pedido, de_novo, avisar, sair, etiqueta } = {}) {
   if (!isCal(entityId)) throw coded("invalid_format", "Não é um calendário");
   const event = cleanEvent(ev);
   if (parseKind(event.description)) home.comecouAqui();
@@ -455,6 +458,7 @@ async function createEvent(entityId, ev, { pedido, de_novo, avisar, etiqueta } =
   if (parseKind(event.description)) home.noteCalendar(entityId);
   home.refreshCalendar(entityId);
   home.agenda.guardaNovo(entityId, event, avisar); // sem esperar: o evento leva um instante para aparecer no calendário
+  home.sair.guardaNovo(entityId, event, sair);
   if (typeof etiqueta === "string" && etiqueta) home.etiquetas.guarda(event, etiqueta); // 1.236.0
   home.agenda.mudou({ cal: entityId, depois: event });
   return out;
@@ -464,9 +468,9 @@ async function createEvent(entityId, ev, { pedido, de_novo, avisar, etiqueta } =
  * Editar and Apagar (one day, this and the next ones, or the whole series of a repeating event). 1.222.0: also para, another
  * calendar, and outro, a series that turns into another event («depois de feita»); antes: the event as the screen knows it
  * (lib/trocar.js, mudar). The uid may be the one of before. avisar (1.235.0): the minutes of the Avisar antes; null: none; not
- * sent: as it was.
+ * sent: as it was. sair (1.238.0): the same, for the Hora de sair.
  */
-async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_range, para, outro, antes, avisar } = {}) {
+async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_range, para, outro, antes, avisar, sair } = {}) {
   if (!isCal(entityId) || (para && !isCal(para))) throw coded("invalid_format", "Não é um calendário");
   if (typeof uid !== "string" || !uid) throw coded("invalid_format", "Evento sem identificador");
   const event = type === "calendar/event/update" ? cleanEvent(ev) : null;
@@ -475,16 +479,18 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
   const so = !!recurrence_id && recurrence_range !== "THISANDFUTURE";
   const era = event && !so ? raw || home.findRaw(entityId, uid) : null;
   const deAntes = raw || home.vezDe(entityId, uid, recurrence_id); // para o aviso de quem é dono
-  const avisava = home.agenda.doEvento(entityId, { uid, recurrence_id });
+  const avisava = [home.agenda, home.sair].map((o) => o.doEvento(entityId, { uid, recurrence_id }));
   const res = await home.trocas.mudar({ cal: entityId, uid, rid: typeof recurrence_id === "string" ? recurrence_id : "", proximos: recurrence_range === "THISANDFUTURE", para, outro: outro === true, event, raw });
   if (event && parseKind(event.description)) home.noteCalendar(res.entity_id);
   if (era) home.remedioMudou(era, event, uid); // 1.232.0: o que há em casa vai com o nome novo
   if (era) home.etiquetas.mudou(era, event, uid); // 1.236.0: e a etiqueta também
   if (event) {
-    const min = avisar === undefined && recurrence_range === "THISANDFUTURE" ? (avisava ? avisava.min : undefined) : avisar;
-    // este e os próximos: a parte nova da série pode ser outro evento
-    if (recurrence_range === "THISANDFUTURE" && min != null) home.agenda.guardaNovo(res.entity_id, event, min);
-    else if (min !== undefined && !parseKind(event.description)) home.agenda.guarda(res.entity_id, res.uid, min, so ? recurrence_id : "");
+    for (const [i, [onde, pediu]] of [[home.agenda, avisar], [home.sair, sair]].entries()) {
+      const min = pediu === undefined && recurrence_range === "THISANDFUTURE" ? (avisava[i] ? avisava[i].min : undefined) : pediu;
+      // este e os próximos: a parte nova da série pode ser outro evento
+      if (recurrence_range === "THISANDFUTURE" && min != null) onde.guardaNovo(res.entity_id, event, min);
+      else if (min !== undefined && !parseKind(event.description)) onde.guarda(res.entity_id, res.uid, min, so ? recurrence_id : "");
+    }
   }
   if (deAntes) home.agenda.mudou({ cal: entityId, para: res.entity_id, antes: deAntes, depois: event });
   return res;
@@ -1320,6 +1326,12 @@ class Session {
         return this.result(id, { tem: store.allEstoque()[chave].tem });
       }
 
+      // 1.238.0 (CR-N02): o lugar que o Google acha para o Local, para a pessoa conferir
+      case "cronologia/sair/lugar": {
+        const { lugar, endereco } = await home.sair.rotas.viagem(msg.local, { soLugar: true });
+        return this.result(id, { lugar, endereco });
+      }
+
       case "cronologia/estoque/lista": {
         const nome = typeof msg.nome === "string" ? msg.nome.trim().slice(0, 120) : "";
         if (!((home.index && home.index.estoque) || []).some((e) => foldText(e.nome) === foldText(nome))) return this.error(id, "not_found", "Esse remédio não está sendo contado. Preencha Tenho em casa.");
@@ -1613,7 +1625,7 @@ async function acharChave(cal, titulo, inicio) {
   throw coded("not_found", "Não achei o item no calendário: abra-o e anexe de novo.");
 }
 
-home.agenda.achar = acharChave; // 1.235.0 (CR-N07)
+home.agenda.achar = home.sair.achar = acharChave; // 1.235.0 (CR-N07)
 
 /** A pasta de agora dos anexos que uma janela ainda aberta chama pela de antes (o item trocou de uid). */
 function pastaDeAgora(hash) {
@@ -2143,6 +2155,7 @@ setTimeout(() => awayCal.sync(), 90 * 1000);
 setInterval(() => awayCal.sync(), 30 * 60 * 1000);
 const voos = new Voos({ dir: DATA_DIR, log, notify: (t, m, tag) => home.notifyFlight(t, m, tag) });
 ferramentas.voos = voos;
+home.sair.voos = () => voos.listar();
 setTimeout(() => voos.atualizarTodos({ soAtivos: true }).catch(() => {}), 120 * 1000);
 setInterval(() => voos.atualizarTodos({ soAtivos: true }).catch(() => {}), 15 * 60 * 1000);
 setTimeout(buscarFeriados, Number(process.env.CRONOLOGIA_FERIADOS_MS) || 20 * 1000); // o env: só nos testes

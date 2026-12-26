@@ -10,6 +10,8 @@ import { noDiaCerto, diaDoFim, fimDoMes, comFimDoMes, noFimDoMes, fimDoMesTexto 
 import { scoreSettings, scoreEvery } from "./score.js";
 import { asActor } from "./actor.js";
 import { antesPedido, antesTexto, avisaSozinho } from "./avisar.js";
+import { chegarPedido, chegarTexto, podeSair } from "./sair.js";
+import { NAO_SAIR } from "./hora-de-sair.js";
 import { REGIOES } from "./inmet.js";
 import { tempoTexto } from "./tempo-evento.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
@@ -142,6 +144,7 @@ export const FERRAMENTAS = [
         pular_feriados: { type: "boolean", description: "rotina: no feriado nacional não fica pendente nem atrasada (o Pular feriados da tela)." },
         tocar_no_silencioso: { type: "boolean", description: "remedio: se ninguém marcar Tomei, o segundo aviso toca como um despertador, também com o celular no silencioso (o Tocar no silencioso da tela)." },
         avisar_antes: { type: "string", description: "compromisso: quanto antes o celular da pessoa do calendário avisa (o Avisar antes da tela): 10 minutos, 1 hora, 2 dias; no dia (às 9h, só no de dia todo); nao tira. Não vale num calendário do Google nem do Outlook, que já avisam." },
+        chegar: { type: "string", description: "compromisso com hora e local: o celular avisa a hora de sair de casa, com o trânsito, para chegar na hora, 10 minutos antes, 2 horas antes (o Avisar a hora de sair da tela); nao tira." },
         valor: { type: "number", exclusiveMinimum: 0, description: "conta: o valor em reais." },
         a_cada: { type: "string", description: `manutencao: de quanto em quanto tempo (ex.: 15 dias, 6 meses, 1 ano). Padrão: 6 meses. Nos outros: ${A_CADA}.` },
         ultima_vez: { type: "string", description: "manutencao: quando foi feita pela última vez (AAAA-MM-DD); padrão: hoje." },
@@ -172,6 +175,7 @@ export const FERRAMENTAS = [
         pular_feriados: { type: "boolean", description: "rotina: no feriado nacional não fica pendente nem atrasada (o Pular feriados da tela)." },
         tocar_no_silencioso: { type: "boolean", description: "remedio: se ninguém marcar Tomei, o segundo aviso toca como um despertador, também com o celular no silencioso (o Tocar no silencioso da tela)." },
         avisar_antes: { type: "string", description: "compromisso: quanto antes o celular da pessoa do calendário avisa (o Avisar antes da tela): 10 minutos, 1 hora, 2 dias; no dia (às 9h, só no de dia todo); nao tira. Não vale num calendário do Google nem do Outlook, que já avisam." },
+        chegar: { type: "string", description: "compromisso com hora e local: o celular avisa a hora de sair de casa, com o trânsito, para chegar na hora, 10 minutos antes, 2 horas antes (o Avisar a hora de sair da tela); nao tira." },
         valor: { type: "number", exclusiveMinimum: 0 },
         repete: { type: "string", enum: Object.keys(REPETE), description: "A repetição nova, deste dia em diante (nao: para de repetir depois deste)." },
         no_mes: { type: "string", enum: Object.keys(NO_MES), description: "Na repetição de todo mês, deste dia em diante: no dia da data, no último dia do mês ou no último dia útil (de segunda a sexta)." },
@@ -413,6 +417,7 @@ export const FERRAMENTAS = [
       odisseia: { type: "boolean", description: "O que sai no OdisseIA (episódios, filmes e jogos), na agenda." },
       google_health: { type: "boolean", description: "Quanto cada pessoa dormiu, no Agora, pela integração Google Health do Home Assistant." },
       tempo: { type: "boolean", description: "A chuva e a temperatura na hora de cada compromisso, pela previsão do Home Assistant." },
+      hora_de_sair: { type: "boolean", description: "O celular pode avisar a hora de sair para os compromissos com local, com o trânsito que o EconomIA pergunta ao Google." },
     }),
   },
   {
@@ -842,7 +847,7 @@ export class Ferramentas {
         feriados: app.feriados !== false,
         backup_sozinho: app.backup_auto !== false,
       },
-      integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, google_health: app.sono_on === true, tempo: app.tempo_on === true, usar_ia: !app.ai_off },
+      integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, google_health: app.sono_on === true, tempo: app.tempo_on === true, hora_de_sair: app.sair_on === true, usar_ia: !app.ai_off },
       recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, ...(sc.every ? { cada: everyLabel(sc.every) } : {}), avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos" },
       avisos: { remedios: al.meds !== false, atraso_minutos: Number.isFinite(al.late) ? al.late : 30, quem_cuida: al.caregivers || [], agenda: app.agenda_mudou === true, chuva: app.chuva_vespera === true, tempestade: app.inmet || "nao" },
       pessoas: this._pessoas(true).map((n) => ({ nome: n, ...(people[n] && people[n].pet ? { pet: true } : {}), ...(people[n] && people[n].care ? { cuida: people[n].care } : {}), ...(people[n] ? { adicionada_aqui: true } : {}) })),
@@ -881,6 +886,7 @@ export class Ferramentas {
     chave("odisseia", "odisseia_on", "o que sai no OdisseIA aparece na agenda", "a agenda fica sem o que sai no OdisseIA");
     chave("google_health", "sono_on", "a noite de cada pessoa aparece no Agora", "sem a noite de cada pessoa no Agora");
     chave("tempo", "tempo_on", "o tempo aparece nos compromissos", "sem o tempo nos compromissos");
+    chave("hora_de_sair", "sair_on", "a hora de sair ligada", "a hora de sair desligada");
     if (a.listas_de_fora !== undefined) {
       if (!Array.isArray(a.listas_de_fora)) throw erro("listas_de_fora: a lista dos nomes (vazia: todas entram).");
       const ids = [...new Set(a.listas_de_fora.map((v) => this._lista(v, "listas_de_fora").id))];
@@ -1411,6 +1417,8 @@ export class Ferramentas {
       if (e.description) out.notas = linha(e.description, 300);
       const a = this.home.agenda && e.uid ? this.home.agenda.doEvento(cal.id, e) : null;
       if (a) out.avisa = antesTexto(a.min); // 1.235.0 (CR-N07)
+      const sai = this.home.sair && e.uid && this.home.sair.ligada() ? this.home.sair.doEvento(cal.id, e) : null; // 1.238.0 (CR-N02)
+      if (sai) out.avisa_hora_de_sair = `para chegar ${chegarTexto(sai.min)}`;
       const tempo = this.home.tempo ? tempoTexto(this.home.tempo.doEvento(e)) : "";
       if (tempo) out.tempo = tempo; // 1.237.0 (CR-N04)
     }
@@ -1776,7 +1784,7 @@ export class Ferramentas {
     const titulo = linha(a.titulo, 200);
     if (!titulo) throw erro("Falta o titulo.");
     // fields of other models: a wrong call says so instead of losing them
-    const so = { dose: ["remedio"], quem: ["compromisso", "remedio", "rotina", "manutencao"], pontos: ["rotina", "manutencao"], periodo: ["rotina"], volta_dias: ["rotina"], pular_feriados: ["rotina"], tocar_no_silencioso: ["remedio"], avisar_antes: ["compromisso"], valor: ["conta"], ultima_vez: ["manutencao"] };
+    const so = { dose: ["remedio"], quem: ["compromisso", "remedio", "rotina", "manutencao"], pontos: ["rotina", "manutencao"], periodo: ["rotina"], volta_dias: ["rotina"], pular_feriados: ["rotina"], tocar_no_silencioso: ["remedio"], avisar_antes: ["compromisso"], chegar: ["compromisso"], valor: ["conta"], ultima_vez: ["manutencao"] };
     for (const [campo, tipos] of Object.entries(so)) if (a[campo] != null && a[campo] !== "" && !tipos.includes(tipo)) throw erro(`${campo} só vale para tipo ${tipos.join(" ou ")}.`);
     const hoje = startOfDay(now);
     const noMes = noMesPedido(a.no_mes);
@@ -1880,8 +1888,9 @@ export class Ferramentas {
       ev.rrule = noDiaCerto(r, ymd(dia)); // a data pedida: a dose do dia 31 pode começar no último do mês seguinte
     }
     const avisar = this._avisarAntes(a, cal, allDay);
+    const sair = this._chegar(a, ev.location, allDay);
     const antes = await this.iguais(cal, ev);
-    await this.createEvent(cal.id, ev, avisar == null ? {} : { avisar });
+    await this.createEvent(cal.id, ev, { ...(avisar == null ? {} : { avisar }), ...(sair == null ? {} : { sair }) });
     const id = await this.idCriado(cal, ev, "", antes);
     this.log.info(`CorrerIA: ${ctx.cliente}${ctx.nome ? ` (${ctx.nome})` : ""} criou ${titulo} em ${cal.id}`);
     return `Criado: ${this.linhaEvento(cal, ev)}. ${id ? `id: ${id}` : "O id aparece em cronologia_agenda."}`;
@@ -1895,6 +1904,18 @@ export class Ferramentas {
     if (min == null) return null;
     if (avisaSozinho((((this.home.calReg && this.home.calReg()) || {})[cal.id] || {}).platform)) throw erro(`O calendário ${cal.nome} já avisa no celular sozinho: mande sem avisar_antes.`);
     if (allDay ? min % 1440 : !min) throw erro(allDay ? "Num compromisso de dia todo, avisar_antes é em dias, ou no dia." : "avisar_antes no dia só vale num compromisso de dia todo.");
+    return min;
+  }
+
+  /** 1.238.0 (CR-N02): o chegar pedido, em minutos antes do começo; null tira; undefined: não veio. */
+  _chegar(a, location, allDay) {
+    if (a.chegar == null || a.chegar === "") return undefined;
+    const min = chegarPedido(a.chegar);
+    if (min === undefined) throw erro(`chegar inválido: ${a.chegar}. Exemplos: na hora, 10 minutos antes, 2 horas antes, nao.`);
+    if (min == null) return null;
+    if (!podeSair({ location, allDay })) throw erro("chegar só vale num compromisso com horário e com o local de verdade (não pela internet).");
+    if (!this.home.sair.tem()) throw erro(NAO_SAIR);
+    if (this.store.data.app.sair_on !== true) throw erro("A Hora de sair está desligada: ligue com cronologia_mudar_opcoes, hora_de_sair.");
     return min;
   }
 
@@ -1917,7 +1938,7 @@ export class Ferramentas {
   }
 
   async _editar_compromisso(a, ctx, now) {
-    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "revezam", "dose", "pontos", "comodos", "pular_feriados", "tocar_no_silencioso", "avisar_antes", "valor", "repete", "no_mes", "a_cada", "repete_ate"];
+    const campos = ["titulo", "data", "inicio", "fim", "dia_todo", "local", "notas", "quem", "revezam", "dose", "pontos", "comodos", "pular_feriados", "tocar_no_silencioso", "avisar_antes", "chegar", "valor", "repete", "no_mes", "a_cada", "repete_ate"];
     if (!campos.some((c) => c in a)) throw erro(`Diga o que muda: ${campos.join(", ")}.`);
     const escopo = a.escopo || "este";
     if (!["este", "este_e_proximos"].includes(escopo)) throw erro("escopo: este ou este_e_proximos.");
@@ -2001,8 +2022,10 @@ export class Ferramentas {
     const loc = "local" in a ? linha(a.local, 500) : raw.location || "";
     if (loc) ev.location = loc;
     const antes = this.linhaEvento(cal, raw);
-    if (k && "avisar_antes" in a) throw erro(`avisar_antes só vale num compromisso; este é ${KINDS[kind].label.toLowerCase()}.`);
+    for (const campo of ["avisar_antes", "chegar"]) if (k && campo in a) throw erro(`${campo} só vale num compromisso; este é ${KINDS[kind].label.toLowerCase()}.`);
     const avisar = this._avisarAntes(a, cal, allDay);
+    const sair = this._chegar(a, ev.location, allDay);
+    const avisos = { ...(avisar === undefined ? {} : { avisar }), ...(sair === undefined ? {} : { sair }) };
     // 1.113.0: a repetição nova, deste dia em diante (nao: a série acaba neste dia)
     let regra = null;
     // 1.221.0: a conta do dia 31, aberta em 28 de fevereiro, continua do dia 31; em outra data, é do dia dela
@@ -2030,7 +2053,7 @@ export class Ferramentas {
     let nota = "";
     let novoId = null;
     if (cal.edita) {
-      const opts = avisar === undefined ? {} : { avisar };
+      const opts = { ...avisos };
       if (repeats) {
         opts.recurrence_id = raw.recurrence_id;
         if (escopo === "este_e_proximos") {
@@ -2057,7 +2080,7 @@ export class Ferramentas {
         ev.rrule = regra !== null ? regra : certa(raw.rrule);
         nota = " (a série recomeça neste dia)";
       }
-      const novo = await this.updateEvent(cal.id, raw.uid, ev, { antes: raw, ...(avisar === undefined ? {} : { avisar }) });
+      const novo = await this.updateEvent(cal.id, raw.uid, ev, { antes: raw, ...avisos });
       novoId = await this.idCriado(cal, ev, novo && novo.uid);
     }
     this.log.info(`CorrerIA: ${ctx.cliente}${ctx.nome ? ` (${ctx.nome})` : ""} mudou ${raw.summary} em ${cal.id}`);

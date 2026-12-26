@@ -1662,6 +1662,10 @@ export const styles = css`
   .ai-state + .field {
     margin: 14px 0 0;
   }
+  /* 1.238.0: os Avisos de tempestade embaixo da dica (sem a previsão no Home Assistant) */
+  #tempo > .field-hint + .field {
+    margin: 18px 0 0;
+  }
   /* Novos eventos: a caixa da agenda logo abaixo do título do cartão */
   #novos-eventos > .field {
     margin: 4px 0 14px;

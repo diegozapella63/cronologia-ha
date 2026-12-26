@@ -602,6 +602,27 @@ describe("1.235.0: o Avisar antes e o Tocar no silencioso", () => {
     await s.refused("avisos", { agenda: "sim" }, /agenda: true ou false/);
     await s.refused("avisos", {}, /mande remedios, atraso_minutos, quem_cuida, agenda, chuva ou tempestade/);
   });
+  it("1.238.0 (CR-N02): chegar, a hora de sair do compromisso com local", async () => {
+    const s = setup();
+    const base = { titulo: "Consulta", data: "amanhã", inicio: "15h", local: "Clínica Boa Vista" };
+    await s.refused("criar_compromisso", { ...base, chegar: "na hora" }, /O EconomIA não está compartilhando o trânsito/);
+    s.home.sair.tem = () => true;
+    await s.refused("criar_compromisso", { ...base, chegar: "na hora" }, /A Hora de sair está desligada/);
+    assert.equal((await s.call("mudar_opcoes", { hora_de_sair: true })).texto, "Opções mudadas: a hora de sair ligada.");
+    assert.equal((await s.read("opcoes")).integracoes.hora_de_sair, true);
+    await s.refused("criar_compromisso", { ...base, chegar: "logo" }, /chegar inválido: logo\. Exemplos: na hora/);
+    await s.refused("criar_compromisso", { ...base, local: "", chegar: "na hora" }, /só vale num compromisso com horário e com o local/);
+    await s.refused("criar_compromisso", { ...base, tipo: "rotina", chegar: "na hora" }, /chegar só vale para tipo compromisso/);
+    await s.call("criar_compromisso", { ...base, chegar: "10 minutos antes" });
+    const dent = async () => (await s.read("agenda", { de: "2026-11-03", ate: "2026-11-03" })).eventos.find((e) => e.titulo === "Dentista");
+    const { id } = await dent();
+    await s.call("editar_compromisso", { id, local: "Clínica Nova", chegar: "2 horas antes" });
+    assert.equal(s.calls.at(-1)[4].sair, 120);
+    await s.call("editar_compromisso", { id, chegar: "nao" });
+    assert.equal(s.calls.at(-1)[4].sair, null);
+    s.home.sair.guarda("calendar.pessoal", "dent", 0);
+    assert.equal((await dent()).avisa_hora_de_sair, "para chegar na hora");
+  });
   it("1.237.0 (CR-N04): a chuva na véspera, a região do INMET e o tempo no compromisso", async () => {
     const s = setup();
     const antes = await s.read("opcoes");

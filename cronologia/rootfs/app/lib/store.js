@@ -14,6 +14,7 @@ import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
 import { cleanEstoque, tira, soma } from "./estoque.js";
 import { limpaVez } from "./reveza.js";
 import { limpaAvisar } from "./agenda-avisa.js";
+import { cleanChegar } from "./sair.js";
 import { limpaEtiquetas } from "./etiquetas.js";
 import { scoreEvery } from "./score.js";
 
@@ -164,6 +165,8 @@ function cleanApp(raw) {
   if ("agenda_mudou" in raw) out.agenda_mudou = raw.agenda_mudou === true ? true : null;
   // 1.237.0 (CR-N04): Integrações › Tempo: a previsão nos compromissos, o aviso da véspera e a região do INMET ("" ou desconhecida: nenhuma)
   if ("tempo_on" in raw) out.tempo_on = raw.tempo_on === true ? true : null;
+  // 1.238.0 (CR-N02): Integrações › Hora de sair
+  if ("sair_on" in raw) out.sair_on = raw.sair_on === true ? true : null;
   if ("chuva_vespera" in raw) out.chuva_vespera = raw.chuva_vespera === true ? true : null;
   if ("inmet" in raw) out.inmet = ufDe(raw.inmet) ? raw.inmet : null;
   if ("notebook_receitas" in raw) out.notebook_receitas = raw.notebook_receitas === true ? true : null;
@@ -291,7 +294,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list, ...dona } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, avisar: {}, etiquetas: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, avisar: {}, sair: {}, etiquetas: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -352,6 +355,7 @@ function normalize(raw, strict = false) {
     if (e) out.estoque[k] = e;
   }
   out.avisar = limpaAvisar(raw.avisar); // 1.235.0 (CR-N07): o Avisar antes de cada compromisso (lib/agenda-avisa.js)
+  out.sair = limpaAvisar(raw.sair, cleanChegar); // 1.238.0 (CR-N02): quanto antes chegar (lib/hora-de-sair.js)
   out.etiquetas = limpaEtiquetas(raw.etiquetas); // 1.236.0 (CR-N06): a Etiqueta de encostar (lib/etiquetas.js)
   // 1.232.0 (CR-R02): de quem é a vez em cada rotina que reveza (lib/reveza.js)
   for (const [id, v] of Object.entries(obj(raw.vez)).slice(-MAX_VEZ)) {

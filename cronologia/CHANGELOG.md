@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.238.0
+
+- **Hora de sair**: no compromisso com Local, escolha chegar **Na hora**, **10 min antes**, **2 h antes** ou **Outro**. O celular
+  avisa quando sair de casa, com o trânsito daquele momento: «Saia às 14:10 · 35 minutos até a clínica».
+- Meia hora antes de sair, a contagem aparece na tela bloqueada e muda com o trânsito. Na hora, o aviso toca e abre o caminho no
+  mapa.
+- A janela mostra o lugar que o Google achou, para você conferir.
+- No dia de um voo acompanhado, o aviso traz também o terminal e o portão.
+- Começa desligada, em **Mais › Configurações › Integrações › Hora de sair**. Precisa do EconomIA 1.155.0, com a **Hora de sair
+  do CronologIA** ligada lá.
+- **Na Conversa do CorrerIA**: peça «me avisa a hora de sair para o dentista, quero chegar 10 minutos antes».
+
 ## 1.237.0
 
 - **O tempo na agenda**: o compromisso mostra a chuva e a temperatura daquela hora, «Chuva às 16h · 27°», no Agora, no

@@ -16,7 +16,7 @@ const NAO = -1; // só este dia da série, sem aviso
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const pad = (n) => String(n).padStart(2, "0");
 const soDia = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-const hash = (key) => crypto.createHash("sha1").update(key).digest("hex").slice(0, 10);
+export const hashDe = (key) => crypto.createHash("sha1").update(key).digest("hex").slice(0, 10);
 const doMesmo = (a, b) => !!a && !!b && foldText(a) === foldText(b);
 const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -33,11 +33,11 @@ export function quandoE(ev, agora = Date.now()) {
 }
 
 /** Os avisos guardados, conferidos: {"cal|uid" ou "cal|uid|vez": {min, em}}. */
-export function limpaAvisar(raw) {
+export function limpaAvisar(raw, limpa = cleanAntes) {
   const out = {};
   for (const [k, v] of Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}).slice(-MAX)) {
     if (!/^calendar\.[a-z0-9_]+\|./.test(k) || k.length > 600 || !v || typeof v !== "object") continue;
-    const min = v.min === NAO ? NAO : cleanAntes(v.min);
+    const min = v.min === NAO ? NAO : limpa(v.min);
     if (min != null) out[k] = { min, em: Number.isFinite(Date.parse(v.em)) ? v.em : new Date(0).toISOString() };
   }
   return out;
@@ -46,16 +46,22 @@ export function limpaAvisar(raw) {
 export class AgendaAvisa {
   /**
    * home: as pessoas, os celulares e os calendários lidos; achar(cal, título, começo) -> "cal|uid": o Home Assistant não devolve o
-   * uid do evento que cria; mandar(celular, {title, message, data}); espera: quanto junta as mudanças antes de avisar.
+   * uid do evento que cria; mandar(celular, {title, message, data}); espera: quanto junta as mudanças antes de avisar; campo e
+   * limpa: onde o aviso fica nos dados e o que serve (1.238.0: a Hora de sair, lib/hora-de-sair.js, guarda do mesmo jeito).
    */
-  constructor({ store, log, home, achar, mandar, url = () => null, espera = 20000 }) {
-    Object.assign(this, { store, log, home, achar, mandar, url, espera });
+  constructor({ store, log, home, achar, mandar, url = () => null, espera = 20000, campo = "avisar", limpa = cleanAntes }) {
+    Object.assign(this, { store, log, home, achar, mandar, url, espera, campo, limpa });
     this.mudancas = new Map(); // "de quem|quem mudou" -> [{oque, ev, ...}]
     this.relogio = null;
   }
 
   sozinho(cal) {
     return avisaSozinho(((this.home.calReg() || {})[cal] || {}).platform);
+  }
+
+  /** Os calendários em que este aviso não vale. */
+  fora(cal) {
+    return this.sozinho(cal);
   }
 
   /** O calendário é de quem: {nome, celulares}; o de ninguém, nome "" e os celulares de todos. */
@@ -81,16 +87,16 @@ export class AgendaAvisa {
 
   /** O aviso deste dia: o só dele ou o da série. */
   doEvento(cal, raw) {
-    const { avisar } = this.store.data;
+    const avisar = this.store.data[this.campo];
     const a = avisar[occurrenceKey(cal, raw)] || avisar[`${cal}|${raw.uid}`];
     return a && a.min !== NAO ? a : null;
   }
 
   /** min: em minutos; null tira. rid: só aquele dia da série. */
   guarda(cal, uid, min, rid = "") {
-    const { avisar } = this.store.data;
+    const avisar = this.store.data[this.campo];
     const [serie, chave] = [`${cal}|${uid}`, `${cal}|${uid}${rid ? `|${rid}` : ""}`];
-    const v = cleanAntes(min);
+    const v = this.limpa(min);
     delete avisar[chave];
     // a série toda com outro aviso: vale para todos os dias dela
     if (!rid) for (const k of Object.keys(avisar)) if (k.startsWith(`${serie}|`)) delete avisar[k];
@@ -108,18 +114,18 @@ export class AgendaAvisa {
 
   /** O evento que acabou de ser criado: o aviso entra quando ele aparece no calendário. */
   async guardaNovo(cal, ev, min) {
-    if (cleanAntes(min) == null || parseKind(ev.description) || this.sozinho(cal)) return;
+    if (this.limpa(min) == null || parseKind(ev.description) || this.fora(cal)) return;
     try {
       const chave = await this.achar(cal, ev.summary, ev.start);
       this.guarda(cal, chave.slice(cal.length + 1), min);
     } catch (err) {
-      this.log.warn(`Avisar antes de «${ev.summary}»: ${err.message}`);
+      this.log.warn(`${this.campo === "sair" ? "Hora de sair" : "Avisar antes"} de «${ev.summary}»: ${err.message}`);
     }
   }
 
   /** Para a tela: {"cal|uid": minutos}; o dia sem aviso de uma série com aviso, -1. */
   indice() {
-    return Object.fromEntries(Object.entries(this.store.data.avisar).map(([k, v]) => [k, v.min]));
+    return Object.fromEntries(Object.entries(this.store.data[this.campo]).map(([k, v]) => [k, v.min]));
   }
 
   /** A cada volta do relógio: o que chegou na hora de avisar. */
@@ -141,7 +147,7 @@ export class AgendaAvisa {
         if ((this.store.data.sent[key] || {}).antes || this.store.data.checks[key]) continue;
         const { celulares } = this.deQuem(cal);
         this.store.markSent(key, "antes", celulares);
-        await this.envia(celulares, `📅 ${raw.summary}`, this.texto(raw, agora), `cronologia-agenda-${hash(key)}`);
+        await this.envia(celulares, `📅 ${raw.summary}`, this.texto(raw, agora), `cronologia-agenda-${hashDe(key)}`);
       }
     }
   }
@@ -209,7 +215,7 @@ export class AgendaAvisa {
           : outraHora
             ? `Era ${quandoE(antes)}. Agora é ${quandoE(ev)}.`
             : this.texto(ev);
-      await this.envia(celulares, title, message, `cronologia-mudou-${hash(`${k}|${ev.summary}|${diaDe(ev.start)}`)}`);
+      await this.envia(celulares, title, message, `cronologia-mudou-${hashDe(`${k}|${ev.summary}|${diaDe(ev.start)}`)}`);
     }
   }
 }

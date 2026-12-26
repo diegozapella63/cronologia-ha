@@ -174,6 +174,7 @@ export class MockApi {
       avisar: this.avisar || {}, // 1.235.0: o Avisar antes
       etiquetas: this.etiquetas || {}, // 1.236.0: a Etiqueta de encostar
       tempo: this.tempo || { tem: true }, // 1.237.0: a previsão e os avisos do INMET
+      sair: { tem: this.semEconomia !== true, de: this.sair || {}, ...(this.sairAgora ? { agora: this.sairAgora } : {}) }, // 1.238.0: a hora de sair
       // 1.191.0: as Mais puladas e as Esquecidas de Mais › Rotinas, como o servidor
       esquecidas: rotinasEsquecidas({ occurrences, checks: this.checks, away: this.prefs.app.away || null, now }),
       gerencia: this.prefs.app.gerencia_on ? clone(this.gerencia) : { ligado: false, desligado: true, contas: [], categorias: [] },
@@ -654,11 +655,19 @@ export class MockApi {
     }, 120);
   }
 
-  async createEvent(id, event, { avisar, etiqueta } = {}) {
+  /** 1.238.0: o lugar do Local, como o Google acharia. */
+  async lugarDoLocal(local) {
+    await wait(300);
+    if (/^\d*$/.test(local)) throw new Error("O Google não achou este lugar. Escreva o Local com a rua, o número e a cidade.");
+    return { lugar: local, endereco: "Rua das Flores, 120, Centro" };
+  }
+
+  async createEvent(id, event, { avisar, sair, etiqueta } = {}) {
     await wait(80);
     this.model.create(id, event);
     if (etiqueta) this._etiqueta(event, etiqueta);
     this._avisa(id, this.model.calendars[id].events.at(-1).uid, avisar);
+    this._avisa(id, this.model.calendars[id].events.at(-1).uid, sair, "", "sair");
     this._changed(id);
     return null;
   }
@@ -697,17 +706,17 @@ export class MockApi {
     return "#";
   }
 
-  /** 1.235.0: o Avisar antes, como o lib/agenda-avisa.js. */
-  _avisa(cal, uid, min, rid = "") {
+  /** 1.235.0: o Avisar antes, como o lib/agenda-avisa.js; 1.238.0: e a Hora de sair (onde: "sair"). */
+  _avisa(cal, uid, min, rid = "", onde = "avisar") {
     if (min === undefined) return;
-    this.avisar = { ...this.avisar };
+    this[onde] = { ...this[onde] };
     const k = `${cal}|${uid}${rid ? `|${rid}` : ""}`;
-    if (min == null && !rid) delete this.avisar[k];
-    else this.avisar[k] = min == null ? -1 : min;
+    if (min == null && !rid) delete this[onde][k];
+    else this[onde][k] = min == null ? -1 : min;
   }
 
   /** Como o servidor (lib/trocar.js): onde o calendário não deixa mudar, ou para ir a outro, o novo entra e só então o de antes sai. */
-  async updateEvent(de, deUid, event, { recurrenceId, range, para, outro, avisar } = {}) {
+  async updateEvent(de, deUid, event, { recurrenceId, range, para, outro, avisar, sair } = {}) {
     await wait(80);
     const { entity_id: id, uid } = await this.eventoAtual(de, deUid);
     const onde = para || id;
@@ -715,6 +724,7 @@ export class MockApi {
     if (onde === id && !outro && this.model.calendars[id].features & 4) {
       this.model.update(id, { ...dele, event });
       this._avisa(id, uid, avisar, range ? "" : recurrenceId);
+      this._avisa(id, uid, sair, range ? "" : recurrenceId, "sair");
       this._changed(id);
       return { entity_id: id, uid };
     }
@@ -723,6 +733,7 @@ export class MockApi {
     const novo = this.model.calendars[onde].events.at(-1).uid;
     this.model.remove(id, dele);
     this._avisa(onde, novo, avisar === undefined ? (this.avisar || {})[`${id}|${uid}`] : avisar);
+    this._avisa(onde, novo, sair === undefined ? (this.sair || {})[`${id}|${uid}`] : sair, "", "sair");
     if (!recurrenceId) {
       this.caminho.set(`${id}|${uid}`, { entity_id: onde, uid: novo });
       if (this._anx().has(`${id}|${uid}`)) this._anx().set(`${onde}|${novo}`, this._anx().get(`${id}|${uid}`));
