@@ -502,9 +502,10 @@ const ATE_DIAS = 62;
  * 1.232.4: as rotinas «Só uma vez» de antes de hoje: true na que ficou por fazer (sem marca, ou com o resto de um Feito em parte),
  * que segue atrasada até ser feita, pulada ou apagada, como a conta; false na marcada hoje, que aparece feita. A feita ou pulada
  * antes disso não vem. É «Só uma vez» a que vem sozinha com o uid dela: sem uid, ou com outras do mesmo uid, é uma série de um
- * calendário que não diz a repetição. emCurso: também a de vários dias que começou antes de hoje e não acabou.
+ * calendário que não diz a repetição. emCurso: também a de vários dias que começou antes de hoje e não acabou. desde: as que
+ * acabaram antes deste dia ficam como eram, sem voltar (o uma_vez do store.js).
  */
-export function umaVezPassadas({ occurrences, checks = {}, parts = {}, feriados = true, now = Date.now(), emCurso = false }) {
+export function umaVezPassadas({ occurrences, checks = {}, parts = {}, feriados = true, now = Date.now(), emCurso = false, desde = "" }) {
   const d = new Date(now);
   const t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const vezes = new Map();
@@ -514,7 +515,7 @@ export function umaVezPassadas({ occurrences, checks = {}, parts = {}, feriados 
     const { cal, raw } = o;
     if (raw.rrule || raw.recurrence_id || vezes.get(`${cal}|${raw.uid}`) !== 1) continue;
     const end = msOf(raw.end);
-    if (!((emCurso ? msOf(raw.start) < t0 : end <= t0) && end > t0 - ATE_DIAS * DAY)) continue;
+    if (!((emCurso ? msOf(raw.start) < t0 : end <= t0) && end > t0 - ATE_DIAS * DAY) || (desde && end <= dateOf(desde).getTime())) continue;
     const k = o.k || parseKind(raw.description);
     if (!k || k.kind !== "rotina" || k.after) continue;
     const key = o.key || occurrenceKey(cal, raw);
@@ -592,7 +593,7 @@ export function medsList(catalog) {
   return [...by.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 200);
 }
 
-export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new Map(), late = 30, alertsOn = true, features = () => 7, reach = () => false, now = Date.now(), away = null, feriados = true }) {
+export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new Map(), late = 30, alertsOn = true, features = () => 7, reach = () => false, now = Date.now(), away = null, feriados = true, desde = "" }) {
   // 1.192.0: Opções › Feriados desligado: o Pular feriados das rotinas não vale (o feriado conta como um dia qualquer)
   const pulaFeriado = (k, d) => feriados && !!k.skipHolidays && !!feriado(d);
   const today = new Date(now);
@@ -622,7 +623,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new 
   const movedToday = new Map();
   const recriadas = [];
   const copies = afterCopies(occurrences);
-  const passadas = umaVezPassadas({ occurrences, checks, parts, feriados, now });
+  const passadas = umaVezPassadas({ occurrences, checks, parts, feriados, now, desde });
   // how late, in days: due before or during the vacation, it counts from the day back; and a holiday does not make it late (due
   // on one: late from the next day that is not)
   const atrasoDe = (k, due) => {

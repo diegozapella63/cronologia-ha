@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { actor } from "./actor.js";
 import { DadosAviso, TENTAR_DE_NOVO, tirar } from "./dados-aviso.js";
-import { cleanAway, mirrorLists, NOW_CARDS, nowOrder, deOutra, foldText } from "./kinds.js";
+import { cleanAway, mirrorLists, NOW_CARDS, nowOrder, deOutra, foldText, ymdOf } from "./kinds.js";
 import { VERSION_RE } from "./data.js";
 import { dadosSeguem } from "./series.js";
 import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
@@ -347,6 +347,7 @@ function normalize(raw, strict = false) {
     const x = limpaVez(v);
     if (x) out.vez[id.slice(0, 600)] = x;
   }
+  if (YMD_RE.test(raw.uma_vez || "")) out.uma_vez = raw.uma_vez;
   if (Array.isArray(raw.gente)) out.gente = raw.gente.filter((n) => typeof n === "string" && n.trim()).map((n) => n.trim().slice(0, 60)).slice(-MAX_GENTE);
   const sc = obj(raw.score);
   out.score = {
@@ -413,7 +414,18 @@ export class Store {
       if (v) this.data = v.data;
       if (this.arquivo.estragou(porque, v)) this.flush({ version: false });
     }
+    this._umaVez();
     this.prune();
+  }
+
+  /**
+   * 1.232.4: a rotina «Só uma vez» por fazer continua no Agora, a que acaba deste dia em diante (umaVezPassadas). Ao atualizar, são 7
+   * dias: voltavam de uma vez as de dois meses que ninguém marcou. Sem nenhuma marca (uma instalação nova ou o Começar do zero), as de
+   * hoje: voltavam também as já feitas.
+   */
+  _umaVez() {
+    const d = new Date();
+    if (!this.data.uma_vez) this.data.uma_vez = ymdOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (Object.keys(this.data.checks).length ? 7 : 0)));
   }
 
   /** A versão anterior mais nova (/data/versoes) que abre: {name, data}, ou null. */
@@ -466,6 +478,7 @@ export class Store {
     this.copiaDeAntes(reason, extra, copia);
     this.arquivo.trocados();
     this.data = dadosSeguem(next, trocas);
+    this._umaVez();
     this.prune();
     this.flush({ version: false });
     return this.data;
@@ -485,7 +498,7 @@ export class Store {
    */
   resetAll(extra = null) {
     // 1.128.0: the copy of before keeps `extra` too ({events}: the events taken out of the calendars), to bring them back
-    return this.replaceAll({ ...this.data, checks: {}, parts: {}, vez: {}, score: null }, "antes-de-zerar", extra);
+    return this.replaceAll({ ...this.data, checks: {}, parts: {}, vez: {}, uma_vez: "", score: null }, "antes-de-zerar", extra);
   }
 
   /**

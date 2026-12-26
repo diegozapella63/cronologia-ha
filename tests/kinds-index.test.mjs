@@ -554,6 +554,11 @@ describe("buildIndex: a rotina «Só uma vez» que ficou por fazer (1.232.4)", (
     const velha = index([doc("2026-08-31")]);
     assert.deepEqual([velha.routines, velha.catalog], [[], []]);
   });
+  it("desde: as que acabaram antes desse dia não voltam (a de ontem segue como sempre)", () => {
+    const occs = [doc("2026-10-26"), doc("2026-10-24", { uid: "doc2", days: 3 }), doc("2026-10-25", { uid: "doc3" })];
+    assert.deepEqual(linha(index(occs, { desde: "2026-10-26" })).map((l) => l[1]), [7, 7], "a que acabou em 26/10, também a de vários dias");
+    assert.deepEqual(linha(index([doc("2026-11-01")], { desde: TODAY })), [["Buscar o documento", undefined, true, false]]);
+  });
   it("só a de uma vez: a vez mudada de uma série e as de um calendário que não diz a repetição seguem como antes", () => {
     const vez = doc("2026-10-30", { raw: { recurrence_id: "20261030" } });
     const semRegra = ["2026-10-29", "2026-10-30", "2026-10-31"].map((d) => doc(d));

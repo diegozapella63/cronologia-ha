@@ -137,6 +137,7 @@ export class Gerencia {
   async act(action, body) {
     const out = await this.request("POST", `/api/integracao/${action}`, body).catch((err) => {
       if (err.motivo) this.log.warn(`GerencIA: ${action} sem resposta (${err.motivo})`);
+      if (err.motivo) this.deNovo(true); // a leitura de daqui a 5 segundos mostra se foi feito
       throw err;
     });
     await this.refresh();

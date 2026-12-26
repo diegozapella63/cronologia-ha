@@ -881,6 +881,24 @@ describe("Store: versions and replaceAll (import, restore)", () => {
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "versoes", v[v.length - 1]), "utf8")).score.entries.length, 1, "the copy has the old placar");
     assert.deepEqual(onDisk().checks, {}, "written right away");
   });
+  it("1.232.4: a rotina de uma vez por fazer volta a de 7 dias antes de atualizar em diante; sem as marcas, só a de hoje", () => {
+    const marca = { "calendar.casa|a|2026-10-30": { at: new Date(NOW - 3 * DAY).toISOString(), kind: "rotina" } };
+    assert.equal(fresh().data.uma_vez, "2026-11-02", "uma instalação nova");
+    writeRaw({ version: 1, app: {}, calendars: {}, checks: marca });
+    const s = fresh();
+    assert.equal(s.data.uma_vez, "2026-10-26");
+    s.flush();
+    mock.timers.setTime(NOW + 5 * DAY);
+    const depois = fresh();
+    assert.equal(depois.data.uma_vez, "2026-10-26", "o dia não anda");
+    depois.resetAll();
+    assert.deepEqual([depois.data.uma_vez, onDisk().uma_vez], ["2026-11-07", "2026-11-07"], "sem as marcas, as já feitas voltariam");
+    depois.replaceAll({ version: 1, app: {}, calendars: {}, checks: marca }, "antes-de-importar");
+    assert.equal(depois.data.uma_vez, "2026-10-31", "um arquivo de antes");
+    depois.replaceAll({ version: 1, app: {}, calendars: {}, checks: marca, uma_vez: "2026-09-30" }, "antes-de-importar");
+    assert.equal(depois.data.uma_vez, "2026-09-30", "o dia do arquivo");
+  });
+
   it("resetAll(extra) (1.128.0): the copy of before keeps the events taken out of the calendars", () => {
     const s = fresh();
     s.setApp({ accent: "azul" });

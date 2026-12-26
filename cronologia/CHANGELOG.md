@@ -3,7 +3,7 @@
 ## 1.232.4
 
 - **Rotina de só uma vez**: a que não foi feita no dia continua no Agora, em vermelho, até você marcar, pular ou apagar. Antes,
-  ela sumia no segundo dia. As que ficaram por fazer nos últimos 2 meses voltam a aparecer.
+  ela sumia no segundo dia. Ao atualizar, voltam a aparecer as que ficaram por fazer nos últimos 7 dias.
 - **ResolvIA fechado, ou o CronologIA**: os pontos, o prazo e o cômodo que um manda ao outro esperam o que estava fechado abrir.
   Antes, se perdiam. Com o ResolvIA 2.185.5 ou mais novo.
 - **Levar para o ResolvIA**: a rotina desfeita aqui e concluída de novo lá conta de novo.
@@ -14,8 +14,8 @@
 - **Nova conta**: com o GerencIA demorando a responder, a conta não entra mais duas vezes.
 - **Remédio acabando**: o **Desfazer** do **Tirar** devolve o item à lista de compras com a quantidade que ele tinha. Com o
   EconomIA 1.153.6 ou mais novo.
-- **Quadros do CorrerIA**: eles recebem até 40 linhas do que está para hoje e do que atrasou. Antes, eram 8, e uma manutenção
-  vencida podia ficar de fora. Com o CorrerIA 1.170.1 ou mais novo.
+- **Quadros do CorrerIA**: eles recebem até 40 linhas de cada tipo, do que está para hoje e do que atrasou. Antes, eram 8 ao
+  todo, e uma manutenção vencida podia ficar de fora. Com o CorrerIA 1.170.1 ou mais novo.
 
 ## 1.232.3
 

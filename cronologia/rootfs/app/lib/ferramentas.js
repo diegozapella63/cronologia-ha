@@ -579,7 +579,7 @@ export const FERRAMENTAS = [
   },
 ];
 // 1.126.0: the lines of the tool agora (the Agora of the CorrerIA shows them). 1.232.4: com 8, os remédios e as rotinas deixavam a
-// manutenção vencida de fora, e o quadro de lá dizia que não havia nenhuma
+// manutenção vencida de fora, e o quadro de lá dizia que não havia nenhuma. São 40 de cada tipo
 const AGORA_MAX = 40;
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 
@@ -1125,7 +1125,8 @@ export class Ferramentas {
       por(2, x.e.summary, dia ? "o dia todo" : x.s <= now.getTime() ? `agora, até ${hm(new Date(x.f))}` : `às ${hm(new Date(x.s))}`, "", dia ? "" : hm(new Date(x.s)));
     }
     itens.sort((p, q) => p.o - q.o || String(p.k).localeCompare(String(q.k)));
-    const out = { linhas: itens.slice(0, AGORA_MAX).map((i) => i.l), total: itens.length };
+    const vez = {};
+    const out = { linhas: itens.map((i) => i.l).filter((l) => (vez[l.tipo] = (vez[l.tipo] || 0) + 1) <= AGORA_MAX), total: itens.length };
     if (this.placarOn()) {
       const s = this.home.scoreIndex(now.getTime());
       out.placar = { periodo: { nome: s.current.label }, pontos: Object.fromEntries(s.rows.map((r) => [r.name, r.points])), lider: s.leader || (s.rows.some((r) => r.points) ? "empate" : "ninguém pontuou") };

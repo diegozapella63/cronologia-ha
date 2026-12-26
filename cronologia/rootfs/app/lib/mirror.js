@@ -129,10 +129,10 @@ export class Mirror {
     }
     if (st.routine_list) {
       const t0 = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate()).getTime();
-      const { checks, parts, app } = this.store.data;
+      const { checks, parts, app, uma_vez: desde } = this.store.data;
       const best = new Map(); // series -> earliest occurrence not done, from today on
       const occs = [...this.home.occurrences()];
-      const passadas = umaVezPassadas({ occurrences: occs, checks, parts, feriados: app.feriados !== false, now, emCurso: true });
+      const passadas = umaVezPassadas({ occurrences: occs, checks, parts, feriados: app.feriados !== false, now, emCurso: true, desde });
       for (const o of occs) {
         if (o.k.kind !== "rotina" || !o.raw.uid) continue;
         // a routine that comes back N days after done is a single event: its date is the next one, even when late (1.232.4: and

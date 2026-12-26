@@ -165,11 +165,19 @@ describe("Gerencia", () => {
     } finally {
       srv.close();
     }
+    mock.timers.enable({ apis: ["setTimeout"] });
+    let feita = false; // it was done there: the reading 5 s later shows it
     const f = mock.method(globalThis, "fetch", async () => {
+      if (feita) return reply(200, { contas: [{ id: "nova" }] });
+      feita = true;
       throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
     });
-    await assert.rejects(g.act("nova", { nome: "Internet", valor: 77 }), { code: "gerencia_error", message: frase });
+    const { g: outra } = make();
+    await assert.rejects(outra.act("nova", { nome: "Internet", valor: 77 }), { code: "gerencia_error", message: frase });
     assert.equal(f.mock.callCount(), 1);
+    mock.timers.tick(5000);
+    await outra.busy;
+    assert.deepEqual([f.mock.callCount(), outra.state.contas], [2, [{ id: "nova" }]]);
   });
   it("no answer (the apps open together after a power cut): again in 5, 15 and 30 s, then the usual pace; an answer stops it", async () => {
     mock.timers.enable({ apis: ["setTimeout"] });

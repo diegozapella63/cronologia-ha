@@ -427,7 +427,7 @@ export class Home {
     const now = Date.now();
     const { atraso, meds: alertsOn, caregivers } = this.settings();
     const occs = [...this.occurrences()];
-    const out = buildIndex({ occurrences: occs, checks: this.store.data.checks, parts: this.store.data.parts || {}, turnos: this.turnos(occs, now), late: atraso, alertsOn, features: (cal) => this.features(cal), reach: (n) => this.phonesOf(n).length > 0, now, away: this.store.data.app.away || null, feriados: this.store.data.app.feriados !== false });
+    const out = buildIndex({ occurrences: occs, checks: this.store.data.checks, parts: this.store.data.parts || {}, turnos: this.turnos(occs, now), late: atraso, alertsOn, features: (cal) => this.features(cal), reach: (n) => this.phonesOf(n).length > 0, now, away: this.store.data.app.away || null, feriados: this.store.data.app.feriados !== false, desde: this.store.data.uma_vez });
     // Alert buttons find their dose by a short hash (doses of yesterday, today and tomorrow).
     this.byHash.clear();
     const t0 = startOfDay(new Date(now)).getTime();
@@ -903,8 +903,8 @@ export class Home {
     }
     // Doses and chores: the one of today closest to now that is still open.
     const t0 = startOfDay(new Date()).getTime();
-    const { checks, app } = this.store.data;
-    const passadas = umaVezPassadas({ occurrences: occs, checks, feriados: app.feriados !== false, now }); // 1.232.4: a de uma vez que ficou para trás
+    const { checks, app, uma_vez: desde } = this.store.data;
+    const passadas = umaVezPassadas({ occurrences: occs, checks, feriados: app.feriados !== false, now, desde }); // 1.232.4: a de uma vez que ficou para trás
     const open = list
       .filter((o) => ["remedio", "rotina", "manutencao"].includes(o.k.kind) && o.start < t0 + DAY && (o.end > t0 || (o.k.after && !o.raw.rrule) || passadas.has(o.raw)) && !this.marcaDe(o))
       .sort((a, b) => mine(a) - mine(b) || Math.abs(a.start - now) - Math.abs(b.start - now))[0];

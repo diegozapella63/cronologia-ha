@@ -34,7 +34,8 @@ const abrir = async (prefs = null) => {
 const levada = async (nome) => (await stack.todoItems(LIST)).find((i) => i.summary === nome && /\[cr:/.test(i.description || ""));
 
 before(async () => {
-  stack = await startStack({ share: { "resolvia/integracao.json": { app: "ResolvIA", versao: "2.185.5", gravado_em: new Date().toISOString(), pontos: { "todo.casa": { "passar pano na casa": 15 } } } } });
+  // uma casa que já usava: numa instalação nova, a rotina de uma vez de antes de hoje não volta (o uma_vez do store.js)
+  stack = await startStack({ data: { uma_vez: day(-7) }, share: { "resolvia/integracao.json": { app: "ResolvIA", versao: "2.185.5", gravado_em: new Date().toISOString(), pontos: { "todo.casa": { "passar pano na casa": 15 } } } } });
   await abrir({ score: { enabled: true, participants: ["Davi", "Aurora"] }, mirror: { maint_list: null, routine_list: LIST } });
   for (const [summary, dia] of [["Lavar a caixa", 0], ["Buscar o documento", -3]])
     await stack.porFora("calendar/event/create", { entity_id: CAL, event: { summary, dtstart: day(dia), dtend: day(dia + 1), description: "#rotina\nQuem faz: Davi\nPontos: 10" } });

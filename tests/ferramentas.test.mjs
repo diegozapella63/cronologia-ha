@@ -1956,8 +1956,12 @@ describe("1.126.0: agora, each kind of line", () => {
     assert.deepEqual(r.placar, { periodo: { nome: "esta semana" }, pontos: { Ana: 10, Beto: 10 }, lider: "empate", premio: "Ana: Sorvete · Beto: Cinema" });
     const muitas = Array.from({ length: 45 }, (_, i) => ({ summary: `Tarefa ${i + 1}`, late: 1, who: "" }));
     s.f.index = () => ({ routines: muitas });
-    const cheia = await s.read("agora");
+    let cheia = await s.read("agora");
     assert.deepEqual([cheia.linhas.length, cheia.total], [40, 45], "the total says how many there are");
+    // 1.232.4: 40 of each type (with 40 in all, the late routines hid the maintenance again)
+    s.f.index = () => ({ routines: muitas, maint: [{ summary: "Calhas", state: "vencida", days: -2 }] });
+    cheia = await s.read("agora");
+    assert.deepEqual([cheia.linhas.length, cheia.total, cheia.linhas.filter((l) => l.tipo === "manutencao").map((l) => l.texto)], [41, 46, ["Calhas"]]);
     // the day, the bill of today, the line without a title
     s.f.index = () => ({ meds: [{ summary: "Probiótico", state: "depois", time: "", who: "" }], routines: [{ summary: "", time: "", period: "", who: "" }, { summary: "Banheiro", period: "manha", time: "", who: "" }], bills: [{ summary: "Luz", due: hoje, value: 99.5 }], maint: [] });
     const r2 = await s.read("agora");

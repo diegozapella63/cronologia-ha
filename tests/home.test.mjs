@@ -1583,6 +1583,7 @@ describe("Home: points from the ResolvIA and automations", () => {
   it("1.232.4, cronologia_feito: a de uma vez que ficou para trás também conta; a já feita, não", async () => {
     const doc = { uid: "doc", summary: "Buscar o documento", start: "2026-10-30", end: "2026-10-31", description: "#rotina\nQuem faz: Davi\nPontos: 10" };
     const { home, store, log } = setup({ events: { [CAL]: [doc] } });
+    store.data.uma_vez = "2026-10-26"; // uma casa que já usava (numa instalação nova, a de antes não volta)
     home.onFeito({ nome: "Buscar o documento", quem: "Davi" });
     await flushPromises();
     assert.equal(store.data.checks[keyOf(doc)].by, "Davi");

@@ -96,7 +96,7 @@ describe("CorrerIA: the switch, the file and the key", () => {
     const r = await tool("agora");
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const j = JSON.parse(r.body.texto);
-    // 1.232.4: até 40 linhas (com 8, à noite os remédios atrasados enchiam todas, e a manutenção ficava só no total)
+    // 1.232.4: até 40 linhas de cada tipo (com 8, à noite os remédios atrasados enchiam todas, e a manutenção ficava só no total)
     assert.ok(j.linhas.some((l) => l.texto === "Limpar o ar-condicionado" && l.tom === "atrasado"), JSON.stringify(j.linhas));
     assert.equal(j.linhas.length, Math.min(j.total, 40));
     assert.deepEqual(j.placar.pontos, { Ana: 0, Beto: 0 });
