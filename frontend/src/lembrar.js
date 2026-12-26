@@ -14,7 +14,7 @@ export const LembrarMixin = (Base) =>
   class extends Base {
     /** O botão, embaixo do Pular; it: {key, summary}. */
     _botaoLembrar(it) {
-      return html`<button type="button" class="btn outline kind-act lembrar" @click=${() => this._abreLembrar(it)}>${icon("bell")}Lembrar alguém</button>`;
+      return html`<button type="button" class="btn outline lembrar" @click=${() => this._abreLembrar(it)}>${icon("bell")}Lembrar alguém</button>`;
     }
 
     _abreLembrar(it) {

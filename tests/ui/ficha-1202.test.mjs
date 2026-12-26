@@ -83,7 +83,7 @@ describe("a janela do compromisso", () => {
   it("os vãos: 10 px entre as linhas de botões, sem as margens de antes", () => {
     assert.match(css, /\.ev-info > \.ev-facts \{ margin-bottom: 0; \}/);
     assert.match(css, /\.ev-acts \{ display: grid; gap: 10px; margin-bottom: 10px; \}/);
-    assert.match(css, /\.ev-acts > \.field\.who-act, \.ev-acts > \.btn\.kind-act, \.ev-acts > \.btn\.kind-skip, \.ev-acts > \.btn\.ev-done-btn, \.ev-acts > \.kind-later, \.ev-acts > \.kind-state \{ margin: 0; \}/);
+    assert.match(css, /\.ev-acts > \.field\.who-act, \.ev-acts > \.btn\.kind-act, \.ev-acts > \.btn\.lembrar, \.ev-acts > \.btn\.kind-skip, \.ev-acts > \.btn\.ev-done-btn, \.ev-acts > \.kind-later, \.ev-acts > \.kind-state \{ margin: 0; \}/);
     assert.match(css, /\.ev-acts \+ \.sheet-actions, \.ev-acts \+ \.sheet-note \{ margin-top: 0; \}/);
     assert.match(css, /grid-template-columns: 50px calc\(50% - 65px\) 1fr;/);
   });

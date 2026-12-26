@@ -1385,6 +1385,7 @@ export const calStyles = css`
   }
   .ev-acts > .field.who-act,
   .ev-acts > .btn.kind-act,
+  .ev-acts > .btn.lembrar,
   .ev-acts > .btn.kind-skip,
   .ev-acts > .btn.ev-done-btn,
   .ev-acts > .kind-later,
@@ -1404,7 +1405,7 @@ export const calStyles = css`
     gap: 10px;
   }
   @media (min-width: 520px) {
-    .ev-acts:is(.sc-linha, :has(> .kind-later.two:last-child)) + .sheet-actions:has(> .btn.lixeira):has(> .btn:nth-child(3):last-child) {
+    .ev-acts:is(.sc-linha, :has(> .kind-later.two:last-child), :has(> .kind-later.two + .lembrar)) + .sheet-actions:has(> .btn.lixeira):has(> .btn:nth-child(3):last-child) {
       display: grid;
       grid-template-columns: 50px calc(50% - 65px) 1fr;
     }
@@ -3362,7 +3363,8 @@ export const calStyles = css`
     flex: none;
     margin-top: 1px;
   }
-  .btn.kind-act {
+  .btn.kind-act,
+  .btn.lembrar {
     width: 100%;
     margin: 12px 0 2px;
   }

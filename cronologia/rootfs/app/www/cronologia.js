@@ -437,7 +437,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
         <span class="flabel">${e}</span>
         <span class="com-marca">${ad(l,s.title,i)}<textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta==="title"?"true":"false"} .value=${s.title} placeholder=${t} @scroll=${od} @input=${n=>this._setForm(this._dataDoTitulo(n.target.value))} @keydown=${n=>a&&n.key==="Enter"&&!n.shiftKey&&(n.preventDefault(),a())}></textarea></span>
         ${i?l`<button type="button" class="pick marca-acao" aria-label="${r}: ${i.diz}. Tirar a data e deixar “${i.trecho}” no nome" @click=${n=>(n.preventDefault(),this._setForm({...s.antes,frase:null,antes:null,fraseNao:i.trecho}))}>${id("calendar")}<span>${r}: ${i.diz}</span>${id("x")}</button>`:u}
-      </label>`}};var so=(o,e="")=>l`<svg class="i ${e}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ne(K[o]||K["calendar-clock"])}</svg>`,Of=o=>(o||"?").trim().charAt(0).toUpperCase(),zf=o=>o.length>1?`${o.slice(0,-1).join(", ")} e ${o.at(-1)}`:o[0],nd=o=>class extends o{_botaoLembrar(e){return l`<button type="button" class="btn outline kind-act lembrar" @click=${()=>this._abreLembrar(e)}>${so("bell")}Lembrar alguém</button>`}_abreLembrar(e){this._openSubSheet("lembrar",{key:e.key,nome:e.summary,indo:""}),this._lePessoasDoLembrar()}async _lePessoasDoLembrar(){this._comCelular=void 0,this.requestUpdate();try{this._comCelular=await this.api.lembrarPessoas()}catch{this._comCelular=null}this.requestUpdate()}_renderLembrar(){let e=this._form,t=this._comCelular,a=(t||[]).filter(i=>i.phone),s=(t||[]).filter(i=>!i.phone).map(i=>i.name);return l`${this._sheetHead("Lembrar algu\xE9m",null,"bell")}
+      </label>`}};var so=(o,e="")=>l`<svg class="i ${e}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ne(K[o]||K["calendar-clock"])}</svg>`,Of=o=>(o||"?").trim().charAt(0).toUpperCase(),zf=o=>o.length>1?`${o.slice(0,-1).join(", ")} e ${o.at(-1)}`:o[0],nd=o=>class extends o{_botaoLembrar(e){return l`<button type="button" class="btn outline lembrar" @click=${()=>this._abreLembrar(e)}>${so("bell")}Lembrar alguém</button>`}_abreLembrar(e){this._openSubSheet("lembrar",{key:e.key,nome:e.summary,indo:""}),this._lePessoasDoLembrar()}async _lePessoasDoLembrar(){this._comCelular=void 0,this.requestUpdate();try{this._comCelular=await this.api.lembrarPessoas()}catch{this._comCelular=null}this.requestUpdate()}_renderLembrar(){let e=this._form,t=this._comCelular,a=(t||[]).filter(i=>i.phone),s=(t||[]).filter(i=>!i.phone).map(i=>i.name);return l`${this._sheetHead("Lembrar algu\xE9m",null,"bell")}
         <p class="confirm-text">${e.nome}</p>
         <div class="field">
           ${t===void 0?l`<p class="field-hint">Procurando as pessoas da casa…</p>`:t===null?l`<p class="field-hint">Não consegui ver as pessoas da casa.</p><button type="button" class="btn outline" style="width:100%" @click=${()=>this._lePessoasDoLembrar()}>${so("rotate-ccw")}Tentar de novo</button>`:a.length?l`<div class="who-grid" role="group" aria-label="Quem recebe o lembrete">${a.map(i=>l`<button type="button" class="who-btn" style=${he(this._pColor(i.name),this._dark)} ?disabled=${!!e.indo} @click=${()=>this._lembra(i)}><span class="avatar xl">${e.indo===i.id?so("loader-circle","spin"):Of(i.name)}</span><b>${i.name}</b></button>`)}</div>`:l`<p class="field-hint">${so("info")}<span>${s.length?"Ningu\xE9m da casa tem o celular ligado no Home Assistant.":"Nenhuma pessoa da casa no Home Assistant."}</span></p>`}
@@ -6540,6 +6540,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
   }
   .ev-acts > .field.who-act,
   .ev-acts > .btn.kind-act,
+  .ev-acts > .btn.lembrar,
   .ev-acts > .btn.kind-skip,
   .ev-acts > .btn.ev-done-btn,
   .ev-acts > .kind-later,
@@ -6559,7 +6560,7 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     gap: 10px;
   }
   @media (min-width: 520px) {
-    .ev-acts:is(.sc-linha, :has(> .kind-later.two:last-child)) + .sheet-actions:has(> .btn.lixeira):has(> .btn:nth-child(3):last-child) {
+    .ev-acts:is(.sc-linha, :has(> .kind-later.two:last-child), :has(> .kind-later.two + .lembrar)) + .sheet-actions:has(> .btn.lixeira):has(> .btn:nth-child(3):last-child) {
       display: grid;
       grid-template-columns: 50px calc(50% - 65px) 1fr;
     }
@@ -8517,7 +8518,8 @@ html:not([data-foco="teclado"]) .wp .wp-nav:focus-visible,html:not([data-foco="t
     flex: none;
     margin-top: 1px;
   }
-  .btn.kind-act {
+  .btn.kind-act,
+  .btn.lembrar {
     width: 100%;
     margin: 12px 0 2px;
   }
