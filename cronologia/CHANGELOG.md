@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.234.0
+
+- **Lembrar alguém**: na ficha de uma rotina ou manutenção que falta, escolha uma pessoa da casa. No celular dela aparece «Ana
+  lembrou» com o nome da rotina e os botões **Concluir** e **Mais tarde (1 h)**. Concluir vale ali mesmo, sem abrir o app.
+- É um lembrete por rotina a cada hora. Feita em qualquer lugar, o aviso sai do celular.
+- **Na Conversa do CorrerIA**: peça «lembra o Beto de regar as plantas».
+
 ## 1.233.0
 
 - **A data escrita no nome**: no Adicionar, escreva «Dentista sexta às 15h», e o dia e a hora entram sozinhos. O app pinta esse

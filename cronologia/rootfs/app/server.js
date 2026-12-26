@@ -33,6 +33,7 @@ import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/r
 import { cartoesDoRelatorio } from "./lib/relatorio-textos.js";
 import { Historico, resumoDosDias, somaDias, ymdDe, indicadores, DIAS_MARCAS } from "./lib/historico.js";
 import { Home, ingressUrl } from "./lib/home.js";
+import { Lembrar } from "./lib/lembrar.js";
 import { FeriadosApi } from "./lib/feriados-api.js";
 import { Voos } from "./lib/voos.js";
 import { AwayCal } from "./lib/awaycal.js";
@@ -677,6 +678,7 @@ const comecarDoZero = () =>
     }
     replaced(store.resetAll({ events: cals }), "começar do zero");
     recados.zerar(); // 1.232.4
+    lembrar.zerar(); // 1.234.0
     let apagados = 0;
     for (const c of cals) {
       const uids = [...new Map(c.events.map((e) => [e.uid, e.summary]))];
@@ -817,6 +819,7 @@ const ferramentas = new Ferramentas({
   prefsChanged: () => pushPrefs(), // 1.120.0: cronologia_mudar_calendario: as telas abertas veem na hora
   deleteEvent: (cal, uid, opts) => changeEvent("calendar/event/delete", cal, uid, null, opts),
   apagados: () => apagados.lista(),
+  lembrar: (key, person, de) => lembrarDe(key, person, de), // 1.234.0
   trazerDeVolta,
   copias: () => copiasAntigas(home),
   tirarCopias: semCopias,
@@ -827,6 +830,28 @@ const ferramentas = new Ferramentas({
     return ai.extract({ text, images, kind: "arquivo" }); // Uso da IA: Ler arquivo pelo CorrerIA
   },
 });
+// 1.234.0 (a ideia RE-N04): Lembrar alguém: uma rotina ou manutenção que falta, no celular da pessoa, com Concluir e Mais
+// tarde (lib/lembrar.js, igual no ResolvIA). A chave é a da ocorrência, a do Feito
+const lembrar = new Lembrar({
+  app: "CronologIA",
+  ha,
+  dir: DATA_DIR,
+  icone: "mdi:calendar-clock",
+  log,
+  acabou: "Essa já foi feita ou saiu da agenda.",
+  acha: (key) => home.paraLembrar(key),
+  conclui: (key, p) => ferramentas.chamar("marcar_feito", { id: key }, { pessoa: { id: p.id, nome: p.name }, cliente: "celular" }),
+  url: () => ingressUrl(),
+});
+ha.subscribe({ type: "subscribe_events", event_type: "mobile_app_notification_action" }, (ev) => lembrar.chegou(ev && ev.data).catch((err) => log.warn(`Lembrete: ${err.message}`)));
+setInterval(() => lembrar.tick().catch((err) => log.warn(`Lembretes: ${err.message}`)), 60 * 1000);
+/** Lembra a pessoa (o person.* dela) de uma rotina ou manutenção; de: o nome de quem pediu. */
+async function lembrarDe(key, person, de) {
+  await home.loadPeople(); // um celular ligado agora à pessoa já vale
+  const p = home.persons.get(person);
+  if (!p) throw Object.assign(new Error("Essa pessoa não está no Home Assistant."), { code: "not_a_person" });
+  return lembrar.manda(key, { ...p, phones: home.celularesDe(p) }, { de });
+}
 // sensor.cronologia_proximo (1.78.0): the next appointment, with Sensores no Home Assistant on
 const nextSensor = new NextSensor({
   rest: HA_REST, token: TOKEN, log, enabled: () => store.data.app.sensors_on === true,
@@ -1161,6 +1186,14 @@ class Session {
       }
 
       // the tests go to a person (on the phones tied to them in Home Assistant), never to a device picked here
+      // 1.234.0: Lembrar alguém, na ficha: {key, para: "person.x"}
+      case "cronologia/lembrar":
+        if (typeof msg.key !== "string" || !msg.key) return this.error(id, "invalid_format", "Item inválido");
+        return this.result(id, await lembrarDe(msg.key, String(msg.para || ""), home.personOfUser(this.user.id, this.user.name)));
+      case "cronologia/lembrar/people":
+        await home.loadPeople();
+        return this.result(id, [...home.persons.values()].map((p) => ({ id: p.id, name: p.name, phone: home.celularesDe(p).length > 0, me: !!p.user_id && p.user_id === this.user.id })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")));
+
       case "cronologia/score/remind_test":
         await home.testScoreReminder(home.personOfUser(this.user.id, this.user.name));
         return this.result(id);

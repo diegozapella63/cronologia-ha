@@ -225,6 +225,14 @@ export const FERRAMENTAS = [
     entrada: obj({ id: ID, feito: { type: "boolean", description: "Padrão: true." }, quem: { type: "string", description: "Quem fez (uma pessoa do placar) ou todos." }, parte: { type: "integer", enum: [25, 50, 75], description: "Feita em parte (só rotina): a porcentagem." }, data: { type: "string", description: "AAAA-MM-DD, de 60 dias atrás até hoje. Padrão: hoje." } }, ["id"]),
   },
   {
+    // 1.234.0: Lembrar alguém, o da ficha
+    nome: "lembrar_alguem",
+    titulo: "Lembrar alguém",
+    grava: true,
+    descricao: "Manda uma rotina ou manutenção que falta ao celular de uma pessoa da casa, com um botão para concluir. No máximo um lembrete por tarefa a cada hora.",
+    entrada: obj({ id: ID, pessoa: { type: "string", description: "O nome de quem recebe, como no Home Assistant." } }, ["id", "pessoa"]),
+  },
+  {
     nome: "pular",
     titulo: "Pular esta vez",
     grava: true,
@@ -728,8 +736,8 @@ export class Ferramentas {
    * fetchEvents(cal, startIso, endIso) -> events; createEvent(cal, ev), updateEvent(cal, uid, ev, {recurrence_id,
    * recurrence_range}), deleteEvent(cal, uid, opts): the same as the screen's commands.
    */
-  constructor({ indicadores = null, arquivos = null, voos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, apagados = () => [], trazerDeVolta = null, copias = () => [], tirarCopias = null, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
-    Object.assign(this, { indicadores, arquivos, voos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, apagados, trazerDeVolta, copias, tirarCopias, log, ler, awaySync, prefsChanged, backup });
+  constructor({ lembrar = null, indicadores = null, arquivos = null, voos = null, store, home, gerencia, gerenciaOn = () => false, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, apagados = () => [], trazerDeVolta = null, copias = () => [], tirarCopias = null, log, ler = null, awaySync = () => {}, prefsChanged = () => {}, setApp = null, backup = null }) {
+    Object.assign(this, { lembrar, indicadores, arquivos, voos, store, home, gerencia, gerenciaOn, calStates, fetchEvents, createEvent, updateEvent, deleteEvent, apagados, trazerDeVolta, copias, tirarCopias, log, ler, awaySync, prefsChanged, backup });
     // 1.123.0: as opções pela IA gravam pelo mesmo caminho da tela (o applyApp do server.js); sem ele (testes), só o store
     // a revisão: as férias e os deméritos também passam por aqui (o applyApp do server.js: a tela aberta vê na hora);
     // sem ele (nos testes), o store e, nas férias, o awaySync
@@ -2096,6 +2104,22 @@ export class Ferramentas {
     const c = ((this.gerencia.state && this.gerencia.state.contas) || []).find((x) => x.id === cid);
     if (!c) throw erro(`Conta do GerencIA não encontrada: ${cid}. Veja as contas em cronologia_resumo.`);
     return c;
+  }
+
+  /** 1.234.0: Lembrar alguém: quem recebe, pelo nome (o inteiro ou o primeiro); quem pediu vai no aviso. */
+  async _lembrar_alguem(a, ctx) {
+    const o = this.ocorrencia(linha(a.id, 600));
+    if (!o || !["rotina", "manutencao"].includes(o.k.kind)) throw erro(`Não achei essa rotina ou manutenção: ${linha(a.id, 600)}. Os ids estão em cronologia_resumo.`);
+    const nome = foldText(linha(a.pessoa, 40));
+    const todos = [...this.home.persons.values()];
+    const para = todos.find((p) => foldText(p.name) === nome) || todos.find((p) => nome && foldText(p.name).split(" ")[0] === nome);
+    if (!para) throw erro(`Não achei essa pessoa no Home Assistant: ${linha(a.pessoa, 40) || "(sem nome)"}. Há: ${todos.map((p) => p.name).join(", ")}.`);
+    try {
+      const r = await this.lembrar(o.key, para.id, ctx.nome);
+      return `Lembrete enviado para o celular de ${r.para}: ${r.nome}.`;
+    } catch (e) {
+      throw e.code ? erro(e.message) : e;
+    }
   }
 
   async _marcar_feito(a, ctx, now) {

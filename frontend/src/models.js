@@ -1453,7 +1453,9 @@ export const ModelsMixin = (Base) =>
         ${k.notes ? html`<div class="fact notes">${icon("file-text")}<span>${k.notes}</span></div>` : nothing}`;
       if (parte === "info") return info;
       // 1.232.0: o Comprei mais e o Pôr na lista do remédio que a pessoa conta
-      const acoes = k.kind === "remedio" ? html`${action}${this._renderEstoqueAcoes(e)}` : action;
+      // 1.234.0: e o Lembrar alguém, na rotina e na manutenção que faltam
+      const falta = action !== nothing && ["rotina", "manutencao"].includes(k.kind) && (!chk || (chk.part && !restToday));
+      const acoes = k.kind === "remedio" ? html`${action}${this._renderEstoqueAcoes(e)}` : falta ? html`${action}${this._botaoLembrar({ key: e.key, summary: e.summary })}` : action;
       if (parte === "acoes") return acoes;
       return html`${info}${acoes}`;
     }

@@ -1,5 +1,6 @@
 # As ideias novas de 26/12/2026 no CronologIA (o dono: "começa por todas do resolvia"; a RE-N03 e a RE-N04 valem aqui também),
-# no celular (390 e 320 px) e no computador: a data escrita no nome, no Evento, na Tarefa e na Conta (1.233.0).
+# no celular (390 e 320 px) e no computador: a data escrita no nome, no Evento, na Tarefa e na Conta (1.233.0), e
+# Lembrar alguém, na ficha de uma rotina (1.234.0).
 import json, os, shutil, subprocess, time, urllib.request
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -19,11 +20,14 @@ os.makedirs(f"{data}/media"); os.makedirs(f"{data}/share/resolvia"); os.makedirs
 json.dump({"app": "ResolvIA", "versao": "2.186.0", "gravado_em": datetime.now(ZoneInfo("UTC")).isoformat(), "prazos": True, "sem_prazo": [], "pontos": {}, "repete": {}}, open(f"{data}/share/resolvia/integracao.json", "w"))
 procs = [subprocess.Popen(["node", f"{REPO}/dev/fake-ha.mjs"], env=dict(os.environ, TZ=TZ, FAKE_MEDIA_DIR=f"{data}/media"), stdout=open(f"{data}/fake.log", "w"), stderr=subprocess.STDOUT)]
 time.sleep(0.6)
-aenv = dict(os.environ, TZ=TZ, CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
+aenv = dict(os.environ, TZ=TZ, CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", CRONOLOGIA_DEV_USER_ID="u-aurora", CRONOLOGIA_DEV_USER_NAME="Aurora", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share")
 procs.append(subprocess.Popen(["node", f"{REPO}/cronologia/rootfs/app/server.js"], env=aenv, stdout=open(f"{data}/app.log", "w"), stderr=subprocess.STDOUT))
 time.sleep(1.2)
 day = lambda n: (datetime.now(ZoneInfo(TZ)) + timedelta(days=n)).strftime("%Y-%m-%d")
 todos = lambda e="todo.casa": json.loads(urllib.request.urlopen(f"http://127.0.0.1:8123/dev/todo?entity_id={e}").read())
+avisos = lambda: json.loads(urllib.request.urlopen("http://127.0.0.1:8123/dev/notifications").read())
+def toca(acao):
+    urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8123/dev/fire", data=json.dumps({"event_type": "mobile_app_notification_action", "data": {"action": acao}}).encode(), method="POST"))
 # o fundo do campo e o campo: a mesma letra, a mesma largura e as mesmas linhas, senão a marca sai do lugar
 MARCA = """(el) => { const t = el.shadowRoot.querySelector('.com-marca textarea'), f = el.shadowRoot.querySelector('.marca-fundo'), a = getComputedStyle(t), b = getComputedStyle(f), r = t.getBoundingClientRect(), q = f.getBoundingClientRect();
   const dif = [...a].filter((k) => /^(font|letter|word|line|text-(rendering|transform|indent|align)|padding|border-.*-width|tab|overflow-wrap|hyphens|white-space)/.test(k) && a.getPropertyValue(k) !== b.getPropertyValue(k)).map((k) => `${k}: ${a.getPropertyValue(k)} | ${b.getPropertyValue(k)}`);
@@ -97,6 +101,34 @@ def tela(b, w, h, tema):
     acao.click(); pg.wait_for_timeout(200)
     check(acao.count() == 0 and form("date") == day(0) and campo.input_value().endswith("amanhã"), f"{tag}: um toque desfaz")
     fecha()
+
+    # ---- Lembrar alguém: a primeira rotina de hoje que falta
+    HOJE = "const d = new Date(); d.setHours(0, 0, 0, 0); const evs = el._events(d, new Date(d.getTime() + 86400000)).filter((e) => e.kind && e.kind.kind === 'rotina' && e.uid && e.start >= d.getTime());"
+    r = a.evaluate("(el) => { " + HOJE + " const e = evs.find((e) => !el._checkOf(e)); el._openEvent(e); return {key: e.key, nome: e.summary}; }"); pg.wait_for_timeout(500)
+    bt = sheet.locator(".btn.lembrar")
+    bt.scroll_into_view_if_needed()
+    m = bt.evaluate("(b) => { const r = b.getBoundingClientRect(), c = b.parentNode.getBoundingClientRect(), p = b.previousElementSibling.getBoundingClientRect(); return [Math.round(r.height), Math.round(r.left - c.left), Math.round(c.right - r.right), Math.round(r.top - p.bottom)]; }")
+    check(m == [50, 0, 0, 10] if fone else m[0] == 50 and m[2:] == [0, -50], f"{tag}: Lembrar alguém na largura da ficha, a 10 px dos outros; no computador, na linha deles ({m})")
+    foto("ficha")
+    bt.click(); pg.wait_for_timeout(700)
+    check("Lembrar alguém" in sheet.locator("h3").inner_text() and sheet.locator(".confirm-text").inner_text() == r["nome"], f"{tag}: a janela diz qual rotina")
+    check([x.strip() for x in sheet.locator(".who-btn b").all_inner_texts()] == ["Aurora", "Davi"], f"{tag}: quem tem celular, à vista")
+    foto("lembrar")
+    antes = len(avisos())
+    sheet.locator(".who-btn", has_text="Davi").click(); pg.wait_for_timeout(900)
+    novos = [x for x in avisos()[antes:] if "lembrou" in str(x.get("title"))]
+    check(novos and novos[0]["title"] == "CronologIA · 🔔 Aurora lembrou" and novos[0]["message"].startswith(r["nome"]) and all(x["service"] != "mobile_app_galaxy_s23" for x in novos), f"{tag}: só o celular do Davi recebe ({json.dumps(novos, ensure_ascii=False)[:300]})")
+    check(sheet.locator(".btn.lembrar").count() == 1, f"{tag}: depois, volta para a ficha")
+    bt.click(); pg.wait_for_timeout(700)
+    sheet.locator(".who-btn", has_text="Aurora").click(); pg.wait_for_timeout(700)
+    check("Davi recebeu este lembrete às" in sheet.locator("[role=alert]").inner_text(), f"{tag}: outro na mesma hora não vai, e a janela diz quando")
+    foto("lembrar-espera")
+    pg.go_back(); pg.wait_for_timeout(400)
+    check(sheet.locator(".btn.lembrar").count() == 1, f"{tag}: o Voltar do celular volta para a ficha")
+    fecha()
+    toca(novos[0]["data"]["actions"][0]["action"]); pg.wait_for_timeout(1500)
+    feito = a.evaluate("(el, r) => { " + HOJE + " const e = evs.find((e) => e.key === r.key), c = e && el._checkOf(e); return c && c.by; }", r)
+    check(feito == "Davi" and avisos()[-1].get("message") == "clear_notification", f"{tag}: o Concluir do celular conclui por ele e tira o aviso ({feito})")
     check(not errs, f"{tag}: nenhum erro na página ({errs})")
     ctx.close()
 

@@ -592,6 +592,15 @@ export class Api {
     return this.call("cronologia/score/remind_test", {});
   }
 
+  /** 1.234.0: Lembrar alguém: quem da casa tem celular, e o lembrete de uma rotina ou manutenção. */
+  lembrarPessoas() {
+    return this.call("cronologia/lembrar/people");
+  }
+
+  lembrar(key, para) {
+    return this.call("cronologia/lembrar", { key, para });
+  }
+
   exportUrl({ calendars, start, end }) {
     const u = new URL("api/export/ics", location.href);
     u.searchParams.set("calendars", calendars.join(","));

@@ -12,6 +12,7 @@ import { datePickField } from "./datepick.js";
 import { calendarStyles } from "./calendar.js";
 import { estilosMarca } from "./data-no-nome.js";
 import { diaSemFrase, TituloDataMixin } from "./titulo-data.js"; // 1.233.0: a data escrita no nome
+import { LembrarMixin } from "./lembrar.js"; // 1.234.0
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
 import { BuscaMixin, buscaStyles, naoVeio, temTudo } from "./busca.js";
@@ -246,7 +247,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))))))))) {
+class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
@@ -5248,6 +5249,7 @@ class CronologiaApp extends TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(Me
     else if (this._sheet === "copias") body = this._renderCopias();
     else if (this._sheet === "faltou") body = this._renderFaltou();
     else if (this._sheet === "who") body = this._renderWhoSheet();
+    else if (this._sheet === "lembrar") body = this._renderLembrar(); // 1.234.0
     else if (this._sheet === "parte") body = this._renderPartSheet();
     else if (this._sheet === "periodlog") body = this._renderPeriodLogSheet();
     else if (this._sheet === "todo") body = this._renderTodoSheet();

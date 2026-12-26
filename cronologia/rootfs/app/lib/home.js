@@ -342,7 +342,11 @@ export class Home {
   ownPhones(name) {
     if (!name) return [];
     const p = [...this.persons.values()].find((x) => foldText(x.name) === foldText(name) || foldText(x.name).split(" ")[0] === foldText(name));
-    if (!p) return [];
+    return p ? this.celularesDe(p) : [];
+  }
+
+  /** 1.234.0: os celulares de uma pessoa do Home Assistant, sem passar pelo nome. */
+  celularesDe(p) {
     return trackerPhones(p.trackers, this.targets, this.trackerDevices);
   }
 
@@ -1213,6 +1217,22 @@ export class Home {
     const m = this.voltaram.get(key);
     const raw = m && Date.now() - m.at < 10 * 60000 && this.movedRaw(m);
     return raw ? this.findOccurrence(occurrenceKey(m.cal, raw)) : null;
+  }
+
+  /**
+   * 1.234.0 (Lembrar alguém): a rotina ou manutenção que falta: {nome, mais: «Para hoje às 10:00»}; null, a feita, a pulada e a
+   * que saiu da agenda; undefined, com o calendário dela ainda por ler.
+   */
+  paraLembrar(key) {
+    const o = this.findOccurrence(key);
+    if (!o) return this.leu(this.trocas.chave(key).split("|")[0]) ? null : undefined;
+    const c = this.marcaDe(o);
+    if (!["rotina", "manutencao"].includes(o.k.kind) || (c && !c.part)) return null;
+    const hoje = startOfDay(new Date());
+    const dia = startOfDay(new Date(o.start));
+    const n = Math.round((dia - hoje) / DAY);
+    const quando = { "-1": "ontem", 0: "hoje", 1: "amanhã" }[n] || `${pad(dia.getDate())}/${pad(dia.getMonth() + 1)}`;
+    return { nome: o.raw.summary || "", mais: `${n < 0 ? "Era para" : "Para"} ${quando}${o.allDay || o.k.period ? "" : ` às ${hm(o.start)}`}` };
   }
 
   /**

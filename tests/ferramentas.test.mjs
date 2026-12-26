@@ -1084,6 +1084,40 @@ describe("apagados e trazer_de_volta (1.231.0)", () => {
 
 // ------------------------------------------------------------------ done, skipped, points
 
+describe("lembrar_alguem (1.234.0)", () => {
+  it("uma rotina que falta, pelo nome da pessoa; o que não deu volta como está", async () => {
+    const { f, home, call, refused } = setup();
+    home.persons.set("person.beto", { id: "person.beto", name: "Beto Souza", user_id: "u-beto", trackers: [] });
+    const foi = [];
+    f.lembrar = async (...x) => {
+      if (foi.length) throw Object.assign(new Error("Beto Souza recebeu este lembrete às 10:05."), { code: "wait" });
+      foi.push(x);
+      return { nome: "Tirar o lixo", para: "Beto Souza" };
+    };
+    const id = "calendar.casa|lixo|20261102";
+    assert.equal((await call("lembrar_alguem", { id, pessoa: "beto" })).texto, "Lembrete enviado para o celular de Beto Souza: Tirar o lixo.");
+    assert.deepEqual(foi, [[id, "person.beto", "Ana"]]);
+    await refused("lembrar_alguem", { id, pessoa: "Beto Souza" }, /recebeu este lembrete/);
+    await refused("lembrar_alguem", { id, pessoa: "Caio" }, /Não achei essa pessoa no Home Assistant: Caio\. Há: Ana, Beto Souza\./);
+    await refused("lembrar_alguem", { id: "calendar.casa|nada|20261102", pessoa: "Ana" }, /Não achei essa rotina ou manutenção/);
+  });
+  it("paraLembrar: o que falta, com o dia; a feita, a pulada, a conta e a que saiu, não; o calendário por ler, ainda não se sabe", async () => {
+    const { home, call } = setup();
+    const id = "calendar.casa|lixo|20261102";
+    const a = home.paraLembrar(id);
+    assert.equal(a.nome, "Tirar o lixo");
+    assert.match(a.mais, /^(Para|Era para) (hoje|ontem|amanhã|\d{2}\/\d{2})( às \d{2}:\d{2})?$/);
+    await call("marcar_feito", { id });
+    assert.equal(home.paraLembrar(id), null);
+    await call("marcar_feito", { id, feito: false });
+    assert.equal(home.paraLembrar(id).nome, "Tirar o lixo");
+    await call("pular", { id });
+    assert.equal(home.paraLembrar(id), null);
+    assert.equal(home.paraLembrar("calendar.casa|net|2026-11-04"), null, "uma conta");
+    assert.equal(home.paraLembrar("calendar.pessoal|x|20261102"), undefined, "um calendário que ninguém leu");
+  });
+});
+
 describe("marcar_feito and pular", () => {
   it("a chore: done by the person using it (points to them), or by someone else; again says it already is; undone", async () => {
     const { call, store, refused } = setup();
