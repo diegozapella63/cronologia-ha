@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.232.3
+
+- **Datas pela IA**: um dia sem o ano, como 05/01, vale o mais perto de hoje. Antes, em dezembro, o compromisso de janeiro ia
+  para o ano que passou.
+
 ## 1.232.2
 
 - **Calendário fora do ar**: quando um calendário não responde no Home Assistant, a IA diz qual é. Antes, os compromissos

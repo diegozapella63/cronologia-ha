@@ -631,8 +631,16 @@ const money = (v) => (v == null ? "" : `R$ ${Number(v).toFixed(2).replace(".", "
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const utcStamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
+/** The year of a DD/MM (1.232.3): the day nearest to today (in December «05/01» is next month; in January «30/12» was last week), the
+ *  first one from `desde` on (the end of a period, a new event) or the last one up to `limite` (when something was done). */
+function anoDoDia(m, d, hoje, { desde, limite } = {}) {
+  const dias = [0, 1, -1, 2].map((k) => new Date(hoje.getFullYear() + k, m - 1, d)).filter((t) => t.getMonth() === m - 1);
+  const valem = dias.filter((t) => (!desde || t >= desde) && (!limite || t <= limite)).sort((a, b) => Math.abs(a - (desde || hoje)) - Math.abs(b - (desde || hoje)));
+  return (valem[0] || hoje).getFullYear();
+}
+
 /** A day the AI wrote: AAAA-MM-DD, DD/MM/AAAA, DD/MM, hoje, amanhã, ontem (a real day of the calendar). */
-export function parseDia(v, hoje, campo = "data") {
+export function parseDia(v, hoje, campo = "data", semAno = {}) {
   const s = foldText(v);
   if (!s || s === "hoje") return startOfDay(hoje);
   if (s === "amanha") return addDays(hoje, 1);
@@ -643,7 +651,7 @@ export function parseDia(v, hoje, campo = "data") {
   let d;
   let r = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
   if (r) [y, m, d] = [r[1], r[2], r[3]].map(Number);
-  else if ((r = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(s))) [d, m, y] = [Number(r[1]), Number(r[2]), r[3] ? Number(r[3]) : hoje.getFullYear()];
+  else if ((r = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(s))) [d, m, y] = [Number(r[1]), Number(r[2]), r[3] ? Number(r[3]) : anoDoDia(Number(r[2]), Number(r[1]), hoje, semAno)];
   const t = r ? new Date(y, m - 1, d) : null;
   if (!t || t.getFullYear() !== y || t.getMonth() !== m - 1 || t.getDate() !== d) throw erro(`${campo}: data inválida (${v}). Use AAAA-MM-DD.`);
   return t;
@@ -1513,7 +1521,7 @@ export class Ferramentas {
   async _agenda(a, ctx, now) {
     const hoje = startOfDay(now);
     const de = a.de ? parseDia(a.de, hoje, "de") : hoje;
-    const ate = a.ate ? parseDia(a.ate, hoje, "ate") : addDays(de, 7);
+    const ate = a.ate ? parseDia(a.ate, hoje, "ate", { desde: de }) : addDays(de, 7);
     if (ate < de) throw erro("O fim do período (ate) vem antes do começo (de).");
     if ((ate - de) / DAY > MAX_DIAS) throw erro(`Período grande demais (até ${MAX_DIAS} dias).`);
     const cal = a.calendario ? this.calendario(a.calendario) : null;
@@ -1572,7 +1580,7 @@ export class Ferramentas {
     let lista;
     if (a.de || a.ate) {
       const de = a.de ? parseDia(a.de, hoje, "de") : hoje;
-      const ate = a.ate ? parseDia(a.ate, hoje, "ate") : addDays(de, 365);
+      const ate = a.ate ? parseDia(a.ate, hoje, "ate", { desde: de }) : addDays(de, 365);
       if (ate < de) throw erro("ate antes de de.");
       if ((ate - de) / DAY > MAX_DIAS) throw erro(`Período grande demais: até ${MAX_DIAS} dias.`);
       lista = feriadosEntre(ymd(de), ymd(ate));
@@ -1701,7 +1709,7 @@ export class Ferramentas {
     for (const [campo, tipos] of Object.entries(so)) if (a[campo] != null && a[campo] !== "" && !tipos.includes(tipo)) throw erro(`${campo} só vale para tipo ${tipos.join(" ou ")}.`);
     const hoje = startOfDay(now);
     const noMes = noMesPedido(a.no_mes);
-    const dia = fromYmd(noFimDoMes(ymd(parseDia(a.data, hoje, "data")), noMes, ymd(hoje)));
+    const dia = fromYmd(noFimDoMes(ymd(parseDia(a.data, hoje, "data", { desde: addDays(hoje, -60) })), noMes, ymd(hoje)));
     const inicio = a.inicio ? parseHora(a.inicio, "inicio") : null;
     const fim = a.fim ? parseHora(a.fim, "fim") : null;
     if (fim && !inicio) throw erro("fim sem inicio: mande o inicio também (ou nenhum dos dois, para o dia todo).");
@@ -1743,7 +1751,7 @@ export class Ferramentas {
         if (!(k.value > 0)) throw erro("Conta precisa do valor (em reais).");
       } else {
         const every = a.a_cada ? this.cadaManutencao(a.a_cada) : { n: 6, unit: "meses" };
-        const ultima = a.ultima_vez ? parseDia(a.ultima_vez, hoje, "ultima_vez") : hoje;
+        const ultima = a.ultima_vez ? parseDia(a.ultima_vez, hoje, "ultima_vez", { limite: hoje }) : hoje;
         if (ultima > hoje) throw erro("ultima_vez não pode ser depois de hoje.");
         Object.assign(k, { who, every, warn: 7, history: [ymd(ultima)], points: pontos, rooms: [], equips: [] });
       }
@@ -1774,7 +1782,7 @@ export class Ferramentas {
       ev.end = ymd(addDays(first, 1));
       allDay = true;
     } else if (allDay) {
-      const last = a.data_fim ? parseDia(a.data_fim, hoje, "data_fim") : dia;
+      const last = a.data_fim ? parseDia(a.data_fim, hoje, "data_fim", { desde: dia }) : dia;
       if (last < dia) throw erro("data_fim vem antes da data.");
       ev.start = ymd(dia);
       ev.end = ymd(addDays(last, 1));
@@ -1793,7 +1801,7 @@ export class Ferramentas {
     if (cada) {
       let r = comFimDoMes(rruleDe(cada), noMes);
       if (a.repete_ate) {
-        const end = parseDia(a.repete_ate, hoje, "repete_ate");
+        const end = parseDia(a.repete_ate, hoje, "repete_ate", { desde: startOfDay(first) });
         if (end < first) throw erro("repete_ate vem antes do começo.");
         r += allDay ? `;UNTIL=${ymd(end).replace(/-/g, "")}` : `;UNTIL=${utcStamp(new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59))}`;
       }
@@ -1848,7 +1856,7 @@ export class Ferramentas {
     const noMes = noMesPedido(a.no_mes);
     const daSerie = "repete_ate" in a || escopo === "este_e_proximos" || !raw.recurrence_id;
     const noFim = noMes || (a.repete === undefined && !a.a_cada && daSerie ? fimDoMes(raw.rrule) : "");
-    const day = fromYmd(noFimDoMes(ymd("data" in a ? parseDia(a.data, hoje, "data") : s0), noFim));
+    const day = fromYmd(noFimDoMes(ymd("data" in a ? parseDia(a.data, hoje, "data", { desde: addDays(hoje, -60) }) : s0), noFim));
     if (a.dia_todo === true && (a.inicio || a.fim)) throw erro("dia_todo com inicio ou fim: escolha um.");
     const allDay = a.dia_todo === true || (!a.inicio && wasAllDay);
     if (allDay && a.dia_todo === false) throw erro("Para tirar do dia todo, mande o inicio.");
@@ -1917,7 +1925,7 @@ export class Ferramentas {
       const r = a.repete !== undefined ? a.repete : cada ? Object.keys(REPETE).find((k) => REPETE[k] && cadaDaRegra(REPETE[k]).unit === cada.unit) : noMes && noMes !== "dia" && freq !== REPETE.mensal ? "mensal" : freq ? "igual" : null;
       if (r === null) throw erro("Diga a repetição: repete.");
       if (r !== "igual" && !(r in REPETE)) throw erro(`repete: ${Object.keys(REPETE).join(", ")}.`);
-      const fim = r === "nao" ? (raw.rrule ? day : null) : a.repete_ate ? parseDia(a.repete_ate, hoje, "repete_ate") : null;
+      const fim = r === "nao" ? (raw.rrule ? day : null) : a.repete_ate ? parseDia(a.repete_ate, hoje, "repete_ate", { desde: startOfDay(day) }) : null;
       if (r === "nao" && !raw.rrule) throw erro("Esse evento não se repete.");
       if (fim && fim < day) throw erro("repete_ate vem antes deste dia.");
       let base = r === "nao" ? freq : cada ? rruleDe(cada) : r === "igual" ? agora : REPETE[r];
@@ -1974,7 +1982,8 @@ export class Ferramentas {
     }
     if (!a.de || !a.ate) throw erro("Diga de e ate (as datas das férias), ou cancelar.");
     const hoje = startOfDay(now);
-    const v = cleanAway({ from: ymd(parseDia(a.de, hoje, "de")), to: ymd(parseDia(a.ate, hoje, "ate")) });
+    const de = parseDia(a.de, hoje, "de");
+    const v = cleanAway({ from: ymd(de), to: ymd(parseDia(a.ate, hoje, "ate", { desde: de })) });
     if (!v) throw erro("As datas das férias não valem: ate vem depois de de, em até um ano.");
     if (v.to < ymd(hoje)) throw erro("Essas férias já passaram.");
     this.setApp({ away: v });

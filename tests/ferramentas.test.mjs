@@ -257,11 +257,26 @@ describe("dates, times and ids as the AI writes them", () => {
     };
     assert.equal(d("2026-12-25"), "2026-12-25");
     assert.equal(d("25/12/2026"), "2026-12-25");
-    assert.equal(d("5/1"), "2026-1-5");
+    assert.equal(d("5/1"), "2027-1-5"); // in November, the next January
+    assert.equal(d("20/10"), "2026-10-20");
     assert.equal(d(""), "2026-11-2");
     assert.equal(d("Amanhã"), "2026-11-3");
     assert.equal(d("depois de amanhã"), "2026-11-4");
     assert.equal(d("ontem"), "2026-11-1");
+    // DD/MM without the year, around the turn of the year: the nearest day
+    for (const [v, now, certo] of [
+      ["05/01", [2026, 11, 26], [2027, 0, 5]], ["30/12", [2027, 0, 2], [2026, 11, 30]], ["20/12", [2026, 11, 26], [2026, 11, 20]],
+      ["10/09", [2026, 11, 26], [2026, 8, 10]], ["29/02", [2027, 11, 1], [2028, 1, 29]],
+    ]) assert.equal(+parseDia(v, new Date(...now)), +new Date(...certo), `${v} em ${now}`);
+    // the end of a period comes after its start; what was done is never ahead
+    const natal = at(2026, 12, 25);
+    assert.equal(+parseDia("10/01", natal, "ate", { desde: at(2026, 12, 20) }), +at(2027, 1, 10));
+    assert.equal(+parseDia("31/12", natal, "ate", { desde: at(2027, 1, 1) }), +at(2027, 12, 31));
+    assert.equal(+parseDia("20/12", natal, "ate", { desde: at(2026, 12, 20) }), +at(2026, 12, 20), "the same day");
+    assert.equal(+parseDia("15/03", natal, "ultima_vez", { limite: natal }), +at(2026, 3, 15));
+    assert.equal(+parseDia("30/12", at(2027, 1, 2), "ultima_vez", { limite: at(2027, 1, 2) }), +at(2026, 12, 30));
+    assert.throws(() => parseDia("30/02", hoje), /inválida/);
+    assert.throws(() => parseDia("10/13", hoje), /inválida/);
     assert.throws(() => parseDia("2026-02-30", hoje, "data"), /data: data inválida \(2026-02-30\)\. Use AAAA-MM-DD/);
     assert.throws(() => parseDia("sexta", hoje), /inválida/);
   });
@@ -576,6 +591,17 @@ describe("criar_compromisso", () => {
     const r = await call("criar_compromisso", { titulo: "Praia", data: "2026-12-26", data_fim: "2026-12-30" });
     assert.deepEqual(calls[1][2], { summary: "Praia", start: "2026-12-26", end: "2026-12-31" });
     assert.match(r.texto, /26\/12\/2026 \(sábado\) a 30\/12\/2026, dia todo · Casa/);
+  });
+  it("DD/MM without the year crosses the turn of the year (1.232.3)", async () => {
+    const { call, calls } = setup();
+    await call("criar_compromisso", { titulo: "Praia", data: "28/12", data_fim: "05/01" });
+    assert.deepEqual(calls[0][2], { summary: "Praia", start: "2026-12-28", end: "2027-01-06" });
+    const r = await call("criar_compromisso", { titulo: "Dentista", data: "15/01", inicio: "10:00", repete: "mensal", repete_ate: "15/06" });
+    assert.equal(calls[1][2].rrule, "FREQ=MONTHLY;UNTIL=20270616T025959Z");
+    assert.match(r.texto, /15\/01\/2027/);
+    await call("criar_compromisso", { titulo: "Filtro", tipo: "manutencao", a_cada: "1 ano", ultima_vez: "20/12" });
+    assert.equal(calls[2][2].start, "2026-12-20", "the last time is never ahead of today: December of the year before");
+    assert.match((await call("ferias", { de: "20/12", ate: "05/01" })).texto, /20\/12\/2026.*05\/01\/2027/);
   });
   it("repeating: every week until a day (the until of a timed event at 23:59 here, in UTC), every year", async () => {
     const { call, calls } = setup();
