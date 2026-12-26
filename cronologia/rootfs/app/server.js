@@ -8,6 +8,7 @@
 // - Models (remédio, conta, rotina, manutenção): doses taken, chores done,
 //   phone alerts for doses, sensors, and the bills of the GerencIA app.
 import { recusa } from "./lib/administra.js";
+import { falhaDoPrograma, NAO_DEU } from "./lib/falha.js";
 import { NAO_ABRIU } from "./lib/dados-aviso.js";
 import { NextSensor } from "./lib/proximo.js";
 import http from "node:http";
@@ -143,7 +144,11 @@ const DO_HA = [
 function dizer(err) {
   if (["ha_fora", "disconnected"].includes(err.code) || (err.message === HA_FORA && !ha.ready)) return SEM_CONEXAO;
   const texto = err.message || String(err);
-  if (!err.doHA) return texto;
+  if (!err.doHA) {
+    const frase = falhaDoPrograma(err); // 1.232.1: a mensagem do programa, em inglês, fica no registro
+    if (frase) log.warn(`Falhou: ${err.stack || texto}`);
+    return frase || texto;
+  }
   log.warn(`Home Assistant: ${texto}`);
   return (DO_HA.find(([re]) => re.test(texto)) || [0, "O Home Assistant recusou. Veja o motivo no Registro do app e tente de novo."])[1];
 }
@@ -1623,7 +1628,7 @@ async function handleData(fmt, res) {
     if (fmt === "json") return download(res, Buffer.from(JSON.stringify(data, null, 1)), "application/json; charset=utf-8", `${name}.json`);
     return download(res, backupZip(data, cals, VERSION, range, arquivos.paraZip(), fora), "application/zip", `${name}.zip`);
   } catch (err) {
-    sendJson(res, 502, { error: err.message });
+    sendJson(res, 502, { error: dizer(err) });
   }
 }
 
@@ -1667,7 +1672,7 @@ async function handleImport(req, res) {
       sendJson(res, 200, await pedidoDaTela(() => trazerDados(raw, "antes-de-importar", `importado de ${name || "arquivo"}`, anexosDoZip(buf))));
     } catch (err) {
       log.warn(`Importação falhou: ${err.message}`);
-      sendJson(res, 400, { error: err.message, code: err.code || "failed" });
+      sendJson(res, 400, { error: dizer(err), code: err.code || "failed" });
     }
   });
 }
@@ -1777,7 +1782,7 @@ async function handleRelatorio(url, res, pdfMode) {
     const body = cronologiaReportPdf(data, { periodLabel: r.label, calLabel, accent, cartoes: cartoesDoRelatorio(relatorio_ordem, relatorio_ocultos) });
     download(res, body, "application/pdf", `cronologia-relatorio-${r.startYmd}.pdf`);
   } catch (err) {
-    sendJson(res, 500, { error: err.message });
+    sendJson(res, 500, { error: dizer(err) });
   }
 }
 
@@ -1810,7 +1815,7 @@ async function handleExport(url, res) {
     res.end(body);
     log.info(`Exportado .ics: ${cals.map((c) => `${c.entity_id} (${c.series.length})`).join(", ")}`);
   } catch (err) {
-    sendJson(res, err.code === "invalid_format" ? 400 : 502, { error: err.message });
+    sendJson(res, err.code === "invalid_format" ? 400 : 502, { error: dizer(err) });
   }
 }
 
@@ -1843,7 +1848,8 @@ async function handleTools(req, res) {
   } catch (err) {
     if (err.status === 400 || err.status === 404) return sendJson(res, err.status, { erro: err.message });
     log.warn(`CorrerIA: ${nome} falhou: ${err.message}`);
-    return sendJson(res, 500, { erro: `Não deu certo: ${dizer(err)}` });
+    const frase = dizer(err);
+    return sendJson(res, 500, { erro: frase === NAO_DEU ? frase : `Não deu certo: ${frase}` });
   }
 }
 

@@ -105,9 +105,11 @@ export function telaGuardada(arquivo) {
 
 /** A request of the screen (through the ingress): its address in the browser, the X-Ingress-Path the ingress sends with
  * every request, kept in the file (600) when it changes. {tela: the address known ("" none yet), mudou: it changed now,
- * so the files that carry it are written again}. Anything else in the header (another path, a direct request) is ignored. */
+ * so the files that carry it are written again}. Anything else in the header (another path, a direct request) is ignored.
+ * The Home Assistant 2027.12 sends only the X-Forwarded-Prefix, with the same address. While both come, the X-Ingress-Path
+ * is the one read: an older Home Assistant lets a X-Forwarded-Prefix of the browser through. */
 export function lembrarTela(headers, arquivo) {
-  const p = String((headers && headers["x-ingress-path"]) || "").replace(/\/+$/, "");
+  const p = String((headers && (headers["x-ingress-path"] || headers["x-forwarded-prefix"])) || "").replace(/\/+$/, "");
   if (!telas.has(arquivo)) telas.set(arquivo, telaGuardada(arquivo));
   const antes = telas.get(arquivo);
   if (!TELA_RE.test(p) || p === antes) return { tela: antes, mudou: false };

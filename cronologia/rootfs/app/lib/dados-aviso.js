@@ -30,6 +30,25 @@ export function tirar(arq) {
   }
 }
 
+/**
+ * Pede ao disco para gravar de verdade o arquivo que acabou de ser trocado e a pasta dele, sem segurar o app. Sem isto, uma
+ * falta de luz nos segundos seguintes levava a última mudança. No Windows (só os testes), não dá para pedir numa pasta.
+ */
+export async function noDisco(file, sistema = process.platform) {
+  if (sistema === "win32") return;
+  for (const alvo of [file, path.dirname(file)]) {
+    let f = null;
+    try {
+      f = await fs.promises.open(alvo, "r");
+      await f.sync();
+    } catch (e) {
+      /* o arquivo já foi trocado de novo, ou o disco não aceita o pedido: vale a gravação de sempre */
+    } finally {
+      if (f) await f.close().catch(() => {});
+    }
+  }
+}
+
 export class DadosAviso {
   constructor(file, log) {
     this.file = file;
@@ -103,6 +122,7 @@ export class DadosAviso {
       if (this.ruim && !this.guardado && !this._guardar()) throw new Error("o arquivo que não abre ainda não foi guardado");
       fs.writeFileSync(tmp, texto);
       fs.renameSync(tmp, this.file);
+      this._pedirDisco();
     } catch (err) {
       tirar(tmp);
       this._falhou(CHEIO.has(err.code) ? "cheio" : "erro", () => this.log.error(`Não consegui salvar ${this.file}: ${err.message}. Tento de novo a cada 30 segundos.`));
@@ -111,6 +131,19 @@ export class DadosAviso {
     this.ruim = false;
     this._falhou("", () => this.log.info(`${this.file}: a gravação voltou.`));
     return true;
+  }
+
+  /** Um pedido por vez: o que é gravado enquanto o disco trabalha entra num pedido só, no fim. */
+  _pedirDisco() {
+    this.pedir = true;
+    if (this.pedindo) return;
+    this.pedindo = (async () => {
+      while (this.pedir) {
+        this.pedir = false;
+        await noDisco(this.file);
+      }
+      this.pedindo = null;
+    })();
   }
 
   _falhou(falha, registrar) {

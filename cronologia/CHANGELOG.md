@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.232.1
+
+- **Falta de luz**: o que você salva vai para o disco na hora. Antes, uma queda de energia logo depois podia levar a última
+  mudança.
+- **Erros na tela**: quando algo falha, a frase é sempre em português. Antes, podia aparecer o texto do programa, em inglês.
+
 ## 1.232.0
 
 - **Revezar**: na rotina, em **Quem faz**, toque em **Revezar** e nas pessoas, na ordem da vez. Quando a rotina fica feita, a vez passa para a próxima pessoa. O Agora, o Calendário e o Relatório dizem de quem é: «vez de Beto». O **Pular** e o **Amanhã** não passam a vez.

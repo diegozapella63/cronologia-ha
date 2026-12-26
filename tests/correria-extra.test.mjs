@@ -126,6 +126,14 @@ describe("a tela: o X-Ingress-Path guardado", () => {
     assert.equal(telaGuardada(arq), outro);
   });
 
+  it("o cabeçalho novo do Home Assistant (X-Forwarded-Prefix) vale quando o de sempre não vem", () => {
+    const arq = path.join(pasta(), "tela.txt");
+    assert.deepEqual(lembrarTela({ "x-forwarded-prefix": TOKEN + "/" }, arq), { tela: TOKEN, mudou: true });
+    const outro = "/api/hassio_ingress/Novo_Token-3";
+    assert.deepEqual(lembrarTela({ "x-ingress-path": TOKEN, "x-forwarded-prefix": outro }, arq), { tela: TOKEN, mudou: false }, "com os dois, o de sempre");
+    assert.deepEqual(lembrarTela({ "x-forwarded-prefix": "/outro" }, arq), { tela: TOKEN, mudou: false });
+  });
+
   it("um pedido sem o cabeçalho, ou com outro caminho, não muda nada e devolve o que já sabia", () => {
     const dir = pasta();
     const arq = path.join(dir, "tela.txt");

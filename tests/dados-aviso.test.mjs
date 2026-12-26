@@ -14,7 +14,7 @@ import { novaPagina, textoDe, botoesDe } from "./_pagina.mjs";
 novaPagina(); // o Lit procura o document quando carrega
 const nome = ["resolvia", "cronologia", "memoria"].find((a) => fs.existsSync(new URL(`../${a}/rootfs/app/server.js`, import.meta.url)));
 const { Store } = await import(`../${nome}/rootfs/app/lib/store.js`);
-const { DadosAviso, NAO_ABRIU, TENTAR_DE_NOVO, quandoFoi, tirar } = await import(`../${nome}/rootfs/app/lib/dados-aviso.js`);
+const { DadosAviso, NAO_ABRIU, TENTAR_DE_NOVO, noDisco, quandoFoi, tirar } = await import(`../${nome}/rootfs/app/lib/dados-aviso.js`);
 const { html } = await import("../frontend/vendor/lit-all.min.js");
 const { DadosAvisoMixin, dadosAvisoStyles, diaEHora } = await import("../frontend/src/dados-aviso.js");
 
@@ -337,5 +337,49 @@ describe("o que a tela conta", () => {
     toca(voltou._dadosCard());
     assert.deepEqual(voltou.pedidos, ["entendi"], "o recado, qualquer um tira");
     assert.equal(tela()._administra(), true, "sem saber quem é, sim: quem decide é o servidor");
+  });
+});
+
+describe("a falta de luz logo depois de salvar", () => {
+  const abre = fs.promises.open;
+  afterEach(() => { fs.promises.open = abre; });
+
+  it("o arquivo e a pasta vão para o disco, um pedido por vez, e o app não espera", async () => {
+    const d = pasta(), arq = path.join(d, ARQ), pedidos = [], soltar = [];
+    fs.promises.open = async (alvo, modo) => {
+      pedidos.push([path.relative(d, alvo), modo]);
+      return { sync: () => new Promise((ok) => soltar.push(ok)), close: async () => {} };
+    };
+    const disco = noDisco(arq, "linux");
+    for (let i = 0; i < 2; i++) {
+      await new Promise((ok) => setImmediate(ok));
+      soltar[i]();
+    }
+    await disco;
+    assert.deepEqual(pedidos, [[ARQ, "r"], ["", "r"]]);
+    await noDisco(arq, "win32");
+    assert.equal(pedidos.length, 2, "no Windows dos testes, nada");
+  });
+
+  it("o que o disco recusa não vira erro", async () => {
+    let fechados = 0;
+    fs.promises.open = async (alvo) => {
+      if (alvo.endsWith(ARQ)) throw Object.assign(new Error("sumiu"), { code: "ENOENT" });
+      return { sync: async () => { throw new Error("EINVAL"); }, close: async () => { fechados++; throw new Error("EBADF"); } };
+    };
+    await noDisco(path.join(pasta(), ARQ), "linux");
+    assert.equal(fechados, 1, "a pasta fecha mesmo assim");
+  });
+
+  it("várias gravações seguidas: um pedido para a primeira e um só para as outras", async () => {
+    const d = pasta(), a = new DadosAviso(path.join(d, ARQ), registro());
+    for (const cor of ["um", "dois", "tres"]) assert.equal(a.gravar(cor), true);
+    assert.equal(fs.readFileSync(a.file, "utf8"), "tres", "o arquivo já está trocado, sem esperar o disco");
+    assert.ok(a.pedindo);
+    await a.pedindo;
+    assert.equal(a.pedindo, null);
+    assert.equal(a.gravar("quatro"), true);
+    await a.pedindo;
+    assert.equal(fs.readFileSync(a.file, "utf8"), "quatro");
   });
 });
