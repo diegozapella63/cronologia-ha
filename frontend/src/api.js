@@ -284,8 +284,22 @@ export class Api {
   }
 
   /** avisar (1.235.0): os minutos do Avisar antes; null tira. pedido (1.222.0): o número da janela; com ele, o Salvar de novo (deNovo) acha o que já entrou, em vez de criar outro. */
-  createEvent(entityId, event, { pedido, deNovo, avisar } = {}) {
-    return this.call("calendar/event/create", { entity_id: entityId, event, ...(pedido ? { pedido, de_novo: !!deNovo } : {}), ...(avisar == null ? {} : { avisar }) });
+  createEvent(entityId, event, { pedido, deNovo, avisar, etiqueta } = {}) {
+    return this.call("calendar/event/create", { entity_id: entityId, event, ...(pedido ? { pedido, de_novo: !!deNovo } : {}), ...(avisar == null ? {} : { avisar }), ...(etiqueta ? { etiqueta } : {}) });
+  }
+
+  /** 1.236.0 (CR-N06): a próxima etiqueta que a pessoa encostar: {tag, de}; {} em 1 minuto sem nenhuma. O mesmo pedido continua o de antes. */
+  lerEtiqueta(pedido) {
+    return this.call("cronologia/etiqueta/ler", { pedido });
+  }
+
+  pararEtiqueta(pedido) {
+    return this.call("cronologia/etiqueta/parar", { pedido });
+  }
+
+  /** A etiqueta de um item da agenda; "" tira. */
+  guardarEtiqueta(entityId, uid, etiqueta) {
+    return this.call("cronologia/etiqueta/guardar", { entity_id: entityId, uid, etiqueta });
   }
 
   /**
@@ -701,6 +715,18 @@ export class Api {
   /** Mandar ao Gemini Notebook: deixa na pasta de entrada daqui; o CorrerIA manda. */
   anexoNotebook(a) {
     return this._anexoPedido(`api/anexos/${a.hash}/${a.id}/notebook`, { method: "POST" });
+  }
+
+  /** 1.236.0 (CR-N03): quem tem remédio e as receitas de cada um: {pessoas: [{nome, receitas}], fora}. */
+  async folhaMedica() {
+    const res = await fetch(new URL("api/folha-medica", location.href));
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || `Erro ${res.status}`);
+    return body;
+  }
+
+  folhaPdfUrl({ quem, dias, cor }) {
+    return new URL(`api/folha-medica.pdf?${new URLSearchParams({ quem, dias, ...(cor ? { cor } : {}) })}`, location.href).href;
   }
 
   /** 1.176.0: dados para Gráficos e Relatório (e URL do PDF). */

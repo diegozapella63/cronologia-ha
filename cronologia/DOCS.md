@@ -212,6 +212,20 @@ A chave **Feriados** de **Mais › Configurações › Opções** (1.192.0, vem 
 
 Na janela da rotina, em **Opções**, a chave **Pular feriados** faz o feriado nacional não contar: nesse dia a rotina não aparece para fazer nem fica atrasada no dia seguinte (a que volta depois de feita conta o atraso a partir do primeiro dia que não é feriado). Feita mesmo assim, aparece como feita e ganha os pontos. Os feriados aparecem no **Agora** (na folhinha, o de hoje ou o próximo nos 7 dias seguintes) e no **Calendário** (no Mês, em vermelho e com o nome; na Semana, em 3 dias e no Dia, numa linha embaixo dos dias; na Lista, ao lado do dia), sem ir para os calendários do Home Assistant. A lista vem da BrasilAPI uma vez por ano (em dezembro, também a do ano seguinte), guardada em `/data/feriados.json`; sem internet, o app calcula as datas fixas e, pela Páscoa, o Carnaval, a Sexta-feira Santa e o Corpus Christi.
 
+### Etiqueta de encostar
+
+Uma etiqueta NFC no pote do remédio ou na porta da área de serviço marca **Feito** com um toque do celular (1.236.0):
+
+1. Grave a etiqueta no app Home Assistant, em **Configurações › Tags**. É preciso uma vez só por etiqueta.
+2. Na janela da rotina ou do remédio, abra **Opções** e toque em **Ler agora**.
+3. Encoste o celular na etiqueta. No **Editar**, ela já fica valendo; no **Adicionar**, vale ao salvar.
+
+- **Quem encosta é quem fez**: a rotina, a dose e os pontos vão para a pessoa do celular (a do aparelho no Home Assistant), e ela recebe um aviso curto com o que foi marcado.
+- **Remédio**: marca a dose mais perto daquela hora, a partir de 1 hora antes. Encostar de novo não marca outra dose.
+- **Rotina**: marca a de hoje ou a atrasada. Se não é dia dela, o aviso diz quando é a próxima.
+- Cada item tem uma etiqueta, e cada etiqueta é de um item: lida em outro, ela passa para ele. O **Tirar** desliga.
+- Na primeira vez, o celular pergunta se pode abrir a etiqueta. Só do iPhone XS em diante a leitura funciona sem abrir nada.
+
 ### Mais puladas e Esquecidas
 
 No fim de **Mais › Rotinas**, dois cartões ajudam a achar o que ficou para trás. **Mais puladas**: as rotinas puladas em 80% ou mais das vezes nos últimos 90 dias, e pelo menos 2 vezes (só o **Pular** conta; o **Amanhã** não). A conta é puladas ÷ (puladas + feitas), só nos dias em que era para ser; a de maior taxa primeiro, com «pulada 18 de 20 vezes (90%) em 90 dias» e quando foi feita pela última vez. **Esquecidas**: as paradas há pelo menos o dobro da frequência (uma de 30 dias sem ser feita há 60 dias ou mais), a pior primeiro, com a frequência, há quanto tempo foi feita (em vermelho) e o anel de quantas vezes foi feita das que deveria nos 90 dias; a que nunca foi feita conta desde que foi criada. Os feriados da rotina que pula feriados e os dias de **Férias** não contam, nem como pulada nem como feita. Em cada linha, **Fazer hoje** traz a próxima para hoje e **Mudar a repetição** abre o Editar; tocar no nome abre a ficha. Os cartões só aparecem quando têm alguma rotina, cada um na largura toda, um embaixo do outro; o **Procurar** vale para eles como para as seções de cima (o nome, quem faz, o lugar…), e somem na busca sem resultado e no **Selecionar**. No computador, as rotinas de cada cartão ficam em duas colunas, com a linha fina entre elas.
@@ -236,6 +250,18 @@ No remédio, em **Opções**, escreva em **Tenho em casa** quantos comprimidos, 
 - Os horários do mesmo remédio, da mesma pessoa, descontam da mesma caixa.
 - Para parar de contar, apague o número.
 - **Pôr na lista** põe o remédio na lista de compras do EconomIA (1.151.0 ou mais novo), e o mesmo botão tira. O **Desfazer** do Tirar devolve o item com a quantidade que ele tinha (1.153.6 ou mais novo). Ligue no EconomIA **Mais › Configurações › Opções › Reposição › Remédios do CronologIA**. Só o nome do remédio vai: quem toma, a dose e quanto resta ficam aqui.
+
+### Levar para o médico
+
+Em **Rotinas › Remédios**, no fim da lista, o **Levar para o médico** (1.236.0) monta uma folha em PDF de uma pessoa ou de um pet:
+
+- **Em uso**: cada remédio com a dose, os horários, a repetição, as observações e, quando o app viu começar, desde quando.
+- **Doses tomadas**: quantas das previstas foram marcadas no app no período. A dose que ninguém marcou conta como não tomada.
+- **Parou no período**: o que a pessoa tomava e não toma mais. Se a dose mudou, a de antes aparece aqui.
+- **Período**: 30 dias, 2, 3 ou 4 meses, ou **Outro**, até 4 meses.
+- **Receitas**: as dos **Anexos** dos remédios da pessoa, cada uma no seu arquivo.
+
+A folha só sai quando alguém da casa baixa: ela não vai para a IA nem para o CorrerIA. Se um calendário não responder, a janela e a folha dizem qual faltou.
 
 ### Anexos
 
@@ -520,7 +546,7 @@ actions:
 
 Os eventos abaixo funcionam com os sensores ligados ou não.
 
-Para marcar algo como feito de fora do app (uma automação, uma **etiqueta NFC** na geladeira), dispare o evento `cronologia_feito`:
+Para marcar algo como feito de fora do app (uma automação; para uma etiqueta NFC, use a **Etiqueta de encostar**), dispare o evento `cronologia_feito`:
 
 ```yaml
 action: event.fire

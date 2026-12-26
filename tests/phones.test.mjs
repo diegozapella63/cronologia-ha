@@ -54,7 +54,7 @@ describe("phones of a person", () => {
         ? { entities: [{ ei: "" }, { ei: "device_tracker.sem_nome", di: "d9" }, { ei: "device_tracker.fantasma", di: "missing" }] }
         : [{ id: "d9" }]),
     });
-    assert.deepEqual(partial.get("device_tracker.sem_nome"), { name: "", mobile: false });
+    assert.deepEqual(partial.get("device_tracker.sem_nome"), { id: "d9", name: "", mobile: false });
     assert.equal(partial.get("device_tracker.fantasma"), null);
     assert.equal(appTitle("CronologIA", ""), "CronologIA");
     assert.equal(appTitle("CronologIA", null), "CronologIA");

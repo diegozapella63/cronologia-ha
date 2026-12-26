@@ -8,6 +8,7 @@ import { scoreSettings, periodOf, tally, winnerOf } from "../../cronologia/rootf
 import { Noites } from "../../cronologia/rootfs/app/lib/sono.js";
 import { medInfoKey as medKey } from "../src/medinfo-ui.js";
 import { estoqueDaCasa, saiDaDose, tira, soma } from "../../cronologia/rootfs/app/lib/estoque.js";
+import { etiquetaDo } from "../../cronologia/rootfs/app/lib/etiqueta.js";
 import { turnosDe, depoisDe, aVez } from "../../cronologia/rootfs/app/lib/reveza.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -171,6 +172,7 @@ export class MockApi {
       caregivers: (this.prefs.app.alerts || {}).caregivers || [],
       tracked: ["calendar.remedios", "calendar.casa"],
       avisar: this.avisar || {}, // 1.235.0: o Avisar antes
+      etiquetas: this.etiquetas || {}, // 1.236.0: a Etiqueta de encostar
       // 1.191.0: as Mais puladas e as Esquecidas de Mais › Rotinas, como o servidor
       esquecidas: rotinasEsquecidas({ occurrences, checks: this.checks, away: this.prefs.app.away || null, now }),
       gerencia: this.prefs.app.gerencia_on ? clone(this.gerencia) : { ligado: false, desligado: true, contas: [], categorias: [] },
@@ -651,12 +653,47 @@ export class MockApi {
     }, 120);
   }
 
-  async createEvent(id, event, { avisar } = {}) {
+  async createEvent(id, event, { avisar, etiqueta } = {}) {
     await wait(80);
     this.model.create(id, event);
+    if (etiqueta) this._etiqueta(event, etiqueta);
     this._avisa(id, this.model.calendars[id].events.at(-1).uid, avisar);
     this._changed(id);
     return null;
+  }
+
+  /** 1.236.0: a Etiqueta de encostar, como o lib/etiquetas.js; na demonstração, a etiqueta chega sozinha. */
+  _etiqueta(ev, tag) {
+    const chave = etiquetaDo(ev);
+    this.etiquetas = Object.fromEntries(Object.entries(this.etiquetas || {}).filter(([c, t]) => c !== chave && t !== tag));
+    if (tag) this.etiquetas[chave] = tag;
+    for (const cb of this.homeSubs) cb(clone(this._homeIndex()));
+  }
+
+  async lerEtiqueta() {
+    await wait(1200);
+    return { tag: `demo-${Object.keys(this.etiquetas || {}).length + 1}` };
+  }
+
+  async pararEtiqueta() {}
+
+  async guardarEtiqueta(cal, uid, tag) {
+    this._etiqueta(this.model.calendars[cal].events.find((e) => e.uid === uid), tag);
+  }
+
+  /** 1.236.0: Levar para o médico; sem servidor, o PDF não baixa. */
+  async folhaMedica() {
+    await wait(120);
+    const nomes = new Set();
+    for (const c of Object.values(this.model.calendars)) for (const e of c.events) {
+      const m = parseKind(e.description);
+      if (m && m.kind === "remedio" && m.who) nomes.add(m.who);
+    }
+    return { pessoas: [...nomes].sort().map((nome) => ({ nome, receitas: [] })), fora: [] };
+  }
+
+  folhaPdfUrl() {
+    return "#";
   }
 
   /** 1.235.0: o Avisar antes, como o lib/agenda-avisa.js. */

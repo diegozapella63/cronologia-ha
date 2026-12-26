@@ -87,7 +87,7 @@ describe("o cadastro: Opções › Tenho em casa", () => {
   it("vem vazio; a dose que diz a quantidade não pergunta quanto sai", async () => {
     const app = await abrir();
     const f = await editar(app, OMEGA);
-    assert.equal(t(app._renderEstoqueForm(f)), "Opções Tocar no silencioso Se ninguém marcar Tomei, o segundo aviso toca como um despertador. Tenho em casa O Agora avisa 5 dias antes de acabar. Cada dose tomada desconta daqui.");
+    assert.equal(t(app._renderEstoqueForm(f)), "Opções Tocar no silencioso Se ninguém marcar Tomei, o segundo aviso toca como um despertador. Tenho em casa O Agora avisa 5 dias antes de acabar. Cada dose tomada desconta daqui. Etiqueta de encostar Encoste o celular numa etiqueta NFC para marcar a dose. Ler agora");
     assert.equal(escreve(campo(app._renderEstoqueForm(f), "Tenho em casa"), "3x"), "3");
     assert.match(t(app._renderEstoqueForm(app._form)), /^Opções · 3 cápsulas em casa Tocar no silencioso .* Tenho em casa/);
     assert.equal(campo(app._renderEstoqueForm(app._form), "Sai a cada dose"), undefined);

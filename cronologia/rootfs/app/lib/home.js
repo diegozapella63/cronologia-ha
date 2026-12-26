@@ -18,6 +18,7 @@ import { calendariosComCor, coresDasPessoas } from "./cores.js";
 import { Longe } from "./longe.js";
 import { Trocas } from "./trocar.js";
 import { AgendaAvisa } from "./agenda-avisa.js";
+import { Etiquetas } from "./etiquetas.js";
 import { medKey } from "./medinfo.js";
 import { estoqueDaCasa, saiDaDose } from "./estoque.js";
 import { diaDe } from "./series.js";
@@ -107,6 +108,8 @@ export class Home {
       achar: async () => Promise.reject(new Error("não achei no calendário")),
       mandar: (celular, aviso) => this.ha.send({ type: "call_service", domain: "notify", service: celular, service_data: ofApp(aviso) }),
     });
+    // 1.236.0 (CR-N06): a Etiqueta de encostar das rotinas e dos remédios
+    this.etiquetas = new Etiquetas({ store, log, home: this, mandar: (celular, aviso) => this.ha.send({ type: "call_service", domain: "notify", service: celular, service_data: ofApp(aviso) }) });
     this.persons = new Map(); // person.x -> {id, name, trackers}
     this.targets = new Set(); // mobile_app_x
     this.trackerDevices = null; // device_tracker.x -> {name, mobile}: from the registries (null: by the id)
@@ -130,6 +133,7 @@ export class Home {
 
   start() {
     this.ha.subscribe({ type: "subscribe_events", event_type: "mobile_app_notification_action" }, (ev) => this.onAction(ev && ev.data));
+    this.ha.subscribe({ type: "subscribe_events", event_type: "tag_scanned" }, (ev) => this.etiquetas.lida(ev));
     // the Extrato says where these came from
     this.ha.subscribe({ type: "subscribe_events", event_type: "cronologia_feito" }, (ev) => asActor({ by: this.participant(String((ev && ev.data && ev.data.quem) || "")), via: "Automação" }, () => this.onFeito(ev && ev.data, ev && ev.context)));
     this.ha.subscribe({ type: "subscribe_events", event_type: "cronologia_pontos" }, (ev) => (this.recados ? this.recados.chegou("cronologia_pontos", ev && ev.data) : this.doResolvia(ev && ev.data)));
@@ -331,6 +335,14 @@ export class Home {
     return byName ? byName.name : (displayName || "").trim().split(/\s+/)[0] || "";
   }
 
+  /** 1.236.0: quem encostou o celular na etiqueta: a pessoa do aparelho ou, sem ela, a do usuário do Home Assistant; "" não sei. */
+  quemEncostou(aparelho, userId) {
+    const gente = [...this.persons.values()];
+    const doAparelho = (t) => ((this.trackerDevices && this.trackerDevices.get(t)) || {}).id === aparelho;
+    const p = (aparelho && gente.find((x) => x.trackers.some(doAparelho))) || (userId && gente.find((x) => x.user_id === userId));
+    return p ? p.name : "";
+  }
+
   /** Marked as a pet in Mais › Avisos. */
   isPet(name) {
     const people = this.store.data.app.people || {};
@@ -459,7 +471,7 @@ export class Home {
       for (const e of estoque) e.na_lista = this.compras.naLista(e.nome);
       this.compras.olha(estoque.map((e) => e.nome));
     }
-    this.index = { ...out, estoque, compras, avisar: this.agenda.indice(), people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, ...(this.noites ? { sono: this.noites.index(people, new Date(now)) } : {}), score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
+    this.index = { ...out, estoque, compras, avisar: this.agenda.indice(), etiquetas: this.etiquetas.indice(), people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, ...(this.noites ? { sono: this.noites.index(people, new Date(now)) } : {}), score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
     const json = JSON.stringify({ ...this.index, at: null, meds: this.index.meds.map((m) => ({ ...m, late_min: Math.floor(m.late_min / 5) })) });
     if (json !== this.indexJson) {
       this.indexJson = json;

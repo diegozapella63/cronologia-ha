@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.236.0
+
+- **Levar para o médico**: em **Rotinas › Remédios**, escolha a pessoa e o período, de 30 dias a 4 meses, e baixe uma folha em
+  PDF com os remédios em uso, a dose, os horários, quantas doses foram tomadas e o que parou. As receitas guardadas nos Anexos
+  aparecem ali para baixar.
+- **Etiqueta de encostar**: na rotina ou no remédio, em **Opções**, toque em **Ler agora** e encoste o celular numa etiqueta NFC.
+  Dali em diante, encostar o celular nela marca **Feito**, ou a dose, em nome de quem encostou. O celular responde o que marcou.
+- Etiqueta nova precisa ser gravada antes no app Home Assistant, em **Configurações › Tags**.
+
 ## 1.235.0
 
 - **Avisar antes**: no compromisso, escolha 10 minutos, 1 hora, 1 dia ou **Outro**, e o aviso chega no celular com a hora e o

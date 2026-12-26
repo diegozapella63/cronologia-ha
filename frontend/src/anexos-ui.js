@@ -27,7 +27,7 @@ const NOME_OK = /\.(pdf|jpe?g|png|webp)$/i;
 
 export const tamanhoTexto = (n) => (n >= 1024 * 1024 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
 export const formatoDe = (mime) => (mime === "application/pdf" ? "PDF" : String(mime || "").split("/")[1] === "jpeg" ? "JPG" : String(String(mime || "").split("/")[1] || "").toUpperCase());
-const dataBR = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : "");
+export const dataBR = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : "");
 /** 1.201.0 (PADROES.md, «Todo botão com texto tem o ícone»): o ícone de cada rótulo, antes do nome. */
 export const ROTULO_IC = { boleto: "receipt", fatura: "file-text", comprovante: "circle-check", nota: "receipt", laudo: "clipboard-list", garantia: "shield", manual: "book-open", receita: "stethoscope", bula: "pill" };
 const rotuloDe = (tipo, k) => ((ROTULOS[tipo] || []).find(([x]) => x === k) || [])[1] || "";

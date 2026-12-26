@@ -47,6 +47,8 @@ import { AgoraResumoMixin, agoraResumoStyles, filaDoAgora } from "./agora-resumo
 import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
 import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Informações médicas nos remédios
 import { AvisarMixin } from "./avisar-ui.js"; // 1.235.0: o Avisar antes
+import { EtiquetaMixin } from "./etiqueta-ui.js"; // 1.236.0: a Etiqueta de encostar
+import { FolhaMixin } from "./folha-ui.js"; // 1.236.0: Levar para o médico
 import { MudouMixin } from "./mudou.js"; // 1.221.0: outra pessoa mudou o compromisso com a janela aberta
 import { SonoMixin } from "./sono-ui.js"; // 1.232.0: A noite (o Google Health do Home Assistant)
 import { EstoqueMixin } from "./estoque-ui.js"; // 1.232.0: quanto resta do remédio
@@ -171,10 +173,10 @@ export const sheetIc = (t = "") =>
   /^Apagar/.test(t) ? "trash" : /^Comprei/.test(t) ? "package" : /^Mudar|^Editar/.test(t) ? "pencil" : /^Adicionar|^Novo|^Nova/.test(t) ? "plus" : /^Prêmio/.test(t) ? "gift" : /^Extrato|^Pontos/.test(t) ? "trophy" :
   /^Versões/.test(t) ? "archive-restore" : /^Backups/.test(t) ? "archive" : /^Trazer|^Revisar/.test(t) ? "list-checks" : /^Quem fez/.test(t) ? "users" : /^Feito em parte/.test(t) ? "circle-pause" : /^Qualquer hora/.test(t) ? "clock" : /^Personalizar/.test(t) ? "sliders-horizontal" :
   /Outlook|^Exportar/.test(t) ? "external-link" : /^Ordem/.test(t) ? "grip-vertical" : /calendário/i.test(t) ? "calendar-days" : /^Manutenção/.test(t) ? "wrench" : /^Lendo/.test(t) ? "scan-text" :
-  /^Falar|disse/.test(t) ? "mic" : /^Colar/.test(t) ? "clipboard-paste" : /^Tarefa/.test(t) ? "list-checks" : /^Conversa/.test(t) ? "message-circle" : "calendar";
+  /^Levar para o médico/.test(t) ? "stethoscope" : /^Falar|disse/.test(t) ? "mic" : /^Colar/.test(t) ? "clipboard-paste" : /^Tarefa/.test(t) ? "list-checks" : /^Conversa/.test(t) ? "message-circle" : "calendar";
 /** The icon of the title of an option or of a field, by its words (when its template brings none). */
 const LABEL_IC = [
-  [/^Tipo/, "layout-grid"], [/^Tocar no silencioso/, "bell-ring"], [/^Tenho em casa|^Quantos você comprou/, "package"], [/^Sai a cada dose/, "pill"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
+  [/^Tipo/, "layout-grid"], [/^Tocar no silencioso/, "bell-ring"], [/^Etiqueta de encostar/, "nfc"], [/^Receitas/, "paperclip"], [/^Tenho em casa|^Quantos você comprou/, "package"], [/^Sai a cada dose/, "pill"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
   [/Trechos no Agora/, "notebook-pen"], [/^A noite no Agora/, "moon"], [/^O que sai na agenda/, "tv"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
   [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
   [/recompensas|^Marcar|pontos|^Pontos|placar|ganha|^Quantos pontos/i, "trophy"], [/^Se .* vencer/, "crown"], [/^Resultado|^Lembrete|^Avisar|^Aviso/, "bell"],
@@ -248,7 +250,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))))))))))) {
+class CronologiaApp extends FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
@@ -1670,6 +1672,7 @@ class CronologiaApp extends AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixi
   _closeSheet() {
     if (!this._sheet) return Promise.resolve();
     this._anxSt = null; // 1.193.0: os anexos são lidos de novo na próxima vez que a janela abrir
+    this._etiquetaPara(); // 1.236.0: o Ler agora aberto
     this._releaseImages();
     this._stopVoice();
     this._chatStop();
@@ -5256,6 +5259,7 @@ class CronologiaApp extends AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixi
     else if (this._sheet === "faltou") body = this._renderFaltou();
     else if (this._sheet === "who") body = this._renderWhoSheet();
     else if (this._sheet === "lembrar") body = this._renderLembrar(); // 1.234.0
+    else if (this._sheet === "medico") body = this._renderFolhaSheet(); // 1.236.0
     else if (this._sheet === "parte") body = this._renderPartSheet();
     else if (this._sheet === "periodlog") body = this._renderPeriodLogSheet();
     else if (this._sheet === "todo") body = this._renderTodoSheet();

@@ -9,6 +9,8 @@ import { fakeApi, hostOf } from "../_lit.mjs";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TituloDataMixin } from "../../frontend/src/titulo-data.js";
 import { LembrarMixin } from "../../frontend/src/lembrar.js";
+import { EtiquetaMixin } from "../../frontend/src/etiqueta-ui.js";
+import { FolhaMixin } from "../../frontend/src/folha-ui.js";
 
 const NOW = at(2026, 11, 17, 18);
 // Esvaziar lixos: done on the 15th (its "Feito em"), back 1 day after; the event stayed on the 15th
@@ -19,7 +21,7 @@ const lixo = (over = {}) => ({
   kind: { kind: "rotina", after: { n: 1, unit: "dias" }, history: ["2026-11-15"], points: 5 }, ...over,
 });
 
-class App extends hostOf(ModelsMixin, TituloDataMixin, LembrarMixin) {
+class App extends hostOf(ModelsMixin, TituloDataMixin, LembrarMixin, EtiquetaMixin, FolhaMixin) {
   constructor(routines = []) {
     super(fakeApi());
     this._home = { meds: [], routines, bills: [], maint: [], checks: {}, people: [], caregivers: [], gerencia: { ligado: false, contas: [] } };

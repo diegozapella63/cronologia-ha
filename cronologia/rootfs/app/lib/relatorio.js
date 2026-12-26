@@ -489,6 +489,61 @@ export function fraseDosPontos(pontos) {
   return { frase: `${a.nome} está na frente, com ${milhar(a.pontos)} pontos; ${b.nome} tem ${milhar(b.pontos)}.`, sinal: "neutro" };
 }
 
+/** O dia e a hora em que o PDF saiu: «26/12/2026 às 15:04». */
+export const quandoSaiu = (now) => `${brOf(ymdOf(now))} às ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+/** O cabeçalho dos PDFs daqui (o Relatório e, 1.236.0, a folha do médico): 74 de altura, e o texto começa 90 abaixo do y. */
+export function cabecalhoPdf(pdf, { M, W, y, cor, titulo, meta }) {
+  // 1.179.0 (o dono: "relatório fora do padrão igual os outros apps, faltou a parte do 'cabeçalho' bonitinho"): o
+  // cabeçalho dos apps (o do ResolvIA): a faixa na cor do app, Cronolog**IA** · agenda da família, o título e, embaixo,
+  // o período, a contagem e quando
+  pdf.rect(M, y, W, 74, { fill: "#F7F8FA", stroke: "#E2E6EC", width: 0.8, r: 10 });
+  pdf.rect(M, y, 6, 74, { fill: cor, r: 3 });
+  // 1.222.0 (FA-X26): o ícone do app no alto, como no ResolvIA
+  const u = 44 / 32;
+  const P = (px, py) => [M + 16 + px * u, y + 15 + py * u];
+  pdf.path([P(8, 6), P(24, 6), P(29, 11), P(29, 23.5), P(22.5, 30), P(8, 30), P(3, 25), P(3, 11)], { fill: cor, close: true });
+  pdf.path([P(22.5, 30), P(22.5, 25.4), P(24.4, 23.5), P(29, 23.5)], { fill: "#a9b0ba", close: true });
+  for (const py of [15.2, 19.8, 24.4]) for (const px of [6.6, 11.6, 16.6, 21.6]) if (py < 24 || px < 20) pdf.rect(...P(px, py), 3.6 * u, 3.2 * u, { fill: px === 16.6 && py === 19.8 ? "#10262b" : "#ffffff" });
+  for (const px of [11, 21]) pdf.line(...P(px, 2.8), ...P(px, 9.2), { color: "#151922", width: 2.2 * u, cap: 1 });
+  const tx0 = M + 72;
+  const wm = textWidth("Cronolog", 12, true);
+  pdf.text(tx0, y + 18, "Cronolog", { size: 12, bold: true, color: "#151922" });
+  pdf.text(tx0 + wm, y + 18, "IA", { size: 12, bold: true, color: cor });
+  pdf.text(tx0 + wm + textWidth("IA", 12, true), y + 18, "  ·  agenda da família", { size: 9.5, color: "#667085" });
+  pdf.text(tx0, y + 42, cleanTxt(titulo), { size: 19, bold: true, color: "#151922" });
+  pdf.text(tx0, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });
+}
+
+/** O pé de cada página dos PDFs daqui. */
+export function rodapePdf(pdf, { M, W, cor }) {
+  // 1.179.0 (o dono: "e o rodapé do relatório tá fora do padrão"): no pé de cada página, a marca da CorrerIA Code como no
+  // Sobre (o raio no quadrado inclinado na cor do app, Correr**IA** Code, DESENVOLVIMENTO DE SOFTWARES), no meio, e o número
+  // da página à direita, com mais de uma; o mesmo pé do ResolvIA
+  const totalPags = pdf.pages.length;
+  const oque = "DESENVOLVIMENTO DE SOFTWARES";
+  const nomeW = textWidth("CorrerIA Code", 10.5, true);
+  const blocoW = 16 + 8 + Math.max(nomeW, textWidth(oque, 6, true, 0.9));
+  pdf.pages.forEach((pg, idx) => {
+    pdf.ops = pg;
+    const fy = pdf.H - 34;
+    pdf.line(M, fy - 16, M + W, fy - 16, { color: "#E2E6EC", width: 0.6 });
+    const bx = pdf.W / 2 - blocoW / 2;
+    pdf.path(quadradoInclinado(bx + 8, fy + 1, 16, 4, -8), { fill: cor, close: true });
+    const ang = (-8 * Math.PI) / 180;
+    pdf.path(
+      RAIO.map(([zx, zy]) => [(zx - 12) * 0.46, (zy - 12) * 0.46]).map(([zx, zy]) => [bx + 8 + zx * Math.cos(ang) - zy * Math.sin(ang), fy + 1 + zx * Math.sin(ang) + zy * Math.cos(ang)]),
+      { fill: "#1a1210", close: true },
+    );
+    const tx = bx + 24;
+    pdf.text(tx, fy, "Correr", { size: 10.5, bold: true, color: "#151922" });
+    pdf.text(tx + textWidth("Correr", 10.5, true), fy, "IA", { size: 10.5, bold: true, color: cor });
+    pdf.text(tx + textWidth("CorrerIA", 10.5, true), fy, " Code", { size: 10.5, bold: true, color: "#151922" });
+    pdf.text(tx, fy + 9, oque, { size: 6, bold: true, color: "#667085", spacing: 0.9 });
+    if (totalPags > 1) pdf.text(M + W, fy + 4, `página ${idx + 1} de ${totalPags}`, { size: 8, color: "#667085", align: "right" });
+  });
+}
+
 /** Gera o PDF A4 do relatório do CronologIA (zero dependências, usando pdf.js). cartoes (1.230.0): os ids dos que aparecem, na
  *  ordem da Ordem dos cartões da tela (cartoesDoRelatorio). */
 export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", accent = "#62B5FF", now = new Date(), cartoes = cartoesDoRelatorio() } = {}) {
@@ -509,28 +564,9 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
     if (y + h > BOTTOM) novaPagina();
   };
 
-  // 1.179.0 (o dono: "relatório fora do padrão igual os outros apps, faltou a parte do 'cabeçalho' bonitinho"): o
-  // cabeçalho dos apps (o do ResolvIA): a faixa na cor do app, Cronolog**IA** · agenda da família, o título e, embaixo,
-  // o período, a contagem e quando
-  pdf.rect(M, y, W, 74, { fill: "#F7F8FA", stroke: "#E2E6EC", width: 0.8, r: 10 });
-  pdf.rect(M, y, 6, 74, { fill: cor, r: 3 });
-  // 1.222.0 (FA-X26): o ícone do app no alto, como no ResolvIA
-  const u = 44 / 32;
-  const P = (px, py) => [M + 16 + px * u, y + 15 + py * u];
-  pdf.path([P(8, 6), P(24, 6), P(29, 11), P(29, 23.5), P(22.5, 30), P(8, 30), P(3, 25), P(3, 11)], { fill: cor, close: true });
-  pdf.path([P(22.5, 30), P(22.5, 25.4), P(24.4, 23.5), P(29, 23.5)], { fill: "#a9b0ba", close: true });
-  for (const py of [15.2, 19.8, 24.4]) for (const px of [6.6, 11.6, 16.6, 21.6]) if (py < 24 || px < 20) pdf.rect(...P(px, py), 3.6 * u, 3.2 * u, { fill: px === 16.6 && py === 19.8 ? "#10262b" : "#ffffff" });
-  for (const px of [11, 21]) pdf.line(...P(px, 2.8), ...P(px, 9.2), { color: "#151922", width: 2.2 * u, cap: 1 });
-  const tx0 = M + 72;
-  const wm = textWidth("Cronolog", 12, true);
-  pdf.text(tx0, y + 18, "Cronolog", { size: 12, bold: true, color: "#151922" });
-  pdf.text(tx0 + wm, y + 18, "IA", { size: 12, bold: true, color: cor });
-  pdf.text(tx0 + wm + textWidth("IA", 12, true), y + 18, "  ·  agenda da família", { size: 9.5, color: "#667085" });
-  pdf.text(tx0, y + 42, "Relatório", { // 1.202.0 (o dono: "deve se chamar Relatório só.")
-    size: 19, bold: true, color: "#151922" });
-  const quando = `${brOf(ymdOf(now))} às ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, umMuitos(rep.resumo.total, "registro", "registros"), quando].filter(Boolean);
-  pdf.text(tx0, y + 60, cleanTxt(meta.join(" · ")), { size: 9.5, color: "#667085" });
+  // 1.202.0 (o dono: "deve se chamar Relatório só.")
+  const meta = [periodLabel || `${rep.periodo.startBr} a ${rep.periodo.endBr}`, calLabel, umMuitos(rep.resumo.total, "registro", "registros"), quandoSaiu(now)].filter(Boolean);
+  cabecalhoPdf(pdf, { M, W, y, cor, titulo: "Relatório", meta });
   y += 90;
 
   const r = rep.resumo;
@@ -772,31 +808,6 @@ export function cronologiaReportPdf(rep, { periodLabel = "", calLabel = "", acce
   if (!cartoes.includes("resumo")) notas();
   if (!cartoes.filter((id) => cartao[id]()).length && r.total) nota(SEM_CARTOES);
 
-  // 1.179.0 (o dono: "e o rodapé do relatório tá fora do padrão"): no pé de cada página, a marca da CorrerIA Code como no
-  // Sobre (o raio no quadrado inclinado na cor do app, Correr**IA** Code, DESENVOLVIMENTO DE SOFTWARES), no meio, e o número
-  // da página à direita, com mais de uma; o mesmo pé do ResolvIA
-  const totalPags = pdf.pages.length;
-  const oque = "DESENVOLVIMENTO DE SOFTWARES";
-  const nomeW = textWidth("CorrerIA Code", 10.5, true);
-  const blocoW = 16 + 8 + Math.max(nomeW, textWidth(oque, 6, true, 0.9));
-  pdf.pages.forEach((pg, idx) => {
-    pdf.ops = pg;
-    const fy = pdf.H - 34;
-    pdf.line(M, fy - 16, M + W, fy - 16, { color: "#E2E6EC", width: 0.6 });
-    const bx = pdf.W / 2 - blocoW / 2;
-    pdf.path(quadradoInclinado(bx + 8, fy + 1, 16, 4, -8), { fill: cor, close: true });
-    const ang = (-8 * Math.PI) / 180;
-    pdf.path(
-      RAIO.map(([zx, zy]) => [(zx - 12) * 0.46, (zy - 12) * 0.46]).map(([zx, zy]) => [bx + 8 + zx * Math.cos(ang) - zy * Math.sin(ang), fy + 1 + zx * Math.sin(ang) + zy * Math.cos(ang)]),
-      { fill: "#1a1210", close: true },
-    );
-    const tx = bx + 24;
-    pdf.text(tx, fy, "Correr", { size: 10.5, bold: true, color: "#151922" });
-    pdf.text(tx + textWidth("Correr", 10.5, true), fy, "IA", { size: 10.5, bold: true, color: cor });
-    pdf.text(tx + textWidth("CorrerIA", 10.5, true), fy, " Code", { size: 10.5, bold: true, color: "#151922" });
-    pdf.text(tx, fy + 9, oque, { size: 6, bold: true, color: "#667085", spacing: 0.9 });
-    if (totalPags > 1) pdf.text(M + W, fy + 4, `página ${idx + 1} de ${totalPags}`, { size: 8, color: "#667085", align: "right" });
-  });
-
+  rodapePdf(pdf, { M, W, cor });
   return pdf.build();
 }

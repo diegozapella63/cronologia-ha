@@ -2319,7 +2319,7 @@ describe("Home.start: the events of the Home Assistant, the people when it is re
     const visto = [];
     for (const m of ["onAction", "onFeito", "onPoints", "onDemerit"]) s.home[m] = (data) => visto.push([m, data, { ...actor() }]);
     s.home.start();
-    assert.deepEqual(Object.keys(subs).sort(), ["cronologia_demerito", "cronologia_feito", "cronologia_pontos", "mobile_app_notification_action"]);
+    assert.deepEqual(Object.keys(subs).sort(), ["cronologia_demerito", "cronologia_feito", "cronologia_pontos", "mobile_app_notification_action", "tag_scanned"]);
     subs.mobile_app_notification_action({ data: { action: "CR_TOMEI" } });
     subs.cronologia_feito({ data: { quem: "davi", chave: "k" }, context: {} });
     subs.cronologia_pontos({ data: { quem: "Aurora", acao: "somar" } });

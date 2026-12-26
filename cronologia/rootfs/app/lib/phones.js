@@ -27,7 +27,7 @@ export async function trackerDevices(ha) {
     for (const e of ents.entities) {
       if (!/^device_tracker\./.test(e.ei || "")) continue;
       const d = e.di ? byId.get(e.di) : null;
-      out.set(e.ei, d ? { name: d.name || "", mobile: (d.identifiers || []).some((i) => Array.isArray(i) && i[0] === "mobile_app") } : null);
+      out.set(e.ei, d ? { id: d.id, name: d.name || "", mobile: (d.identifiers || []).some((i) => Array.isArray(i) && i[0] === "mobile_app") } : null);
     }
     return out;
   } catch {

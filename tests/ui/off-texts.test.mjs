@@ -12,6 +12,8 @@ import { text, render, click, fakeApi, hostOf } from "../_lit.mjs";
 import { ModelsMixin } from "../../frontend/src/models.js";
 import { TituloDataMixin } from "../../frontend/src/titulo-data.js";
 import { LembrarMixin } from "../../frontend/src/lembrar.js";
+import { EtiquetaMixin } from "../../frontend/src/etiqueta-ui.js";
+import { FolhaMixin } from "../../frontend/src/folha-ui.js";
 import { EstoqueMixin } from "../../frontend/src/estoque-ui.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
@@ -22,7 +24,7 @@ const DAVI = { name: "Davi", person: "person.davi", pet: false, phone: true, car
 const ANA = { name: "Ana", person: "person.ana", pet: false, phone: true, care: null, reach: true };
 const SCORE = { enabled: true, participants: ["Davi", "Ana"], entries: [], rows: [] };
 
-class App extends hostOf(ModelsMixin, RewardsMixin, TasksMixin, EstoqueMixin, TituloDataMixin, LembrarMixin) {
+class App extends hostOf(ModelsMixin, RewardsMixin, TasksMixin, EstoqueMixin, TituloDataMixin, LembrarMixin, EtiquetaMixin, FolhaMixin) {
   constructor({ home = {}, app = {} } = {}) {
     super(fakeApi());
     this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [ANA, DAVI], caregivers: [], gerencia: { ligado: false, contas: [] }, score: null, ...home };

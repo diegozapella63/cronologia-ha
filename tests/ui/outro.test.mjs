@@ -370,12 +370,14 @@ describe("as janelas: o nome primeiro e sempre aberto, as chaves em Opções", (
     }
   });
 
-  it("sem a chave Feriados das Configurações, a rotina não tem o Opções", async () => {
+  it("sem a chave Feriados das Configurações, o Opções da rotina só tem a etiqueta (1.236.0)", async () => {
     const app = await novoApp();
     app._saveAppPrefs({ feriados: false });
     app._openKindForm({ kind: "rotina" });
     await espera(0);
-    assert.doesNotMatch(render(app.render()).html, /data-f="opcoes"|Pular feriados/);
+    const { html } = render(app.render());
+    assert.match(html, /data-f="opcoes"[\s\S]*Etiqueta de encostar/);
+    assert.doesNotMatch(html, /Pular feriados/);
   });
 });
 

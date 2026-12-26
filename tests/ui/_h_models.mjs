@@ -12,6 +12,8 @@ import { MudouMixin } from "../../frontend/src/mudou.js";
 import { ApagadosMixin } from "../../frontend/src/apagados.js";
 import { TituloDataMixin } from "../../frontend/src/titulo-data.js";
 import { LembrarMixin } from "../../frontend/src/lembrar.js";
+import { EtiquetaMixin } from "../../frontend/src/etiqueta-ui.js";
+import { FolhaMixin } from "../../frontend/src/folha-ui.js";
 import { PALETTE } from "../../frontend/src/util.js";
 
 export const NOW = at(2026, 11, 18, 10);
@@ -23,7 +25,7 @@ export const DAVI = { name: "Davi", person: "person.davi", pet: false, phone: fa
 export const REX = { name: "Rex", pet: true, phone: false, reach: true, care: "Ana" };
 export const SCORE = { enabled: true, period: "semana", participants: ["Ana", "Davi"], leader: "Ana", current: { key: "k", label: "16 a 22/11", start: "2026-11-16", end: "2026-11-22" }, rows: [], entries: [] };
 
-export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixin, MudouMixin, ApagadosMixin, EstoqueMixin, TituloDataMixin, LembrarMixin) {
+export class App extends hostOf(BuscaMixin, ModelsMixin, TasksMixin, RewardsMixin, MudouMixin, ApagadosMixin, EstoqueMixin, TituloDataMixin, LembrarMixin, EtiquetaMixin, FolhaMixin) {
   constructor({ home = {}, app = {}, api = fakeApi(), me = "Ana", cals = [CASA, SAUDE], away = null, full = false, form = {}, now = NOW, def = null, saveFails = null } = {}) {
     super(api);
     this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [ANA, DAVI], caregivers: [], gerencia: { ligado: false, contas: [] }, catalog: [], todos: { lists: [], items: [] }, score: null, ...home };

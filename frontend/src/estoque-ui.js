@@ -51,7 +51,7 @@ export const EstoqueMixin = (Base) =>
       const n = numeroDe(tem);
       const campo = (nome, valor, muda) => html`<input type="text" inputmode="decimal" maxlength="8" class="num-input" aria-label=${nome} .value=${valor} @input=${(e) => this._setForm({ [muda]: soQuantidade(e) })} />`;
       const avisa = f.alert && (this._app("alerts", null) || {}).meds !== false;
-      const ditas = [avisa && f.alto ? "Toca no silencioso" : "", n != null ? `${quantoTexto(n, lido || {})} em casa` : ""].filter(Boolean);
+      const ditas = [avisa && f.alto ? "Toca no silencioso" : "", this._etiquetaDe(f) ? "com etiqueta" : "", n != null ? `${quantoTexto(n, lido || {})} em casa` : ""].filter(Boolean);
       return html`<div class="field" data-f="opcoes">
         <span class="flabel">Opções${ditas.length ? html`<span class="fl-val">· ${ditas.join(", ")}</span>` : nothing}</span>
         <div class="opt-rows">
@@ -71,6 +71,7 @@ export const EstoqueMixin = (Base) =>
                 ${campo("Sai a cada dose", sai, "sai")}
               </div>`
             : nothing}
+          ${this._renderEtiqueta(f)}
         </div>
       </div>`;
     }

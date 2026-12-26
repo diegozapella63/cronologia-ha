@@ -31,6 +31,7 @@ import { eventosDoArquivo, voltarEventos, SEM_RESPOSTA } from "./lib/voltar.js";
 import { parseKind, medsList, novosDaqui, foldText, KINDS, cleanAway } from "./lib/kinds.js";
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
 import { cartoesDoRelatorio } from "./lib/relatorio-textos.js";
+import { FOLHA_DIAS, dosesDe, pessoasDaFolha, dadosDaFolha, folhaPdf } from "./lib/folha-medica.js";
 import { Historico, resumoDosDias, somaDias, ymdDe, indicadores, DIAS_MARCAS } from "./lib/historico.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { Lembrar } from "./lib/lembrar.js";
@@ -53,7 +54,7 @@ import { copiasAntigas, tirarCopias } from "./lib/copias.js";
 import { asActor } from "./lib/actor.js";
 import { Voice, readRaw, MAX_VOICE_BYTES } from "./lib/voice.js";
 import { Correria, ROTA as FERRAMENTAS_ROTA, lembrarTela, telaGuardada } from "./lib/correria.js";
-import { Ferramentas, INSTRUCOES } from "./lib/ferramentas.js";
+import { Ferramentas, INSTRUCOES, repeteTexto } from "./lib/ferramentas.js";
 // the version is written only in config.yaml (copied into the image next to this file)
 import { VERSION } from "./lib/version.js";
 import { ler as lerNovidades } from "./lib/novidades.js";
@@ -446,7 +447,7 @@ function checkRange(start, end) {
 
 /** Novo › Evento (and the tools of the CorrerIA): a new event; a model one makes the app follow that calendar. */
 /** avisar (1.235.0, CR-N07): com quantos minutos o celular avisa antes do compromisso (lib/agenda-avisa.js). */
-async function createEvent(entityId, ev, { pedido, de_novo, avisar } = {}) {
+async function createEvent(entityId, ev, { pedido, de_novo, avisar, etiqueta } = {}) {
   if (!isCal(entityId)) throw coded("invalid_format", "Não é um calendário");
   const event = cleanEvent(ev);
   if (parseKind(event.description)) home.comecouAqui();
@@ -454,6 +455,7 @@ async function createEvent(entityId, ev, { pedido, de_novo, avisar } = {}) {
   if (parseKind(event.description)) home.noteCalendar(entityId);
   home.refreshCalendar(entityId);
   home.agenda.guardaNovo(entityId, event, avisar); // sem esperar: o evento leva um instante para aparecer no calendário
+  if (typeof etiqueta === "string" && etiqueta) home.etiquetas.guarda(event, etiqueta); // 1.236.0
   home.agenda.mudou({ cal: entityId, depois: event });
   return out;
 }
@@ -477,6 +479,7 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
   const res = await home.trocas.mudar({ cal: entityId, uid, rid: typeof recurrence_id === "string" ? recurrence_id : "", proximos: recurrence_range === "THISANDFUTURE", para, outro: outro === true, event, raw });
   if (event && parseKind(event.description)) home.noteCalendar(res.entity_id);
   if (era) home.remedioMudou(era, event, uid); // 1.232.0: o que há em casa vai com o nome novo
+  if (era) home.etiquetas.mudou(era, event, uid); // 1.236.0: e a etiqueta também
   if (event) {
     const min = avisar === undefined && recurrence_range === "THISANDFUTURE" ? (avisava ? avisava.min : undefined) : avisar;
     // este e os próximos: a parte nova da série pode ser outro evento
@@ -1004,6 +1007,22 @@ class Session {
         // 1.220.1: the answer says when it was already done today (`ja`): the screen can't say Feito, nor its points
         // 1.222.1: and the key the mark got, when the event was on another day than the screen had
         return this.result(id, await home.check(msg.key, !!msg.done, this.user.name || "", String(msg.kind || ""), String(msg.who || home.personOfUser(this.user.id, this.user.name) || ""), Number(msg.frac) || 0));
+      }
+
+      // 1.236.0 (CR-N06): o Ler agora da Etiqueta de encostar: a próxima que a pessoa encostar; {} quando ninguém encostou em 1 minuto
+      case "cronologia/etiqueta/ler":
+      case "cronologia/etiqueta/parar": {
+        if (typeof msg.pedido !== "string" || !/^[a-z0-9]{6,40}$/.test(msg.pedido)) return this.error(id, "invalid_format", "Pedido inválido");
+        if (type === "cronologia/etiqueta/parar") return this.result(id, home.etiquetas.para(msg.pedido) || {});
+        return this.result(id, await home.etiquetas.ler(msg.pedido, home.personOfUser(this.user.id, this.user.name)));
+      }
+
+      // a etiqueta de um item que já existe: na hora, sem o Salvar; "" tira
+      case "cronologia/etiqueta/guardar": {
+        const raw = isCal(msg.entity_id) && typeof msg.uid === "string" && home.findRaw(msg.entity_id, msg.uid);
+        if (!raw) return this.error(id, "not_found", "Não achei na agenda. Feche e abra de novo.");
+        home.etiquetas.guarda(raw, String(msg.etiqueta || ""));
+        return this.result(id, {});
       }
 
       // Feito em parte (1.91.0): 25, 50 or 75% of a routine; the rest goes to the next day
@@ -1886,6 +1905,33 @@ async function handleRelatorio(url, res, pdfMode) {
   }
 }
 
+/**
+ * 1.236.0 (CR-N03): Levar para o médico, só pela tela: GET /api/folha-medica (quem tem remédio e as receitas dos Anexos de cada
+ * um); /api/folha-medica.pdf?quem=&dias=&cor=, a folha. Um calendário que não responde não some calado: a tela e a folha dizem.
+ */
+async function handleFolha(url, res, pdf) {
+  try {
+    const de = daquiA(-FOLHA_DIAS);
+    const cals = [...home.tracked.keys()].filter((id) => calStates.has(id));
+    const lidos = await Promise.all(cals.map((id) => fetchEvents(id, de.toISOString(), daquiA(400).toISOString()).then((evs) => dosesDe(id, evs), () => null)));
+    // o que não respondeu só faz falta se tem remédio nele
+    const tem = new Set([...home.occurrences()].filter((o) => o.k.kind === "remedio").map((o) => o.cal));
+    const fora = cals.filter((id, i) => !lidos[i] && (tem.has(id) || !home.leu(id))).map(nomeDoCal);
+    const ocorrencias = lidos.flatMap((x) => x || []);
+    if (fora.length && !ocorrencias.length) throw coded("ha_error", HA_FORA);
+    if (!pdf) {
+      const receitas = (itens) => itens.flatMap((c) => arquivos.lista(c)).filter((a) => a.rotulo === "receita").sort((a, b) => b.em.localeCompare(a.em)).map(semCaminho);
+      return sendJson(res, 200, { pessoas: pessoasDaFolha({ ocorrencias, nomeDoCal }).map((p) => ({ nome: p.nome, receitas: receitas(p.itens) })), fora });
+    }
+    const q = url.searchParams;
+    const folha = dadosDaFolha({ ocorrencias, checks: store.data.checks || {}, nomeDoCal, quem: String(q.get("quem") || "").slice(0, 60), dias: q.get("dias"), late: home.settings().atraso, lido: +de, repete: repeteTexto, fora });
+    if (!folha.emUso.length && !folha.parou.length) return sendJson(res, 404, { error: "Nenhum remédio dessa pessoa no período." });
+    download(res, folhaPdf(folha, { accent: q.get("cor") || "" }), "application/pdf", `remedios-${foldText(folha.quem).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "pessoa"}-${folha.ate}.pdf`);
+  } catch (err) {
+    sendJson(res, 502, { error: dizer(err) });
+  }
+}
+
 async function handleExport(url, res) {
   try {
     const ids = (url.searchParams.get("calendars") || "").split(",").filter(isCal);
@@ -1970,6 +2016,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/api/export/ics" && req.method === "GET") return safeAsync(() => handleExport(url, res));
   if (url.pathname === "/api/relatorio" && req.method === "GET") return safeAsync(() => handleRelatorio(url, res, false));
   if (url.pathname === "/api/relatorio.pdf" && req.method === "GET") return safeAsync(() => handleRelatorio(url, res, true));
+  if ((url.pathname === "/api/folha-medica" || url.pathname === "/api/folha-medica.pdf") && req.method === "GET") return safeAsync(() => handleFolha(url, res, url.pathname.endsWith(".pdf")));
   const exp = url.pathname.match(/^\/api\/export\/(json|csv|zip)$/);
   if (exp && req.method === "GET") return safeAsync(() => handleData(exp[1], res));
   if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, res);

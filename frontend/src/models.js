@@ -1066,6 +1066,7 @@ export const ModelsMixin = (Base) =>
               ${offAll.length ? html`<div class="panel cat-sec cat-grp" data-resultados>${offFold(this, "cat-pausadas", "Pausadas", offAll.length, () => SECS.flatMap((sec) => body(sec, offAll.filter((c) => c.kind === sec.kind))))}</div>` : nothing}
 `
           : nothing}
+        ${como !== "tipo" && !sel && !needle && all.some((c) => c.kind === "remedio") ? this._renderFolhaBotao() : nothing}
         ${/* 1.222.0 (CR-T38): sem nada cadastrado, um cartão só com o primeiro passo; 1.230.0: e três exemplos */ ""}
         ${!all.length && !needle
           ? html`<div class="panel cat-primeira">
@@ -1082,6 +1083,8 @@ export const ModelsMixin = (Base) =>
             ${this._panelHead(sec.ic, sec.tone, sec.title, n ? String(n) : "")}
             ${rows.length ? rows : off.length ? nothing : html`<p class="empty-line">${sec.none}</p>`}
             ${offFold(this, `cat-${sec.kind}`, "Pausadas", off.length, () => body(sec, off))}
+            ${/* 1.236.0 (CR-N03) */ ""}
+            ${sec.kind === "remedio" && n && !sel && !needle ? this._renderFolhaBotao() : nothing}
             ${/* 1.180.0 (o dono, com o print da Nova manutenção e da Nova conta: "da aba rotinas, tirar esses + novo, o adicionar
               lá de cima já tem isso"): sem o .cat-nova; o + daqui abre a Nova rotina, com o Tipo para trocar */ ""}
           </div>`;
@@ -1589,6 +1592,7 @@ export const ModelsMixin = (Base) =>
         medErr: "",
         alert: true,
         alto: false, // 1.235.0: Tocar no silencioso
+        etiqueta: "", // 1.236.0: a lida no Adicionar (etiqueta-ui.js)
         value: "",
         repeat: "mensal",
         cada: { n: 2, unit: "meses" },
@@ -1882,7 +1886,7 @@ export const ModelsMixin = (Base) =>
           const { pedido, deNovo } = this._numeroDoSalvar(f);
           for (const e of evs) {
             if (criados.includes(chave(e))) continue;
-            await this.api.createEvent(f.cal, e, { pedido: `${pedido}|${e.start}`, deNovo });
+            await this.api.createEvent(f.cal, e, { pedido: `${pedido}|${e.start}`, deNovo, etiqueta: f.etiqueta });
             criados.push(chave(e));
           }
           // 1.193.0: os anexos escolhidos vão para o item novo (o primeiro horário; os outros veem os mesmos)
@@ -2189,14 +2193,17 @@ export const ModelsMixin = (Base) =>
           retraivel Opções no final da tela"): as chaves da janela, no último campo. 1.190.0 (o dono: «a rotina pode pular o
           feriado»); 1.192.0: só com Configurações › Opções › Feriados ligado */ ""}
         ${K === "remedio" ? this._renderEstoqueForm(f) : nothing}
-        ${K === "rotina" && this._app("feriados", true) !== false
+        ${K === "rotina"
           ? html`<div class="field" data-f="opcoes">
-              <span class="flabel">Opções</span>
+              <span class="flabel">Opções${this._etiquetaDe(f) ? html`<span class="fl-val">· com etiqueta</span>` : nothing}</span>
               <div class="opt-rows">
-                <div class="row">
-                  <div class="grow"><div class="label">Pular feriados</div><div class="hint">No feriado nacional, não fica pendente nem atrasada.</div></div>
-                  <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.skipHolidays} @change=${(e) => this._setForm({ skipHolidays: e.target.checked })} aria-label="Pular feriados" /><span class="track"></span></label>
-                </div>
+                ${this._app("feriados", true) !== false
+                  ? html`<div class="row">
+                      <div class="grow"><div class="label">Pular feriados</div><div class="hint">No feriado nacional, não fica pendente nem atrasada.</div></div>
+                      <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.skipHolidays} @change=${(e) => this._setForm({ skipHolidays: e.target.checked })} aria-label="Pular feriados" /><span class="track"></span></label>
+                    </div>`
+                  : nothing}
+                ${this._renderEtiqueta(f)}
               </div>
             </div>`
           : nothing}

@@ -385,7 +385,7 @@ describe("models: Mais › Rotinas", () => {
     assert.equal(a._catalogCount(), 8);
     assert.equal(new App({ home: { catalog: undefined } })._catalogCount(), 0);
     const v = a._renderCatalog();
-    assert.equal(text(v), "Agrupar por Tipo Quem faz Cômodo Repete 8 cadastros Selecionar Rotina da casa 3 Regar Ana · todo dia · de manhã · +5 Varanda Varrer volta 3 dias depois de feita · 19:00 · atrasada há 2 dias Lavar o carro uma vez · próxima sexta, 20 de nov Remédios 2 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia Vitamina Rex · toda semana (seg) Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador Contas a pagar 2 Condomínio R$ 450,00 · todo mês · vence amanhã Seguro uma vez · venceu há 8 dias", "1.180.0: sem os + Nova no fim de cada cartão");
+    assert.equal(text(v), "Agrupar por Tipo Quem faz Cômodo Repete 8 cadastros Selecionar Rotina da casa 3 Regar Ana · todo dia · de manhã · +5 Varanda Varrer volta 3 dias depois de feita · 19:00 · atrasada há 2 dias Lavar o carro uma vez · próxima sexta, 20 de nov Remédios 2 Losartana 1 cp · Ana · 06:00, 08:00, 20:00 · todo dia Vitamina Rex · toda semana (seg) Levar para o médico Manutenção da casa 1 Filtro a cada 6 meses · Davi · +15 · venceu ontem Purificador Contas a pagar 2 Condomínio R$ 450,00 · todo mês · vence amanhã Seguro uma vez · venceu há 8 dias", "1.180.0: sem os + Nova no fim de cada cartão");
     click(v, /^Varrer/);
     assert.equal(a.opened[0].summary, "Varrer");
     // 1.180.0: o lápis no fim de cada linha abre o Editar direto (sem ele no Selecionar e num calendário que não muda)
@@ -397,7 +397,7 @@ describe("models: Mais › Rotinas", () => {
     a._openKindForm({ kind: "conta" });
     assert.deepEqual([a._sheet, a._form.kind, a._form.dest], ["form", "conta", "gerencia"]);
     const late = cat("rotina", "Ontem", { late: 1, next: "2026-11-17" });
-    assert.match(text(new App({ home: { catalog: [late, cat("remedio", "Sem aviso", { alert: false })] } })._renderCatalog()), /Ontem uma vez · atrasada ontem Remédios 1 Sem aviso uma vez · sem aviso Manutenção da casa Nenhuma manutenção cadastrada\. Contas a pagar Nenhuma conta cadastrada aqui\.$/);
+    assert.match(text(new App({ home: { catalog: [late, cat("remedio", "Sem aviso", { alert: false })] } })._renderCatalog()), /Ontem uma vez · atrasada ontem Remédios 1 Sem aviso uma vez · sem aviso Levar para o médico Manutenção da casa Nenhuma manutenção cadastrada\. Contas a pagar Nenhuma conta cadastrada aqui\.$/);
   });
 
   it("the search by the name, who, the dose or the place; nothing found says so; the X clears", () => {
@@ -442,7 +442,7 @@ describe("models: Mais › Rotinas", () => {
     // de férias: as pausadas num cartão só, no fim, recolhidas
     const f = new App({ home: { catalog: catalog(), score: SCORE }, away: { from: "2026-11-17", to: "2026-11-22" } });
     // agrupado por outra coisa: sem os Nova… (1.133.1)
-    assert.match(text(f._renderCatalog()), /Pausadas \(\d+\)$/);
+    assert.match(text(f._renderCatalog()), /Pausadas \(\d+\) Levar para o médico$/);
     // 1.180.0 (o dono: "da aba rotinas, tirar esses + novo, o adicionar lá de cima já tem isso"): em Tipo também, nenhum
     // + Nova no fim de um cartão (era a 1.160.1); o + daqui abre a Nova rotina, com o Tipo para trocar
     kept["cronologia-rotinas-agrupar"] = '"tipo"';
@@ -1196,7 +1196,7 @@ describe("models: the fields of the form", () => {
   it("a medicine: the dose, who takes it (pets too), the times, how often, until when, the calendar and the alert", () => {
     const a = open("remedio", {}, { home: { people: [ANA, DAVI, REX] } });
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose e horários · 08:00 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Quem toma A Ana D Davi Rex Repete Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Opções Tocar no silencioso Se ninguém marcar Tomei, o segundo aviso toca como um despertador. Tenho em casa O Agora avisa 5 dias antes de acabar. Cada dose tomada desconta daqui. Adicionar e abrir outro Adicionar");
+    assert.equal(text(view()), "Adicionar Tipo · Remédio Evento Remédio Conta Rotina Manutenção Remédio Dose e horários · 08:00 1x ao dia 2x 3x De 8 em 8 h 08:00 Horário Quem toma A Ana D Davi Rex Repete Todo dia Dia sim, dia não Dias da semana A cada… Só uma vez Começa Por quanto tempo Uso contínuo Por alguns dias Até uma data Calendário Casa Saúde Observações Opções Tocar no silencioso Se ninguém marcar Tomei, o segundo aviso toca como um despertador. Tenho em casa O Agora avisa 5 dias antes de acabar. Cada dose tomada desconta daqui. Etiqueta de encostar Encoste o celular numa etiqueta NFC para marcar a dose. Ler agora Adicionar e abrir outro Adicionar");
     // 1.146.0 (o PADROES.md, «Campo obrigatório»): o Criar não espera o nome; o nome tem a borda do obrigatório e o Criar
     // sem ele recusa e mostra o campo
     assert.doesNotMatch(render(view()).html, /<button class="btn primary" disabled /, "no name yet: Criar refuses and shows the field");
@@ -1333,7 +1333,7 @@ describe("models: the fields of the form", () => {
   it("a routine: who does it, any time, a part of the day or a time, the points and when it starts", () => {
     const a = open("rotina");
     const view = () => a._renderKindForm();
-    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Rotina Quem faz A Ana D Davi Revezar Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Outro Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
+    assert.equal(text(view()), "Adicionar Tipo · Rotina Evento Remédio Conta Rotina Manutenção Rotina Quem faz A Ana D Davi Revezar Horário Qualquer hora Num horário Manhã Tarde Noite Pontos para quem fizer Sem pontos +5 +10 +20 +30 +50 Outro Repete Todo dia Dia sim, dia não Dias da semana A cada… Todo mês Depois de feita Só uma vez Começa Até quando Sem data para acabar Até uma data Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada. Etiqueta de encostar Encoste o celular numa etiqueta NFC para marcar Feito. Ler agora Adicionar e abrir outro Adicionar", "1.219.0: o Pular feriados em Opções, no fim");
     click(view(), "Tarde");
     assert.deepEqual([a._form.allDay, a._form.period], [true, "tarde"]);
     click(view(), "Num horário");
@@ -1354,11 +1354,11 @@ describe("models: the fields of the form", () => {
     assert.equal(a._form.date, "2026-11-25");
     const edit = new App();
     edit._openKindForm({ ev: ROT() });
-    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta em dias semanas meses anos Próxima vez Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada\. Salvar$/);
+    assert.match(text(edit._renderKindForm()), /^Editar rotina .* Depois de feita Volta em dias semanas meses anos Próxima vez Calendário Casa Saúde Observações Opções Pular feriados No feriado nacional, não fica pendente nem atrasada\. Etiqueta de encostar .* Ler agora Salvar$/);
     fire(edit._renderKindForm(), "Pular feriados", "change", { target: { checked: true } });
     assert.equal(edit._form.skipHolidays, true);
-    // sem os feriados (Configurações › Opções), sem o campo Opções
-    assert.doesNotMatch(text(Object.assign(new App({ app: { feriados: false } }), { _form: edit._form, _sheet: "form" })._renderKindForm()), /Opções|Pular feriados/);
+    // sem os feriados (Configurações › Opções), sem a chave deles
+    assert.doesNotMatch(text(Object.assign(new App({ app: { feriados: false } }), { _form: edit._form, _sheet: "form" })._renderKindForm()), /Pular feriados/);
     assert.match(text(edit._pointsField()), /O placar está desligado \(aba Recompensas ?\)\./);
     const daily = new App();
     daily._openKindForm({ ev: ROT({ description: "#rotina", rrule: "FREQ=DAILY" }) });
