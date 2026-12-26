@@ -94,6 +94,7 @@ export class Home {
     this.odisseia = odisseia || { state: null };
     this.todos = todos;
     this.onChange = onChange;
+    this.abriu = Date.now(); // 1.232.5 (faltaChegar)
     this.tracked = new Map(); // cal -> {sub, events, day, poll}
     // 1.221.0: a manutenção e a rotina que volta depois de feita fora dos dias que o app acompanha
     this.longe = new Longe({ store, log, pausa: pausaLonge, ler: (cal, de, ate) => this.fetchRange(cal, de.toISOString(), ate.toISOString()), mudou: () => this.changed() });
@@ -857,12 +858,16 @@ export class Home {
     const n = Math.round(Number(d.pontos) || 0);
     if (n < 1 || n > 1000 || this.store.pointsByKey(key)) return;
     const title = String(d.titulo || "Tarefa").trim().slice(0, 120) || "Tarefa";
-    // o que esperou conta no dia em que foi feito; com o período daquele dia já fechado, no de agora
-    const p = this.store.data.score.current;
-    const dia = ymd(new Date(em));
-    this.store.addPoints({ key, who, points: n, title, kind: "tarefa", ...(p && dia >= p.start && dia < p.end ? { at: new Date(em).toISOString() } : {}) });
+    this.store.addPoints({ key, who, points: n, title, kind: "tarefa", ...this.noDiaDele(em) });
     this.log.info(`+${n} para ${who}: ${title} (ResolvIA)`);
     this.changed();
+  }
+
+  /** A hora dos pontos do que esperou este app abrir (em): a em que foi feito ou, com o período daquele dia já fechado, a de agora. */
+  noDiaDele(em) {
+    const p = this.store.data.score.current;
+    const dia = em ? ymd(new Date(em)) : "";
+    return p && dia >= p.start && dia < p.end ? { at: new Date(em).toISOString() } : {};
   }
 
   /** A to-do task marked here (Tarefas com prazo): its ResolvIA points, same key as there. */
@@ -919,8 +924,8 @@ export class Home {
    * 1.220.1: the mark of a routine that comes back N days after done, all done today, under the key it had then. Pular and
    * Feito em parte of today are not it: this time is still to do.
    */
-  feitaHoje({ cal, raw, k }) {
-    const hoje = ymd(new Date());
+  feitaHoje({ cal, raw, k }, dia = new Date()) {
+    const hoje = ymd(dia);
     return Object.values(this.store.data.checks).find((v) => v && v.moved && v.kind !== "manutencao" && !v.skipped && !v.part && v.moved.day === hoje && v.moved.cal === cal && (v.moved.uid === raw.uid || recriadaDe(v, cal, raw, k)));
   }
 
@@ -954,22 +959,23 @@ export class Home {
    * Marks (or unmarks) an occurrence as done. `who` is the person who did it:
    * a chore or maintenance with points gives them to that person. frac (1.96.0, a routine: 0.25, 0.5 or 0.75): done,
    * but with only that part ("Concluir com 50%"): that part of the points, and no rest for the next day.
+   * em (1.232.5): when it was done, for one done in the ResolvIA with this app closed.
    */
-  check(key, done, by, kind, who = "", frac = 0) {
+  check(key, done, by, kind, who = "", frac = 0, em = 0) {
     frac = done && FRACS.includes(frac) ? frac : 0;
     key = this.trocas.chave(key); // 1.222.0: a tela, o ResolvIA ou o celular ainda com o uid de antes
     const o = done ? this.findOccurrence(key) : null;
     const c = o ? this.marcaDe(o) : this.store.data.checks[key];
     // 1.222.1: a tela ainda com o dia de antes: o Feito é do dia em que ele está, e a resposta diz a chave (o Foi…, o Desfazer)
     const agora = done && !o && !c ? this.noDiaDeAgora(key) : key;
-    if (agora !== key) return Promise.resolve(this.check(agora, done, by, kind, who, frac)).then((r) => ({ key: agora, ...r }));
+    if (agora !== key) return Promise.resolve(this.check(agora, done, by, kind, who, frac, em)).then((r) => ({ key: agora, ...r }));
     if (c && c.moved) {
       // a routine that already moved to its next date: Desfazer moves it back; a late "Quem fez?" only changes who
       if (!done) return this.afterUndo(key, c);
       // (1.220.1: not of Pular nor of Feito em parte, when the calendar has not moved it yet: this time is still to do)
       if (!o || !(c.skipped || c.part)) return this.afterWho(key, who, by);
     }
-    if (o && o.k.kind === "rotina" && o.k.after && !o.raw.rrule) return this.afterDone(o, key, by, who, frac);
+    if (o && o.k.kind === "rotina" && o.k.after && !o.raw.rrule) return this.afterDone(o, key, by, who, frac, em);
     // Feito em parte: Desfazer of a part (the one before comes back) or of the rest (the parts come back)
     if (!done && c && (c.part || c.parts)) return this.partUndo(key, c);
     const person = this.quemFez(who);
@@ -978,13 +984,13 @@ export class Home {
     const pc = pid ? this.store.data.parts[pid] : null;
     const tirou = this.doseDaCaixa(o, c, done);
     const { era, passa } = done ? this.passaAVez(o, c) : { era: null, passa: this.devolveAVez(key.slice(0, key.lastIndexOf("|")), c) };
-    this.store.setCheck(key, done ? { by: person || who || by, kind, ...(frac ? { frac } : {}), ...(pc ? { parts: { ...pc, id: pid } } : {}), ...(tirou ? { tirou } : {}), ...(era ? { vez: era } : {}) } : null);
+    this.store.setCheck(key, done ? { ...(em ? { at: new Date(em).toISOString() } : {}), by: person || who || by, kind, ...(frac ? { frac } : {}), ...(pc ? { parts: { ...pc, id: pid } } : {}), ...(tirou ? { tirou } : {}), ...(era ? { vez: era } : {}) } : null);
     this.fecha(passa);
     if (pc) this.store.setParts(pid, null);
     if (done) {
       this.clearAlert(key).catch(() => {});
       const points = o ? (frac ? fracPoints(o.k.points, frac) : partsRest(o.k.points, pc)) : 0;
-      this.darPontos({ key, points, title: o ? (frac ? `${o.raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${o.raw.summary} · o resto` : o.raw.summary) : "", kind: o ? o.k.kind : kind }, who);
+      this.darPontos({ key, points, title: o ? (frac ? `${o.raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${o.raw.summary} · o resto` : o.raw.summary) : "", kind: o ? o.k.kind : kind, ...this.noDiaDele(em) }, who);
     } else this.store.removePoints(key);
     this.changed();
   }
@@ -1196,8 +1202,8 @@ export class Home {
   }
 
   /** Where a routine that comes back N days after done (or a maintenance) was before it moved to `event`, for its mark. */
-  movedMark({ cal, raw, k }, event, recreated = !(this.features(cal) & F.UPDATE)) {
-    return { cal, uid: raw.uid, start: raw.start, end: raw.end, day: ymd(new Date()), summary: raw.summary || "", ...(recreated ? { recreated: true, next: event.start.slice(0, 10), who: k.who || "", onde: ondeDe(k) } : {}) };
+  movedMark({ cal, raw, k }, event, recreated = !(this.features(cal) & F.UPDATE), feita = new Date()) {
+    return { cal, uid: raw.uid, start: raw.start, end: raw.end, day: ymd(feita), summary: raw.summary || "", ...(recreated ? { recreated: true, next: event.start.slice(0, 10), who: k.who || "", onde: ondeDe(k) } : {}) };
   }
 
   findOccurrence(key) {
@@ -1382,6 +1388,15 @@ export class Home {
     if (!c || c.key !== cur.key || c.end !== cur.end) this.store.setCurrentPeriod({ key: cur.key, start: cur.start, end: cur.end });
   }
 
+  /**
+   * 1.232.5: algo feito no ResolvIA antes desse dia, com este app fechado, ainda vai contar? O período espera para fechar com os
+   * pontos dele: o recado que não foi lido (nos 10 primeiros minutos deste app aberto) e a rotina que ainda não apareceu feita na lista.
+   */
+  faltaChegar(fim) {
+    const recados = this.recados && Date.now() - this.abriu < 10 * 60000 ? this.recados.esperando() : [];
+    return recados.some((r) => ymd(new Date(r.em)) < fim) || !!(this.mirror && this.mirror.chegando && this.mirror.chegando(fim));
+  }
+
   /** A new period started: the last one goes to the history and the result to the phones. */
   async rollover(semAviso = false) {
     const st = scoreSettings(this.store.data.app);
@@ -1391,6 +1406,7 @@ export class Home {
     if (!sc.current) return this.store.setCurrentPeriod({ key: cur.key, start: cur.start, end: cur.end });
     if (sc.current.key === cur.key) return;
     const prev = sc.current;
+    if (!semAviso && this.faltaChegar(prev.end)) return; // (no Restaurar, o período do arquivo fecha já: logo depois começa o de agora)
     const rows = tally(sc.entries, st.participants, prev.start, prev.end);
     const winner = winnerOf(rows);
     // the winner's own prize, else the one for whoever wins
@@ -1417,7 +1433,7 @@ export class Home {
   }
 
   /** Maintenance done today: the event moves to today + interval, with today in its history. */
-  async maintDone(cal, uid, by, who = "") {
+  async maintDone(cal, uid, by, who = "", em = 0) {
     this.lastMove = Date.now();
     const raw = this.findRaw(cal, uid);
     if (!raw) throw coded("not_found", "Não achei essa manutenção no calendário");
@@ -1425,22 +1441,23 @@ export class Home {
     if (!k || k.kind !== "manutencao") throw coded("invalid_format", "Não é uma manutenção");
     if (raw.rrule) {
       const key = occurrenceKey(cal, raw);
-      this.check(key, true, by, "manutencao", who);
+      this.check(key, true, by, "manutencao", who, 0, em);
       return { moved: false, key };
     }
-    const event = maintDone(raw, k, new Date());
+    const feita = em ? new Date(em) : new Date(); // 1.232.5: a próxima conta do dia em que foi feita, não do dia em que este app abriu
+    const event = maintDone(raw, k, feita);
     const before = { summary: raw.summary, start: raw.start, end: raw.end, description: raw.description || "", ...(raw.location ? { location: raw.location } : {}) };
     // points: one entry per maintenance done (the event moves, so the key carries the day)
     const person = this.quemFez(who);
     // the local day (after 21:00 here the UTC date is already tomorrow)
-    const day = ymd(new Date());
+    const day = ymd(feita);
     const key = `maint|${cal}|${raw.uid}|${day}`;
-    const at = new Date().toISOString();
+    const at = feita.toISOString();
     const deu = k.points > 0 && this.quemGanha(who).length > 0;
     // 1.221.0: e a marcação, como a da rotina que volta depois de feita: sem ela, os Gráficos e o Relatório não sabiam que foi feita
     await this.moveRaw(cal, raw, event, [
-      ["setCheck", key, { at, by: person || who || by, kind: "manutencao", moved: this.movedMark({ cal, raw, k }, event) }],
-      ...(deu ? [["darPontos", { key, at, points: k.points, title: raw.summary, kind: "manutencao" }, who]] : []),
+      ["setCheck", key, { at, by: person || who || by, kind: "manutencao", ...(em ? { visto: new Date().toISOString() } : {}), moved: this.movedMark({ cal, raw, k }, event, undefined, feita) }],
+      ...(deu ? [["darPontos", { key, points: k.points, title: raw.summary, kind: "manutencao", ...(em ? this.noDiaDele(em) : { at }) }, who]] : []),
     ]);
     const undo = !!(this.features(cal) & F.UPDATE);
     if (undo) this.undo.set(`${cal}|${raw.uid}`, { before, at: Date.now(), key });
@@ -1529,12 +1546,12 @@ export class Home {
    * in its history; the check keeps where it was, for Desfazer. 1.220.1: a copy left behind (the routine is already ahead,
    * in another event) only leaves the calendar; and one already done today says so (`ja`), for no screen to say Feito.
    */
-  async afterDone(o, key, by, who = "", frac = 0) {
+  async afterDone(o, key, by, who = "", frac = 0, em = 0) {
     this.lastMove = Date.now();
     const { cal, raw, k } = o;
-    const today = new Date();
+    const today = em ? new Date(em) : new Date();
     // already done today (the moved event marked again from the calendar): nothing to do
-    const ja = this.feitaHoje(o);
+    const ja = this.feitaHoje(o, today);
     if (ja) return { moved: false, ja: true, by: ja.by };
     const event = maintDone(raw, { ...k, every: k.after }, today);
     const copia = afterCopies([...this.occurrences()]).has(raw);
@@ -1547,14 +1564,14 @@ export class Home {
     const due = parada ? ymd(addEvery(new Date(`${parada}T00:00:00`), k.after)) : "";
     const points = frac ? fracPoints(k.points, frac) : partsRest(k.points, pc);
     const at = today.toISOString();
-    const moved = { ...(copia ? this.movedMark(o, event, false) : this.movedMark(o, event)), ...(due ? { due } : {}), ...(copia ? { copy: true } : {}) };
+    const moved = { ...this.movedMark(o, event, copia ? false : undefined, today), ...(due ? { due } : {}), ...(copia ? { copy: true } : {}) };
     const { era, passa } = copia ? { era: null, passa: [] } : this.passaAVez(o);
     const passos = [
       ...this.soltaMarca(o),
-      ["setCheck", key, { at, by: person || who || by, kind: "rotina", ...(frac ? { frac } : {}), moved, ...(pc ? { parts: { ...pc, id: pid } } : {}), ...(era ? { vez: era } : {}) }],
+      ["setCheck", key, { at, by: person || who || by, kind: "rotina", ...(em ? { visto: new Date().toISOString() } : {}), ...(frac ? { frac } : {}), moved, ...(pc ? { parts: { ...pc, id: pid } } : {}), ...(era ? { vez: era } : {}) }],
       ...passa,
       ...(pc ? [["setParts", pid, null]] : []),
-      ["darPontos", { key, at, points, title: frac ? `${raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${raw.summary} · o resto` : raw.summary, kind: "rotina" }, who],
+      ["darPontos", { key, ...(em ? this.noDiaDele(em) : { at }), points, title: frac ? `${raw.summary} · ${Math.round(frac * 100)}%` : pc ? `${raw.summary} · o resto` : raw.summary, kind: "rotina" }, who],
     ];
     if (copia) {
       if (this.features(cal) & F.DELETE) await this.ha.send({ type: "calendar/event/delete", entity_id: cal, uid: raw.uid });
@@ -1612,7 +1629,7 @@ export class Home {
     const k = raw && parseKind(raw.description);
     const e = this.store.pointsByKey(key);
     if (e) this.store.addPoints({ ...e, who: person });
-    else if (k && k.points > 0) this.store.addPoints({ key, who: person, points: k.points, title: raw.summary, kind: k.kind });
+    else if (k && k.points > 0) this.store.addPoints({ key, who: person, points: k.points, title: raw.summary, kind: k.kind, ...this.noDiaDele(Date.parse(c.at)) });
     this.changed();
     return null;
   }
@@ -1643,6 +1660,8 @@ export class Home {
     // concluída volta no dia que ele diz (o de antes não diz: hoje mais os dias da repetição)
     const guardados = (app && app.prazos !== false && app.prazosApp && app.prazosApp[entityId]) || {};
     const voltam = (app && app.volta && app.volta[entityId]) || {};
+    const notas = (app && app.notasApp && app.notasApp[entityId]) || {}; // 1.232.5: as que a lista não aceita e o ResolvIA guarda
+    const anexos = (app && app.anexos && app.anexos[entityId]) || {};
     const out = [];
     for (const i of todos.items.get(entityId) || []) {
       if (!i.uid || !String(i.summary || "").trim()) continue;
@@ -1665,7 +1684,7 @@ export class Home {
           if (Number.isFinite(d.getTime())) time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
         }
       }
-      out.push({ uid: i.uid, summary: String(i.summary).trim().slice(0, 200), notes: String(i.description || "").trim().slice(0, 2000), points: todos.pointsOf(entityId, i.summary, app), every: n, date, time, done, exists: existing.has(foldText(i.summary)) });
+      out.push({ uid: i.uid, summary: String(i.summary).trim().slice(0, 200), notes: (String(i.description || "").trim() || notas[taskKey(i.summary)] || "").slice(0, 2000), anexos: anexos[taskKey(i.summary)] || 0, points: todos.pointsOf(entityId, i.summary, app), every: n, date, time, done, exists: existing.has(foldText(i.summary)) });
     }
     out.sort((a, b) => (a.every || 999) - (b.every || 999) || a.summary.localeCompare(b.summary, "pt-BR"));
     return { entity_id: entityId, name: (st.attributes && st.attributes.friendly_name) || entityId, canDelete: !!(f & 2), items: out };
@@ -1729,7 +1748,7 @@ export class Home {
     const raw = this.findRaw(cal, uid);
     const k = raw && parseKind(raw.description);
     if (!k || !(k.points > 0)) return;
-    this.store.addPoints({ key, who: person, points: k.points, title: title || raw.summary, kind: "manutencao" });
+    this.store.addPoints({ key, who: person, points: k.points, title: title || raw.summary, kind: "manutencao", ...(c ? this.noDiaDele(Date.parse(c.at)) : {}) });
     this.changed();
   }
 

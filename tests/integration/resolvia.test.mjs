@@ -214,6 +214,7 @@ describe("Trazer do ResolvIA", () => {
     assert.equal((await stack.todoItems("todo.trabalho")).some((i) => i.uid === sprint.uid), false);
     const forget = await waitFor(() => fired("resolvia_esquecer").at(-1), { what: "resolvia_esquecer" });
     assert.deepEqual(forget.uids, [sprint.uid]);
+    assert.ok(forget.recado, "1.232.4: espera o ResolvIA fechado abrir");
     const again = await c.call("cronologia/todo/bring_preview", { entity_id: "todo.trabalho" });
     assert.equal(again.items.some((i) => i.uid === sprint.uid), false);
   });

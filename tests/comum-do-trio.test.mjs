@@ -250,7 +250,7 @@ describe("Falar pelo Gemini do CorrerIA", () => {
 
 describe("perguntar de novo a outro app que não respondeu", () => {
   afterEach(() => mock.timers.reset());
-  it("em 5, 15 e 30 segundos, e para; uma resposta zera a conta", async () => {
+  it("em 5, 15 e 30 segundos, e depois de minuto em minuto; uma resposta zera a conta", async () => {
     const { deNovo } = await lib("de-novo.js");
     mock.timers.enable({ apis: ["setTimeout"] });
     let lidas = 0;
@@ -260,16 +260,32 @@ describe("perguntar de novo a outro app que não respondeu", () => {
     });
     avisa(true);
     avisa(true); // uma tela que abre no meio: não gasta outra vez
-    for (const [ms, n] of [[4999, 0], [1, 1], [15000, 2], [30000, 3], [600000, 3]]) {
+    for (const [ms, n] of [[4999, 0], [1, 1], [15000, 2], [30000, 3], [59999, 3], [1, 4], [60000, 5]]) {
       mock.timers.tick(ms);
       assert.equal(lidas, n, `${ms} ms`);
     }
     avisa(false);
     avisa(true);
     mock.timers.tick(5000);
-    assert.equal(lidas, 4, "caiu outra vez: a conta recomeça");
+    assert.equal(lidas, 6, "caiu outra vez: a conta recomeça");
     avisa(false);
     mock.timers.tick(600000);
-    assert.equal(lidas, 4, "respondeu: nada mais a perguntar");
+    assert.equal(lidas, 6, "respondeu: nada mais a perguntar");
+  });
+  it("a leitura que uma ferramenta pede espera a resposta até 8 segundos, e uma que falha não barra nada", async () => {
+    const { leAgora } = await lib("de-novo.js");
+    mock.timers.enable({ apis: ["setTimeout"] });
+    let leu = 0;
+    await leAgora({ refresh: async () => leu++ });
+    await leAgora({ refresh: () => Promise.reject(new Error("fora")) });
+    assert.equal(leu, 1);
+    let passou = false;
+    const espera = leAgora({ refresh: () => new Promise(() => {}) }).then(() => (passou = true));
+    mock.timers.tick(7999);
+    await Promise.resolve();
+    assert.equal(passou, false);
+    mock.timers.tick(1);
+    await espera;
+    assert.equal(passou, true);
   });
 });

@@ -10,7 +10,7 @@ import fs from "node:fs";
 import { Home, TODOS, ofApp } from "../cronologia/rootfs/app/lib/home.js";
 import { Store } from "../cronologia/rootfs/app/lib/store.js";
 import { Todos } from "../cronologia/rootfs/app/lib/todos.js";
-import { parseKind, occurrenceKey, buildDescription, isoWithOffset } from "../cronologia/rootfs/app/lib/kinds.js";
+import { parseKind, occurrenceKey, buildDescription, isoWithOffset, outraVez } from "../cronologia/rootfs/app/lib/kinds.js";
 import { asActor } from "../cronologia/rootfs/app/lib/actor.js";
 
 const NOW = at(2026, 11, 2, 14, 0).getTime(); // Monday
@@ -549,6 +549,71 @@ describe("Home: Feito of a routine that comes back, with a copy left behind or a
     const c = setup({ events: { [CAL]: [filtro(), { ...outra, location: "Cozinha", description: MAINT }] }, features: 3 });
     await c.home.maintDone(CAL, "filtro", "x", "Davi");
     assert.deepEqual(c.ha.sent.map((m) => m.type), ["calendar/event/create", "calendar/event/delete"]);
+  });
+});
+
+describe("Home: feito no ResolvIA com a agenda fechada (1.232.5)", () => {
+  const EM = +at(2026, 11, 1, 20); // ontem, domingo: a semana de antes
+  const ANTES = { key: "2026-10-26", start: "2026-10-26", end: "2026-11-02" };
+  const casa = (events, extra = {}) => {
+    const s = setup({ app: { score: { ...SCORE, notify: true } }, ...PLAYERS, events: { [CAL]: events }, ...extra });
+    s.store.setCurrentPeriod(ANTES);
+    return s;
+  };
+  it("a manutenção: a próxima conta do dia em que foi feita, e os pontos são da semana daquele dia", async () => {
+    const { home, store, ha } = casa([filtro()]);
+    const out = await home.maintDone(CAL, "filtro", "ResolvIA", "Davi", EM);
+    assert.equal(out.moved, true);
+    assert.equal(ha.sent[0].event.dtstart, "2027-05-01");
+    const key = `maint|${CAL}|filtro|2026-11-01`;
+    assert.equal(store.pointsByKey(key).at, new Date(EM).toISOString());
+    const c = store.data.checks[key];
+    assert.deepEqual([c.at, c.visto, c.moved.day], [new Date(EM).toISOString(), new Date(NOW).toISOString(), "2026-11-01"]);
+  });
+  it("a que se repete e a rotina de dia fixo: a marcação e os pontos com a hora em que foram feitas", async () => {
+    const { home, store } = casa([lixo("2026-11-01"), filtro({ uid: "f2", start: "2026-11-01", end: "2026-11-02", rrule: "FREQ=MONTHLY" })]);
+    home.check(keyOf(lixo("2026-11-01")), true, "ResolvIA", "rotina", "Davi", 0, EM);
+    const out = await home.maintDone(CAL, "f2", "ResolvIA", "Aurora", EM);
+    for (const key of [keyOf(lixo("2026-11-01")), out.key]) assert.deepEqual([store.data.checks[key].at, store.pointsByKey(key).at], [new Date(EM).toISOString(), new Date(EM).toISOString()]);
+  });
+  it("a rotina que volta depois de feita: os dias contam de quando foi feita", async () => {
+    const raw = { uid: "cama", summary: "Trocar a cama", start: "2026-11-01", end: "2026-11-02", description: AFTER };
+    const { home, store, ha } = casa([raw]);
+    await home.check(keyOf(raw), true, "ResolvIA", "rotina", "Davi", 0, EM);
+    assert.equal(ha.sent[0].event.dtstart, "2026-11-03", "domingo mais 2 dias, e não hoje mais 2");
+    const c = store.data.checks[keyOf(raw)];
+    assert.deepEqual([c.moved.day, c.visto], ["2026-11-01", new Date(NOW).toISOString()]);
+    assert.equal(outraVez(c, NOW + 60000), false, "o Quem fez? respondido agora ainda é desta vez");
+    assert.equal(outraVez(c, NOW + 16 * 60000), true);
+    assert.equal(store.pointsByKey(keyOf(raw)).at, new Date(EM).toISOString());
+  });
+  it("com a semana daquele dia já fechada, os pontos são de agora", async () => {
+    const { home, store } = casa([lixo("2026-11-01")]);
+    store.setCurrentPeriod({ key: "2026-11-02", start: "2026-11-02", end: "2026-11-09" });
+    home.check(keyOf(lixo("2026-11-01")), true, "ResolvIA", "rotina", "Davi", 0, EM);
+    assert.equal(store.pointsByKey(keyOf(lixo("2026-11-01"))).at, new Date(NOW).toISOString());
+  });
+  it("a semana só fecha depois de contar o que foi feito nela: o recado por 10 minutos, e o que o espelho ainda não viu feito", async () => {
+    const { home, store } = casa([]);
+    let esperando = [{ em: EM }];
+    home.recados = { esperando: () => esperando };
+    await home.rollover();
+    assert.equal(store.data.score.history.length, 0, "há um recado de ontem");
+    esperando = [{ em: NOW }];
+    home.mirror = { chegando: (fim) => fim === "2026-11-02" };
+    await home.rollover();
+    assert.equal(store.data.score.history.length, 0, "há uma rotina de ontem a caminho");
+    home.mirror = {};
+    esperando = [{ em: EM }];
+    mock.timers.setTime(NOW + 11 * 60000);
+    await home.rollover();
+    assert.equal(store.data.score.history.length, 1, "um recado que não dá para fazer não segura a semana");
+  });
+  it("no Restaurar, a semana do arquivo fecha na hora", async () => {
+    const { home, store } = casa([]);
+    home.recados = { esperando: () => [{ em: EM }] };
+    await home.rollover(true);
+    assert.equal(store.data.score.history.length, 1);
   });
 });
 
@@ -1846,6 +1911,13 @@ describe("Home: Trazer do ResolvIA", () => {
     );
     assert.equal(p.items[1].notes, "Com cera");
   });
+  it("1.232.5: as observações que só o ResolvIA guarda vêm junto, e quantos anexos cada tarefa tem lá", () => {
+    const todos = makeTodos(items, { ...app, notas_app: { "todo.casa": { regar: "Só de manhã", "passar pano": "Outra" } }, anexos: { "todo.casa": { "tirar o lixo": 2 } } });
+    const p = setup({ app: { resolvia_on: true }, todos }).home.bringPreview("todo.casa");
+    const de = (uid) => p.items.find((i) => i.uid === uid);
+    assert.deepEqual([de("c").notes, de("a").notes, de("b").notes], ["Só de manhã", "Com cera", ""], "a da lista vale mais");
+    assert.deepEqual([de("f").anexos, de("a").anexos], [2, 0]);
+  });
   it("bringPreview needs the integration on and the list", () => {
     assert.throws(() => setup({ todos: makeTodos(items) }).home.bringPreview("todo.casa"), { code: "resolvia_off" });
     assert.throws(() => setup({ app: { resolvia_on: true }, todos: makeTodos(items) }).home.bringPreview("todo.nada"), { code: "not_found" });
@@ -1930,16 +2002,16 @@ describe("Home: Trazer do ResolvIA", () => {
     const feitas = [
       { uid: "v", summary: "Varrer a varanda", status: "completed" },
       { uid: "g", summary: "Conferir o gás", status: "completed" },
-      { uid: "q", summary: "Trocar a água do aquário", status: "completed" },
+      { uid: "Qk", summary: "Trocar a água do aquário", status: "completed" }, // o uid do Google tem maiúsculas
     ];
-    const repete = { "todo.casa": { v: 7, g: 30, q: 5 } };
+    const repete = { "todo.casa": { v: 7, g: 30, Qk: 5 } };
     const datas = (mais) => {
       const { home } = setup({ app: { resolvia_on: true }, todos: makeTodos(feitas, { repete, ...mais }) });
       return Object.fromEntries(home.bringPreview("todo.casa").items.map((i) => [i.uid, i.date]));
     };
-    assert.deepEqual(datas({ volta: { "todo.casa": { v: "2026-11-09", g: "2026-12-05", q: "2026-11-04" } } }), { v: "2026-11-09", g: "2026-12-05", q: "2026-11-04" });
-    assert.deepEqual(datas({}), { v: "2026-11-09", g: "2026-12-02", q: "2026-11-07" }, "a ResolvIA of before 2.185.5");
-    assert.deepEqual(datas({ volta: { "todo.casa": { v: "2026-10-30", g: "amanhã" }, "todo.outra": { q: "2026-11-04" } } }), { v: "2026-11-02", g: "2026-12-02", q: "2026-11-07" }, "a day gone by starts today; what is no day is left out");
+    assert.deepEqual(datas({ volta: { "todo.casa": { v: "2026-11-09", g: "2026-12-05", Qk: "2026-11-04" } } }), { v: "2026-11-09", g: "2026-12-05", Qk: "2026-11-04" });
+    assert.deepEqual(datas({}), { v: "2026-11-09", g: "2026-12-02", Qk: "2026-11-07" }, "a ResolvIA of before 2.185.5");
+    assert.deepEqual(datas({ volta: { "todo.casa": { v: "2026-10-30", g: "amanhã" }, "todo.outra": { Qk: "2026-11-04" } } }), { v: "2026-11-02", g: "2026-12-02", Qk: "2026-11-07" }, "a day gone by starts today; what is no day is left out");
   });
   it("1.232.4: the preview reads the ResolvIA again, not the copy of the last minute", () => {
     const j = { app: "ResolvIA", gravado_em: new Date(NOW).toISOString(), repete: { "todo.casa": { a: 7 } } };

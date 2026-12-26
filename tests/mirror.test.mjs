@@ -411,12 +411,25 @@ describe("Mirror: concluded in the list", () => {
     assert.equal(s.home.calls.length, 0);
     mock.timers.tick(3000);
     await flushPromises();
-    assert.deepEqual(s.home.calls, [["check", o.key, true, "ResolvIA", "rotina", ""]]);
+    assert.deepEqual(s.home.calls, [["check", o.key, true, "ResolvIA", "rotina", "", 0, 0]]);
     const ld = s.store.data.mirror[rsrc].lastDone;
     assert.equal(ld.occKey, o.key);
     assert.equal(ld.pointsKey, o.key);
     assert.equal(ld.who, null);
     assert.deepEqual(s.m.scheduled.at(-1), 500);
+  });
+  it("1.232.4: quem fez, dito logo depois, conta também quando só chega 1 hora mais tarde (esta agenda estava fechada)", async () => {
+    mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
+    const o = routine();
+    const s = setup({ mirror: { list: LIST, maint: false, routine: true }, occurrences: [o] });
+    linked(s, o);
+    await s.m.sync();
+    mock.timers.tick(3000);
+    await flushPromises();
+    mock.timers.tick(3600000);
+    await s.m.onPoints("somar", LIST, "t1", "Ana", NOW + 8000);
+    await flushPromises();
+    assert.deepEqual(s.home.calls.at(-1), ["check", o.key, true, "ResolvIA", "rotina", "Ana", 0, NOW + 8000]);
   });
   it("the name arriving while waiting (cronologia_pontos somar) is used right away", async () => {
     mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
@@ -425,7 +438,7 @@ describe("Mirror: concluded in the list", () => {
     linked(s, o);
     await s.m.sync();
     await s.m.onPoints("somar", LIST, "t1", "Aurora");
-    assert.deepEqual(s.home.calls, [["check", o.key, true, "ResolvIA", "rotina", "Aurora"]]);
+    assert.deepEqual(s.home.calls, [["check", o.key, true, "ResolvIA", "rotina", "Aurora", 0, 0]]);
     assert.equal(s.m.pending.size, 0);
     mock.timers.tick(5000);
     await flushPromises();
@@ -443,7 +456,31 @@ describe("Mirror: concluded in the list", () => {
     s.todos.items.set(LIST, [{ uid: "t1", summary: "Arrumar a cama", status: "completed", due: "2026-11-02" }]);
     await s.m.sync();
     await flushPromises();
-    assert.deepEqual(s.home.calls, [["check", o.key, true, "ResolvIA", "rotina", "Davi"]]);
+    assert.deepEqual(s.home.calls, [["check", o.key, true, "ResolvIA", "rotina", "Davi", 0, 0]]);
+  });
+  it("1.232.5: feita com este app fechado, vai com a hora em que foi feita, e a semana daquele dia espera", async () => {
+    mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
+    const o = routine();
+    const s = setup({ mirror: { list: LIST, maint: true, routine: true }, occurrences: [o] });
+    linked(s, o);
+    const src = "maint|calendar.casa|filtro";
+    s.store.data.mirror[src] = { list: LIST, uid: "t2", tag: tagOf(src), type: "manutencao", cal: "calendar.casa", evUid: "filtro", written: { occKey: maintItem().key, summary: "Trocar o filtro", points: 30 } };
+    s.home.index.maint = [maintItem()];
+    s.todos.items.set(LIST, [{ uid: "t1", summary: "Arrumar a cama", status: "needs_action", due: "2026-11-02" }, { uid: "t2", summary: "Trocar o filtro", status: "needs_action", due: "2026-11-07" }]);
+    await s.m.sync();
+    const em = NOW - 86400000;
+    const dia = (ms) => new Date(ms).toISOString().slice(0, 10);
+    await s.m.onPoints("somar", LIST, "t1", "Davi", em);
+    await s.m.onPoints("somar", LIST, "t2", "Aurora", em);
+    assert.deepEqual([s.m.chegando(dia(NOW)), s.m.chegando(dia(em))], [true, false]);
+    let naHora = null;
+    s.home.check = (...a) => ((naHora = s.m.chegando(dia(NOW))), s.home.calls.push(["check", ...a]));
+    s.todos.items.set(LIST, [{ uid: "t1", summary: "Arrumar a cama", status: "completed", due: "2026-11-02" }, { uid: "t2", summary: "Trocar o filtro", status: "completed", due: "2026-11-07" }]);
+    await s.m.sync();
+    await flushPromises();
+    assert.deepEqual(s.home.calls.sort(), [["check", o.key, true, "ResolvIA", "rotina", "Davi", 0, em], ["maintDone", "calendar.casa", "filtro", "ResolvIA", "Aurora", em]]);
+    assert.equal(s.store.data.mirror[src].lastDone.pointsKey, `maint|calendar.casa|filtro|${dia(em)}`);
+    assert.deepEqual([naHora, s.m.chegando(dia(NOW))], [true, false], "enquanto marca, ainda a caminho");
   });
   it("a hint older than a minute is ignored", async () => {
     mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
@@ -464,7 +501,7 @@ describe("Mirror: concluded in the list", () => {
     await flushPromises();
     mock.timers.tick(60000);
     await s.m.onPoints("somar", LIST, "t1", "Aurora");
-    assert.deepEqual(s.home.calls.at(-1), ["check", o.key, true, "ResolvIA", "rotina", "Aurora"]);
+    assert.deepEqual(s.home.calls.at(-1), ["check", o.key, true, "ResolvIA", "rotina", "Aurora", 0, 0]);
     assert.equal(s.store.data.mirror[rsrc].lastDone.who, "Aurora");
   });
   it("Desfazer in the ResolvIA: before processing cancels; after, unchecks here", async () => {
@@ -505,7 +542,7 @@ describe("Mirror: concluded in the list", () => {
     s.todos.items.set(LIST, [{ uid: "t1", summary: "Trocar o filtro", status: "completed", due: "2026-11-07" }]);
     await s.m.sync();
     await s.m.onPoints("somar", LIST, "t1", "Davi");
-    assert.deepEqual(s.home.calls, [["maintDone", "calendar.casa", "filtro", "ResolvIA", "Davi"]]);
+    assert.deepEqual(s.home.calls, [["maintDone", "calendar.casa", "filtro", "ResolvIA", "Davi", 0]]);
     const ld = s.store.data.mirror[src].lastDone;
     assert.equal(ld.pointsKey, `maint|calendar.casa|filtro|${new Date(NOW).toISOString().slice(0, 10)}`);
     // Foi outra pessoa (trocar): the points go to her
@@ -732,7 +769,7 @@ describe("Mirror 1.232.4: o que foi concluído na lista com este app fechado, ou
     // feita sem dizer quem, e o nome depois
     await saiu(null);
     await s.m.onPoints("somar", LIST, "t1", "Davi");
-    assert.deepEqual(s.home.calls, [["check", seg.key, true, "ResolvIA", "rotina", "Davi"]]);
+    assert.deepEqual(s.home.calls, [["check", seg.key, true, "ResolvIA", "rotina", "Davi", 0, 0]]);
     // meia hora depois, não; e a próxima que sai tira da memória a velha
     mock.timers.tick(31 * 60000);
     await s.m.onPoints("trocar", LIST, "t1", "Ana");

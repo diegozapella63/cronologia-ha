@@ -611,6 +611,8 @@ export class Store {
     if (typeof key !== "string" || !key || key.length > 600) fail("item inválido");
     if (value) {
       const c = { at: value.at || new Date().toISOString(), by: String(value.by || "").slice(0, 60), kind: String(value.kind || "").slice(0, 20) };
+      // 1.232.5: feita no ResolvIA com este app fechado: at é quando foi feita, e visto, quando chegou aqui
+      if (Number.isFinite(Date.parse(value.visto))) c.visto = String(value.visto).slice(0, 40);
       // Pular: not done this time (no points)
       if (value.skipped) c.skipped = true;
       // a routine that comes back N days after done: where the event was before "Feito" (for Desfazer)

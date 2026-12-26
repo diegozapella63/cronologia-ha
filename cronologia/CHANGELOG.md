@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.232.5
+
+- **Concluir no ResolvIA com o CronologIA fechado**: a rotina e a manutenção ficam feitas no dia em que você concluiu, com os
+  pontos desse dia. Antes, contavam no dia em que o CronologIA abria, e a próxima manutenção saía com a data errada.
+- **Placar**: a semana só fecha depois de contar o que foi feito nela com o CronologIA fechado.
+- **Trazer do ResolvIA**: as observações das listas da Alexa vêm junto. A tarefa com anexo vem desmarcada, porque o anexo não vai
+  junto. Antes, os dois se perdiam sem aviso. Com o ResolvIA 2.185.6 ou mais novo.
+- **Manutenção criada na Conversa do CorrerIA**: a data que você diz vale como a próxima vez. Antes, ela era ignorada.
+- **GerencIA aberto depois do CronologIA**: as contas e os cartões aparecem em até 1 minuto. Antes, podiam demorar mais.
+
 ## 1.232.4
 
 - **Rotina de só uma vez**: a que não foi feita no dia continua no Agora, em vermelho, até você marcar, pular ou apagar. Antes,

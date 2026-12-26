@@ -789,6 +789,13 @@ describe("criar_compromisso", () => {
     assert.match(r.texto, /manutenção \(Beto, a cada 3 meses, 20 pontos\)/);
     r = await call("criar_compromisso", { titulo: "Dedetizar", tipo: "manutencao" });
     assert.equal(calls[1][2].start, "2027-05-02");
+    // 1.232.5: com data, a próxima vez é nela
+    await call("criar_compromisso", { titulo: "Revisar o gás", tipo: "manutencao", data: "2026-12-20", a_cada: "1 ano" });
+    assert.deepEqual([calls[2][2].start, parseKind(calls[2][2].description).history], ["2026-12-20", []]);
+    await call("criar_compromisso", { titulo: "Revisar a porta", tipo: "manutencao", data: "2026-12-20", ultima_vez: "2026-10-01" });
+    assert.deepEqual([calls[3][2].start, parseKind(calls[3][2].description).history], ["2026-12-20", ["2026-10-01"]]);
+    await refused("criar_compromisso", { titulo: "x", tipo: "manutencao", data: "2026-12-20", inicio: "10:00" }, /dia todo \(sem inicio nem data_fim\)/);
+    await refused("criar_compromisso", { titulo: "x", tipo: "manutencao", data: "2026-12-20", data_fim: "2026-12-22" }, /dia todo/);
     await refused("criar_compromisso", { titulo: "x", tipo: "manutencao", a_cada: "sempre" }, /a_cada inválido: sempre\. Exemplos/);
     await refused("criar_compromisso", { titulo: "x", tipo: "manutencao", ultima_vez: "2026-12-01" }, /depois de hoje/);
     await refused("criar_compromisso", { titulo: "x", tipo: "manutencao", repete: "mensal" }, /pelo a_cada/);
@@ -2194,6 +2201,19 @@ describe("trazer_tarefas: the other answers", () => {
     assert.equal((await s.call("trazer_tarefas", { lista: "todo.casa", tarefas: ["regar", "Regar", ""] })).texto, "1 rotina criada em Casa, de Casa (tiradas da lista): Regar.");
     assert.deepEqual(pedidos.map((p) => [p.calendar, p.uids, p.remove]), [["calendar.casa", ["a", "b"], true], ["calendar.casa", ["a"], true]]);
     await s.refused("trazer_tarefas", { lista: "Casa", tarefas: "todas" }, /Em Casa: Regar; Varrer \(a cada 1 dia\)\./);
+  });
+  it("1.232.5: a que tem anexo fica na lista com todas, e vem pelo nome; a resposta diz as duas coisas", async () => {
+    const s = setup({ app: { resolvia_on: true, default_calendar: "calendar.casa" } });
+    s.home.todos = { states: new Map([["todo.casa", { state: "2", attributes: { friendly_name: "Casa" } }]]) };
+    let items = [{ uid: "a", summary: "Regar", anexos: 0 }, { uid: "b", summary: "Varrer", anexos: 1 }];
+    s.home.bringPreview = () => ({ canDelete: true, items });
+    const pedidos = [];
+    s.home.bring = async (p) => (pedidos.push(p.uids), { created: p.uids.length, removed: p.remove });
+    assert.equal((await s.call("trazer_tarefas", { lista: "Casa", tarefas: ["todas"] })).texto, "1 rotina criada em Casa, de Casa (tiradas da lista): Regar. Ficaram na lista, porque o anexo não vai junto: Varrer. Para trazer mesmo assim, diga o nome.");
+    assert.equal((await s.call("trazer_tarefas", { lista: "Casa", tarefas: ["Varrer"] })).texto, "1 rotina criada em Casa, de Casa (tiradas da lista): Varrer. Sem o anexo: Varrer.");
+    assert.deepEqual(pedidos, [["a"], ["b"]]);
+    items = [items[1]];
+    await s.refused("trazer_tarefas", { lista: "Casa", tarefas: ["todas"] }, /Nenhuma trazida: o anexo não vai junto, e todas têm um\. .*: Varrer\./);
   });
 });
 

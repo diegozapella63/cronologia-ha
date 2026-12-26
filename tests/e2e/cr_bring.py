@@ -28,7 +28,9 @@ post("/dev/todo", {"entity_id": "todo.casa", "service": "add_item", "data": {"it
 post("/dev/todo", {"entity_id": "todo.casa", "service": "update_item", "data": {"item": uid("Comprar presente da Ana"), "status": "completed"}})
 now_z = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
 json.dump({"app": "ResolvIA", "versao": "2.11.0", "gravado_em": now_z, "sem_prazo": [], "pontos": {"todo.casa": {"passar pano na casa": 10}},
-           "repete": {"todo.casa": {uid("Passar pano na casa"): 2, uid("Pagar o IPVA"): 7, uid("Comprar presente da Ana"): 3}}}, open(f"{data}/share/resolvia/integracao.json", "w"))
+           "repete": {"todo.casa": {uid("Passar pano na casa"): 2, uid("Pagar o IPVA"): 7, uid("Comprar presente da Ana"): 3}},
+           # 1.232.5 (ResolvIA 2.185.6): os anexos ficam lá
+           "anexos": {"todo.casa": {"trocar a lampada da varanda": 1}}}, open(f"{data}/share/resolvia/integracao.json", "w"))
 app = subprocess.Popen(["node", f"{REPO}/cronologia/rootfs/app/server.js"], env=dict(os.environ, TZ="America/Sao_Paulo", CRONOLOGIA_DEV="1", CRONOLOGIA_DEV_INTEGRATIONS="1", HA_WS_URL="ws://127.0.0.1:8123/api/websocket", HA_REST_URL="http://127.0.0.1:8123/api", HA_TOKEN="dev", DATA_DIR=data, MEDIA_DIR=f"{data}/media", SHARE_DIR=f"{data}/share"), stdout=open(f"{data}/app.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(1.2)
 today = datetime.date.today()
@@ -71,8 +73,8 @@ async def main():
         check("volta 3 dias depois de feita" in row("Comprar presente da Ana"), "done repeating task comes, starting after its days")
         check("já existe uma rotina com esse nome" in row("Regar as plantas") and await a.locator(".sheet .bring-row.off", has_text="Regar as plantas").count() == 1, "a name that already is a routine starts unmarked")
         await A.screenshot(path=f"{SP}/shots/crb-review.png")
-        # leave "Trocar a lâmpada da varanda" out too
-        await a.locator(".sheet .bring-row", has_text="Trocar a lâmpada da varanda").click()
+        # 1.232.5: "Trocar a lâmpada da varanda" has an attachment, that doesn't go along: it comes unmarked, and says why
+        check("o anexo não vai junto" in row("Trocar a lâmpada da varanda") and await a.locator(".sheet .bring-row.off", has_text="Trocar a lâmpada da varanda").count() == 1, "a task with an attachment comes unmarked")
         await a.locator(".sheet .pick.list", has_text="Casa").click()
         n = await a.locator(".sheet .bring-row:not(.off)").count()
         btn = await a.locator(".sheet .btn.primary").inner_text()

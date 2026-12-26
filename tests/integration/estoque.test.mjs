@@ -84,6 +84,9 @@ describe("CR-R03: quanto resta do remédio", () => {
     assert.deepEqual(pedidos.filter((x) => x[0] === "POST"), [["POST", "CronologIA", `Bearer ${CHAVE}`, { nome: "Ômega 3", acao: "lista" }]]);
     assert.equal((await c.call("cronologia/estoque/lista", { nome: "Ômega 3", por: false })).na_lista, false);
     await h.wait((x) => !doEstoque(x, "Ômega 3").na_lista, "fora da lista");
+    await c.call("cronologia/estoque/lista", { nome: "Ômega 3", por: true, desfazer: true }); // o Desfazer do Tirar
+    assert.deepEqual(pedidos.at(-1)[3], { nome: "Ômega 3", acao: "lista", desfazer: true });
+    await c.call("cronologia/estoque/lista", { nome: "Ômega 3", por: false });
     fora = true;
     await falha("cronologia/estoque/lista", { nome: "Ômega 3", por: true }, /EconomIA/);
     fora = false;

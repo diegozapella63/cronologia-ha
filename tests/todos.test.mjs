@@ -174,6 +174,12 @@ describe("Todos: the ResolvIA integration file", () => {
     assert.equal(a.comodos, null);
     assert.equal(a.equipamentos, null);
   });
+  it("notas_app e anexos (ResolvIA 2.185.6): o que ele guarda pelo nome da tarefa, conferido; de um de antes, nada", () => {
+    const a = make({ app: appFile({ notas_app: { "todo.casa": { "Passar  Pano": " Com cera ", x: 3, y: " " }, "light.y": { a: "b" }, "todo.x": null }, anexos: { "todo.casa": { regar: 2, z: 0, w: "3", v: 500 }, "todo.trabalho": {} } }) }).t.app(NOW);
+    assert.deepEqual([a.notasApp, a.anexos], [{ "todo.casa": { "passar pano": "Com cera" } }, { "todo.casa": { regar: 2, v: 99 } }]);
+    const b = make({ app: appFile({ notas_app: "x" }) }).t.app(NOW);
+    assert.deepEqual([b.notasApp, b.anexos], [{}, {}]);
+  });
   it("donos (ResolvIA 2.42.0): whose each list is, checked; null when the ResolvIA doesn't say", () => {
     const a = make({ app: appFile({ donos: { "todo.casa": "  Ana ", "todo.x": "", "light.y": "Beto", "todo.trabalho": "B".repeat(90) } }) }).t.app(NOW);
     assert.deepEqual(a.donos, { "todo.casa": "Ana", "todo.trabalho": "B".repeat(80) });

@@ -550,7 +550,7 @@ export function recriadaDe(c, cal, raw, k) {
  * today, and the event is on that same date (done early, or left there by the calendar). In the first 15 minutes it is
  * still the same time (Quem fez? answered after midnight).
  */
-export const outraVez = (c, now = Date.now()) => !!(c && c.moved && c.moved.day < ymdOf(new Date(now)) && now - Date.parse(c.at) > 15 * 60000);
+export const outraVez = (c, now = Date.now()) => !!(c && c.moved && c.moved.day < ymdOf(new Date(now)) && now - Date.parse(c.visto || c.at) > 15 * 60000);
 
 /** A day (YYYY-MM-DD) inside the vacation. */
 export const awayOn = (away, day) => !!(away && day >= away.from && day <= away.to);

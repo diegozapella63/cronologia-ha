@@ -179,7 +179,7 @@ describe("Gerencia", () => {
     await outra.busy;
     assert.deepEqual([f.mock.callCount(), outra.state.contas], [2, [{ id: "nova" }]]);
   });
-  it("no answer (the apps open together after a power cut): again in 5, 15 and 30 s, then the usual pace; an answer stops it", async () => {
+  it("no answer (the apps open together after a power cut): again in 5, 15 and 30 s, then every minute; an answer stops it", async () => {
     mock.timers.enable({ apis: ["setTimeout"] });
     writeInfo({ url: "http://g", chave: "k" });
     let fora = true;
@@ -194,16 +194,16 @@ describe("Gerencia", () => {
       return f.mock.callCount();
     };
     await g.refresh();
-    assert.deepEqual([await depois(4999), await depois(1), await depois(15000), await depois(30000), await depois(600000)], [1, 2, 3, 4, 4]);
+    assert.deepEqual([await depois(4999), await depois(1), await depois(15000), await depois(30000), await depois(59999), await depois(1)], [1, 2, 3, 4, 4, 5]);
     fora = false;
     await g.refresh();
     assert.deepEqual([g.state.erro, g.state.contas.length], [null, 1]);
     fora = true;
     await g.refresh();
-    assert.equal(await depois(5000), 7, "a new fall: the count starts again");
+    assert.equal(await depois(5000), 8, "a new fall: the count starts again");
     fora = false;
-    assert.equal(await depois(15000), 8);
-    assert.equal(await depois(600000), 8, "it answered: nothing more is asked");
+    assert.equal(await depois(15000), 9);
+    assert.equal(await depois(600000), 9, "it answered: nothing more is asked");
     assert.equal(g.state.erro, null);
   });
   it("a screen that opens meanwhile asks too, without using up the tries", async () => {

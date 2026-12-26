@@ -120,7 +120,7 @@ export const FERRAMENTAS = [
       {
         titulo: { type: "string" },
         tipo: { type: "string", enum: TIPOS, description: "Padrão: compromisso." },
-        data: { type: "string", description: "AAAA-MM-DD (ou hoje, amanhã); sem data, hoje." },
+        data: { type: "string", description: "AAAA-MM-DD (ou hoje, amanhã); sem data, hoje. manutencao: a próxima vez; sem data, a ultima_vez mais o a_cada." },
         inicio: HORA,
         fim: { type: "string", description: "HH:MM; sem fim, 1 hora depois (remédio 15 min, rotina 30 min)." },
         data_fim: { type: "string", description: "Último dia de um evento de dia todo com vários dias (AAAA-MM-DD)." },
@@ -445,7 +445,7 @@ export const FERRAMENTAS = [
     titulo: "Trazer tarefas do ResolvIA",
     grava: true,
     descricao:
-      "Transforma tarefas de uma lista do ResolvIA em Rotinas da casa (o Trazer do ResolvIA): a que se repete lá vira Depois de feita, de tantos em tantos dias; as outras, Só uma vez. De início tira as tarefas da lista. Sem tarefas, o erro diz as que dá para trazer.",
+      "Transforma tarefas de uma lista do ResolvIA em Rotinas da casa (o Trazer do ResolvIA): a que se repete lá vira Depois de feita, de tantos em tantos dias; as outras, Só uma vez. De início tira as tarefas da lista. Os anexos não vão junto: com todas, a que tem anexo fica na lista. Sem tarefas, o erro diz as que dá para trazer.",
     entrada: obj(
       {
         lista: { type: "string", description: "O nome ou o id da lista do ResolvIA." },
@@ -1050,8 +1050,13 @@ export class Ferramentas {
     if (!prev.items.length) throw erro(`A lista ${l.nome} não tem tarefa para trazer.`);
     const quer = Array.isArray(a.tarefas) ? a.tarefas.map((t) => foldText(linha(t, 200))).filter(Boolean) : [];
     if (!quer.length) throw erro(`Diga as tarefas (ou ["todas"]). Em ${l.nome}: ${dizer()}.`);
-    let itens = prev.items;
+    // 1.232.5: a rotina não tem anexos: com todas, a que tem um fica na lista; pelo nome, vem, e a resposta diz que ele não veio
+    const comAnexo = prev.items.filter((i) => i.anexos).map((i) => i.summary);
+    let ficaram = comAnexo;
+    let itens = prev.items.filter((i) => !i.anexos);
+    if (!itens.length && quer.length === 1 && quer[0] === "todas") throw erro(`Nenhuma trazida: o anexo não vai junto, e todas têm um. Para trazer mesmo assim, diga os nomes: ${comAnexo.join("; ")}.`);
     if (!(quer.length === 1 && quer[0] === "todas")) {
+      ficaram = [];
       itens = [];
       for (const q of quer) {
         const i = prev.items.find((x) => foldText(x.summary) === q) || prev.items.find((x) => foldText(x.summary).includes(q));
@@ -1064,7 +1069,7 @@ export class Ferramentas {
     const cal = this.calendario(linha(a.calendario) || padrao, true);
     const tirar = a.tirar_da_lista !== false && prev.canDelete;
     const r = await this.home.bring({ entity_id: l.id, calendar: cal.id, uids: itens.map((i) => i.uid), remove: tirar });
-    return `${plural(r.created, "rotina criada", "rotinas criadas")} em ${cal.nome}, de ${l.nome}${r.removed ? " (tiradas da lista)" : " (as tarefas continuam na lista)"}: ${itens.map((i) => i.summary).join("; ")}.`;
+    return `${plural(r.created, "rotina criada", "rotinas criadas")} em ${cal.nome}, de ${l.nome}${r.removed ? " (tiradas da lista)" : " (as tarefas continuam na lista)"}: ${itens.map((i) => i.summary).join("; ")}.${ficaram.length ? ` Ficaram na lista, porque o anexo não vai junto: ${ficaram.join("; ")}. Para trazer mesmo assim, diga o nome.` : ""}${itens.some((i) => i.anexos) ? ` Sem o anexo: ${itens.filter((i) => i.anexos).map((i) => i.summary).join("; ")}.` : ""}`;
   }
 
   /**
@@ -1772,10 +1777,11 @@ export class Ferramentas {
         k.value = typeof a.valor === "number" ? Math.round(a.valor * 100) / 100 : parseMoney(a.valor);
         if (!(k.value > 0)) throw erro("Conta precisa do valor (em reais).");
       } else {
+        if (inicio || a.data_fim) throw erro("Manutenção fica no dia todo (sem inicio nem data_fim).");
         const every = a.a_cada ? this.cadaManutencao(a.a_cada) : { n: 6, unit: "meses" };
         const ultima = a.ultima_vez ? parseDia(a.ultima_vez, hoje, "ultima_vez", { limite: hoje }) : hoje;
         if (ultima > hoje) throw erro("ultima_vez não pode ser depois de hoje.");
-        Object.assign(k, { who, every, warn: 7, history: [ymd(ultima)], points: pontos, rooms: [], equips: [] });
+        Object.assign(k, { who, every, warn: 7, history: a.data && !a.ultima_vez ? [] : [ymd(ultima)], points: pontos, rooms: [], equips: [] });
       }
     }
     // the repetition: the defaults of the screen's forms
@@ -1798,8 +1804,8 @@ export class Ferramentas {
     let allDay = !inicio;
     let first = dia;
     if (tipo === "manutencao") {
-      // the next one: the last time plus the interval (as Nova manutenção does)
-      first = addEvery(fromYmd(k.history[0]), k.every);
+      // the next one: the date asked (1.232.5) or the last time plus the interval (as Nova manutenção does)
+      first = a.data ? dia : addEvery(fromYmd(k.history[0]), k.every);
       ev.start = ymd(first);
       ev.end = ymd(addDays(first, 1));
       allDay = true;

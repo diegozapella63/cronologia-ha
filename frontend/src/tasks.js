@@ -687,7 +687,7 @@ export const TasksMixin = (Base) =>
       try {
         const p = await this.api.bringPreview(listId);
         if (this._sheet !== "bring") return;
-        this._setForm({ step: "review", preview: p, chosen: p.items.filter((i) => !i.exists).map((i) => i.uid) });
+        this._setForm({ step: "review", preview: p, chosen: p.items.filter((i) => !i.exists && !i.anexos).map((i) => i.uid) });
       } catch (err) {
         this._setForm({ step: "pick", error: err.message });
       }
@@ -731,7 +731,7 @@ export const TasksMixin = (Base) =>
                 ${p.items.map(
                   (it) => html`<button class="bring-row ${on.has(it.uid) ? "" : "off"}" role="checkbox" aria-checked=${on.has(it.uid) ? "true" : "false"} @click=${() => toggle(it.uid)}>
                     <span class="chk sq ${on.has(it.uid) ? "on" : ""}">${on.has(it.uid) ? icon("check") : nothing}</span>
-                    <span class="bring-tx"><b>${it.summary}</b><small>${[it.points > 0 ? `+${it.points}` : "", it.every ? `volta ${plural(it.every, "dia", "dias")} depois de feita` : "só uma vez", when(it), it.exists ? "já existe uma rotina com esse nome" : ""].filter(Boolean).join(" · ")}</small></span>
+                    <span class="bring-tx"><b>${it.summary}</b><small>${[it.points > 0 ? `+${it.points}` : "", it.every ? `volta ${plural(it.every, "dia", "dias")} depois de feita` : "só uma vez", when(it), it.exists ? "já existe uma rotina com esse nome" : "", it.anexos ? (it.anexos > 1 ? `os ${it.anexos} anexos não vão junto` : "o anexo não vai junto") : ""].filter(Boolean).join(" · ")}</small></span>
                   </button>`,
                 )}
               </div>`

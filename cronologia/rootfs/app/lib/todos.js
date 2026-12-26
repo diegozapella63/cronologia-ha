@@ -24,6 +24,17 @@ function cleanDues(raw, chave = taskKey) {
   return out;
 }
 
+/** 1.232.5: {lista: {taskKey: valor}} do que o ResolvIA guarda pelo nome da tarefa; vale(v) -> o valor certo, ou nada. */
+function porTarefa(raw, vale) {
+  const out = {};
+  for (const [id, map] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
+    if (!isTodo(id) || !map || typeof map !== "object") continue;
+    const certos = Object.entries(map).map(([k, v]) => [taskKey(k), vale(v)]).filter(([, v]) => v);
+    if (certos.length) out[id] = Object.fromEntries(certos);
+  }
+  return out;
+}
+
 function cleanOwners(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const out = {};
@@ -179,6 +190,10 @@ export class Todos {
           // prazos_app: the deadlines the ResolvIA keeps for the lists whose integration takes no date (2.58.0+):
           // {list: {task key: "AAAA-MM-DD" | "AAAA-MM-DDTHH:MM:SS"}}
           prazosApp: cleanDues(j.prazos_app),
+          // notas_app e anexos (ResolvIA 2.185.6+): as observações que ele guarda de uma lista que não as aceita, e quantos anexos
+          // cada tarefa tem lá ({lista: {taskKey: texto ou quantos}}), para o Trazer uma lista
+          notasApp: porTarefa(j.notas_app, (v) => (typeof v === "string" ? v.trim().slice(0, 2000) : "")),
+          anexos: porTarefa(j.anexos, (v) => (Number.isInteger(v) && v > 0 ? Math.min(v, 99) : 0)),
           // com_prazo_app: the lists whose deadline the ResolvIA keeps (2.59.0+): Adicionar › Tarefa offers one there
           // and sends it in resolvia_comodo (Home Assistant takes no date in them)
           comPrazoApp: Array.isArray(j.com_prazo_app) ? j.com_prazo_app.filter(isTodo) : [],

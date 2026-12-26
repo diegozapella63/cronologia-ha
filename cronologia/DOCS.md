@@ -358,10 +358,11 @@ Em **Mais › Configurações › Integrações › Tarefas do ResolvIA** aparec
 O caminho contrário: em **Mais › Configurações › Integrações › Tarefas do ResolvIA › Trazer uma lista para o CronologIA**, escolha uma lista do ResolvIA. Aparece cada tarefa como ela vai virar uma **Rotina da casa**:
 
 - a que se repete no ResolvIA ("volta 2 dias depois de concluir") vira **Depois de feita** com os mesmos dias; a que não se repete vira **Só uma vez**;
-- os **pontos** da tarefa no ResolvIA vão junto, e as observações também;
+- os **pontos** da tarefa no ResolvIA vão junto, e as observações também (com o ResolvIA 2.185.6 ou mais novo, também as de uma lista da Alexa, que ficam guardadas nele);
+- os **anexos** não vão junto: a tarefa que tem um vem desmarcada e diz isso;
 - a data: o prazo da tarefa (com o horário, se tiver), também o que o ResolvIA guarda numa lista que não aceita data; sem prazo, hoje. Uma tarefa que se repete e está atrasada continua atrasada (fica em vermelho na Agora); uma que já foi concluída e vai voltar começa na data em que voltaria (com o ResolvIA 2.185.5 ou mais novo; com um de antes, hoje mais os dias da repetição).
 
-Desmarque o que não quiser trazer (o que já tem uma rotina com o mesmo nome vem desmarcado), escolha o calendário e toque em **Trazer**. As tarefas trazidas **saem da lista do ResolvIA**, junto com a repetição e os pontos delas lá (no ResolvIA 2.11.0 ou mais novo), para não ficarem duplicadas. Se a lista não deixar apagar, elas ficam lá também. As tarefas que o próprio CronologIA leva para o ResolvIA (Levar para o ResolvIA) não aparecem.
+Desmarque o que não quiser trazer (o que já tem uma rotina com o mesmo nome e o que tem anexo vêm desmarcados), escolha o calendário e toque em **Trazer**. As tarefas trazidas **saem da lista do ResolvIA**, junto com a repetição e os pontos delas lá (no ResolvIA 2.11.0 ou mais novo), para não ficarem duplicadas. Se a lista não deixar apagar, elas ficam lá também. As tarefas que o próprio CronologIA leva para o ResolvIA (Levar para o ResolvIA) não aparecem.
 
 ### Levar para o ResolvIA
 
