@@ -1682,6 +1682,9 @@ export class Home {
     const voltam = (app && app.volta && app.volta[entityId]) || {};
     const notas = (app && app.notasApp && app.notasApp[entityId]) || {}; // 1.232.5: as que a lista não aceita e o ResolvIA guarda
     const anexos = (app && app.anexos && app.anexos[entityId]) || {};
+    const passos = (app && app.passos && app.passos[entityId]) || {};
+    // 1.234.0: a rotina não tem passos: eles vão para as observações dela, um por linha
+    const comPassos = (texto, lista) => (lista && lista.length ? [texto, `Passos:\n${lista.map((x) => `- ${x}`).join("\n")}`].filter(Boolean).join("\n\n") : texto);
     const out = [];
     for (const i of todos.items.get(entityId) || []) {
       if (!i.uid || !String(i.summary || "").trim()) continue;
@@ -1704,7 +1707,7 @@ export class Home {
           if (Number.isFinite(d.getTime())) time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
         }
       }
-      out.push({ uid: i.uid, summary: String(i.summary).trim().slice(0, 200), notes: (String(i.description || "").trim() || notas[taskKey(i.summary)] || "").slice(0, 2000), anexos: anexos[taskKey(i.summary)] || 0, points: todos.pointsOf(entityId, i.summary, app), every: n, date, time, done, exists: existing.has(foldText(i.summary)) });
+      out.push({ uid: i.uid, summary: String(i.summary).trim().slice(0, 200), notes: comPassos(String(i.description || "").trim() || notas[taskKey(i.summary)] || "", passos[taskKey(i.summary)]).slice(0, 2000), anexos: anexos[taskKey(i.summary)] || 0, points: todos.pointsOf(entityId, i.summary, app), every: n, date, time, done, exists: existing.has(foldText(i.summary)) });
     }
     out.sort((a, b) => (a.every || 999) - (b.every || 999) || a.summary.localeCompare(b.summary, "pt-BR"));
     return { entity_id: entityId, name: (st.attributes && st.attributes.friendly_name) || entityId, canDelete: !!(f & 2), items: out };

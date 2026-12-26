@@ -180,6 +180,11 @@ describe("Todos: the ResolvIA integration file", () => {
     const b = make({ app: appFile({ notas_app: "x" }) }).t.app(NOW);
     assert.deepEqual([b.notasApp, b.anexos], [{}, {}]);
   });
+  it("passos (ResolvIA 2.188.0): os textos dos passos de cada tarefa, conferidos; de um de antes, nada", () => {
+    const a = make({ app: appFile({ passos: { "todo.casa": { "Pintar  Quarto": [" Lixar ", "", 3, "P".repeat(300)], x: "y", z: [] }, "light.y": { a: ["b"] } } }) }).t.app(NOW);
+    assert.deepEqual(a.passos, { "todo.casa": { "pintar quarto": ["Lixar", "P".repeat(200)] } });
+    assert.deepEqual(make({ app: appFile({}) }).t.app(NOW).passos, {});
+  });
   it("donos (ResolvIA 2.42.0): whose each list is, checked; null when the ResolvIA doesn't say", () => {
     const a = make({ app: appFile({ donos: { "todo.casa": "  Ana ", "todo.x": "", "light.y": "Beto", "todo.trabalho": "B".repeat(90) } }) }).t.app(NOW);
     assert.deepEqual(a.donos, { "todo.casa": "Ana", "todo.trabalho": "B".repeat(80) });

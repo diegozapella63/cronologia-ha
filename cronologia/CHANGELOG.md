@@ -6,6 +6,7 @@
   lembrou» com o nome da rotina e os botões **Concluir** e **Mais tarde (1 h)**. Concluir vale ali mesmo, sem abrir o app.
 - É um lembrete por rotina a cada hora. Feita em qualquer lugar, o aviso sai do celular.
 - **Na Conversa do CorrerIA**: peça «lembra o Beto de regar as plantas».
+- **Trazer do ResolvIA**: os passos de uma tarefa vão junto, nas observações da rotina.
 
 ## 1.233.0
 

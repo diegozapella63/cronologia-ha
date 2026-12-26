@@ -22,7 +22,7 @@ LINHA = """(el, sel) => { const o = el.shadowRoot.querySelector(sel + ' .outro-r
     alturas: [...new Set(t.map((e) => Math.round(e.getBoundingClientRect().height)))], fora: c.filter((b) => b.right > d.right + 1 || b.left < d.left - 1).length,
     cortados: t.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()), tela: document.documentElement.scrollWidth - innerWidth }; }"""
 # o nome da coisa: sem a seta e sem fechar; os campos da janela, na ordem
-CAMPOS = """(el) => { const s = el.shadowRoot.querySelector('.sheet'), n = s.querySelector('.field:has(> .ev-title-input)');
+CAMPOS = """(el) => { const s = el.shadowRoot.querySelector('.sheet'), n = s.querySelector('.field:has(.ev-title-input)');
   n.querySelector('.flabel').click();
   return { seta: !!n.querySelector(':scope > .flabel[aria-expanded]'), aberto: !n.classList.contains('shut') && n.querySelector('.ev-title-input').getClientRects().length > 0,
     campos: [...s.querySelectorAll('.field')].filter((f) => f.getClientRects().length && f.querySelector(':scope > .flabel')).map((f) => (f.querySelector(':scope > .flabel').firstElementChild ? f.querySelector(':scope > .flabel').textContent : f.querySelector(':scope > .flabel').textContent).trim()) }; }"""

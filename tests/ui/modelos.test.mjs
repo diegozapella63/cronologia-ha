@@ -609,7 +609,7 @@ describe("models: the sheet of an event of a model", () => {
     const m = new App({ home: { maint: MAINT(), score: SCORE } });
     Object.assign(m, { _maintDone: (x, by) => got.push(["feito", x.summary, by]), _maintSkip: (x) => got.push(["pular", x.summary]), _toTomorrow: (e, hoje) => got.push([hoje ? "hoje" : "amanhã", e.summary]) });
     const f = m._renderKindFacts(MAN());
-    assert.equal(text(f), "15 pontos para quem fizer A cada 6 meses, contando da última vez Quem faz: Ana Cozinha Purificador Aparece na tela inicial 7 dias antes Feito em 15 mai filtro modelo X Feito hoje Pular Hoje Amanhã", "late: Hoje beside Amanhã (1.122.0)");
+    assert.equal(text(f), "15 pontos para quem fizer A cada 6 meses, contando da última vez Quem faz: Ana Cozinha Purificador Aparece na tela inicial 7 dias antes Feito em 15 mai filtro modelo X Feito hoje Pular Hoje Amanhã Lembrar alguém", "late: Hoje beside Amanhã (1.122.0)");
     click(f, "Feito hoje");
     click(f, "Pular");
     click(f, "Amanhã");
@@ -626,7 +626,7 @@ describe("models: the sheet of an event of a model", () => {
     const a = new App({ home: { score: SCORE }, api: fakeApi({ skipCheck: null }) });
     Object.assign(a, { _markDone: (it, kind, by) => got.push([it.key, it.points, kind, by]), _toTomorrow: (e) => got.push(["amanhã", e.summary]) });
     const v = a._renderKindFacts(ROT());
-    assert.equal(text(v), "Quem faz: Davi Sala 20 pontos para quem fizer De manhã Volta 3 dias depois de feita (na agenda, só a próxima vez) Feito em 15 nov, 12 nov Feito · +20 Pular Amanhã");
+    assert.equal(text(v), "Quem faz: Davi Sala 20 pontos para quem fizer De manhã Volta 3 dias depois de feita (na agenda, só a próxima vez) Feito em 15 nov, 12 nov Feito · +20 Pular Amanhã Lembrar alguém");
     await click(v, "Feito · +20");
     await click(v, "Pular");
     click(v, "Amanhã");
@@ -658,8 +658,8 @@ describe("models: the sheet of an event of a model", () => {
     a._toTomorrow = (e, hoje) => got.push([hoje ? "hoje" : "amanhã", e.summary, e.rid]);
     const amanha = ROT({ start: "2026-11-19", end: "2026-11-20" });
     const v = a._renderKindFacts(amanha);
-    assert.match(text(v), /Feito · \+20 Pular Fazer hoje$/);
-    assert.doesNotMatch(text(v), /Amanhã$/, "no Amanhã: it is already tomorrow");
+    assert.match(text(v), /Feito · \+20 Pular Fazer hoje Lembrar alguém$/);
+    assert.doesNotMatch(text(v), /Amanhã/, "no Amanhã: it is already tomorrow");
     click(v, "Fazer hoje");
     const rep = ROT({ start: "2026-11-19", end: "2026-11-20", rrule: "FREQ=DAILY;INTERVAL=3", recurrence_id: "20261119", description: "#rotina\nPontos: 5" });
     click(a._renderKindFacts(rep), "Fazer hoje");
@@ -686,7 +686,7 @@ describe("models: the sheet of an event of a model", () => {
     const serie = ROT({ rrule: "FREQ=DAILY;INTERVAL=10", recurrence_id: "20261118", description: "#rotina\nPontos: 5" });
     a._serieNoDia = () => false;
     const v = a._renderKindFacts(serie);
-    assert.match(text(v), /Pular Amanhã$/);
+    assert.match(text(v), /Pular Amanhã Lembrar alguém$/);
     click(v, "Amanhã");
     assert.deepEqual(got, [["amanhã", "20261118"]]);
     // another time of the series tomorrow (todo dia): no Amanhã; a late one with another time today: no Hoje
@@ -715,7 +715,7 @@ describe("models: the sheet of an event of a model", () => {
     const solta = ROT({ recurrence_id: "20261111", description: "#rotina\nPontos: 5" });
     await b._toTomorrow(solta);
     assert.deepEqual(api.calls.at(-1), ["toTomorrow", "calendar.casa", "u-pano", false, "20261111"]);
-    assert.match(text(a._renderKindFacts(solta)), /Pular Amanhã$/);
+    assert.match(text(a._renderKindFacts(solta)), /Pular Amanhã Lembrar alguém$/);
     a._serieNoDia = () => true;
     assert.doesNotMatch(text(a._renderKindFacts(solta)), /Amanhã/, "the series has its own time tomorrow");
   });
@@ -741,7 +741,7 @@ describe("models: the sheet of an event of a model", () => {
     const old = state({ part: { frac: 0.25 }, at: isoLocal(at(2026, 11, 17, 9)) });
     old._markDone = (it, kind, by) => got.push([it.points, kind, by]);
     const ov = old._renderKindFacts(ROT({ description: "#rotina\nPontos: 20" }));
-    assert.equal(text(ov), "20 pontos para quem fizer 25% feito 17 nov às 09:00 · falta 75% Desfazer Feito · +15");
+    assert.equal(text(ov), "20 pontos para quem fizer 25% feito 17 nov às 09:00 · falta 75% Desfazer Feito · +15 Lembrar alguém");
     await click(ov, "Feito · +15");
     const oldPick = state({ part: { frac: 0.25 }, at: isoLocal(at(2026, 11, 17, 9)) });
     oldPick._app_.who_pick = true;

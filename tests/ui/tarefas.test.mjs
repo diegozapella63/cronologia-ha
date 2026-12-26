@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import { html, nothing } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, click, fire, labels, controls, fakeApi, hostOf } from "../_lit.mjs";
 import { TasksMixin, dueTone } from "../../frontend/src/tasks.js";
+import { TituloDataMixin } from "../../frontend/src/titulo-data.js";
+import { LembrarMixin } from "../../frontend/src/lembrar.js";
 import { PALETTE } from "../../frontend/src/util.js";
 
 const NOW = at(2026, 11, 6, 10);
@@ -32,7 +34,7 @@ const folhaDe = (scrollHeight, clientHeight, fundos, padB) => ({
 });
 if (typeof globalThis.getComputedStyle !== "function") globalThis.getComputedStyle = (el) => ({ paddingBottom: `${el._padB || 0}px`, borderBottomWidth: "0px" });
 
-class App extends hostOf(TasksMixin) {
+class App extends hostOf(TasksMixin, TituloDataMixin, LembrarMixin) {
   constructor({ todos = {}, people = [ANA, BETO], me = "Ana", app = {}, form = {}, score = null, mirror = null, api = fakeApi(), away = false, full = false, writable = [] } = {}) {
     super(api);
     this.todos = { lists: [], items: [], ...todos };
@@ -451,7 +453,8 @@ describe("tasks: Adicionar › Tarefa", () => {
     a._openTodoForm();
     await a.updateComplete;
     assert.deepEqual([a._sheet, ta.n], ["form", 1]);
-    const { date, ...rest } = a._form;
+    const { date, inicio, ...rest } = a._form;
+    assert.deepEqual(JSON.parse(inicio), { date, noDue: false, timed: false, time: "09:00" }, "o começo, para a data escrita no nome voltar atrás (1.233.0)");
     assert.deepEqual(rest, { mode: "add", kind: "tarefa", title: "", list: "todo.casa", noDue: false, timed: false, time: "09:00", notes: "" });
     assert.match(date, /^\d{4}-\d\d-\d\d$/, "today");
     kept["cronologia.todo_list"] = '"todo.simples"';

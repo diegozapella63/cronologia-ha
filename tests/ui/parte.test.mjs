@@ -8,13 +8,15 @@ import assert from "node:assert/strict";
 import { text, render, click, fakeApi, hostOf } from "../_lit.mjs";
 import { html } from "../../frontend/vendor/lit-all.min.js";
 import { ModelsMixin, routineSub, partLeft, donePoints } from "../../frontend/src/models.js";
+import { TituloDataMixin } from "../../frontend/src/titulo-data.js";
+import { LembrarMixin } from "../../frontend/src/lembrar.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
 
 const NOW = at(2026, 11, 16, 19);
 const SCORE = { enabled: true, period: "semana", participants: ["Ana", "Davi"], leader: null, current: { label: "16 a 22/11" }, rows: [], entries: [{ key: "k-pano|parte|1", who: "Ana", points: 10 }] };
 
-class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin) {
+class App extends hostOf(ModelsMixin, TasksMixin, RewardsMixin, TituloDataMixin, LembrarMixin) {
   constructor(routines, api = fakeApi({ checkPart: { done: 0.5, points: 10 }, setCheck: null })) {
     super(api);
     this._home = { meds: [], routines, bills: [], maint: [], checks: {}, people: [], caregivers: [], gerencia: { ligado: false, contas: [] }, score: SCORE };

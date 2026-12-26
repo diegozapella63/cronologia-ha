@@ -194,6 +194,11 @@ export class Todos {
           // cada tarefa tem lá ({lista: {taskKey: texto ou quantos}}), para o Trazer uma lista
           notasApp: porTarefa(j.notas_app, (v) => (typeof v === "string" ? v.trim().slice(0, 2000) : "")),
           anexos: porTarefa(j.anexos, (v) => (Number.isInteger(v) && v > 0 ? Math.min(v, 99) : 0)),
+          // passos (ResolvIA 2.188.0+): os textos dos passos de cada tarefa, para o Trazer não os perder
+          passos: porTarefa(j.passos, (v) => {
+            const certos = (Array.isArray(v) ? v : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 200));
+            return certos.length ? certos.slice(0, 60) : null;
+          }),
           // com_prazo_app: the lists whose deadline the ResolvIA keeps (2.59.0+): Adicionar › Tarefa offers one there
           // and sends it in resolvia_comodo (Home Assistant takes no date in them)
           comPrazoApp: Array.isArray(j.com_prazo_app) ? j.com_prazo_app.filter(isTodo) : [],

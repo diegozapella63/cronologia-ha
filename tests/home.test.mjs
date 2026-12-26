@@ -1918,6 +1918,12 @@ describe("Home: Trazer do ResolvIA", () => {
     assert.deepEqual([de("c").notes, de("a").notes, de("b").notes], ["Só de manhã", "Com cera", ""], "a da lista vale mais");
     assert.deepEqual([de("f").anexos, de("a").anexos], [2, 0]);
   });
+  it("1.234.0: os passos da tarefa do ResolvIA vão para as observações da rotina, depois das que ela já tem", () => {
+    const todos = makeTodos(items, { ...app, passos: { "todo.casa": { "passar pano": ["Varrer", "Molhar o pano"], regar: ["Encher o regador"] } } });
+    const p = setup({ app: { resolvia_on: true }, todos }).home.bringPreview("todo.casa");
+    const de = (uid) => p.items.find((i) => i.uid === uid).notes;
+    assert.deepEqual([de("a"), de("c"), de("b")], ["Com cera\n\nPassos:\n- Varrer\n- Molhar o pano", "Passos:\n- Encher o regador", ""]);
+  });
   it("bringPreview needs the integration on and the list", () => {
     assert.throws(() => setup({ todos: makeTodos(items) }).home.bringPreview("todo.casa"), { code: "resolvia_off" });
     assert.throws(() => setup({ app: { resolvia_on: true }, todos: makeTodos(items) }).home.bringPreview("todo.nada"), { code: "not_found" });

@@ -10,6 +10,8 @@ import assert from "node:assert/strict";
 import { html } from "../../frontend/vendor/lit-all.min.js";
 import { text, render, click, labels, fakeApi, hostOf } from "../_lit.mjs";
 import { ModelsMixin } from "../../frontend/src/models.js";
+import { TituloDataMixin } from "../../frontend/src/titulo-data.js";
+import { LembrarMixin } from "../../frontend/src/lembrar.js";
 import { EstoqueMixin } from "../../frontend/src/estoque-ui.js";
 import { RewardsMixin } from "../../frontend/src/rewards.js";
 import { TasksMixin } from "../../frontend/src/tasks.js";
@@ -19,7 +21,7 @@ const NOW = at(2026, 11, 6, 10);
 const ANA = { name: "Ana", person: "person.ana", pet: false, phone: true, care: null, reach: true };
 const BETO = { name: "Beto", person: "person.beto", pet: false, phone: true, care: null, reach: true };
 
-class App extends hostOf(ModelsMixin, RewardsMixin, TasksMixin, EstoqueMixin) {
+class App extends hostOf(ModelsMixin, RewardsMixin, TasksMixin, EstoqueMixin, TituloDataMixin, LembrarMixin) {
   constructor({ home = {}, app = {}, form = {} } = {}) {
     super(fakeApi());
     this._home = { meds: [], routines: [], bills: [], maint: [], checks: {}, people: [ANA, BETO], caregivers: [], gerencia: { ligado: false, contas: [] }, score: null, catalog: [], ...home };
