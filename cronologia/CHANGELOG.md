@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.240.0
+
+- **Mesada pelos pontos**: diga quanto cada pessoa ganha por período e quanto vale cada ponto. Quando o placar fecha, o valor vai para o
+  cofrinho dela no GerencIA.
+- Em **Recompensas**, o cartão **Mesada** mostra quanto já deu neste período, o que há no cofrinho e quanto falta para o que a pessoa
+  quer comprar. A **Tela cheia** mostra quanto falta também.
+- Começa desligada, em **Mais › Configurações › Opções › Placar**. Precisa do GerencIA 1.209.0, com a integração ligada.
+- **Na Conversa do CorrerIA**: peça «a mesada do Davi é 5 reais por semana, mais 50 centavos por ponto».
+
 ## 1.239.0
 
 - **Copiar código** nas Contas a pagar: um toque copia o código do boleto ou do Pix guardado no GerencIA, e é só colar no app do banco. Fica no

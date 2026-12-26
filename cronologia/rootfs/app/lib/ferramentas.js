@@ -4,7 +4,7 @@
 // funções da tela e do servidor (criar, mudar e apagar eventos pelo Home Assistant; Feito, Pular, Desfazer,
 // manutenção feita e pontos pelo Home), e a tela se atualiza como quando outra pessoa muda algo.
 // Each tool: {nome, titulo, descricao, entrada (JSON Schema), grava, apaga}. chamar() -> {texto, grava}.
-import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar, cadaVale, cadaDaRegra, rruleDe, vezSeguinte, CADA_MAX, MAX_REVEZA } from "./kinds.js";
+import { parseKind, buildDescription, occurrenceKey, KINDS, foldText, namesOf, everyLabel, parseEvery, parseMoney, formatMoney, addEvery, isoWithOffset, ymdOf, periodInfo, cleanAway, PERIODS, personCalendar, cadaVale, cadaDaRegra, rruleDe, vezSeguinte, CADA_MAX, MAX_REVEZA } from "./kinds.js";
 import { dizQuem } from "./reveza.js";
 import { noDiaCerto, diaDoFim, fimDoMes, comFimDoMes, noFimDoMes, fimDoMesTexto } from "./repeticao.js";
 import { scoreSettings, scoreEvery } from "./score.js";
@@ -425,7 +425,7 @@ export const FERRAMENTAS = [
     titulo: "Ajustes do placar",
     grava: true,
     descricao:
-      "Os ajustes de Mais › Recompensas (só o que for mandado): ligar o placar, quem participa (a lista inteira), o período (semana, quinzena, mes ou outro, a cada N dias, semanas, meses ou anos), avisar o resultado no celular, pontuar à mão, e o lembrete do placar (o horário HH:MM, ou nao; e quem recebe). Mudar quem participa ou o período recomeça a contagem do período de agora.",
+      "Os ajustes de Mais › Recompensas (só o que for mandado): ligar o placar, quem participa (a lista inteira), o período (semana, quinzena, mes ou outro, a cada N dias, semanas, meses ou anos), avisar o resultado no celular, pontuar à mão, o lembrete do placar (o horário HH:MM, ou nao; e quem recebe) e a mesada pelos pontos (um valor fixo e quanto vale cada ponto, por pessoa). Mudar quem participa ou o período recomeça a contagem do período de agora.",
     entrada: obj({
       ligado: { type: "boolean" },
       participantes: { type: "array", items: { type: "string" }, maxItems: 10 },
@@ -436,6 +436,8 @@ export const FERRAMENTAS = [
       pontuar_a_mao: { type: "boolean" },
       lembrete: { type: "string", description: "HH:MM, ou nao." },
       lembrete_para: { type: "array", items: { type: "string" }, description: "Quem recebe o lembrete; vazia: todos os que participam." },
+      mesada: { type: "boolean", description: "Mesada pelos pontos: quando o placar fecha, o valor de cada pessoa vai para o cofrinho dela no GerencIA." },
+      valores: { type: "array", maxItems: 10, description: "Os valores da mesada, só de quem mudar.", items: obj({ pessoa: { type: "string" }, por_periodo: { type: "number", minimum: 0, description: "O valor fixo, em reais, cada vez que o placar fecha." }, por_ponto: { type: "number", minimum: 0, description: "Quanto vale cada ponto, em reais." } }, ["pessoa"]) },
     }),
   },
   {
@@ -848,7 +850,7 @@ export class Ferramentas {
         backup_sozinho: app.backup_auto !== false,
       },
       integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, google_health: app.sono_on === true, tempo: app.tempo_on === true, hora_de_sair: app.sair_on === true, usar_ia: !app.ai_off },
-      recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, ...(sc.every ? { cada: everyLabel(sc.every) } : {}), avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos" },
+      recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, ...(sc.every ? { cada: everyLabel(sc.every) } : {}), avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos", mesada: !!(sc.mesada && sc.mesada.on), ...(sc.mesada && sc.mesada.on ? { valores: Object.entries(sc.mesada.pessoas).map(([pessoa, v]) => ({ pessoa, por_periodo: v.fixo, por_ponto: v.ponto })) } : {}) },
       avisos: { remedios: al.meds !== false, atraso_minutos: Number.isFinite(al.late) ? al.late : 30, quem_cuida: al.caregivers || [], agenda: app.agenda_mudou === true, chuva: app.chuva_vespera === true, tempestade: app.inmet || "nao" },
       pessoas: this._pessoas(true).map((n) => ({ nome: n, ...(people[n] && people[n].pet ? { pet: true } : {}), ...(people[n] && people[n].care ? { cuida: people[n].care } : {}), ...(people[n] ? { adicionada_aqui: true } : {}) })),
       levar_para_resolvia: { manutencoes: nomeLista(m.maint_list), rotinas: nomeLista(m.routine_list) },
@@ -911,7 +913,7 @@ export class Ferramentas {
   async _recompensas(a) {
     const app = this.store.data.app || {};
     const sc = { ...scoreSettings(app), ...(app.score || {}) };
-    const novo = { enabled: !!sc.enabled, participants: [...(sc.participants || [])], period: sc.period || "semana", ...(sc.every ? { every: sc.every } : {}), anchor: sc.anchor || null, notify: sc.notify !== false, manual: !!sc.manual, remind: sc.remind || null, remind_to: sc.remind_to || null };
+    const novo = { enabled: !!sc.enabled, participants: [...(sc.participants || [])], period: sc.period || "semana", ...(sc.every ? { every: sc.every } : {}), anchor: sc.anchor || null, notify: sc.notify !== false, manual: !!sc.manual, remind: sc.remind || null, remind_to: sc.remind_to || null, mesada: sc.mesada || null };
     const mudou = [];
     const chave = (campo, key, sim, nao) => {
       if (a[campo] === undefined) return;
@@ -966,7 +968,29 @@ export class Ferramentas {
       novo.remind_to = nomes.length ? nomes : null;
       mudou.push(nomes.length ? `o lembrete vai para ${nomes.join(", ")}` : "o lembrete vai para todos");
     }
-    if (!mudou.length) throw erro("Nada a mudar: mande ligado, participantes, periodo, cada, avisar_resultado, pontuar_a_mao, lembrete ou lembrete_para.");
+    if (a.mesada !== undefined || a.valores !== undefined) {
+      // 1.240.0, a mesada pelos pontos (lib/mesada.js): só com o GerencIA que tem os cofrinhos; os valores ligam
+      if (a.mesada !== undefined && typeof a.mesada !== "boolean") throw erro("mesada: true ou false.");
+      const on = a.mesada === undefined ? true : a.mesada;
+      if (on && !this.gerenciaOn()) throw erro("A mesada precisa do GerencIA: ligue a integração em Mais › Configurações › Integrações.");
+      if (on && !this.home.mesada.cofrinhos()) throw erro("A mesada precisa do GerencIA 1.209.0 ou mais novo, aberto.");
+      const pessoas = { ...((novo.mesada || {}).pessoas || {}) };
+      for (const v of Array.isArray(a.valores) ? a.valores : []) {
+        const nome = this._pessoa(v && v.pessoa, "valores");
+        if (!novo.participants.includes(nome)) throw erro(`${nome} não participa do placar. Participam: ${novo.participants.join(", ") || "ninguém"}.`);
+        const de = pessoas[nome] || { fixo: 0, ponto: 0 };
+        for (const [k, campo] of [["por_periodo", "fixo"], ["por_ponto", "ponto"]]) {
+          if (v[k] === undefined) continue;
+          if (!Number.isFinite(v[k]) || v[k] < 0) throw erro(`${k}: um valor em reais, de zero para cima.`);
+          de[campo] = v[k];
+        }
+        pessoas[nome] = de;
+        mudou.push(`a mesada de ${nome}: ${formatMoney(de.fixo)} por período e ${formatMoney(de.ponto)} por ponto`);
+      }
+      if (a.mesada !== undefined) mudou.push(on ? "mesada pelos pontos ligada" : "mesada pelos pontos desligada");
+      novo.mesada = { on, pessoas };
+    }
+    if (!mudou.length) throw erro("Nada a mudar: mande ligado, participantes, periodo, cada, avisar_resultado, pontuar_a_mao, lembrete, lembrete_para, mesada ou valores.");
     if (novo.enabled && !novo.participants.length) throw erro("Para ligar o placar, diga quem participa (participantes).");
     if (novo.remind_to) novo.remind_to = novo.remind_to.filter((n) => novo.participants.includes(n));
     this.setApp({ score: novo });
@@ -1770,7 +1794,8 @@ export class Ferramentas {
     if (premio(s.next)) out.premio_do_proximo = premio(s.next);
     out.extrato = extrato;
     out.extrato_total = s.log_count;
-    out.anteriores = hist.slice(0, nAnteriores).map((h, i) => ({ antes: i + 1, de: h.start, ate: last(h.end), vencedor: h.winner || "empate", pontos: h.totals, ...(h.reward ? { premio: h.reward } : {}), ...(h.winner ? { entregue: !!h.delivered } : {}) }));
+    if (s.mesada_agora && s.mesada_agora.length) out.mesada = s.mesada_agora.map((m) => ({ pessoa: m.nome, ate_agora: m.valor, ...(m.saldo === undefined ? {} : { no_cofrinho: m.saldo }), ...(m.quer ? { quer_comprar: m.quer, custa: m.custa, falta: m.falta } : {}) })); // 1.240.0
+    out.anteriores = hist.slice(0, nAnteriores).map((h, i) => ({ antes: i + 1, de: h.start, ate: last(h.end), vencedor: h.winner || "empate", pontos: h.totals, ...(h.mesada ? { mesada: h.mesada } : {}), ...(h.reward ? { premio: h.reward } : {}), ...(h.winner ? { entregue: !!h.delivered } : {}) }));
     if (hist.length > nAnteriores) out.anteriores_total = hist.length;
     out.demeritos = (this.store.data.app.demerits || []).map((d) => ({ nome: d.title, pontos: d.points }));
     return json(out);

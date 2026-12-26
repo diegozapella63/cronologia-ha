@@ -1004,7 +1004,7 @@ describe("Mais › Recompensas: the settings", () => {
     const v = a._renderScoreSettings();
     const t = text(v);
     assert.match(t, /^Placar Usar recompensas Placar da casa, prêmio e deméritos\. Quem participa A Ana D Davi C Caio O placar fecha /);
-    assert.match(t, /Semanal Quinzenal Mensal Outro Marcar pontos em Recompensas Mostra o cartão Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia do Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\.$/);
+    assert.match(t, /Semanal Quinzenal Mensal Outro Marcar pontos em Recompensas Mostra o cartão Para pontuar hoje\. Marcar por outras pessoas As iniciais de cada pessoa ao lado das tarefas\. Resultado no celular Quem venceu, quando o período fecha\. Na tela cheia do Agora Os pontos e quem está ganhando\. Lembrete diário Os pontos e quem está ganhando, no celular\. Mesada pelos pontos Ligue antes o GerencIA em Integrações\.$/);
     // 1.155.0: o Placar foi para Configurações › Opções; os deméritos ficam em Mais › Recompensas (_renderRewardsMais)
     assert.doesNotMatch(t, /Deméritos/);
     const turn = (label, checked) => fire(v, label, "change", { target: { checked } });

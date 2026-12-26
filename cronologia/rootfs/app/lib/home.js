@@ -9,9 +9,10 @@
 import crypto from "node:crypto";
 import os from "node:os";
 import { rotinasEsquecidas } from "./esquecidas.js";
-import { parseKind, occurrenceKey, partIdOf, partsRest, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, ondeDe, recriadaDe, outraVez, donaDaParte, umaVezPassadas } from "./kinds.js";
+import { parseKind, occurrenceKey, partIdOf, partsRest, maintDone, maintSkip, skipNext, toTomorrow, foldText, formatMoney, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, ondeDe, recriadaDe, outraVez, donaDaParte, umaVezPassadas } from "./kinds.js";
 import { toHAEvent } from "./events.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
+import { Mesada } from "./mesada.js";
 import { asActor } from "./actor.js";
 import { appTitle, trackerDevices, trackerPhones } from "./phones.js";
 import { calendariosComCor, coresDasPessoas } from "./cores.js";
@@ -99,6 +100,7 @@ export class Home {
     this.todos = todos;
     this.onChange = onChange;
     this.abriu = Date.now(); // 1.232.5 (faltaChegar)
+    this.mesada = new Mesada({ store, log, gerencia }); // 1.240.0: os pontos que viram dinheiro no cofrinho do GerencIA
     this.tracked = new Map(); // cal -> {sub, events, day, poll}
     // 1.221.0: a manutenção e a rotina que volta depois de feita fora dos dias que o app acompanha
     this.longe = new Longe({ store, log, pausa: pausaLonge, ler: (cal, de, ate) => this.fetchRange(cal, de.toISOString(), ate.toISOString()), mudou: () => this.changed() });
@@ -548,6 +550,7 @@ export class Home {
     if (this.quieto) return;
     if (this.ha.ready) this.trocas.terminar(); // 1.222.0: a troca de evento que ficou no meio acaba (lib/trocar.js)
     this.rollover().catch((err) => this.log.warn(`Placar: ${err.message}`));
+    this.mesada.enviar();
     this.rebuild();
     this.sendAlerts().catch((err) => this.log.warn(`Avisos: ${err.message}`));
     if (this.ha.ready) this.agenda.tick().catch((err) => this.log.warn(`Avisar antes: ${err.message}`));
@@ -1426,6 +1429,7 @@ export class Home {
       next: { ...next, reward: sc.rewards[next.key] || "", prizes: sc.prizes[next.key] || {} },
       rows,
       leader: winnerOf(rows),
+      mesada_agora: this.mesada.indice(cur), // 1.240.0
       entries,
       // the last 10 periods; each one opens its Extrato
       history: sc.history.slice(0, 10),
@@ -1466,13 +1470,16 @@ export class Home {
     // the winner's own prize, else the one for whoever wins
     const reward = winner ? this.store.prizeOf(prev.key, winner) : sc.rewards[prev.key] || "";
     const totals = Object.fromEntries(rows.map((r) => [r.name, r.points]));
-    this.store.closePeriod({ key: prev.key, start: prev.start, end: prev.end, totals, winner, reward, delivered: false }, { key: cur.key, start: cur.start, end: cur.end });
+    const mesada = this.mesada.fechar(prev); // 1.240.0: {Nome: valor}, ou null
+    this.store.closePeriod({ key: prev.key, start: prev.start, end: prev.end, totals, winner, reward, delivered: false, ...(mesada ? { mesada } : {}) }, { key: cur.key, start: cur.start, end: cur.end });
     this.log.info(`Placar fechado (${prev.start}): ${rows.map((r) => `${r.name} ${r.points}`).join(" × ")}${winner ? `, ${winner} venceu` : ", empate"}`);
+    this.mesada.enviar();
     if (!st.notify || semAviso) return;
     const score = rows.map((r) => r.points).join(" × ");
     const per = sc.prizes[cur.key] || {};
     const nextReward = Object.keys(per).length ? st.participants.map((n) => `${n}: ${per[n] || sc.rewards[cur.key] || "livre"}`).join(" · ") : sc.rewards[cur.key];
-    const message = `${winner ? `${winner} venceu: ${score}.` : rows.some((r) => r.points > 0) ? `Empate: ${score}.` : "Ninguém pontuou."}${winner && reward ? ` Prêmio: ${reward}.` : ""}${nextReward ? ` Prêmio agora: ${nextReward}.` : ""}`;
+    const pagas = Object.entries(mesada || {}).filter(([, v]) => v > 0);
+    const message = `${winner ? `${winner} venceu: ${score}.` : rows.some((r) => r.points > 0) ? `Empate: ${score}.` : "Ninguém pontuou."}${winner && reward ? ` Prêmio: ${reward}.` : ""}${pagas.length ? ` Mesada: ${pagas.map(([n, v]) => `${n} ${formatMoney(v)}`).join(" · ")}.` : ""}${nextReward ? ` Prêmio agora: ${nextReward}.` : ""}`;
     const targets = [...new Set(st.participants.flatMap((n) => this.phonesOf(n)))];
     for (const target of targets) {
       await this.ha

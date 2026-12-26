@@ -4052,6 +4052,60 @@ export const calStyles = css`
     font-size: 15px;
     line-height: 1.35;
   }
+  /* 1.240.0: a mesada pelos pontos: o cartão de Recompensas, as linhas no Placar da Tela cheia e os dois valores de cada pessoa */
+  .mesada-lista {
+    display: grid;
+    gap: 14px;
+    padding: 0 16px 18px;
+  }
+  .mesada-lista.alvos {
+    padding: 14px 0 4px;
+  }
+  .mesada-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mesada-row .avatar {
+    background: var(--cs);
+    color: var(--ci);
+  }
+  .mesada-row .rank-main {
+    gap: 3px;
+  }
+  .mesada-row small {
+    font-size: 13px;
+    color: var(--rv-text-2);
+  }
+  .mesada-row .rank-pts {
+    white-space: nowrap;
+  }
+  .mesada-op {
+    display: grid;
+    gap: 18px;
+  }
+  .mesada-op .field {
+    margin: 0;
+  }
+  .mesada-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: 8px 18px;
+  }
+  .mesada-campo {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+  }
+  .mesada-campo .money {
+    padding: 0 10px;
+  }
+  .field .mesada-campo .money input {
+    padding-right: 0 !important;
+    font-size: 16px;
+  }
   /* a prize for each person */
   .prize-people {
     display: grid;

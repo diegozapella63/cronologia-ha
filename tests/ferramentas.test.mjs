@@ -1740,7 +1740,7 @@ describe("1.123.0: what only the screen did", () => {
     todosFalso(s);
     let r = await s.read("opcoes");
     assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false, feriados: true, backup_sozinho: true });
-    assert.deepEqual(r.recompensas, { ligado: true, participantes: ["Ana", "Beto"], periodo: "semana", avisar_resultado: true, pontuar_a_mao: false, lembrete: "nao", lembrete_para: "todos" });
+    assert.deepEqual(r.recompensas, { ligado: true, participantes: ["Ana", "Beto"], periodo: "semana", avisar_resultado: true, pontuar_a_mao: false, lembrete: "nao", lembrete_para: "todos", mesada: false });
     assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [], agenda: false, chuva: false, tempestade: "nao" });
     assert.deepEqual(r.pessoas, [{ nome: "Ana" }]);
     const t = (await s.call("mudar_opcoes", { semana_comeca: "domingo", local_e_notas: true, placar_na_tela_cheia: false, listas_de_fora: ["mercado"], calendario_padrao: "casa", resolvia: true, marcar_por_outros: true })).texto;
@@ -2553,5 +2553,38 @@ describe("indicadores e anexos: os caminhos que faltavam", () => {
     assert.deepEqual(um.anexos[0].formato, "PNG");
     assert.equal(um.anexos[0].rotulo, undefined);
     assert.equal((await call("anexos", { item: "Geladeira" })).texto, "Nenhum item com anexos parecido com «Geladeira».");
+  });
+});
+
+describe("recompensas e placar: a mesada pelos pontos (1.240.0)", () => {
+  const COM = { state: { ligado: true, contas: [], cofrinhos: [{ nome: "Ana", saldo: 10, quer: "Patins", custa: 60, falta: 50 }] } };
+  it("os valores ligam a mesada, um de cada vez, e o placar diz quanto já dá", async () => {
+    const { call, read, store } = setup({ app: { gerencia_on: true }, gerencia: { state: structuredClone(COM.state) } });
+    assert.equal((await call("recompensas", { valores: [{ pessoa: "Ana", por_periodo: 5, por_ponto: 0.5 }] })).texto.replaceAll("\u00a0", " "), "Recompensas: a mesada de Ana: R$ 5,00 por período e R$ 0,50 por ponto.");
+    await call("recompensas", { valores: [{ pessoa: "Ana", por_ponto: 1 }] });
+    assert.deepEqual(store.data.app.score.mesada, { on: true, pessoas: { Ana: { fixo: 5, ponto: 1 } } });
+    assert.deepEqual((await read("opcoes")).recompensas.valores, [{ pessoa: "Ana", por_periodo: 5, por_ponto: 1 }]);
+    assert.deepEqual((await read("placar")).mesada, [{ pessoa: "Ana", ate_agora: 5, no_cofrinho: 10, quer_comprar: "Patins", custa: 60, falta: 50 }]);
+    await call("recompensas", { avisar_resultado: false });
+    assert.equal(store.data.app.score.mesada.on, true, "mudar outra coisa não apaga a mesada");
+    assert.equal((await call("recompensas", { mesada: false })).texto, "Recompensas: mesada pelos pontos desligada.");
+    assert.deepEqual(store.data.app.score.mesada, { on: false, pessoas: { Ana: { fixo: 5, ponto: 1 } } });
+    assert.equal("mesada" in (await read("placar")), false);
+  });
+  it("o período que fechou diz a mesada dele; sem o cofrinho, só o valor", async () => {
+    const { read, store } = setup({ app: { gerencia_on: true, score: { enabled: true, participants: ["Ana"], mesada: { on: true, pessoas: { Ana: { fixo: 5, ponto: 0 } } } } } });
+    store.data.score.history.push({ key: "2026-10-26", start: "2026-10-26", end: "2026-11-02", totals: { Ana: 30 }, winner: "Ana", reward: "", mesada: { Ana: 5 } });
+    const p = await read("placar");
+    assert.deepEqual([p.mesada, p.anteriores[0].mesada], [[{ pessoa: "Ana", ate_agora: 5 }], { Ana: 5 }]);
+  });
+  it("o que não dá", async () => {
+    const sem = setup();
+    await sem.refused("recompensas", { mesada: true }, /precisa do GerencIA: ligue a integração/);
+    const velho = setup({ app: { gerencia_on: true }, gerencia: { state: { ligado: true, contas: [] } } });
+    await velho.refused("recompensas", { mesada: true }, /GerencIA 1\.209\.0/);
+    const { refused } = setup({ app: { gerencia_on: true, people: { Beto: {} } }, gerencia: { state: structuredClone(COM.state) } });
+    await refused("recompensas", { mesada: "sim" }, /mesada: true ou false/);
+    await refused("recompensas", { valores: [{ pessoa: "Ana", por_ponto: -1 }] }, /por_ponto: um valor em reais/);
+    await refused("recompensas", { participantes: ["Beto"], valores: [{ pessoa: "Ana", por_ponto: 1 }] }, /Ana não participa do placar/);
   });
 });

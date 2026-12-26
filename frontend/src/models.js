@@ -780,7 +780,7 @@ export const ModelsMixin = (Base) =>
       const g = this._ix().gerencia || {};
       const list = g.ligado && !g.erro && Array.isArray(g.avisos) ? g.avisos : [];
       if (!list.length) return nothing;
-      const ICON = { email: "mail", whatsapp: "message-circle", senha: "lock", erro: "circle-alert", venceu: "triangle-alert", vence: "calendar", valores: "clock", indices: "trending-up", beneficio: "gift", beneficio_para: "triangle-alert" };
+      const ICON = { email: "mail", whatsapp: "message-circle", senha: "lock", erro: "circle-alert", venceu: "triangle-alert", vence: "calendar", valores: "clock", indices: "trending-up", beneficio: "gift", beneficio_para: "triangle-alert", compra: "wallet", banco: "wallet" };
       const LATE = ["erro", "venceu", "beneficio_para"];
       const row = (a) => {
         const right = a.valor != null ? html`<span class="gav-n">${formatMoney(a.valor, false)}</span>` : a.dias != null ? html`<span class="gav-n late">${a.dias}<small>${a.dias === 1 ? "dia" : "dias"}</small></span>` : a.n ? html`<span class="gav-n">${a.n}</span>` : nothing;

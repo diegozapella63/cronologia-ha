@@ -17,6 +17,7 @@ import { limpaAvisar } from "./agenda-avisa.js";
 import { cleanChegar } from "./sair.js";
 import { limpaEtiquetas } from "./etiquetas.js";
 import { scoreEvery } from "./score.js";
+import { mesadaLimpa, filaLimpa } from "./mesada.js";
 
 export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
 const CAL_RE = /^calendar\.[a-z0-9_]+$/;
@@ -218,6 +219,7 @@ function cleanApp(raw) {
     const a = raw.score && typeof raw.score === "object" ? raw.score : {};
     const participants = [...new Set((Array.isArray(a.participants) ? a.participants : []).map((n) => String(n).trim().slice(0, 40)).filter(Boolean))].slice(0, 10);
     const every = a.period === "outro" ? scoreEvery(a.every) : null; // 1.219.0: o Outro do O placar fecha
+    const mesada = mesadaLimpa(a.mesada, participants);
     out.score = {
       enabled: !!a.enabled,
       participants,
@@ -231,6 +233,8 @@ function cleanApp(raw) {
       remind: /^([01]\d|2[0-3]):[0-5]\d$/.test(a.remind || "") ? a.remind : null,
       // ... to these players (Quem recebe, 1.65.0); null: everyone who plays
       remind_to: Array.isArray(a.remind_to) ? [...new Set(a.remind_to.map((n) => String(n).trim().slice(0, 40)))].filter((n) => participants.includes(n)) : null,
+      // Mesada pelos pontos (1.240.0): {on, pessoas: {Nome: {fixo, ponto}}}
+      ...(mesada ? { mesada } : {}),
     };
   }
   if ("demerits" in raw) {
@@ -294,7 +298,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list, ...dona } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, avisar: {}, sair: {}, etiquetas: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, avisar: {}, sair: {}, etiquetas: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0, mesadas: [], mesada_ate: null } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -379,6 +383,9 @@ function normalize(raw, strict = false) {
     current: sc.current && YMD_RE.test(sc.current.key || "") ? sc.current : null,
     log: [],
     log_seq: 0,
+    // 1.240.0, a mesada: o que ainda não chegou ao GerencIA, e até que dia (sem ele) ela já foi paga
+    mesadas: filaLimpa(sc.mesadas),
+    mesada_ate: YMD_RE.test(sc.mesada_ate || "") ? sc.mesada_ate : null,
   };
   if (Array.isArray(sc.log)) {
     out.score.log = sc.log.filter((l) => l && Number.isInteger(l.id) && LOG_TYPES.includes(l.type) && Number.isFinite(Date.parse(l.at))).slice(-MAX_LOG);
@@ -947,6 +954,20 @@ export class Store {
 
   setCurrentPeriod(p) {
     this.data.score.current = p;
+    this.save();
+  }
+
+  /** 1.240.0, a mesada (lib/mesada.js): o período pago até o dia ate, e o que vai para o cofrinho no GerencIA. */
+  guardarMesadas(novas, ate) {
+    const sc = this.data.score;
+    sc.mesadas = filaLimpa([...sc.mesadas.filter((m) => !novas.some((n) => n.ref === m.ref)), ...novas]);
+    if (!sc.mesada_ate || ate > sc.mesada_ate) sc.mesada_ate = ate;
+    this.save();
+  }
+
+  mesadaFoi(ref) {
+    const sc = this.data.score;
+    sc.mesadas = sc.mesadas.filter((m) => m.ref !== ref);
     this.save();
   }
 

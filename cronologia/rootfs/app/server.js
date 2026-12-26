@@ -808,6 +808,7 @@ function applyApp(p) {
     if ("mirror" in p || "resolvia_on" in p) mirror.schedule(0);
     if ("resolvia_on" in p) publishPresence();
     // a new setup (or a different period length) starts counting from the current period, without closing one
+    if ("score" in p) home.mesada.mudou();
     if ("score" in p || "week_start" in p) {
       home.resetPeriod();
       publishPresence();

@@ -2,7 +2,7 @@
 // them, the period's prize and the history. Mixed into <cronologia-app>.
 import { html, nothing, unsafeSVG, repeat } from "../vendor/lit-all.min.js";
 import { ICONS } from "./icons.js";
-import { foldText, everyLabel, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { foldText, everyLabel, parseMoney, PERIODS as PERIODS_DAY, periodOfHour } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { PERIODS, SCORE_MAX, periodLabel } from "../../cronologia/rootfs/app/lib/score.js";
 import { dizQuem } from "../../cronologia/rootfs/app/lib/reveza.js";
 import { colorById, colorVars, plural, clip, soNumero, cap, ymd, hm, fromYmd, startOfDay, addDays, dayDiff, dateShort, dayLabel, comE, naoDeu, WEEKDAYS } from "./util.js";
@@ -16,7 +16,7 @@ import { quandoBusca } from "./painel.js";
 import { outroNaHora, outroFecha } from "./outro.js";
 
 /** 1.159.0: as linhas que a busca da aba Recompensas olha, cartão por cartão (o resto do cartão é o título dele). */
-export const REC_LINHAS = ".chore, .demerit, .ext-row, .hist-row, .prize-person, .prize-next";
+export const REC_LINHAS = ".chore, .demerit, .ext-row, .hist-row, .prize-person, .prize-next, .mesada-row";
 
 /**
  * 1.159.0 (o dono, com o print da aba Recompensas: "opção de procurar e de abrir/fechar aqui"): esconde, em cada cartão
@@ -64,6 +64,7 @@ const quemTxt = (who) => (who === TODOS ? "todos" : who);
 const NOUN = { semana: "semana", quinzena: "quinzena", mes: "mês", outro: "período" };
 const THIS = { semana: "desta semana", quinzena: "desta quinzena", mes: "deste mês", outro: "deste período" };
 const NEXT = { semana: "da próxima semana", quinzena: "da próxima quinzena", mes: "do próximo mês", outro: "do próximo período" };
+const POR = { semana: "Por semana", quinzena: "Por quinzena", mes: "Por mês", outro: "Por período" };
 const LAST = { semana: "Semana passada", quinzena: "Quinzena passada", mes: "Mês passado", outro: "Período passado" };
 // o Outro do O placar fecha abre com o de agora
 const CADA_DE = { semana: { n: 7, unit: "dias" }, quinzena: { n: 2, unit: "semanas" }, mes: { n: 1, unit: "meses" } };
@@ -438,6 +439,7 @@ export const RewardsMixin = (Base) =>
           ${this._boardFoot(s, total)}
         </div>
         ${this._renderPrize(s)}
+        ${this._renderMesada(s)}
         ${s.manual ? this._renderToScore() : nothing}
         ${s.manual ? this._renderFutureScore() : nothing}
         ${this._renderDemerits(s)}
@@ -482,7 +484,62 @@ export const RewardsMixin = (Base) =>
         ${this._panelHead("trophy", "gold", "Placar", nav === nothing ? s.current.label : "", { extra: nav })}
         ${compacto ? this._renderRanking(s) : s.rows.length === 2 ? this._renderDuel(s, total) : this._renderRanking(s)}
         ${compacto ? nothing : this._boardFoot(s, total)}
+        ${compacto ? nothing : this._mesadaAlvos(s)}
       </div>`;
+    }
+
+    // ------------------------------------------------------------ Mesada pelos pontos (1.240.0, lib/mesada.js)
+
+    /** Quanto falta para o que a pessoa quer comprar (o cofrinho do GerencIA), com a barra. */
+    _mesadaFalta(m) {
+      const pronto = m.falta <= 0;
+      return html`<small>${pronto ? `Já dá para ${m.quer}` : `Faltam ${this._money(m.falta)} para ${m.quer}`}</small><span class="rank-bar"><i style="width:${Math.min(100, Math.max(0, (m.saldo / m.custa) * 100)).toFixed(1)}%"></i></span>`;
+    }
+
+    /** Recompensas › Mesada: o que os pontos já dão neste período, o que há no cofrinho e quanto falta. */
+    _renderMesada(s) {
+      const rows = s.mesada_agora || [];
+      if (!rows.length) return nothing;
+      return html`<div class="panel mesada" id="mesada">
+        ${this._panelHead("wallet", "gold", `Mesada ${THIS[s.period]}`)}
+        <div class="mesada-lista">${rows.map((m) => html`<div class="mesada-row" style=${colorVars(this._pColor(m.nome), this._dark)}>
+          <span class="avatar">${initial(m.nome)}</span>
+          <span class="rank-main"><b>${m.nome}</b>${m.saldo == null ? nothing : html`<small>No cofrinho: ${this._money(m.saldo)}</small>`}${m.quer ? this._mesadaFalta(m) : nothing}</span>
+          <span class="rank-pts">${this._money(m.valor)}</span>
+        </div>`)}</div>
+      </div>`;
+    }
+
+    /** O Placar da Tela cheia: só quem quer comprar alguma coisa. */
+    _mesadaAlvos(s) {
+      const rows = (s.mesada_agora || []).filter((m) => m.quer);
+      if (!rows.length) return nothing;
+      return html`<div class="mesada-lista alvos">${rows.map((m) => html`<div class="mesada-row" style=${colorVars(this._pColor(m.nome), this._dark)}>
+        <span class="avatar sm2">${initial(m.nome)}</span><span class="rank-main">${this._mesadaFalta(m)}</span>
+      </div>`)}</div>`;
+    }
+
+    /**
+     * Configurações › Opções › Placar › Mesada pelos pontos: para cada pessoa, um valor fixo e quanto vale cada ponto. Só com o
+     * GerencIA ligado e que tenha os cofrinhos (1.209.0); sem ele, a chave diz o que falta.
+     */
+    _renderMesadaOpcao(s) {
+      const m = s.mesada || { on: false, pessoas: {} };
+      const g = (this._home && this._home.gerencia) || {};
+      const tem = g.ligado && Array.isArray(g.cofrinhos);
+      const on = m.on && this._app("gerencia_on", false) === true;
+      const falta = on || tem ? "" : !g.ligado ? "Ligue antes o GerencIA em Integrações." : "Atualize o GerencIA para usar.";
+      const muda = (nome, campo, texto) => {
+        const v = parseMoney(texto) || 0;
+        const de = m.pessoas[nome] || { fixo: 0, ponto: 0 };
+        if (v !== de[campo]) this._scorePrefs({ mesada: { on: true, pessoas: { ...m.pessoas, [nome]: { ...de, [campo]: v } } } });
+      };
+      const campo = (nome, k, rotulo) => html`<label class="mesada-campo"><span>${rotulo}</span><span class="money"><span>R$</span><input type="text" inputmode="decimal" maxlength="10" placeholder="0,00" aria-label="${rotulo}, ${nome}" .value=${m.pessoas[nome] && m.pessoas[nome][k] ? m.pessoas[nome][k].toFixed(2).replace(".", ",") : ""} @change=${(e) => muda(nome, k, e.target.value)} /></span></label>`;
+      return html`<div class="row switch-row">
+          <div class="grow"><div class="label">Mesada pelos pontos</div><div class="hint">${falta || "Quando o placar fecha, o valor vai para o cofrinho no GerencIA."}</div></div>
+          <label class="switch"><input type="checkbox" switch role="switch" .checked=${on} ?disabled=${!!falta} @change=${(e) => this._scorePrefs({ mesada: { ...m, on: e.target.checked } })} aria-label="Mesada pelos pontos" /><span class="track"></span></label>
+        </div>
+        ${on ? html`<div class="sub-op"><div class="sub-box mesada-op">${s.participants.map((n) => html`<div class="field mesada-quem"><span class="flabel">${icon("user-round", "lbl-ic")}${n}</span><div class="mesada-campos">${campo(n, "fixo", POR[s.period])}${campo(n, "ponto", "Por ponto")}</div></div>`)}</div></div>` : nothing}`;
     }
 
     /**
@@ -1248,7 +1305,7 @@ export const RewardsMixin = (Base) =>
 
     _scorePrefs(changes) {
       const s = this._score() || {};
-      const cur = { enabled: !!s.enabled, participants: s.participants || [], period: s.period || "semana", ...(s.every ? { every: s.every } : {}), anchor: s.anchor || ymd(new Date()), notify: s.notify !== false, manual: !!s.manual, remind: s.remind || null, remind_to: Array.isArray(s.remind_to) ? s.remind_to : null };
+      const cur = { enabled: !!s.enabled, participants: s.participants || [], period: s.period || "semana", ...(s.every ? { every: s.every } : {}), anchor: s.anchor || ymd(new Date()), notify: s.notify !== false, manual: !!s.manual, remind: s.remind || null, remind_to: Array.isArray(s.remind_to) ? s.remind_to : null, ...(s.mesada ? { mesada: s.mesada } : {}) };
       return this._saveAppPrefs({ score: { ...cur, ...changes } });
     }
 
@@ -1386,6 +1443,7 @@ export const RewardsMixin = (Base) =>
           <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!s.remind} @change=${(e) => this._scorePrefs({ remind: e.target.checked ? "20:00" : null })} aria-label="Lembrete diário" /><span class="track"></span></label>
         </div>
         ${s.remind ? html`<div class="sub-op"><div class="sub-box">${this._renderScoreRemind(s)}</div></div>` : nothing}
+        ${this._renderMesadaOpcao(s)}
         </div></div>
       </div>`;
     }
