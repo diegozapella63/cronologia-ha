@@ -21,9 +21,9 @@ const occ = (summary, start, k, extra = {}) => {
   return { cal: "calendar.casa", raw, k: { kind: "rotina", points: 0, notes: "", ...k }, key: extra.key || `calendar.casa|${raw.uid}|${raw.recurrence_id || raw.start}`, start: ms, allDay };
 };
 
-function setup({ mirror = { list: LIST, maint: true, routine: true }, features = ALL, items = [], maint = [], occurrences = [], checks = {}, enabled = true, app = null, points = {}, scored = true } = {}) {
+function setup({ mirror = { list: LIST, maint: true, routine: true }, features = ALL, items = [], maint = [], occurrences = [], checks = {}, parts = {}, enabled = true, app = null, points = {}, scored = true } = {}) {
   const store = {
-    data: { app: { mirror }, mirror: {}, checks },
+    data: { app: { mirror }, mirror: {}, checks, parts },
     saves: 0,
     save() {
       this.saves++;
@@ -128,6 +128,13 @@ describe("Mirror: settings and what should be in the list", () => {
     });
     const want = m.desired(NOW);
     assert.deepEqual([...want.values()].map((d) => [d.summary, d.dueKey]), [["Documento", "2026-10-29"], ["Pintar", "2026-10-31"]]);
+  });
+  it("1.232.4: a rotina feita em parte vai para a lista com os pontos que faltam, os que o resto dá no placar", () => {
+    const depois = occ("Janelas", "2026-11-03", { after: 3, points: 10 }, { uid: "jan" });
+    const opts = { occurrences: [depois, occ("Lixo", "2026-11-03", { points: 10 }, { uid: "lixo" })] };
+    const pontos = (parts) => Object.fromEntries([...setup({ ...opts, parts }).m.desired(NOW).values()].map((d) => [d.summary, d.points]));
+    assert.deepEqual(pontos({}), { Janelas: 10, Lixo: 10 });
+    assert.deepEqual(pontos({ "calendar.casa|name:Janelas": { done: 0.75, list: [{ frac: 0.5, points: 5, by: "Ana" }, { frac: 0.25, points: 3, by: "Beto" }] } }), { Janelas: 2, Lixo: 10 });
   });
   it("desired: only what was chosen (maint / routine) and only with a list", () => {
     const opts = { maint: [maintItem()], occurrences: [occ("Lixo", "2026-11-03", {}, { uid: "lixo" })] };

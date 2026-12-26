@@ -571,6 +571,12 @@ export const donaDaParte = (cal, raw, k) => ({ de: `${cal}|${raw.uid || raw.summ
 /** A parte é de outra rotina com o mesmo nome (sem dona, a de antes da 1.222.0, é de quem pedir). */
 export const deOutra = (p, dona) => !!(p && p.de && dona.de) && p.de !== dona.de && p.quem !== dona.quem;
 
+/** The points of the rest of a routine done in part (all of them, when nothing was done before). */
+export function partsRest(points, pc) {
+  const p = points > 0 ? points : 0;
+  return pc ? Math.max(0, p - pc.list.reduce((a, x) => a + x.points, 0)) : p;
+}
+
 /** What the screen shows of the parts: how much was done, the points so far and who. */
 const partInfo = (p) => (p ? { done: p.done, points: p.list.reduce((a, x) => a + x.points, 0), by: [...new Set(p.list.map((x) => x.by).filter(Boolean))] } : null);
 

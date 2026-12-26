@@ -14,7 +14,7 @@
 // Links live in store.data.mirror: {source key: {list, uid, tag, type, cal, evUid, written, lastDone, gone}}.
 // Each task carries a marker "[cr:<tag>]" in its notes, so it is found again after a restart.
 import crypto from "node:crypto";
-import { foldText, mirrorLists, umaVezPassadas } from "./kinds.js";
+import { foldText, mirrorLists, partIdOf, partsRest, umaVezPassadas } from "./kinds.js";
 
 /** Today as YYYY-MM-DD in the local time (the key of a maintenance done today, as in home.js). */
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -150,7 +150,9 @@ export class Mirror {
       }
       for (const [src, o] of best) {
         const d = new Date(o.start);
-        out.set(src, { src, list: st.routine_list, type: "rotina", cal: o.cal, evUid: o.raw.uid, summary: o.raw.summary || "Rotina", dueKey: o.allDay ? ymd(d) : `${ymd(d)} ${hmOf(d)}`, allDay: o.allDay, points: scored ? o.k.points || 0 : 0, notes: o.k.notes || "", occKey: o.key, room: o.k.room || "", equip: o.k.equip || "", rooms: o.k.rooms || [], equips: o.k.equips || [] });
+        // Feito em parte: na lista, os pontos que faltam, os que o resto dá aqui
+        const pc = parts[partIdOf(o.cal, o.raw, o.k, o.key, parts)];
+        out.set(src, { src, list: st.routine_list, type: "rotina", cal: o.cal, evUid: o.raw.uid, summary: o.raw.summary || "Rotina", dueKey: o.allDay ? ymd(d) : `${ymd(d)} ${hmOf(d)}`, allDay: o.allDay, points: scored ? partsRest(o.k.points, pc) : 0, notes: o.k.notes || "", occKey: o.key, room: o.k.room || "", equip: o.k.equip || "", rooms: o.k.rooms || [], equips: o.k.equips || [] });
       }
     }
     return out;

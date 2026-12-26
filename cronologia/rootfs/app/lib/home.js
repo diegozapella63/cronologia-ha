@@ -9,7 +9,7 @@
 import crypto from "node:crypto";
 import os from "node:os";
 import { rotinasEsquecidas } from "./esquecidas.js";
-import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, ondeDe, recriadaDe, outraVez, donaDaParte, umaVezPassadas } from "./kinds.js";
+import { parseKind, occurrenceKey, partIdOf, partsRest, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, ondeDe, recriadaDe, outraVez, donaDaParte, umaVezPassadas } from "./kinds.js";
 import { toHAEvent } from "./events.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
 import { asActor } from "./actor.js";
@@ -80,11 +80,6 @@ const ehTodos = (who) => who === TODOS || foldText(who || "") === "todos";
 /** Concluir com uma parte (1.96.0): that part of the points of a routine. */
 const fracPoints = (points, frac) => (points > 0 ? Math.round(points * frac) : 0);
 
-/** The points of the rest of a routine done in part (all of them, when nothing was done before). */
-function partsRest(points, pc) {
-  const p = points > 0 ? points : 0;
-  return pc ? Math.max(0, p - pc.list.reduce((a, x) => a + x.points, 0)) : p;
-}
 
 export class Home {
   constructor({ ha, store, log, rest, token, calState, calReg, gerencia, odisseia, todos, onChange, pausaLonge }) {
