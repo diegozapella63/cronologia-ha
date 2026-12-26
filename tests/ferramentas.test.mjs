@@ -1657,6 +1657,11 @@ describe("1.123.0: what only the screen did", () => {
     await s.refused("pessoas", { acao: "mudar", nome: "Beto", cuida: "Mimi" }, /não é uma pessoa da casa/);
     await s.refused("pessoas", { acao: "mudar", nome: "Beto" }, /Diga o que muda/);
     await s.refused("pessoas", { acao: "apagar", nome: "Ana" }, /só sai por lá/);
+    // 1.232.4: com cor, ou com quem cuida dela, ela continua sendo do Home Assistant (dizia «Tirado» e só perdia a cor)
+    s.store.setApp({ people: { ...s.store.data.app.people, Ana: { cor: "azul", care: "Beto" } } });
+    await s.refused("pessoas", { acao: "apagar", nome: "ana" }, /Ana é uma pessoa do Home Assistant: só sai por lá/);
+    await s.refused("pessoas", { acao: "mudar", nome: "Ana", pet: true }, /pessoa do Home Assistant: não vira pet/);
+    assert.deepEqual(s.store.data.app.people.Ana, { cor: "azul", care: "Beto" });
     await s.refused("pessoas", { acao: "apagar", nome: "Caio" }, /não está na lista\. Pessoas e pets: Ana, Beto, Mimi/);
     await s.refused("pessoas", { acao: "outra", nome: "Beto" }, /nova, mudar ou apagar/);
     await s.refused("pessoas", { acao: "nova", nome: " " }, /Falta o nome/);
@@ -1834,6 +1839,72 @@ describe("the edges of the tools of the options (what each one says)", () => {
   });
 });
 
+// 1.232.4 (achado com o «Tirar do calendário» de um e-mail do CorrerIA): o id é o do compromisso certo
+describe("1.232.4: o id do compromisso", () => {
+  const idDe = (r) => (/ id: (.+)$/.exec(r.texto) || [])[1] || null;
+  const CARRO = { titulo: "Licenciamento do carro", data: "2027-02-10", calendario: "Casa" };
+  const carros = (s, cal = "calendar.casa") => s.evs[cal].filter((e) => e.summary === CARRO.titulo).map((e) => e.description || "");
+
+  it("criar com outro igual no mesmo dia: o id é o do novo, e apagar por ele não tira o da pessoa", async () => {
+    const s = setup();
+    const daAna = idDe(await s.call("criar_compromisso", { ...CARRO, notas: "Levar o documento" }));
+    const doEmail = idDe(await s.call("criar_compromisso", CARRO));
+    assert.match(daAna, /^calendar\.casa\|novo-1\|/);
+    assert.match(doEmail, /^calendar\.casa\|novo-2\|/);
+    await s.call("apagar_compromisso", { id: doEmail });
+    assert.deepEqual(carros(s), ["Levar o documento"]);
+  });
+  it("quando não dá para saber qual é o novo, nenhum id: nunca o do outro", async () => {
+    const s = setup();
+    await s.call("criar_compromisso", CARRO);
+    const ler = s.f.fetchEvents;
+    // o calendário demora a mostrar o novo
+    const antes = await ler("calendar.casa", "2027-02-10T00:00:00-03:00", "2027-02-12T00:00:00-03:00");
+    s.f.fetchEvents = async () => antes;
+    assert.match((await s.call("criar_compromisso", CARRO)).texto, /O id aparece em cronologia_agenda\.$/);
+    // o calendário não respondeu antes de criar: com um só no dia, é ele; com mais de um, não se sabe
+    const falhaUmaVez = () => {
+      let n = 0;
+      s.f.fetchEvents = async (...a) => {
+        if (!n++) throw new Error("HTTP 500");
+        return ler(...a);
+      };
+    };
+    falhaUmaVez();
+    assert.equal(idDe(await s.call("criar_compromisso", CARRO)), null);
+    falhaUmaVez();
+    assert.match(idDe(await s.call("criar_compromisso", { ...CARRO, titulo: "Renovar a CNH" })), /novo-4\|/);
+  });
+  it("mudou de dia ou de hora depois: o id de antes leva a ele", async () => {
+    const s = setup();
+    const vistoria = idDe(await s.call("criar_compromisso", { titulo: "Vistoria anual", data: "2027-01-22", calendario: "Casa" }));
+    const pericia = idDe(await s.call("criar_compromisso", { titulo: "Perícia", data: "2027-01-27", inicio: "10:00", calendario: "Casa" }));
+    await s.call("editar_compromisso", { id: vistoria, data: "2027-04-25" });
+    await s.call("editar_compromisso", { id: pericia, inicio: "14:00" });
+    assert.match((await s.call("apagar_compromisso", { id: vistoria })).texto, /^Apagado: Vistoria anual/);
+    assert.match((await s.call("apagar_compromisso", { id: pericia })).texto, /^Apagado: Perícia/);
+    assert.equal(s.evs["calendar.casa"].some((e) => ["Vistoria anual", "Perícia"].includes(e.summary)), false);
+    // o que já saiu, e a vez de uma série que não está mais lá: nada é achado no lugar
+    await s.refused("apagar_compromisso", { id: vistoria }, /Evento não encontrado/);
+    await s.refused("apagar_compromisso", { id: "calendar.pessoal|pil|20261109T180000" }, /Evento não encontrado/);
+    assert.equal(s.evs["calendar.pessoal"].some((e) => e.uid === "pil"), true);
+  });
+  it("num calendário que só cria e apaga (o do Google), a mudança dá outro uid, e o id de antes segue", async () => {
+    const s = setup();
+    const id = idDe(await s.call("criar_compromisso", { titulo: "Vistoria anual", data: "2026-11-20", calendario: "Família" }));
+    const novo = idDe(await s.call("editar_compromisso", { id, data: "2026-12-15" }));
+    assert.notEqual(novo.split("|")[1], id.split("|")[1]);
+    assert.match((await s.call("apagar_compromisso", { id })).texto, /^Apagado: Vistoria anual/);
+    assert.equal(s.evs["calendar.familia"].some((e) => e.summary === "Vistoria anual"), false);
+  });
+  it("editar para o mesmo título e dia de outro: o id é o do que foi mudado", async () => {
+    const s = setup();
+    await s.call("criar_compromisso", { ...CARRO, notas: "Levar o documento" });
+    const outro = idDe(await s.call("criar_compromisso", { ...CARRO, titulo: "Carro" }));
+    assert.match(idDe(await s.call("editar_compromisso", { id: outro, titulo: CARRO.titulo })), /novo-2\|/);
+  });
+});
+
 // O agora (1.126.0) com cada tipo de linha, um caso de cada, a partir do índice da Agora
 describe("1.126.0: agora, each kind of line", () => {
   it("medicines, routines, bills and maintenance in each state; a line without a title; the placar tied, with the prizes of each one", async () => {
@@ -1879,11 +1950,15 @@ describe("1.126.0: agora, each kind of line", () => {
     assert.deepEqual(de("Água"), { texto: "Água", detalhe: "atrasada", tom: "atrasado", tipo: "conta" });
     assert.equal(de("Calhas").detalhe, "vencida há 2 dias");
     assert.deepEqual(de("Filtro"), { texto: "Filtro", detalhe: "vence hoje", tom: "hoje", tipo: "manutencao" });
-    assert.equal(r.linhas.length, 8, "up to 8 lines: the late, then what is due now");
-    assert.ok(!de("Probiótico"), "the rest of the day after the 8");
+    assert.equal(r.linhas.length, 11, "1.232.4: every line, up to 40 (it was 8)");
+    assert.equal(r.linhas.findIndex((l) => l.tom !== "atrasado"), 6, "the late first");
     assert.ok(!de("Tomado") && !de("Pulado") && !de("Feita") && !de("Paga") && !de("Caixa"), "what is done, paid or far stays out");
     assert.deepEqual(r.placar, { periodo: { nome: "esta semana" }, pontos: { Ana: 10, Beto: 10 }, lider: "empate", premio: "Ana: Sorvete · Beto: Cinema" });
-    // the rest: the lines after the first 8 (the day, the bill of today, the line without a title)
+    const muitas = Array.from({ length: 45 }, (_, i) => ({ summary: `Tarefa ${i + 1}`, late: 1, who: "" }));
+    s.f.index = () => ({ routines: muitas });
+    const cheia = await s.read("agora");
+    assert.deepEqual([cheia.linhas.length, cheia.total], [40, 45], "the total says how many there are");
+    // the day, the bill of today, the line without a title
     s.f.index = () => ({ meds: [{ summary: "Probiótico", state: "depois", time: "", who: "" }], routines: [{ summary: "", time: "", period: "", who: "" }, { summary: "Banheiro", period: "manha", time: "", who: "" }], bills: [{ summary: "Luz", due: hoje, value: 99.5 }], maint: [] });
     const r2 = await s.read("agora");
     assert.deepEqual(r2.linhas.map((l) => l.texto), ["Luz", "Probiótico", "(sem título)", "Banheiro"], "what is due now first, then the rest of the day");
@@ -2277,11 +2352,9 @@ describe("1.191.0: rotinas_esquecidas, and the worst one in resumo and agora", (
     const res = await s.read("resumo");
     const { feitas_nos_ultimos_90_dias: _, ...pior } = r.esquecidas[0];
     assert.deepEqual(res.rotina_mais_esquecida, { ...pior, outras_esquecidas: 1 });
-    // the agora: a line at the end, when there is room (the 8 lines go to what is due first)
-    assert.ok(!(await s.read("agora")).linhas.some((l) => l.texto === "Lavar o carro"));
-    const ix = s.f.index(new Date());
-    s.f.index = () => ({ ...ix, meds: [], routines: [], bills: [], maint: [] });
+    // the agora: a line at the end, after what is due
     const ag = await s.read("agora");
+    assert.ok(ag.linhas.length > 8);
     assert.deepEqual(ag.linhas.at(-1), { texto: "Lavar o carro", detalhe: "esquecida · toda semana (qua) · nunca feita", tom: "atrasado", tipo: "rotina" });
   });
 

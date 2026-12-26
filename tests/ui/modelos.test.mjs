@@ -132,6 +132,9 @@ describe("models: Contas a pagar on the Agora", () => {
     assert.equal(text(one._renderBillsPanel()), "Contas a pagar R$ 450 próximos 8 dias 20 nov Condomínio R$ 450,00 · vence em 2 dias · Casa Paguei");
     const paid = new App({ home: { bills: [SEGURO], gerencia: { ligado: true, erro: "sem resposta", contas: [] } } });
     assert.equal(text(paid._renderBillsPanel()), "Contas a pagar tudo pago 18 nov Seguro paga GerencIA: sem resposta");
+    // 1.232.4: the error that already names the app does not say it twice
+    const fechado = new App({ home: { bills: [SEGURO], gerencia: { ligado: true, erro: "O GerencIA não respondeu. Confira se ele está ligado.", contas: [] } } });
+    assert.equal(text(fechado._renderBillsPanel()), "Contas a pagar tudo pago 18 nov Seguro paga O GerencIA não respondeu. Confira se ele está ligado.");
     const noG = new App({ home: { bills: [SEGURO], gerencia: undefined } });
     assert.match(text(noG._renderBillsPanel()), /tudo pago/);
     const fat = new App({ home: { gerencia: { ligado: true, contas: [conta("f", { tipo: "fatura", categoria: "x" })] } } });

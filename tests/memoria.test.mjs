@@ -159,7 +159,17 @@ describe("Memoria", () => {
       throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
     });
     out = await m.agora({ usuario: "u1" }, { fresh: true });
-    assert.equal(out.erro, "O MemorIA não respondeu.");
+    const CALADO = "O MemorIA não respondeu. Confira se ele está ligado.";
+    assert.equal(out.erro, CALADO);
+    mock.restoreAll();
+    // 1.232.4: closed, the error of the program («fetch failed») stays in the log
+    f = mock.method(globalThis, "fetch", async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("connect"), { code: "ECONNREFUSED" }) });
+    });
+    const fechado = new Memoria({ shareDir: share, log, enabled: () => true });
+    assert.equal((await fechado.agora({ usuario: "u1" })).erro, CALADO);
+    assert.equal(f.mock.callCount(), 2);
+    assert.ok(log.lines.some((l) => l[1] === `MemorIA: ${CALADO} (ECONNREFUSED)`));
     assert.ok(log.lines.some((l) => /MemorIA: O MemorIA recusou a chave\./.test(l)));
   });
 });

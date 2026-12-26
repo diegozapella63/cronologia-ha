@@ -44,6 +44,7 @@ import { Compras } from "./lib/compras.js";
 import { numeroDe, TEM_MAX } from "./lib/estoque.js";
 import { Todos } from "./lib/todos.js";
 import { Mirror } from "./lib/mirror.js";
+import { Recados } from "./lib/recados.js";
 import { appData, eventsCSV, backupZip, parseImport, zipEntries, Backups, listVersions, readVersion, fileStamp } from "./lib/data.js";
 import { Arquivos, ROTULOS, MAX_BYTES as MAX_ANEXO, MAX_POR_ITEM, hashDe, notebookEstado, deixarNoNotebook, slugDe } from "./lib/arquivos.js";
 import { Apagados } from "./lib/apagados.js";
@@ -192,6 +193,22 @@ const home = new Home({ ha, store, log, rest: HA_REST, token: TOKEN, calState: (
 // Levar para o ResolvIA: maintenance and routines as tasks in a to-do list
 const mirror = new Mirror({ ha, store, todos, home, log, onChange: () => home.changed(), enabled: resolviaOn, scored: () => home.placarInfo().ativo });
 home.mirror = mirror;
+// 1.232.4: o que este app e o ResolvIA mandam um ao outro espera o que estava fechado (lib/recados.js)
+const recados = new Recados({
+  app: "cronologia",
+  outro: "resolvia",
+  shareDir: SHARE_DIR,
+  dataDir: DATA_DIR,
+  log,
+  eventos: ["cronologia_pontos"],
+  pode: (_, d) => home.podeDoResolvia(d),
+  fazer: async (_, d, em) => {
+    await home.doResolvia(d, em);
+    store.flush(); // o recado já está anotado como feito: os pontos não esperam a próxima gravação (a luz pode cair)
+  },
+});
+home.recados = recados;
+setInterval(() => recados.conferir(), 60 * 1000);
 home.noites = noites;
 home.compras = compras;
 // 1.190.0: os feriados nacionais da BrasilAPI (/data/feriados.json, um pedido por ano); sem ela, a conta do lib/feriados.js
@@ -257,6 +274,7 @@ const awayCal = new AwayCal({
 home.onPrefs = () => pushPrefs();
 
 const isCal = (id) => typeof id === "string" && /^calendar\.[a-z0-9_]+$/.test(id);
+const isTodo = (id) => typeof id === "string" && /^todo\.[a-z0-9_]+$/.test(id);
 const coded = (code, message) => Object.assign(new Error(message), { code });
 
 // ------------------------------------------------------------------ Home Assistant side
@@ -272,7 +290,7 @@ async function loadStates() {
   const seen = new Set();
   const seenTodo = new Set();
   for (const st of states) {
-    if (/^todo\.[a-z0-9_]+$/.test(st.entity_id)) {
+    if (isTodo(st.entity_id)) {
       seenTodo.add(st.entity_id);
       todos.setState(st.entity_id, st);
     }
@@ -284,10 +302,42 @@ async function loadStates() {
   for (const id of [...todos.states.keys()]) if (!seenTodo.has(id)) todos.setState(id, null);
 }
 
+/**
+ * 1.232.4: a lista de tarefas pode mudar de id no Home Assistant (Configurações › Entidades). O que o app guarda dela vai para o novo,
+ * como no ResolvIA: antes, o Levar dizia que a lista não existia mais, e o que era concluído lá não contava.
+ */
+function trocarListas(troca) {
+  if (!Object.keys(troca).length || !store.renameLists(troca)) return;
+  for (const [de, para] of Object.entries(troca)) log.info(`A lista ${de} agora é ${para} no Home Assistant: o que o app guarda dela foi junto`);
+  home.changed();
+  pushPrefs();
+}
+/** Qual id cada lista tem agora, pelo registro do Home Assistant: as que mudaram com o app fechado. */
+async function conferirListas() {
+  if (!todos.states.size) return;
+  try {
+    const regs = (await ha.send({ type: "config/entity_registry/get_entries", entity_ids: [...todos.states.keys()] })) || {};
+    const agora = Object.fromEntries(Object.entries(regs).filter(([, e]) => e && e.id).map(([id, e]) => [e.id, id]));
+    trocarListas(Object.fromEntries(Object.entries(store.data.ids).filter(([k, id]) => agora[k] && agora[k] !== id).map(([k, id]) => [id, agora[k]])));
+    store.setIds(agora);
+  } catch (err) {
+    log.warn(`Registro das listas indisponível: ${err.message}`);
+  }
+}
+let olhaListas;
+ha.subscribe({ type: "subscribe_events", event_type: "entity_registry_updated" }, (ev) => {
+  const { action, entity_id: id, old_entity_id: antes } = (ev && ev.data) || {};
+  if (!isTodo(id)) return;
+  // (o Home Assistant avisa antes de o estado da nova chegar)
+  if (action === "update" && isTodo(antes) && antes !== id) trocarListas({ [antes]: id });
+  clearTimeout(olhaListas);
+  olhaListas = setTimeout(conferirListas, 1000);
+});
+
 let procurar;
 ha.subscribe({ type: "subscribe_events", event_type: "state_changed" }, (ev) => {
   const id = ev && ev.data && ev.data.entity_id;
-  if (/^todo\.[a-z0-9_]+$/.test(id || "")) return todos.setState(id, ev.data.new_state);
+  if (isTodo(id)) return todos.setState(id, ev.data.new_state);
   if (noites.estado(id, ev.data.new_state)) return;
   if (!isCal(id)) return;
   // A new calendar (or one removed) changes the groups too.
@@ -326,6 +376,7 @@ ha.on("ready", async () => {
   try {
     await loadStates();
     log.info(`${calStates.size} calendários encontrados`);
+    conferirListas();
     home.trocas.terminar(true); // 1.222.0: a mudança que ele deixou no meio
     // 1.213.0: the groups of the calendars, for the colors of the people (share/cronologia/integracao.json, pessoas)
     registry()
@@ -625,6 +676,7 @@ const comecarDoZero = () =>
       }
     }
     replaced(store.resetAll({ events: cals }), "começar do zero");
+    recados.zerar(); // 1.232.4
     let apagados = 0;
     for (const c of cals) {
       const uids = [...new Map(c.events.map((e) => [e.uid, e.summary]))];
@@ -1038,7 +1090,7 @@ class Session {
           if (rooms.length) event_data.comodo = rooms.length === 1 ? rooms[0] : rooms;
           if (equips.length) event_data.equipamento = equips.length === 1 ? equips[0] : equips;
           if (added.prazo) event_data.prazo = added.prazo;
-          await ha.send({ type: "fire_event", event_type: "resolvia_comodo", event_data }).catch(() => {});
+          await home.paraResolvia("resolvia_comodo", event_data);
         }
         return this.result(id);
       }
@@ -1960,6 +2012,7 @@ function publishPresence() {
   const tela = telaPath || null;
   // remedios (1.106.0): the medicines registered (name, dose, how many times), for the Reposição of the EconomIA
   const remedios = medsList(home.index && home.index.catalog);
+  // recados (1.232.4): what the ResolvIA sends while this app is closed waits for it (lib/recados.js): there it shows the points longer
   // pessoas (1.213.0): every person and pet of Mais › Família with the color (a palette id, always filled), for the buttons
   // of the other apps, which find a person by the name
   const pessoas = home.pessoasComCor();
@@ -1972,7 +2025,7 @@ function publishPresence() {
     // espelho: the maintenance and routines taken to a ResolvIA list ({list: {uid: {pontos, tipo, cal, ev}}}; 1.183.0: cal and ev)
     // the start is the same in every app of the family (app, nome, versao, gravado_em); app is still the name here, for the
     // ResolvIA of before 2.55 (it checks it): the id ("cronologia") comes in a next version, the readers already take both
-    fs.writeFileSync(tmp, JSON.stringify({ app: "CronologIA", nome: "CronologIA", versao: VERSION, gravado_em: new Date().toISOString(), resolvia, placar, espelho, donos_listas, tela, remedios, pessoas }, null, 1));
+    fs.writeFileSync(tmp, JSON.stringify({ app: "CronologIA", nome: "CronologIA", versao: VERSION, gravado_em: new Date().toISOString(), resolvia, placar, espelho, donos_listas, tela, remedios, pessoas, recados: true }, null, 1));
     fs.renameSync(tmp, path.join(dir, "integracao.json"));
     presenceLast = body;
     presenceAt = Date.now();

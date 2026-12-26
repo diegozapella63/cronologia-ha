@@ -624,6 +624,24 @@ describe("Store: pruning old data", () => {
   });
 });
 
+describe("Store: 1.232.4, a marca de quem fez antes do dia", () => {
+  it("fica até 120 dias depois do dia dela: feita (ou paga) meses antes, não volta por fazer quando o dia chega", () => {
+    const iso = (ms) => new Date(ms).toISOString();
+    const dia = (n) => iso(NOW + n * DAY).slice(0, 10);
+    const feita = { at: iso(NOW - 150 * DAY), by: "Ana" };
+    writeRaw({
+      checks: {
+        [`calendar.casa|iptu|${dia(-2)}`]: feita,
+        [`calendar.casa|vistoria|${dia(-3)}T09:00:00-03:00`]: feita,
+        [`calendar.casa|velha|${dia(-121)}`]: feita,
+        [`calendar.casa|serie|${dia(0).replace(/-/g, "")}`]: feita,
+        "maint|calendar.casa|filtro|x": feita,
+      },
+    });
+    assert.deepEqual(Object.keys(fresh().data.checks).map((k) => k.split("|")[1]), ["iptu", "vistoria"]);
+  });
+});
+
 describe("Store: reading a saved file (normalize)", () => {
   it("drops invalid parts and keeps the rest as is", () => {
     writeRaw({
@@ -930,5 +948,43 @@ describe("Store: versions and replaceAll (import, restore)", () => {
     s.replaceAll({ calendars: [], app: "x", score: 5 }, "restore");
     assert.deepEqual(s.data.app, {});
     assert.deepEqual(s.data.calendars, {});
+  });
+});
+
+// 1.232.4: a lista de tarefas que muda de id no Home Assistant (Configurações › Entidades)
+describe("Store: the to-do lists by their id", () => {
+  it("renameLists: the Levar and its tasks, the lists out of Agora, whose each one is and the points go to the new id", () => {
+    const s = fresh();
+    s.setApp({ mirror: { maint_list: "todo.casa", routine_list: "todo.rotinas" }, todo_hidden: ["todo.compras", "todo.casa"], todo_owner: { "todo.casa": "Ana", "todo.beto": "Beto" } });
+    s.data.mirror = { a: { list: "todo.casa", uid: "t1" }, b: { list: "todo.rotinas", uid: "t2" } };
+    s.data.ids = { r1: "todo.casa", r2: "todo.compras" };
+    s.addPoints({ key: "resolvia|todo.casa|t9|2026-11-02", who: "Ana", points: 5, title: "Regar", kind: "tarefa" });
+    s.addPoints({ key: "calendar.casa|todo.casa|2026-11-02", who: "Ana", points: 5, title: "Outra", kind: "rotina" });
+    s.flush();
+    assert.equal(s.renameLists({ "todo.outra": "todo.nova" }), false);
+    // two that changed at once, one with the id the other had
+    assert.equal(s.renameLists({ "todo.casa": "todo.rotinas", "todo.rotinas": "todo.dia" }), true);
+    const { app, mirror, score } = s.data;
+    assert.deepEqual(app.mirror, { maint_list: "todo.rotinas", routine_list: "todo.dia" });
+    assert.deepEqual([app.todo_hidden, app.todo_owner], [["todo.compras", "todo.rotinas"], { "todo.rotinas": "Ana", "todo.beto": "Beto" }]);
+    assert.deepEqual([mirror.a, mirror.b], [{ list: "todo.rotinas", uid: "t1" }, { list: "todo.dia", uid: "t2" }]);
+    assert.deepEqual(s.data.ids, { r1: "todo.rotinas", r2: "todo.compras" });
+    const chaves = ["resolvia|todo.rotinas|t9|2026-11-02", "calendar.casa|todo.casa|2026-11-02"];
+    assert.deepEqual([score.entries.map((e) => e.key), score.log.map((l) => l.key)], [chaves, chaves]);
+    mock.timers.tick(500);
+    assert.equal(onDisk().app.mirror.maint_list, "todo.rotinas", "saved");
+    assert.equal(fresh().renameLists({ "todo.nada": "todo.x" }), false, "nothing of it here");
+  });
+  it("setIds: kept on the disk, checked when read, and they are of this Home Assistant (a restored file does not bring its own)", () => {
+    const s = fresh();
+    s.setIds({ r1: "todo.casa", r2: "todo.compras" });
+    s.setIds({ r2: "todo.compras", r3: "todo.casa" }); // r1 went, and another one has its name
+    assert.deepEqual(s.data.ids, { r2: "todo.compras", r3: "todo.casa" });
+    s.setIds({ r2: "todo.compras" });
+    assert.deepEqual(s.data.ids, { r2: "todo.compras", r3: "todo.casa" }, "one that is out for a moment stays");
+    s.replaceAll({ ids: { r9: "todo.velha" }, app: {} }, "antes-de-restaurar");
+    assert.deepEqual(onDisk().ids, { r2: "todo.compras", r3: "todo.casa" });
+    writeRaw({ ids: { r1: "todo.casa", "id ruim": "todo.x", r2: "calendar.casa", r3: 5 } });
+    assert.deepEqual(fresh().data.ids, { r1: "todo.casa" });
   });
 });

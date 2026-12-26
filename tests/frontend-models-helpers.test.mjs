@@ -46,6 +46,8 @@ describe("models: the line under a routine", () => {
     assert.equal(routineSub({ time: "19:30" }, MANHA), "19:30");
     assert.equal(routineSub({}, MANHA), "hoje");
     assert.equal(routineSub({ yesterday: true, who: "Beto" }, MANHA), "ficou de ontem · Beto");
+    assert.equal(routineSub({ late: 3, yesterday: false, time: "09:00", who: "Beto" }, MANHA), "atrasada há 3 dias · Beto", "1.232.4: a de uma vez");
+    assert.equal(routineSub({ late: 0, yesterday: false, time: "09:00" }, MANHA), "09:00");
     assert.equal(routineSub({ period: "noite", done: { by: "Ana" } }, MANHA), "feito por Ana", "done: the part of the day goes away");
     assert.equal(routineSub({ done: {} }, MANHA), "feito");
     assert.equal(routineSub({ done: { skipped: true } }, MANHA), "pulada");

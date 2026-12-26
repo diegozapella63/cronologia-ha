@@ -578,8 +578,9 @@ export const FERRAMENTAS = [
     ),
   },
 ];
-// 1.126.0: the lines of the tool agora (the Agora of the CorrerIA shows them)
-const AGORA_MAX = 8;
+// 1.126.0: the lines of the tool agora (the Agora of the CorrerIA shows them). 1.232.4: com 8, os remédios e as rotinas deixavam a
+// manutenção vencida de fora, e o quadro de lá dizia que não havia nenhuma
+const AGORA_MAX = 40;
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 
 /**
@@ -980,6 +981,8 @@ export class Ferramentas {
     const n = foldText(nome);
     const todas = this._pessoas(true);
     const existe = todas.find((x) => foldText(x) === n);
+    // 1.232.4: a cor ou quem cuida de uma pessoa do Home Assistant também ficam em people: por ele não se sabe de onde ela é
+    const doHA = !!existe && [...(this.home.persons ? this.home.persons.values() : [])].some((p) => p.name === existe);
     if (a.pet !== undefined && typeof a.pet !== "boolean") throw erro("pet: true ou false.");
     const cuida = a.cuida === undefined ? undefined : linha(a.cuida, 40) ? this._pessoa(a.cuida, "cuida") : "";
     if (cuida && people[cuida] && people[cuida].pet) throw erro(`${cuida} é um pet: quem cuida é uma pessoa.`);
@@ -992,7 +995,7 @@ export class Ferramentas {
     }
     if (!existe) throw erro(`${nome} não está na lista. Pessoas e pets: ${todas.join(", ") || "ninguém"}.`);
     if (a.acao === "apagar") {
-      if (!people[existe]) throw erro(`${existe} é uma pessoa do Home Assistant: só sai por lá.`);
+      if (doHA || !people[existe]) throw erro(`${existe} é uma pessoa do Home Assistant: só sai por lá.`);
       delete people[existe];
       for (const v of Object.values(people)) if (v.care === existe) delete v.care;
       this.setApp({ people });
@@ -1003,7 +1006,7 @@ export class Ferramentas {
     const v = { ...(people[existe] || {}) };
     const mudou = [];
     if (a.pet !== undefined) {
-      if (a.pet && !people[existe]) throw erro(`${existe} é uma pessoa do Home Assistant: não vira pet.`);
+      if (a.pet && (doHA || !people[existe])) throw erro(`${existe} é uma pessoa do Home Assistant: não vira pet.`);
       if (a.pet) v.pet = true;
       else delete v.pet;
       mudou.push(a.pet ? "é um pet" : "não é um pet");
@@ -1379,9 +1382,12 @@ export class Ferramentas {
     return [ev.summary, quando, cal.nome, tipo, repeteTexto(ev.rrule)].filter(Boolean).join(" · ");
   }
 
-  /** The event of an id, read again from Home Assistant: {cal, raw}. */
+  /**
+   * The event of an id, read again from Home Assistant: {cal, raw}. 1.232.4: o id é o de quando ele foi criado, e o dia, a hora
+   * ou o calendário podem ter mudado depois (o Tirar de um e-mail do CorrerIA dizia que o compromisso já não estava lá).
+   */
   async acharEvento(id) {
-    const p = partesId(id);
+    const p = partesId(this.home.trocas.chave(String(id || "").trim()));
     if (!p) throw erro(`Id inválido: ${id || "(vazio)"}. Use o id de cronologia_agenda ou de cronologia_resumo.`);
     if (p.cal === "gerencia") throw erro("Essa é uma conta do GerencIA: mude pelo GerencIA.");
     const cal = this.calendarios().find((c) => c.id === p.cal);
@@ -1391,22 +1397,37 @@ export class Ferramentas {
     const d0 = startOfDay(new Date(t));
     const evs = await this.fetchEvents(cal.id, isoWithOffset(addDays(d0, -1)), isoWithOffset(addDays(d0, 2)));
     const same = (e) => (e.uid || e.summary) === p.uid;
-    const raw = evs.find((e) => same(e) && (e.recurrence_id || e.start) === p.quando) || evs.find((e) => same(e) && msOf(e.start) === t);
+    let raw = evs.find((e) => same(e) && (e.recurrence_id || e.start) === p.quando) || evs.find((e) => same(e) && msOf(e.start) === t);
+    if (!raw) {
+      // o mesmo uid noutro dia, quando é um só e não se repete: de uma série não dá para saber qual das vezes é
+      const dele = (await this.fetchEvents(cal.id, isoWithOffset(addDays(d0, -60)), isoWithOffset(addDays(d0, 400)))).filter((e) => e.uid && e.uid === p.uid);
+      if (dele.length === 1 && !dele[0].recurrence_id && !dele[0].rrule) raw = dele[0];
+    }
     if (!raw) throw erro(`Evento não encontrado: ${id}. Busque de novo com cronologia_agenda.`);
     return { cal, raw };
   }
 
-  /** The id of an event just created (Home Assistant doesn't say it): read that day again. uid: the one it has, when known. */
-  async idCriado(cal, ev, uid = "") {
+  /** Os ids dos eventos com o mesmo título (ou o uid) e o mesmo começo; null quando o calendário não responde. */
+  async iguais(cal, ev, uid = "") {
     try {
       const s = msOf(ev.start);
       const d0 = startOfDay(new Date(s));
       const evs = await this.fetchEvents(cal.id, isoWithOffset(d0), isoWithOffset(addDays(d0, 2)));
-      const e = evs.find((x) => (uid ? x.uid === uid : x.summary === ev.summary) && msOf(x.start) === s);
-      return e ? occurrenceKey(cal.id, e) : null;
+      return evs.filter((x) => (uid ? x.uid === uid : x.summary === ev.summary) && msOf(x.start) === s).map((x) => occurrenceKey(cal.id, x));
     } catch (err) {
       return null;
     }
+  }
+
+  /**
+   * The id of an event just created (Home Assistant doesn't say it): read that day again. uid: the one it has, when known.
+   * antes (1.232.4): os iguais de antes de criar (o que outra pessoa já tinha com o mesmo título e hora); o novo é o que não
+   * estava. null quando não deu para ler antes: só vale se há um só.
+   */
+  async idCriado(cal, ev, uid = "", antes = []) {
+    const agora = (await this.iguais(cal, ev, uid)) || [];
+    if (!antes) return agora.length === 1 ? agora[0] : null;
+    return agora.find((k) => !antes.includes(k)) || null;
   }
 
   /** A model occurrence followed by the app (dose, routine, bill, maintenance) by its id. */
@@ -1807,8 +1828,9 @@ export class Ferramentas {
       }
       ev.rrule = noDiaCerto(r, ymd(dia)); // a data pedida: a dose do dia 31 pode começar no último do mês seguinte
     }
+    const antes = await this.iguais(cal, ev);
     await this.createEvent(cal.id, ev);
-    const id = await this.idCriado(cal, ev);
+    const id = await this.idCriado(cal, ev, "", antes);
     this.log.info(`CorrerIA: ${ctx.cliente}${ctx.nome ? ` (${ctx.nome})` : ""} criou ${titulo} em ${cal.id}`);
     return `Criado: ${this.linhaEvento(cal, ev)}. ${id ? `id: ${id}` : "O id aparece em cronologia_agenda."}`;
   }
@@ -1958,7 +1980,7 @@ export class Ferramentas {
       }
       await this.updateEvent(cal.id, raw.uid, ev, opts);
       // 1.114.0: read again (a calendar may give "este e os próximos" another uid): the Desfazer of the Selecionar uses it
-      novoId = (await this.idCriado(cal, ev)) || (repeats ? occurrenceKey(cal.id, raw) : occurrenceKey(cal.id, { uid: raw.uid, start: ev.start }));
+      novoId = (await this.idCriado(cal, ev, raw.uid)) || (await this.idCriado(cal, ev)) || (repeats ? occurrenceKey(cal.id, raw) : occurrenceKey(cal.id, { uid: raw.uid, start: ev.start }));
     } else {
       // a calendar that can't change events (the Google one in Home Assistant): a new one and the old one out, like
       // the screen does (lib/trocar.js); a repeating one is the whole series, starting on the day that was edited
@@ -2533,9 +2555,15 @@ export class Ferramentas {
     }
     if (a.na_lista != null) {
       const compras = this.home.compras;
-      if (!compras) throw erro("A lista de compras do EconomIA não está disponível.");
-      const out = await compras.muda(r.nome, a.na_lista === true);
-      feito.push(out.texto || (out.na_lista ? "Na lista de compras do EconomIA." : "Tirado da lista de compras."));
+      try {
+        if (!compras) throw erro("A lista de compras do EconomIA não está disponível.");
+        const out = await compras.muda(r.nome, a.na_lista === true);
+        feito.push(out.texto || (out.na_lista ? "Na lista de compras do EconomIA." : "Tirado da lista de compras."));
+      } catch (err) {
+        // 1.232.4: o que já foi gravado é dito: com o erro sozinho, a IA pede tudo de novo e a compra é somada duas vezes
+        if (!feito.length) throw err;
+        feito.push(`A lista de compras não mudou: ${err.message}`);
+      }
     }
     const casa = this.emCasa(this.index(now), r.nome, r.quem);
     return `${feito.length ? `${feito.join(". ").replace(/\.$/, "")}. ` : ""}${dito(r)}: ${casa || "o CronologIA não conta quanto há em casa. Mande tem com o número"}.`;

@@ -131,12 +131,12 @@ function partSub(r) {
   return `${pct}% feito${r.done.by ? ` por ${r.done.by}` : ""} · o resto amanhã`;
 }
 
-/** Second line of a routine in today's lists ("de manhã · Davi", "ficou de ontem", "feito por Ana"). */
+/** Second line of a routine in today's lists ("de manhã · Davi", "ficou de ontem", "atrasada há 3 dias", "feito por Ana"). */
 export function routineSub(r, now) {
   if (r.after) return afterSub(r, now);
   if (r.done && r.done.part) return partSub(r);
   const per = periodInfo(r.period);
-  return [r.yesterday ? "ficou de ontem" : r.time || (per && !r.done ? per.when : ""), !r.done && r.part ? partLeftText(r) : "", r.done ? (r.done.skipped ? "pulada" : `feito${r.done.frac ? ` ${Math.round(r.done.frac * 100)}%` : ""}${r.done.by ? ` por ${r.done.by}` : ""}`) : dizQuem(r)].filter(Boolean).join(" · ") || "hoje";
+  return [r.yesterday ? "ficou de ontem" : r.late > 0 ? `atrasada há ${r.late} dias` : r.time || (per && !r.done ? per.when : ""), !r.done && r.part ? partLeftText(r) : "", r.done ? (r.done.skipped ? "pulada" : `feito${r.done.frac ? ` ${Math.round(r.done.frac * 100)}%` : ""}${r.done.by ? ` por ${r.done.by}` : ""}`) : dizQuem(r)].filter(Boolean).join(" · ") || "hoje";
 }
 
 /** The part of the day of a routine: the one chosen, or the one of its time. */
@@ -768,7 +768,7 @@ export const ModelsMixin = (Base) =>
               : html`<button class="dose-btn ${b.overdue ? "atrasado" : today ? "agora" : ""}" ?disabled=${b.busy} @click=${() => this._pay(b)}>${icon("check")}Paguei</button>`}
           </div>`;
         })}
-        ${g.ligado && g.erro ? html`<div class="panel-foot plain">${icon("wallet")}<span>GerencIA: ${g.erro}</span></div>` : nothing}
+        ${g.ligado && g.erro ? html`<div class="panel-foot plain">${icon("wallet")}<span>${/GerencIA/.test(g.erro) ? g.erro : `GerencIA: ${g.erro}`}</span></div>` : nothing}
       </div>`;
     }
 

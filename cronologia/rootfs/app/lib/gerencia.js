@@ -10,7 +10,9 @@ const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
-const coded = (code, message) => Object.assign(new Error(message), { code });
+const coded = (code, message, mais) => Object.assign(new Error(message), { code }, mais);
+// o pedido nem saiu daqui: o GerencIA fechado, ou o nome dele que a rede não acha
+const NEM_CHEGOU = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
 
 /**
  * O corpo do pagar de lá: {id, valor?, data?}. data (1.230.0, CR-R47): a conta foi paga num dia que já passou, de hoje até 60 dias
@@ -56,7 +58,7 @@ export class Gerencia {
     const info = this.info();
     if (!info) throw Object.assign(new Error("GerencIA não encontrado no Home Assistant"), { code: "no_gerencia" });
     const urls = [info.url, info.ip_url].filter(Boolean);
-    let last;
+    let motivo = ""; // o erro do programa: só no registro
     for (const base of urls) {
       try {
         const res = await fetch(`${base}${route}`, {
@@ -69,11 +71,13 @@ export class Gerencia {
         if (!res.ok) throw Object.assign(new Error(out.erro || `O GerencIA respondeu ${res.status}`), { code: res.status === 401 ? "gerencia_off" : "gerencia_error", http: true });
         return out;
       } catch (err) {
-        last = err;
-        if (err.http) break; // it answered: no point trying the other address
+        if (err.http) throw err; // it answered: no point trying the other address
+        motivo = (err.cause && err.cause.code) || err.message;
+        // 1.232.4: a gravação que chegou lá e demorou, ou foi cortada no meio, pode ter sido feita: pelo outro endereço seria outra
+        if (method !== "GET" && !NEM_CHEGOU.has(motivo)) throw coded("gerencia_error", "O GerencIA não respondeu a tempo. Confira lá se foi feito antes de pedir de novo.", { motivo });
       }
     }
-    throw last;
+    throw coded("gerencia_error", "O GerencIA não respondeu. Confira se ele está ligado.", { motivo });
   }
 
   /** Reads the bills again (2 months back, 4 ahead) and tells the screens when something changed. */
@@ -99,7 +103,7 @@ export class Gerencia {
         } catch (err) {
           this.state = { ...this.state, ligado: true, erro: err.message };
           semResposta = !err.http;
-          if (this.lastLog !== err.message) this.log.warn(`GerencIA: ${err.message}`);
+          if (this.lastLog !== err.message) this.log.warn(`GerencIA: ${err.message}${err.motivo ? ` (${err.motivo})` : ""}`);
           this.lastLog = err.message;
         }
       }
@@ -131,7 +135,10 @@ export class Gerencia {
   }
 
   async act(action, body) {
-    const out = await this.request("POST", `/api/integracao/${action}`, body);
+    const out = await this.request("POST", `/api/integracao/${action}`, body).catch((err) => {
+      if (err.motivo) this.log.warn(`GerencIA: ${action} sem resposta (${err.motivo})`);
+      throw err;
+    });
     await this.refresh();
     return out;
   }

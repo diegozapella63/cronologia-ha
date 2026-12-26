@@ -143,6 +143,8 @@ Em **Adicionar**, escolha o modelo no alto e o formulário muda:
 
 **Repete**, no remédio e na rotina: **todo dia**, **dia sim, dia não**, **dias da semana** (escolha os dias), **a cada N** dias, semanas, meses ou anos, todo mês (rotina) ou **só uma vez**. Por quanto tempo: uso contínuo, **por N dias** (antibiótico) ou até uma data. Cada horário vira um evento que se repete no calendário escolhido (de preferência um calendário local, que aceita editar).
 
+A rotina que não foi feita no dia fica no Agora também no dia seguinte («ficou de ontem»). A de **só uma vez** continua lá, em vermelho («atrasada há 3 dias»), até você marcar, pular ou apagar, por até 62 dias (num calendário CalDAV, só até o dia seguinte).
+
 ### Período da rotina
 
 Uma rotina sem horário pode ter um **período**: **Manhã**, **Tarde** ou **Noite** (em **Horário**). As listas de hoje (Rotina da casa, Para pontuar hoje e o Calendário) seguem o dia: primeiro o período em que você está, depois o que era de um período que já passou (em destaque, ainda por fazer), as de qualquer hora e, por fim, os períodos que ainda vão chegar. Uma rotina num horário entra no período desse horário. Manhã vai das 5h ao meio-dia, tarde até as 18h e noite até as 5h.
@@ -231,7 +233,7 @@ No remédio, em **Opções**, escreva em **Tenho em casa** quantos comprimidos, 
 - Desfazer o **Tomei** devolve a dose. O **Pular** não desconta.
 - Os horários do mesmo remédio, da mesma pessoa, descontam da mesma caixa.
 - Para parar de contar, apague o número.
-- **Pôr na lista** põe o remédio na lista de compras do EconomIA (1.151.0 ou mais novo), e o mesmo botão tira. Ligue no EconomIA **Mais › Configurações › Opções › Reposição › Remédios do CronologIA**. Só o nome do remédio vai: quem toma, a dose e quanto resta ficam aqui.
+- **Pôr na lista** põe o remédio na lista de compras do EconomIA (1.151.0 ou mais novo), e o mesmo botão tira. O **Desfazer** do Tirar devolve o item com a quantidade que ele tinha (1.153.6 ou mais novo). Ligue no EconomIA **Mais › Configurações › Opções › Reposição › Remédios do CronologIA**. Só o nome do remédio vai: quem toma, a dose e quanto resta ficam aqui.
 
 ### Anexos
 
@@ -333,7 +335,7 @@ Nas listas cuja integração não aceita data (as da Alexa, a Shopping list), o 
 
 Com a integração ligada, as tarefas **com prazo** aparecem:
 
-- no card **Tarefas com prazo** da tela Agora: atrasadas em vermelho, as de hoje e as de amanhã, com o quadradinho de **Concluir** (e **Desfazer**). As de hoje que você concluir ficam com ✓;
+- no card **Tarefas com prazo** da tela Agora: as atrasadas em vermelho, até serem feitas, as de hoje e as de amanhã, com o quadradinho de **Concluir** (e **Desfazer**). As de hoje que você concluir ficam com ✓;
 - no calendário, no dia do prazo (ou no horário, se tiver), com o nome da lista;
 - tocando numa delas: a janela de editar do próprio ResolvIA (com o ResolvIA 2.140.0 ou mais novo, já aberto uma vez); sem ele, a ficha daqui, com prazo, lista, observações e **Concluir** / **Reabrir**.
 
@@ -357,7 +359,7 @@ O caminho contrário: em **Mais › Configurações › Integrações › Tarefa
 
 - a que se repete no ResolvIA ("volta 2 dias depois de concluir") vira **Depois de feita** com os mesmos dias; a que não se repete vira **Só uma vez**;
 - os **pontos** da tarefa no ResolvIA vão junto, e as observações também;
-- a data: o prazo da tarefa (com o horário, se tiver); sem prazo, hoje. Uma tarefa que se repete e está atrasada continua atrasada (fica em vermelho na Agora); uma que já foi concluída e vai voltar começa na data em que voltaria.
+- a data: o prazo da tarefa (com o horário, se tiver), também o que o ResolvIA guarda numa lista que não aceita data; sem prazo, hoje. Uma tarefa que se repete e está atrasada continua atrasada (fica em vermelho na Agora); uma que já foi concluída e vai voltar começa na data em que voltaria (com o ResolvIA 2.185.5 ou mais novo; com um de antes, hoje mais os dias da repetição).
 
 Desmarque o que não quiser trazer (o que já tem uma rotina com o mesmo nome vem desmarcado), escolha o calendário e toque em **Trazer**. As tarefas trazidas **saem da lista do ResolvIA**, junto com a repetição e os pontos delas lá (no ResolvIA 2.11.0 ou mais novo), para não ficarem duplicadas. Se a lista não deixar apagar, elas ficam lá também. As tarefas que o próprio CronologIA leva para o ResolvIA (Levar para o ResolvIA) não aparecem.
 
@@ -365,13 +367,15 @@ Desmarque o que não quiser trazer (o que já tem uma rotina com o mesmo nome ve
 
 As **manutenções** e as **rotinas da casa** podem aparecer também como tarefas numa lista do ResolvIA. Em **Mais › Configurações › Integrações › Tarefas do ResolvIA › Levar para o ResolvIA**, escolha a lista das **Manutenções** e a da **Rotina da casa** (podem ser a mesma, como a **Casa**, ou uma para cada; **Nenhuma** não leva). Cada uma vira **uma** tarefa na lista dela:
 
-- com a **próxima data**: na manutenção, o próximo vencimento; na rotina, a próxima vez de hoje em diante (com o horário, se a rotina tiver);
+- com a **próxima data**: na manutenção, o próximo vencimento; na rotina, a próxima vez de hoje em diante (com o horário, se a rotina tiver); a de só uma vez que ficou por fazer continua na lista, atrasada;
 - com os **pontos** que ela vale (o troféu aparece no ResolvIA 2.9.0 ou mais novo);
 - nas notas, "Manutenção do CronologIA" ou "Rotina da casa do CronologIA" (o ResolvIA esconde a marcação técnica `[cr:…]` que vai junto).
 
 **Concluir no ResolvIA vale como Feito aqui**: a manutenção ganha a próxima data, a rotina de hoje fica marcada, e quem concluiu ganha os pontos no placar (o ResolvIA sabe quem é pelo usuário do Home Assistant, ou pergunta **Quem fez?**). Logo depois, a tarefa volta para a lista, pendente, com a data seguinte. **Foi Ana** passa os pontos; **Desfazer** (ou reabrir a tarefa) desfaz aqui também. Concluída por um caminho sem nome (a tela do Home Assistant ou o Alexa), a tarefa conta como feita, sem pontos.
 
-O nome, a data, as observações e os pontos continuam sendo do CronologIA: mude aqui, no evento, que a tarefa acompanha. Tocar na tarefa no ResolvIA (ou na ficha de um item do InventarIA) abre o Editar daqui, numa janela por cima de lá. **Apagar** a tarefa no ResolvIA tira da lista até a próxima data (numa lista sem notas, se houver outra aberta com o mesmo nome, ela passa a ser a tarefa); cópias abertas da mesma tarefa saem sozinhas, fica uma; escolher **Nenhuma** tira todas, e trocar de lista leva para a nova. Essas tarefas não se repetem no card **Tarefas com prazo** daqui, porque já estão nos cards de manutenção e de rotina. A lista precisa aceitar criar e editar tarefas (uma **Lista de tarefas local** do Home Assistant serve; as do Alexa, não).
+**Com um dos dois apps fechado** (uma atualização, por exemplo), os pontos, o prazo, o cômodo e a repetição que um manda ao outro esperam ele abrir, por até 7 dias, com o ResolvIA 2.185.5 ou mais novo. O que espera não vai no backup, e o **Começar do zero** tira.
+
+O nome, a data, as observações e os pontos continuam sendo do CronologIA: mude aqui, no evento, que a tarefa acompanha. Tocar na tarefa no ResolvIA (ou na ficha de um item do InventarIA) abre o Editar daqui, numa janela por cima de lá. **Apagar** a tarefa no ResolvIA tira da lista até a próxima data (numa lista sem notas, se houver outra aberta com o mesmo nome, ela passa a ser a tarefa); cópias abertas da mesma tarefa saem sozinhas, fica uma; escolher **Nenhuma** tira todas, e trocar de lista leva para a nova; se a lista mudar de id no Home Assistant, o Levar segue com ela. Essas tarefas não se repetem no card **Tarefas com prazo** daqui, porque já estão nos cards de manutenção e de rotina. A lista precisa aceitar criar e editar tarefas (uma **Lista de tarefas local** do Home Assistant serve; as do Alexa, não).
 
 ## Remédios no EconomIA
 

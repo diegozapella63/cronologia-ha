@@ -4,6 +4,7 @@ import { at, makeLog, tmpDir } from "./helpers.mjs";
 import { describe, it, mock, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { Gerencia } from "../cronologia/rootfs/app/lib/gerencia.js";
 
@@ -26,6 +27,9 @@ const make = (enabled = true) => {
   return { g, changes: () => changes };
 };
 const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+/** How the fetch of Node fails when it does not even connect. */
+const semConexao = (code) => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(code), { code }) });
+const avisos = (g) => g.log.lines.filter((l) => l[0] === "warn").map((l) => l[1]);
 
 describe("Gerencia", () => {
   it("info: only a file with url and key", () => {
@@ -127,6 +131,45 @@ describe("Gerencia", () => {
     assert.equal(g.state.erro, "O GerencIA respondeu 500");
     assert.deepEqual(g.state.contas, [{ id: "velha" }]);
     assert.equal(g.log.lines.filter((l) => l[0] === "warn").length, 1);
+  });
+  it("1.232.4: closed, both addresses are tried and the person reads which app and what to do; the reason stays in the log", async () => {
+    writeInfo({ url: "http://gerencia:8099", ip_url: "http://172.30.33.5:8099", chave: "k" });
+    const f = mock.method(globalThis, "fetch", async (url) => {
+      throw semConexao(url.startsWith("http://gerencia") ? "ENOTFOUND" : "ECONNREFUSED");
+    });
+    const { g } = make();
+    const frase = "O GerencIA não respondeu. Confira se ele está ligado.";
+    await g.refresh();
+    assert.equal(g.state.erro, frase);
+    await assert.rejects(g.act("pagar", { id: "c1" }), { code: "gerencia_error", message: frase });
+    assert.equal(f.mock.callCount(), 4, "nothing was done there: the write tries the other address too");
+    assert.deepEqual(avisos(g), [`GerencIA: ${frase} (ECONNREFUSED)`, "GerencIA: pagar sem resposta (ECONNREFUSED)"]);
+  });
+  it("1.232.4: a write that got there and was slow, or was cut in the middle, is not sent again by the other address", async () => {
+    const pedidos = [];
+    const srv = http.createServer((req) => {
+      pedidos.push(`${req.method} ${req.url.split("?")[0]}`);
+      req.resume();
+      req.on("end", () => req.socket.destroy()); // it took the order and hung up
+    });
+    await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+    const url = `http://127.0.0.1:${srv.address().port}`;
+    writeInfo({ url, ip_url: url, chave: "k" });
+    const { g } = make();
+    const frase = "O GerencIA não respondeu a tempo. Confira lá se foi feito antes de pedir de novo.";
+    try {
+      await assert.rejects(g.act("nova", { nome: "Internet", valor: 77 }), { code: "gerencia_error", message: frase });
+      assert.deepEqual(pedidos, ["POST /api/integracao/nova"]);
+      await g.refresh();
+      assert.deepEqual(pedidos.slice(1), ["GET /api/integracao/contas", "GET /api/integracao/contas"], "a read does nothing there: both addresses");
+    } finally {
+      srv.close();
+    }
+    const f = mock.method(globalThis, "fetch", async () => {
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    });
+    await assert.rejects(g.act("nova", { nome: "Internet", valor: 77 }), { code: "gerencia_error", message: frase });
+    assert.equal(f.mock.callCount(), 1);
   });
   it("no answer (the apps open together after a power cut): again in 5, 15 and 30 s, then the usual pace; an answer stops it", async () => {
     mock.timers.enable({ apis: ["setTimeout"] });

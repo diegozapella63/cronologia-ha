@@ -247,9 +247,11 @@ describe("Todos: index (Tarefas com prazo)", () => {
     assert.deepEqual(ix.lists, [{ id: "todo.casa", name: "Casa", features: ALL, info: null, open: 8, due: 7, overdue: 3, hidden: false, unavailable: false }]);
     assert.deepEqual(
       ix.items.map((i) => i.uid),
-      ["t2", "t5", "t1", "t4", "t3"],
+      ["t7", "t2", "t5", "t1", "t4", "t3"],
     );
     const by = Object.fromEntries(ix.items.map((i) => [i.uid, i]));
+    // 1.232.4: the late one of 93 days is there until someone does it (it was gone after 62)
+    assert.deepEqual([by.t7.overdue, by.t7.days], [true, -93]);
     assert.equal(by.t2.overdue, true);
     assert.equal(by.t2.days, -2);
     assert.equal(by.t2.description, "Parcela única");
@@ -346,7 +348,7 @@ describe("Todos: index (Tarefas com prazo)", () => {
     const ix = t.index(NOW, [], { exclude: new Set(["todo.casa|t1", "todo.casa|t2"]) });
     assert.deepEqual(
       ix.items.map((i) => i.uid),
-      ["t5", "t4", "t3"],
+      ["t7", "t5", "t4", "t3"],
     );
     assert.equal(ix.lists[0].open, 6);
   });

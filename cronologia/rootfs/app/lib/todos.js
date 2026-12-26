@@ -11,14 +11,14 @@ const DAY = 86400000;
 export const taskKey = (s) => foldText(s).replace(/\s+/g, " ");
 /** The rooms the ResolvIA shares (null when it does not use them). */
 /** {todo.x: "Ana"} from the ResolvIA, checked; null when it doesn't say (before 2.42.0). */
-export /** prazos_app of the ResolvIA: {todo.x: {task key: deadline}}, only well formed dates. */
-function cleanDues(raw) {
+export /** prazos_app of the ResolvIA: {todo.x: {task key: deadline}}, only well formed dates; volta: by the uid (chave). */
+function cleanDues(raw, chave = taskKey) {
   const out = {};
   if (!raw || typeof raw !== "object") return out;
   for (const [id, map] of Object.entries(raw)) {
     if (!isTodo(id) || !map || typeof map !== "object") continue;
     const m = {};
-    for (const [k, v] of Object.entries(map)) if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$/.test(v)) m[taskKey(k)] = v;
+    for (const [k, v] of Object.entries(map)) if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$/.test(v)) m[chave(k)] = v;
     if (Object.keys(m).length) out[id] = m;
   }
   return out;
@@ -161,11 +161,11 @@ export class Todos {
   /**
    * The ResolvIA app, when it runs in this Home Assistant: it rewrites
    * share/resolvia/integracao.json every 15 minutes, so an old file means it
-   * was stopped or removed.
+   * was stopped or removed. fresh: past the copy of up to a minute (Trazer uma lista, 1.232.4).
    */
-  app(now = Date.now()) {
+  app(now = Date.now(), { fresh = false } = {}) {
     if (!this.readApp) return null;
-    if (this.appCache && Math.abs(now - this.appCache.at) < 60000) return this.appCache.value;
+    if (!fresh && this.appCache && Math.abs(now - this.appCache.at) < 60000) return this.appCache.value;
     let value = null;
     try {
       const j = this.readApp();
@@ -185,6 +185,8 @@ export class Todos {
           pontos: j.pontos && typeof j.pontos === "object" ? j.pontos : {},
           // repete: how often each task comes back in the ResolvIA ({list: {uid: days}}), 2.9.1 or newer
           repete: j.repete && typeof j.repete === "object" ? j.repete : {},
+          // volta: the day each finished one comes back there ({list: {uid: "AAAA-MM-DD"}}), 2.185.5 or newer
+          volta: cleanDues(j.volta, String),
           // comodos: the rooms of the InventarIA, when the ResolvIA uses them (2.28.0+): {lista: [{id, nome, cor?}], tarefas: {list: {task key: id}}}
           comodos: cleanRooms(j.comodos),
           // equipamentos: the items of the InventarIA (2.29.0+): {lista: [{id, nome, comodo}], tarefas: {list: {task key: id}}}
@@ -210,8 +212,8 @@ export class Todos {
   }
 
   /**
-   * Lists and the items with a due date around today: open ones from the last
-   * 2 months to the next 2, done ones from 2 days back (to show ✓).
+   * Lists and the items with a due date: every late one (1.232.4: until it is done, as in the ResolvIA; it was gone after
+   * 62 days), the open ones of the next 2 months, and the done ones from 2 days back (to show ✓).
    */
   index(now = Date.now(), hidden = [], { undated = false, exclude = null } = {}) {
     const today = new Date(now);
@@ -258,7 +260,7 @@ export class Todos {
         const at = dueMs(i.due);
         if (!Number.isFinite(at)) continue;
         const done = i.status === "completed";
-        if (done ? at < t0 - 2 * DAY || at > t0 + 62 * DAY : at < t0 - 62 * DAY || at > t0 + 62 * DAY) continue;
+        if (at > t0 + 62 * DAY || (done && at < t0 - 2 * DAY)) continue;
         const allDay = i.due.length === 10;
         items.push({
           key: `todo|${id}|${i.uid}`,

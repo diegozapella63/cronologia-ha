@@ -3,7 +3,7 @@
 import { at, isoLocal, addDaysYmd } from "./helpers.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildIndex, occurrenceKey, buildDescription, afterStuck, afterCopies, mesmaCoisa, recriadaDe, outraVez, medsList, parseKind } from "../cronologia/rootfs/app/lib/kinds.js";
+import { buildIndex, occurrenceKey, buildDescription, afterStuck, afterCopies, mesmaCoisa, recriadaDe, outraVez, medsList, parseKind, umaVezPassadas } from "../cronologia/rootfs/app/lib/kinds.js";
 
 const NOW = at(2026, 11, 2, 14, 0).getTime(); // Monday, 14:00 (afternoon)
 const TODAY = "2026-11-02";
@@ -120,7 +120,7 @@ describe("buildIndex: routines of the calendar (today and yesterday's not done)"
   const today = allDay("Regar as plantas", TODAY, R());
   const yest = allDay("Lavar a louça", "2026-11-01", R("Aurora"), { uid: "u-louca-1" });
   const yestDone = allDay("Varrer", "2026-11-01", R(), { uid: "u-varrer" });
-  const twoDays = allDay("Antiga", "2026-10-31", R());
+  const twoDays = allDay("Antiga", "2026-10-31", R(), { raw: { rrule: "FREQ=DAILY", recurrence_id: "20261031" } });
   const tomorrow = allDay("Amanhã", "2026-11-03", R());
   const evening = timed("Tirar o lixo", at(2026, 11, 2, 19), 15, R("Aurora", "\nPeríodo: Noite"));
   const morning = timed("Café", at(2026, 11, 2, 7), 15, R());
@@ -490,7 +490,7 @@ describe("buildIndex: catalog (Mais › Rotinas)", () => {
     assert.equal(filtro.room, "Cozinha");
   });
   it("finished series are left out; moving ones stay, late", () => {
-    const oldRoutine = allDay("Pintar a cerca", "2026-10-01", "#rotina", { uid: "cerca" });
+    const oldRoutine = allDay("Pintar a cerca", "2026-10-01", "#rotina", { uid: "cerca", raw: { rrule: "FREQ=DAILY;UNTIL=20261001", recurrence_id: "20261001" } });
     const oldDose = timed("Antibiótico", at(2026, 10, 20, 8), 15, MED(), { uid: "anti" });
     const lateAfter = allDay("Cama", "2026-10-30", "#rotina\nVolta: 2 dias depois de feita", { uid: "cama" });
     const lateMaint = allDay("Calha", "2026-10-01", "#manutenção\nA cada: 1 ano", { uid: "calha" });
@@ -512,6 +512,69 @@ describe("buildIndex: catalog (Mais › Rotinas)", () => {
       ix.catalog.map((c) => [c.summary, c.late]),
       [["Internet", true]],
     );
+  });
+});
+
+describe("buildIndex: a rotina «Só uma vez» que ficou por fazer (1.232.4)", () => {
+  const doc = (day = "2026-10-30", extra = {}) => allDay("Buscar o documento", day, "#rotina\nQuem faz: Ana\nPontos: 10", { uid: "doc", ...extra });
+  const linha = (ix) => ix.routines.map((r) => [r.summary, r.late, r.yesterday, !!r.done]);
+
+  it("segue atrasada até ser feita, no Agora e em Mais › Rotinas; antes, sumia no segundo dia", () => {
+    const ix = index([doc()]);
+    assert.deepEqual(linha(ix), [["Buscar o documento", 3, false, false]]);
+    assert.equal(ix.routines[0].points, 10);
+    assert.deepEqual(ix.catalog.map((c) => [c.summary, c.next, c.late]), [["Buscar o documento", "2026-10-30", true]]);
+    assert.deepEqual(linha(index([doc("2026-11-01")])), [["Buscar o documento", 1, true, false]], "a de ontem continua como «ficou de ontem»");
+    // com horário, e a de vários dias: conta do último dia
+    assert.equal(index([timed("Vistoria", at(2026, 10, 30, 9), 30, "#rotina")]).routines[0].late, 3);
+    assert.equal(index([doc("2026-10-28", { days: 4 })]).routines[0].late, 2, "de 28 a 31/10");
+    assert.equal("late" in index([doc(TODAY)]).routines[0], false, "no dia dela, nada muda");
+  });
+  it("feita hoje, aparece feita, com o Desfazer; feita ou pulada antes, não volta", () => {
+    const o = doc();
+    const hoje = check(at(2026, 11, 2, 9), { kind: "rotina" });
+    let ix = index([o], { checks: { [keyOf(o)]: hoje } });
+    assert.deepEqual(linha(ix), [["Buscar o documento", 0, false, true]]);
+    assert.deepEqual(ix.catalog, []);
+    for (const c of [check(at(2026, 10, 31, 9)), check(at(2026, 10, 30, 9), { skipped: true })]) {
+      ix = index([o], { checks: { [keyOf(o)]: c } });
+      assert.deepEqual([ix.routines, ix.catalog], [[], []]);
+    }
+  });
+  it("feita em parte: o resto segue, com os dias de atraso", () => {
+    const o = doc();
+    const em = at(2026, 10, 30, 20).toISOString();
+    const parts = { [keyOf(o)]: { done: 0.5, list: [{ frac: 0.5, entry: "p", by: "Ana", points: 5, at: em }] } };
+    const ix = index([o], { checks: { [keyOf(o)]: { at: em, by: "Ana", kind: "rotina", part: { frac: 0.5, entry: "p", id: keyOf(o) } } }, parts });
+    assert.deepEqual([linha(ix), ix.routines[0].part.done], [[["Buscar o documento", 3, false, false]], 0.5]);
+    assert.equal(ix.catalog.length, 1);
+  });
+  it("fica por 62 dias, como a conta", () => {
+    assert.equal(index([doc("2026-09-01")]).routines[0].late, 62);
+    const velha = index([doc("2026-08-31")]);
+    assert.deepEqual([velha.routines, velha.catalog], [[], []]);
+  });
+  it("só a de uma vez: a vez mudada de uma série e as de um calendário que não diz a repetição seguem como antes", () => {
+    const vez = doc("2026-10-30", { raw: { recurrence_id: "20261030" } });
+    const semRegra = ["2026-10-29", "2026-10-30", "2026-10-31"].map((d) => doc(d));
+    const semUid = doc("2026-10-30", { raw: { uid: undefined } });
+    for (const occs of [[vez], semRegra, [semUid]]) assert.deepEqual(index(occs).routines, []);
+    // a mesma coisa duas vezes, em dias diferentes, são duas
+    assert.equal(index([doc("2026-10-30"), doc("2026-10-31", { uid: "doc2" })]).routines.length, 2);
+  });
+  it("Pular feriados: no feriado não era para fazer; atrasada, não é cobrada num feriado", () => {
+    const pula = (day) => allDay("Buscar o documento", day, "#rotina\nFeriados: pular", { uid: "doc" });
+    // NOW é Finados
+    assert.deepEqual(index([pula("2026-10-30")]).routines, []);
+    assert.equal(index([pula("2026-10-30")], { feriados: false }).routines[0].late, 3);
+    const dia4 = at(2026, 11, 4, 10).getTime();
+    assert.deepEqual(buildIndex({ occurrences: [pula(TODAY)], now: dia4 }).routines, [], "caiu em Finados");
+    assert.equal(buildIndex({ occurrences: [pula("2026-10-30")], now: dia4 }).routines[0].late, 5);
+  });
+  it("umaVezPassadas: true na que falta, false na marcada hoje", () => {
+    const [a, b, c] = [doc("2026-10-30"), doc("2026-10-31", { uid: "b" }), doc("2026-11-01", { uid: "c" })];
+    const m = umaVezPassadas({ occurrences: [a, b, c, doc(TODAY, { uid: "d" })], checks: { [keyOf(b)]: check(at(2026, 11, 2, 9)), [keyOf(c)]: check(at(2026, 11, 1, 9)) }, now: NOW });
+    assert.deepEqual([...m], [[a.raw, true], [b.raw, false]]);
   });
 });
 
@@ -562,7 +625,7 @@ describe("buildIndex: Modo férias", () => {
     assert.deepEqual(ix.away, { from: "2026-11-01", to: "2026-11-06" });
   });
   it("back from it: yesterday's routine of the vacation is not left to do", () => {
-    const ix = index([allDay("Lavar a louça", "2026-11-01", "#rotina")], { away: { from: "2026-10-28", to: "2026-11-01" } });
+    const ix = index([DAILY("Lavar a louça", "2026-11-01")], { away: { from: "2026-10-28", to: "2026-11-01" } });
     assert.deepEqual(ix.routines, []);
     assert.equal(ix.away, null, "over: not on vacation any more");
   });
@@ -573,6 +636,14 @@ describe("buildIndex: Modo férias", () => {
     assert.equal(before.routines[0].late, 0, "due before the vacation, back today: not late");
     const no = index([AFTER("Trocar a areia", "2026-10-29")]);
     assert.equal(no.routines[0].late, 4, "without vacation: 4 days late");
+  });
+  it("1.232.4: a de uma vez que caiu nas férias espera a volta, e o atraso conta do dia da volta", () => {
+    const doc = (day) => allDay("Buscar o documento", day, "#rotina");
+    assert.deepEqual(index([doc("2026-10-29")], { away: { from: "2026-10-28", to: "2026-11-05" } }).routines, [], "nas férias, pausada");
+    const hoje = index([doc("2026-10-29")], { away: { from: "2026-10-28", to: "2026-11-01" } }).routines[0];
+    assert.deepEqual([hoje.late, hoje.yesterday], [0, false], "no dia da volta, é de hoje");
+    const depois = index([doc("2026-10-29")], { away: { from: "2026-10-28", to: "2026-10-30" } }).routines[0];
+    assert.deepEqual([depois.late, depois.yesterday], [2, false], "voltaram no dia 31");
   });
   it("a vacation still ahead changes nothing today", () => {
     const ix = index([DAILY("Regar as plantas", TODAY)], { away: { from: "2026-11-05", to: "2026-11-09" } });

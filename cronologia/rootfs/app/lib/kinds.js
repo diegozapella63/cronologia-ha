@@ -495,6 +495,37 @@ export function afterCopies(occurrences) {
   return fora;
 }
 
+/** Por quantos dias a conta e a rotina «Só uma vez» que ficaram para trás continuam por fazer. */
+const ATE_DIAS = 62;
+
+/**
+ * 1.232.4: as rotinas «Só uma vez» de antes de hoje: true na que ficou por fazer (sem marca, ou com o resto de um Feito em parte),
+ * que segue atrasada até ser feita, pulada ou apagada, como a conta; false na marcada hoje, que aparece feita. A feita ou pulada
+ * antes disso não vem. É «Só uma vez» a que vem sozinha com o uid dela: sem uid, ou com outras do mesmo uid, é uma série de um
+ * calendário que não diz a repetição. emCurso: também a de vários dias que começou antes de hoje e não acabou.
+ */
+export function umaVezPassadas({ occurrences, checks = {}, parts = {}, feriados = true, now = Date.now(), emCurso = false }) {
+  const d = new Date(now);
+  const t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const vezes = new Map();
+  for (const { cal, raw } of occurrences) if (raw.uid) vezes.set(`${cal}|${raw.uid}`, (vezes.get(`${cal}|${raw.uid}`) || 0) + 1);
+  const out = new Map();
+  for (const o of occurrences) {
+    const { cal, raw } = o;
+    if (raw.rrule || raw.recurrence_id || vezes.get(`${cal}|${raw.uid}`) !== 1) continue;
+    const end = msOf(raw.end);
+    if (!((emCurso ? msOf(raw.start) < t0 : end <= t0) && end > t0 - ATE_DIAS * DAY)) continue;
+    const k = o.k || parseKind(raw.description);
+    if (!k || k.kind !== "rotina" || k.after) continue;
+    const key = o.key || occurrenceKey(cal, raw);
+    const c = checks[key];
+    if (!c && feriados && k.skipHolidays && feriado(ymdOf(new Date(msOf(raw.start))))) continue; // Pular feriados: não era para fazer
+    if (!c || (c.part && parts[key] && Date.parse(c.at) < t0)) out.set(raw, true);
+    else if (Date.parse(c.at) >= t0) out.set(raw, false);
+  }
+  return out;
+}
+
 /**
  * 1.220.1: this event is the one a mark (`c`) created again on another date (a calendar that can't change events, as the
  * Google one): the same name and the same person, with that day in its "Feito em" or on the date it went to. 1.221.0: the
@@ -591,6 +622,14 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new 
   const movedToday = new Map();
   const recriadas = [];
   const copies = afterCopies(occurrences);
+  const passadas = umaVezPassadas({ occurrences, checks, parts, feriados, now });
+  // how late, in days: due before or during the vacation, it counts from the day back; and a holiday does not make it late (due
+  // on one: late from the next day that is not)
+  const atrasoDe = (k, due) => {
+    let from = backFrom && due <= away.to ? Math.max(dateOf(due).getTime(), backFrom) : dateOf(due).getTime();
+    while (from < t0 && pulaFeriado(k, new Date(from))) from = dateOf(ymdOf(new Date(from + DAY + 3600000))).getTime();
+    return Math.max(0, Math.round((t0 - from) / DAY));
+  };
   // (1.221.0: a marcação da manutenção também leva o moved; ela não é de uma rotina)
   const deHoje = Object.entries(checks).filter(([, v]) => v && v.moved && v.kind !== "manutencao" && Date.parse(v.at) >= t0);
   for (const [ck, v] of deHoje.sort((a, b) => Date.parse(a[1].at) - Date.parse(b[1].at))) {
@@ -614,7 +653,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new 
     if (k.reveza) for (const n of (turnos.get(sid) || {}).ordem || []) names.add(n);
     let ser = series.get(sid);
     if (!ser) series.set(sid, (ser = { next: null, solta: null, last: null }));
-    const occ = { base, start, allDay, k };
+    const occ = { base, start, allDay, k, ficou: passadas.get(raw) === true };
     // 1.229.0: a vez que a pessoa mudou sozinha (o Amanhã, o Só este evento) vem com o uid da série e sem a regra: a linha é da
     // série, e a próxima vez é a que vier antes
     const qual = raw.recurrence_id && !raw.rrule ? "solta" : "next";
@@ -644,32 +683,30 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new 
       // skipped (Pular) and its next time is already today: it is today's, to do
       const skippedToToday = doneToday && doneToday[1].skipped && dueMs < t1;
       if (doneToday && !skippedToToday) out.routines.push({ ...base, ...common, key: doneToday[0], done: doneToday[1], late: 0 });
-      else if (dueMs < t1) {
-        // due before or during the vacation: late counts from the day back
-        let from = backFrom && due <= away.to ? Math.max(dateOf(due).getTime(), backFrom) : dateOf(due).getTime();
-        // and a holiday does not make it late (due on one: late from the next day that is not)
-        while (from < t0 && pulaFeriado(k, new Date(from))) from = dateOf(ymdOf(new Date(from + DAY + 3600000))).getTime();
-        out.routines.push({ ...base, ...common, done: null, late: Math.max(0, Math.round((t0 - from) / DAY)) });
-      }
+      else if (dueMs < t1) out.routines.push({ ...base, ...common, done: null, late: atrasoDe(k, due) });
     } else if (k.kind === "rotina") {
       // today's, plus yesterday's that were not done (they can still be marked)
       if (pausedToday) continue;
       const todays = start < t1 && end > t0;
       const ck = checks[key];
-      const yesterday = !todays && !yesterdayAway && start >= t0 - DAY && start < t0 && !ck;
+      // 1.232.4: a «Só uma vez» que passou do dia (umaVezPassadas): atrasada até ser feita, contada do último dia dela
+      const ficou = passadas.get(raw);
+      const late = ficou ? atrasoDe(k, ymdOf(new Date(Math.max(start, end - 1)))) : 0;
+      const yesterday = ficou === undefined ? !todays && !yesterdayAway && start >= t0 - DAY && start < t0 && !ck : late === 1;
       // Feito em parte (1.91.0): the rest goes to the next day (done in part today: done today; on an earlier day: to do), for a week
       const pc = parts[key];
-      const rest = !todays && !!pc && !!ck && !!ck.part && start >= t0 - 7 * DAY && start < t0;
-      if (!todays && !yesterday && !rest) continue;
+      const rest = ficou === undefined && !todays && !!pc && !!ck && !!ck.part && start >= t0 - 7 * DAY && start < t0;
+      if (!todays && !yesterday && !rest && ficou === undefined) continue;
+      if (ficou && pulaFeriado(k, todayYmd)) continue;
       // Pular feriados (1.190.0): on a national holiday it is neither to do nor late the next day (done anyway: shown)
       if (!ck && pulaFeriado(k, allDay ? raw.start : ymdOf(new Date(start)))) continue;
       const partOld = !!ck && !!ck.part && Date.parse(ck.at) < t0;
-      out.routines.push({ ...base, kind: "rotina", ...daVez(sid, k, ck && !partOld ? ck : null), points: k.points || 0, period: k.period || "", time: allDay ? "" : hmOf(start), done: ck && !partOld ? ck : null, yesterday: yesterday || rest, part: partInfo(pc), rooms: k.rooms || [], equips: k.equips || [] });
+      out.routines.push({ ...base, kind: "rotina", ...daVez(sid, k, ck && !partOld ? ck : null), points: k.points || 0, period: k.period || "", time: allDay ? "" : hmOf(start), done: ck && !partOld ? ck : null, yesterday: yesterday || rest, ...(ficou === undefined ? {} : { late }), part: partInfo(pc), rooms: k.rooms || [], equips: k.equips || [] });
     } else if (k.kind === "conta") {
       const paid = checks[key] || null;
       // open ones from the last 2 months and the next 8 days; paid ones around today or paid today
       const paidToday = paid && Date.parse(paid.at) >= t0;
-      if (!(start >= (paid && !paidToday ? t0 - DAY : t0 - 62 * DAY) && start < t0 + 9 * DAY)) continue;
+      if (!(start >= (paid && !paidToday ? t0 - DAY : t0 - ATE_DIAS * DAY) && start < t0 + 9 * DAY)) continue;
       out.bills.push({ ...base, kind: "conta", value: k.value, due: allDay ? raw.start : ymdOf(new Date(start)), paid, overdue: !paid && start < t0 });
     } else if (k.kind === "manutencao") {
       // One item per event: its date is the next one (repeating events: the first one not done).
@@ -688,9 +725,9 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new 
   for (const ser of series.values()) {
     const { k } = ser.next || ser.solta || ser.last;
     // one event that moves after it is done (maintenance, "volta N dias depois"): late is still registered;
-    // a bill: unpaid ones from the last 2 months too
+    // a bill: unpaid ones from the last 2 months too; 1.232.4: and a routine of one time left to do
     const moving = k.kind === "manutencao" || (k.kind === "rotina" && k.after);
-    const o = ser.next || ser.solta || (ser.last && (moving || (k.kind === "conta" && !checks[ser.last.base.key] && ser.last.start >= t0 - 62 * DAY)) ? ser.last : null);
+    const o = ser.next || ser.solta || (ser.last && (moving || ser.last.ficou || (k.kind === "conta" && !checks[ser.last.base.key] && ser.last.start >= t0 - ATE_DIAS * DAY)) ? ser.last : null);
     if (!o) continue;
     if (o.base.rrule && ser.next) {
       const id = `${o.base.cal}|${k.kind}|${o.base.summary}`;

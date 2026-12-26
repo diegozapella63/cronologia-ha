@@ -14,7 +14,7 @@
 // Links live in store.data.mirror: {source key: {list, uid, tag, type, cal, evUid, written, lastDone, gone}}.
 // Each task carries a marker "[cr:<tag>]" in its notes, so it is found again after a restart.
 import crypto from "node:crypto";
-import { foldText, mirrorLists } from "./kinds.js";
+import { foldText, mirrorLists, umaVezPassadas } from "./kinds.js";
 
 /** Today as YYYY-MM-DD in the local time (the key of a maintenance done today, as in home.js). */
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -58,7 +58,7 @@ export class Mirror {
     this.busy = false;
     this.again = false;
     this.pending = new Map(); // source key -> {timer, who}
-    this.hints = new Map(); // "list|uid" -> {who, at}: who was said before the completion was seen
+    this.hints = new Map(); // "list|uid" -> {who, at, em}: who was said before the completion was seen (em: when, there)
     this.problem = null;
   }
 
@@ -129,12 +129,15 @@ export class Mirror {
     }
     if (st.routine_list) {
       const t0 = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate()).getTime();
-      const checks = this.store.data.checks;
+      const { checks, parts, app } = this.store.data;
       const best = new Map(); // series -> earliest occurrence not done, from today on
-      for (const o of this.home.occurrences()) {
+      const occs = [...this.home.occurrences()];
+      const passadas = umaVezPassadas({ occurrences: occs, checks, parts, feriados: app.feriados !== false, now, emCurso: true });
+      for (const o of occs) {
         if (o.k.kind !== "rotina" || !o.raw.uid) continue;
-        // a routine that comes back N days after done is a single event: its date is the next one, even when late
-        if (o.k.after && !o.raw.rrule) {
+        // a routine that comes back N days after done is a single event: its date is the next one, even when late (1.232.4: and
+        // one of one time that was left to do: it stays in the list, late, until it is done)
+        if ((o.k.after && !o.raw.rrule) || passadas.get(o.raw)) {
           best.set(`rotina|${o.cal}|${o.raw.uid}`, o);
           continue;
         }
@@ -180,7 +183,7 @@ export class Mirror {
     const event_data = { entity_id: list, tarefa: d.summary, origem: "CronologIA" };
     if (rooms.length) event_data.comodo = roomIds.length > 1 ? roomIds : roomIds[0] || null;
     if (items.length) event_data.equipamento = equips.length > 1 ? equips : equips[0] || null;
-    await this.ha.send({ type: "fire_event", event_type: "resolvia_comodo", event_data }).catch(() => {});
+    await this.home.paraResolvia("resolvia_comodo", event_data);
     r.links = want;
   }
 
@@ -218,6 +221,7 @@ export class Mirror {
     this.busy = true;
     let changed = false;
     try {
+      if (this.home.recados) await this.home.recados.conferir(); // 1.232.4: quem fez, dito com este app fechado, antes de ver o que foi feito
       const want = this.desired();
       const recs = this.recs;
       // tasks of another list, or of something that isn't wanted anymore: out
@@ -292,11 +296,19 @@ export class Mirror {
         }
         delete r.adding;
         delete r.gone;
+        // 1.232.4: por fazer aqui e na lista, depois de já feita: o Desfazer foi na agenda (ou marcar falhou). A próxima conclusão
+        // vale de novo (o lastDone que ficava a fazia voltar à lista sem contar). Com a marca ali, é a data nova que não chegou
+        if (item.status !== "completed" && r.lastDone && r.lastDone.occKey === d.occKey && !this.store.data.checks[r.lastDone.pointsKey]) {
+          r.lastDone = null;
+          changed = true;
+        }
         await this.dropCopies(list, features, items, item, d, r, want);
         if (item.status === "completed") {
           // concluded in the list: counts as done here (unless we already did it and only need to bring it back)
           const done = r.lastDone && r.lastDone.occKey === (r.written && r.written.occKey);
-          if (!done && r.written && r.written.occKey === d.occKey) {
+          const vez = !done && r.written ? this.vezFeita(r, d) : null;
+          if (vez) {
+            r.written.occKey = vez;
             this.completionSeen(src, r);
             continue;
           }
@@ -356,11 +368,35 @@ export class Mirror {
 
   // ---------------------------------------------------------------- done in the list
 
+  /**
+   * 1.232.4: qual vez da rotina a conclusão na lista fez. É a que a tarefa mostrava; mas, com este app fechado ou na virada do dia, a
+   * agenda já passou para outra (d). Aí é a do dia da conclusão, se o ResolvIA disse quando foi (a última até aquele dia), senão a que
+   * a tarefa mostrava. null: essa já foi feita ou pulada na agenda, ou mudou de dia, e a tarefa só volta com a data nova.
+   */
+  vezFeita(r, d) {
+    if (r.written.occKey === d.occKey) return d.occKey;
+    if (r.type !== "rotina") return null;
+    const vezes = [...this.home.occurrences()].filter((o) => o.cal === r.cal && o.raw.uid === r.evUid);
+    const mostrava = vezes.find((o) => o.key === r.written.occKey);
+    if (!mostrava) return null;
+    // (a tarefa muda de dia até 2 minutos depois da meia-noite)
+    const { em = 0 } = this.hint(`${r.list}|${r.uid}`) || {};
+    const ate = Math.max(mostrava.start + 1, new Date(em - 2 * 60000).setHours(24, 0, 0, 0));
+    const abertas = vezes.filter((o) => o.start >= mostrava.start && o.start < ate && !this.store.data.checks[o.key]);
+    return abertas.length ? abertas.reduce((a, b) => (b.start > a.start ? b : a)).key : null;
+  }
+
+  /** Quem fez, dito antes de a conclusão aparecer na lista: vale um minuto, e 10 o que esperou este app abrir. */
+  hint(key) {
+    const h = this.hints.get(key);
+    return h && Date.now() - h.at < (h.at - h.em > 60000 ? 10 : 1) * 60000 ? h : null;
+  }
+
   /** A completion seen in the list: wait a moment for the ResolvIA to say who. */
   completionSeen(src, r) {
     if (this.pending.has(src)) return;
-    const hint = this.hints.get(`${r.list}|${r.uid}`);
-    if (hint && Date.now() - hint.at < 60000) {
+    const hint = this.hint(`${r.list}|${r.uid}`);
+    if (hint) {
       this.hints.delete(`${r.list}|${r.uid}`);
       this.process(src, hint.who);
       return;
@@ -405,18 +441,26 @@ export class Mirror {
 
   /**
    * From the ResolvIA (cronologia_pontos with "espelho|list|uid"):
-   * somar = concluded by `who`; desfazer = the completion was undone; trocar = it was someone else.
+   * somar = concluded by `who`; desfazer = the completion was undone; trocar = it was someone else. em: when it was sent.
    */
-  async onPoints(acao, list, uid, who) {
+  async onPoints(acao, list, uid, who, em = Date.now()) {
+    const key = `${list}|${uid}`;
+    const hint = this.hint(key);
+    if (hint && acao !== "somar") {
+      // 1.232.4: a conclusão que não tinha sido vista foi desfeita, ou era de outra pessoa
+      if (acao === "desfazer") this.hints.delete(key);
+      else hint.who = who;
+      return;
+    }
     const [src, r] = this.find(list, uid);
     if (!src) {
-      if (acao === "somar" && who) this.hints.set(`${list}|${uid}`, { who, at: Date.now() });
+      if (acao === "somar" && who) this.hints.set(key, { who, at: Date.now(), em });
       return;
     }
     if (acao === "somar") {
       if (this.pending.has(src)) return this.process(src, who);
       const ld = r.lastDone;
-      if (ld && Date.now() - ld.at < 10 * 60000 && !ld.who && !ld.failed) {
+      if (ld && em - ld.at < 10 * 60000 && !ld.who && !ld.failed) {
         // processed before the name arrived (Quem fez? took a while): give the points now
         if (r.type === "rotina") await Promise.resolve(this.home.check(ld.occKey, true, "ResolvIA", "rotina", who)).catch((err) => this.log.warn(`Quem fez (ResolvIA): ${err.message}`));
         else this.home.lateMaintPoints(ld.pointsKey, r.cal, r.evUid, r.written && r.written.summary, who);
@@ -424,7 +468,7 @@ export class Mirror {
         this.store.save();
         return;
       }
-      this.hints.set(`${list}|${uid}`, { who, at: Date.now() });
+      this.hints.set(key, { who, at: Date.now(), em });
       return;
     }
     if (acao === "desfazer") {
@@ -434,7 +478,7 @@ export class Mirror {
         return;
       }
       const ld = r.lastDone;
-      if (!ld || ld.failed || Date.now() - ld.at > 30 * 60000) return;
+      if (!ld || ld.failed || em - ld.at > 30 * 60000) return;
       try {
         if (r.type === "rotina") await this.home.check(ld.occKey, false, "ResolvIA", "rotina", "");
         else await this.home.maintUndo(r.cal, r.evUid);

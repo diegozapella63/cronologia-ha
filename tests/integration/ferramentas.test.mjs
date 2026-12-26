@@ -96,9 +96,9 @@ describe("CorrerIA: the switch, the file and the key", () => {
     const r = await tool("agora");
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const j = JSON.parse(r.body.texto);
-    // a revisão: à noite os remédios atrasados vêm antes e enchem as 8 linhas (AGORA_MAX); a manutenção fica no total
-    const manut = j.linhas.some((l) => l.texto === "Limpar o ar-condicionado" && l.tom === "atrasado");
-    assert.ok(manut || (j.linhas.length === 8 && j.total > 8 && j.linhas.every((l) => l.tom === "atrasado")), JSON.stringify(j.linhas));
+    // 1.232.4: até 40 linhas (com 8, à noite os remédios atrasados enchiam todas, e a manutenção ficava só no total)
+    assert.ok(j.linhas.some((l) => l.texto === "Limpar o ar-condicionado" && l.tom === "atrasado"), JSON.stringify(j.linhas));
+    assert.equal(j.linhas.length, Math.min(j.total, 40));
     assert.deepEqual(j.placar.pontos, { Ana: 0, Beto: 0 });
     await new Promise((ok) => setTimeout(ok, 300));
     assert.equal(h.latest.correria.ultimo, null);

@@ -101,7 +101,7 @@ export class Memoria {
 
   async request(info, route) {
     const urls = [info.url, info.ip_url].filter(Boolean);
-    let last;
+    let motivo = ""; // o erro do programa: só no registro
     for (const base of urls) {
       try {
         const res = await fetch(`${String(base).replace(/\/+$/, "")}${route}`, {
@@ -112,11 +112,11 @@ export class Memoria {
         if (!res.ok) throw Object.assign(new Error(res.status === 401 ? "O MemorIA recusou a chave." : out.erro || `O MemorIA respondeu ${res.status}`), { code: "memoria_error", http: true });
         return out;
       } catch (err) {
-        last = err.name === "TimeoutError" ? coded("memoria_error", "O MemorIA não respondeu.") : err;
-        if (err.http) break; // it answered: no point trying the other address
+        if (err.http) throw err; // it answered: no point trying the other address
+        motivo = (err.cause && err.cause.code) || err.message;
       }
     }
-    throw last;
+    throw Object.assign(coded("memoria_error", "O MemorIA não respondeu. Confira se ele está ligado."), { motivo });
   }
 
   /**
@@ -155,7 +155,7 @@ export class Memoria {
         this.lastLog = "ok";
       } catch (err) {
         out = { ligado: true, encontrado: true, erro: err.message, versao: null, painel: null, pessoa: "", trechos: [] };
-        if (this.lastLog !== err.message) this.log.warn(`MemorIA: ${err.message}`);
+        if (this.lastLog !== err.message) this.log.warn(`MemorIA: ${err.message}${err.motivo ? ` (${err.motivo})` : ""}`);
         this.lastLog = err.message;
       }
       for (const [k, v] of this.cache) if (Date.now() >= v.until) this.cache.delete(k);

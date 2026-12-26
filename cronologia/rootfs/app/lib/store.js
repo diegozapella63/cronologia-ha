@@ -16,6 +16,7 @@ import { scoreEvery } from "./score.js";
 
 export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
 const CAL_RE = /^calendar\.[a-z0-9_]+$/;
+const TODO_RE = /^todo\.[a-z0-9_]+$/;
 // the AI of each use: an AI task of Home Assistant or (1.196.0) the Claude or the Gemini of the CorrerIA
 const AI_RE = /^(ai_task\.[a-z0-9_]+|correria\.(claude|gemini))$/;
 const AI_SEARCH_RE = /^((ai_task|conversation)\.[a-z0-9_]+|correria\.(claude|gemini))$/;
@@ -281,7 +282,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list, ...dona } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -311,6 +312,8 @@ function normalize(raw, strict = false) {
     out.app = obj(raw.app);
   }
   for (const k of ["checks", "sent", "mirror"]) out[k] = obj(raw[k]);
+  // 1.232.4: qual lista de tarefas é cada uma no registro do Home Assistant, para o app saber quando uma muda de id
+  for (const [k, id] of Object.entries(obj(raw.ids))) if (/^[a-z0-9_]{1,64}$/i.test(k) && TODO_RE.test(id)) out.ids[k] = id;
   // Feito em parte (1.91.0): a routine done 25, 50 or 75%, until the rest is done
   for (const [id, v] of Object.entries(obj(raw.parts))) {
     const p = cleanParts(v);
@@ -458,8 +461,8 @@ export class Store {
       next.mirror = this.data.mirror; // the tasks already in the ResolvIA list stay linked
       next.longe = this.data.longe; // são dos calendários daqui, não do arquivo
     }
-    // (as trocas de um arquivo são de outro dia: refazê-las mudaria o calendário de agora)
-    [next.trocas, next.caminho] = [this.data.trocas, this.data.caminho];
+    // (as trocas de um arquivo são de outro dia: refazê-las mudaria o calendário de agora; as listas são deste Home Assistant)
+    [next.trocas, next.caminho, next.ids] = [this.data.trocas, this.data.caminho, this.data.ids];
     this.copiaDeAntes(reason, extra, copia);
     this.arquivo.trocados();
     this.data = dadosSeguem(next, trocas);
@@ -546,6 +549,37 @@ export class Store {
     this.data.app = merge(this.data.app, cleanApp(changes));
     this.save();
     return this.prefs;
+  }
+
+  /**
+   * 1.232.4: listas de tarefas que mudaram de id no Home Assistant ({"todo.antes": "todo.agora"}): vão junto o Levar para o ResolvIA
+   * e as tarefas dele, as listas fora da Agora, de quem é cada uma, e os pontos, para o Desfazer. true quando algo mudou.
+   */
+  renameLists(troca) {
+    let mudou = false;
+    const novo = (id) => {
+      if (!Object.hasOwn(troca, id) || troca[id] === id) return id;
+      mudou = true;
+      return troca[id];
+    };
+    const { app, mirror, score, ids } = this.data;
+    this.data.ids = Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, novo(id)]));
+    if (app.mirror) app.mirror = { ...app.mirror, maint_list: novo(app.mirror.maint_list), routine_list: novo(app.mirror.routine_list) };
+    if (app.todo_hidden) app.todo_hidden = [...new Set(app.todo_hidden.map(novo))];
+    if (app.todo_owner) app.todo_owner = Object.fromEntries(Object.entries(app.todo_owner).map(([id, quem]) => [novo(id), quem]));
+    for (const r of Object.values(mirror)) r.list = novo(r.list);
+    for (const e of [...score.entries, ...score.log]) if (e.key) e.key = e.key.replace(/^(resolvia\|)([^|]+)/, (tudo, de, id) => de + novo(id));
+    if (mudou) this.save();
+    return mudou;
+  }
+
+  /** 1.232.4: as listas de agora, pelo id do registro ({id: "todo.x"}); a que saiu fica, até outra ter o nome dela. */
+  setIds(ids) {
+    const agora = new Set(Object.values(ids));
+    const next = { ...Object.fromEntries(Object.entries(this.data.ids).filter(([k, id]) => !(k in ids) && !agora.has(id))), ...ids };
+    if (JSON.stringify(next) === JSON.stringify(this.data.ids)) return;
+    this.data.ids = next;
+    this.save();
   }
 
   /** 1.230.0: alguma marcação guardada, de agora ou de antes: um Feito, um Pular, uma parte, pontos ou um período fechado. */
@@ -894,7 +928,9 @@ export class Store {
     const oldest = new Date(now - 2 * 365 * 86400000).toISOString().slice(0, 10);
     for (const k of Object.keys(sc.rewards)) if (k < oldest) delete sc.rewards[k];
     for (const k of Object.keys(sc.prizes)) if (k < oldest) delete sc.prizes[k];
-    for (const [k, v] of Object.entries(this.data.checks)) if (!(now - Date.parse(v && v.at) < KEEP_CHECKS_DAYS * 86400000)) delete this.data.checks[k];
+    // 1.232.4: feita (ou paga) antes do dia, conta do dia dela, que está no fim da chave: sem a marca, ela voltava por fazer quando o dia chegava
+    const quando = (k, v) => Math.max(Date.parse(v && v.at), Date.parse(k.slice(k.lastIndexOf("|") + 1)) || 0);
+    for (const [k, v] of Object.entries(this.data.checks)) if (!(now - quando(k, v) < KEEP_CHECKS_DAYS * 86400000)) delete this.data.checks[k];
     for (const [k, v] of Object.entries(this.data.sent)) {
       const last = Math.max(...["on", "late", "snoozed", "snooze_until", "mudou"].map((s) => Date.parse(v && v[s]) || 0));
       if (now - last > 3 * 86400000) delete this.data.sent[k];

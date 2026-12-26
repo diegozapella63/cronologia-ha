@@ -8,7 +8,7 @@
 //   POST /dev/falhas {ws: [commands], rest: [calendars], longe: [calendars] (only the reads of over 500 days from now), como: {command: "cai" | "cai_depois" | "demora"}} (what fails from now
 //   on; como, only the next one: Home Assistant goes away before doing it, after doing it, or does it and never answers. Away
 //   until the next POST: the calendars stay), POST /dev/calendario {id} (one of the house that arrives later, with the
-//   FAKE_NO_CALENDARS), GET /api/states/<entity>.
+//   FAKE_NO_CALENDARS), POST /dev/renomeia {de, para} (a to-do list with another entity_id), GET /api/states/<entity>.
 //   Variants for the tests (env): FAKE_NO_UPDATE=calendar.x (creates and deletes, no
 //   update, like Google), FAKE_FEATURES=calendar.x=0,calendar.y=1 (supported_features),
 //   FAKE_EXTRA_CALENDARS=1 (a CalDAV, a Google and a read-only Outlook calendar too),
@@ -106,6 +106,8 @@ function fail(code, message) {
 // ------------------------------------------------------------------ websocket
 
 const conns = new Set();
+/** The id of a to-do list in the registry: the one of when it was made, whatever its entity_id is now. */
+const idNoRegistro = (id) => (todos.lists[id].reg ||= `reg_${id.slice(5)}`);
 
 function changed(id) {
   for (const c of conns) {
@@ -292,6 +294,8 @@ class Conn {
             entity_categories: {},
             entities: [...model.registry(), ...SONO_ENTS, { ei: "light.sala", pl: "hue" }, { ei: "device_tracker.meu_celular", pl: "mobile_app", di: "dev_phone_davi" }, { ei: "device_tracker.note_davi", pl: "nmap_tracker", di: "dev_note_davi" }],
           });
+        case "config/entity_registry/get_entries":
+          return ok(Object.fromEntries(msg.entity_ids.map((id) => [id, todos.lists[id] ? { id: idNoRegistro(id), entity_id: id, platform: "local_todo" } : null])));
         case "config/device_registry/list":
           return ok([
             ...model.devices,
@@ -405,6 +409,18 @@ const server = http.createServer(async (req, res) => {
     ({ add_item: todos.add, update_item: todos.update, remove_item: todos.remove })[b.service](b.entity_id, b.data || {});
     console.log("todo changed outside", b.entity_id, b.service, JSON.stringify(b.data || {}));
     todoChanged(b.entity_id);
+    return sendJson(res, { ok: true });
+  }
+  // the entity_id of a list changed in Configurações › Entidades: the event of the registry first, then the old one goes and the new one
+  // comes, as Home Assistant does
+  if (url.pathname === "/dev/renomeia" && req.method === "POST") {
+    const { de, para } = await readBody(req);
+    idNoRegistro(de);
+    todos.lists[para] = todos.lists[de];
+    delete todos.lists[de];
+    fire("entity_registry_updated", { action: "update", entity_id: para, old_entity_id: de, changes: { entity_id: de } });
+    for (const c of conns) for (const [sid, sub] of c.subs) if (sub.type === "state") c.event(sid, { event_type: "state_changed", data: { entity_id: de, new_state: null } });
+    todoChanged(para);
     return sendJson(res, { ok: true });
   }
   if (url.pathname === "/dev/fire" && req.method === "POST") {

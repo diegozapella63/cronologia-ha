@@ -194,7 +194,7 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
     const arq = path.join(dirs.data, "cronologia.json");
     if (mudar) {
       const dados = JSON.parse(fs.readFileSync(arq, "utf8"));
-      mudar(dados);
+      await mudar(dados);
       fs.writeFileSync(arq, JSON.stringify(dados));
     }
     await subirApp();
@@ -266,6 +266,8 @@ export async function startStack({ env = {}, fakeEnv = {}, share = {}, data = nu
   stack.notifications = () => fetch(`${stack.ha}/dev/notifications`).then((r) => r.json());
   stack.todoItems = (id) => fetch(`${stack.ha}/dev/todo?entity_id=${id}`).then((r) => r.json());
   stack.todoChange = (entity_id, service, data) => fetch(`${stack.ha}/dev/todo`, { method: "POST", body: JSON.stringify({ entity_id, service, data }) }).then((r) => r.json());
+  /** Another entity_id for a to-do list, as in Configurações › Entidades. */
+  stack.renomeiaLista = (de, para) => fetch(`${stack.ha}/dev/renomeia`, { method: "POST", body: JSON.stringify({ de, para }) }).then((r) => r.json());
   stack.state = (entity) => fetch(`${stack.ha}/api/states/${entity}`, { headers: { authorization: "Bearer dev" } });
   /** Events of a calendar in the fake HA (REST, normalized like the server does). */
   stack.events = async (cal, from = -30, to = 400) => {

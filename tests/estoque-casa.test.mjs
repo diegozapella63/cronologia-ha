@@ -339,6 +339,17 @@ describe("a ferramenta remedio_em_casa", () => {
     assert.equal(await pede("remedio_em_casa", { remedio: "Cálcio", parar: true }), "Cálcio (Ana): o CronologIA não conta mais quanto resta.");
     assert.equal(CALCIO in store.allEstoque(), false);
   });
+  it("1.232.4: com o EconomIA fechado, diz o que gravou e o que não mudou (com o erro sozinho, a compra era somada de novo)", async () => {
+    const { store, home, pede } = casa(doses("manha", 8, 30, { desde: 1 }));
+    await pede("remedio_em_casa", { remedio: "Cálcio", tem: 3 });
+    const calado = () => Promise.reject(Object.assign(new Error("O EconomIA não respondeu."), { code: "economia_error" }));
+    home.compras = { info: () => ({}), naLista: () => true, olha: async () => {}, muda: calado };
+    assert.match(await pede("remedio_em_casa", { remedio: "Cálcio", comprei: 30, na_lista: false }), /^Somado\. A lista de compras não mudou: O EconomIA não respondeu\. Cálcio \(Ana\): 33 comprimidos/);
+    assert.equal(store.allEstoque()[CALCIO].tem, 33);
+    await assert.rejects(pede("remedio_em_casa", { remedio: "Cálcio", na_lista: false }), { code: "economia_error" }, "nothing recorded: the error alone, as before");
+    home.compras = null;
+    assert.match(await pede("remedio_em_casa", { remedio: "Cálcio", tem: 40, na_lista: true }), /^Gravado\. A lista de compras não mudou: A lista de compras do EconomIA não está disponível\. /);
+  });
   it("o mesmo nome para duas pessoas pede quem toma; e o que resta sai no resumo, nos cadastros e no Agora do CorrerIA", async () => {
     const { store, home, pede, recusa } = casa([...doses("a", 20, 30), ...doses("b", 20, 30, { quem: "Beto" })]);
     await recusa({ remedio: "cálcio", tem: 3 }, /Mais de um remédio com esse nome: Cálcio \(Ana\), Cálcio \(Beto\)/);

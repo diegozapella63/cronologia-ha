@@ -9,7 +9,7 @@
 import crypto from "node:crypto";
 import os from "node:os";
 import { rotinasEsquecidas } from "./esquecidas.js";
-import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, ondeDe, recriadaDe, outraVez, donaDaParte } from "./kinds.js";
+import { parseKind, occurrenceKey, partIdOf, maintDone, maintSkip, skipNext, toTomorrow, foldText, buildIndex, buildDescription, isoWithOffset, awayOn, ymdOf, cleanAway, afterStuck, afterCopies, movedTo, addEvery, everyLabel, ondeDe, recriadaDe, outraVez, donaDaParte, umaVezPassadas } from "./kinds.js";
 import { toHAEvent } from "./events.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "./score.js";
 import { asActor } from "./actor.js";
@@ -20,6 +20,7 @@ import { Trocas } from "./trocar.js";
 import { medKey } from "./medinfo.js";
 import { estoqueDaCasa, saiDaDose } from "./estoque.js";
 import { diaDe } from "./series.js";
+import { taskKey } from "./todos.js";
 import { revezam, turnosDe, idDaVez, depoisDe, aVez, vezNoDia, dizQuem, dizQuemFaz } from "./reveza.js";
 
 // Every alert says which app sent it (on the phone they all arrive as Home Assistant), as in every app of the family:
@@ -36,6 +37,8 @@ const SENSORS = ["sensor.cronologia_remedios_hoje", "binary_sensor.cronologia_re
 const PERIODO = { manha: "Manhã", tarde: "Tarde", noite: "Noite" };
 const AHEAD_DAYS = 800;
 const SNOOZE_MIN = 15;
+const HORA = 3600000;
+const ESPELHO = /^espelho\|(todo\.[a-z0-9_]+)\|([^|]{1,300})$/; // os pontos de uma tarefa levada para a lista do ResolvIA
 const F = { CREATE: 1, DELETE: 2, UPDATE: 4 };
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -117,6 +120,7 @@ export class Home {
     this.dirty = null;
     this.correria = null; // () => {ultimo}: Mais › Configurações › Integrações › CorrerIA (the server sets it)
     this.noites = null; // 1.232.0: a noite de cada pessoa, do Google Health (lib/sono.js; o server.js dá)
+    this.recados = null; // 1.232.4: o que este app e o ResolvIA mandam um ao outro (lib/recados.js; o server.js dá)
   }
 
   // ---------------------------------------------------------------- start
@@ -125,9 +129,10 @@ export class Home {
     this.ha.subscribe({ type: "subscribe_events", event_type: "mobile_app_notification_action" }, (ev) => this.onAction(ev && ev.data));
     // the Extrato says where these came from
     this.ha.subscribe({ type: "subscribe_events", event_type: "cronologia_feito" }, (ev) => asActor({ by: this.participant(String((ev && ev.data && ev.data.quem) || "")), via: "Automação" }, () => this.onFeito(ev && ev.data, ev && ev.context)));
-    this.ha.subscribe({ type: "subscribe_events", event_type: "cronologia_pontos" }, (ev) => asActor({ by: this.participant(String((ev && ev.data && ev.data.quem) || "")), via: "ResolvIA" }, () => this.onPoints(ev && ev.data)));
+    this.ha.subscribe({ type: "subscribe_events", event_type: "cronologia_pontos" }, (ev) => (this.recados ? this.recados.chegou("cronologia_pontos", ev && ev.data) : this.doResolvia(ev && ev.data)));
     this.ha.subscribe({ type: "subscribe_events", event_type: "cronologia_demerito" }, (ev) => asActor({ via: "Automação" }, () => this.onDemerit(ev && ev.data)));
     this.ha.on("ready", () => {
+      if (this.recados) this.recados.conferir(); // antes do tick, que fecha o período do placar
       this.loadPeople().catch((err) => this.log.warn(`Pessoas: ${err.message}`));
       for (const id of this.store.data.kind_cals) this.track(id);
       setTimeout(() => this.tick(), 4000);
@@ -791,31 +796,57 @@ export class Home {
     return { ativo: on, periodo: st.period, ...(st.every ? { cada: everyLabel(st.every) } : {}), participantes: on ? st.participants : [], usuarios };
   }
 
+  /** cronologia_pontos, do ResolvIA (em: quando ele mandou). */
+  doResolvia(data, em) {
+    return asActor({ by: this.participant(String((data && data.quem) || "")), via: "ResolvIA" }, () => this.onPoints(data, em));
+  }
+
+  /** 1.232.4: se já dá para fazer o que o ResolvIA mandou: o de uma tarefa levada, com o calendário dela lido. */
+  podeDoResolvia(data) {
+    const esp = ESPELHO.exec(String((data && data.chave) || ""));
+    const [, r] = (esp && this.mirror && this.mirror.find(esp[1], esp[2])) || [];
+    return !r || !r.cal || this.leu(r.cal);
+  }
+
+  /** 1.232.4: um evento para o ResolvIA; com ele fechado, espera (lib/recados.js). */
+  paraResolvia(evento, dados) {
+    return this.ha.send({ type: "fire_event", event_type: evento, event_data: this.recados ? this.recados.guardar(evento, dados) : dados }).catch(() => {});
+  }
+
+  /**
+   * 1.232.4: a chave dos pontos leva o dia. Concluída às 23h50 e reaberta à 0h10, os pontos estão na de ontem: por uma hora (como no
+   * ResolvIA), é ela que o reabrir tira, se a de hoje não deu nada.
+   */
+  chaveDada(key, em = Date.now()) {
+    const antes = key.replace(/\d{4}-\d{2}-\d{2}$/, ymd(new Date(em - HORA)));
+    const e = !this.store.pointsByKey(key) && this.store.pointsByKey(antes);
+    return e && em - Date.parse(e.at) < HORA ? antes : key;
+  }
+
   /**
    * Points for a to-do task, from the ResolvIA (event cronologia_pontos):
    * {acao: somar | desfazer | trocar, chave: "resolvia|todo.x|uid|YYYY-MM-DD",
    *  quem, pontos, titulo}. The same task on the same day counts once, even
-   * if it was marked here too.
+   * if it was marked here too. 1.232.4: em is when it was sent (with this app closed, it waited: lib/recados.js).
    */
-  onPoints(data) {
+  onPoints(data, em = Date.now()) {
     const d = data || {};
     // Mais › Configurações › Integrações › Tarefas do ResolvIA off: nothing from there counts
     if (this.store.data.app.resolvia_on !== true) return;
     const key = String(d.chave || "");
     // a maintenance or routine taken to the ResolvIA list (Levar para o ResolvIA)
-    const esp = /^espelho\|(todo\.[a-z0-9_]+)\|([^|]{1,300})$/.exec(key);
+    const esp = ESPELHO.exec(key);
     if (esp) {
       if (!this.mirror) return;
       const acao = String(d.acao || "somar");
       const who = acao === "desfazer" ? "" : this.participant(String(d.quem || ""));
       if (acao !== "desfazer" && !who) return this.log.warn(`Feito pelo ResolvIA por quem não está no placar: ${String(d.quem || "").slice(0, 40)}`);
-      this.mirror.onPoints(acao, esp[1], esp[2], who).catch((err) => this.log.warn(`Levar para o ResolvIA: ${err.message}`));
-      return;
+      return this.mirror.onPoints(acao, esp[1], esp[2], who, em).catch((err) => this.log.warn(`Levar para o ResolvIA: ${err.message}`));
     }
     if (!/^resolvia\|todo\.[a-z0-9_]+\|[^|]{1,300}\|\d{4}-\d{2}-\d{2}$/.test(key)) return this.log.warn(`Pontos com chave inválida: ${key.slice(0, 80)}`);
     const acao = String(d.acao || "somar");
     if (acao === "desfazer") {
-      if (this.store.removePoints(key)) this.changed();
+      if (this.store.removePoints(this.chaveDada(key, em))) this.changed();
       return;
     }
     const who = this.participant(String(d.quem || ""));
@@ -831,7 +862,10 @@ export class Home {
     const n = Math.round(Number(d.pontos) || 0);
     if (n < 1 || n > 1000 || this.store.pointsByKey(key)) return;
     const title = String(d.titulo || "Tarefa").trim().slice(0, 120) || "Tarefa";
-    this.store.addPoints({ key, who, points: n, title, kind: "tarefa" });
+    // o que esperou conta no dia em que foi feito; com o período daquele dia já fechado, no de agora
+    const p = this.store.data.score.current;
+    const dia = ymd(new Date(em));
+    this.store.addPoints({ key, who, points: n, title, kind: "tarefa", ...(p && dia >= p.start && dia < p.end ? { at: new Date(em).toISOString() } : {}) });
     this.log.info(`+${n} para ${who}: ${title} (ResolvIA)`);
     this.changed();
   }
@@ -840,7 +874,7 @@ export class Home {
   todoPoints(list, uid, summary, points, done, who) {
     const key = `resolvia|${list}|${uid}|${ymd(new Date())}`;
     if (!done) {
-      if (this.store.removePoints(key)) this.changed();
+      if (this.store.removePoints(this.chaveDada(key))) this.changed();
       return null;
     }
     // 1.167.0 (o dono, com o print das Tarefas: "ali no AD faltou a opção TODOS também"): Todos dá os pontos inteiros a
@@ -869,8 +903,10 @@ export class Home {
     }
     // Doses and chores: the one of today closest to now that is still open.
     const t0 = startOfDay(new Date()).getTime();
+    const { checks, app } = this.store.data;
+    const passadas = umaVezPassadas({ occurrences: occs, checks, feriados: app.feriados !== false, now }); // 1.232.4: a de uma vez que ficou para trás
     const open = list
-      .filter((o) => ["remedio", "rotina", "manutencao"].includes(o.k.kind) && o.start < t0 + DAY && (o.end > t0 || (o.k.after && !o.raw.rrule)) && !this.marcaDe(o))
+      .filter((o) => ["remedio", "rotina", "manutencao"].includes(o.k.kind) && o.start < t0 + DAY && (o.end > t0 || (o.k.after && !o.raw.rrule) || passadas.has(o.raw)) && !this.marcaDe(o))
       .sort((a, b) => mine(a) - mine(b) || Math.abs(a.start - now) - Math.abs(b.start - now))[0];
     if (!open) return this.log.warn(`cronologia_feito: nada aberto hoje com o nome "${data.nome || data.tarefa || data.remedio || data.item}"`);
     Promise.resolve(this.check(open.key, true, "Automação", open.k.kind, data.quem || "")).catch((err) => this.log.warn(`cronologia_feito: ${err.message}`));
@@ -1599,7 +1635,7 @@ export class Home {
     const st = todos && todos.states.get(entityId);
     if (!st) throw coded("not_found", "Essa lista não existe mais");
     const f = Number((st.attributes && st.attributes.supported_features) || 0);
-    const app = todos.app();
+    const app = todos.app(Date.now(), { fresh: true });
     const every = (uid) => {
       const n = Number(app && app.repete && app.repete[entityId] && app.repete[entityId][uid]);
       return Number.isFinite(n) && n > 0 ? Math.min(365, Math.round(n)) : null;
@@ -1608,6 +1644,10 @@ export class Home {
     const t0 = ymd(today);
     const existing = new Set([...this.occurrences()].filter((o) => o.k.kind === "rotina").map((o) => foldText(o.raw.summary)));
     const datesAreDeadlines = !!(f & (16 | 32)) && !(app && (app.semPrazo || []).includes(entityId));
+    // 1.232.4: numa lista que não aceita data, o prazo é o que o ResolvIA guarda, o mesmo do cartão das tarefas; e a já
+    // concluída volta no dia que ele diz (o de antes não diz: hoje mais os dias da repetição)
+    const guardados = (app && app.prazos !== false && app.prazosApp && app.prazosApp[entityId]) || {};
+    const voltam = (app && app.volta && app.volta[entityId]) || {};
     const out = [];
     for (const i of todos.items.get(entityId) || []) {
       if (!i.uid || !String(i.summary || "").trim()) continue;
@@ -1615,13 +1655,13 @@ export class Home {
       const n = every(i.uid);
       const done = i.status === "completed";
       if (done && !n) continue; // finished and doesn't come back: nothing to bring
+      const due = String((datesAreDeadlines && i.due) || guardados[taskKey(i.summary)] || "");
       let date = t0;
       let time = null;
       if (done) {
-        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
-        date = ymd(d);
-      } else if (datesAreDeadlines && i.due) {
-        const due = String(i.due);
+        const dia = (voltam[i.uid] || "").slice(0, 10) || ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n));
+        date = dia > t0 ? dia : t0;
+      } else if (due) {
         const day = due.slice(0, 10);
         // a late task that repeats stays late (it shows in red); a one-off one starts today
         date = n || day >= t0 ? day : t0;
@@ -1674,7 +1714,7 @@ export class Home {
       await this.ha.send({ type: "call_service", domain: "todo", service: "remove_item", service_data: { item: created.map((i) => i.uid) }, target: { entity_id } });
       removed = created.length;
       // and tell the ResolvIA (2.10.2+) to forget their repetition and points
-      await this.ha.send({ type: "fire_event", event_type: "resolvia_esquecer", event_data: { entity_id, uids: created.map((i) => i.uid), tarefas: created.map((i) => i.summary), origem: "CronologIA" } }).catch(() => {});
+      await this.paraResolvia("resolvia_esquecer", { entity_id, uids: created.map((i) => i.uid), tarefas: created.map((i) => i.summary), origem: "CronologIA" });
       this.todos.refresh(entity_id);
     }
     this.log.info(`Trazidas do ResolvIA (${preview.name}): ${created.length} rotinas em ${calendar}${removed ? ", tiradas da lista" : ""}`);

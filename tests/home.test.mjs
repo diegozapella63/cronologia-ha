@@ -1458,12 +1458,46 @@ describe("Home: points from the ResolvIA and automations", () => {
     const calls = [];
     home.mirror = { onPoints: async (...a) => calls.push(a) };
     home.onPoints({ chave: "espelho|todo.casa|t9", quem: "aurora" });
-    home.onPoints({ acao: "desfazer", chave: "espelho|todo.casa|t9" });
+    home.onPoints({ acao: "desfazer", chave: "espelho|todo.casa|t9" }, NOW - 60000);
     home.onPoints({ chave: "espelho|todo.casa|t9", quem: "Visita" });
     assert.deepEqual(calls, [
-      ["somar", "todo.casa", "t9", "Aurora"],
-      ["desfazer", "todo.casa", "t9", ""],
+      ["somar", "todo.casa", "t9", "Aurora", NOW],
+      ["desfazer", "todo.casa", "t9", "", NOW - 60000],
     ]);
+  });
+  it("1.232.4: os pontos que esperaram este app abrir contam no dia em que foram feitos; com aquele período fechado, no de agora", () => {
+    const { home, store } = setup({ app: { score: SCORE, resolvia_on: true } });
+    const de = (n) => `resolvia|todo.casa|t${n}|2026-11-0${n}`;
+    const quando = (key) => store.pointsByKey(key).at;
+    const ontem = at(2026, 11, 1, 20).getTime(); // domingo: a semana de antes
+    store.setCurrentPeriod({ key: "2026-10-26", start: "2026-10-26", end: "2026-11-02" });
+    home.onPoints({ chave: de(1), quem: "Davi", pontos: 10 }, ontem);
+    assert.equal(quando(de(1)), new Date(ontem).toISOString(), "a semana dele não fechou: conta nela");
+    home.onPoints({ chave: de(2), quem: "Davi", pontos: 10 }, NOW - 60000);
+    assert.equal(quando(de(2)), new Date(NOW).toISOString(), "a segunda-feira é da semana nova");
+    store.setCurrentPeriod({ key: "2026-11-02", start: "2026-11-02", end: "2026-11-09" });
+    home.onPoints({ chave: de(3), quem: "Davi", pontos: 10 }, ontem);
+    assert.equal(quando(de(3)), new Date(NOW).toISOString());
+    // o mesmo recado de novo, e um repetido na mão: a mesma chave conta uma vez
+    home.onPoints({ chave: de(1), quem: "Aurora", pontos: 10 }, ontem);
+    assert.deepEqual(store.data.score.entries.map((e) => [e.who, e.points]), [["Davi", 10], ["Davi", 10], ["Davi", 10]]);
+  });
+  it("1.232.4: paraResolvia guarda o recado antes do evento, e o de uma tarefa levada espera o calendário dela", async () => {
+    const { home, ha } = setup({ app: { score: SCORE, resolvia_on: true } });
+    await home.paraResolvia("resolvia_comodo", { tarefa: "Regar" });
+    assert.deepEqual(ha.sent.at(-1), { type: "fire_event", event_type: "resolvia_comodo", event_data: { tarefa: "Regar" } });
+    const passos = [];
+    home.recados = { guardar: (ev, d) => (passos.push(ev), { ...d, recado: "x" }) };
+    ha.fail = () => passos.push("evento");
+    await home.paraResolvia("resolvia_esquecer", { uids: [] });
+    assert.deepEqual([passos, ha.sent.at(-1).event_data], [["resolvia_esquecer", "evento"], { uids: [], recado: "x" }]);
+    const espelho = { chave: "espelho|todo.casa|t9" };
+    assert.equal(home.podeDoResolvia(espelho), true, "sem o Levar");
+    home.mirror = { find: (lista, uid) => (uid === "t9" ? ["src", { cal: CAL }] : [null, null]) };
+    home.leu = (cal) => cal !== CAL;
+    assert.deepEqual([espelho, { chave: "espelho|todo.casa|t1" }, { chave: "resolvia|todo.casa|t9|2026-11-02" }, null].map((d) => home.podeDoResolvia(d)), [false, true, true, true]);
+    home.leu = () => true;
+    assert.equal(home.podeDoResolvia(espelho), true);
   });
   it("the Extrato says it came from the ResolvIA and who", () => {
     const { home, store } = setup({ app: { score: SCORE, resolvia_on: true } });
@@ -1480,6 +1514,39 @@ describe("Home: points from the ResolvIA and automations", () => {
     assert.equal(home.todoPoints("todo.casa", "t2", "x", 5, true, "Visita"), null);
     home.todoPoints("todo.casa", "t1", "Passar pano", 15, false, "Aurora");
     assert.equal(store.pointsByKey(key), null);
+  });
+  it("1.232.4: concluída antes da meia-noite e reaberta depois, os pontos saem (aqui e no ResolvIA); feita de novo, vale uma vez", () => {
+    const { home, store } = setup({ app: { score: SCORE, resolvia_on: true } });
+    const de = (dia) => `resolvia|todo.casa|t1|2026-11-0${dia}`;
+    const chaves = () => store.data.score.entries.map((e) => e.key);
+    const faz = [
+      () => home.todoPoints("todo.casa", "t1", "Passar pano", 15, false, "Davi"),
+      () => home.onPoints({ acao: "desfazer", chave: de(3) }),
+    ];
+    for (const desfazer of faz) {
+      mock.timers.setTime(at(2026, 11, 2, 23, 50).getTime());
+      home.todoPoints("todo.casa", "t1", "Passar pano", 15, true, "*");
+      assert.deepEqual(chaves(), [de(2), `${de(2)}|+1`]);
+      mock.timers.setTime(at(2026, 11, 3, 0, 10).getTime());
+      desfazer();
+      assert.deepEqual(chaves(), [], "o Todos sai inteiro");
+      home.todoPoints("todo.casa", "t1", "Passar pano", 15, true, "Davi");
+      assert.deepEqual(chaves(), [de(3)]);
+      desfazer();
+      assert.deepEqual(chaves(), []);
+    }
+    // o recado de um desfazer das 0h10, feito de manhã, quando este app abriu
+    mock.timers.setTime(at(2026, 11, 2, 23, 50).getTime());
+    home.todoPoints("todo.casa", "t1", "Passar pano", 15, true, "Davi");
+    mock.timers.setTime(at(2026, 11, 3, 8, 0).getTime());
+    home.onPoints({ acao: "desfazer", chave: de(3) }, at(2026, 11, 3, 0, 10).getTime());
+    assert.deepEqual(chaves(), []);
+    // a de ontem de manhã (que se repete) fica: a da madrugada é outra vez
+    mock.timers.setTime(at(2026, 11, 2, 9, 0).getTime());
+    home.todoPoints("todo.casa", "t1", "Passar pano", 15, true, "Davi");
+    mock.timers.setTime(at(2026, 11, 3, 0, 10).getTime());
+    for (const desfazer of faz) desfazer();
+    assert.deepEqual(chaves(), [de(2)]);
   });
   it("1.167.0: todoPoints with Todos gives the whole points to each person of the placar, and reopening takes them all", () => {
     const { home, store } = setup();
@@ -1512,6 +1579,16 @@ describe("Home: points from the ResolvIA and automations", () => {
     assert.ok(keyOf(morning) in store.data.checks);
     home.onFeito({ nome: "Regar" });
     assert.equal(Object.keys(store.data.checks).length, 3, "nothing open left today");
+  });
+  it("1.232.4, cronologia_feito: a de uma vez que ficou para trás também conta; a já feita, não", async () => {
+    const doc = { uid: "doc", summary: "Buscar o documento", start: "2026-10-30", end: "2026-10-31", description: "#rotina\nQuem faz: Davi\nPontos: 10" };
+    const { home, store, log } = setup({ events: { [CAL]: [doc] } });
+    home.onFeito({ nome: "Buscar o documento", quem: "Davi" });
+    await flushPromises();
+    assert.equal(store.data.checks[keyOf(doc)].by, "Davi");
+    assert.deepEqual(store.data.score.entries.map((e) => [e.who, e.points]), [["Davi", 10]]);
+    home.onFeito({ nome: "Buscar o documento", quem: "Davi" });
+    assert.match(log.lines.at(-1)[1], /nada aberto hoje/);
   });
   it("cronologia_feito with an unknown or empty name only warns", () => {
     const { home, store, log } = setup({ events: { [CAL]: [lixo()] } });
@@ -1823,6 +1900,54 @@ describe("Home: Trazer do ResolvIA", () => {
     assert.equal(p.items.find((i) => i.uid === "a").every, null, "a repetition that is no number: none");
     const q = setup({ app: { resolvia_on: true }, todos: makeTodos([{ uid: "z", summary: "Feira", status: "needs_action", due: "2026-11-09Tnada" }], {}) }).home.bringPreview("todo.casa");
     assert.deepEqual([q.items[0].date, q.items[0].time], ["2026-11-09", null]);
+  });
+  it("1.232.4: a list that takes no date brings the deadline the ResolvIA keeps for each task", () => {
+    const guardados = { "todo.alexa": { "comprar tinta": "2026-11-10", "ligar para a carla": "2026-11-05T09:30:00", "lavar o tapete": "2026-10-30", "pagar o jardineiro": "2026-10-30" } };
+    const alexa = (mais = {}) => {
+      const todos = makeTodos([], { prazos_app: guardados, sem_prazo: ["todo.alexa"], repete: { "todo.alexa": { l: 7 } }, ...mais });
+      todos.states.set("todo.alexa", { attributes: { friendly_name: "Compras", supported_features: 7 } });
+      todos.items.set("todo.alexa", [
+        { uid: "t", summary: "Comprar  tinta", status: "needs_action" },
+        { uid: "c", summary: "Ligar para a Carla", status: "needs_action" },
+        { uid: "l", summary: "Lavar o tapete", status: "needs_action" },
+        { uid: "j", summary: "Pagar o jardineiro", status: "needs_action" },
+        { uid: "s", summary: "Sem prazo", status: "needs_action" },
+      ]);
+      const { home } = setup({ app: { resolvia_on: true }, todos });
+      return Object.fromEntries(home.bringPreview("todo.alexa").items.map((i) => [i.uid, [i.date, i.time]]));
+    };
+    assert.deepEqual(alexa(), {
+      l: ["2026-10-30", null], // it repeats: late, it stays late
+      t: ["2026-11-10", null],
+      c: ["2026-11-05", "09:30"],
+      j: ["2026-11-02", null], // only once and late: from today
+      s: ["2026-11-02", null],
+    });
+    assert.deepEqual(alexa({ prazos: false }).t, ["2026-11-02", null], "Controlar prazos off in the ResolvIA: no deadline");
+  });
+  it("1.232.4: a finished task starts on the day the ResolvIA brings it back; one of before says no day: today and the days of the repetition", () => {
+    const feitas = [
+      { uid: "v", summary: "Varrer a varanda", status: "completed" },
+      { uid: "g", summary: "Conferir o gás", status: "completed" },
+      { uid: "q", summary: "Trocar a água do aquário", status: "completed" },
+    ];
+    const repete = { "todo.casa": { v: 7, g: 30, q: 5 } };
+    const datas = (mais) => {
+      const { home } = setup({ app: { resolvia_on: true }, todos: makeTodos(feitas, { repete, ...mais }) });
+      return Object.fromEntries(home.bringPreview("todo.casa").items.map((i) => [i.uid, i.date]));
+    };
+    assert.deepEqual(datas({ volta: { "todo.casa": { v: "2026-11-09", g: "2026-12-05", q: "2026-11-04" } } }), { v: "2026-11-09", g: "2026-12-05", q: "2026-11-04" });
+    assert.deepEqual(datas({}), { v: "2026-11-09", g: "2026-12-02", q: "2026-11-07" }, "a ResolvIA of before 2.185.5");
+    assert.deepEqual(datas({ volta: { "todo.casa": { v: "2026-10-30", g: "amanhã" }, "todo.outra": { q: "2026-11-04" } } }), { v: "2026-11-02", g: "2026-12-02", q: "2026-11-07" }, "a day gone by starts today; what is no day is left out");
+  });
+  it("1.232.4: the preview reads the ResolvIA again, not the copy of the last minute", () => {
+    const j = { app: "ResolvIA", gravado_em: new Date(NOW).toISOString(), repete: { "todo.casa": { a: 7 } } };
+    const todos = makeTodos([{ uid: "a", summary: "Regar", status: "completed" }]);
+    todos.readApp = () => j;
+    const { home } = setup({ app: { resolvia_on: true }, todos });
+    assert.equal(home.bringPreview("todo.casa").items[0].date, "2026-11-09");
+    j.volta = { "todo.casa": { a: "2026-11-05" } };
+    assert.equal(home.bringPreview("todo.casa").items[0].date, "2026-11-05");
   });
   it("bring: no calendar, or the chosen ones not a list", async () => {
     const { home } = setup({ app: { resolvia_on: true }, todos: makeTodos(items, app) });
