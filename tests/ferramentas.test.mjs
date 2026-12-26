@@ -52,6 +52,7 @@ function calendars() {
   };
 }
 const FEATURES = { "calendar.casa": 7, "calendar.pessoal": 7, "calendar.feriados": 0, "calendar.familia": 3, "calendar.escondido": 7, "calendar.quebrado": 7, "calendar.fora": 7 };
+const FORA_DO_AR = ["Fora", "Quebrado"]; // the unavailable one and the one whose reading fails, both named in the answers
 const NAMES = { "calendar.casa": "Casa", "calendar.pessoal": "Pessoal", "calendar.feriados": "Feriados", "calendar.familia": "Família", "calendar.escondido": "Escondido", "calendar.quebrado": "Quebrado", "calendar.fora": "Fora" };
 const msOf = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00`).getTime() : Date.parse(s));
 
@@ -327,7 +328,7 @@ describe("resumo", () => {
     assert.equal(pil.repete, "toda semana");
     assert.equal(r.compromissos.amanha[1].local, "Clínica Sorriso");
     assert.equal(r.compromissos.amanha[1].notas, "Levar o cartão");
-    assert.deepEqual(r.calendarios_sem_resposta, ["Quebrado"]);
+    assert.deepEqual(r.calendarios_sem_resposta, FORA_DO_AR);
     assert.deepEqual(r.remedios_hoje, [{ id: "calendar.casa|vitd|20261102T080000", nome: "Vitamina D", hora: "08:00", dose: "1 gota", quem: "Beto", situacao: "atrasado (360 min)" }]);
     const rot = Object.fromEntries(r.rotinas_hoje.map((x) => [x.nome, x]));
     assert.deepEqual(rot["Tirar o lixo"], { id: "calendar.casa|lixo|20261102", nome: "Tirar o lixo", quando: "dia todo", quem: "Ana", pontos: 10, situacao: "a fazer" });
@@ -401,7 +402,7 @@ describe("agenda", () => {
     const cama = r.eventos.find((e) => e.titulo === "Arrumar a cama");
     assert.equal(cama.volta, "2 dias depois de feita");
     assert.equal(cama.pontos, 5);
-    assert.deepEqual(r.calendarios_sem_resposta, ["Quebrado"]);
+    assert.deepEqual(r.calendarios_sem_resposta, FORA_DO_AR);
   });
   it("a search, one calendar (by name, even a hidden one), a limit; the maintenance says how often", async () => {
     const { read } = setup();
@@ -414,7 +415,7 @@ describe("agenda", () => {
     r = await read("agenda", { limite: 2 });
     assert.equal(r.mostrando, 2);
     assert.ok(r.encontrados > 2);
-    assert.equal(r.calendarios_sem_resposta.length, 1);
+    assert.deepEqual(r.calendarios_sem_resposta, FORA_DO_AR);
   });
   it("an event that ends after midnight says the day; one of several days says until when", async () => {
     const { read, evs } = setup();
@@ -2295,7 +2296,7 @@ describe("indicadores e anexos: os caminhos que faltavam", () => {
       { titulo: "Pilates", dia: "2026-11-02", hora: "18:00" },
       { titulo: "Dentista", dia: "2026-11-03", hora: "15:00" },
     ]);
-    assert.deepEqual(pedidos[0].semResposta, ["Quebrado"]);
+    assert.deepEqual(pedidos[0].semResposta, FORA_DO_AR);
   });
 
   it("anexos: sem a pasta, nada; o item fora da agenda sem título; o arquivo sem rótulo; a busca que não acha", async () => {

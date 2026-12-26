@@ -1288,12 +1288,14 @@ export class Ferramentas {
 
   /** The events of the calendars (the visible ones, or one) overlapping [de, ate], sorted. */
   async eventos(de, ate, cal = null) {
-    const cals = cal ? [cal] : this.calendarios().filter((c) => !c.oculto && !c.fora);
+    const vistos = cal ? [cal] : this.calendarios().filter((c) => !c.oculto);
+    const cals = cal ? vistos : vistos.filter((c) => !c.fora);
     const t0 = startOfDay(de).getTime();
     const t1 = addDays(ate, 1).getTime();
     const start = isoWithOffset(new Date(t0));
     const end = isoWithOffset(new Date(t1));
-    const falhas = [];
+    // 1.232.2: o calendário fora do ar no Home Assistant também é dito: sem os eventos dele, a resposta parecia completa
+    const falhas = vistos.filter((c) => !cals.includes(c)).map((c) => c.nome);
     const out = [];
     await Promise.all(
       cals.map(async (c) => {

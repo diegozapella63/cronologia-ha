@@ -347,12 +347,13 @@ describe("a falta de luz logo depois de salvar", () => {
   it("o arquivo e a pasta vão para o disco, um pedido por vez, e o app não espera", async () => {
     const d = pasta(), arq = path.join(d, ARQ), pedidos = [], soltar = [];
     fs.promises.open = async (alvo, modo) => {
+      if (!alvo.startsWith(d)) return abre(alvo, modo); // a gravação de um teste de antes, que não acabou de ir para o disco
       pedidos.push([path.relative(d, alvo), modo]);
       return { sync: () => new Promise((ok) => soltar.push(ok)), close: async () => {} };
     };
     const disco = noDisco(arq, "linux");
     for (let i = 0; i < 2; i++) {
-      await new Promise((ok) => setImmediate(ok));
+      while (!soltar[i]) await new Promise((ok) => setImmediate(ok));
       soltar[i]();
     }
     await disco;
@@ -362,12 +363,14 @@ describe("a falta de luz logo depois de salvar", () => {
   });
 
   it("o que o disco recusa não vira erro", async () => {
+    const d = pasta();
     let fechados = 0;
-    fs.promises.open = async (alvo) => {
+    fs.promises.open = async (alvo, modo) => {
+      if (!alvo.startsWith(d)) return abre(alvo, modo);
       if (alvo.endsWith(ARQ)) throw Object.assign(new Error("sumiu"), { code: "ENOENT" });
       return { sync: async () => { throw new Error("EINVAL"); }, close: async () => { fechados++; throw new Error("EBADF"); } };
     };
-    await noDisco(path.join(pasta(), ARQ), "linux");
+    await noDisco(path.join(d, ARQ), "linux");
     assert.equal(fechados, 1, "a pasta fecha mesmo assim");
   });
 

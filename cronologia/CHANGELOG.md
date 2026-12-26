@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.232.2
+
+- **Calendário fora do ar**: quando um calendário não responde no Home Assistant, a IA diz qual é. Antes, os compromissos
+  dele sumiam da resposta sem aviso.
+
 ## 1.232.1
 
 - **Falta de luz**: o que você salva vai para o disco na hora. Antes, uma queda de energia logo depois podia levar a última
