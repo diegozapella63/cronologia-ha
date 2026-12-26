@@ -705,6 +705,34 @@ describe("Mirror 1.232.4: o que foi concluído na lista com este app fechado, ou
     await s.m.onPoints("somar", LIST, "t1", "Carla");
     assert.deepEqual(await feitas(s), [["check", seg.key, "Carla"]]);
   });
+  it("a de só uma vez sai da lista ao ser feita: o Quem fez?, o Foi outra pessoa e o Desfazer do ResolvIA ainda valem, por meia hora", async () => {
+    const s = casa({ o: seg, occurrences: [] });
+    const saiu = async (quem) => {
+      s.store.data.mirror[src] = { ...s.store.data.mirror[src], list: LIST, uid: "t1", type: "rotina", lastDone: { occKey: seg.key, at: Date.now(), pointsKey: seg.key, who: quem } };
+      await s.m.sync();
+      assert.equal(src in s.store.data.mirror, false, "saiu da lista");
+      s.home.calls.length = 0;
+    };
+    s.store.pointsByKey = () => ({ key: seg.key });
+    await saiu("Ana");
+    await s.m.onPoints("trocar", LIST, "t1", "Beto");
+    assert.deepEqual(s.home.calls, [["reassign", seg.key, "Beto"]]);
+    await s.m.onPoints("desfazer", LIST, "t1", "");
+    assert.deepEqual(s.home.calls.at(-1), ["check", seg.key, false, "ResolvIA", "rotina", ""]);
+    // desfeita uma vez: nada mais a trocar
+    await s.m.onPoints("trocar", LIST, "t1", "Ana");
+    assert.equal(s.home.calls.length, 2);
+    // feita sem dizer quem, e o nome depois
+    await saiu(null);
+    await s.m.onPoints("somar", LIST, "t1", "Davi");
+    assert.deepEqual(s.home.calls, [["check", seg.key, true, "ResolvIA", "rotina", "Davi"]]);
+    // meia hora depois, não; e a próxima que sai tira da memória a velha
+    mock.timers.tick(31 * 60000);
+    await s.m.onPoints("trocar", LIST, "t1", "Ana");
+    assert.equal(s.home.calls.length, 1);
+    s.m.lembrarSaida({ list: LIST, uid: "t2" });
+    assert.equal(s.m.saiu.size, 0);
+  });
   it("o Desfazer mandado até meia hora depois vale, mesmo que este app só abra de manhã; o de mais tarde, não", async () => {
     for (const [min, feito] of [[20, [["check", dom.key, ""]]], [40, []]]) {
       const s = casa({ o: seg });

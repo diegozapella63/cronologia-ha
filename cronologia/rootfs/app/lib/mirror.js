@@ -22,6 +22,7 @@ const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() +
 const TF = { CREATE: 1, DELETE: 2, UPDATE: 4, DUE_DATE: 16, DUE_DATETIME: 32, DESCRIPTION: 64 };
 const DAY = 86400000;
 const WAIT_WHO_MS = 3000; // after a completion is seen, wait this long for the ResolvIA to say who
+const SAIU_MS = 30 * 60000; // e por quanto tempo o que o ResolvIA diz de uma feita que já saiu da lista ainda vale
 const AHEAD_DAYS = 60;
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -59,6 +60,7 @@ export class Mirror {
     this.again = false;
     this.pending = new Map(); // source key -> {timer, who}
     this.hints = new Map(); // "list|uid" -> {who, at, em}: who was said before the completion was seen (em: when, there)
+    this.saiu = new Map(); // "list|uid" -> the record of a task done that left the list (the ones of one time)
     this.problem = null;
   }
 
@@ -231,6 +233,7 @@ export class Mirror {
         if (this.pending.has(src)) continue;
         if (!d && r.cal && !this.home.leu(r.cal)) continue; // 1.221.0: o app acabou de abrir, e o calendário dela não chegou
         await this.remove(r);
+        this.lembrarSaida(r);
         delete recs[src];
         changed = true;
       }
@@ -440,6 +443,15 @@ export class Mirror {
   }
 
   /**
+   * 1.232.4: a de só uma vez, feita, sai da lista em meio segundo, e o «Quem fez?», o «Foi Beto» e o Desfazer do ResolvIA chegam
+   * depois. Sem isto, os pontos ficavam com a primeira pessoa (ou com ninguém) aqui, e com a certa lá.
+   */
+  lembrarSaida(r) {
+    for (const [key, x] of this.saiu) if (!x.lastDone || Date.now() - x.lastDone.at > SAIU_MS) this.saiu.delete(key);
+    if (r.uid && r.lastDone) this.saiu.set(`${r.list}|${r.uid}`, r);
+  }
+
+  /**
    * From the ResolvIA (cronologia_pontos with "espelho|list|uid"):
    * somar = concluded by `who`; desfazer = the completion was undone; trocar = it was someone else. em: when it was sent.
    */
@@ -452,8 +464,10 @@ export class Mirror {
       else hint.who = who;
       return;
     }
-    const [src, r] = this.find(list, uid);
-    if (!src) {
+    const [src, naLista] = this.find(list, uid);
+    const saiu = naLista ? null : this.saiu.get(key);
+    const r = naLista || (saiu && saiu.lastDone && em - saiu.lastDone.at < SAIU_MS ? saiu : null);
+    if (!r) {
       if (acao === "somar" && who) this.hints.set(key, { who, at: Date.now(), em });
       return;
     }

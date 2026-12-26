@@ -7,6 +7,8 @@
 - **CronologIA ou ResolvIA fechado**: os pontos, o prazo e o cômodo que um manda ao outro ficam guardados e chegam quando o app
   fechado abre. Antes, se perdiam. Com o ResolvIA 2.185.5 ou mais novo.
 - **Levar para o ResolvIA**: a rotina desfeita aqui e concluída de novo lá volta a valer os pontos.
+- **Quem fez, no ResolvIA**: ao trocar a pessoa numa rotina de só uma vez, os pontos daqui também mudam. Antes, ficavam com a
+  primeira.
 - **Trazer do ResolvIA**: a tarefa vem com o prazo que o ResolvIA guarda, e a já concluída começa no dia em que voltaria.
 - **Tarefas atrasadas**: as do ResolvIA ficam no Agora até serem feitas. Antes, sumiam depois de 2 meses.
 - **Pontos**: desfazer depois da meia-noite a tarefa feita um pouco antes tira os pontos dela.
