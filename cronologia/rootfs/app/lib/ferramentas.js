@@ -505,7 +505,10 @@ export const FERRAMENTAS = [
     descricao:
       'A fonte para análise, "como estamos" e "o que piorou" na agenda da casa: os números de agora com o sinal (bom, ruim, neutro): rotinas e manutenções feitas de quantas esperadas nos últimos 30 dias, rotinas atrasadas, manutenções vencidas e as dos próximos 14 dias, doses de remédio esquecidas e tomadas com atraso, contas atrasadas e as dos próximos 14 dias, os compromissos dos próximos 7 dias (com os próximos pelo nome); o de cada mês (até 12) e o de cada pessoa (com o placar, os pontos). ' +
       "Com graficos: true, também a série curta de cada gráfico de Mais › Gráficos (quem faz o quê, as doses de cada dia, feito × esperado por mês e, com o placar, os pontos por pessoa), com a frase que diz se vai bem ou mal.",
-    entrada: obj({ graficos: { type: "boolean", description: "true: inclui as séries de cada gráfico (para uma análise)." } }),
+    entrada: obj({
+      graficos: { type: "boolean", description: "true: inclui as séries de cada gráfico (para uma análise)." },
+      ano: { type: "integer", description: "Só o resumo daquele ano: as rotinas feitas, por pessoa e por mês, e as doses no horário." },
+    }),
   },
   // 1.190.0 (o dono: «os feriados aparecem no calendário, e a rotina pode pular o feriado»)
   {
@@ -1644,6 +1647,12 @@ export class Ferramentas {
   /** 1.194.0: os indicadores e, com graficos, as séries dos gráficos (montados pelo servidor, do histórico e do índice). */
   async _indicadores(a, ctx, now) {
     if (!this.indicadores) throw erro("Os indicadores não estão disponíveis agora.");
+    // 1.241.0: O ano da casa do CorrerIA
+    if (a.ano !== undefined && a.ano !== null) {
+      const ano = Number(a.ano);
+      if (!(Number.isInteger(ano) && ano >= 2000 && ano <= 2100)) throw erro("ano: use 4 números, como 2026.");
+      return json(await this.indicadores({ ano }));
+    }
     // 1.195.0: os compromissos de hoje até daqui a 7 dias (os eventos sem modelo dos calendários à vista, o que ainda não
     // acabou), lidos na hora como na agenda
     const hoje = startOfDay(now);

@@ -292,7 +292,7 @@ export class Historico {
 // ------------------------------------------------------------------ os gráficos, do histórico
 
 // de um calendário (cal) ou de todos, menos os de `fora` (1.221.0: os ocultos, que o Relatório também não lista)
-const doCal = (porCal, cal, fora = null) => {
+export const doCal = (porCal, cal, fora = null) => {
   const out = vazio();
   for (const [c, r] of Object.entries(porCal || {})) if ((!cal || c === cal) && !(fora && fora.has(c))) somar(out, r);
   return out;

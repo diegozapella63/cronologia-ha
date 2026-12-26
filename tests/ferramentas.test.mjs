@@ -2526,6 +2526,10 @@ describe("indicadores e anexos: os caminhos que faltavam", () => {
     assert.deepEqual(await read("indicadores", { graficos: "true" }), { app: "cronologia", itens: [] });
     await read("indicadores", {});
     assert.deepEqual(pedidos.map((p) => p.graficos), [true, false]);
+    // 1.241.0: com o ano, só ele vai: nada de ler a agenda
+    await read("indicadores", { ano: 2026 });
+    assert.deepEqual(pedidos.pop(), { ano: 2026 });
+    for (const ano of [26, "abc", 2026.5]) await refused("indicadores", { ano }, /4 números/);
     // 1.195.0: os compromissos de hoje até daqui a 7 dias, lidos na hora: sem os modelos, sem o calendário oculto e sem o
     // que já acabou (o Natação das 7 h e o das 10 h, às 14 h); o que começou antes e não acabou fica; o que não respondeu
     assert.deepEqual(pedidos[0].compromissos, [

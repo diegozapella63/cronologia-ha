@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.241.0
+
+- **O ano da casa**: o CorrerIA 1.179.0 mostra, numa página, o que a casa fez no ano. Daqui vão as rotinas feitas, por mês e por pessoa, e quantos remédios foram tomados no horário.
+
 ## 1.240.0
 
 - **Mesada pelos pontos**: diga quanto cada pessoa ganha por período e quanto vale cada ponto. Quando o placar fecha, o valor vai para o

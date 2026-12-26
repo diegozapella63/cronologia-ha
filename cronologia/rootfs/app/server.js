@@ -32,6 +32,7 @@ import { parseKind, medsList, novosDaqui, foldText, KINDS, cleanAway } from "./l
 import { rangeFromKey, cronologiaReportData, cronologiaReportPdf } from "./lib/relatorio.js";
 import { cartoesDoRelatorio } from "./lib/relatorio-textos.js";
 import { FOLHA_DIAS, dosesDe, pessoasDaFolha, dadosDaFolha, folhaPdf } from "./lib/folha-medica.js";
+import { anoDaCasa } from "./lib/ano.js";
 import { Historico, resumoDosDias, somaDias, ymdDe, indicadores, DIAS_MARCAS } from "./lib/historico.js";
 import { Home, ingressUrl } from "./lib/home.js";
 import { Lembrar } from "./lib/lembrar.js";
@@ -1851,7 +1852,8 @@ function fecharHistorico() {
  * 1.194.0: a ferramenta indicadores: o histórico dos 30 dias até ontem, o índice de agora e, com o placar, os pontos;
  * 1.195.0: os compromissos dos 7 dias, que a ferramenta lê na hora.
  */
-function indicadoresAgora({ graficos = false, compromissos = null, semResposta = [] } = {}) {
+function indicadoresAgora({ graficos = false, compromissos = null, semResposta = [], ano = 0 } = {}) {
+  if (ano) return anoDaCasa({ h: historico.ler(), fora: new Set(Object.entries(store.data.calendars || {}).filter(([, p]) => p && p.hidden).map(([id]) => id)), ano });
   const hoje = ymdDe(new Date());
   const scoreOn = !!(store.data.app && store.data.app.score && store.data.app.score.enabled);
   const pontos = scoreOn ? cronologiaReportData({ score: store.data.score || null, scoreOn, startYmd: somaDias(hoje, -29), endYmd: hoje }) : null;

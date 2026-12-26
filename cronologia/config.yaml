@@ -1,6 +1,6 @@
 # https://developers.home-assistant.io/docs/apps/configuration
 name: CronologIA
-version: "1.240.0"
+version: "1.241.0"
 image: ghcr.io/diegozapella63/cronologia
 slug: cronologia
 description: Os calendários do Home Assistant numa agenda bonita, com modelos de remédio (com aviso no celular), contas, rotina e manutenção da casa, e eventos criados por mensagem ou foto.
