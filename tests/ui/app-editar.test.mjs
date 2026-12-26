@@ -48,10 +48,10 @@ async function abrir() {
   const hoje = new Date();
   const de = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1), ate = new Date(hoje.getFullYear(), hoje.getMonth() + 2, 1);
   app._store.ensure(de, ate);
-  // na máquina lenta do GitHub os calendários chegam aos poucos: espera os eventos simples e os que se repetem
+  // na máquina lenta do GitHub os calendários chegam aos poucos: espera os eventos simples, os que se repetem e o dos remédios
   const prontos = () => {
     const q = app._store.query(de, ate);
-    return todos(app, q, false).length > 1 && todos(app, q, true).length > 0;
+    return todos(app, q, false).length > 1 && todos(app, q, true).length > 0 && q.some((x) => x.kind && x.kind.kind === "remedio" && x.rid && app._cal(x.cal).canUpdate);
   };
   for (let i = 0; i < 250 && !prontos(); i++) await espera(20);
   const evs = app._store.query(de, ate);
