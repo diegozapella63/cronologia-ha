@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.233.0
+
+- **A data escrita no nome**: no Adicionar, escreva «Dentista sexta às 15h», e o dia e a hora entram sozinhos. O app pinta esse
+  trecho no campo e mostra embaixo o que entendeu. Ao adicionar, o trecho sai do nome. Vale para evento, tarefa e conta.
+- **Um toque desfaz**: toque na data embaixo do nome, e ela volta a ser só parte do nome.
+- Funciona sem IA e sem internet, com hoje, amanhã, os dias da semana, «dia 15», «15/01», «daqui a 3 dias», «fim do mês» e a hora.
+
 ## 1.232.5
 
 - **Concluir no ResolvIA com o CronologIA fechado**: a rotina e a manutenção ficam feitas no dia em que você concluiu, com os

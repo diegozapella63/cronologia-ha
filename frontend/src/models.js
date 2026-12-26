@@ -6,6 +6,7 @@ import { ICONS } from "./icons.js";
 import { buildDescription, parseMoney, formatMoney, everyLabel, UNITS, addEvery, mesmoDiaDepois, foldText, namesOf, PERIODS, periodInfo, periodOfHour, periodRank, periodPassed, afterStuck, outraVez, personCalendar, CADA_MAX, MAX_REVEZA, cadaDaRegra, rruleDe, vezSeguinte, ondeDe, parseKind } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { noDiaCerto, fimDoMes, noFimDoMes } from "../../cronologia/rootfs/app/lib/repeticao.js";
 import { fimDaJanela, dataDaJanela, regraDaJanela, noMesDaConta, noMesLinha } from "./fimdomes.js"; // 1.231.0 (CR-R41)
+import { diaSemFrase } from "./titulo-data.js";
 import { feitaTexto, puladaTexto, JANELA } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { corMenosUsada } from "../../cronologia/rootfs/app/lib/cores.js";
 import { dizQuem, idDaVez, vezNoDia } from "../../cronologia/rootfs/app/lib/reveza.js";
@@ -1672,6 +1673,7 @@ export const ModelsMixin = (Base) =>
         f.noMesDe = f.noMes;
         Object.assign(f, abriuNaVez(f.regra, f.date));
       }
+      if (!ev) f = this._comInicio(f);
       if (f.mode === "edit" && this._oQueHavia) this._oQueHavia(ev);
       this._openSheet("form", f);
       if (f.mode === "add") {
@@ -1791,9 +1793,9 @@ export const ModelsMixin = (Base) =>
     }
 
     async _saveKindForm(outro = false) {
-      let f = this._form;
       // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
-      if (f.saving) return;
+      if (this._form.saving) return;
+      let f = this._tiraFrase(); // 1.233.0: o nome sem a data que ele disse
       if (f.kind === "tarefa") return this._saveTodoForm(outro);
       if (f.kind === "conta" && f.dest === "gerencia" && f.mode === "add") {
         const valor = parseMoney(f.value);
@@ -1917,13 +1919,14 @@ export const ModelsMixin = (Base) =>
           .map(
             ([k, ui]) => html`<button class="model ${current === k ? "on" : ""}" role="radio" aria-checked=${current === k ? "true" : "false"} @click=${() => {
               if (current === k) return;
-              const date = f.date ? fromYmd(f.date) : null;
+              const date = f.date ? fromYmd(diaSemFrase(f)) : null;
               // 1.222.0: o que foi escrito segue para a janela do outro tipo
               const leva = Object.fromEntries(["title", "location", "notes"].filter((c) => String(f[c] || "").trim()).map((c) => [c, f[c]]));
               if (k === "tarefa") this._openTodoForm({ date });
               else if (k) this._openKindForm({ kind: k, date });
               else this._openForm({ date });
               if (Object.keys(leva).length) this._setForm(leva);
+              if (leva.title) this._setForm({ fraseNao: f.fraseNao, ...this._dataDoTitulo(leva.title) }); // 1.233.0: a data do nome, na janela nova
             }}>${icon(ui.icon)}<span>${ui.label}</span></button>`,
           )}
       </div></div>`;
@@ -2173,10 +2176,7 @@ export const ModelsMixin = (Base) =>
         ${this._sheetHead(f.mode === "add" ? "Adicionar" : `Editar ${ui.label.toLowerCase()}`)}
         ${f.mode === "add" ? this._renderModelChips(K) : nothing}
         ${/* 1.219.0 (o dono, com o Novo item do InventarIA: "deixar o nome por primeiro"): o nome antes do Trazer de mensagem ou foto */ ""}
-        <label class="field">
-          <span class="flabel">${titles[0]}</span>
-          <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder=${titles[1]} @input=${(e) => this._setForm({ title: e.target.value })}></textarea>
-        </label>
+        ${this._campoTitulo(titles[0], titles[1])}
         ${f.mode === "add" && this._aiOn && this._aiOn() ? this._renderImportTiles() : nothing}
         ${body}
         ${!toGerencia && this._renderAnexosForm ? this._renderAnexosForm(f) : nothing}

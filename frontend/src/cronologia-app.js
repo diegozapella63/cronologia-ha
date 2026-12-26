@@ -10,6 +10,8 @@ import { equipPickerStyles } from "./equip-picker.js";
 import { themePicker, colorPicker, lookStyles, colorOfDay } from "./look.js";
 import { datePickField } from "./datepick.js";
 import { calendarStyles } from "./calendar.js";
+import { estilosMarca } from "./data-no-nome.js";
+import { diaSemFrase, TituloDataMixin } from "./titulo-data.js"; // 1.233.0: a data escrita no nome
 import { ICONS } from "./icons.js";
 import { MemoriaIaMixin, memoriaIaStyles } from "./memoria-ia.js";
 import { BuscaMixin, buscaStyles, naoVeio, temTudo } from "./busca.js";
@@ -244,7 +246,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))))))) {
+class CronologiaApp extends TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
@@ -281,7 +283,7 @@ class CronologiaApp extends EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(Anexo
     _home: { state: true },
   };
 
-  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), unsafeCSS(comecoStyles), agoraResumoStyles, anexosStyles, unsafeCSS(medInfoStyles)];
+  static styles = [styles, extraStyles, calStyles, aboutStyles, graficosRelatorioStyles, unsafeCSS(usageStyles), unsafeCSS(lookStyles), unsafeCSS(calendarStyles), unsafeCSS(estilosMarca({ cor: "var(--rv-accent-soft)", fundo: "var(--rv-bg)", canto: "var(--rv-r-ctl)", letra: "18px", peso: 600 })), unsafeCSS(equipPickerStyles), unsafeCSS(chatStyles), memoriaStyles, painelStyles, unsafeCSS(memoriaIaStyles), unsafeCSS(buscaStyles), unsafeCSS(guardaStyles), unsafeCSS(dadosAvisoStyles), unsafeCSS(comecoStyles), agoraResumoStyles, anexosStyles, unsafeCSS(medInfoStyles)];
 
   constructor() {
     super();
@@ -1950,6 +1952,7 @@ class CronologiaApp extends EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(Anexo
         location: "",
         notes: "",
       };
+      f = this._comInicio(f);
     }
     // an event that already has a place or notes shows those fields even with Local e observações off
     f.details = !!(String(f.location || "").trim() || String(f.notes || "").trim());
@@ -2036,10 +2039,10 @@ class CronologiaApp extends EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(Anexo
 
   /** outro (1.187.0): o Adicionar e abrir outro, que adiciona e deixa a janela aberta, limpa (o _abrirOutro). */
   async _saveForm(outro = false) {
-    let f = this._form;
     // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
-    if (f.saving) return;
-    if (f.kind) return this._saveKindForm(outro);
+    if (this._form.saving) return;
+    if (this._form.kind) return this._saveKindForm(outro);
+    let f = this._tiraFrase(); // 1.233.0: o nome sem a data que ele disse
     let ev;
     try {
       ev = this._eventFromForm(f);
@@ -2061,7 +2064,7 @@ class CronologiaApp extends EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(Anexo
     try {
       if (f.mode === "add") {
         await this.api.createEvent(f.cal, ev, this._numeroDoSalvar(f));
-        if (outro) this._abrirOutro(() => this._openForm({ date: fromYmd(f.date), cal: f.cal }), f.cal);
+        if (outro) this._abrirOutro(() => this._openForm({ date: fromYmd(diaSemFrase(f)), cal: f.cal }), f.cal);
         else this._done(`Evento criado ${this._emCal(cal)}`, f.cal, ev.start);
       } else {
         await this._mudarEvento(f, ev);
@@ -5425,10 +5428,7 @@ class CronologiaApp extends EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(Anexo
       ${this._sheetHead(f.mode === "add" ? "Adicionar" : "Editar evento")}
       ${f.mode === "add" ? this._renderModelChips("") : nothing}
       ${/* 1.219.0 (o dono, com o Novo item do InventarIA: "deixar o nome por primeiro"): o nome antes do Trazer de mensagem ou foto */ ""}
-      <label class="field">
-        <span class="flabel">Título</span>
-        <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder="Ex.: Dentista, Reunião, Aniversário" @input=${(e) => this._setForm({ title: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveForm())}></textarea>
-      </label>
+      ${this._campoTitulo("Título", "Ex.: Dentista, Reunião, Aniversário", () => this._saveForm())}
       ${f.mode === "add" && this._aiOn() ? this._renderImportTiles() : nothing}
       ${targets.length > 1 ? this._renderWhoseField(f, targets) : nothing}
       <div class="field">

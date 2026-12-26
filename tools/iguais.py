@@ -76,6 +76,7 @@ GRUPOS = [
     ("arrastar para voltar", _src("swipe.js")),
     ("a escolha de equipamentos", _src("equip-picker.js")),
     ("o campo de data (Outra data e o mês)", _src("calendar.js", ("resolvia-ha", "cronologia-ha"))),
+    ("a data escrita no nome", _src("data-no-nome.js", ("resolvia-ha", "cronologia-ha"))),
     ("o Uso da IA (a tela)", _src("usage-panel.js")),
     ("o Lit", [f"{r}/frontend/vendor/lit-all.min.js" for r in LIT]),
     ("a fala para texto do Home Assistant (Node)", _lib("voice.js")),

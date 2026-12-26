@@ -64,10 +64,10 @@ test("1.146.0: os campos obrigatórios: a borda na cor do app; recusado, a verme
     const r = new RegExp(`data-obrigatorio="${campo}" aria-required="true" aria-invalid=\\$\\{this\\._falta === "${campo}" \\? "true" : "false"\\}`, "g");
     return (s.match(r) || []).length;
   };
-  assert.equal(obrig("cronologia-app.js", "title"), 1, "o título do evento");
-  assert.equal(obrig("models.js", "title"), 1, "o nome de um cadastro (remédio, rotina, conta, manutenção)");
+  // 1.233.0: o nome do evento, da tarefa e dos cadastros (remédio, rotina, conta, manutenção) é um campo só
+  assert.equal(obrig("titulo-data.js", "title"), 1, "o campo do nome");
+  for (const arq of ["cronologia-app.js", "models.js", "tasks.js"]) assert.match(ler(`frontend/src/${arq}`), /\$\{this\._campoTitulo\(/, arq);
   assert.equal(obrig("models.js", "value"), 1, "o valor de uma conta");
-  assert.equal(obrig("tasks.js", "title"), 1, "o nome de uma tarefa");
   assert.equal((ler("frontend/src/rewards.js").match(/aria-required="true"/g) || []).length, 2, "o demérito e o que foi feito");
   const app = ler("frontend/src/cronologia-app.js");
   assert.match(app, /if \(this\._falta && this\._falta in changes\) this\._falta = "";/, "escrever tira o vermelho");

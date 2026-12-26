@@ -9,6 +9,7 @@ import { renderEquipPicker } from "./equip-picker.js";
 import { placeTags, roomsShown } from "./place-tags.js";
 import { timeField } from "./whenpick.js";
 import { offFold } from "./offfold.js";
+import { diaSemFrase } from "./titulo-data.js";
 
 import { calLabel, emCal, calOpcoes, corCal, corPessoa } from "./donos.js";
 
@@ -319,7 +320,7 @@ export const TasksMixin = (Base) =>
         /* private mode */
       }
       const pick = lists.find((l) => l.id === last) || lists.find((l) => !l.hidden && l.features & TF.DUE_DATE && !this._otherOwner(l.id)) || lists.find((l) => !this._otherOwner(l.id)) || lists[0];
-      this._openSheet("form", { mode: "add", kind: "tarefa", title: "", list: pick ? pick.id : "", date: ymd(date ? startOfDay(date) : startOfDay(new Date())), noDue: false, timed: false, time: "09:00", notes: "" });
+      this._openSheet("form", this._comInicio({ mode: "add", kind: "tarefa", title: "", list: pick ? pick.id : "", date: ymd(date ? startOfDay(date) : startOfDay(new Date())), noDue: false, timed: false, time: "09:00", notes: "" }));
       this.updateComplete.then(() => {
         const ta = this.renderRoot.querySelector(".sheet .ev-title-input");
         if (ta) ta.focus();
@@ -473,10 +474,7 @@ export const TasksMixin = (Base) =>
       return html`
         ${this._sheetHead("Adicionar")}
         ${this._renderModelChips("tarefa")}
-        <label class="field">
-          <span class="flabel">Tarefa</span>
-          <textarea class="ev-title-input grow" rows="1" data-obrigatorio="title" aria-required="true" aria-invalid=${this._falta === "title" ? "true" : "false"} .value=${f.title} placeholder="Ex.: Levar o carro na revisão" @input=${(e) => this._setForm({ title: e.target.value })} @keydown=${(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), this._saveTodoForm())}></textarea>
-        </label>
+        ${this._campoTitulo("Tarefa", "Ex.: Levar o carro na revisão", () => this._saveTodoForm())}
         ${/* 1.219.0 (o dono: "deixar o nome por primeiro"): o Trazer de mensagem ou foto vem depois do nome */ ""}
         ${this._aiOn && this._aiOn() ? this._renderImportTiles() : nothing}
         <div class="field">
@@ -508,10 +506,16 @@ export const TasksMixin = (Base) =>
         </div>`;
     }
 
+    /** O que a lista guarda do prazo de uma tarefa nova: {hora}, ou null (sem prazo). */
+    _prazoDaLista(id) {
+      const feats = (this._todoLists().find((x) => x.id === id) || {}).features;
+      return this._todoDueOk() && feats & (TF.DUE_DATE | TF.DUE_DATETIME) ? { hora: !!(feats & TF.DUE_DATETIME) } : null;
+    }
+
     async _saveTodoForm(outro = false) {
-      const f = this._form;
       // a revisão: o Enter de novo (ou a tecla repetida) enquanto grava não salva duas vezes
-      if (f.saving) return;
+      if (this._form.saving) return;
+      const f = this._tiraFrase(); // 1.233.0: o nome sem a data que ele disse
       const l = this._todoLists().find((x) => x.id === f.list);
       if (!l) return this._showToast("Escolha a lista");
       if (!(f.title || "").trim()) { this._showToast("Dê um nome à tarefa"); return this._recusar("title"); }
@@ -532,7 +536,7 @@ export const TasksMixin = (Base) =>
           }
         }
         // 1.187.0: o Adicionar e abrir outro: a lista é a última (o LAST_LIST), o mesmo dia
-        if (outro) return this._abrirOutro(() => this._openTodoForm({ date: f.date ? fromYmd(f.date) : null }));
+        if (outro) return this._abrirOutro(() => this._openTodoForm({ date: diaSemFrase(f) ? fromYmd(diaSemFrase(f)) : null }));
         this._haptic("success");
         await this._closeSheet();
         this._showToast(`Tarefa criada em ${clip(l.name, 24)}${other ? ` (lista de ${other})` : l.hidden ? " (lista oculta aqui)" : ""}`);
