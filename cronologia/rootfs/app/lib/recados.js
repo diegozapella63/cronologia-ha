@@ -31,7 +31,7 @@ const lista = (j) => (j && Array.isArray(j.recados) ? j.recados : []).filter(val
 
 export class Recados {
   /**
-   * app e outro: as pastas dos dois em share; eventos: os que este app recebe; pode(evento, dados): se já dá para fazer (a lista ou o
+   * app e outro: as pastas dos dois em share; eventos: os que este app recebe; pode(evento, dados, em): se já dá para fazer (a lista ou o
    * calendário chegou); fazer(evento, dados, em): faz (em: quando foi mandado).
    */
   constructor({ app, outro, shareDir, dataDir, log, eventos, fazer, pode = () => true }) {
@@ -107,7 +107,7 @@ export class Recados {
       while (this.denovo) {
         this.denovo = false;
         for (const r of this.esperando()) {
-          if (r.em < this.desde || !this.pode(r.evento, r.dados)) continue; // (o Começar do zero no meio)
+          if (r.em < this.desde || !this.pode(r.evento, r.dados, r.em)) continue; // (o Começar do zero no meio)
           if (!this.anotar(r.id)) return void this.vistos.delete(r.id); // sem anotar, seria feito de novo ao reabrir o app
           await this.faz(r);
         }
