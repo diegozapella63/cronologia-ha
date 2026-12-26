@@ -1314,6 +1314,34 @@ describe("Home: index and phone alerts of doses", () => {
     await home.sendAlerts();
     assert.equal(notifications(ha).length, 1);
   });
+  it("1.235.0, CR-N01: Tocar no silencioso: o primeiro aviso vem como sempre; o do Adiar e o do atraso tocam como despertador", async () => {
+    const alta = (h, m) => ({ ...dose(h, m), description: `${dose(h, m).description}\nTocar no silencioso: sim` });
+    const toca = (x) => [x.service, x.service_data.data.channel, x.service_data.data.push["interruption-level"], (x.service_data.data.push.sound || {}).critical || 0];
+    const { home, ha } = setup({ events: { [CAL]: [alta(14, 0)] }, ...house, app: { score: SCORE, alerts: { late: 30, caregivers: ["Davi"] } } });
+    home.rebuild();
+    await home.sendAlerts();
+    assert.deepEqual(notifications(ha).map(toca), [["mobile_app_galaxy_s23", "Remédios", "time-sensitive", 0]]);
+    home.onAction({ action: notifications(ha)[0].service_data.data.actions[1].action });
+    mock.timers.tick(15 * 60000);
+    home.rebuild();
+    await home.sendAlerts();
+    assert.deepEqual(notifications(ha).slice(1).map(toca), [["mobile_app_galaxy_s23", "alarm_stream", "critical", 1]], "o do Adiar");
+    mock.timers.tick(15 * 60000);
+    home.rebuild();
+    await home.sendAlerts();
+    assert.deepEqual(notifications(ha).slice(2).map(toca), [["mobile_app_galaxy_s23", "alarm_stream", "critical", 1], ["mobile_app_pixel_8", "alarm_stream", "critical", 1]], "o do atraso, também de quem cuida");
+  });
+  it("1.235.0, CR-N01: sem o Se não tomar, só o que toca no silencioso avisa de novo, meia hora depois", async () => {
+    const alta = { ...dose(14, 0), description: `${dose(14, 0).description}\nTocar no silencioso: sim` };
+    const { home, ha } = setup({ events: { [CAL]: [alta, { ...dose(14, 0), uid: "outro", summary: "Ferro" }] }, ...house, app: { score: SCORE, alerts: { late: 0, caregivers: [] } } });
+    home.rebuild();
+    await home.sendAlerts();
+    assert.equal(notifications(ha).length, 2);
+    mock.timers.tick(30 * 60000);
+    home.rebuild();
+    await home.sendAlerts();
+    assert.deepEqual(notifications(ha).slice(2).map((x) => [x.service_data.title, x.service_data.data.channel]), [["CronologIA · ⚠️ Cálcio atrasado", "alarm_stream"]]);
+  });
   it("1.219.0: o segundo aviso e o Adiar de uma dose perto da meia-noite chegam no dia seguinte", async () => {
     const raw = dose(23, 30);
     const { home, ha, store } = setup({ events: { [CAL]: [raw] }, ...house, app: { alerts: { late: 60, caregivers: ["Davi"] } } });

@@ -1361,6 +1361,7 @@ export const ModelsMixin = (Base) =>
         const owner = this._phoneOwner(k.who);
         const alertsOn = (this._app("alerts", null) || {}).meds !== false;
         facts.push(["bell-ring", !k.alert ? "Sem aviso no celular" : !alertsOn ? "Avisos no celular desligados" : owner ? `Aviso no celular de ${owner}` : this._careOn() ? "Aviso no celular de quem cuida" : "Sem celular: escolha quem cuida em Configurações › Opções"]);
+        if (k.alert && k.alto && alertsOn) facts[facts.length - 1][1] += ", e toca no silencioso";
       } else if (k.kind === "conta") {
         if (k.value != null) facts.push(["receipt", formatMoney(k.value)]);
       } else if (k.kind === "rotina") {
@@ -1587,6 +1588,7 @@ export const ModelsMixin = (Base) =>
         medBusy: false,
         medErr: "",
         alert: true,
+        alto: false, // 1.235.0: Tocar no silencioso
         value: "",
         repeat: "mensal",
         cada: { n: 2, unit: "meses" },
@@ -1635,6 +1637,7 @@ export const ModelsMixin = (Base) =>
           medBusy: false,
           medErr: "",
           alert: k.alert !== false,
+          alto: !!k.alto,
           value: k.value != null ? String(k.value.toFixed(2)).replace(".", ",") : "",
           repeat: !cadaConta ? "nao" : cadaConta.n > 1 || !CADA_CONTA[cadaConta.unit] ? "outro" : cadaConta.unit === "anos" ? "anual" : "mensal",
           cada: cadaConta && (cadaConta.n > 1 || !CADA_CONTA[cadaConta.unit]) ? cadaConta : f.cada,
@@ -1712,7 +1715,7 @@ export const ModelsMixin = (Base) =>
       const title = (f.title || "").trim();
       if (!title) throw Object.assign(new Error(f.kind === "remedio" ? "Qual é o remédio?" : "Dê um nome"), { campo: "title" });
       const k = { kind: f.kind, notes: f.notes };
-      if (f.kind === "remedio") Object.assign(k, { dose: f.dose, who: f.who, alert: f.alert });
+      if (f.kind === "remedio") Object.assign(k, { dose: f.dose, who: f.who, alert: f.alert, ...(f.alto ? { alto: true } : {}) });
       else if (f.kind === "rotina") {
         const ordem = f.freq === "uma" ? null : f.reveza;
         if (ordem && ordem.length < 2) throw Object.assign(new Error("Escolha 2 pessoas ou mais para revezar"), { campo: "who" });

@@ -41,7 +41,8 @@ export const EstoqueMixin = (Base) =>
 
     // ---------------------------------------------------------------- o cadastro
 
-    /** Editar e Adicionar › Opções: o Tenho em casa e, quando a dose não diz a quantidade («50 mg»), o Sai a cada dose. */
+    /** Editar e Adicionar › Opções: o Tocar no silencioso (1.235.0, CR-N01: só com os Avisos de remédio ligados, e no que avisa), o
+     *  Tenho em casa e, quando a dose não diz a quantidade («50 mg»), o Sai a cada dose. */
     _renderEstoqueForm(f) {
       const atual = this._estoqueDe(f.title, f.who);
       const tem = f.tem != null ? f.tem : atual ? noCampo(atual.tem) : "";
@@ -49,9 +50,17 @@ export const EstoqueMixin = (Base) =>
       const lido = quantoSai(f.dose);
       const n = numeroDe(tem);
       const campo = (nome, valor, muda) => html`<input type="text" inputmode="decimal" maxlength="8" class="num-input" aria-label=${nome} .value=${valor} @input=${(e) => this._setForm({ [muda]: soQuantidade(e) })} />`;
+      const avisa = f.alert && (this._app("alerts", null) || {}).meds !== false;
+      const ditas = [avisa && f.alto ? "Toca no silencioso" : "", n != null ? `${quantoTexto(n, lido || {})} em casa` : ""].filter(Boolean);
       return html`<div class="field" data-f="opcoes">
-        <span class="flabel">Opções${n != null ? html`<span class="fl-val">· ${quantoTexto(n, lido || {})} em casa</span>` : nothing}</span>
+        <span class="flabel">Opções${ditas.length ? html`<span class="fl-val">· ${ditas.join(", ")}</span>` : nothing}</span>
         <div class="opt-rows">
+          ${avisa
+            ? html`<div class="row">
+                <div class="grow"><div class="label">Tocar no silencioso</div><div class="hint">Se ninguém marcar Tomei, o segundo aviso toca como um despertador.</div></div>
+                <label class="switch"><input type="checkbox" switch role="switch" .checked=${!!f.alto} @change=${(ev) => this._setForm({ alto: ev.target.checked })} aria-label="Tocar no silencioso" /><span class="track"></span></label>
+              </div>`
+            : nothing}
           <div class="row">
             <div class="grow"><div class="label">Tenho em casa</div><div class="hint">O Agora avisa 5 dias antes de acabar. Cada dose tomada desconta daqui.${lido && lido.un === "gota" ? " 1 ml tem cerca de 20 gotas." : ""}</div></div>
             ${campo("Tenho em casa", tem, "tem")}

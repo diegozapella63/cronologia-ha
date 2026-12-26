@@ -445,22 +445,26 @@ function checkRange(start, end) {
 }
 
 /** Novo › Evento (and the tools of the CorrerIA): a new event; a model one makes the app follow that calendar. */
-async function createEvent(entityId, ev, { pedido, de_novo } = {}) {
+/** avisar (1.235.0, CR-N07): com quantos minutos o celular avisa antes do compromisso (lib/agenda-avisa.js). */
+async function createEvent(entityId, ev, { pedido, de_novo, avisar } = {}) {
   if (!isCal(entityId)) throw coded("invalid_format", "Não é um calendário");
   const event = cleanEvent(ev);
   if (parseKind(event.description)) home.comecouAqui();
   const out = await home.trocas.criar(entityId, ev, typeof pedido === "string" ? pedido.slice(0, 80) : "", de_novo === true);
   if (parseKind(event.description)) home.noteCalendar(entityId);
   home.refreshCalendar(entityId);
+  home.agenda.guardaNovo(entityId, event, avisar); // sem esperar: o evento leva um instante para aparecer no calendário
+  home.agenda.mudou({ cal: entityId, depois: event });
   return out;
 }
 
 /**
  * Editar and Apagar (one day, this and the next ones, or the whole series of a repeating event). 1.222.0: also para, another
  * calendar, and outro, a series that turns into another event («depois de feita»); antes: the event as the screen knows it
- * (lib/trocar.js, mudar). The uid may be the one of before.
+ * (lib/trocar.js, mudar). The uid may be the one of before. avisar (1.235.0): the minutes of the Avisar antes; null: none; not
+ * sent: as it was.
  */
-async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_range, para, outro, antes } = {}) {
+async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_range, para, outro, antes, avisar } = {}) {
   if (!isCal(entityId) || (para && !isCal(para))) throw coded("invalid_format", "Não é um calendário");
   if (typeof uid !== "string" || !uid) throw coded("invalid_format", "Evento sem identificador");
   const event = type === "calendar/event/update" ? cleanEvent(ev) : null;
@@ -468,9 +472,18 @@ async function changeEvent(type, entityId, uid, ev, { recurrence_id, recurrence_
   if (event && parseKind(event.description)) home.comecouAqui();
   const so = !!recurrence_id && recurrence_range !== "THISANDFUTURE";
   const era = event && !so ? raw || home.findRaw(entityId, uid) : null;
+  const deAntes = raw || home.vezDe(entityId, uid, recurrence_id); // para o aviso de quem é dono
+  const avisava = home.agenda.doEvento(entityId, { uid, recurrence_id });
   const res = await home.trocas.mudar({ cal: entityId, uid, rid: typeof recurrence_id === "string" ? recurrence_id : "", proximos: recurrence_range === "THISANDFUTURE", para, outro: outro === true, event, raw });
   if (event && parseKind(event.description)) home.noteCalendar(res.entity_id);
   if (era) home.remedioMudou(era, event, uid); // 1.232.0: o que há em casa vai com o nome novo
+  if (event) {
+    const min = avisar === undefined && recurrence_range === "THISANDFUTURE" ? (avisava ? avisava.min : undefined) : avisar;
+    // este e os próximos: a parte nova da série pode ser outro evento
+    if (recurrence_range === "THISANDFUTURE" && min != null) home.agenda.guardaNovo(res.entity_id, event, min);
+    else if (min !== undefined && !parseKind(event.description)) home.agenda.guarda(res.entity_id, res.uid, min, so ? recurrence_id : "");
+  }
+  if (deAntes) home.agenda.mudou({ cal: entityId, para: res.entity_id, antes: deAntes, depois: event });
   return res;
 }
 
@@ -1579,6 +1592,8 @@ async function acharChave(cal, titulo, inicio) {
   }
   throw coded("not_found", "Não achei o item no calendário: abra-o e anexe de novo.");
 }
+
+home.agenda.achar = acharChave; // 1.235.0 (CR-N07)
 
 /** A pasta de agora dos anexos que uma janela ainda aberta chama pela de antes (o item trocou de uid). */
 function pastaDeAgora(hash) {

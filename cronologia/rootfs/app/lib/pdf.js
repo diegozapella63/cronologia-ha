@@ -251,6 +251,7 @@ export class Pdf {
     this.producer = producer;
     this.pages = [];
     this.glyphs = new Map();
+    this.jpegs = new Map();
     this.addPage();
   }
 
@@ -310,6 +311,14 @@ export class Pdf {
     // the spacing is kept by the graphics state: q … Q gives it back to the next texts
     const t = `BT ${font} ${spacing ? `${n(spacing)} Tc ` : ""}${rgb(color)} rg ${n(left)} ${n(this.H - y)} Td ${show.join(" ")} ET`;
     this.ops.push(spacing ? `q ${t} Q` : t);
+    return this;
+  }
+
+  /** A photo in the box (x, y, w, h), y from the top. foto: {w, h, cores: 1 | 3, data: the bytes of the JPEG, which go as they are};
+   * key: the same photo drawn twice goes once in the file. */
+  jpeg(x, y, w, h, key, foto) {
+    if (!this.jpegs.has(key)) this.jpegs.set(key, { ...foto, name: `Jp${this.jpegs.size + 1}` });
+    this.ops.push(`q ${n(w)} 0 0 ${n(h)} ${n(x)} ${n(this.H - y - h)} cm /${this.jpegs.get(key).name} Do Q`);
     return this;
   }
 
@@ -383,6 +392,10 @@ export class Pdf {
     for (const g of this.glyphs.values()) {
       const mask = add(stream(`/Type /XObject /Subtype /Image /Width ${g.w} /Height ${g.h} /ColorSpace /DeviceGray /BitsPerComponent 8`, g.alpha));
       xobjs.push(`/${g.name} ${add(stream(`/Type /XObject /Subtype /Image /Width ${g.w} /Height ${g.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask ${mask} 0 R`, g.rgb))} 0 R`);
+    }
+    for (const j of this.jpegs.values()) {
+      const head = `<< /Type /XObject /Subtype /Image /Width ${j.w} /Height ${j.h} /ColorSpace /${j.cores === 1 ? "DeviceGray" : "DeviceRGB"} /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.data.length} >>\nstream\n`;
+      xobjs.push(`/${j.name} ${add(Buffer.concat([Buffer.from(head), j.data, Buffer.from("\nendstream")]))} 0 R`);
     }
     const xres = xobjs.length ? ` /XObject << ${xobjs.join(" ")} >>` : "";
     const kids = [];

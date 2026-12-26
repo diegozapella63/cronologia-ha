@@ -42,6 +42,7 @@ O Home Assistant baixa o app já montado.
 - **Recompensas**: placar da casa com pontos por tarefa feita, **deméritos** que tiram pontos, pontos avulsos, quem está na frente, o prêmio da semana (ou do mês), o extrato de cada ponto, o histórico de quem venceu e um **lembrete diário** no celular com quem está ganhando (o toque abre as Recompensas).
 - **Férias**: de quando até quando rotinas, tarefas, deméritos e manutenção ficam pausados (os remédios continuam), com um card na Agora para ninguém achar que sumiu tudo.
 - **Aviso de remédio no celular** (liga em **Mais › Configurações › Opções**) pelo app Home Assistant, com **Tomei** e **Adiar 15 min** no aviso, e de novo se atrasar, também para quem cuida (o remédio do pet vai para o celular de alguém).
+- **A agenda avisa no celular**: em cada compromisso, **Avisar antes** (10 minutos, 1 hora, 1 dia ou o tempo que você quiser), para a pessoa do calendário; e, se você ligar, quando outra pessoa muda a sua agenda. No Adicionar, a janela diz com o que o horário bate
 - **Lembrar alguém**: um toque manda a rotina para o celular de uma pessoa da casa, que conclui no próprio aviso.
 - **Contas do GerencIA**: com o [GerencIA](https://github.com/diegozapella63/gerencia-ha) instalado, as contas e faturas aparecem aqui e o **Paguei** dá baixa lá.
 - **Quanto resta do remédio**: diga quantos há em casa. Cada dose tomada desconta, o Agora avisa 5 dias antes de acabar, e o remédio vai para a lista de compras do EconomIA num toque.

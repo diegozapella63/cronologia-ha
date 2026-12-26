@@ -87,11 +87,24 @@ describe("o cadastro: Opções › Tenho em casa", () => {
   it("vem vazio; a dose que diz a quantidade não pergunta quanto sai", async () => {
     const app = await abrir();
     const f = await editar(app, OMEGA);
-    assert.equal(t(app._renderEstoqueForm(f)), "Opções Tenho em casa O Agora avisa 5 dias antes de acabar. Cada dose tomada desconta daqui.");
+    assert.equal(t(app._renderEstoqueForm(f)), "Opções Tocar no silencioso Se ninguém marcar Tomei, o segundo aviso toca como um despertador. Tenho em casa O Agora avisa 5 dias antes de acabar. Cada dose tomada desconta daqui.");
     assert.equal(escreve(campo(app._renderEstoqueForm(f), "Tenho em casa"), "3x"), "3");
-    assert.match(t(app._renderEstoqueForm(app._form)), /^Opções · 3 cápsulas em casa Tenho em casa/);
+    assert.match(t(app._renderEstoqueForm(app._form)), /^Opções · 3 cápsulas em casa Tocar no silencioso .* Tenho em casa/);
     assert.equal(campo(app._renderEstoqueForm(app._form), "Sai a cada dose"), undefined);
     assert.match(t(app._renderEstoqueForm({ ...app._form, dose: "15 gotas" })), /1 ml tem cerca de 20 gotas\./);
+  });
+  it("1.235.0: o Tocar no silencioso: grava no remédio, a linha fechada diz, e some com os avisos desligados", async () => {
+    const app = await abrir();
+    const f = await editar(app, OMEGA);
+    const chave = controls(app._renderEstoqueForm(f)).find((c) => c.aria === "Tocar no silencioso");
+    chave.on.change({ target: { checked: true } });
+    assert.equal(app._form.alto, true);
+    assert.match(t(app._renderEstoqueForm(app._form)), /^Opções · Toca no silencioso Tocar/);
+    assert.match(app._kindEvents(app._form)[0].description, /\nTocar no silencioso: sim/);
+    app._setForm({ tem: "3" });
+    assert.match(t(app._renderEstoqueForm(app._form)), /^Opções · Toca no silencioso, 3 cápsulas em casa Tocar/);
+    assert.equal(app._soEstoque(app._form), false, "com a chave mudada, o remédio também muda na agenda");
+    assert.doesNotMatch(t(app._renderEstoqueForm({ ...app._form, alert: false })), /Tocar no silencioso/, "sem o aviso no celular, não há o que tocar");
   });
   it("«50 mg» não diz quantos: aparece o Sai a cada dose, com 1, e só com o Tenho em casa preenchido", async () => {
     const app = await abrir();

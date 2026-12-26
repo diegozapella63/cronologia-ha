@@ -252,6 +252,8 @@ async function novoApp() {
 
 describe("o Repete do compromisso com o Outro", () => {
   const REPETE = "De quanto em quanto tempo se repete";
+  // 1.235.0: o Avisar antes também tem o seu Outro; o do Repete é o da barra
+  const outroDoRepete = (app) => controls(app._renderFormSheet()).find((c) => c.text === "Outro" && /role="radio"/.test(c.attrs)).on.click();
   const repetir = (app) => /<div class="seg seg-grid rep-seg"[\s\S]*?<\/div>/.exec(render(app._renderFormSheet()).html)[0];
 
   it("abre com a unidade da que estava, guarda os dias da semana e volta a uma pronta sem o «a cada»", async () => {
@@ -259,11 +261,11 @@ describe("o Repete do compromisso com o Outro", () => {
     app._openForm({ date: new Date(2026, 11, 20) });
     await espera(0);
     const v = () => app._renderFormSheet();
-    click(v(), "Outro");
+    outroDoRepete(app);
     assert.deepEqual([app._form.cada, app._form.repeat, app._form.rrule], [{ n: 2, unit: "semanas" }, "WEEKLY", "FREQ=WEEKLY;INTERVAL=2"], "do Não: a cada 2 semanas");
     assert.match(repetir(app), /class="on" role="radio" aria-checked="true" data-valor=""[\s\S]*<span>Outro<\/span>/);
     assert.match(text(v()), /Repete · A cada 2 semanas Não Todo dia Toda semana Todo mês Todo ano Outro A cada dias semanas meses anos/);
-    click(v(), "Outro"); // já aberto: fica como está
+    outroDoRepete(app); // já aberto: fica como está
     // os dias da semana, com o a cada 2
     const dom = controls(v()).find((c) => c.aria === "ter" || c.aria === "Ter" || /^T Terça$/.test(c.text));
     dom.on.click();
@@ -281,7 +283,7 @@ describe("o Repete do compromisso com o Outro", () => {
     assert.deepEqual([app._form.cada, app._form.repeat, app._form.rrule], [null, "WEEKLY", `FREQ=WEEKLY;${dias}`]);
     // de outra pronta, a unidade dela
     click(v(), "Todo mês");
-    click(v(), "Outro");
+    outroDoRepete(app);
     assert.deepEqual([app._form.cada, app._form.repeat, app._form.rrule], [{ n: 2, unit: "meses" }, "MONTHLY", "FREQ=MONTHLY;INTERVAL=2"], "os dias da semana saem com a unidade");
     const ev = app._eventFromForm({ ...app._form, title: "Jantar" });
     assert.equal(ev.rrule, "FREQ=MONTHLY;INTERVAL=2");
@@ -326,7 +328,7 @@ describe("o Repete do compromisso com o Outro", () => {
     const v = () => text(app._renderFormSheet());
     click(app._renderFormSheet(), "Toda semana");
     assert.match(v(), /Toda semana \(/, "o Toda semana diz os dias");
-    click(app._renderFormSheet(), "Outro");
+    outroDoRepete(app);
     assert.match(v(), /A cada 2 semanas \(/, "o Outro das semanas, também");
     for (const n of ["", "0", "99"]) {
       escreve(app._renderFormSheet(), n, REPETE);

@@ -17,6 +17,7 @@ import { appTitle, trackerDevices, trackerPhones } from "./phones.js";
 import { calendariosComCor, coresDasPessoas } from "./cores.js";
 import { Longe } from "./longe.js";
 import { Trocas } from "./trocar.js";
+import { AgendaAvisa } from "./agenda-avisa.js";
 import { medKey } from "./medinfo.js";
 import { estoqueDaCasa, saiDaDose } from "./estoque.js";
 import { diaDe } from "./series.js";
@@ -100,6 +101,12 @@ export class Home {
     this.longe = new Longe({ store, log, pausa: pausaLonge, ler: (cal, de, ate) => this.fetchRange(cal, de.toISOString(), ate.toISOString()), mudou: () => this.changed() });
     // 1.222.0: o evento que troca de uid (lib/trocar.js); o server.js dá a leitura do Home Assistant (casa) e os anexos (mover)
     this.trocas = new Trocas({ store, log, home: this, casa: () => ({ ler: async (id) => this.eventosDe(id), pode: (id) => this.features(id), mandar: (msg) => this.ha.send(msg), espera: async () => {}, log }) });
+    // 1.235.0 (CR-N07): o Avisar antes dos compromissos e o aviso de quando outra pessoa muda; o server.js dá o achar
+    this.agenda = new AgendaAvisa({
+      store, log, home: this, url: ingressUrl,
+      achar: async () => Promise.reject(new Error("não achei no calendário")),
+      mandar: (celular, aviso) => this.ha.send({ type: "call_service", domain: "notify", service: celular, service_data: ofApp(aviso) }),
+    });
     this.persons = new Map(); // person.x -> {id, name, trackers}
     this.targets = new Set(); // mobile_app_x
     this.trackerDevices = null; // device_tracker.x -> {name, mobile}: from the registries (null: by the id)
@@ -440,7 +447,7 @@ export class Home {
     // quando ela já saiu dos remédios de hoje
     this.ontem = occs
       .filter((o) => o.k.kind === "remedio" && !o.allDay && o.start >= t0 - DAY && o.start < t0 && !this.store.data.checks[o.key])
-      .map((o) => ({ key: o.key, summary: o.raw.summary || "", start: o.raw.start, who: o.k.who, dose: o.k.dose, alert: o.k.alert, time: hm(o.start) }));
+      .map((o) => ({ key: o.key, summary: o.raw.summary || "", start: o.raw.start, who: o.k.who, dose: o.k.dose, alert: o.k.alert, alto: !!o.k.alto, time: hm(o.start) }));
     const people = this.peopleInfo(out.names);
     delete out.names;
     // 1.191.0: as Mais puladas e as Esquecidas do fim de Mais › Rotinas (das marcas de 120 dias, que o índice não leva)
@@ -452,7 +459,7 @@ export class Home {
       for (const e of estoque) e.na_lista = this.compras.naLista(e.nome);
       this.compras.olha(estoque.map((e) => e.nome));
     }
-    this.index = { ...out, estoque, compras, people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, ...(this.noites ? { sono: this.noites.index(people, new Date(now)) } : {}), score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
+    this.index = { ...out, estoque, compras, avisar: this.agenda.indice(), people, caregivers, tracked: [...this.tracked.keys()], gerencia: this.gerencia.state, odisseia: this.odisseia.state, ...(this.noites ? { sono: this.noites.index(people, new Date(now)) } : {}), score: this.scoreIndex(now), todos: this.todos && this.store.data.app.resolvia_on === true ? this.todos.index(now, this.store.data.app.todo_hidden || [], { undated: !!this.store.data.app.todo_undated, exclude: this.mirror ? this.mirror.uids() : null }) : { lists: [], items: [] }, mirror: this.mirror ? this.mirror.status() : null, correria: this.correria ? this.correria() : null, test: this.lastTest, feriados: this.feriados ? this.feriados() : {} };
     const json = JSON.stringify({ ...this.index, at: null, meds: this.index.meds.map((m) => ({ ...m, late_min: Math.floor(m.late_min / 5) })) });
     if (json !== this.indexJson) {
       this.indexJson = json;
@@ -524,6 +531,7 @@ export class Home {
     this.rollover().catch((err) => this.log.warn(`Placar: ${err.message}`));
     this.rebuild();
     this.sendAlerts().catch((err) => this.log.warn(`Avisos: ${err.message}`));
+    if (this.ha.ready) this.agenda.tick().catch((err) => this.log.warn(`Avisar antes: ${err.message}`));
     this.scoreReminder().catch((err) => this.log.warn(`Lembrete do placar: ${err.message}`));
   }
 
@@ -619,13 +627,15 @@ export class Home {
       const start = msOf(m.start);
       const sent = this.store.data.sent[m.key] || {};
       const own = this.phonesOf(m.who);
-      const lateMs = late * 60000;
+      // 1.235.0, CR-N01: o que toca no silencioso avisa de novo mesmo sem o Se não tomar, meia hora depois
+      const depois = late || (m.alto ? 30 : 0);
+      const lateMs = depois * 60000;
       if (!sent.on && now >= start && now - start < Math.max(Math.min(lateMs, 2 * 3600 * 1000), 30 * 60000)) {
         await this.notify(m, own.length ? own : caregivers, "on");
       } else if (sent.snooze_until && now >= Date.parse(sent.snooze_until)) {
         delete sent.snooze_until;
         await this.notify(m, own.length ? own : caregivers, "snoozed");
-      } else if (late > 0 && !sent.late && !sent.snooze_until && now >= start + lateMs && now - start < lateMs + 3 * 3600 * 1000) {
+      } else if (depois > 0 && !sent.late && !sent.snooze_until && now >= start + lateMs && now - start < lateMs + 3 * 3600 * 1000) {
         await this.notify(m, [...new Set([...own, ...caregivers])], "late");
       }
     }
@@ -636,6 +646,9 @@ export class Home {
     if (!targets.length) return;
     const h = hashOf(m.key);
     const late = stage === "late";
+    // 1.235.0, CR-N01 (Tocar no silencioso): o primeiro aviso vem como sempre; o seguinte, o do Adiar e o do atraso, toca como um
+    // despertador. No iPhone é o aviso crítico; no Android, o canal do alarme (cada celular só olha o seu)
+    const alto = !!m.alto && stage !== "on";
     const who = m.who ? `${m.who} · ` : "";
     const title = late ? `⚠️ ${m.summary} atrasado` : `💊 ${m.summary}`;
     const message = late
@@ -645,7 +658,7 @@ export class Home {
     const data = {
       tag: `cronologia-${h}`,
       group: "cronologia-remedios",
-      channel: "Remédios",
+      channel: alto ? "alarm_stream" : "Remédios",
       importance: "high",
       priority: "high",
       ttl: 0,
@@ -654,7 +667,7 @@ export class Home {
         { action: `CRONOLOGIA_TOMEI_${h}`, title: "Tomei" },
         { action: `CRONOLOGIA_ADIAR_${h}`, title: `Adiar ${SNOOZE_MIN} min` },
       ],
-      push: { "interruption-level": "time-sensitive" },
+      push: alto ? { "interruption-level": "critical", sound: { name: "default", critical: 1, volume: 1 } } : { "interruption-level": "time-sensitive" },
       ...(url ? { url, clickAction: url } : {}),
     };
     for (const target of targets) {
@@ -1450,6 +1463,13 @@ export class Home {
   findRaw(cal, uid) {
     const agora = this.trocas.atual(cal, uid);
     return this.eventosDe(agora.cal).find((e) => e.uid === agora.uid);
+  }
+
+  /** 1.235.0: o dia rid de uma série (sem ele, o evento), como o calendário o tem agora. */
+  vezDe(cal, uid, rid = "") {
+    const agora = this.trocas.atual(cal, uid, rid);
+    const dele = this.eventosDe(agora.cal).filter((e) => e.uid === agora.uid);
+    return dele.find((e) => (e.recurrence_id || "") === (agora.rid || "")) || (rid ? undefined : dele[0]);
   }
 
   /** Maintenance done today: the event moves to today + interval, with today in its history. */

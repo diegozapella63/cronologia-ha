@@ -46,6 +46,7 @@ import { MemoriaMixin, memoriaStyles, recolherMs } from "./memoria-card.js";
 import { AgoraResumoMixin, agoraResumoStyles, filaDoAgora } from "./agora-resumo.js"; // 1.182.0: a folhinha e o Resumo do Agora
 import { AnexosMixin, anexosStyles } from "./anexos-ui.js"; // 1.193.0: os Anexos das contas, manutenções e remédios
 import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Informações médicas nos remédios
+import { AvisarMixin } from "./avisar-ui.js"; // 1.235.0: o Avisar antes
 import { MudouMixin } from "./mudou.js"; // 1.221.0: outra pessoa mudou o compromisso com a janela aberta
 import { SonoMixin } from "./sono-ui.js"; // 1.232.0: A noite (o Google Health do Home Assistant)
 import { EstoqueMixin } from "./estoque-ui.js"; // 1.232.0: quanto resta do remédio
@@ -173,7 +174,7 @@ export const sheetIc = (t = "") =>
   /^Falar|disse/.test(t) ? "mic" : /^Colar/.test(t) ? "clipboard-paste" : /^Tarefa/.test(t) ? "list-checks" : /^Conversa/.test(t) ? "message-circle" : "calendar";
 /** The icon of the title of an option or of a field, by its words (when its template brings none). */
 const LABEL_IC = [
-  [/^Tipo/, "layout-grid"], [/^Tenho em casa|^Quantos você comprou/, "package"], [/^Sai a cada dose/, "pill"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
+  [/^Tipo/, "layout-grid"], [/^Tocar no silencioso/, "bell-ring"], [/^Tenho em casa|^Quantos você comprou/, "package"], [/^Sai a cada dose/, "pill"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
   [/Trechos no Agora/, "notebook-pen"], [/^A noite no Agora/, "moon"], [/^O que sai na agenda/, "tv"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
   [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
   [/recompensas|^Marcar|pontos|^Pontos|placar|ganha|^Quantos pontos/i, "trophy"], [/^Se .* vencer/, "crown"], [/^Resultado|^Lembrete|^Avisar|^Aviso/, "bell"],
@@ -247,7 +248,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))))))))) {
+class CronologiaApp extends AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
@@ -1957,6 +1958,9 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
     }
     // an event that already has a place or notes shows those fields even with Local e observações off
     f.details = !!(String(f.location || "").trim() || String(f.notes || "").trim());
+    // 1.235.0 (CR-N07): o aviso dele (o do Duplicar vai junto)
+    f.avisar = f.avisarEra = ev ? this._avisarDe(ev) : null;
+    f.avisarOutro = null;
     if (f.mode === "edit") this._oQueHavia(ev);
     this._openSheet("form", f);
     if (f.mode === "add" && !f.title) {
@@ -2044,9 +2048,10 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
     if (this._form.saving) return;
     if (this._form.kind) return this._saveKindForm(outro);
     let f = this._tiraFrase(); // 1.233.0: o nome sem a data que ele disse
-    let ev;
+    let ev, avisar;
     try {
       ev = this._eventFromForm(f);
+      avisar = this._avisarDoForm(f);
     } catch (err) {
       this._showToast(err.message);
       this._recusar(err.campo);
@@ -2058,17 +2063,17 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
     f = this._form;
     if (f.mode === "edit" && f.rid && cal.canUpdate) {
       // A repeating event: ask what to change. 1.222.0: por cima da janela: o X da pergunta volta para o que foi escrito
-      this._openSubSheet("scope", { action: "edit", ...f, event: ev });
+      this._openSubSheet("scope", { action: "edit", ...f, event: ev, avisarNovo: avisar });
       return;
     }
     this._setForm({ saving: true });
     try {
       if (f.mode === "add") {
-        await this.api.createEvent(f.cal, ev, this._numeroDoSalvar(f));
+        await this.api.createEvent(f.cal, ev, { ...this._numeroDoSalvar(f), ...avisar });
         if (outro) this._abrirOutro(() => this._openForm({ date: fromYmd(diaSemFrase(f)), cal: f.cal }), f.cal);
         else this._done(`Evento criado ${this._emCal(cal)}`, f.cal, ev.start);
       } else {
-        await this._mudarEvento(f, ev);
+        await this._mudarEvento(f, ev, avisar);
         this._done(f.cal !== f.origCal ? `Evento movido ${this._emCal(cal, 24, "para")}` : f.rid && !cal.canUpdate ? "Evento salvo · a série recomeça neste dia" : "Evento salvo", f.cal, ev.start);
       }
     } catch (err) {
@@ -2138,7 +2143,7 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
       if (f.action === "edit") {
         let ev = f.event;
         if (choice === "one") ev = this._eventFromForm(f, { keepRrule: false });
-        await this.api.updateEvent(f.cal, f.uid, ev, opts);
+        await this.api.updateEvent(f.cal, f.uid, ev, { ...opts, ...f.avisarNovo });
         const falha = await this._saveEstoqueFromForm(f, choice === "one" ? this._estoqueDaSerie(f) : {}); // 1.232.0
         this._done(falha || (choice === "one" ? "Só este evento foi alterado" : "Este e os próximos foram alterados"), f.cal, ev.start);
       } else {
@@ -4665,6 +4670,7 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
          (Usar recompensas e os ajustes) nas Opções; o Mais › Recompensas fica com os deméritos e o que vale pontos */}
       ${'' /* 1.162.0 (o dono: "a opção de avisar no celular deve ficar dentro de opções"): o aviso de remédio no celular */}
       ${this._renderAlertsPanel("aviso")}
+      ${this._renderAgendaAvisos()}
       ${this._renderScoreSettings()}
       ${this._renderShortcut()}
     `;
@@ -5344,6 +5350,7 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
         <div class="ev-facts">
           <div class="fact">${icon("clock")}<span>${when}</span></div>
           ${e.rrule ? html`<div class="fact">${icon("repeat")}<span>${rruleLabel(e.rrule)}</span></div>` : nothing}
+          ${this._renderAvisarFato(e)}
           ${e.location ? html`<a class="fact link" href=${mapsUrl(e.location)} target="_blank" rel="noopener noreferrer">${icon("map-pin")}<span>${e.location}</span>${icon("external-link", "sm")}</a>` : nothing}
           ${e.kind ? this._renderKindFacts(e, "info") : nothing}
           ${e.description && !e.kind
@@ -5440,7 +5447,7 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
       <div class="field ev-hours">
         <!-- 1.86.2: Começa is the day; Horário, the hours: the parts of the day and the lengths first, then from and until -->
         <div class="flabel-row"><span class="flabel">Horário<span class="fl-val">· ${f.allDay ? "Dia todo" : f.endDate ? `${f.start} até ${f.end}, ${dateText(f.endDate)}` : part ? part.label : `${f.start} até ${f.end}`}</span></span>
-          <label class="mini-switch"><span>Dia todo</span><span class="switch"><input type="checkbox" switch role="switch" .checked=${f.allDay} @change=${(e) => this._setForm({ allDay: e.target.checked })} aria-label="Dia todo" /><span class="track"></span></span></label>
+          <label class="mini-switch"><span>Dia todo</span><span class="switch"><input type="checkbox" switch role="switch" .checked=${f.allDay} @change=${(e) => this._setForm({ allDay: e.target.checked, ...this._avisarDiaTodo(f, e.target.checked) })} aria-label="Dia todo" /><span class="track"></span></span></label>
         </div>
         ${f.allDay
           ? nothing
@@ -5457,7 +5464,8 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
                 <span class="tl">até</span>
                 ${timeField(f.end, (v) => this._setForm({ end: v }), { label: "Termina" })}
               </div>
-              ${overnight ? html`<div class="field-hint">${icon("info")}<span>Termina no dia seguinte.</span></div>` : nothing}`}
+              ${overnight ? html`<div class="field-hint">${icon("info")}<span>Termina no dia seguinte.</span></div>` : nothing}
+              ${this._renderBateCom(f)}`}
       </div>
       ${/* 1.215.0 (o dono, com o print do Novo evento: "Até deve ficar abaixo do horário"): Começa › Horário › Até › Repete */ ""}
       ${f.allDay
@@ -5478,6 +5486,7 @@ class CronologiaApp extends LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(
         ${f.rrule && freqOf(f.rrule) === f.repeat && f.repeat !== "WEEKLY" && (!f.cada || cadaVale(f.cada)) && rruleLabel(f.rrule) !== (f.cada ? `A cada ${quanto(f.cada)}` : (REPEATS.find((r) => r.id === f.repeat) || {}).label) ? html`<div class="field-hint">${icon("repeat")}<span>${rruleLabel(f.rrule)}</span></div>` : nothing}
         ${this._curtos(f.repeat)}
       </div>
+      ${this._renderAvisarAntes(f)}
       ${this._app("event_details", false) === true || f.details
         ? html`<div class="field fold-txt">
               <span class="flabel">Local${(f.location || "").trim() ? html`<span class="fl-val">· ${f.location.trim()}</span>` : nothing}</span>

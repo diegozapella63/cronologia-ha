@@ -65,7 +65,7 @@ async def main():
         # 1.60.0: the CorrerIA with the apps of the family, before the AI; 1.61.0: the MemorIA before it
         check(heads["Integrações"] == ["Contas do GerencIA", "Tarefas do ResolvIA", "MemorIA", "OdisseIA", "CorrerIA", "Voos (AirLabs)", "IA", "Memória da IA", "Falar", "Uso da IA", "Sensores no Home Assistant"], f"Integrações ({heads['Integrações']})")
         check(await a.locator(".mais-head .mais-ic svg").count() == len(heads["Opções"]), "each heading has its icon")
-        check(heads["Aparência"] == ["Tema", "Cor do app"] and heads["Opções"] == ["Adicionar", "Feriados", "Anexos", "Semana", "Avisos de remédio no celular", "Placar"], f"Aparência: Tema and Cor do app; Opções: Adicionar, Feriados (1.192.0), Anexos (1.193.0), Semana, the medicine alerts and the Placar ({heads['Opções']})")
+        check(heads["Aparência"] == ["Tema", "Cor do app"] and heads["Opções"] == ["Adicionar", "Feriados", "Anexos", "Semana", "Avisos de remédio no celular", "Avisos da agenda no celular", "Placar"], f"Aparência: Tema and Cor do app; Opções: Adicionar, Feriados (1.192.0), Anexos (1.193.0), Semana, the medicine alerts and the Placar ({heads['Opções']})")
         # AI on by default: Novo shows the import strip
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(400)
         check(await a.locator(".sheet .imp-tile").count() == 3, "AI on: Novo has Colar mensagem, Escolher fotos, Digitalizar")

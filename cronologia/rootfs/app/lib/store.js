@@ -12,6 +12,7 @@ import { dadosSeguem, msDaVez } from "./series.js";
 import { PERFIS, KEY_RE, MAX_MED_INFO, cleanSaved } from "./medinfo.js";
 import { cleanEstoque, tira, soma } from "./estoque.js";
 import { limpaVez } from "./reveza.js";
+import { limpaAvisar } from "./agenda-avisa.js";
 import { scoreEvery } from "./score.js";
 
 export const COLORS = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
@@ -157,6 +158,8 @@ function cleanApp(raw) {
   // 1.192.0: Mais › Configurações › Opções › Feriados: on unless turned off (false); null = back to on
   if ("feriados" in raw) out.feriados = raw.feriados === false ? false : null;
   // 1.193.0 (os Anexos): Opções › Anexos › Permitir mandar receitas ao Gemini Notebook (dado de saúde: desligado de início)
+  // 1.235.0 (CR-N07): a pessoa do calendário fica sabendo quando outra muda um compromisso dela
+  if ("agenda_mudou" in raw) out.agenda_mudou = raw.agenda_mudou === true ? true : null;
   if ("notebook_receitas" in raw) out.notebook_receitas = raw.notebook_receitas === true ? true : null;
   // Mais › Configurações › Integrações › Usar IA: off hides the AI import (and the server refuses to read with AI)
   if ("ai_off" in raw) out.ai_off = raw.ai_off ? true : null;
@@ -282,7 +285,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list, ...dona } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, avisar: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0 } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -342,6 +345,7 @@ function normalize(raw, strict = false) {
     const e = KEY_RE.test(k) ? cleanEstoque(v) : null;
     if (e) out.estoque[k] = e;
   }
+  out.avisar = limpaAvisar(raw.avisar); // 1.235.0 (CR-N07): o Avisar antes de cada compromisso (lib/agenda-avisa.js)
   // 1.232.0 (CR-R02): de quem é a vez em cada rotina que reveza (lib/reveza.js)
   for (const [id, v] of Object.entries(obj(raw.vez)).slice(-MAX_VEZ)) {
     const x = limpaVez(v);
@@ -947,7 +951,7 @@ export class Store {
     const quando = (k, v) => Math.max(Date.parse(v && v.at), msDaVez(k.slice(k.lastIndexOf("|") + 1)) || 0);
     for (const [k, v] of Object.entries(this.data.checks)) if (!(now - quando(k, v) < KEEP_CHECKS_DAYS * 86400000)) delete this.data.checks[k];
     for (const [k, v] of Object.entries(this.data.sent)) {
-      const last = Math.max(...["on", "late", "snoozed", "snooze_until", "mudou"].map((s) => Date.parse(v && v[s]) || 0));
+      const last = Math.max(...["on", "late", "snoozed", "snooze_until", "mudou", "antes"].map((s) => Date.parse(v && v[s]) || 0));
       if (now - last > 3 * 86400000) delete this.data.sent[k];
     }
   }

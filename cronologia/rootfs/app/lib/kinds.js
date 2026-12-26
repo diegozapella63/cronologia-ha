@@ -12,7 +12,7 @@
 import { feriado } from "./feriados.js";
 
 export const KINDS = {
-  remedio: { tag: "#remédio", label: "Remédio", fields: { dose: "Dose", who: "Quem toma", alert: "Aviso no celular" } },
+  remedio: { tag: "#remédio", label: "Remédio", fields: { dose: "Dose", who: "Quem toma", alert: "Aviso no celular", alto: "Tocar no silencioso" } },
   conta: { tag: "#conta", label: "Conta a pagar", fields: { value: "Valor" } },
   rotina: { tag: "#rotina", label: "Rotina da casa", fields: { who: "Quem faz", points: "Pontos", period: "Período", after: "Volta", history: "Feito em", room: "Cômodo", equip: "Equipamento", skipHolidays: "Feriados", reveza: "Reveza" } },
   manutencao: { tag: "#manutenção", label: "Manutenção", fields: { who: "Quem faz", every: "A cada", warn: "Avisar", history: "Feito em", points: "Pontos", room: "Cômodo", equip: "Equipamento" } },
@@ -218,6 +218,7 @@ export function parseKind(description) {
     out.dose = raw.dose || "";
     out.who = raw.who || "";
     out.alert = !/^(nao|desligado|off)/.test(foldText(raw.alert));
+    if (/^sim/.test(foldText(raw.alto))) out.alto = true; // 1.235.0, CR-N01: o segundo aviso toca como despertador
   } else if (kind === "conta") {
     out.value = parseMoney(raw.value);
   } else if (kind === "rotina") {
@@ -294,6 +295,7 @@ export function buildDescription(k) {
     add(L.dose, k.dose);
     add(L.who, k.who);
     if (k.alert === false) add(L.alert, "não");
+    if (k.alto) add(L.alto, "sim");
   } else if (k.kind === "conta") {
     add(L.value, k.value != null ? formatMoney(k.value) : "");
   } else if (k.kind === "rotina") {
@@ -671,7 +673,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new 
       if (start < t0 || start >= t1) continue;
       const taken = checks[key] || null;
       const state = taken ? (taken.skipped ? "pulado" : "tomado") : now < start ? "depois" : now < start + lateMs ? "agora" : "atrasado";
-      out.meds.push({ ...base, kind: "remedio", dose: k.dose, who: k.who, alert: k.alert && alertsOn, time: allDay ? "" : hmOf(start), taken, state, late_min: state === "atrasado" || state === "agora" ? Math.floor((now - start) / 60000) : 0, phone: !!reach(k.who) });
+      out.meds.push({ ...base, kind: "remedio", dose: k.dose, who: k.who, alert: k.alert && alertsOn, ...(k.alto ? { alto: true } : {}), time: allDay ? "" : hmOf(start), taken, state, late_min: state === "atrasado" || state === "agora" ? Math.floor((now - start) / 60000) : 0, phone: !!reach(k.who) });
     } else if (k.kind === "rotina" && k.after && !raw.rrule) {
       // One event, always the next time: shown from its day on (late ones stay until done), and as done today after "Feito"
       const id = `${cal}|${raw.uid || raw.summary}`;
@@ -751,6 +753,7 @@ export function buildIndex({ occurrences, checks = {}, parts = {}, turnos = new 
       ...daVez(`${o.base.cal}|${o.base.uid || o.base.summary || ""}`, k),
       dose: k.dose || "",
       alert: k.kind === "remedio" ? !!k.alert : null,
+      ...(k.alto ? { alto: true } : {}),
       points: k.points || 0,
       every: k.every || null,
       after: k.after || null,

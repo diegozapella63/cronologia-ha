@@ -560,6 +560,50 @@ describe("cadastros and placar", () => {
 
 // ------------------------------------------------------------------ creating
 
+describe("1.235.0: o Avisar antes e o Tocar no silencioso", () => {
+  it("criar e editar com avisar_antes; a leitura diz quando avisa", async () => {
+    const s = setup();
+    await s.call("criar_compromisso", { titulo: "Reunião", data: "amanhã", inicio: "9h", avisar_antes: "1 hora" });
+    assert.deepEqual(s.calls.at(-1)[3], undefined, "o fake só guarda o evento");
+    const dent = async () => (await s.read("agenda", { de: "2026-11-03", ate: "2026-11-03" })).eventos.find((e) => e.titulo === "Dentista");
+    const { id } = await dent();
+    await s.call("editar_compromisso", { id, avisar_antes: "10 minutos" });
+    assert.equal(s.calls.at(-1)[4].avisar, 10);
+    await s.call("editar_compromisso", { id, avisar_antes: "nao" });
+    assert.equal(s.calls.at(-1)[4].avisar, null);
+    await s.call("editar_compromisso", { id, local: "Clínica Nova" });
+    assert.ok(!("avisar" in s.calls.at(-1)[4]), "sem o pedido, fica como estava");
+    s.home.agenda.guarda("calendar.pessoal", "dent", 1440);
+    assert.equal((await dent()).avisa, "1 dia antes");
+  });
+  it("o que não vale recusa, dizendo o que vale", async () => {
+    const s = setup();
+    const base = { titulo: "Reunião", data: "amanhã" };
+    await s.refused("criar_compromisso", { ...base, inicio: "9h", avisar_antes: "logo" }, /avisar_antes inválido: logo\. Exemplos: 10 minutos/);
+    await s.refused("criar_compromisso", { ...base, inicio: "9h", avisar_antes: "no dia" }, /só vale num compromisso de dia todo/);
+    await s.refused("criar_compromisso", { ...base, avisar_antes: "10 minutos" }, /é em dias, ou no dia/);
+    await s.refused("criar_compromisso", { ...base, tipo: "rotina", avisar_antes: "1 dia" }, /avisar_antes só vale para tipo compromisso/);
+    s.home.calReg = () => ({ "calendar.casa": { platform: "google" }, "calendar.pessoal": { platform: "google" } });
+    await s.refused("criar_compromisso", { ...base, inicio: "9h", calendario: "Casa", avisar_antes: "1 hora" }, /já avisa no celular sozinho/);
+  });
+  it("tocar_no_silencioso no remédio, na criação e na edição; e só nele", async () => {
+    const s = setup();
+    await s.call("criar_compromisso", { titulo: "Cálcio", tipo: "remedio", quem: "Ana", dose: "1 cápsula", inicio: "08:00", repete: "diario", calendario: "Casa", tocar_no_silencioso: true });
+    assert.equal(parseKind(s.calls.at(-1)[2].description).alto, true);
+    await s.refused("criar_compromisso", { titulo: "Reunião", inicio: "9h", tocar_no_silencioso: true }, /tocar_no_silencioso só vale para tipo remedio/);
+  });
+  it("avisos: a agenda, sozinha ou junto", async () => {
+    const s = setup();
+    assert.match((await s.call("avisos", { agenda: true })).texto, /cada pessoa sabe quando outra muda a agenda dela/);
+    assert.equal(s.store.data.app.agenda_mudou, true);
+    assert.equal((await s.read("opcoes")).avisos.agenda, true);
+    await s.call("avisos", { agenda: false, atraso_minutos: 15 });
+    assert.deepEqual([s.store.data.app.agenda_mudou, s.store.data.app.alerts.late], [undefined, 15]);
+    await s.refused("avisos", { agenda: "sim" }, /agenda: true ou false/);
+    await s.refused("avisos", {}, /mande remedios, atraso_minutos, quem_cuida ou agenda/);
+  });
+});
+
 describe("criar_compromisso", () => {
   it("a plain event: one hour by default, in the default calendar, with its id read back", async () => {
     const { call, calls, read } = setup();
@@ -1660,7 +1704,7 @@ describe("1.123.0: what only the screen did", () => {
     let r = await s.read("opcoes");
     assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false, feriados: true, backup_sozinho: true });
     assert.deepEqual(r.recompensas, { ligado: true, participantes: ["Ana", "Beto"], periodo: "semana", avisar_resultado: true, pontuar_a_mao: false, lembrete: "nao", lembrete_para: "todos" });
-    assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [] });
+    assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [], agenda: false });
     assert.deepEqual(r.pessoas, [{ nome: "Ana" }]);
     const t = (await s.call("mudar_opcoes", { semana_comeca: "domingo", local_e_notas: true, placar_na_tela_cheia: false, listas_de_fora: ["mercado"], calendario_padrao: "casa", resolvia: true, marcar_por_outros: true })).texto;
     assert.equal(t, "Opções mudadas: a semana começa no domingo; Local e observações nos compromissos; o Feito pergunta quem fez; o placar sai da Tela cheia; integração com o ResolvIA ligada; de fora da agenda: Mercado; calendário padrão: Casa.");

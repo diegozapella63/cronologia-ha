@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.235.0
+
+- **Avisar antes**: no compromisso, escolha 10 minutos, 1 hora, 1 dia ou **Outro**, e o aviso chega no celular com a hora e o
+  local. Recebe a pessoa do calendário; no calendário da casa, todos. O de dia todo avisa às 9h, no dia ou dias antes.
+- **Bate com**: ao escolher a hora, a janela mostra o outro compromisso do mesmo calendário no mesmo horário.
+- **Avisar quando outra pessoa mudar**: ligue em **Mais › Configurações › Opções › Avisos da agenda no celular**. Se alguém
+  adiciona, muda ou apaga um compromisso seu, chega no seu celular, com o que era e como ficou.
+- **Remédio que toca no silencioso**: no remédio, em **Opções**, ligue **Tocar no silencioso**. O primeiro aviso continua como
+  antes. Se ninguém marcar **Tomei**, o segundo toca como um despertador, também no celular de quem cuida.
+- Os calendários do Google e do Outlook já avisam sozinhos: neles, o **Avisar antes** não aparece.
+- **Na Conversa do CorrerIA**: peça «marca dentista amanhã às 15h e avisa 1 hora antes».
+
 ## 1.234.0
 
 - **Lembrar alguém**: na ficha de uma rotina ou manutenção que falta, escolha uma pessoa da casa. No celular dela aparece «Ana

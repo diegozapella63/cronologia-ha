@@ -292,10 +292,21 @@ Em **Configurações › Opções**, no cartão **Avisos de remédio no celular*
 - **Se não tomar** (15 min, 30 min, 1 hora ou, em **Outro**, até 12 horas depois), avisa de novo, também para **quem cuida**.
 - Quem não tem celular (uma criança, o gato) avisa já na hora a pessoa escolhida para ele ou, sem escolha, **quem cuida**.
 - Quando a dose é marcada, o aviso some dos celulares.
+- **Tocar no silencioso** (1.235.0), em **Opções**, na janela do remédio, começa desligado. O aviso da hora continua como os outros. Se ninguém marcar **Tomei**, o seguinte toca alto, como um despertador, também no celular de quem cuida: é o do atraso, o do **Adiar** ou, com o atraso em **Não**, um 30 minutos depois da dose. No iPhone, ele toca também no Não Perturbe; o app Home Assistant pede a permissão de **Avisos críticos**. No Android, toca pelo volume do despertador; para passar pelo Não Perturbe, libere o canal **alarm_stream** nas notificações do app Home Assistant.
 - Na janela de cada pessoa, em **Mais › Família**, fica o **Calendário** dela: um compromisso dela vai para ele, no **De quem** do Adicionar e pelo CorrerIA ("jantar às 21h10 para a Ana"). Sem escolha, vale o calendário com o nome da pessoa, como "Pessoal (Ana)".
 - Cada pessoa e cada pet tem a sua **cor** (1.213.0): mude em **Cor**, na janela da pessoa, em **Mais › Família**. A **Nova pessoa ou pet** já vem com a cor menos usada. Sem escolha, vale a cor do calendário da pessoa; sem calendário, a próxima cor livre. A cor aparece no avatar e nos botões de pessoa (Quem toma, Quem faz, Quem cuida, De quem, o placar): marcado, o fundo clarinho e a borda na cor dela. A tela continua na cor do app. O ResolvIA e o MemorIA leem essas cores e pintam os botões das mesmas pessoas.
 
 O app olha para a pessoa, nunca para um aparelho: o aviso vai para os celulares ligados a cada pessoa no Home Assistant (os aparelhos com o app Home Assistant em **Configurações › Pessoas**, pelo nome do aparelho no app, mesmo que o rastreador tenha outro nome; um rastreador do roteador não é celular), e a tela mostra só as pessoas. Quem não tem celular (um pet, uma criança, alguém adicionado aqui) tem, na janela dele em **Mais › Família**, os **Avisos no celular**: escolha **Quem cuida** ou uma pessoa da casa. **Quem cuida** também é escolhido entre as pessoas com celular. O **Testar no celular de Ana**, na mesma janela, manda um aviso de teste: ele chega igual ao aviso de verdade, com **Tomei** e **Adiar**, e tocar num deles confirma no celular e na tela do app que o botão chegou ao CronologIA. **Testar no meu celular**, no fim, manda o mesmo teste para o seu celular. Os celulares escolhidos antes da 1.54.0 viram, sozinhos, as pessoas donas deles. Os avisos usam o app Home Assistant do celular (`notify.mobile_app_…`), no canal "Remédios" no Android, com prioridade alta. Cada remédio pode ficar sem aviso (no formulário). Com **Avisar no celular** desligado, nenhum remédio avisa: a opção some do formulário e o remédio diz **Avisos no celular desligados**.
+
+## Avisos da agenda no celular
+
+- **Avisar antes** (1.235.0): na janela de um compromisso, escolha **10 minutos**, **1 hora**, **1 dia** ou, em **Outro**, até 600 minutos, 72 horas ou 30 dias. O aviso traz o nome, a hora e o local. O compromisso de dia todo avisa às 9h: **No dia**, **1 dia** antes ou os dias que você escrever em **Outro**. A ficha mostra **Avisa 1 hora antes**.
+- **Quem recebe**: a pessoa do calendário (em **Mais › Família**). Num calendário sem pessoa, todos da casa que têm celular ligado no Home Assistant. Quem não tem celular avisa no de quem cuida, como nos remédios.
+- Num compromisso que se repete, o aviso vale para todos os dias. Ao editar **Só este**, muda só o daquele dia. Mover ou trocar de calendário leva o aviso junto. O aviso fica nos dados do app: nada é escrito no compromisso.
+- Um aviso escolhido depois da hora dele não toca ao salvar.
+- **Avisar quando outra pessoa mudar**: em **Configurações › Opções › Avisos da agenda no celular**, começa desligado. Quando alguém adiciona, muda ou apaga pelo app (ou pelo CorrerIA) um compromisso no calendário de outra pessoa, ela recebe «Ana mudou Dentista», com o horário de antes e o novo. Várias mudanças seguidas chegam num aviso só.
+- **Bate com**: no Adicionar e no Editar, embaixo do horário, aparece o outro compromisso do mesmo calendário na mesma hora.
+- Os calendários do Google e do Outlook já avisam sozinhos: neles, o **Avisar antes** não aparece, e o app não manda nada.
 
 ## Contas do GerencIA
 
@@ -478,20 +489,6 @@ actions:
   - action: notify.alexa_media_quarto
     data:
       message: "{{ state_attr('sensor.cronologia_proximo_remedio', 'quem') or 'Pessoal' }}, hora de tomar {{ state_attr('sensor.cronologia_proximo_remedio', 'remedio') }}."
-```
-
-```yaml
-# meia hora antes do próximo compromisso, um aviso no celular
-triggers:
-  - trigger: time
-    at:
-      entity_id: sensor.cronologia_proximo
-      offset: "-00:30:00"
-actions:
-  - action: notify.mobile_app_celular_da_ana
-    data:
-      title: "{{ state_attr('sensor.cronologia_proximo', 'titulo') }}"
-      message: "Começa em 30 minutos{{ ' em ' ~ state_attr('sensor.cronologia_proximo', 'local') if state_attr('sensor.cronologia_proximo', 'local') }}."
 ```
 
 ```yaml

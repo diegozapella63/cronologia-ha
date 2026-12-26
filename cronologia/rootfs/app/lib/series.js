@@ -224,6 +224,7 @@ export function dadosSeguem(data, trocas, segue = (k) => chaveSegue(k, trocas)) 
   }
   data.parts = Object.fromEntries(Object.entries(data.parts || {}).map(([k, v]) => [segue(k), partes(v)]));
   data.vez = chaves(data.vez); // 1.232.0: de quem é a vez (lib/reveza.js)
+  data.avisar = chaves(data.avisar); // 1.235.0: o Avisar antes (lib/agenda-avisa.js)
   data.sent = Object.fromEntries(Object.entries(data.sent || {}).map(([k, v]) => (segue(k) === k ? [k, v] : [segue(k), avisada(v, k, segue(k))])));
   for (const x of [...data.score.entries, ...data.score.log]) if (x.key) x.key = segue(x.key);
   return data;

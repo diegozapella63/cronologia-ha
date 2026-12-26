@@ -283,22 +283,24 @@ export class Api {
     return this.call("cronologia/events/list", { entity_id: entityId, start, end });
   }
 
-  /** pedido (1.222.0): o número da janela; com ele, o Salvar de novo (deNovo) acha o que já entrou, em vez de criar outro. */
-  createEvent(entityId, event, { pedido, deNovo } = {}) {
-    return this.call("calendar/event/create", { entity_id: entityId, event, ...(pedido ? { pedido, de_novo: !!deNovo } : {}) });
+  /** avisar (1.235.0): os minutos do Avisar antes; null tira. pedido (1.222.0): o número da janela; com ele, o Salvar de novo (deNovo) acha o que já entrou, em vez de criar outro. */
+  createEvent(entityId, event, { pedido, deNovo, avisar } = {}) {
+    return this.call("calendar/event/create", { entity_id: entityId, event, ...(pedido ? { pedido, de_novo: !!deNovo } : {}), ...(avisar == null ? {} : { avisar }) });
   }
 
   /**
    * Mudar um evento, numa ordem só: {entity_id, uid} do que ficou. Onde o calendário não deixa mudar, o servidor troca (lib/trocar.js).
-   * para: vai para outro calendário; outro: vira outro evento (a série que passa a voltar depois de feita); antes: como a janela o abriu.
+   * para: vai para outro calendário; outro: vira outro evento (a série que passa a voltar depois de feita); antes: como a janela o abriu;
+   * avisar (1.235.0): os minutos do Avisar antes; null tira.
    */
-  updateEvent(entityId, uid, event, { recurrenceId, range, para, outro, antes } = {}) {
+  updateEvent(entityId, uid, event, { recurrenceId, range, para, outro, antes, avisar } = {}) {
     const msg = { entity_id: entityId, uid, event };
     if (recurrenceId) msg.recurrence_id = recurrenceId;
     if (range) msg.recurrence_range = range;
     if (para) msg.para = para;
     if (outro) msg.outro = true;
     if (antes) msg.antes = antes;
+    if (avisar !== undefined) msg.avisar = avisar;
     return this.call("calendar/event/update", msg);
   }
 

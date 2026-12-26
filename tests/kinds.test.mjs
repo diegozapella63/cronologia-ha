@@ -457,6 +457,12 @@ describe("parseKind", () => {
 });
 
 describe("buildDescription (inverse of parseKind)", () => {
+  it("1.235.0, CR-N01: o Tocar no silencioso vai na descrição só quando está ligado, e volta igual", () => {
+    const k = { kind: "remedio", dose: "1 comprimido", who: "Aurora", alert: true, alto: true, notes: "Em jejum" };
+    assert.equal(buildDescription(k), "#remédio\nDose: 1 comprimido\nQuem toma: Aurora\nTocar no silencioso: sim\nEm jejum");
+    assert.deepEqual(parseKind(buildDescription(k)), k);
+    assert.equal("alto" in parseKind("#remédio\nTocar no silencioso: não"), false);
+  });
   it("remédio: fields in order, alert only when off, notes at the end", () => {
     assert.equal(buildDescription({ kind: "remedio", dose: "1 comprimido", who: "Aurora", alert: true, notes: "Em jejum" }), "#remédio\nDose: 1 comprimido\nQuem toma: Aurora\nEm jejum");
     assert.equal(buildDescription({ kind: "remedio", dose: "", who: "Mimi", alert: false }), "#remédio\nQuem toma: Mimi\nAviso no celular: não");
