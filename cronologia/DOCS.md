@@ -366,6 +366,23 @@ Em **Mais › Configurações › Integrações › Tempo** (1.237.0). Tudo come
 
 A região é a do IBGE (mesorregião), a mesma dos avisos do INMET. O app só baixa a lista pública de avisos: a sua região não sai da casa. Fonte: [INMET](https://avisos.inmet.gov.br).
 
+## O dia da diarista
+
+Na véspera e no dia em que a diarista vem, um cartão no **Agora** traz a mensagem pronta (1.242.0). Começa desligado.
+
+1. Ligue **Mais › Configurações › Opções › Dia da diarista › Preparar a mensagem**.
+2. Ponha a visita na agenda, com «Diarista» no título. Se na sua agenda ela tem outro nome, escreva em **Nome na agenda**.
+3. Escreva o **WhatsApp da diarista**, com o DDD. Sem ele, o WhatsApp pergunta para quem mandar.
+
+O cartão diz por onde começar (até 6 cômodos com rotina atrasada ou manutenção vencida) e o que falta comprar.
+
+- **Mandar no WhatsApp** abre a conversa com o texto escrito. O app não manda nada sozinho.
+- **Avisar na véspera** manda um aviso às 18h, com o mesmo botão, para o celular de quem tem o compromisso na agenda.
+- **Pôr o pagamento no GerencIA** cria a conta com o **Valor do dia**, no dia da visita. Precisa da integração com o GerencIA.
+- **O que falta comprar** vem do EconomIA 1.160.0. Lá, ligue **Mais › Configurações › Opções › Reposição › Remédios do CronologIA**.
+
+**Guia do eSocial**: quem trabalha mais de 2 dias por semana na mesma casa é empregado doméstico, e a guia do mês vence no dia 20 do mês seguinte. Se o dia 20 não é dia útil, vence antes. O app conta os dias na agenda. Quando dão 3 ou mais por semana, em pelo menos 2 semanas do mês, o cartão mostra a guia 7 dias antes de vencer. **Já paguei** tira o aviso.
+
 ## A hora de sair
 
 O celular avisa a hora de sair de casa para um compromisso com **Local**, com o trânsito daquele momento (1.238.0). Começa desligado.

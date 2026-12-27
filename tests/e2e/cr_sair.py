@@ -57,7 +57,7 @@ async def main():
         economia(); await A.reload(); await A.wait_for_timeout(1500)
         st.create(P, {"summary": "Mercado", "dtstart": f"{em(300):%Y-%m-%dT%H:%M:%S}", "dtend": f"{em(330):%Y-%m-%dT%H:%M:%S}"})  # the index is made again
         await vai("/config/integracoes")
-        await wait_for(lambda: cartao.locator("input").count(), "with it, the switch")
+        await wait_for(lambda: cartao.locator("input").count(), "with it, the switch", tries=160)
         check(not await cartao.locator("input").is_checked(), "off from the start")
         await a.locator(".tab.fab").click(); await A.wait_for_timeout(500)
         check(await local.count() == 0 and await campo.count() == 0, "off: nothing new in the window")

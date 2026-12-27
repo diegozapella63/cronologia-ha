@@ -22,7 +22,8 @@ def check(c, label):
 async def wait_for(fn, label, tries=48):
     for _ in range(tries):
         try:
-            if (await fn()) if asyncio.iscoroutinefunction(fn) else fn(): return check(True, label)
+            r = fn()  # 1.242.0: um lambda com o .count() devolve algo a esperar, que sem o await valia sempre como sim
+            if (await r) if asyncio.iscoroutine(r) else r: return check(True, label)
         except Exception: pass
         await asyncio.sleep(0.25)
     return check(False, label)

@@ -12,6 +12,7 @@ import { asActor } from "./actor.js";
 import { antesPedido, antesTexto, avisaSozinho } from "./avisar.js";
 import { chegarPedido, chegarTexto, podeSair } from "./sair.js";
 import { NAO_SAIR } from "./hora-de-sair.js";
+import { foneBonito, foneLimpo, limpaDiarista, PALAVRA } from "./diarista-regras.js";
 import { REGIOES } from "./inmet.js";
 import { tempoTexto } from "./tempo-evento.js";
 import { MIMES, correriaFiles, noArquivo } from "./anexos.js";
@@ -396,7 +397,7 @@ export const FERRAMENTAS = [
     titulo: "Mudar opções",
     grava: true,
     descricao:
-      "Muda opções de Mais › Configurações (só o que for mandado): a semana começa no domingo ou na segunda, o Local e observações nos compromissos, esconder o que já passou, as tarefas sem prazo no Agora, as tarefas do ResolvIA fora do Calendário, as listas do ResolvIA deixadas de fora, as contas do GerencIA escondidas, o Marcar por outras pessoas, o placar na Tela cheia, o calendário padrão, os Sensores no Home Assistant, os Feriados, o Criar backup sozinho e as integrações com o ResolvIA, o GerencIA e o MemorIA.",
+      "Muda opções de Mais › Configurações (só o que for mandado): a semana começa no domingo ou na segunda, o Local e observações nos compromissos, esconder o que já passou, as tarefas sem prazo no Agora, as tarefas do ResolvIA fora do Calendário, as listas do ResolvIA deixadas de fora, as contas do GerencIA escondidas, o Marcar por outras pessoas, o placar na Tela cheia, o calendário padrão, os Sensores no Home Assistant, os Feriados, o Criar backup sozinho, o Dia da diarista e as integrações com o ResolvIA, o GerencIA e o MemorIA.",
     entrada: obj({
       semana_comeca: { type: "string", enum: ["domingo", "segunda"] },
       local_e_notas: { type: "boolean" },
@@ -418,6 +419,13 @@ export const FERRAMENTAS = [
       google_health: { type: "boolean", description: "Quanto cada pessoa dormiu, no Agora, pela integração Google Health do Home Assistant." },
       tempo: { type: "boolean", description: "A chuva e a temperatura na hora de cada compromisso, pela previsão do Home Assistant." },
       hora_de_sair: { type: "boolean", description: "O celular pode avisar a hora de sair para os compromissos com local, com o trânsito que o EconomIA pergunta ao Google." },
+      // 1.242.0 (FA-S02): Opções › Dia da diarista
+      dia_da_diarista: { type: "boolean", description: "Na véspera do compromisso da diarista, a mensagem para o WhatsApp já sai pronta: por onde começar e o que falta comprar." },
+      diarista_nome: { type: "string", description: `O nome que o compromisso dela tem na agenda. De início, ${PALAVRA}.` },
+      diarista_whatsapp: { type: "string", description: "O telefone com o DDD; vazio tira." },
+      diarista_avisar: { type: "boolean", description: "Avisa no celular às 18h da véspera." },
+      diarista_valor: { type: "number", description: "O valor do dia, em reais: no dia, entra em Contas a pagar no GerencIA. 0 desliga." },
+      diarista_guia_paga: { type: "boolean", description: "A guia do eSocial que aparece no Agora foi paga." },
     }),
   },
   {
@@ -536,6 +544,15 @@ export const FERRAMENTAS = [
       `As rotinas da casa que estão ficando para trás, como no fim de Mais › Rotinas: as mais puladas (nos últimos ${JANELA} dias, puladas em ${MIN_TAXA}% ou mais das vezes em que eram para ser feitas e pelo menos ${MIN_PULOS} vezes; a taxa é puladas ÷ (puladas + feitas); a de maior taxa primeiro) e as esquecidas (o tempo desde a última vez feita é ${RAZAO} vezes a frequência ou mais, a pior primeiro; a que nunca foi feita conta da criação), com quando foi feita pela última vez e quantas vezes foi feita das que eram para ser nos últimos ${JANELA} dias. O feriado (na rotina que pula feriados) e os dias de férias não contam. Para fazer hoje, cronologia_mudar_dia; para mudar a frequência, cronologia_editar_compromisso, com o id.`,
     entrada: obj({}),
   },
+  // 1.242.0 (FA-S02)
+  {
+    nome: "diarista",
+    titulo: "Dia da diarista",
+    grava: false,
+    descricao:
+      "O dia da diarista, na véspera e no dia do compromisso dela: quando ela vem, os cômodos por onde começar (os que têm limpeza atrasada), os produtos que faltam comprar, a mensagem pronta e o link que abre o WhatsApp com ela. Nada é mandado: quem manda é a pessoa. Também a guia do eSocial perto de vencer, para quem vem 3 dias ou mais por semana.",
+    entrada: obj({}),
+  },
   {
     nome: "voos",
     titulo: "Voos das férias",
@@ -616,8 +633,8 @@ const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
  * desligado: sem o levar e o trazer, nem as opções das listas. Feriados desligado: sem a ferramenta e sem o
  * pular_feriados. Usar IA desligado: sem o ler_arquivo (quem lê é a IA daqui).
  */
-const SO_COM = { placar: ["placar", "dar_pontos", "definir_premio", "premio_entregue", "mudar_extrato", "demeritos"], resolvia: ["levar_para_resolvia", "trazer_tarefas"], feriados: ["feriados"], ia: ["ler_arquivo"], copias: ["copias_antigas"] };
-const CAMPOS_COM = { placar: ["pontos", "placar_na_tela_cheia", "marcar_por_outros"], resolvia: ["listas_de_fora", "tarefas_sem_prazo", "tarefas_fora_do_calendario"], feriados: ["pular_feriados"] };
+const SO_COM = { placar: ["placar", "dar_pontos", "definir_premio", "premio_entregue", "mudar_extrato", "demeritos"], resolvia: ["levar_para_resolvia", "trazer_tarefas"], feriados: ["feriados"], ia: ["ler_arquivo"], diarista: ["diarista"], copias: ["copias_antigas"] };
+const CAMPOS_COM = { placar: ["pontos", "placar_na_tela_cheia", "marcar_por_outros"], resolvia: ["listas_de_fora", "tarefas_sem_prazo", "tarefas_fora_do_calendario"], feriados: ["pular_feriados"], diarista: ["diarista_guia_paga"] };
 export function lista(on = {}) {
   const off = Object.keys(SO_COM).filter((k) => on[k] === false);
   const fora = new Set(off.flatMap((k) => SO_COM[k]));
@@ -816,7 +833,7 @@ export class Ferramentas {
   /** 1.192.0: o que está ligado agora (a lista de ferramentas e o recursos do correria.json). */
   ligados() {
     const app = this.store.data.app || {};
-    return { placar: !!this.placarOn(), resolvia: app.resolvia_on === true, feriados: app.feriados !== false, ia: !app.ai_off, copias: this.copias().length > 0 };
+    return { placar: !!this.placarOn(), resolvia: app.resolvia_on === true, feriados: app.feriados !== false, ia: !app.ai_off, diarista: !!(app.diarista && app.diarista.on), copias: this.copias().length > 0 };
   }
 
   /** 1.192.0: a lista do GET de /api/integracao/ferramentas, só com o que está ligado. */
@@ -829,6 +846,7 @@ export class Ferramentas {
   }
 
   async _opcoes() {
+    const di = this.store.data.app.diarista || {};
     const app = this.store.data.app || {};
     const sc = scoreSettings(app);
     const al = app.alerts || {};
@@ -851,6 +869,8 @@ export class Ferramentas {
         sensores: app.sensors_on === true,
         feriados: app.feriados !== false,
         backup_sozinho: app.backup_auto !== false,
+        dia_da_diarista: di.on === true,
+        ...(di.on ? { diarista: { nome: di.palavra, whatsapp: foneBonito(di.fone) || "nao", avisar: di.avisar, valor: di.conta ? di.valor : 0 } } : {}),
       },
       integracoes: { resolvia: app.resolvia_on === true, gerencia: app.gerencia_on === true, memoria: app.memoria_on === true, odisseia: app.odisseia_on === true, google_health: app.sono_on === true, tempo: app.tempo_on === true, hora_de_sair: app.sair_on === true, usar_ia: !app.ai_off },
       recompensas: { ligado: sc.enabled, participantes: sc.participants, periodo: sc.period, ...(sc.every ? { cada: everyLabel(sc.every) } : {}), avisar_resultado: sc.notify !== false, pontuar_a_mao: !!sc.manual, lembrete: sc.remind || "nao", lembrete_para: sc.remind_to || "todos", mesada: !!(sc.mesada && sc.mesada.on), ...(sc.mesada && sc.mesada.on ? { valores: Object.entries(sc.mesada.pessoas).map(([pessoa, v]) => ({ pessoa, por_periodo: v.fixo, por_ponto: v.ponto })) } : {}) },
@@ -892,6 +912,7 @@ export class Ferramentas {
     chave("google_health", "sono_on", "a noite de cada pessoa aparece no Agora", "sem a noite de cada pessoa no Agora");
     chave("tempo", "tempo_on", "o tempo aparece nos compromissos", "sem o tempo nos compromissos");
     chave("hora_de_sair", "sair_on", "a hora de sair ligada", "a hora de sair desligada");
+    this._mudaDiarista(a, p, mudou);
     if (a.listas_de_fora !== undefined) {
       if (!Array.isArray(a.listas_de_fora)) throw erro("listas_de_fora: a lista dos nomes (vazia: todas entram).");
       const ids = [...new Set(a.listas_de_fora.map((v) => this._lista(v, "listas_de_fora").id))];
@@ -1208,6 +1229,50 @@ export class Ferramentas {
       if (premio) out.placar.premio = premio;
     }
     return json(out);
+  }
+
+  /** 1.242.0 (FA-S02): as opções do Dia da diarista, no mudar_opcoes. */
+  _mudaDiarista(a, p, mudou) {
+    const di = { on: false, palavra: PALAVRA, fone: "", avisar: false, conta: false, valor: 0, ...(this.store.data.app.diarista || {}) };
+    const era = mudou.length;
+    const sim = (campo) => {
+      if (typeof a[campo] !== "boolean") throw erro(`${campo}: true ou false.`);
+      return a[campo];
+    };
+    if (a.dia_da_diarista !== undefined) mudou.push((di.on = sim("dia_da_diarista")) ? "o dia da diarista ligado" : "o dia da diarista desligado");
+    if (a.diarista_nome !== undefined) mudou.push(`na agenda, a diarista é «${(di.palavra = linha(a.diarista_nome, 40) || PALAVRA)}»`);
+    if (a.diarista_whatsapp !== undefined) {
+      di.fone = foneLimpo(a.diarista_whatsapp);
+      if (!di.fone && linha(a.diarista_whatsapp)) throw erro("diarista_whatsapp: o telefone com o DDD.");
+      mudou.push(di.fone ? `WhatsApp da diarista: ${foneBonito(di.fone)}` : "sem o WhatsApp da diarista");
+    }
+    if (a.diarista_avisar !== undefined) mudou.push((di.avisar = sim("diarista_avisar")) ? "aviso na véspera da diarista" : "sem o aviso na véspera da diarista");
+    if (a.diarista_valor !== undefined) {
+      if (!(Number.isFinite(a.diarista_valor) && a.diarista_valor >= 0 && a.diarista_valor <= 10000)) throw erro("diarista_valor: de 0 a 10000.");
+      if (a.diarista_valor && this.store.data.app.gerencia_on !== true && p.gerencia_on !== true) throw erro("O pagamento precisa da integração com o GerencIA ligada (gerencia true).");
+      Object.assign(di, { valor: a.diarista_valor, conta: a.diarista_valor > 0 });
+      mudou.push(di.conta ? `o pagamento da diarista entra em Contas a pagar: ${formatMoney(di.valor)}` : "o pagamento da diarista não vai para o GerencIA");
+    }
+    if (mudou.length > era) p.diarista = limpaDiarista(di);
+    if (a.diarista_guia_paga !== undefined) {
+      const paga = sim("diarista_guia_paga");
+      const { mes } = paga ? ((this.home.index || {}).diarista || {}).guia || {} : { mes: this.store.data.faxina.guia };
+      if (!mes) throw erro(paga ? "Nenhuma guia do eSocial perto de vencer." : "Nenhuma guia do eSocial marcada como paga.");
+      this.home.diarista.pagouGuia(mes, paga);
+      mudou.push(`guia do eSocial de ${mes.slice(5)}/${mes.slice(0, 4)} ${paga ? "paga" : "em aberto"}`);
+    }
+  }
+
+  /** 1.242.0 (FA-S02): o cartão do Agora, com a mensagem e o link. */
+  async _diarista() {
+    const di = this.store.data.app.diarista;
+    if (!di || !di.on) throw erro("O Dia da diarista está desligado no CronologIA (ligue com cronologia_mudar_opcoes, dia_da_diarista true).");
+    const { visita: v, guia } = (this.home.index || {}).diarista || {};
+    if (!v && !guia) return `Nenhum compromisso «${di.palavra}» hoje nem amanhã.`;
+    return json({
+      ...(v ? { compromisso: v.titulo, quando: v.quando, comecar_por: v.comodos.map((c) => ({ comodo: c.nome, atrasado: c.itens })), falta_comprar: v.falta, mensagem: v.texto, abrir_no_whatsapp: v.link } : {}),
+      ...(guia ? { guia_do_esocial: { mes: guia.mes, vence: guia.vence } } : {}),
+    });
   }
 
   /** 1.191.0: as Mais puladas e as Esquecidas do fim de Mais › Rotinas (o mesmo cálculo, o lib/esquecidas.js). */

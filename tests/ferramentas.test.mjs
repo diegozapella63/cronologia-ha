@@ -157,7 +157,7 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
       assert.equal(typeof t.apaga, "boolean");
     }
     assert.deepEqual(l.filter((t) => t.apaga).map((t) => t.nome), ["apagar_compromisso", "copias_antigas", "mudar_extrato", "demeritos", "pessoas", "gerenciar_voo"]);
-    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "apagados", "ler_arquivo", "calendarios", "opcoes", "anexos", "indicadores", "feriados", "agora", "rotinas_esquecidas", "voos", "cotas", "informacoes_medicas"]); // 1.193.0: os anexos (só lista); 1.194.0: os indicadores; 1.203.0: voos e cotas; 1.207.0: informacoes_medicas; 1.231.0: apagados
+    assert.deepEqual(l.filter((t) => !t.grava).map((t) => t.nome), ["resumo", "agenda", "cadastros", "placar", "apagados", "ler_arquivo", "calendarios", "opcoes", "anexos", "indicadores", "feriados", "agora", "rotinas_esquecidas", "diarista", "voos", "cotas", "informacoes_medicas"]); // 1.193.0: os anexos (só lista); 1.194.0: os indicadores; 1.203.0: voos e cotas; 1.207.0: informacoes_medicas; 1.231.0: apagados
     assert.equal(FERRAMENTAS[0].nome, "resumo");
     assert.match(INSTRUCOES, /cronologia_resumo/);
     assert.match(INSTRUCOES, /AAAA-MM-DD/);
@@ -184,10 +184,10 @@ describe("the list of tools (the contract with the CorrerIA)", () => {
     assert.deepEqual(nomes().filter((n) => !nomes({ ia: false }).includes(n)), ["ler_arquivo"]);
     // the list of the app: by its switches (the placar on in setup; the ResolvIA off)
     const { f, store } = setup();
-    assert.deepEqual(f.ligados(), { placar: true, resolvia: false, feriados: true, ia: true, copias: false });
-    assert.deepEqual(f.listar().map((t) => t.nome), nomes({ resolvia: false, copias: false }));
+    assert.deepEqual(f.ligados(), { placar: true, resolvia: false, feriados: true, ia: true, diarista: false, copias: false });
+    assert.deepEqual(f.listar().map((t) => t.nome), nomes({ resolvia: false, copias: false, diarista: false }));
     store.setApp({ score: { enabled: false, participants: ["Ana"] }, feriados: false, ai_off: true, resolvia_on: true });
-    assert.deepEqual(f.ligados(), { placar: false, resolvia: true, feriados: false, ia: false, copias: false });
+    assert.deepEqual(f.ligados(), { placar: false, resolvia: true, feriados: false, ia: false, diarista: false, copias: false });
     assert.ok(!f.listar().some((t) => ["placar", "feriados", "ler_arquivo"].includes(t.nome)));
   });
   it("1.192.0: Opções › Feriados by the tools: opcoes shows it, mudar_opcoes turns it off and on, the tool refuses while off", async () => {
@@ -1739,7 +1739,7 @@ describe("1.123.0: what only the screen did", () => {
     const s = setup();
     todosFalso(s);
     let r = await s.read("opcoes");
-    assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false, feriados: true, backup_sozinho: true });
+    assert.deepEqual(r.opcoes, { semana_comeca: "segunda", local_e_notas: false, esconder_o_que_passou: false, tarefas_sem_prazo: false, tarefas_fora_do_calendario: false, listas_de_fora: [], esconder_contas: false, marcar_por_outros: false, placar_na_tela_cheia: true, calendario_padrao: null, sensores: false, feriados: true, backup_sozinho: true, dia_da_diarista: false });
     assert.deepEqual(r.recompensas, { ligado: true, participantes: ["Ana", "Beto"], periodo: "semana", avisar_resultado: true, pontuar_a_mao: false, lembrete: "nao", lembrete_para: "todos", mesada: false });
     assert.deepEqual(r.avisos, { remedios: true, atraso_minutos: 30, quem_cuida: [], agenda: false, chuva: false, tempestade: "nao" });
     assert.deepEqual(r.pessoas, [{ nome: "Ana" }]);
@@ -2590,5 +2590,43 @@ describe("recompensas e placar: a mesada pelos pontos (1.240.0)", () => {
     await refused("recompensas", { mesada: "sim" }, /mesada: true ou false/);
     await refused("recompensas", { valores: [{ pessoa: "Ana", por_ponto: -1 }] }, /por_ponto: um valor em reais/);
     await refused("recompensas", { participantes: ["Beto"], valores: [{ pessoa: "Ana", por_ponto: 1 }] }, /Ana não participa do placar/);
+  });
+});
+
+describe("1.242.0 (FA-S02): o dia da diarista", () => {
+  const VISITA = { titulo: "Diarista", quando: "amanhã às 08:00", comodos: [{ nome: "Banheiro", itens: ["Limpar o box"] }], falta: ["Esponja"], texto: "Oi!", link: "https://wa.me/5551999991234?text=Oi!" };
+  it("mudar_opcoes liga e muda; opcoes mostra; a ferramenta só aparece ligada", async () => {
+    const { f, call, read, store, home } = setup({ app: { gerencia_on: true } });
+    assert.ok(!f.listar().some((t) => t.nome === "diarista"));
+    const t = (await call("mudar_opcoes", { dia_da_diarista: true, diarista_nome: "Faxina", diarista_whatsapp: "(51) 99999-1234", diarista_avisar: true, diarista_valor: 180 })).texto.replaceAll("\u00a0", " ");
+    assert.match(t, /o dia da diarista ligado.*«Faxina».*\(51\) 99999-1234.*aviso na véspera da diarista.*Contas a pagar: R\$ 180,00/);
+    assert.deepEqual(store.data.app.diarista, { on: true, palavra: "Faxina", fone: "5551999991234", avisar: true, conta: true, valor: 180 });
+    assert.deepEqual((await read("opcoes")).opcoes.diarista, { nome: "Faxina", whatsapp: "(51) 99999-1234", avisar: true, valor: 180 });
+    assert.ok(f.listar().some((x) => x.nome === "diarista"));
+    home.index = { ...home.index, diarista: { tem: true } };
+    assert.equal((await call("diarista")).texto, "Nenhum compromisso «Faxina» hoje nem amanhã.");
+    await call("mudar_opcoes", { diarista_nome: " ", diarista_whatsapp: "", diarista_avisar: false, diarista_valor: 0 });
+    assert.deepEqual((await read("opcoes")).opcoes.diarista, { nome: "Diarista", whatsapp: "nao", avisar: false, valor: 0 });
+    await call("mudar_opcoes", { dia_da_diarista: false });
+    assert.equal((await read("opcoes")).opcoes.dia_da_diarista, false);
+  });
+  it("a mensagem, o link e a guia; a guia paga e de volta", async () => {
+    const { call, read, refused, store, home } = setup({ app: { diarista: { on: true } } });
+    home.index = { ...home.index, diarista: { tem: true, visita: VISITA, guia: { mes: "2026-10", vence: "2026-11-19", dias: 5 } } };
+    assert.deepEqual(await read("diarista"), { compromisso: "Diarista", quando: "amanhã às 08:00", comecar_por: [{ comodo: "Banheiro", atrasado: ["Limpar o box"] }], falta_comprar: ["Esponja"], mensagem: "Oi!", abrir_no_whatsapp: VISITA.link, guia_do_esocial: { mes: "2026-10", vence: "2026-11-19" } });
+    assert.match((await call("mudar_opcoes", { diarista_guia_paga: true })).texto, /guia do eSocial de 10\/2026 paga/);
+    assert.equal(store.data.faxina.guia, "2026-10");
+    assert.match((await call("mudar_opcoes", { diarista_guia_paga: false })).texto, /guia do eSocial de 10\/2026 em aberto/);
+    await refused("mudar_opcoes", { diarista_guia_paga: false }, /Nenhuma guia do eSocial marcada como paga/);
+    home.index = { ...home.index, diarista: { tem: true } };
+    await refused("mudar_opcoes", { diarista_guia_paga: true }, /Nenhuma guia do eSocial perto de vencer/);
+  });
+  it("o que não dá", async () => {
+    const { refused } = setup();
+    await refused("diarista", {}, /desligado no CronologIA.*dia_da_diarista true/);
+    await refused("mudar_opcoes", { dia_da_diarista: "sim" }, /dia_da_diarista: true ou false/);
+    await refused("mudar_opcoes", { diarista_whatsapp: "1234" }, /o telefone com o DDD/);
+    await refused("mudar_opcoes", { diarista_valor: -1 }, /de 0 a 10000/);
+    await refused("mudar_opcoes", { diarista_valor: 100 }, /integração com o GerencIA ligada/);
   });
 });

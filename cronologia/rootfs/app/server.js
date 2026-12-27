@@ -45,6 +45,7 @@ import { Odisseia } from "./lib/odisseia.js";
 import { Noites } from "./lib/sono.js";
 import { Compras } from "./lib/compras.js";
 import { Rotas } from "./lib/hora-de-sair.js";
+import { Limpeza } from "./lib/diarista.js";
 import { numeroDe, TEM_MAX } from "./lib/estoque.js";
 import { Todos } from "./lib/todos.js";
 import { Mirror } from "./lib/mirror.js";
@@ -216,6 +217,7 @@ setInterval(() => recados.conferir(), 60 * 1000);
 home.noites = noites;
 home.compras = compras;
 home.sair.rotas = new Rotas({ shareDir: SHARE_DIR, log, prazo: 15000 }); // 1.238.0 (CR-N02)
+home.diarista.limpeza = new Limpeza({ shareDir: SHARE_DIR, log }); // 1.242.0 (FA-S02)
 // 1.190.0: os feriados nacionais da BrasilAPI (/data/feriados.json, um pedido por ano); sem ela, a conta do lib/feriados.js
 const feriadosApi = new FeriadosApi({ dir: DATA_DIR, log });
 feriadosApi.carregar();
@@ -782,6 +784,10 @@ function applyApp(p) {
     home.rebuild();
     awayCal.sync();
   }
+  if (p && "diarista" in p) {
+    home.changed(); // 1.242.0: o cartão entra (ou sai) na hora, e os produtos vêm em seguida
+    if (ha.ready) home.diarista.tick().catch((err) => log.warn(`Dia da diarista: ${err.message}`));
+  }
   if (p && ["tempo_on", "chuva_vespera", "inmet"].some((k) => k in p)) home.tempo.mudou().catch((err) => log.warn(`Tempo: ${err.message}`));
   // 1.192.0: Opções › Feriados: ligado, busca na hora (a tela e as rotinas que pulam os feriados mudam junto)
   if (p && "feriados" in p) {
@@ -1332,6 +1338,12 @@ class Session {
       case "cronologia/sair/lugar": {
         const { lugar, endereco } = await home.sair.rotas.viagem(msg.local, { soLugar: true });
         return this.result(id, { lugar, endereco });
+      }
+
+      // 1.242.0 (FA-S02): a guia do eSocial do mês, paga (ou o Desfazer)
+      case "cronologia/diarista/guia": {
+        home.diarista.pagouGuia(String(msg.mes || ""), msg.paga !== false);
+        return this.result(id);
       }
 
       case "cronologia/estoque/lista": {

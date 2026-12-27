@@ -2,7 +2,8 @@
 import { createCalendars, createTodos } from "./fake-calendars.js";
 import { MockApagados } from "./mock-apagados.js";
 import { Todos } from "../../cronologia/rootfs/app/lib/todos.js";
-import { buildIndex, occurrenceKey, parseKind, maintDone } from "../../cronologia/rootfs/app/lib/kinds.js";
+import { linkDoZap, mensagem } from "../../cronologia/rootfs/app/lib/diarista-regras.js";
+import { buildIndex, occurrenceKey, parseKind, maintDone, ymdOf } from "../../cronologia/rootfs/app/lib/kinds.js";
 import { rotinasEsquecidas } from "../../cronologia/rootfs/app/lib/esquecidas.js";
 import { scoreSettings, periodOf, tally, winnerOf } from "../../cronologia/rootfs/app/lib/score.js";
 import { Noites } from "../../cronologia/rootfs/app/lib/sono.js";
@@ -174,6 +175,7 @@ export class MockApi {
       avisar: this.avisar || {}, // 1.235.0: o Avisar antes
       etiquetas: this.etiquetas || {}, // 1.236.0: a Etiqueta de encostar
       tempo: this.tempo || { tem: true }, // 1.237.0: a previsão e os avisos do INMET
+      diarista: this._diarista(), // 1.242.0: o dia da diarista
       sair: { tem: this.semEconomia !== true, de: this.sair || {}, ...(this.sairAgora ? { agora: this.sairAgora } : {}) }, // 1.238.0: a hora de sair
       // 1.191.0: as Mais puladas e as Esquecidas de Mais › Rotinas, como o servidor
       esquecidas: rotinasEsquecidas({ occurrences, checks: this.checks, away: this.prefs.app.away || null, now }),
@@ -653,6 +655,28 @@ export class MockApi {
       for (const s of this.evSubs) if (s.id === id) s.cb({ events: this.model.occurrences(id, s.from, s.to) });
       for (const cb of this.calSubs) cb({ entity_id: id, new_state: this.model.stateOf(id) });
     }, 120);
+  }
+
+  /** 1.242.0: o dia da diarista, como o lib/diarista.js: o compromisso de amanhã e a guia, com a chave ligada. */
+  _diarista() {
+    const o = this.prefs.app.diarista;
+    if (!o || !o.on) return null;
+    const comodos = [{ nome: "Banheiro", itens: ["Limpar o box", "Lavar o piso"] }, { nome: "Cozinha", itens: ["Limpar o forno"] }];
+    const falta = this.semEconomia ? [] : ["Água sanitária", "Esponja"];
+    const texto = mensagem({ hora: "08:00", comodos, falta });
+    const d = new Date();
+    const dia = (n) => ymdOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+    return {
+      tem: this.semEconomia !== true,
+      visita: { key: "calendar.casa|diarista", cal: "calendar.casa", titulo: o.palavra, quando: "amanhã às 08:00", hoje: false, comodos, falta, texto, link: linkDoZap(o.fone, texto) },
+      ...(this.guiaDe === null ? {} : { guia: { mes: "2026-11", vence: dia(this.guiaDe || 1), dias: this.guiaDe || 1 } }),
+    };
+  }
+
+  async guiaPaga(mes, paga = true) {
+    await wait(60);
+    this.guiaDe = paga ? null : 1;
+    this._pushHome();
   }
 
   /** 1.238.0: o lugar do Local, como o Google acharia. */

@@ -1475,22 +1475,26 @@ export const ModelsMixin = (Base) =>
     }
 
     /** Em http o navegador não tem a área de transferência: o texto vai por um campo escondido. */
-    async _copiaCodigo(codigo) {
+    async _copiaTexto(texto, foi, erro = "Não consegui copiar.") {
       try {
-        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(codigo);
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(texto);
         else {
-          const campo = Object.assign(document.createElement("textarea"), { value: codigo, readOnly: true });
+          const campo = Object.assign(document.createElement("textarea"), { value: texto, readOnly: true });
           campo.style.cssText = "position:fixed;top:0;left:0;opacity:0";
           document.body.append(campo);
           campo.select();
-          const foi = document.execCommand("copy");
+          const copiou = document.execCommand("copy");
           campo.remove();
-          if (!foi) throw new Error("não copiou");
+          if (!copiou) throw new Error("não copiou");
         }
-        this._showToast("Código copiado. Cole no app do banco.");
+        this._showToast(foi);
       } catch {
-        this._showToast("Não consegui copiar. Copie o código na conta, no GerencIA.");
+        this._showToast(erro);
       }
+    }
+
+    _copiaCodigo(codigo) {
+      return this._copiaTexto(codigo, "Código copiado. Cole no app do banco.", "Não consegui copiar. Copie o código na conta, no GerencIA.");
     }
 
     _renderBillSheet() {

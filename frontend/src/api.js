@@ -288,6 +288,11 @@ export class Api {
     return this.call("cronologia/sair/lugar", { local });
   }
 
+  /** 1.242.0 (FA-S02): a guia do eSocial do mês (AAAA-MM), paga ou não. */
+  guiaPaga(mes, paga = true) {
+    return this.call("cronologia/diarista/guia", { mes, paga });
+  }
+
   /** avisar (1.235.0): os minutos do Avisar antes; null tira; sair (1.238.0): quanto antes chegar, para a Hora de sair. pedido (1.222.0): o número da janela; com ele, o Salvar de novo (deNovo) acha o que já entrou, em vez de criar outro. */
   createEvent(entityId, event, { pedido, deNovo, avisar, sair, etiqueta } = {}) {
     return this.call("calendar/event/create", { entity_id: entityId, event, ...(pedido ? { pedido, de_novo: !!deNovo } : {}), ...(avisar == null ? {} : { avisar }), ...(sair == null ? {} : { sair }), ...(etiqueta ? { etiqueta } : {}) });

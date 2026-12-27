@@ -435,6 +435,21 @@ export function cronologiaReportData({
   };
 }
 
+/** Os cômodos de uma rotina ou manutenção do índice. A rotina que volta N dias depois não traz: valem os da descrição. */
+export function salasDe(x) {
+  const k = parseKind(x.description) || {};
+  return namesOf(x.rooms && x.rooms.length ? x.rooms : k.rooms, x.room || k.room);
+}
+
+/** As rotinas atrasadas (de ontem, de dias ou do período que já passou) e as manutenções vencidas. 1.242.0: o dia da diarista também usa. */
+export function atrasadasDaCasa(ix, agora = Date.now()) {
+  const now = new Date(agora);
+  return [
+    ...(ix.routines || []).filter((r) => !r.done && (!!r.yesterday || r.late > 0 || (!!r.period && periodPassed(r.period, now)))),
+    ...(ix.maint || []).filter((m) => m.state === "vencida"),
+  ];
+}
+
 /**
  * 1.195.0 (o dono, sobre os gráficos: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «pode fazer o 1,
  * 2, 3, 4, 5, 6»): Rotinas atrasadas por cômodo, no lugar do Por cômodo, que só contava. Do índice de agora (ix), dos
@@ -445,21 +460,12 @@ export function cronologiaReportData({
  */
 export function atrasadasPorComodo(ix, { cals = null, agora = Date.now() } = {}) {
   const daqui = (x) => (x.kind === "rotina" || x.kind === "manutencao") && (!cals || cals.includes(x.cal));
-  // a rotina que volta N dias depois não traz os cômodos no índice: os da descrição
-  const salas = (x) => {
-    const k = parseKind(x.description) || {};
-    return namesOf(x.rooms && x.rooms.length ? x.rooms : k.rooms, x.room || k.room);
-  };
   if (!(ix.catalog || []).some((c) => daqui(c) && namesOf(c.rooms, c.room).length)) return null;
   if (ix.away) return { frase: "Férias: as rotinas da casa estão paradas.", sinal: "neutro", comodos: [], total: 0 };
-  const now = new Date(agora);
-  const late = [
-    ...(ix.routines || []).filter((r) => daqui(r) && !r.done && (!!r.yesterday || r.late > 0 || (!!r.period && periodPassed(r.period, now)))),
-    ...(ix.maint || []).filter((m) => daqui(m) && m.state === "vencida"),
-  ];
+  const late = atrasadasDaCasa(ix, agora).filter(daqui);
   const por = new Map();
   for (const x of late) {
-    const nomes = salas(x);
+    const nomes = salasDe(x);
     for (const nome of nomes.length ? nomes : [""]) {
       if (!por.has(nome)) por.set(nome, { nome: nome || "Sem cômodo", sem: !nome, rotinas: 0, manutencoes: 0, total: 0 });
       const c = por.get(nome);

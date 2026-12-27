@@ -107,7 +107,8 @@ export function vezSeguinte(d, e) {
 // now: the Agora or A seguir card (the appointment of now or the next one); day: the Hoje card. One card until 1.69
 // ("day" was both): an order saved then gets "now" right before "day", where the two were.
 // noite (1.232.0): how each person slept, from the Google Health (lib/sono.js)
-export const NOW_CARDS = ["away", "search", "meds", "bills", "gavisos", "now", "day", "noite", "memoria", "home", "todos"];
+// diarista (1.242.0): the eve and the day of the cleaner (lib/diarista.js)
+export const NOW_CARDS = ["away", "search", "meds", "bills", "gavisos", "now", "day", "diarista", "noite", "memoria", "home", "todos"];
 const NOW_NEXT_TO = { now: "day" };
 export function nowOrder(saved) {
   const ids = (Array.isArray(saved) ? saved : []).filter((x, i, a) => NOW_CARDS.includes(x) && a.indexOf(x) === i);

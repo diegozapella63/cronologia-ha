@@ -49,6 +49,7 @@ import { MedInfoMixin, medInfoStyles } from "./medinfo-ui.js"; // 1.204.0: Infor
 import { AvisarMixin } from "./avisar-ui.js"; // 1.235.0: o Avisar antes
 import { TempoMixin } from "./tempo-ui.js"; // 1.237.0: a chuva nos compromissos e os avisos do INMET
 import { SairMixin } from "./sair-ui.js"; // 1.238.0: a hora de sair para o compromisso
+import { DiaristaMixin } from "./diarista-ui.js"; // 1.242.0: o dia da diarista
 import { EtiquetaMixin } from "./etiqueta-ui.js"; // 1.236.0: a Etiqueta de encostar
 import { FolhaMixin } from "./folha-ui.js"; // 1.236.0: Levar para o médico
 import { MudouMixin } from "./mudou.js"; // 1.221.0: outra pessoa mudou o compromisso com a janela aberta
@@ -178,7 +179,7 @@ export const sheetIc = (t = "") =>
   /^Levar para o médico/.test(t) ? "stethoscope" : /^Falar|disse/.test(t) ? "mic" : /^Colar/.test(t) ? "clipboard-paste" : /^Tarefa/.test(t) ? "list-checks" : /^Conversa/.test(t) ? "message-circle" : "calendar";
 /** The icon of the title of an option or of a field, by its words (when its template brings none). */
 const LABEL_IC = [
-  [/hora de sair/, "car"], [/^Mostrar o tempo/, "cloud-sun"], [/se vai chover$/, "cloud-rain"], [/^Avisos de tempestade/, "cloud-lightning"], [/^Região$/, "map-pin"],
+  [/^WhatsApp|^Preparar a mensagem/, "message-circle"], [/^Pôr o pagamento/, "receipt"], [/hora de sair/, "car"], [/^Mostrar o tempo/, "cloud-sun"], [/se vai chover$/, "cloud-rain"], [/^Avisos de tempestade/, "cloud-lightning"], [/^Região$/, "map-pin"],
   [/^Tipo/, "layout-grid"], [/^Tocar no silencioso/, "bell-ring"], [/^Etiqueta de encostar/, "nfc"], [/^Receitas/, "paperclip"], [/^Tenho em casa|^Quantos você comprou/, "package"], [/^Sai a cada dose/, "pill"], [/^Cor do dia/, "calendar"], [/^Cor/, "palette"], [/^Usar IA|^IA usada|Trazer de mensagem/, "sparkles"], [/CorrerIA/, "zap"], [/sensores/i, "activity"],
   [/Trechos no Agora/, "notebook-pen"], [/^A noite no Agora/, "moon"], [/^O que sai na agenda/, "tv"], [/^Fala/, "mic"], [/^Usar a integração/, "blocks"], [/^Mostrar n[oa] (calendário|agenda)/, "calendar-check"],
   [/^Mostrar na tela inicial/, "smartphone"], [/Tarefas|^Lista|^Tarefa/, "list-checks"], [/^Local|^Onde$/, "map-pin"], [/^De férias/, "plane"],
@@ -253,7 +254,7 @@ const svgPath = (d, cls) => svg`<path class=${cls} d=${d}></path>`;
 const timeRange = (e) => (e.allDay ? "Dia todo" : `${hm(e.start)} – ${hm(e.end)}`);
 const mapsUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-class CronologiaApp extends SairMixin(TempoMixin(FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement)))))))))))))))))))))))))) {
+class CronologiaApp extends DiaristaMixin(SairMixin(TempoMixin(FolhaMixin(EtiquetaMixin(AvisarMixin(LembrarMixin(TituloDataMixin(EstoqueMixin(SonoMixin(MudouMixin(MedInfoMixin(AnexosMixin(AgoraResumoMixin(DadosAvisoMixin(GuardaMixin(BuscaMixin(MemoriaIaMixin(PainelMixin(ChatMixin(CopiasMixin(ApagadosMixin(DataMixin(MemoriaMixin(TasksMixin(RewardsMixin(ModelsMixin(LitElement))))))))))))))))))))))))))) {
   static properties = {
     _ladoCurto: { state: true }, // 1.223.0: a barra lateral recolhida
     _busca: { state: true }, // 1.131.0: a busca rápida ({chave: texto})
@@ -3763,6 +3764,7 @@ class CronologiaApp extends SairMixin(TempoMixin(FolhaMixin(EtiquetaMixin(Avisar
       gavisos: this._fullOn() ? nothing : this._renderGerenciaAvisos(),
       now: hero || nothing,
       day: dayShown ? dayPart : nothing,
+      diarista: this._renderDiarista(),
       noite: this._renderNoite(),
       memoria: this._renderMemoriaPanel(),
       home: this._renderHomePanel(),
@@ -3959,6 +3961,7 @@ class CronologiaApp extends SairMixin(TempoMixin(FolhaMixin(EtiquetaMixin(Avisar
       gavisos: ["triangle-alert", "Avisos do GerencIA", () => (off("gerencia_on") ? "Integração desligada" : this._renderGerenciaAvisos() === nothing ? "Sem nada agora" : "")],
       now: ["clock", "Agora ou a seguir", () => (shown.now === false ? "Sem nada agora" : "")],
       day: ["calendar-days", "Hoje", () => (shown.day === false ? "Nada mais hoje" : "")],
+      diarista: ["spray-can", "Dia da diarista", () => (this._renderDiarista() === nothing ? "Só na véspera e no dia" : "")],
       noite: ["moon", "A noite", () => (off("sono_on") ? "Integração desligada" : this._renderNoite() === nothing ? "Sem nada agora" : "")],
       memoria: ["notebook-pen", "MemorIA", () => (off("memoria_on") ? "Integração desligada" : this._renderMemoriaPanel() === nothing ? "Sem nada agora" : "")],
       home: ["spray-can", "Rotina da casa", () => (this._renderHomePanel() === nothing ? "Sem nada agora" : "")],
@@ -3968,7 +3971,8 @@ class CronologiaApp extends SairMixin(TempoMixin(FolhaMixin(EtiquetaMixin(Avisar
     // frase de baixo (que é só dos ligados); o Voltar à ordem de sempre volta só a ordem
     const hidden = this._nowHidden();
     // 1.232.0: sem o Google Health no Home Assistant, A noite não entra na janela (e guarda o lugar dela na ordem)
-    const mostra = (id) => id !== "noite" || this._sonoOn() || !!this._sono().tem;
+    // 1.242.0: o da diarista também, só com a opção ligada
+    const mostra = (id) => (id === "diarista" ? this._diaristaOpcoes().on : id !== "noite" || this._sonoOn() || !!this._sono().tem);
     return ordemJanela(this, icon, {
       note: "A ordem do Agora e quais cartões aparecem, só para você.",
       rows: ids.filter(mostra).map((id) => ({ id, ic: meta[id][0], name: meta[id][1], sub: hidden.has(id) ? "" : meta[id][2](), off: hidden.has(id) })),
@@ -4684,6 +4688,7 @@ class CronologiaApp extends SairMixin(TempoMixin(FolhaMixin(EtiquetaMixin(Avisar
       ${'' /* 1.162.0 (o dono: "a opção de avisar no celular deve ficar dentro de opções"): o aviso de remédio no celular */}
       ${this._renderAlertsPanel("aviso")}
       ${this._renderAgendaAvisos()}
+      ${this._renderDiaristaOpcoes()}
       ${this._renderScoreSettings()}
       ${this._renderShortcut()}
     `;

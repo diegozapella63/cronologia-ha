@@ -15,6 +15,7 @@ import { cleanEstoque, tira, soma } from "./estoque.js";
 import { limpaVez } from "./reveza.js";
 import { limpaAvisar } from "./agenda-avisa.js";
 import { cleanChegar } from "./sair.js";
+import { limpaDiarista, limpaFaxina } from "./diarista-regras.js";
 import { limpaEtiquetas } from "./etiquetas.js";
 import { scoreEvery } from "./score.js";
 import { mesadaLimpa, filaLimpa } from "./mesada.js";
@@ -168,6 +169,8 @@ function cleanApp(raw) {
   if ("tempo_on" in raw) out.tempo_on = raw.tempo_on === true ? true : null;
   // 1.238.0 (CR-N02): Integrações › Hora de sair
   if ("sair_on" in raw) out.sair_on = raw.sair_on === true ? true : null;
+  // 1.242.0 (FA-S02): Opções › Dia da diarista
+  if ("diarista" in raw) out.diarista = limpaDiarista(raw.diarista);
   if ("chuva_vespera" in raw) out.chuva_vespera = raw.chuva_vespera === true ? true : null;
   if ("inmet" in raw) out.inmet = ufDe(raw.inmet) ? raw.inmet : null;
   if ("notebook_receitas" in raw) out.notebook_receitas = raw.notebook_receitas === true ? true : null;
@@ -298,7 +301,7 @@ export function cleanParts(v) {
   return list.length && done < 1 ? { done, list, ...dona } : null;
 }
 
-const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, avisar: {}, sair: {}, etiquetas: {}, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0, mesadas: [], mesada_ate: null } });
+const empty = () => ({ version: 1, calendars: {}, app: {}, checks: {}, parts: {}, sent: {}, mirror: {}, ids: {}, kind_cals: [], longe: {}, trocas: [], caminho: [], away_cal: { splits: [], moved: [] }, med_info: {}, estoque: {}, vez: {}, avisar: {}, sair: {}, etiquetas: {}, faxina: { guia: "", contas: {} }, gente: [], score: { entries: [], history: [], rewards: {}, prizes: {}, current: null, log: [], log_seq: 0, mesadas: [], mesada_ate: null } });
 
 /**
  * The saved data, checked field by field. `strict` (imports) also runs the
@@ -359,6 +362,7 @@ function normalize(raw, strict = false) {
     if (e) out.estoque[k] = e;
   }
   out.avisar = limpaAvisar(raw.avisar); // 1.235.0 (CR-N07): o Avisar antes de cada compromisso (lib/agenda-avisa.js)
+  out.faxina = limpaFaxina(raw.faxina); // 1.242.0 (FA-S02): o que o dia da diarista já fez (lib/diarista.js)
   out.sair = limpaAvisar(raw.sair, cleanChegar); // 1.238.0 (CR-N02): quanto antes chegar (lib/hora-de-sair.js)
   out.etiquetas = limpaEtiquetas(raw.etiquetas); // 1.236.0 (CR-N06): a Etiqueta de encostar (lib/etiquetas.js)
   // 1.232.0 (CR-R02): de quem é a vez em cada rotina que reveza (lib/reveza.js)

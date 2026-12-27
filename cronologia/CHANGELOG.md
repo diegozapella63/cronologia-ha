@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.242.0
+
+- **Dia da diarista**: na véspera, a mensagem para a diarista já sai pronta. Ela diz por onde começar a limpeza e o que falta comprar.
+- O cartão aparece no **Agora**, na véspera e no dia do compromisso «Diarista». **Mandar no WhatsApp** abre a conversa com o texto escrito, e quem manda é você. **Copiar mensagem** serve para outro app.
+- Os cômodos são os que têm rotina atrasada ou manutenção vencida. Os produtos vêm do EconomIA 1.160.0.
+- **Pôr o pagamento no GerencIA**: no dia, o valor entra em Contas a pagar.
+- **Guia do eSocial**: se a diarista veio 3 dias ou mais por semana, o cartão mostra quando a guia do mês vence.
+- Começa desligado, em **Mais › Configurações › Opções › Dia da diarista**. O aviso na véspera, às 18h, tem uma chave só dele.
+- **Na Conversa do CorrerIA**: peça «a mensagem da diarista».
+
 ## 1.241.0
 
 - **O ano da casa**: o CorrerIA 1.179.0 mostra, numa página, o que a casa fez no ano. Daqui vão as rotinas feitas, por mês e por pessoa, e quantos remédios foram tomados no horário.

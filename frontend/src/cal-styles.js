@@ -2252,6 +2252,7 @@ export const calStyles = css`
   /* Avisos do GerencIA (1.79.0): as linhas das contas, com o ícone no lugar do dia (um card à parte: .panel.bills é só o
      das contas) */
   .panel.gavisos,
+  .panel.diarista,
   .panel.noites {
     padding: 0 0 4px;
     overflow: hidden;
@@ -2293,10 +2294,24 @@ export const calStyles = css`
     flex: none;
     min-height: 50px;
   }
+  /* 1.242.0: o dia da diarista: os dois botões na largura do cartão, lado a lado quando cabem; as opções como as da noite */
+  .di-acoes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    margin: 12px 16px 14px;
+  }
+  .empty-line.di-frase {
+    margin: 8px 16px 0;
+  }
+  .sub-box.di-op > .row {
+    padding: 0;
+  }
+  .sub-box.di-op,
   .sub-box.sono-de {
     display: grid;
     gap: 18px;
   }
+  .sub-box.di-op > .field,
   .sub-box.sono-de > .field {
     margin: 0;
   }
